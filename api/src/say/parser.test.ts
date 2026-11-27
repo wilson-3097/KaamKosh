@@ -1,0 +1,836 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { onPage, REF, SOLO_CTX, TEAM_CTX } from "./fixtures.ts";
+import { findAmounts, parse } from "./parser.ts";
+import { emptyUnderstood, type Intent, type ParseCtx, type Understood } from "./types.ts";
+
+const p = (text: string, ctx: ParseCtx = TEAM_CTX) => parse(text, ctx);
+const money = (text: string, ctx: ParseCtx = TEAM_CTX) => {
+  const { fields } = p(text, ctx);
+  return [fields.amount, fields.amount_kind, fields.payment, fields.status];
+};
+
+// ---------------------------------------------------------------- B5: intent and target
+
+test("history, with a vehicle", () => {
+  for (const text of [
+    "Sharma ji ki Swift mein pehle kya hua tha?",
+    "शर्मा जी की Swift में पहले क्या हुआ था?",
+  ]) {
+    const u = p(text);
+    assert.equal(u.intent, "ask_history", text);
+    assert.equal(u.target.ref, REF.swift, text);
+    assert.equal(u.target.named, true);
+    assert.equal(u.target.customer_said, "Sharma ji");
+    assert.equal(u.target.vehicle_said, "Swift");
+    assert.deepEqual(u.target.alternatives, []);
+  }
+});
+
+test("history, solo: the customer, no vehicle", () => {
+  for (const text of ["Sharma ji ke yahan pehle kya kiya tha?", "शर्मा जी के यहाँ पहले क्या किया था?"]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.intent, "ask_history", text);
+    assert.equal(u.target.ref, REF.sharmaSolo, text);
+    assert.equal(u.target.vehicle_said, null);
+    assert.equal(u.target.place_said, null);
+  }
+});
+
+test("chandrabindu and anusvara, nukta and no nukta, parse alike", () => {
+  const a = p("शर्मा जी के यहाँ पहले क्या किया था?", SOLO_CTX);
+  const b = p("शर्मा जी के यहां पहले क्या किया था?", SOLO_CTX);
+  assert.deepEqual(a, b);
+  assert.deepEqual(
+    p("Sharma ji ki Swift, नए brake pad लगा दिए, पंद्रह सौ रुपये, gaadi de di"),
+    p("Sharma ji ki Swift, नए brake pad लगा दिए, पंद्रह सौ रुपये, गाड़ी दे दी"),
+  );
+  assert.deepEqual(
+    p("शर्मा जी की Swift में पहले क्या हुआ था?"),
+    p("  शर्मा   जी की Swift में पहले क्या हुआ था ? "),
+  );
+});
+
+test("a customer with two vehicles is an alternative, not a choice", () => {
+  const u = p("Sharma ji ki gaadi ka kaam ho gaya");
+  assert.equal(u.intent, "update_job");
+  assert.equal(u.target.ref, null);
+  assert.deepEqual(u.target.alternatives, [REF.swift, REF.wagonr]);
+  assert.equal(u.target.named, true);
+  assert.equal(u.target.customer_said, "Sharma ji");
+  assert.equal(u.target.vehicle_said, null);
+});
+
+test("a plate finds the vehicle", () => {
+  const a = p("1234 wali Swift, kaam chalu");
+  assert.equal(a.target.ref, REF.swift);
+  assert.equal(a.target.plate_last4, "1234");
+  assert.equal(a.target.named, true);
+  const b = p("4321 ka kaam ho gaya");
+  assert.equal(b.intent, "update_job");
+  assert.equal(b.target.ref, REF.wagonr);
+  assert.equal(b.target.plate_last4, "4321");
+  assert.equal(p("१२३४ wali Swift, kaam chalu").target.ref, REF.swift, "Devanagari digits");
+});
+
+test("a job number", () => {
+  const a = p("job 139, chain set order kar diya");
+  assert.equal(a.intent, "update_job");
+  assert.equal(a.target.job_number, 139);
+  assert.equal(a.target.named, true);
+  assert.equal(a.target.ref, null);
+  const b = p("job 999, kaam ho gaya");
+  assert.equal(b.target.job_number, 999);
+  assert.equal(b.target.named, true);
+  assert.equal(p("जॉब 139, काम हो गया").target.job_number, 139);
+});
+
+test("on a job page, nothing named is still an update; off it, it is not", () => {
+  const on = parse("naye brake pad laga diye", onPage(TEAM_CTX));
+  assert.equal(on.intent, "update_job");
+  assert.equal(on.target.named, false);
+  assert.equal(on.target.ref, null);
+  const off = p("naye brake pad laga diye");
+  assert.equal(off.intent, "unknown");
+});
+
+test("intent rows, first match wins", () => {
+  const intent = (text: string, ctx: ParseCtx = TEAM_CTX): Intent => p(text, ctx).intent;
+  assert.equal(intent("Iyer ji ki i20, brake check kiye, sab theek hai"), "update_job");
+  assert.equal(p("Iyer ji ki i20, brake check kiye, sab theek hai").target.ref, REF.i20);
+  assert.equal(intent("Sab theek hai."), "confirm_jobs");
+  assert.equal(intent("सब ठीक है।"), "confirm_jobs");
+  assert.equal(intent("Sharma ji wala theek hai"), "confirm_jobs");
+  assert.equal(intent("Naya job, Verma ji ki Activa, self start nahi ho raha"), "new_job");
+  assert.equal(intent("नया job, वर्मा जी की Activa, self start नहीं हो रहा"), "new_job");
+  assert.equal(intent("Nahi, amount barah sau hai."), "correct");
+  assert.equal(intent("नहीं, amount बारह सौ है।"), "correct");
+  assert.equal(intent("galat, 1200"), "correct");
+  assert.equal(intent("Kitne job parts ke wait mein hain?"), "ask_count");
+  assert.equal(intent("कितने job parts के wait में हैं?"), "ask_count");
+  assert.equal(intent("kitna paisa baaki hai?"), "ask_count");
+  assert.equal(intent("Aaj kya hua?"), "ask_today");
+  assert.equal(intent("आज क्या हुआ?"), "ask_today");
+  assert.equal(intent("Hata do."), "undo");
+  assert.equal(intent("हटा दो।"), "undo");
+  assert.equal(intent("history"), "ask_history");
+  assert.equal(intent("pichhli baar Sharma ji ki Swift mein kya hua"), "ask_history");
+});
+
+test("count types, tried in the order of 4.4", () => {
+  const count = (text: string) => p(text).count_type;
+  assert.equal(count("Kitne job parts ke wait mein hain?"), "waiting_parts");
+  assert.equal(count("कितने job parts के wait में हैं?"), "waiting_parts");
+  assert.equal(count("kitne job OK ke liye baaki hain"), "awaiting_ok");
+  assert.equal(count("kitne job confirm hone hain"), "awaiting_ok");
+  assert.equal(count("kitne job late hain"), "overdue");
+  assert.equal(count("kitne job overdue hain"), "overdue");
+  assert.equal(count("kitna paisa baaki hai?"), "payment_pending");
+  assert.equal(count("कितना पैसा बाकी है?"), "payment_pending");
+  assert.equal(count("kitne job open hain"), "open");
+  assert.equal(
+    count("kitne job baaki hain"),
+    "open",
+    "kitne with baaki is open; only kitna is payment",
+  );
+  assert.equal(
+    count("kitne job parts ke wait mein late hain"),
+    "waiting_parts",
+    "the first pair that fits wins",
+  );
+});
+
+test("a question word with no count pair is unknown, for reply 39", () => {
+  assert.equal(p("kahan hai gaadi?").intent, "unknown");
+  assert.equal(p("kitne job hain?").intent, "unknown");
+  assert.equal(p("Sharma ji kab aayenge?").intent, "unknown");
+});
+
+test("payment pending with no name is a count; with a name it is an update", () => {
+  assert.equal(p("paise baaki hain").intent, "ask_count");
+  assert.equal(p("paise baaki hain").count_type, "payment_pending");
+  assert.equal(p("kiska baaki hai").count_type, "payment_pending");
+  assert.equal(p("Sharma ji ki Swift, paise baaki hain").intent, "update_job");
+});
+
+test("a new customer, solo", () => {
+  const a = p("Reddy ji ke ghar naya switch lagaya, do sau rupaye liye", SOLO_CTX);
+  assert.equal(a.intent, "update_job");
+  assert.equal(a.target.ref, null);
+  assert.equal(a.target.named, true);
+  assert.equal(a.target.customer_said, "Reddy ji");
+  assert.equal(a.target.vehicle_said, null);
+  assert.deepEqual(a.target.alternatives, []);
+  assert.equal(a.fields.work_done, "naya switch lagaya");
+});
+
+test("a new customer in a shop: the next words are the vehicle", () => {
+  const a = p("Reddy ji ki Baleno, kaam ho gaya");
+  assert.equal(a.intent, "update_job");
+  assert.equal(a.target.ref, null);
+  assert.equal(a.target.named, true);
+  assert.equal(a.target.customer_said, "Reddy ji");
+  assert.equal(a.target.vehicle_said, "Baleno");
+  assert.equal(a.fields.status, "completed");
+  const wagon = p("Reddy ji ki Wagon R, kaam ho gaya");
+  assert.equal(wagon.target.vehicle_said, "Wagon R");
+  assert.equal(wagon.target.ref, null, "a new customer is not Sharma ji's WagonR");
+  assert.equal(
+    p("Reddy ji ki Baleno kaam ho gaya").target.vehicle_said,
+    "Baleno",
+    "stops at a known word",
+  );
+  // Devanagari new names are written in Latin letters for new records
+  const d = p("रेड्डी जी की Baleno, काम हो गया");
+  assert.equal(d.target.customer_said, "Reddi ji");
+  assert.equal(d.target.vehicle_said, "Baleno");
+});
+
+test("a new name needs the start of the sentence and an honorific before ki, ka or ke", () => {
+  assert.equal(p("brake ka kaam ho gaya", SOLO_CTX).target.customer_said, null);
+  assert.equal(p("gaadi ka kaam ho gaya").target.customer_said, null);
+  assert.equal(p("aaj Reddy ji ki Baleno, kaam ho gaya").target.customer_said, null);
+});
+
+test("no status word, amount, need word, finding word or known name: unknown", () => {
+  // by 4.4's rows in order: row 11. A known limit of the no-key path; the pipeline answers reply 19
+  assert.equal(p("Reddy ji ki Baleno, oil badla").intent, "unknown");
+  assert.equal(p("Sharma ji ki Swift, oil badla").intent, "update_job", "a known name, row 10");
+});
+
+test("a place narrows the customer", () => {
+  for (const text of [
+    "Sector 12 wale Sharma ji ke ghar pankha lagaya",
+    "sector 12 wale शर्मा जी के घर pankha lagaya",
+  ]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.intent, "update_job", text);
+    assert.equal(u.target.ref, REF.sharmaSolo, text);
+    assert.equal(u.target.place_said, text.startsWith("S") ? "Sector 12" : "sector 12");
+    assert.equal(u.fields.work_done, "pankha lagaya");
+  }
+});
+
+test("entries with a name found by its spoken form, and a vehicle alone", () => {
+  assert.equal(p("स्विफ्ट mein brake pad laga diye").target.ref, REF.swift, "a spoken vehicle form");
+  const bolero = p("Bolero ka kaam ho gaya");
+  assert.equal(bolero.target.ref, REF.bolero);
+  assert.equal(bolero.target.customer_said, null);
+  assert.equal(bolero.target.vehicle_said, "Bolero");
+  // a vehicle two customers share would be an alternative
+  const swift = TEAM_CTX.entries[0];
+  assert.ok(swift);
+  const shared: ParseCtx = {
+    ...TEAM_CTX,
+    entries: [
+      ...TEAM_CTX.entries,
+      {
+        ...swift,
+        ref: "v11",
+        customer: "Gupta ji",
+        customer_spoken: "गुप्ता जी",
+        plate_last4: "1111",
+      },
+    ],
+  };
+  assert.deepEqual(parse("Swift ka kaam ho gaya", shared).target.alternatives, [REF.swift, "v11"]);
+});
+
+test("more than three fit: the three most recently active", () => {
+  const swift = TEAM_CTX.entries[0];
+  assert.ok(swift);
+  const many = ["v21", "v22", "v23", "v24"].map((ref, i) => ({
+    ...swift,
+    ref,
+    plate_last4: `90${i}0`,
+  }));
+  const ctx: ParseCtx = { ...TEAM_CTX, entries: many };
+  const u = parse("Swift ka kaam ho gaya", ctx);
+  assert.equal(u.target.ref, null);
+  assert.deepEqual(u.target.alternatives, ["v21", "v22", "v23"]);
+});
+
+test("nothing understood: unknown, and no throw", () => {
+  for (const text of ["hello", "", "   ", "???", "…", "\n\t"]) {
+    assert.deepEqual(p(text), emptyUnderstood("unknown"), JSON.stringify(text));
+  }
+});
+
+test("empty context, odd input", () => {
+  const ctx: ParseCtx = {
+    shopKind: "solo",
+    onJobPage: false,
+    entries: [],
+    members: [],
+    jobNumbers: [],
+  };
+  assert.equal(parse("Sharma ji ke ghar MCB lagaya, do sau rupaye liye", ctx).intent, "update_job");
+  assert.equal(parse("x".repeat(5000), ctx).intent, "unknown");
+});
+
+// ---------------------------------------------------------------- B6: amount, kind, payment, status
+
+const IM_WORK =
+  "Sharma ji ke ghar MCB baar baar trip ho raha tha, naya MCB lagaya, saadhe char sau rupaye liye.";
+const IM_WORK_D = "शर्मा जी के घर MCB बार-बार trip हो रहा था, नया MCB लगाया, साढ़े चार सौ रुपये लिए।";
+const RAJU_FIND =
+  "Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.";
+const RAJU_FIND_D = "शर्मा जी की Swift, आगे के brake pad घिस गए हैं, नए लगाने पड़ेंगे, पंद्रह सौ का खर्चा है।";
+const RAJU_WORK = "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.";
+const RAJU_WORK_D = "शर्मा जी की Swift, नए brake pad लगा दिए, पंद्रह सौ रुपये, गाड़ी दे दी।";
+
+test("amount, kind, payment, status of the sample lines, both scripts", () => {
+  for (const t of [IM_WORK, IM_WORK_D])
+    assert.deepEqual(money(t, SOLO_CTX), [450, "charged", "received", null], t);
+  for (const t of [RAJU_FIND, RAJU_FIND_D])
+    assert.deepEqual(money(t), [1500, "estimate", null, null], t);
+  for (const t of [RAJU_WORK, RAJU_WORK_D])
+    assert.deepEqual(money(t), [1500, "charged", null, "completed"], t);
+});
+
+test("an amount: a number with a money word, in any spelling of money", () => {
+  assert.deepEqual(money("1500 rupaye liye"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("paune do sau rupaye"), [175, "charged", null, null]);
+  assert.deepEqual(money("Sharma ji ne paanch sau rupaye de diye"), [
+    500,
+    "charged",
+    "received",
+    null,
+  ]);
+  assert.deepEqual(money("1,500 rupaye"), [1500, "charged", null, null]);
+  assert.deepEqual(money("₹1500 liye"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("1500/- mile"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("Rs 1500"), [1500, "charged", null, null]);
+  assert.deepEqual(money("Rs.450 mile"), [450, "charged", "received", null]);
+  assert.deepEqual(money("₹१५०० लिए"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("१,५०० रुपये"), [1500, "charged", null, null]);
+  assert.deepEqual(money("1500 rs"), [1500, "charged", null, null]);
+});
+
+test("two amounts: the first, with the payment of its own clause", () => {
+  assert.deepEqual(money("kul 2500 rupaye, 1000 baaki"), [2500, "total", null, null]);
+  assert.deepEqual(findAmounts("kul 2500 rupaye, 1000 baaki", TEAM_CTX), [2500, 1000]);
+  assert.deepEqual(money("Sharma ji ki Swift, 500 liye, 200 baaki"), [
+    500,
+    "charged",
+    "received",
+    null,
+  ]);
+  assert.deepEqual(findAmounts("Sharma ji ki Swift, 500 liye, 200 baaki", TEAM_CTX), [500, 200]);
+});
+
+test("a number with no money word beside a number with one: only the money one", () => {
+  const text = "Joshi ji ki Pulsar 150 ki chain tight ki, do sau rupaye liye";
+  assert.deepEqual(money(text), [200, "charged", "received", null]);
+  assert.deepEqual(findAmounts(text, TEAM_CTX), [200]);
+  assert.deepEqual(money("Gupta ji ke liye naya switch lagaya, do sau rupaye", SOLO_CTX), [
+    200,
+    "charged",
+    null,
+    null,
+  ]);
+});
+
+test("a bare number: 50 or more, not a plate, a job number, after a label or after sector", () => {
+  assert.deepEqual(money("Sharma ji ki Swift, tyre badla 300"), [300, "charged", null, null]);
+  assert.deepEqual(money("Sharma ji ki Swift, tyre badla pandrah sau"), [
+    1500,
+    "charged",
+    null,
+    null,
+  ]);
+  assert.deepEqual(money("Sharma ji ki Swift, 2 tyre badle"), [null, null, null, null]);
+  assert.deepEqual(money("Sharma ji ki Swift, tyre badla 49"), [null, null, null, null]);
+  assert.deepEqual(money("Sharma ji ki Swift, tyre badla 50"), [50, "charged", null, null]);
+  assert.deepEqual(money("1234 wali Swift, kaam chalu"), [null, null, null, "in_progress"]);
+  assert.deepEqual(money("Sector 12 wale Sharma ji ke ghar pankha lagaya", SOLO_CTX), [
+    null,
+    null,
+    null,
+    null,
+  ]);
+  assert.deepEqual(findAmounts("Sector 120 wale Sharma ji ke ghar pankha lagaya", SOLO_CTX), []);
+  assert.deepEqual(findAmounts("Joshi ji ki Pulsar 150 ki chain tight ki", TEAM_CTX), []);
+  assert.deepEqual(findAmounts("job 139, chain set order kar diya", TEAM_CTX), []);
+  assert.deepEqual(findAmounts("Sharma ji ke saath", TEAM_CTX), []);
+  // four digits are a plate only when the shop has that plate, or the sentence is a new job
+  assert.deepEqual(findAmounts("Sharma ji ki Swift, tyre badla 4567", TEAM_CTX), [4567]);
+  assert.deepEqual(findAmounts("Sharma ji ki Swift, tyre badla 4321", TEAM_CTX), []);
+  const nj = p("Naya job, Reddy ji ki Baleno 4567, self start nahi ho raha");
+  assert.equal(nj.target.plate_last4, "4567");
+  assert.equal(nj.fields.amount, null);
+});
+
+test("amount kind: estimate, total, charged", () => {
+  assert.equal(
+    p("Sharma ji ki Swift, battery chahiye, 3000 rupaye").fields.amount_kind,
+    "estimate",
+    "a need and no work done",
+  );
+  assert.equal(
+    p("Sharma ji ki Swift, tyre badla, battery chahiye, 3000 rupaye").fields.amount_kind,
+    "charged",
+    "work was done",
+  );
+  assert.equal(p("Sharma ji ki Swift, bill 3000 rupaye").fields.amount_kind, "total");
+  assert.equal(p("Sharma ji ki Swift, total 3000").fields.amount_kind, "total");
+  assert.equal(p("Sharma ji ki Swift, 3000 rupaye").fields.amount_kind, "charged");
+  assert.equal(p("Sharma ji ki Swift, 3000 ka kharch").fields.amount_kind, "estimate");
+  assert.equal(p("Sharma ji ki Swift, कुल 3000 रुपये").fields.amount_kind, "total");
+  assert.equal(p("Sharma ji ki Swift, tyre badla").fields.amount_kind, null, "no amount, no kind");
+});
+
+test("in a correction any number is the amount", () => {
+  const u = p("Nahi, amount barah sau hai.");
+  assert.equal(u.intent, "correct");
+  assert.equal(u.fields.amount, 1200);
+  assert.deepEqual(u.correct, { field: "amount", value: 1200 });
+  assert.equal(u.fields.work_done, null);
+  assert.equal(p("नहीं, amount बारह सौ है।").fields.amount, 1200);
+  assert.equal(p("galat 80").fields.amount, 80, "not held to the bare-number minimum");
+  // a number word that is part of an Undo phrase is not a value: "do" in "hata do"
+  assert.equal(p("Nahi, hata do").intent, "unknown");
+});
+
+test("payment words count after an amount, or beside paise, paisa, payment", () => {
+  assert.deepEqual(money("Sharma ji ki Swift, paise baaki hain"), [null, null, "pending", null]);
+  assert.deepEqual(money("Sharma ji ki Swift, paise mile"), [null, null, "received", null]);
+  assert.deepEqual(money("Sharma ji ki Swift, payment mil gaya"), [null, null, "received", null]);
+  assert.deepEqual(money("paise nahi mile"), [null, null, null, null]);
+  assert.deepEqual(money("parts nahi mile", onPage(TEAM_CTX)), [null, null, null, null]);
+  assert.deepEqual(
+    money("Sharma ji ki Swift, mile"),
+    [null, null, null, null],
+    "no amount, no paise: not a payment",
+  );
+  assert.deepEqual(
+    money("1000 udhaar"),
+    [1000, "charged", "pending", null],
+    "udhaar is no money word, so 1000 is a bare number",
+  );
+  assert.deepEqual(
+    money("Sharma ji ke liye 500 rupaye, ho gaya"),
+    [500, "charged", null, null],
+    "liye after ke",
+  );
+  assert.deepEqual(
+    money("Sharma ji ki Swift, 700 rupaye nahi liye"),
+    [700, "charged", null, null],
+    "nahi cancels it",
+  );
+  assert.deepEqual(money("Sharma ji ki Swift, 700 rupaye le liye"), [
+    700,
+    "charged",
+    "received",
+    null,
+  ]);
+  assert.deepEqual(money("Sharma ji ki Swift, 700 rupaye baaki"), [
+    700,
+    "charged",
+    "pending",
+    null,
+  ]);
+  assert.equal(
+    p("Sharma ji ki Swift, 700 rupaye, 300 mile").fields.payment,
+    null,
+    "the first amount's clause decides",
+  );
+  assert.equal(
+    p("Sharma ji ki Swift, 700 rupaye, paise baaki hain").fields.payment,
+    "pending",
+    "paise names the payment clause",
+  );
+  assert.equal(p("Sharma ji ki Swift, 700 rupaye, paise baaki hain").fields.work_done, null);
+});
+
+test("status words", () => {
+  assert.deepEqual(money("job 139, chain set order kar diya"), [null, null, null, "waiting_parts"]);
+  assert.equal(p("Sharma ji ki Swift, parts ka wait").fields.status, "waiting_parts");
+  assert.equal(p("Sharma ji ki Swift, kaam chal raha hai").fields.status, "in_progress");
+  assert.equal(p("Sharma ji ki Swift, kaam ho gaya").fields.status, "completed");
+  assert.equal(p("Sharma ji ki Swift, काम हो गया").fields.status, "completed");
+  assert.equal(p("Sharma ji ki Swift, theek kar diya").fields.status, "completed");
+  assert.equal(
+    p("Sharma ji ki Swift, mangwaya, kaam ho gaya").fields.status,
+    "completed",
+    "the last status said wins",
+  );
+});
+
+test("de di is completed only straight after gaadi or the vehicle's label", () => {
+  assert.equal(p("gaadi de di").fields.status, "completed");
+  assert.equal(p("गाड़ी दे दी").fields.status, "completed");
+  assert.equal(p("Swift de di").fields.status, "completed");
+  assert.equal(p("Sharma ji ki Swift de diya").fields.status, "completed");
+  assert.equal(p("customer ko bill de di").fields.status, null);
+  assert.equal(p("ग्राहक को बिल दे दी").fields.status, null);
+  assert.equal(
+    p("Reddy ji ki Baleno de di").fields.status,
+    "completed",
+    "a new vehicle's label too",
+  );
+});
+
+test("a negated status", () => {
+  assert.deepEqual(money("kaam complete nahi hua", onPage(TEAM_CTX)), [
+    null,
+    null,
+    null,
+    "in_progress",
+  ]);
+  assert.deepEqual(money("काम complete नहीं हुआ", onPage(TEAM_CTX)), [
+    null,
+    null,
+    null,
+    "in_progress",
+  ]);
+  assert.equal(
+    p("Sharma ji ki Swift, kaam chalu nahi hua").fields.status,
+    null,
+    "only a completed word flips",
+  );
+  assert.equal(p("Sharma ji ki Swift, order nahi kiya").fields.status, null);
+  assert.equal(p("Sharma ji ki Swift, order kar diya nahi").fields.status, null);
+});
+
+// ---------------------------------------------------------------- B7: text fields
+
+const text = (t: string, ctx: ParseCtx = TEAM_CTX) => {
+  const { fields } = p(t, ctx);
+  return [fields.diagnosis, fields.work_done, fields.needs];
+};
+
+test("text fields of the sample lines, cut from the speaker's own words", () => {
+  assert.deepEqual(text(IM_WORK, SOLO_CTX), [
+    "MCB baar baar trip ho raha tha",
+    "naya MCB lagaya",
+    null,
+  ]);
+  assert.deepEqual(text(IM_WORK_D, SOLO_CTX), [
+    "MCB बार-बार trip हो रहा था",
+    "नया MCB लगाया",
+    null,
+  ]);
+  assert.deepEqual(text(RAJU_FIND), [
+    "aage ke brake pad ghis gaye hain",
+    null,
+    "naye lagane padenge",
+  ]);
+  assert.deepEqual(text(RAJU_FIND_D), ["आगे के brake pad घिस गए हैं", null, "नए लगाने पड़ेंगे"]);
+  assert.deepEqual(text(RAJU_WORK), [null, "naye brake pad laga diye", null]);
+  assert.deepEqual(text(RAJU_WORK_D), [null, "नए brake pad लगा दिए", null]);
+});
+
+test("speech with no commas is one clause; the status phrase stays when words remain", () => {
+  const u = p("Sharma ji ki Swift naye brake pad laga diye pandrah sau rupaye gaadi de di");
+  assert.equal(u.fields.diagnosis, null);
+  assert.equal(u.fields.needs, null);
+  assert.ok(u.fields.work_done?.includes("naye brake pad laga diye"));
+  assert.equal(u.fields.amount, 1500);
+  assert.equal(u.fields.status, "completed");
+  assert.equal(u.target.ref, REF.swift);
+});
+
+test("clauses that carry no text", () => {
+  assert.deepEqual(text("1500 rupaye liye"), [null, null, null]);
+  assert.deepEqual(text("Sharma ji ki Swift, gaadi de di"), [null, null, null]);
+  assert.deepEqual(text("Sharma ji ki Swift, paise baaki hain"), [null, null, null]);
+  assert.deepEqual(text("Sharma ji ne paanch sau rupaye de diye"), [null, null, null]);
+  assert.deepEqual(text("4321 ka kaam ho gaya"), [null, null, null]);
+  assert.deepEqual(text("Sharma ji ki gaadi ka kaam ho gaya"), [null, null, null]);
+  assert.deepEqual(text("1234 wali Swift, kaam chalu"), [null, null, null]);
+});
+
+test("a finding, a work, a need", () => {
+  assert.deepEqual(text("job 139, chain set order kar diya"), [
+    null,
+    "chain set order kar diya",
+    null,
+  ]);
+  assert.deepEqual(text("Sharma ji ki Swift, battery chahiye"), [null, null, "battery chahiye"]);
+  assert.deepEqual(text("Sharma ji ki Swift, tyre badla, brake theek kiya"), [
+    null,
+    "tyre badla, brake theek kiya",
+    null,
+  ]);
+  assert.deepEqual(text("Sharma ji ki Swift, brake kharab hai, tyre badla"), [
+    "brake kharab hai",
+    "tyre badla",
+    null,
+  ]);
+  assert.deepEqual(text("Sharma ji ki Swift, brake pad ghis gaye, clutch toota"), [
+    "brake pad ghis gaye, clutch toota",
+    null,
+    null,
+  ]);
+});
+
+test("the stored text keeps the speaker's spacing rules: one space, hyphens kept", () => {
+  assert.equal(
+    p("Sharma ji ki Swift ,  naye brake   pad laga diye  ").fields.work_done,
+    "naye brake pad laga diye",
+  );
+  assert.equal(
+    p("Sharma ji ki Swift, naye brake-pad laga diye").fields.work_done,
+    "naye brake-pad laga diye",
+  );
+});
+
+test("a new job: the rest is the complaint", () => {
+  for (const t of [
+    "Naya job, Verma ji ki Activa, self start nahi ho raha",
+    "नया job, वर्मा जी की Activa, self start नहीं हो रहा",
+  ]) {
+    const u = p(t);
+    assert.equal(u.intent, "new_job");
+    assert.equal(u.target.ref, REF.activa);
+    assert.equal(
+      u.fields.complaint,
+      t.includes("नहीं") ? "self start नहीं हो रहा" : "self start nahi ho raha",
+    );
+    assert.equal(u.fields.diagnosis, null);
+    assert.equal(u.fields.work_done, null);
+    assert.equal(u.fields.needs, null);
+  }
+});
+
+test("a new job with an assignee and a due day (P1 item 1 phrases are cut out of the text)", () => {
+  for (const [t, complaint] of [
+    [
+      "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai.",
+      "self start nahi ho raha",
+    ],
+    [
+      "नया job, वर्मा जी की Activa, self start नहीं हो रहा, राजू को दो, कल तक देनी है।",
+      "self start नहीं हो रहा",
+    ],
+  ] as const) {
+    const u = p(t);
+    assert.equal(u.intent, "new_job", t);
+    assert.equal(u.fields.complaint, complaint, t);
+    assert.equal(u.fields.due, "tomorrow", t);
+    assert.equal(u.fields.assignee_said, "Raju", t);
+    assert.equal(u.fields.amount, null, "the 2 of 'ko do' is not an amount");
+  }
+  assert.equal(
+    p("Naya job, Verma ji ki Activa, self start nahi ho raha, aaj tak").fields.due,
+    "today",
+  );
+  assert.equal(
+    p("Naya job, Verma ji ki Activa, aaj self start nahi ho raha").fields.due,
+    null,
+    "aaj needs tak or deni hai",
+  );
+  assert.equal(p("Naya job, Verma ji ki Activa, brake, shaam tak deni hai").fields.due, "today");
+  assert.equal(
+    p("Naya job, Verma ji ki Activa, brake, parson tak dena hai").fields.due,
+    "day_after",
+  );
+  assert.equal(
+    p("Naya job, Verma ji ki Activa, brake, Zoya ko do").fields.assignee_said,
+    null,
+    "an unknown member",
+  );
+});
+
+// ---------------------------------------------------------------- B7: the sample lines whole
+
+function want(
+  intent: Intent,
+  target: Partial<Understood["target"]>,
+  fields: Partial<Understood["fields"]> = {},
+  rest: Partial<Pick<Understood, "correct" | "count_type">> = {},
+): Understood {
+  const e = emptyUnderstood(intent);
+  return { ...e, target: { ...e.target, ...target }, fields: { ...e.fields, ...fields }, ...rest };
+}
+
+const SAMPLE_LINES: [string, string, ParseCtx, Understood][] = [
+  [
+    "Imran history",
+    "Sharma ji ke yahan pehle kya kiya tha?",
+    SOLO_CTX,
+    want("ask_history", { named: true, ref: "c1", customer_said: "Sharma ji" }),
+  ],
+  [
+    "Imran history (Devanagari)",
+    "शर्मा जी के यहाँ पहले क्या किया था?",
+    SOLO_CTX,
+    want("ask_history", { named: true, ref: "c1", customer_said: "Sharma ji" }),
+  ],
+  [
+    "Imran work",
+    IM_WORK,
+    SOLO_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "c1", customer_said: "Sharma ji" },
+      {
+        diagnosis: "MCB baar baar trip ho raha tha",
+        work_done: "naya MCB lagaya",
+        amount: 450,
+        amount_kind: "charged",
+        payment: "received",
+      },
+    ),
+  ],
+  [
+    "Imran work (Devanagari)",
+    IM_WORK_D,
+    SOLO_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "c1", customer_said: "Sharma ji" },
+      {
+        diagnosis: "MCB बार-बार trip हो रहा था",
+        work_done: "नया MCB लगाया",
+        amount: 450,
+        amount_kind: "charged",
+        payment: "received",
+      },
+    ),
+  ],
+  [
+    "Raju history",
+    "Sharma ji ki Swift mein pehle kya hua tha?",
+    TEAM_CTX,
+    want("ask_history", {
+      named: true,
+      ref: "v1",
+      customer_said: "Sharma ji",
+      vehicle_said: "Swift",
+    }),
+  ],
+  [
+    "Raju history (Devanagari)",
+    "शर्मा जी की Swift में पहले क्या हुआ था?",
+    TEAM_CTX,
+    want("ask_history", {
+      named: true,
+      ref: "v1",
+      customer_said: "Sharma ji",
+      vehicle_said: "Swift",
+    }),
+  ],
+  [
+    "Raju finding",
+    RAJU_FIND,
+    TEAM_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift" },
+      {
+        diagnosis: "aage ke brake pad ghis gaye hain",
+        needs: "naye lagane padenge",
+        amount: 1500,
+        amount_kind: "estimate",
+      },
+    ),
+  ],
+  [
+    "Raju finding (Devanagari)",
+    RAJU_FIND_D,
+    TEAM_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift" },
+      {
+        diagnosis: "आगे के brake pad घिस गए हैं",
+        needs: "नए लगाने पड़ेंगे",
+        amount: 1500,
+        amount_kind: "estimate",
+      },
+    ),
+  ],
+  [
+    "Raju work",
+    RAJU_WORK,
+    TEAM_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift" },
+      {
+        work_done: "naye brake pad laga diye",
+        amount: 1500,
+        amount_kind: "charged",
+        status: "completed",
+      },
+    ),
+  ],
+  [
+    "Raju work (Devanagari)",
+    RAJU_WORK_D,
+    TEAM_CTX,
+    want(
+      "update_job",
+      { named: true, ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift" },
+      {
+        work_done: "नए brake pad लगा दिए",
+        amount: 1500,
+        amount_kind: "charged",
+        status: "completed",
+      },
+    ),
+  ],
+  ["Hata do", "Hata do.", TEAM_CTX, want("undo", {})],
+  ["Hata do (Devanagari)", "हटा दो।", TEAM_CTX, want("undo", {})],
+  [
+    "Naya job",
+    "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai.",
+    TEAM_CTX,
+    want(
+      "new_job",
+      { named: true, ref: "v10", customer_said: "Verma ji", vehicle_said: "Activa" },
+      { complaint: "self start nahi ho raha", due: "tomorrow", assignee_said: "Raju" },
+    ),
+  ],
+  [
+    "Nahi, amount barah sau hai",
+    "Nahi, amount barah sau hai.",
+    TEAM_CTX,
+    want(
+      "correct",
+      {},
+      { amount: 1200, amount_kind: "charged" },
+      { correct: { field: "amount", value: 1200 } },
+    ),
+  ],
+  [
+    "Nahi, amount barah sau hai (Devanagari)",
+    "नहीं, amount बारह सौ है।",
+    TEAM_CTX,
+    want(
+      "correct",
+      {},
+      { amount: 1200, amount_kind: "charged" },
+      { correct: { field: "amount", value: 1200 } },
+    ),
+  ],
+  [
+    "Kitne job parts ke wait mein hain",
+    "Kitne job parts ke wait mein hain?",
+    TEAM_CTX,
+    want("ask_count", {}, {}, { count_type: "waiting_parts" }),
+  ],
+  [
+    "Kitne job parts ke wait mein hain (Devanagari)",
+    "कितने job parts के wait में हैं?",
+    TEAM_CTX,
+    want("ask_count", {}, {}, { count_type: "waiting_parts" }),
+  ],
+  ["Sab theek hai", "Sab theek hai.", TEAM_CTX, want("confirm_jobs", {})],
+  ["Sab theek hai (Devanagari)", "सब ठीक है।", TEAM_CTX, want("confirm_jobs", {})],
+];
+
+test("sample lines: the full Understood equals a fixture written by hand", () => {
+  for (const [name, line, ctx, expected] of SAMPLE_LINES) {
+    assert.deepEqual(parse(line, ctx), expected, name);
+  }
+});
+
+test("parse does not change its context", () => {
+  const before = structuredClone(TEAM_CTX);
+  parse(RAJU_WORK, TEAM_CTX);
+  parse(RAJU_FIND_D, TEAM_CTX);
+  assert.deepEqual(TEAM_CTX, before);
+});

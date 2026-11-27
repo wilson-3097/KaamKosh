@@ -1,0 +1,640 @@
+// The rules parser (design 4.4). The no-key path, the model's fallback, and the check on every amount.
+import {
+  ASSIGNEE,
+  COMPLETED,
+  CONFIRM_ALL,
+  CONFIRM_NAME,
+  CONNECTORS,
+  CORRECTION_START,
+  COUNT_BAAKI,
+  COUNT_LATE,
+  COUNT_OK,
+  COUNT_OPEN,
+  COUNT_WAIT,
+  COUNT_WORDS,
+  DE_DI,
+  DUE_DAYS,
+  DUE_EVENING,
+  DUE_TAIL,
+  ESTIMATE_WORDS,
+  FILLER_WORDS,
+  FINDING_WORDS,
+  findPhrase,
+  GAADI,
+  HISTORY,
+  HONORIFICS,
+  IN_PROGRESS,
+  LEFTOVER_WORDS,
+  MONEY_WORDS,
+  matchAt,
+  NEED_WORDS,
+  NEW_JOB,
+  NO,
+  PAST_WORDS,
+  PAYMENT_CONTEXT,
+  PAYMENT_PENDING_Q,
+  PENDING,
+  type Phrase,
+  QUESTION_WORDS,
+  RECEIVED,
+  TODAY_Q,
+  TOTAL_WORDS,
+  UNDO,
+  WAITING_PARTS,
+} from "./lexicon.ts";
+import { sameStrict, toLatin } from "./names.ts";
+import { findNumbers, NUMBER_WORDS, type Num, type Tok, tokenize } from "./numbers.ts";
+import {
+  emptyUnderstood,
+  type Intent,
+  type ParseCtx,
+  type RefEntry,
+  type Understood,
+} from "./types.ts";
+
+type Span = { start: number; end: number };
+type Fields = Understood["fields"];
+
+const KI_KA_KE = new Set(["ki", "ka", "ke", "की", "का", "के"]);
+const SECTOR = new Set(["sector", "सेक्टर"]);
+const JOB = new Set(["job", "जॉब", "जोब"]);
+const LIYE = new Set(["liye", "लिए", "लिये"]);
+const DUE_VALUE = new Map([
+  ["aaj", "today"],
+  ["आज", "today"],
+  ["kal", "tomorrow"],
+  ["कल", "tomorrow"],
+  ["parson", "day_after"],
+  ["परसों", "day_after"],
+]);
+// Words that are never part of a new name or a new vehicle
+const KNOWN_WORDS: Phrase[][] = [
+  CONNECTORS,
+  LEFTOVER_WORDS,
+  MONEY_WORDS,
+  NEED_WORDS,
+  ESTIMATE_WORDS,
+  TOTAL_WORDS,
+  RECEIVED,
+  PENDING,
+  PAYMENT_CONTEXT,
+  COMPLETED,
+  DE_DI,
+  WAITING_PARTS,
+  IN_PROGRESS,
+  FINDING_WORDS,
+  QUESTION_WORDS,
+  HONORIFICS,
+  FILLER_WORDS,
+  DUE_DAYS,
+  DUE_EVENING,
+  NEW_JOB,
+  HISTORY,
+  PAST_WORDS,
+  ASSIGNEE,
+];
+// A clause left with only these (and status phrases) carries no text
+const NO_TEXT: Phrase[][] = [LEFTOVER_WORDS, CONNECTORS, HONORIFICS];
+
+const longest = (tokens: Tok[], i: number, lists: Phrase[][]) =>
+  Math.max(0, ...lists.map((list) => matchAt(tokens, i, list)));
+const isDeva = (s: string) => /\p{Script=Devanagari}/u.test(s);
+const overlaps = (a: Span, b: Span | null | undefined) => !!b && a.start < b.end && a.end > b.start;
+
+function isKnownWord(tokens: Tok[], i: number): boolean {
+  const norm = tokens[i]?.norm ?? "";
+  return longest(tokens, i, KNOWN_WORDS) > 0 || /^\d+$/.test(norm) || NUMBER_WORDS.has(norm);
+}
+
+/** "Reddi ji": the Latin form of a Devanagari name, for a new record. */
+function latinName(s: string): string {
+  if (!isDeva(s)) return s;
+  return toLatin(s)
+    .split(" ")
+    .map((w) => (["ji", "sahab", "bhai"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+/** The first span of up to three words, in one clause, that strictly matches the name or its spoken form. */
+function windowMatch(tokens: Tok[], name: string, spoken: string | null): Span | null {
+  for (let len = 3; len >= 1; len--) {
+    for (let i = 0; i + len <= tokens.length; i++) {
+      if (tokens[i]?.clause !== tokens[i + len - 1]?.clause) continue;
+      const said = tokens
+        .slice(i, i + len)
+        .map((t) => t.text)
+        .join(" ");
+      if (sameStrict(said, { name, spoken })) return { start: i, end: i + len };
+    }
+  }
+  return null;
+}
+
+function wordsAt(tokens: Tok[], words: string[]): Span | null {
+  for (let i = 0; i + words.length <= tokens.length; i++) {
+    if (words.every((w, k) => tokens[i + k]?.norm === w))
+      return { start: i, end: i + words.length };
+  }
+  return null;
+}
+
+type Hit = {
+  e: RefEntry;
+  cust: Span | null;
+  veh: Span | null;
+  plateAt: number;
+  place: Span | null;
+};
+
+function entryHits(tokens: Tok[], ctx: ParseCtx): Hit[] {
+  const memo = new Map<string, Span | null>();
+  const look = (name: string | null, spoken: string | null) => {
+    if (!name) return null;
+    const key = `${name}|${spoken}`;
+    if (!memo.has(key)) memo.set(key, windowMatch(tokens, name, spoken));
+    return memo.get(key) ?? null;
+  };
+  return ctx.entries.map((e) => ({
+    e,
+    cust: look(e.customer, e.customer_spoken),
+    veh: look(e.vehicle, e.vehicle_spoken),
+    plateAt: e.plate_last4 ? tokens.findIndex((t) => t.norm === e.plate_last4) : -1,
+    place: e.place
+      ? wordsAt(
+          tokens,
+          tokenize(e.place).tokens.map((t) => t.norm),
+        )
+      : null,
+  }));
+}
+
+/** "job 141": the job number and the tokens it came from. */
+function findJob(tokens: Tok[]): { number: number; span: Span } | null {
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const next = tokens[i + 1]?.norm ?? "";
+    if (JOB.has(tokens[i]?.norm ?? "") && /^\d+$/.test(next))
+      return { number: Number(next), span: { start: i, end: i + 2 } };
+  }
+  return null;
+}
+
+/** "{name} (ji, sahab, bhai) ki, ka or ke" at a position: a customer the shop has not seen. */
+function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: boolean } | null {
+  for (const k of [1, 2]) {
+    const hon = start + k;
+    const conn = matchAt(tokens, hon + 1, CONNECTORS);
+    const words = tokens.slice(start, hon);
+    if (
+      words.length === k &&
+      matchAt(tokens, hon, HONORIFICS) === 1 &&
+      conn > 0 &&
+      KI_KA_KE.has(tokens[hon + 1]?.norm ?? "") &&
+      words.every(
+        (_, j) =>
+          !isKnownWord(tokens, start + j) && tokens[start + j]?.clause === tokens[hon]?.clause,
+      )
+    ) {
+      return {
+        name: { start, end: hon + 1 },
+        conn: { start: hon + 1, end: hon + 1 + conn },
+        home: conn > 1,
+      };
+    }
+  }
+  return null;
+}
+
+/** In a shop, the next one or two words (in the clause, up to a known word) are the vehicle. */
+function captureVehicle(tokens: Tok[], start: number): Span | null {
+  let end = start;
+  while (
+    end < start + 2 &&
+    tokens[end]?.clause === tokens[start]?.clause &&
+    !isKnownWord(tokens, end)
+  )
+    end++;
+  return end > start ? { start, end } : null;
+}
+
+type Target = {
+  target: Understood["target"];
+  remove: Set<number>; // tokens that name the job: they are not text
+  labelEnds: Set<number>; // a token that follows a vehicle label starts here
+  known: boolean; // a known customer, vehicle, plate or job number
+};
+
+function findTarget(
+  text: string,
+  tokens: Tok[],
+  ctx: ParseCtx,
+  job: { number: number; span: Span } | null,
+  newJobEnd: number | null,
+  isNewJob: boolean,
+): Target {
+  const raw = (s: Span) => {
+    const a = tokens[s.start];
+    const b = tokens[s.end - 1];
+    return a && b ? text.slice(a.start, b.end).replace(/\s+/g, " ") : "";
+  };
+  const hits = entryHits(tokens, ctx);
+  const plated = hits.filter((h) => h.plateAt >= 0);
+  const custHit = hits.find((h) => h.cust);
+
+  // The vehicle whose plate appears; else the entries whose customer appears, narrowed by a vehicle
+  // label that also appears; else the entries whose label appears.
+  let cands = plated;
+  if (cands.length === 0) {
+    const byCust = hits.filter((h) => h.cust);
+    const narrowed = byCust.filter((h) => h.veh);
+    cands =
+      byCust.length > 0 ? (narrowed.length > 0 ? narrowed : byCust) : hits.filter((h) => h.veh);
+  }
+  const placed = cands.filter((h) => h.place);
+  if (placed.length > 0) cands = placed;
+
+  const fresh = custHit
+    ? null
+    : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ?? newName(tokens, 0));
+  // a new customer is not another customer's vehicle
+  if (fresh && plated.length === 0) cands = [];
+  const captured =
+    fresh && !fresh.home && ctx.shopKind === "team" ? captureVehicle(tokens, fresh.conn.end) : null;
+
+  const remove = new Set<number>();
+  const labelEnds = new Set<number>();
+  const cut = (s: Span | null, connector = true) => {
+    if (!s) return;
+    for (let i = s.start; i < s.end; i++) remove.add(i);
+    const n = connector ? matchAt(tokens, s.end, CONNECTORS) : 0;
+    for (let i = s.end; i < s.end + n; i++) remove.add(i);
+  };
+  for (const h of hits) {
+    cut(h.cust);
+    cut(h.veh);
+    if (h.veh) labelEnds.add(h.veh.end);
+    if (h.plateAt >= 0) cut({ start: h.plateAt, end: h.plateAt + 1 });
+  }
+  for (const h of cands) cut(h.place);
+  cut(job?.span ?? null);
+  if (fresh) {
+    cut(fresh.name, false);
+    cut(fresh.conn, false);
+  }
+  cut(captured);
+  if (captured) labelEnds.add(captured.end);
+
+  const candVeh = cands.find((h) => h.veh);
+  const vehSpan = candVeh?.veh ?? captured;
+  const custSpan = custHit?.cust ?? fresh?.name ?? null;
+  const placeHit = cands.find((h) => h.place);
+  const plate =
+    plated[0]?.e.plate_last4 ??
+    (isNewJob
+      ? tokens.find((t) => /^\d{4}$/.test(t.norm) && t.norm !== String(job?.number))?.norm
+      : undefined);
+  const known = hits.some((h) => h.cust || h.veh || h.plateAt >= 0) || job !== null;
+
+  const t = emptyUnderstood("unknown").target;
+  t.job_number = job?.number ?? null;
+  t.plate_last4 = plate ?? null;
+  t.named = known || fresh !== null || plate !== undefined;
+  if (cands.length === 1) t.ref = cands[0]?.e.ref ?? null;
+  else t.alternatives = cands.slice(0, 3).map((h) => h.e.ref);
+  if (custSpan) {
+    const said = raw(custSpan);
+    t.customer_said = custHit
+      ? isDeva(said)
+        ? (custHit.e.customer ?? said)
+        : said
+      : latinName(said);
+  }
+  if (vehSpan) {
+    const said = raw(vehSpan);
+    t.vehicle_said = candVeh
+      ? isDeva(said)
+        ? (candVeh.e.vehicle ?? said)
+        : said
+      : latinName(said);
+  }
+  if (placeHit?.place) t.place_said = raw(placeHit.place);
+  return { target: t, remove, labelEnds, known };
+}
+
+function readPayment(tokens: Tok[], amounts: Num[]) {
+  // The first amount's clause is read first, and only there does "follows an amount" count.
+  // Any clause with paise, paisa or payment may carry a payment word of its own.
+  const home = amounts[0] ? tokens[amounts[0].start]?.clause : undefined;
+  const clauses = [...new Set(tokens.map((t) => t.clause))].sort(
+    (a, b) => Number(b === home) - Number(a === home),
+  );
+  for (const c of clauses) {
+    const idx = tokens.flatMap((t, i) => (t.clause === c ? [i] : []));
+    const context = idx.filter((i) => matchAt(tokens, i, PAYMENT_CONTEXT) > 0);
+    for (let k = 0; k < idx.length; ) {
+      const i = idx[k] ?? 0;
+      const rec = matchAt(tokens, i, RECEIVED);
+      const pen = matchAt(tokens, i, PENDING);
+      const len = Math.max(rec, pen);
+      if (len === 0) {
+        k++;
+        continue;
+      }
+      k += len;
+      const prev = tokens[i - 1];
+      const cancelled = prev !== undefined && matchAt(tokens, i - 1, NO) === 1; // "nahi" just before it
+      const afterKe =
+        LIYE.has(tokens[i]?.norm ?? "") && (prev?.norm === "ke" || prev?.norm === "के");
+      const follows =
+        c === home && amounts.some((a) => tokens[a.start]?.clause === c && a.start < i);
+      if (!cancelled && !afterKe && (follows || context.length > 0)) {
+        return {
+          payment: rec >= pen ? ("received" as const) : ("pending" as const),
+          at: { start: i, end: i + len },
+          context,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function readStatus(tokens: Tok[], labelEnds: Set<number>) {
+  const marks: [Phrase[], NonNullable<Fields["status"]>][] = [
+    [COMPLETED, "completed"],
+    [WAITING_PARTS, "waiting_parts"],
+    [IN_PROGRESS, "in_progress"],
+  ];
+  const idx = new Set<number>();
+  let status: Fields["status"] = null;
+  for (let i = 0; i < tokens.length; ) {
+    let len = 0;
+    let kind: NonNullable<Fields["status"]> = "completed";
+    for (const [list, k] of marks) {
+      const n = matchAt(tokens, i, list);
+      if (n > len) [len, kind] = [n, k];
+    }
+    // "de di" counts only straight after gaadi or a vehicle's label
+    const dd = matchAt(tokens, i, DE_DI);
+    if (dd > len && i > 0 && (matchAt(tokens, i - 1, GAADI) > 0 || labelEnds.has(i)))
+      [len, kind] = [dd, "completed"];
+    if (len === 0) {
+      i++;
+      continue;
+    }
+    for (let j = i; j < i + len; j++) idx.add(j);
+    const negated = matchAt(tokens, i + len, NO) > 0;
+    if (!negated) status = kind;
+    else if (kind === "completed") status = "in_progress";
+    i += len;
+  }
+  return { status, idx };
+}
+
+function pickAmounts(
+  tokens: Tok[],
+  nums: Num[],
+  ctx: ParseCtx,
+  o: { correction: boolean; newJob: boolean; labelEnds: Set<number> },
+): Num[] {
+  if (o.correction) return nums; // any number in a correction
+  const money = nums.filter((n) => n.hasCurrencyMark || matchAt(tokens, n.end, MONEY_WORDS) > 0);
+  if (money.length > 0) return money;
+  const plates = new Set(ctx.entries.map((e) => e.plate_last4));
+  return nums.filter((n) => {
+    const norm = tokens[n.start]?.norm ?? "";
+    const aPlate = n.end - n.start === 1 && /^\d{4}$/.test(norm) && (o.newJob || plates.has(norm));
+    return (
+      n.value >= 50 &&
+      !aPlate &&
+      !o.labelEnds.has(n.start) &&
+      !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
+    );
+  });
+}
+
+/** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
+function readDue(tokens: Tok[]): { span: Span; due: string } | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const evening = matchAt(tokens, i, DUE_EVENING);
+    const day = evening > 0 ? 0 : matchAt(tokens, i, DUE_DAYS);
+    if (evening + day === 0) continue;
+    let end = i + evening + day;
+    const first = end;
+    for (let n = matchAt(tokens, end, DUE_TAIL); n > 0; n = matchAt(tokens, end, DUE_TAIL))
+      end += n;
+    if (evening > 0 || end > first)
+      return {
+        span: { start: i, end },
+        due: evening > 0 ? "today" : (DUE_VALUE.get(tokens[i]?.norm ?? "") ?? ""),
+      };
+  }
+  return null;
+}
+
+/** "{member} ko do": the member's name, and the tokens of the phrase. */
+function readAssignee(tokens: Tok[], ctx: ParseCtx): { name: string; span: Span } | null {
+  for (let i = 1; i < tokens.length; i++) {
+    const n = matchAt(tokens, i, ASSIGNEE);
+    const prev = tokens[i - 1];
+    const m =
+      n > 0 && prev
+        ? ctx.members.find((x) => sameStrict(prev.text, { name: x.name, spoken: x.name_spoken }))
+        : undefined;
+    if (m) return { name: m.name, span: { start: i - 1, end: i + n } };
+  }
+  return null;
+}
+
+function countType(tokens: Tok[]): Understood["count_type"] {
+  const has = (list: Phrase[]) => findPhrase(tokens, list) !== null;
+  if (has(COUNT_WAIT)) return "waiting_parts";
+  if (has(COUNT_OK)) return "awaiting_ok";
+  if (has(COUNT_LATE)) return "overdue";
+  if (
+    has(COUNT_BAAKI) &&
+    findPhrase(tokens, COUNT_WORDS) &&
+    tokens.some((t) => t.norm === "kitna" || t.norm === "कितना")
+  )
+    return "payment_pending";
+  if (has(COUNT_OPEN) || has(COUNT_BAAKI)) return "open";
+  return null;
+}
+
+type Read = ReturnType<typeof read>;
+
+function read(text: string, ctx: ParseCtx) {
+  const { tokens } = tokenize(text);
+  const newJob = findPhrase(tokens, NEW_JOB);
+  const job = findJob(tokens);
+  const undo = findPhrase(tokens, UNDO);
+  const nums = findNumbers(tokens).filter((n) => !overlaps(n, job?.span) && !overlaps(n, undo));
+  const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
+  const st = readStatus(tokens, tg.labelEnds);
+  // starts with nahi or galat and carries a value: a number, or a status word
+  const correction =
+    matchAt(tokens, 0, CORRECTION_START) > 0 && (nums.length > 0 || st.idx.size > 0);
+  const amounts = pickAmounts(tokens, nums, ctx, {
+    correction,
+    newJob: newJob !== null,
+    labelEnds: tg.labelEnds,
+  });
+  const pay = readPayment(tokens, amounts);
+  const due = readDue(tokens);
+  const who = readAssignee(tokens, ctx);
+
+  // Text: from each clause remove what names the job, the amount with its money word, a payment
+  // word that counted, a due phrase, an assignee phrase and the new-job words.
+  const remove = new Set(tg.remove);
+  const drop = (s: Span | null | undefined) => {
+    for (let i = s?.start ?? 0; i < (s?.end ?? 0); i++) remove.add(i);
+  };
+  for (const n of amounts) {
+    drop(n);
+    drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
+  }
+  if (pay) {
+    drop(pay.at);
+    for (const i of pay.context) drop({ start: i, end: i + 1 });
+  }
+  drop(due?.span);
+  drop(who?.span);
+  drop(newJob);
+
+  const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {
+    complaint: [],
+    diagnosis: [],
+    work_done: [],
+    needs: [],
+  };
+  for (const c of new Set(tokens.map((t) => t.clause))) {
+    const rem = tokens.flatMap((t, i) => (t.clause === c && !remove.has(i) ? [i] : []));
+    const toks = rem.flatMap((i) => (tokens[i] ? [tokens[i]] : []));
+    let content = false;
+    for (let k = 0; k < rem.length && !content; ) {
+      if (st.idx.has(rem[k] ?? -1)) k++;
+      else {
+        const n = longest(toks, k, NO_TEXT);
+        content = n === 0;
+        k += n;
+      }
+    }
+    if (!content) continue;
+    // cut from the original text: a gap between neighbours stays (a hyphen), spaces collapse
+    const said = toks.map((t, k) => {
+      const prev = toks[k - 1];
+      if (!prev) return t.text;
+      const gap =
+        rem[k] === (rem[k - 1] ?? -2) + 1
+          ? text.slice(prev.end, t.start).replace(/\s+/g, " ")
+          : " ";
+      return (gap.trim() === "" ? " " : gap) + t.text;
+    });
+    const slot = newJob
+      ? "complaint"
+      : findPhrase(toks, FINDING_WORDS)
+        ? "diagnosis"
+        : findPhrase(toks, NEED_WORDS)
+          ? "needs"
+          : "work_done";
+    parts[slot].push(said.join(""));
+  }
+  const joined = (k: keyof typeof parts) => (parts[k].length > 0 ? parts[k].join(", ") : null);
+
+  let kind: Fields["amount_kind"] = null;
+  const first = amounts[0];
+  if (first) {
+    const c = tokens[first.start]?.clause;
+    const inClause = (list: Phrase[]) =>
+      tokens.some((t, i) => t.clause === c && matchAt(tokens, i, list) > 0);
+    const needNoWork = findPhrase(tokens, NEED_WORDS) !== null && parts.work_done.length === 0;
+    kind =
+      inClause(ESTIMATE_WORDS) || needNoWork
+        ? "estimate"
+        : inClause(TOTAL_WORDS)
+          ? "total"
+          : "charged";
+  }
+  return {
+    tokens,
+    newJob,
+    job,
+    tg,
+    st,
+    correction,
+    amounts,
+    pay,
+    due,
+    who,
+    kind,
+    text: {
+      complaint: joined("complaint"),
+      diagnosis: joined("diagnosis"),
+      work_done: joined("work_done"),
+      needs: joined("needs"),
+    },
+  };
+}
+
+function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood["count_type"] } {
+  const { tokens } = r;
+  const has = (list: Phrase[]) => findPhrase(tokens, list) !== null;
+  const whole = (list: Phrase[]) => matchAt(tokens, 0, list) === tokens.length;
+  let count: Understood["count_type"] = null;
+  const pick = (intent: Intent) => ({ intent, count });
+  if (whole(UNDO)) return pick("undo"); // 1
+  if (r.correction) return pick("correct"); // 2
+  if (r.newJob) return pick("new_job"); // 3
+  if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
+  if (has(TODAY_Q)) return pick("ask_today"); // 5
+  if (has(COUNT_WORDS)) {
+    // 6: with no pair that fits there is nothing to count, and row 7 answers
+    count = countType(tokens);
+    if (count) return pick("ask_count");
+  }
+  if (has(QUESTION_WORDS)) return pick("unknown"); // 7
+  if (has(PAYMENT_PENDING_Q) && r.amounts.length === 0 && !r.tg.known) {
+    count = "payment_pending"; // 8
+    return pick("ask_count");
+  }
+  const nameThen = findPhrase(tokens, CONFIRM_NAME);
+  if (whole(CONFIRM_ALL) || (nameThen && nameThen.start > 0 && nameThen.end === tokens.length))
+    return pick("confirm_jobs"); // 9
+  const update =
+    r.st.idx.size > 0 ||
+    r.amounts.length > 0 ||
+    has(NEED_WORDS) ||
+    has(FINDING_WORDS) ||
+    r.tg.known ||
+    ctx.onJobPage;
+  return pick(update ? "update_job" : "unknown"); // 10, 11
+}
+
+export function parse(text: string, ctx: ParseCtx): Understood {
+  const r = read(text, ctx);
+  if (r.tokens.length === 0) return emptyUnderstood("unknown");
+  const { intent: resolved, count } = pickIntent(r, ctx);
+  const u = emptyUnderstood(resolved);
+  u.count_type = count;
+  if (["ask_history", "confirm_jobs", "correct", "update_job", "new_job"].includes(resolved))
+    u.target = r.tg.target;
+  if (resolved === "update_job" || resolved === "new_job" || resolved === "correct") {
+    const f = u.fields;
+    const first = r.amounts[0];
+    f.amount = first?.value ?? null;
+    f.amount_kind = first ? r.kind : null;
+    f.payment = r.pay?.payment ?? null;
+    f.status = r.st.status;
+    if (resolved === "correct") {
+      if (first) u.correct = { field: "amount", value: first.value };
+      else if (f.status) u.correct = { field: "status", value: f.status };
+    } else {
+      Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
+    }
+  }
+  return u;
+}
+
+/** Every amount the rules see, in order. The checks compare the model's amount with these. */
+export function findAmounts(text: string, ctx: ParseCtx): number[] {
+  return read(text, ctx).amounts.map((n) => n.value);
+}

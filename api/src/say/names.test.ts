@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { nameKey, normDeva, sameLoose, sameStrict, toLatin } from "./names.ts";
+
+test("nameKey drops honorifics, spaces and case", () => {
+  for (const s of ["Sharma ji", "sharma", "SHARMA JI "]) assert.equal(nameKey(s), "sharma");
+  assert.equal(nameKey("Khan sahab"), "khan");
+  assert.equal(nameKey("Wagon R"), "vagonr");
+  assert.equal(nameKey("WagonR"), "vagonr");
+  assert.equal(nameKey("Singh bhai"), "singh");
+  assert.equal(nameKey("Phool"), "fool"); // ph -> f
+});
+
+test("nameKey drops the Devanagari honorifics too", () => {
+  assert.equal(nameKey("खान साहब"), "khan");
+  assert.equal(nameKey("राजू भाई"), "raju");
+});
+
+test("toLatin reads Devanagari names", () => {
+  assert.equal(toLatin("शर्मा"), "sharma");
+  assert.equal(toLatin("राजू"), "raju");
+  assert.equal(toLatin("खान"), "khan");
+  assert.equal(toLatin("शर्मा जी"), "sharma ji");
+  assert.equal(toLatin("नया"), "naya");
+  assert.equal(toLatin("जॉब"), "job");
+});
+
+test("toLatin leaves Latin alone but lowercases it", () => {
+  assert.equal(toLatin("Sharma Ji"), "sharma ji");
+});
+
+test("sameStrict: equal keys, or equal spoken forms", () => {
+  assert.equal(sameStrict("शर्मा जी", { name: "Sharma ji", spoken: "शर्मा जी" }), true);
+  assert.equal(sameStrict("वर्मा जी", { name: "Verma ji", spoken: "वर्मा जी" }), true);
+  assert.equal(sameStrict("Sharma", { name: "Sharma ji", spoken: null }), true);
+  assert.equal(sameStrict("Sharm", { name: "Sharma ji", spoken: null }), false);
+  assert.equal(sameStrict("Verma", { name: "Sharma ji", spoken: "शर्मा जी" }), false);
+  assert.equal(sameStrict("Sharm", { name: "Sharma ji", spoken: "शर्मा जी" }), false);
+});
+
+test("sameStrict: spoken form compares after normDeva", () => {
+  assert.equal(sameStrict("ज़रूर", { name: "Zarur", spoken: "जरूर" }), true);
+});
+
+test("normDeva drops the nukta and folds chandrabindu into anusvara", () => {
+  assert.equal(normDeva("ज़रूर"), normDeva("जरूर"));
+  assert.equal(normDeva("हूँ"), normDeva("हूं"));
+  assert.equal(normDeva("हूँ"), "हूं");
+  assert.equal(normDeva("ड़"), "ड"); // precomposed ड़ (U+095C) also loses its nukta
+});
+
+test("normDeva turns danda and punctuation into single spaces", () => {
+  assert.equal(normDeva("हटा दो।"), "हटा दो");
+  assert.equal(normDeva("  क्या,  हुआ?  "), "क्या हुआ");
+  assert.equal(normDeva("a-b"), "a b");
+});
+
+test("normDeva composes (NFC)", () => {
+  assert.equal(normDeva("क़"), normDeva("क़"));
+});
+
+test("sameLoose: vowels dropped, one letter off from four letters up", () => {
+  assert.equal(sameLoose("Sharma", "Shrma"), true);
+  assert.equal(sameLoose("Sharma", "Sharmaa"), true);
+  assert.equal(sameLoose("Sharma", "Verma"), false);
+  assert.equal(sameLoose("Das", "Dan"), false);
+  assert.equal(sameLoose("Rao", "Rai"), true); // both are "r": the rule as written
+});
+
+test("sameLoose: one letter off needs a key of four letters", () => {
+  // "kmr" vs "kmz": three letters, one off: false. "kmrn" vs "kmrz": four letters: true
+  assert.equal(sameLoose("Kamar", "Kamaz"), false);
+  assert.equal(sameLoose("Kamran", "Kamraz"), true);
+});
+
+test("empty strings never throw and never match", () => {
+  assert.equal(normDeva(""), "");
+  assert.equal(toLatin(""), "");
+  assert.equal(nameKey(""), "");
+  assert.equal(sameStrict("", { name: "", spoken: "" }), false);
+  assert.equal(sameStrict("", { name: "Sharma ji", spoken: null }), false);
+  assert.equal(sameStrict("ji", { name: "ji", spoken: null }), false);
+  assert.equal(sameLoose("", ""), false);
+  assert.equal(sameLoose("Sharma", ""), false);
+  assert.equal(sameLoose("aeiou", "aeiou"), false);
+});

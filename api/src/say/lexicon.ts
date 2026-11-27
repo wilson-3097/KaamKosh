@@ -1,0 +1,130 @@
+// The parser's word lists: Appendix B of the design, copied row by row.
+// One list serves both scripts: phrases are stored as normalised tokens and matched on Tok.norm.
+import { type Tok, tokenize } from "./numbers.ts";
+
+export type Phrase = readonly string[];
+
+/** "a b, c d" and a Devanagari cell, as normalised token phrases. Empty entries and repeats are dropped. */
+export function phrases(latin: string, deva = ""): Phrase[] {
+  const seen = new Set<string>();
+  const out: Phrase[] = [];
+  for (const entry of `${latin},${deva}`.split(",")) {
+    const words = tokenize(entry).tokens.map((t) => t.norm);
+    const key = words.join(" ");
+    if (words.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      out.push(words);
+    }
+  }
+  return out;
+}
+
+/** Length of the longest phrase of the list that starts at token i, or 0. */
+export function matchAt(tokens: Tok[], i: number, list: readonly Phrase[]): number {
+  let best = 0;
+  for (const p of list) {
+    if (p.length > best && p.every((w, k) => tokens[i + k]?.norm === w)) best = p.length;
+  }
+  return best;
+}
+
+/** The first match of any phrase of the list: a token range, end exclusive. */
+export function findPhrase(
+  tokens: Tok[],
+  list: readonly Phrase[],
+): { start: number; end: number } | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const n = matchAt(tokens, i, list);
+    if (n > 0) return { start: i, end: i + n };
+  }
+  return null;
+}
+
+export const UNDO = phrases("hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए");
+export const NAHI_ALONE = phrases("nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है");
+export const CORRECTION_START = phrases("nahi, nahin, nhi, galat", "नहीं, नही, गलत");
+export const NEW_JOB = phrases("naya job, job card banao", "नया job, नया जॉब, job card बनाओ");
+
+export const HISTORY = phrases("history");
+export const PAST_WORDS = phrases("pehle, pahle, pichhli", "पहले, पिछली");
+export const QUESTION_WORDS = phrases(
+  "kya, kaun, kab, kahan, kyun, kitna, kitne, kitni",
+  "क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी",
+);
+export const COUNT_WORDS = phrases("kitna, kitne, kitni", "कितना, कितने, कितनी");
+// the count pairs of 4.4 row 6, in the order they are tried
+export const COUNT_WAIT = phrases("parts, wait");
+export const COUNT_OK = phrases("OK, confirm");
+export const COUNT_LATE = phrases("late, overdue");
+export const COUNT_BAAKI = phrases("baaki, baki", "बाकी");
+export const COUNT_OPEN = phrases("open");
+export const PAYMENT_PENDING_Q = phrases(
+  "paisa baaki, paise baaki, kiska baaki",
+  "पैसा बाकी, पैसे बाकी, किसका बाकी",
+);
+export const TODAY_Q = phrases("aaj kya hua", "आज क्या हुआ");
+export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठीक है");
+export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
+
+export const MONEY_WORDS = phrases(
+  "rupaye, rupay, rupees, rs, liye, mile, baaki, ka kharcha, ka kharch",
+  "रुपये, रुपए, रूपये, लिए, लिये, मिले, बाकी, का खर्चा, का खर्च",
+);
+export const NEED_WORDS = phrases(
+  "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
+  "चाहिए, चाहिये, पड़ेगा, पड़ेगी, पड़ेंगे, लगेगा, लगेगी, लगेंगे",
+);
+export const ESTIMATE_WORDS = [...NEED_WORDS, ...phrases("kharcha, kharch", "खर्चा, खर्च")];
+export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
+// "liye" counts only when it does not come after "ke": the parser checks that
+export const RECEIVED = phrases(
+  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid",
+  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये",
+);
+export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
+export const PAYMENT_CONTEXT = phrases("paise, paisa, payment", "पैसे, पैसा");
+
+export const COMPLETED = phrases(
+  "complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
+  "काम हो गया, काम खत्म, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट",
+);
+// Appendix B lists "de di" and "de diya" with the completed words, but only straight after gaadi
+// or a vehicle's label. Kept apart so that "bill de di" is not completed in either script.
+export const DE_DI = phrases("de di, de diya", "दे दी, दे दिया");
+export const GAADI = phrases("gaadi, gadi", "गाड़ी");
+export const WAITING_PARTS = phrases(
+  "order kiya, order kiye, order kar diya, order kar diye, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
+  "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
+);
+export const IN_PROGRESS = phrases(
+  "kaam chalu, kaam chal raha hai, dekh raha hoon, khol diya",
+  "काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया",
+);
+
+// P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
+export const DUE_DAYS = phrases("aaj, kal, parson", "आज, कल, परसों");
+export const DUE_EVENING = phrases("shaam tak", "शाम तक");
+export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
+export const ASSIGNEE = phrases("ko do, ko de do", "को दो, को दे दो");
+export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
+export const NO = phrases("nahi, no", "नहीं");
+export const POSITION = phrases(
+  "pehla, pehli, doosra, doosri, teesra, teesri",
+  "पहला, पहली, दूसरा, दूसरी, तीसरा, तीसरी",
+);
+
+export const CONNECTORS = phrases(
+  "ki, ka, ke, ke ghar, ke yahan, ke liye, wali, wale, mein, ne, ko, se",
+  "की, का, के, के घर, के यहाँ, के लिए, के लिये, वाली, वाले, में, मे, ने, को, से",
+);
+export const HONORIFICS = phrases("ji, sahab, bhai", "जी, साहब, भाई");
+export const FINDING_WORDS = phrases(
+  "kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal",
+  "खराब, टूटा, टूटी, घिस, आवाज़, बंद, बन्द, नहीं चल, लीक, ट्रिप",
+);
+export const LEFTOVER_WORDS = phrases(
+  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam",
+  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम",
+);
+// Plan decision 14: with these, "pehle kya hua tha?" names nothing. Appendix B's left-over list has none of them.
+export const FILLER_WORDS = phrases("hua, hui, hue, kiya, kiye", "हुआ, हुई, हुए, किया, किए");

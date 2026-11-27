@@ -1,0 +1,293 @@
+// Tokenizer and number reading (design 4.4 "Numbers" and "Matching"; plan decision 10).
+import { normDeva } from "./names.ts";
+
+// value, Latin spellings, Devanagari spellings. Keys are folded when the map is built.
+const WORDS: [number, string, string][] = [
+  [1, "ek", "एक"],
+  [2, "do", "दो"],
+  [3, "teen", "तीन"],
+  [4, "char, chaar", "चार"],
+  [5, "paanch, panch", "पांच, पाँच"],
+  [6, "chhe, chhah, chhai", "छह, छः, छे"],
+  [7, "saat", "सात"],
+  [8, "aath", "आठ"],
+  [9, "nau", "नौ"],
+  [10, "das", "दस"],
+  [11, "gyarah, gyaarah", "ग्यारह"],
+  [12, "barah, baarah", "बारह"],
+  [13, "terah", "तेरह"],
+  [14, "chaudah", "चौदह"],
+  [15, "pandrah, pandraah", "पंद्रह, पन्द्रह"],
+  [16, "solah", "सोलह"],
+  [17, "satrah", "सत्रह"],
+  [18, "atharah, athaarah", "अठारह"],
+  [19, "unnis, unnees", "उन्नीस"],
+  [20, "bees", "बीस"],
+  [21, "ikkis, ikkees", "इक्कीस"],
+  [22, "baais, baaees", "बाईस"],
+  [23, "teis, teees", "तेईस"],
+  [24, "chaubis, chaubees", "चौबीस"],
+  [25, "pachchis, pacchis, pachis, pachees", "पच्चीस"],
+  [26, "chhabbis, chabbis", "छब्बीस"],
+  [27, "sattais, sattaees", "सत्ताईस"],
+  [28, "atthais, atthaees", "अट्ठाईस, अठाईस"],
+  [29, "untis, unatees", "उनतीस"],
+  [30, "tees", "तीस"],
+  [31, "ikattis", "इकतीस"],
+  [32, "battis, batees", "बत्तीस"],
+  [33, "taintis", "तैंतीस"],
+  [34, "chauntis", "चौंतीस"],
+  [35, "paintis", "पैंतीस"],
+  [36, "chhattis, chattis", "छत्तीस"],
+  [37, "saintis", "सैंतीस"],
+  [38, "adtis, artis", "अड़तीस"],
+  [39, "unataalis, untalis", "उनतालीस"],
+  [40, "chaalis, chalis", "चालीस"],
+  [41, "iktaalis, iktalis", "इकतालीस"],
+  [42, "bayaalis, bayalis", "बयालीस"],
+  [43, "taintaalis, tentalis", "तैंतालीस"],
+  [44, "chauvaalis, chavalis", "चौवालीस, चवालीस"],
+  [45, "paintaalis, paitalis", "पैंतालीस"],
+  [46, "chhiyaalis, chiyalis", "छियालीस"],
+  [47, "saintaalis, saitalis", "सैंतालीस"],
+  [48, "adtaalis, artalis", "अड़तालीस"],
+  [49, "unchaas, unanchas", "उनचास"],
+  [50, "pachaas, pachas", "पचास"],
+  [51, "ikyaavan, ikyavan", "इक्यावन"],
+  [52, "baavan, bavan", "बावन"],
+  [53, "tirpan, trepan", "तिरपन"],
+  [54, "chauvan, chauwan", "चौवन"],
+  [55, "pachpan", "पचपन"],
+  [56, "chhappan, chappan", "छप्पन"],
+  [57, "sattaavan, sattavan", "सत्तावन"],
+  [58, "atthaavan, atthavan", "अट्ठावन"],
+  [59, "unsath", "उनसठ"],
+  [60, "saath, sath", "साठ"],
+  [61, "iksath", "इकसठ"],
+  [62, "baasath, basath", "बासठ"],
+  [63, "tirsath", "तिरसठ"],
+  [64, "chaunsath", "चौंसठ"],
+  [65, "painsath", "पैंसठ"],
+  [66, "chhiyaasath, chiyasath", "छियासठ"],
+  [67, "sadsath", "सड़सठ"],
+  [68, "adsath", "अड़सठ"],
+  [69, "unhattar", "उनहत्तर"],
+  [70, "sattar", "सत्तर"],
+  [71, "ikahattar", "इकहत्तर"],
+  [72, "bahattar", "बहत्तर"],
+  [73, "tihattar", "तिहत्तर"],
+  [74, "chauhattar", "चौहत्तर"],
+  [75, "pachhattar, pachattar", "पचहत्तर"],
+  [76, "chhihattar", "छिहत्तर"],
+  [77, "satahattar", "सतहत्तर"],
+  [78, "athahattar", "अठहत्तर"],
+  [79, "unyaasi, unasi", "उनासी"],
+  [80, "assi", "अस्सी"],
+  [81, "ikyaasi", "इक्यासी"],
+  [82, "bayaasi", "बयासी"],
+  [83, "tiraasi", "तिरासी"],
+  [84, "chaurasi", "चौरासी"],
+  [85, "pachaasi", "पचासी"],
+  [86, "chhiyaasi", "छियासी"],
+  [87, "sattaasi", "सतासी"],
+  [88, "atthaasi", "अट्ठासी"],
+  [89, "navaasi", "नवासी"],
+  [90, "nabbe", "नब्बे"],
+  [91, "ikyaanave", "इक्यानवे"],
+  [92, "baanave", "बानवे"],
+  [93, "tiraanave", "तिरानवे"],
+  [94, "chauraanave", "चौरानवे"],
+  [95, "pachaanave", "पचानवे"],
+  [96, "chhiyaanave", "छियानवे"],
+  [97, "sattaanave", "सत्तानवे"],
+  [98, "atthaanave", "अट्ठानवे"],
+  [99, "ninyaanave, ninyanave", "निन्यानवे"],
+];
+
+const fold = (s: string) =>
+  normDeva(s)
+    .toLowerCase()
+    .replace(/[०-९]/g, (d) => String((d.codePointAt(0) ?? 0x966) - 0x966));
+
+/** 1 to 99, Latin and Devanagari spellings; keys are already folded. */
+export const NUMBER_WORDS: ReadonlyMap<string, number> = (() => {
+  const map = new Map<string, number>();
+  for (const [value, latin, deva] of WORDS) {
+    for (const spelling of `${latin}, ${deva}`.split(", ")) {
+      const key = fold(spelling);
+      const have = map.get(key);
+      if (have !== undefined && have !== value)
+        throw new Error(`number word ${key}: ${have} and ${value}`);
+      map.set(key, value);
+    }
+  }
+  return map;
+})();
+
+const UNIT = new Map([
+  ["sau", 100],
+  ["सौ", 100],
+  ["hazaar", 1000],
+  ["hazar", 1000],
+  ["hajaar", 1000],
+  ["hajar", 1000],
+  ["हजार", 1000],
+]);
+const HALF_WORDS = new Map([
+  ["dedh", 1.5],
+  ["derh", 1.5],
+  ["डेढ", 1.5],
+  ["dhai", 2.5],
+  ["ढाई", 2.5],
+]);
+// saadhe adds a half, sava a quarter; paune takes a quarter off
+const SHIFT = new Map([
+  ["saadhe", 0.5],
+  ["sadhe", 0.5],
+  ["saade", 0.5],
+  ["साढे", 0.5],
+  ["sava", 0.25],
+  ["सवा", 0.25],
+  ["paune", -0.25],
+  ["pone", -0.25],
+  ["पौने", -0.25],
+]);
+
+export type Tok = {
+  text: string; // as said
+  norm: string; // lowercased, normDeva'd, Devanagari digits to ASCII
+  clause: number;
+  start: number; // offsets of text in the original string
+  end: number;
+  cur?: boolean; // a currency mark (₹, Rs, /-) came with this token
+};
+
+const D = "0-9०-९";
+// One scan of the original string. Order matters: a thousands number before a plain word,
+// a currency mark before a word. Everything else (quotes, brackets, hyphens) is a separator.
+const PIECE = new RegExp(
+  `(?<thousands>[${D}]+(?:,[${D}]{3}(?![${D}]))+)` +
+    `|(?<pre>₹|(?<![\\p{L}\\p{M}\\p{N}])rs\\.?(?=\\s*[${D}]))` +
+    `|(?<post>/-)` +
+    `|(?<word>[\\p{L}\\p{M}\\p{N}]+)` +
+    `|(?<brk>[,.?!;।॥…])`,
+  "giu",
+);
+
+/** Words, with the clause of each. Clauses split at , . ? ! ; the danda and …; hyphens split words only. */
+export function tokenize(text: string): { tokens: Tok[]; clauseOf: number[] } {
+  const tokens: Tok[] = [];
+  let clause = 0;
+  let open = false; // the current clause has a token
+  let mark = false; // a ₹ or Rs waits for its number
+  for (const m of text.matchAll(PIECE)) {
+    const g = m.groups ?? {};
+    const start = m.index ?? 0;
+    if (g.brk !== undefined) {
+      if (open) clause++;
+      open = false;
+      mark = false;
+    } else if (g.pre !== undefined) {
+      mark = true;
+    } else if (g.post !== undefined) {
+      const prev = tokens[tokens.length - 1];
+      if (prev) prev.cur = true;
+    } else {
+      const word = m[0];
+      const tok: Tok = {
+        text: word,
+        norm: fold(word.replace(/,/g, "")),
+        clause,
+        start,
+        end: start + word.length,
+      };
+      if (mark) tok.cur = true;
+      mark = false;
+      open = true;
+      tokens.push(tok);
+    }
+  }
+  return { tokens, clauseOf: tokens.map((t) => t.clause) };
+}
+
+export type Num = { value: number; start: number; end: number; hasCurrencyMark: boolean };
+
+type Term = { value: number; unit: number; next: number; ok: boolean };
+
+function readTerm(toks: Tok[], i: number): Term | null {
+  const first = toks[i];
+  if (!first) return null;
+  // the token at k, only inside this clause
+  const at = (k: number) => (toks[k]?.clause === first.clause ? toks[k] : undefined);
+  const whole = (k: number): number | null => {
+    const t = at(k);
+    if (!t) return null;
+    if (/^\d+$/.test(t.norm)) return Number(t.norm);
+    // "ke saath" is "with", not 60
+    if ((t.norm === "saath" || t.norm === "sath") && at(k - 1)?.norm === "ke") return null;
+    return NUMBER_WORDS.get(t.norm) ?? null;
+  };
+  let q: number;
+  let j = i + 1;
+  const w = first.norm;
+  const n = whole(i);
+  const shift = SHIFT.get(w);
+  if (n !== null) {
+    q = n;
+  } else if (HALF_WORDS.has(w)) {
+    q = HALF_WORDS.get(w) ?? 0;
+  } else if (shift !== undefined) {
+    const m = whole(i + 1);
+    if (m !== null) {
+      q = m + shift;
+      j = i + 2;
+    } else if (shift !== 0.5 && UNIT.has(at(i + 1)?.norm ?? "")) {
+      q = 1 + shift; // "sava sau", "paune sau"
+    } else {
+      return { value: 0, unit: 1, next: i + 1, ok: false };
+    }
+  } else if (UNIT.has(w)) {
+    q = 1;
+    j = i; // the unit is the word itself
+  } else {
+    return null;
+  }
+  const unit = UNIT.get(at(j)?.norm ?? "") ?? 1;
+  const value = q * unit;
+  return { value, unit, next: unit === 1 ? j : j + 1, ok: Number.isInteger(value) && value > 0 };
+}
+
+/** Every whole number above zero, with its token range (end exclusive). Never joins across a clause break. */
+export function findNumbers(tokens: Tok[]): Num[] {
+  const out: Num[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const t = readTerm(tokens, i);
+    if (!t) {
+      i++;
+      continue;
+    }
+    if (!t.ok) {
+      i = t.next; // a failed term swallows its words: "saadhe teen" is not 3
+      continue;
+    }
+    let total = t.value;
+    let last = t.unit;
+    let end = t.next;
+    while (last > 1) {
+      const s = readTerm(tokens, end);
+      if (!s?.ok || s.unit >= last || tokens[end]?.clause !== tokens[i]?.clause) break;
+      total += s.value;
+      last = s.unit;
+      end = s.next;
+    }
+    out.push({
+      value: total,
+      start: i,
+      end,
+      hasCurrencyMark: tokens.slice(i, end).some((x) => x.cur),
+    });
+    i = end;
+  }
+  return out;
+}

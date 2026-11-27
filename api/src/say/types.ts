@@ -1,0 +1,125 @@
+// The types of the sentence loop (design section 1, 4.2). Pure types, plus one constructor.
+import type { Card, JobStatus } from "@kaamkosh/shared/types";
+
+/** One vehicle or machine, or one customer who has none. ref is "v" + machine id, or "c" + customer id. */
+export type RefEntry = {
+  ref: string;
+  customer: string | null;
+  customer_spoken: string | null;
+  place: string | null;
+  vehicle: string | null;
+  vehicle_spoken: string | null;
+  plate_last4: string | null;
+  job_number: number | null;
+  status: JobStatus | null;
+};
+
+/** entries: every entry of the shop, most recently active first. */
+export type ParseCtx = {
+  shopKind: "solo" | "team";
+  onJobPage: boolean;
+  entries: RefEntry[];
+  members: { name: string; name_spoken: string | null }[];
+  jobNumbers: number[];
+};
+
+export type Fast =
+  | { kind: "undo" }
+  | { kind: "undo_if_recent" }
+  | { kind: "history_unnamed" }
+  | null;
+
+export type Note = "amount_dropped" | "two_amounts";
+
+export type Found =
+  | { kind: "job"; job_id: number; chosen_by: "named" | "page" | "recent" | "choice" }
+  | { kind: "customer"; customer_id: number | null; new_name: string | null }
+  | { kind: "no_active"; ref: string }
+  | { kind: "several"; job_ids: number[] }
+  | { kind: "none_fit" }
+  | { kind: "none_named" };
+
+export type Req = {
+  sessionId: string;
+  userId: number;
+  clientId: string;
+  transcript: string;
+  source: string;
+};
+
+export type Outcome = { card: Card; reply: { hi: string; en: string } };
+
+export type Intent =
+  | "update_job"
+  | "ask_history"
+  | "undo"
+  | "unknown"
+  | "new_job"
+  | "correct"
+  | "ask_count"
+  | "ask_today"
+  | "confirm_jobs";
+
+export type Understood = {
+  intent: Intent;
+  target: {
+    named: boolean;
+    job_number: number | null;
+    ref: string | null;
+    alternatives: string[];
+    customer_said: string | null;
+    place_said: string | null;
+    vehicle_said: string | null;
+    plate_last4: string | null;
+  };
+  fields: {
+    complaint: string | null;
+    diagnosis: string | null;
+    work_done: string | null;
+    parts: string[];
+    needs: string | null;
+    amount: number | null;
+    amount_kind: "charged" | "estimate" | "total" | null;
+    payment: "received" | "pending" | null;
+    status: "in_progress" | "waiting_parts" | "completed" | null;
+    due: string | null;
+    assignee_said: string | null;
+  };
+  correct: {
+    field: "amount" | "status" | "work_done" | "diagnosis";
+    value: string | number;
+  } | null;
+  count_type: "open" | "overdue" | "waiting_parts" | "awaiting_ok" | "payment_pending" | null;
+};
+
+/** Every field null, false or []. */
+export function emptyUnderstood(intent: Intent): Understood {
+  return {
+    intent,
+    target: {
+      named: false,
+      job_number: null,
+      ref: null,
+      alternatives: [],
+      customer_said: null,
+      place_said: null,
+      vehicle_said: null,
+      plate_last4: null,
+    },
+    fields: {
+      complaint: null,
+      diagnosis: null,
+      work_done: null,
+      parts: [],
+      needs: null,
+      amount: null,
+      amount_kind: null,
+      payment: null,
+      status: null,
+      due: null,
+      assignee_said: null,
+    },
+    correct: null,
+    count_type: null,
+  };
+}
