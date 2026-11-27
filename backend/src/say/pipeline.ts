@@ -419,11 +419,14 @@ async function decide(
     touched: out.change?.job_ids[0],
   });
   if (checked.u.intent === "correct") {
-    // Nothing named and no job page: the job of the speaker's last change (design 5.4).
+    // Nothing named: the open page's job, else the job of the speaker's last change (design 5.4).
+    // A solo account resolves to a customer, so this is also how a solo correction finds its job.
     let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
-    const lastJob = last?.job_ids[0];
-    if (found.kind === "none_named" && lastJob !== undefined && last?.kind !== "confirm")
-      found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
+    const lastJob = last?.kind !== "confirm" ? last?.job_ids[0] : undefined;
+    if (found.kind !== "job" && !checked.u.target.named) {
+      if (pageJobId !== null) found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
+      else if (lastJob !== undefined) found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
+    }
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {

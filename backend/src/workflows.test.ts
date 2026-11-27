@@ -345,6 +345,32 @@ test("W9: only the speaker's own update, or a manager's; nothing to change", asy
   assert.equal((await kit.say(meena, { text: line })).reply?.en, "Nothing to change.");
 });
 
+test("W9: a solo correction changes Imran's last job; undo restores it", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  await kit.say(t, { text: S(2).latin });
+  const r = await kit.say(t, { text: "Nahi, amount saat sau hai" });
+  assert.equal(r.reply?.en, "Job 13 (Sharma ji): amount changed from ₹450 to ₹700.");
+  assert.equal(r.card?.kind === "saved" && r.card.job.total, 700);
+  assert.equal(
+    (await kit.say(t, { text: "hata do" })).reply?.en,
+    "Removed the last change on Sharma ji.",
+  );
+  assert.equal((await jobsOf(kit, t))[0]?.total, 450);
+});
+
+test("W9: an update corrected by someone else can no longer be undone by its author", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const meena = await kit.login(...MEENA);
+  await kit.say(raju, { text: S(5).latin });
+  await kit.say(meena, { text: "Nahi, job 141 ka amount 1300 hai" });
+  assert.equal(
+    (await kit.say(raju, { text: "hata do" })).reply?.en,
+    "That job changed since. Say a new update.",
+  );
+});
+
 test("W9: the undo of a correction is refused once someone else changed the job", async () => {
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);

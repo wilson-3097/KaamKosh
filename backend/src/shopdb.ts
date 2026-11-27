@@ -78,6 +78,8 @@ export type ShopDb = {
   revertChange(logId: number, byUserId: number, at: Date): Promise<void>;
   /** Any change_log row on the job or its updates with an id above `logId`. */
   changedAfter(jobId: number, logId: number): Promise<boolean>;
+  /** The update has been corrected since it was saved (any change_log row on it). */
+  updateCorrected(updateId: number): Promise<boolean>;
   maxUpdateId(jobId: number): Promise<number>;
 
   // The manager's OK (P1 item 3)
@@ -575,6 +577,15 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [jobIds, shopId, byUserId],
       );
       return rows.length;
+    },
+
+    async updateCorrected(updateId) {
+      const rows = await db.query(
+        `SELECT 1 FROM change_log l JOIN job_update u ON u.id = l.entity_id JOIN job j ON j.id = u.job_id
+          WHERE l.entity = 'update' AND l.entity_id = $1 AND j.shop_id = $2 LIMIT 1`,
+        [updateId, shopId],
+      );
+      return rows.length > 0;
     },
 
     async maxUpdateId(jobId) {

@@ -616,7 +616,8 @@ export async function applyUndo(
   const logIds = last.log_ids ?? [];
   if (
     (await shop.hasUpdatesAfter(jobId, last.update_id)) ||
-    (logIds.length > 0 && (await shop.changedAfter(jobId, Math.max(...logIds))))
+    (logIds.length > 0 && (await shop.changedAfter(jobId, Math.max(...logIds)))) ||
+    (logIds.length === 0 && (await shop.updateCorrected(last.update_id)))
   ) {
     return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), cleared: false };
   }
@@ -833,7 +834,7 @@ export async function applyConfirm(
   if (req.role !== "manager") return { ...errorCard(reply.r33()), change: null };
   let awaiting = (await summaryOf(shop, now)).tiles.awaiting_ok;
   if (jobId !== null) awaiting = awaiting.filter((j) => j.id === jobId);
-  else if (u?.target.named) {
+  else if (u && (u.target.named || u.target.ref !== null || u.target.alternatives.length > 0)) {
     const refs = new Set(
       [u.target.ref, ...u.target.alternatives].filter((r): r is string => r !== null),
     );
