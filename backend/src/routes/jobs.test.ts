@@ -57,9 +57,34 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
       assignee_hi: "राजू",
       overdue: false,
       confirmed: false,
+      confirmed_by: null,
+      confirmed_by_hi: null,
+      confirmed_at: null,
       completed_at: null,
+      at: "2026-11-28T04:30:00.000Z", // created 2 hours before the seed, no update yet
+      work: { hi: "ब्रेक से आवाज़ आ रही है", en: "Noise from the brakes" }, // no update: the complaint
     },
   );
+});
+
+test("a row carries its latest work line, latest activity and who confirmed it (B1, J1, H3)", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const list = await jobs(kit, await kit.login(...RAJU));
+  const j139 = list.find((j) => j.number === 139);
+  assert.deepEqual(j139?.work, { hi: "चेन सेट चाहिए", en: "Needs a chain set" });
+  const j136 = list.find((j) => j.number === 136);
+  assert.deepEqual(j136?.work, { hi: "गैस लीक मिली", en: "Found a gas leak" });
+  const j135 = list.find((j) => j.number === 135);
+  assert.deepEqual(j135?.work, { hi: "गाड़ी बंद हो जाती है", en: "The vehicle keeps stalling" });
+  for (const j of list) assert.ok(j.at.endsWith("Z"), `job ${j.number}`);
+  const j117 = list.find((j) => j.number === 117);
+  assert.deepEqual([j117?.confirmed_by, j117?.confirmed_by_hi], ["Meena", "मीना"]);
+  assert.ok(j117?.confirmed_at && j117.completed_at && j117.confirmed_at > j117.completed_at);
+  assert.equal(j117?.at, j117?.completed_at);
+
+  const imran = await jobs(kit, await kit.login(...IMRAN));
+  assert.deepEqual(imran[0]?.work, { hi: "सॉकेट बदला", en: "Replaced the socket" });
+  assert.ok(imran.every((j) => j.work !== null && j.confirmed_by === null));
 });
 
 test("overdue, confirmed, due and completed_at read as the design says", async () => {
@@ -213,4 +238,27 @@ test("names and the place come in both scripts; a name with no Devanagari form i
   assert.deepEqual([j?.customer_hi, j?.vehicle_hi], ["Ronald", "Splendor"]);
   const page = JSON.parse((await get(kit, raju, `/api/jobs/${id}`)).body) as JobDetail;
   assert.deepEqual([page.job.place, page.job.place_hi], [null, null]);
+});
+
+test("a cost request's answer reads on its timeline item (I1, I2)", async () => {
+  const kit = await makeKit();
+  const token = await kit.login(...RAJU);
+  const id = await idOf(kit, token, 139);
+  const page = async () =>
+    (JSON.parse((await get(kit, token, `/api/jobs/${id}`)).body) as JobDetail).timeline[0];
+  const t = await page();
+  assert.deepEqual(
+    [t?.decision, t?.reason, t?.decided_by, t?.decided_by_hi, t?.decided_at],
+    [null, null, null, null, null],
+  );
+  await kit.db.query(
+    `UPDATE job_update SET decision = 'sent_back', reason = 'wrong_amount', decided_at = now(),
+            decided_by = (SELECT id FROM "user" WHERE name = 'Meena' LIMIT 1) WHERE job_id = $1`,
+    [id],
+  );
+  const d = await page();
+  assert.deepEqual(
+    [d?.decision, d?.reason, d?.decided_by, d?.decided_by_hi],
+    ["sent_back", "wrong_amount", "Meena", "मीना"],
+  );
 });

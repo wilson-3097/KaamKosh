@@ -70,7 +70,16 @@ export type JobSummary = {
   assignee_hi: string | null;
   overdue: boolean;
   confirmed: boolean;
+  /** Who gave the manager's OK and when (H3); null until confirmed. */
+  confirmed_by: string | null;
+  confirmed_by_hi: string | null;
+  confirmed_at: string | null;
   completed_at: string | null;
+  /** Latest activity: the newest live update, else the job's creation. For day groups. */
+  at: string;
+  /** The newest live update's work (else finding), then its need, in both scripts; a job with no such update
+   * shows its complaint; else null. B1 and J1 rows, the G1 box. */
+  work: Line | null;
 };
 export type TimelineItem = {
   id: number;
@@ -94,6 +103,12 @@ export type TimelineItem = {
   deleted_by: string | null;
   deleted_by_hi: string | null;
   deleted_at: string | null;
+  /** A cost request's answer (I1, I2): null until the manager answers. */
+  decision: "pending" | "approved" | "sent_back" | null;
+  reason: string | null;
+  decided_by: string | null;
+  decided_by_hi: string | null;
+  decided_at: string | null;
 };
 /** One row of the change log (P1 item 2): a field changed by voice or by typing. `update_id` is set when the
  * field belongs to an update. Old and new values are text, as stored. */

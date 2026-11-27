@@ -214,7 +214,17 @@ type SummaryRow = {
   assignee_hi: string | null;
   overdue: boolean;
   confirmed: boolean;
+  confirmed_by: string | null;
+  confirmed_by_hi: string | null;
+  confirmed_at: string | null;
   completed_at: string | null;
+  last_at: string;
+  complaint: string | null;
+  complaint_t: Pair | null;
+  w_work: string | null;
+  w_diagnosis: string | null;
+  w_needs: string | null;
+  w_t: Pairs | null;
 };
 
 const SUMMARY_SQL = `
@@ -223,14 +233,24 @@ const SUMMARY_SQL = `
          j.payment, j.due_date AS due, j.is_repeat, a.name AS assignee,
          coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
-         (j.confirmed_at IS NOT NULL) AS confirmed, j.completed_at,
+         (j.confirmed_at IS NOT NULL) AS confirmed, cb.name AS confirmed_by,
+         coalesce(cb.name_spoken, cb.name) AS confirmed_by_hi, j.confirmed_at, j.completed_at,
+         coalesce((SELECT max(u.created_at) FROM job_update u WHERE u.job_id = j.id AND u.deleted_at IS NULL),
+                  j.created_at) AS last_at,
+         lw.work_done AS w_work, lw.diagnosis AS w_diagnosis, lw.needs AS w_needs, lw.translations AS w_t,
          j.complaint, j.complaint_t, j.customer_id, j.machine_id, c.place, coalesce(c.place_spoken, c.place) AS place_hi
     FROM job j
     LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
     LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
-    LEFT JOIN "user" a ON a.id = j.assigned_to`;
+    LEFT JOIN "user" a ON a.id = j.assigned_to
+    LEFT JOIN "user" cb ON cb.id = j.confirmed_by
+    LEFT JOIN LATERAL (
+      SELECT u.work_done, u.diagnosis, u.needs, u.translations FROM job_update u
+       WHERE u.job_id = j.id AND u.deleted_at IS NULL
+         AND (u.work_done IS NOT NULL OR u.diagnosis IS NOT NULL OR u.needs IS NOT NULL)
+       ORDER BY u.id DESC LIMIT 1) lw ON true`;
 
-function toSummary(r: SummaryRow & { complaint?: string | null }): JobSummary {
+function toSummary(r: SummaryRow): JobSummary {
   return {
     id: r.id,
     number: r.number,
@@ -248,7 +268,21 @@ function toSummary(r: SummaryRow & { complaint?: string | null }): JobSummary {
     assignee_hi: r.assignee_hi,
     overdue: r.overdue,
     confirmed: r.confirmed,
+    confirmed_by: r.confirmed_by,
+    confirmed_by_hi: r.confirmed_by_hi,
+    confirmed_at: r.confirmed_at,
     completed_at: r.completed_at,
+    at: r.last_at,
+    // The newest live update's {what}; a job with none shows its complaint (G1).
+    work:
+      r.w_t !== null
+        ? whatLine({
+            work_done: r.w_work,
+            diagnosis: r.w_diagnosis,
+            needs: r.w_needs,
+            translations: r.w_t,
+          })
+        : lineOf(r.complaint, r.complaint_t),
   };
 }
 
@@ -342,8 +376,6 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     async getJob(id) {
       const rows = await db.query<
         SummaryRow & {
-          complaint: string | null;
-          complaint_t: Pair | null;
           customer_id: number | null;
           machine_id: number | null;
           place: string | null;
@@ -364,8 +396,10 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
                 u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
                 d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at,
-                u.translations
+                u.decision, u.reason, dd.name AS decided_by, coalesce(dd.name_spoken, dd.name) AS decided_by_hi,
+                u.decided_at, u.translations
            FROM job_update u JOIN "user" w ON w.id = u.user_id LEFT JOIN "user" d ON d.id = u.deleted_by
+                LEFT JOIN "user" dd ON dd.id = u.decided_by
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
         [row.id],
       );
