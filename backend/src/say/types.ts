@@ -94,6 +94,8 @@ export type Understood = {
     needs: string | null;
     amount: number | null;
     amount_kind: "charged" | "estimate" | "total" | null;
+    /** P1 item 10: what was paid for parts, said with the parts words; saved as its own `cost` row. */
+    parts_cost: number | null;
     payment: "received" | "pending" | null;
     status: "in_progress" | "waiting_parts" | "completed" | null;
     due: string | null;
@@ -130,6 +132,7 @@ export function emptyUnderstood(intent: Intent): Understood {
       needs: null,
       amount: null,
       amount_kind: null,
+      parts_cost: null,
       payment: null,
       status: null,
       due: null,

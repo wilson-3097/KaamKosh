@@ -405,3 +405,41 @@ test("an invented work line loses its pair even when the transcript has none", (
   assert.equal(r.u.fields.work_done, text);
   assert.deepEqual(r.u.translations, {});
 });
+
+test("P1 item 10: the model's parts_cost stays only when the rules find it as a cost", () => {
+  const text = "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye";
+  const u = update({
+    work_done: "Naya MCB lagaya",
+    amount: 450,
+    amount_kind: "charged",
+    parts_cost: 180,
+  });
+  const ok = check(u, text, SOLO_CTX);
+  assert.ok("u" in ok);
+  assert.deepEqual([ok.u.fields.amount, ok.u.fields.parts_cost, ok.notes], [450, 180, []]);
+  // a cost never said, or the price read as the cost, is dropped and the price still saves
+  for (const wrong of [250, 450]) {
+    const r = check({ ...u, fields: { ...u.fields, parts_cost: wrong } }, text, SOLO_CTX);
+    assert.ok("u" in r);
+    assert.deepEqual([r.u.fields.amount, r.u.fields.parts_cost], [450, null], String(wrong));
+  }
+  // the cost read as the price is not an amount the rules find
+  const swapped = check({ ...u, fields: { ...u.fields, amount: 180 } }, text, SOLO_CTX);
+  assert.ok("u" in swapped);
+  assert.deepEqual([swapped.u.fields.amount, swapped.notes], [null, ["amount_dropped"]]);
+  // a cost alone is something to save
+  const alone = update({ parts_cost: 300 });
+  assert.ok("u" in check(alone, "saamaan 300 ka laga", SOLO_CTX));
+});
+
+test("P1 item 10: the model's shape takes parts_cost, and an output without the key reads it as null", () => {
+  const withCost = { ...raw(), fields: { ...raw().fields, parts_cost: 180 } };
+  assert.equal(checkModelOutput(withCost, RAJU_WORK, TEAM_CTX)?.fields.parts_cost, 180);
+  const { parts_cost: _drop, ...old } = raw().fields;
+  assert.equal(
+    checkModelOutput({ ...raw(), fields: old }, RAJU_WORK, TEAM_CTX)?.fields.parts_cost,
+    null,
+  );
+  const bad = { ...raw(), fields: { ...raw().fields, parts_cost: "180" } };
+  assert.equal(checkModelOutput(bad, RAJU_WORK, TEAM_CTX), null);
+});

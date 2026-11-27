@@ -56,6 +56,7 @@ export const UNDERSTOOD_SCHEMA = obj({
     needs: str,
     amount: num,
     amount_kind: { type: ["string", "null"], enum: ["charged", "estimate", "total", null] },
+    parts_cost: num,
     payment: { type: ["string", "null"], enum: ["received", "pending", null] },
     status: { type: ["string", "null"], enum: ["in_progress", "waiting_parts", "completed", null] },
     due: str,
@@ -92,6 +93,7 @@ Rules:
 - target.ref: copy a "ref" from "entries" when exactly one fits what was said. If you cannot tell between two or three, put their refs in alternatives and set ref to null. Never invent a ref. named is false when no customer, vehicle, plate or job number was said.
 - Text fields (complaint, diagnosis, work_done, needs, customer_said, vehicle_said) use the speaker's own words, never translated or tidied. Leave a field null when it was not said.
 - amount: a whole number of rupees that was said. amount_kind: estimate when said with a need or with "kharcha", total with "total", "kul" or "bill", otherwise charged. payment: received for liye or mile, pending for baaki or udhaar.
+- parts_cost: what was paid for parts or material, said with "ka aaya", "ki aayi", "ka laga", "mein lage", "kharida" after the number, or "saamaan", "maal" or "parts" before it ("MCB 180 ka aaya" is 180). It is never the amount, never a price and never "kharcha"; null when not said.
 - status: in_progress, waiting_parts or completed, or null. "complete nahi hua" is in_progress.
 - translations: for the transcript and for each text field you filled (complaint, diagnosis, work_done, needs), give hi and en; for a field you left null give null for both. hi is the same meaning in natural Hindi written only in Devanagari: English words go in Devanagari too (जॉब, ब्रेक पैड, एमसीबी, सर्विस), digits stay 0 to 9, and no Latin letter is left. en is the same meaning in plain English with no Devanagari. Names keep their usual form in each script (शर्मा जी, Sharma ji). These are for display only: the text fields above still keep the speaker's own words.`;
 

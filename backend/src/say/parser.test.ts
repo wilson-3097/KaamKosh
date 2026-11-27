@@ -834,3 +834,57 @@ test("parse does not change its context", () => {
   parse(RAJU_FIND_D, TEAM_CTX);
   assert.deepEqual(TEAM_CTX, before);
 });
+
+// ---------------------------------------------------------------- P1 item 10: parts cost
+
+test("a parts cost leaves the price and the text alone, in both scripts", () => {
+  const cost = (text: string, ctx: ParseCtx = SOLO_CTX) => {
+    const u = p(text, ctx);
+    const f = u.fields;
+    return [u.intent, f.amount, f.amount_kind, f.payment, f.parts_cost, f.work_done];
+  };
+  assert.deepEqual(cost("Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye"), [
+    "update_job",
+    450,
+    "charged",
+    "received",
+    180,
+    "Naya MCB lagaya",
+  ]);
+  assert.deepEqual(cost("naya MCB lagaya MCB 180 ka aaya saadhe char sau liye"), [
+    "update_job",
+    450,
+    "charged",
+    "received",
+    180,
+    "naya MCB lagaya MCB",
+  ]);
+  assert.deepEqual(cost("नया MCB लगाया, MCB 180 का आया, साढ़े चार सौ लिए"), [
+    "update_job",
+    450,
+    "charged",
+    "received",
+    180,
+    "नया MCB लगाया",
+  ]);
+  // said alone, after saamaan, with rupaye between, with a total
+  assert.deepEqual(cost("saamaan 300 ka laga"), ["update_job", null, null, null, 300, null]);
+  assert.deepEqual(cost("सामान 300 का लगा"), ["update_job", null, null, null, 300, null]);
+  assert.deepEqual(cost("MCB 180 rupaye ka aaya"), ["update_job", null, null, null, 180, null]);
+  assert.deepEqual(cost("battery 3200 ki aayi, 4500 ka kharcha", TEAM_CTX).slice(1, 6), [
+    4500,
+    "estimate",
+    null,
+    3200,
+    null,
+  ]);
+  // work said with no comma before the cost is never lost
+  assert.deepEqual(cost("MCB badla 180 ka aaya").slice(4), [180, "MCB badla"]);
+  // "kharcha" alone stays an estimate; a correction never carries a cost
+  assert.equal(p("chain set ka kharcha 1800").fields.parts_cost, null);
+  assert.equal(p("nahi, amount 2500 hai").fields.parts_cost, null);
+  assert.deepEqual(
+    findAmounts("Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye", SOLO_CTX),
+    [450],
+  );
+});

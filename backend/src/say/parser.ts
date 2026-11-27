@@ -6,12 +6,15 @@ import {
   CONFIRM_NAME,
   CONNECTORS,
   CORRECTION_START,
+  COST_AFTER,
+  COST_BEFORE,
   COUNT_BAAKI,
   COUNT_LATE,
   COUNT_OK,
   COUNT_OPEN,
   COUNT_WAIT,
   COUNT_WORDS,
+  CURRENCY,
   DE_DI,
   DUE_DAYS,
   DUE_EVENING,
@@ -92,6 +95,8 @@ const KNOWN_WORDS: Phrase[][] = [
   HISTORY,
   PAST_WORDS,
   ASSIGNEE,
+  COST_AFTER,
+  COST_BEFORE,
 ];
 // A clause left with only these (and status phrases) carries no text
 const NO_TEXT: Phrase[][] = [LEFTOVER_WORDS, CONNECTORS, HONORIFICS];
@@ -460,6 +465,33 @@ function countType(tokens: Tok[]): Understood["count_type"] {
   return null;
 }
 
+/**
+ * Parts costs (P1 item 10): a number followed (after an optional rupaye) by a parts phrase, or straight after
+ * saamaan, maal or parts (an optional ki, ka or ke between). `span` is what leaves the text: the number, its
+ * words, and the item named before it when that one word is all its clause holds before it ("tubelight 250 ki
+ * aayi"). Work said with no comma ("MCB badla 180 ka aaya") is never lost; it may keep the item's word.
+ */
+function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; span: Span }[] {
+  const out: { num: Num; span: Span }[] = [];
+  for (const n of nums) {
+    const clause = tokens[n.start]?.clause;
+    let end = n.end + matchAt(tokens, n.end, CURRENCY);
+    const after = matchAt(tokens, end, COST_AFTER);
+    end += after;
+    let start = n.start;
+    const link = KI_KA_KE.has(tokens[start - 1]?.norm ?? "") ? 1 : 0;
+    const before = matchAt(tokens, start - 1 - link, COST_BEFORE) === 1;
+    if (before) start -= 1 + link;
+    if (after === 0 && !before) continue;
+    const lead: number[] = [];
+    for (let i = start - 1; i >= 0 && tokens[i]?.clause === clause; i--)
+      if (!taken.has(i)) lead.push(i);
+    const item = lead.length === 1 && !isKnownWord(tokens, lead[0] as number) ? lead : [];
+    out.push({ num: n, span: { start: Math.min(start, ...item), end } });
+  }
+  return out;
+}
+
 type Read = ReturnType<typeof read>;
 
 function read(text: string, ctx: ParseCtx) {
@@ -470,10 +502,13 @@ function read(text: string, ctx: ParseCtx) {
   const nums = findNumbers(tokens).filter((n) => !overlaps(n, job?.span) && !overlaps(n, undo));
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
   const st = readStatus(tokens, tg.labelEnds);
+  const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
+  // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
+  const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
+  const priced = nums.filter((n) => !costs.some((c) => c.num === n));
   // starts with nahi or galat and carries a value: a number, or a status word
-  const correction =
-    matchAt(tokens, 0, CORRECTION_START) > 0 && (nums.length > 0 || st.idx.size > 0);
-  const amounts = pickAmounts(tokens, nums, ctx, {
+  const correction = startsNahi && (priced.length > 0 || st.idx.size > 0);
+  const amounts = pickAmounts(tokens, priced, ctx, {
     correction,
     newJob: newJob !== null,
     labelEnds: tg.labelEnds,
@@ -496,6 +531,7 @@ function read(text: string, ctx: ParseCtx) {
     drop(pay.at);
     for (const i of pay.context) drop({ start: i, end: i + 1 });
   }
+  for (const c of costs) drop(c.span);
   drop(due?.span);
   drop(who?.span);
   drop(newJob);
@@ -562,6 +598,7 @@ function read(text: string, ctx: ParseCtx) {
     st,
     correction,
     amounts,
+    costs,
     pay,
     due,
     who,
@@ -602,6 +639,7 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   const update =
     r.st.idx.size > 0 ||
     r.amounts.length > 0 ||
+    r.costs.length > 0 ||
     has(NEED_WORDS) ||
     has(FINDING_WORDS) ||
     r.tg.known ||
@@ -629,6 +667,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       else if (f.status) u.correct = { field: "status", value: f.status };
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
+      if (resolved === "update_job") f.parts_cost = r.costs[0]?.num.value ?? null;
     }
   }
   return u;
@@ -637,6 +676,11 @@ export function parse(text: string, ctx: ParseCtx): Understood {
 /** Every amount the rules see, in order. The checks compare the model's amount with these. */
 export function findAmounts(text: string, ctx: ParseCtx): number[] {
   return read(text, ctx).amounts.map((n) => n.value);
+}
+
+/** Every parts cost the rules see, in order. The checks hold the model's parts_cost to these. */
+export function findCosts(text: string, ctx: ParseCtx): number[] {
+  return read(text, ctx).costs.map((c) => c.num.value);
 }
 
 /** The job number said ("job 141"), or null. The checks hold the model's job number to it. */

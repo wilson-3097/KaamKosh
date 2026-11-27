@@ -1026,3 +1026,110 @@ test("'All good' and the payment tap stay in their shop; a pending job with no a
     "Payment received",
   );
 });
+
+// ---------------------------------------------------------------- W17: parts cost through /api/say (P1 item 10)
+
+async function hisaabOf(kit: Kit, token: string): Promise<{ earned: number; spent: number }> {
+  const r = await kit.app.inject({
+    method: "GET",
+    url: "/api/hisaab",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(r.statusCode, 200);
+  const h = JSON.parse(r.body) as { earned: { value: number }; spent: { value: number } };
+  return { earned: h.earned.value, spent: h.spent.value };
+}
+const costRows = (kit: Kit, transcript: string) =>
+  kit.db.query<{ amount: number; amount_kind: string; deleted: boolean }>(
+    `SELECT amount, amount_kind, deleted_at IS NOT NULL AS deleted FROM job_update
+      WHERE transcript = $1 ORDER BY id`,
+    [transcript],
+  );
+
+for (const deva of [false, true]) {
+  test(`W17: a price and a parts cost in one sentence, saved, counted and undone together (${deva ? "Devanagari" : "Latin"})`, async () => {
+    const kit = await makeKit();
+    const t = await kit.login(...IMRAN);
+    const before = await hisaabOf(kit, t);
+    const text = deva
+      ? "गुप्ता जी के यहाँ ट्यूबलाइट लगाई, ट्यूबलाइट 250 की आई, चार सौ रुपये लिए।"
+      : "Gupta ji ke yahan tubelight lagayi, tubelight 250 ki aayi, chaar sau rupaye liye.";
+    const r = await kit.say(t, { text });
+    assert.equal(
+      r.reply?.en,
+      "Saved for Gupta ji: work done, ₹400 charged, received, ₹250 parts cost.",
+    );
+    assert.equal(
+      r.reply?.hi,
+      `गुप्ता जी: ${deva ? "ट्यूबलाइट लगाई" : "tubelight lagayi"}, 400 रुपये मिले, सामान 250 रुपये। सेव हो गया।`,
+    );
+    assert.equal(r.card?.kind, "saved");
+    if (r.card?.kind === "saved") {
+      assert.equal(r.card.parts_cost, 250);
+      assert.deepEqual([r.card.job.total, r.card.job.payment], [400, "received"]);
+      assert.ok(!r.card.changes.some((c) => c.value === 250), "the cost is never the amount");
+    }
+    assert.deepEqual(
+      (await costRows(kit, text)).map((x) => [x.amount, x.amount_kind, x.deleted]),
+      [
+        [250, "cost", false],
+        [400, "charged", false],
+      ],
+    );
+    const after = await hisaabOf(kit, t);
+    assert.deepEqual([after.earned - before.earned, after.spent - before.spent], [400, 250]);
+
+    // Undo removes both rows, and Hisaab is as it was.
+    assert.equal(
+      (await kit.say(t, { text: "hata do" })).reply?.en,
+      "Removed the last change on Gupta ji.",
+    );
+    assert.deepEqual(
+      (await costRows(kit, text)).map((x) => x.deleted),
+      [true, true],
+    );
+    assert.deepEqual(await hisaabOf(kit, t), before);
+  });
+}
+
+test("W17: the MCB sentence adds 450 to earned and 180 to spent; a cost alone is saved; a cost stays in its shop", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const meena = await kit.login(...MEENA);
+  const raju = await kit.login(...RAJU);
+  const i0 = await hisaabOf(kit, imran);
+  const m0 = await hisaabOf(kit, meena);
+  const r = await kit.say(imran, {
+    text: "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye",
+  });
+  assert.equal(r.reply?.en, "Saved: work done, ₹450 charged, received, ₹180 parts cost.");
+  const i1 = await hisaabOf(kit, imran);
+  assert.deepEqual([i1.earned - i0.earned, i1.spent - i0.spent], [450, 180]);
+  assert.deepEqual(await hisaabOf(kit, meena), m0, "Imran's cost is not Meena's");
+
+  // Raju, on a job page: a cost said alone is one cost row; the job's total does not move.
+  const { id } = await pageOf(kit, raju, 141);
+  const alone = await kit.say(raju, {
+    text: "saamaan 300 ka laga",
+    screen: "job",
+    job_id: String(id),
+  });
+  assert.equal(alone.reply?.en, "Saved on job 141 (Sharma ji, Swift): ₹300 parts cost.");
+  assert.match(alone.reply?.hi ?? "", /: सामान 300 रुपये। सेव हो गया।$/);
+  assert.equal(alone.card?.kind === "saved" && alone.card.job.total, 0);
+  assert.deepEqual(
+    (await costRows(kit, "saamaan 300 ka laga")).map((x) => [x.amount, x.amount_kind]),
+    [[300, "cost"]],
+  );
+  // Spent counts parts costs said this month on the shop's jobs; Imran's figure is unchanged.
+  const m1 = await hisaabOf(kit, meena);
+  assert.equal(m1.spent - m0.spent, 300);
+  assert.deepEqual(await hisaabOf(kit, imran), i1);
+  // A technician still has no Hisaab.
+  const no = await kit.app.inject({
+    method: "GET",
+    url: "/api/hisaab",
+    headers: { authorization: `Bearer ${raju}` },
+  });
+  assert.equal(no.statusCode, 403);
+});

@@ -5,7 +5,7 @@
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
 import { tokenize } from "./numbers.ts";
-import { findAmounts, jobNumberSaid, parse } from "./parser.ts";
+import { findAmounts, findCosts, jobNumberSaid, parse } from "./parser.ts";
 import {
   type Note,
   type Pair,
@@ -62,6 +62,9 @@ export function check(
     }
   }
 
+  // A parts cost (P1 item 10) is checked like the amount: a cost the rules find, else it is dropped.
+  if (f.parts_cost !== null && !findCosts(text, ctx).includes(f.parts_cost)) f.parts_cost = null;
+
   // Each text field is made of words from the transcript. One that is not is dropped, and the
   // transcript is stored as the work done (the words are never lost, nothing is invented).
   let invented = false;
@@ -79,9 +82,15 @@ export function check(
   }
 
   // something to save: a finding, work, a need, an amount, a payment or a status
-  const something = [f.diagnosis, f.work_done, f.needs, f.amount, f.payment, f.status].some(
-    (v) => v !== null,
-  );
+  const something = [
+    f.diagnosis,
+    f.work_done,
+    f.needs,
+    f.amount,
+    f.parts_cost,
+    f.payment,
+    f.status,
+  ].some((v) => v !== null);
   return something ? { u: pairsFollow(out), notes } : { reject: 19 };
 }
 
@@ -200,23 +209,23 @@ function parseShape(raw: unknown): Understood | null {
     !strOrNull(t.plate_last4)
   )
     return null;
-  if (
-    !isObj(f) ||
-    !sameKeys(f, [
-      "complaint",
-      "diagnosis",
-      "work_done",
-      "parts",
-      "needs",
-      "amount",
-      "amount_kind",
-      "payment",
-      "status",
-      "due",
-      "assignee_said",
-    ])
-  )
+  const FIELD_KEYS = [
+    "complaint",
+    "diagnosis",
+    "work_done",
+    "parts",
+    "needs",
+    "amount",
+    "amount_kind",
+    "payment",
+    "status",
+    "due",
+    "assignee_said",
+  ];
+  // parts_cost (P1 item 10) is in the schema; an output from before it, without the key, reads as null.
+  if (!isObj(f) || !(sameKeys(f, FIELD_KEYS) || sameKeys(f, [...FIELD_KEYS, "parts_cost"])))
     return null;
+  f.parts_cost ??= null;
   if (
     !strOrNull(f.complaint) ||
     !strOrNull(f.diagnosis) ||
@@ -227,7 +236,8 @@ function parseShape(raw: unknown): Understood | null {
     !strArray(f.parts)
   )
     return null;
-  if (!(f.amount === null || (Number.isInteger(f.amount) && (f.amount as number) > 0))) return null;
+  const money = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) > 0);
+  if (!money(f.amount) || !money(f.parts_cost)) return null;
   if (
     !oneOf(f.amount_kind, ["charged", "estimate", "total", null]) ||
     !oneOf(f.payment, ["received", "pending", null]) ||

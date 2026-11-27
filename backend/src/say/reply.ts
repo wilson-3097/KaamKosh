@@ -35,6 +35,8 @@ export type SaveFacts = {
   kind: "charged" | "estimate" | "total" | "payment" | null;
   payment: "received" | "pending" | null;
   status: JobStatus | null;
+  /** P1 item 10: a parts cost, read after the money: "सामान 250 रुपये". */
+  cost?: number | null;
 };
 
 const join = (parts: (string | null | false | undefined)[], sep = ", "): string =>
@@ -46,6 +48,11 @@ const spokenOr = (name: string | null | undefined, spoken: string | null | undef
   spoken ?? name ?? null;
 
 function moneyHi(f: SaveFacts): string | null {
+  const cost = f.cost != null ? `सामान ${f.cost} रुपये` : null;
+  return join([priceHi(f), cost]) || null;
+}
+
+function priceHi(f: SaveFacts): string | null {
   const pay = f.payment === "received" ? "मिले" : f.payment === "pending" ? "बाकी" : null;
   if (f.amount === null) return pay ? `पैसे ${pay}` : null;
   const base =
@@ -58,6 +65,10 @@ function moneyHi(f: SaveFacts): string | null {
 }
 
 function moneyEn(f: SaveFacts): string[] {
+  return [...priceEn(f), ...(f.cost != null ? [`₹${f.cost} parts cost`] : [])];
+}
+
+function priceEn(f: SaveFacts): string[] {
   if (f.amount === null) return f.payment ? [`payment ${f.payment}`] : [];
   if (f.kind === "payment") return ["payment note", join([`₹${f.amount}`, f.payment], " ")];
   return [join([`₹${f.amount}`, f.kind], " "), ...(f.payment ? [f.payment] : [])];

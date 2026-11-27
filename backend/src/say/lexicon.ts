@@ -101,6 +101,14 @@ export const IN_PROGRESS = phrases(
   "काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया",
 );
 
+// Parts cost (P1 item 10, Appendix B): these words after an amount, or COST_BEFORE straight before one.
+export const COST_AFTER = phrases(
+  "ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, mein laga, mein lage, ka liya, kharida, kharidi, kharide",
+  "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
+);
+export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "सामान, माल");
+export const CURRENCY = phrases("rupaye, rupay, rupees, rs", "रुपये, रुपए, रूपये");
+
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
 export const DUE_DAYS = phrases("aaj, kal, parson", "आज, कल, परसों");
 export const DUE_EVENING = phrases("shaam tak", "शाम तक");

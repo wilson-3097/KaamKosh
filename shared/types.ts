@@ -153,6 +153,8 @@ export type Card =
       note: Line | null;
       /** A corrected amount's old value, drawn struck through (G5); null for anything else. */
       old_amount: number | null;
+      /** P1 item 10: a parts cost said in the sentence, saved as its own `cost` update beside this one. Absent when none. */
+      parts_cost?: number;
     }
   | {
       kind: "answer";
@@ -181,7 +183,7 @@ export type Card =
         at?: string;
         author?: string;
         author_hi?: string;
-        amount_kind?: "charged" | "estimate" | "total" | "payment" | null;
+        amount_kind?: "charged" | "estimate" | "total" | "payment" | "cost" | null;
         status?: JobStatus | null;
       }[];
       /** The OK (H2): true when the Undo button undoes it. */

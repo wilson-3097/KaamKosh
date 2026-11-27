@@ -161,7 +161,7 @@ export type NewUpdate = {
   work: string | null;
   needs: string | null;
   amount: number | null;
-  kind: "charged" | "estimate" | "total" | "payment" | null;
+  kind: "charged" | "estimate" | "total" | "payment" | "cost" | null;
   payment: "received" | "pending" | null;
   status: "in_progress" | "waiting_parts" | "completed" | null;
   chosenBy: "named" | "page" | "recent" | "choice" | null;
@@ -188,7 +188,7 @@ export type HistoryJob = {
     work_done: string | null;
     needs: string | null;
     amount: number | null;
-    amount_kind: "charged" | "estimate" | "total" | "payment" | null;
+    amount_kind: "charged" | "estimate" | "total" | "payment" | "cost" | null;
     payment: "received" | "pending" | null;
     status: JobStatus | null;
     translations: Pairs;

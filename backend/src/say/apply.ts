@@ -38,12 +38,23 @@ export type LastChange = {
   made_job: boolean;
   /** A correction (badlav): its change_log rows, put back in reverse by an undo. */
   log_ids?: number[];
+  /** P1 item 10: the parts-cost row saved with the update, just before it; removed with it. */
+  cost_id?: number;
 };
 
 /** An amount said with a payment word and with no finding, work or need (design 6.1). */
 export function isPaymentNote(u: Understood): boolean {
   const f = u.fields;
   return f.amount !== null && f.payment !== null && !f.diagnosis && !f.work_done && !f.needs;
+}
+
+/** A parts cost said with nothing else (P1 item 10): saved on the job the sentence finds, like a payment note. */
+function isCostOnly(u: Understood): boolean {
+  const f = u.fields;
+  return (
+    f.parts_cost !== null &&
+    [f.diagnosis, f.work_done, f.needs, f.amount, f.payment, f.status].every((v) => v === null)
+  );
 }
 
 /** `doubt`: the speaker should name or open the job (replies 11, 13, 14, 29), drawn amber, not red. */
@@ -316,14 +327,16 @@ export async function applyUpdate(
   const solo = (await shop.shop()).kind === "solo";
   const asks = opts.asks && !solo;
   const paymentNote = isPaymentNote(u);
+  const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
   // job and never asks question 25; a solo customer's newest job with payment pending. Else the usual rules.
-  if (paymentNote && FEATURES.includes("money")) {
+  // A parts cost said alone goes the same way, to a solo customer's newest completed job.
+  if ((paymentNote || costOnly) && FEATURES.includes("money")) {
     const old =
       found.kind === "no_active"
         ? await shop.newestJobOf(found.ref, "completed")
         : solo && found.kind === "customer" && found.customer_id !== null
-          ? await shop.newestJobOf(`c${found.customer_id}`, "pending")
+          ? await shop.newestJobOf(`c${found.customer_id}`, costOnly ? "completed" : "pending")
           : null;
     if (old !== null) found = { kind: "job", job_id: old, chosen_by: "named" };
   }
@@ -431,22 +444,48 @@ export async function applyUpdate(
 
   const hadPrice = !madeJob && (await shop.hasPricedUpdate(jobId));
   const status = f.status ?? (solo && madeJob ? "completed" : null);
-  const updateId = await shop.insertUpdate({
+  const row = {
     jobId,
     userId: req.userId,
     transcript: req.transcript,
-    diagnosis: f.diagnosis,
-    work: f.work_done,
-    needs: f.needs,
-    amount: f.amount,
-    kind,
-    payment: f.payment,
-    status,
     chosenBy,
     source: req.source,
     at: now,
-    translations: u.translations ?? {},
-  });
+  };
+  // A parts cost is its own `cost` row (design 6.7), saved just before the update so that "changed since" still
+  // looks past the update; alone, it is the update.
+  const costRow = (statusOf: typeof status, translations: typeof u.translations) =>
+    shop.insertUpdate({
+      ...row,
+      diagnosis: null,
+      work: null,
+      needs: null,
+      amount: f.parts_cost,
+      kind: "cost",
+      payment: null,
+      status: statusOf,
+      translations,
+    });
+  const costId =
+    f.parts_cost !== null && !costOnly
+      ? await costRow(
+          null,
+          u.translations?.transcript ? { transcript: u.translations.transcript } : {},
+        )
+      : undefined;
+  const updateId = costOnly
+    ? await costRow(status, u.translations ?? {})
+    : await shop.insertUpdate({
+        ...row,
+        diagnosis: f.diagnosis,
+        work: f.work_done,
+        needs: f.needs,
+        amount: f.amount,
+        kind,
+        payment: f.payment,
+        status,
+        translations: u.translations ?? {},
+      });
   await shop.recompute(jobId);
 
   const summary = await shop.summary(jobId);
@@ -469,6 +508,7 @@ export async function applyUpdate(
     payment: f.payment,
     // The implied "completed" of a solo job is not spoken, so it is not read back.
     status: f.status,
+    cost: f.parts_cost,
   } as const;
   let line = solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
   const extra: { hi: string; en: string }[] = [];
@@ -503,6 +543,7 @@ export async function applyUpdate(
     can_undo: true,
     note,
     old_amount: null,
+    ...(f.parts_cost !== null && { parts_cost: f.parts_cost }),
   };
   return {
     card,
@@ -513,6 +554,7 @@ export async function applyUpdate(
       update_id: updateId,
       at: now.toISOString(),
       made_job: madeJob,
+      ...(costId !== undefined && { cost_id: costId }),
     },
   };
 }
@@ -716,6 +758,7 @@ export async function applyUndo(
     };
   }
   await shop.markUpdateDeleted(last.update_id, req.userId, now);
+  if (last.cost_id !== undefined) await shop.markUpdateDeleted(last.cost_id, req.userId, now);
   if (last.made_job) await shop.markJobDeleted(jobId, req.userId, now);
   else await shop.recompute(jobId);
   return {
