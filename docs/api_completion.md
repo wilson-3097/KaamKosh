@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added P1 items 1 to 3 (new job, correction, manager).
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added sign-up (P1 item 9) and the review-bug fixes.
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -21,8 +21,10 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/summary` | The manager's tiles and today's line | Ready |
 | `POST /api/jobs/:id/confirm` | The manager's OK by tap | Ready |
 | `PATCH /api/jobs/:id` | Fix a customer, vehicle or complaint by typing | Ready |
+| `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
+| `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 
-Coming next (not on this page until pushed): sign-up, money pending and payment, cost requests, My work and the passport, Hisaab, the chat, hands-free. The first pass of the screens-v2 changes (Devanagari-only names, `_hi` fields, richer cards) is also coming: see [`screens-vs-api-gap.md`](screens-vs-api-gap.md). Those only add fields.
+Coming next (not on this page until pushed): money pending and payment, cost requests, My work and the passport, Hisaab, the chat, hands-free. The first pass of the screens-v2 changes (Devanagari-only names, `_hi` fields, richer cards) is also coming: see [`screens-vs-api-gap.md`](screens-vs-api-gap.md). Those only add fields.
 
 ---
 
@@ -74,7 +76,9 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
 | 404 | `not_found` | An id that does not exist, or belongs to another shop |
+| 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
+| 409 | `mobile_taken` | Sign-up: this number already has an account. Send the person to the login |
 | 413 | `too_large` | Text over 300 characters, or audio over 300,000 bytes |
 | 429 | `slow_down` | Five wrong logins in a minute. The `Retry-After` header says how many seconds |
 | 500, 503 | `server_error` | Anything unexpected |
@@ -108,15 +112,16 @@ Response (`LoginResponse`):
 ```json
 {
   "user": { "id": 3, "name": "Raju", "role": "technician", "shop_name": "Meena Service Centre" },
-  "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team" },
+  "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager"],
+  "features": ["new_job", "correct", "manager", "signup"],
   "token": "9qIWMLRfNEEHi6T5_A_rZ-wqyJ-LbUmFJVWa06TSGQk"
 }
 ```
 
 - `user.role`: `solo`, `manager` or `technician`. `shop.kind`: `solo` (Imran's layout: a simple list) or `team` (job cards with who does what).
-- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`.
+- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `signup`. Show the sign-up links on the login screen only when `signup` is listed. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
+- `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
 
 ## 5. `GET /api/me`
@@ -384,7 +389,77 @@ Fix a name that was misheard, by typing (screen G7).
 
 ---
 
-## 14. A typical flow
+## 14. Sign-up (screens J3, J4, J5)
+
+No SMS is sent. The app shows the test OTP itself (that is the pretend part of this prototype). Both calls need **no token**, and both are rate-limited like login (`429 slow_down`).
+
+### `POST /api/signup`: step 1 (J3)
+
+```json
+{ "name": "Sonu", "mobile": "9111111111" }
+```
+
+- `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice.
+- `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
+
+Response: `{ "otp": "7085" }`. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
+
+Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_taken` (this number already has an account: show the login), `429 slow_down`.
+
+### `POST /api/signup/verify`: step 2 (J4, J5)
+
+For a solo worker:
+
+```json
+{ "mobile": "9111111111", "otp": "7085", "kind": "solo", "trade": "electrician" }
+```
+
+For someone joining a team (J5):
+
+```json
+{ "mobile": "9111111111", "otp": "7085", "kind": "team", "team_code": "2ZGLRB" }
+```
+
+- `kind`: `solo` makes a new one-person shop named after the person. `team` makes the person a **technician** of the team whose code was typed. There is no way to start a new team from sign-up.
+- `team_code`: required when `kind` is `team`. Case and spaces do not matter (`2zg lrb` works).
+- `trade`: optional, only for `solo`. One of the ids below. Missing means `general`.
+
+| `trade` | Hindi | English |
+|---|---|---|
+| `vehicle` | गाड़ी मैकेनिक | Vehicle technician |
+| `electrician` | इलेक्ट्रीशियन | Electrician |
+| `general` | दूसरा काम | Other work |
+
+The same list, with both labels, is exported from `shared/trades.ts` (`TRADES`).
+
+Response: the same `LoginResponse` as `POST /api/login`, including `token`. **The person is signed in already: skip the login screen** and go to the jobs screen.
+
+```json
+{
+  "user": { "id": 26, "name": "Sonu", "role": "solo", "shop_name": "Sonu" },
+  "shop": { "id": 11, "name": "Sonu", "kind": "solo", "team_code": null },
+  "mode": { "speech": "none", "nlu": "rules", "limited": false },
+  "features": ["new_job", "correct", "manager", "signup"],
+  "token": "ElBRYk0O..."
+}
+```
+
+A new solo user starts with an empty job list. They can log in later with their mobile number and the OTP they were shown.
+
+Errors: `400 bad_request` (a missing field, an unknown `kind` or `trade`), `401 bad_login` (wrong OTP, an expired OTP, or no sign-up started for this number: send the person back to step 1), `404 bad_team_code` (show the line below), `409 mobile_taken` (the account was made in the meantime), `429 slow_down`. A wrong team code counts as a wrong try.
+
+Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP_TAKEN`, `SIGNUP_BAD_CODE`):
+
+| Error | Hindi | English |
+|---|---|---|
+| `mobile_taken` | इस नंबर का खाता पहले से है, लॉग इन कीजिए। | This number already has an account. Log in. |
+| `bad_team_code` | यह टीम कोड नहीं मिला, दोबारा देखिए। | No team has this code. Check it again. |
+
+**Try it:** log in as Meena (9000000002 / 2222) and read `shop.team_code` from the response; use it as the `team_code` for a team sign-up. The sample team's code is random and changes whenever the data is reseeded.
+
+---
+
+## 15. A typical flow
 
 1. **Start.** Read the saved token. If there is one, `GET /api/me`; on 401 show the login.
 2. **Login.** `POST /api/login`. Keep `token`, `user.role`, `shop.kind`, `features`, `mode`.
