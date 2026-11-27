@@ -4,7 +4,7 @@ import type { Deps } from "../app.ts";
 import { MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
-import { claim, release, runConfirm, runEdit } from "../say/pipeline.ts";
+import { claim, release, runConfirm, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 
@@ -18,6 +18,14 @@ function pathId(req: { params: unknown }): number {
 }
 
 const MAX_ID = 2_147_483_647; // a Postgres integer
+
+/** The body's client_id: 1 to 64 characters, else 400. */
+function clientIdOf(req: { body: unknown }): string {
+  const clientId = (req.body as { client_id?: unknown } | null)?.client_id;
+  if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 64)
+    throw badRequest();
+  return clientId;
+}
 
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
@@ -58,11 +66,23 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   // P1 item 3: the OK by tap. ConfirmRequest in, SayResponse out, once only per client_id.
   app.post("/api/jobs/:id/confirm", { onRequest: authHook }, async (req) => {
     const id = pathId(req);
-    const clientId = (req.body as { client_id?: unknown } | null)?.client_id;
-    if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 64)
-      throw badRequest();
+    const clientId = clientIdOf(req);
     if (id > MAX_ID) throw notFound();
     return once(req.auth, clientId, (token) => runConfirm(id, clientId, token, req.auth, deps));
+  });
+
+  // H1's "All good": the OK on every job awaiting it, as "Sab theek hai" does.
+  app.post("/api/jobs/confirm", { onRequest: authHook }, async (req) => {
+    const clientId = clientIdOf(req);
+    return once(req.auth, clientId, (token) => runConfirm(null, clientId, token, req.auth, deps));
+  });
+
+  // P1 item 5: the मिले button. PaymentRequest in, SayResponse out, once only per client_id.
+  app.post("/api/jobs/:id/payment", { onRequest: authHook }, async (req) => {
+    const id = pathId(req);
+    const clientId = clientIdOf(req);
+    if (id > MAX_ID) throw notFound();
+    return once(req.auth, clientId, (token) => runPayment(id, clientId, token, req.auth, deps));
   });
 
   // P1 item 2: a field fixed by typing. JobEdit in, SayResponse out, once only per client_id like /api/undo.

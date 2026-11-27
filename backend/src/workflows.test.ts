@@ -736,11 +736,170 @@ test("W10: the manager can undo the OK; a name narrows it; a tap confirms one jo
   assert.equal(bad.statusCode, 400);
 });
 
-test("a P1 item that is not built yet still says 'not available yet'", async () => {
+// ---------------------------------------------------------------- W12: money (P1 item 5), and the summary screens
+
+const tapJob = async (kit: Kit, token: string, url: string, client_id: string) => {
+  const r = await MANAGE(kit, token, "POST", url, { client_id });
+  return { status: r.statusCode, body: r.body ? (JSON.parse(r.body) as SayResponse) : null };
+};
+const updates = async (kit: Kit) =>
+  (await kit.db.query<{ n: number }>("SELECT count(*)::integer AS n FROM job_update"))[0]?.n;
+
+test("H1, W14: the manager's counts, the jobs to confirm, the open jobs by technician, and 'All good'", async () => {
   const kit = await makeKit();
-  const t = await kit.login(...MEENA);
-  assert.equal(
-    (await kit.say(t, { text: "Kitna paisa baaki hai?" })).reply?.en,
-    "Not available yet.",
+  const meena = await kit.login(...MEENA);
+  const raju = await kit.login(...RAJU);
+  const s = await summaryOf(kit, meena);
+  assert.deepEqual(s.counts, { open: 7, overdue: 2, waiting_parts: 3, to_confirm: 2 });
+  assert.deepEqual(ids(s.to_confirm ?? []), ids(s.tiles.awaiting_ok));
+  assert.deepEqual(
+    s.by_technician?.map((t) => [t.name, t.name_hi, t.open]),
+    [
+      ["Raju", "राजू", 3],
+      ["Salim", "सलीम", 2],
+      ["Deepak", "दीपक", 2],
+    ],
   );
+  assert.equal(s.money, null);
+
+  const no = await tapJob(kit, raju, "/api/jobs/confirm", "a1");
+  assert.equal(no.body?.reply?.en, "Only the manager can do this.");
+  const ok = await tapJob(kit, meena, "/api/jobs/confirm", "a1");
+  assert.equal(ok.body?.reply?.en, "2 jobs confirmed.");
+  assert.equal(ok.body?.card?.kind === "answer" && ok.body.card.can_undo, true);
+  assert.deepEqual((await tapJob(kit, meena, "/api/jobs/confirm", "a1")).body, ok.body);
+  assert.equal((await summaryOf(kit, meena)).counts.to_confirm, 0);
+  assert.equal((await kit.say(meena, { text: "hata do" })).reply?.en, "Withdrew the OK on 2 jobs.");
+  assert.equal((await MANAGE(kit, meena, "POST", "/api/jobs/confirm", {})).statusCode, 400);
+});
+
+test("H4, W15: a solo worker's month, money pending and the last four weeks, in India time", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const s = await summaryOf(kit, imran);
+  assert.deepEqual([s.to_confirm, s.by_technician], [null, null]);
+  const { pending_jobs, ...money } = s.money ?? ({} as NonNullable<Summary["money"]>);
+  // November (seeded 28 Nov): seven jobs done, ₹2,900 paid; Mehta ji's ₹2,400 and Bose ji's ₹1,400 pending.
+  assert.deepEqual(money, {
+    month: "2026-11",
+    received: 2900,
+    pending: 3800,
+    jobs: 7,
+    weeks: [
+      { from: "2026-11-02", to: "2026-11-08", earned: 2850 },
+      { from: "2026-11-09", to: "2026-11-15", earned: 150 },
+      { from: "2026-11-16", to: "2026-11-22", earned: 3500 },
+      { from: "2026-11-23", to: "2026-11-29", earned: 200 },
+    ],
+  });
+  assert.deepEqual(
+    pending_jobs.map((j) => [j.customer, j.customer_hi, j.total]),
+    [
+      ["Bose ji", "बोस जी", 1400],
+      ["Mehta ji", "मेहता जी", 2400],
+    ],
+  );
+  const at = async (iso: string) => {
+    kit.clock.set(iso);
+    return (await summaryOf(kit, imran)).money;
+  };
+  assert.equal((await at("2026-11-29T18:29:00.000Z"))?.weeks[3]?.from, "2026-11-23"); // Sunday 23:59
+  const monday = await at("2026-11-29T18:31:00.000Z"); // Monday 00:01: a new week, the same month
+  assert.deepEqual(monday?.weeks[3], { from: "2026-11-30", to: "2026-12-06", earned: 0 });
+  assert.equal(monday?.month, "2026-11");
+  const december = await at("2026-11-30T18:31:00.000Z"); // 1 Dec 00:01
+  assert.deepEqual(
+    [december?.month, december?.received, december?.jobs, december?.pending],
+    ["2026-12", 0, 0, 3800],
+  );
+});
+
+test("W12, H5: 'paisa baaki' lists the jobs with payment pending and their sum", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const r = await kit.say(imran, { text: "Paisa baaki kiska hai" });
+  assert.equal(r.reply?.en, "2 jobs unpaid, ₹3800 in all.");
+  assert.equal(r.card?.kind, "answer");
+  if (r.card?.kind === "answer") {
+    assert.deepEqual(
+      [r.card.about?.kind, r.card.about?.total, r.card.about?.count],
+      ["pending", 3800, 2],
+    );
+    const pending = (await summaryOf(kit, imran)).money?.pending_jobs ?? [];
+    assert.deepEqual(
+      r.card.list.map((x) => [x.job_id, x.amount, x.payment, x.job?.customer_hi]),
+      pending.map((j) => [j.id, j.total, "pending", j.customer_hi]),
+    );
+  }
+});
+
+test("W12, H6: one tap marks a job received, once only, and Undo takes it back", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const raju = await kit.login(...RAJU);
+  const mehta = (await jobsOf(kit, imran)).find(
+    (j) => j.customer === "Mehta ji" && j.payment === "pending",
+  ) as JobSummary;
+  const before = await updates(kit);
+  const paid = await tapJob(kit, imran, `/api/jobs/${mehta.id}/payment`, "p1");
+  assert.equal(paid.body?.reply?.en, "Saved for Mehta ji: payment note, ₹2400 received.");
+  assert.equal(paid.body?.card?.kind, "saved");
+  if (paid.body?.card?.kind === "saved") {
+    assert.deepEqual([paid.body.card.job.payment, paid.body.card.job.total], ["received", 2400]);
+    assert.deepEqual(paid.body.card.line, mehta.work);
+    assert.equal(paid.body.card.can_undo, true);
+  }
+  assert.deepEqual(
+    (await tapJob(kit, imran, `/api/jobs/${mehta.id}/payment`, "p1")).body,
+    paid.body,
+  );
+  assert.equal(await updates(kit), (before ?? 0) + 1);
+  const money = (await summaryOf(kit, imran)).money;
+  assert.deepEqual([money?.received, money?.pending], [5300, 1400]);
+  const page = (await pageOf(kit, imran, mehta.number)).detail.timeline[0];
+  assert.deepEqual(
+    [page?.transcript, page?.transcript_t?.en, page?.amount_kind],
+    ["", "₹2400 received", "payment"],
+  );
+
+  const again = await tapJob(kit, imran, `/api/jobs/${mehta.id}/payment`, "p2");
+  assert.equal(again.body?.reply?.en, "Nothing is pending on this job.");
+  assert.equal(again.body?.card?.kind, "error");
+  assert.equal(
+    (await kit.say(imran, { text: "hata do" })).reply?.en,
+    "Removed the last change on Mehta ji.",
+  );
+  assert.equal((await jobsOf(kit, imran)).find((j) => j.id === mehta.id)?.payment, "pending");
+
+  // Shop-scoped, and a malformed body.
+  assert.equal((await tapJob(kit, raju, `/api/jobs/${mehta.id}/payment`, "p3")).status, 404);
+  assert.equal((await tapJob(kit, imran, "/api/jobs/999999/payment", "p4")).status, 404);
+  assert.equal(
+    (await MANAGE(kit, imran, "POST", `/api/jobs/${mehta.id}/payment`, {})).statusCode,
+    400,
+  );
+});
+
+test("W12: a payment said for an old job, or tapped on a confirmed one, lands on it", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const raju = await kit.login(...RAJU);
+  const meena = await kit.login(...MEENA);
+  const count = (await jobsOf(kit, imran)).length;
+  const solo = await kit.say(imran, { text: "Mehta ji, 2400 rupaye mile" });
+  assert.equal(solo.reply?.en, "Saved for Mehta ji: payment note, ₹2400 received.");
+  assert.equal((await jobsOf(kit, imran)).length, count, "no new job");
+  assert.equal(solo.card?.kind === "saved" && solo.card.job.number, 7);
+
+  // Verma ji's Activa has no active job: its newest completed job, with no question.
+  const shop = await kit.say(raju, { text: "Verma ji ki Activa, 750 rupaye mile" });
+  assert.equal(shop.reply?.en, "Saved on job 124 (Verma ji, Activa): payment note, ₹750 received.");
+
+  // A technician may still note a payment on a confirmed job, by tap too.
+  await kit.say(raju, { text: "job 133, 1500 rupaye baaki" });
+  await kit.say(meena, { text: S(10).latin });
+  const id = (await jobsOf(kit, raju)).find((j) => j.number === 133)?.id as number;
+  const tapped = await tapJob(kit, raju, `/api/jobs/${id}/payment`, "c1");
+  assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.confirmed, true);
+  assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.payment, "received");
 });

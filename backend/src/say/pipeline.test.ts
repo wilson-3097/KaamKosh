@@ -91,17 +91,16 @@ test("'nahi' alone undoes a save under 30 seconds old, and is not understood aft
   assert.equal(late.intent, "unknown");
 });
 
-test("a feature that is not built yet is reply 21, for a technician and a manager, and writes nothing", async () => {
+test("'paisa baaki' (P1 item 5): reply 35 for the manager, 33 for a technician, and writes nothing", async () => {
   const kit = await makeKit();
-  const lines = ["Kitna paisa baaki hai?", "Paisa baaki kiska hai"]; // P1 item 5
+  const lines = ["Kitna paisa baaki hai?", "Paisa baaki kiska hai"];
   const before = await count(kit);
-  for (const who of [RAJU, MEENA]) {
+  for (const [who, line] of [
+    [RAJU, "Only the manager can do this."],
+    [MEENA, "No money pending."],
+  ] as const) {
     const s = await session(kit, ...who);
-    for (const line of lines) {
-      const r = await say(s, line);
-      assert.equal(r.reply?.en, "Not available yet.", line);
-      assert.deepEqual(r.card, { kind: "error", retry: false, doubt: false });
-    }
+    for (const text of lines) assert.equal((await say(s, text)).reply?.en, line, text);
   }
   assert.deepEqual(await count(kit), before);
 });

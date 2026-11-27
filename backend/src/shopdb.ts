@@ -89,6 +89,12 @@ export type ShopDb = {
   /** Withdraws this user's OK from the jobs; returns how many lost it. */
   unconfirm(jobIds: number[], byUserId: number): Promise<number>;
 
+  // Money (P1 item 5) and the manager's summary
+  /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is pending (design 5.4). */
+  newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
+  /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
+  byTechnician(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
+
   // History (Task C4)
   historyJobs(target: { machineId: number } | { customerId: number }): Promise<HistoryJob[]>;
 };
@@ -359,17 +365,17 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     shop,
 
     async listJobs() {
-      const kind = (await shop()).kind;
-      // Team: not-completed first, then completed, each by latest activity, newest first.
-      // Solo: newest first. Latest activity is the newest live update, or the job's creation.
-      const order =
-        kind === "team"
-          ? `(j.status = 'completed'),
-             coalesce((SELECT max(u.created_at) FROM job_update u WHERE u.job_id = j.id AND u.deleted_at IS NULL), j.created_at) DESC,
-             j.id DESC`
-          : "j.created_at DESC, j.id DESC";
+      // ONE statement (P1 item 4: phones poll it every 5 s). Team: not-completed first, then completed, each by
+      // latest activity, newest first. Solo: newest first. Latest activity: the newest live update, else creation.
       const rows = await db.query<SummaryRow>(
-        `${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.deleted_at IS NULL ORDER BY ${order}`,
+        `${SUMMARY_SQL} JOIN shop s ON s.id = j.shop_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL
+          ORDER BY (s.kind = 'team' AND j.status = 'completed'),
+                   CASE WHEN s.kind = 'team'
+                        THEN coalesce((SELECT max(u.created_at) FROM job_update u
+                                        WHERE u.job_id = j.id AND u.deleted_at IS NULL), j.created_at)
+                        ELSE j.created_at END DESC,
+                   j.id DESC`,
         [shopId, today()],
       );
       return rows.map(toSummary);
@@ -708,6 +714,32 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [jobId, shopId],
       );
       return rows[0]?.n ?? 0;
+    },
+
+    async newestJobOf(ref, which) {
+      const id = Number(ref.slice(1));
+      if (!Number.isInteger(id) || (ref[0] !== "v" && ref[0] !== "c")) return null;
+      const column = ref[0] === "v" ? "machine_id" : "customer_id";
+      const rows = await db.query<{ id: number }>(
+        `SELECT id FROM job
+          WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL
+            AND ${which === "completed" ? "status = 'completed'" : "payment = 'pending'"}
+          ORDER BY id DESC LIMIT 1`,
+        [shopId, id],
+      );
+      return rows[0]?.id ?? null;
+    },
+
+    async byTechnician() {
+      return db.query<{ id: number; name: string; name_hi: string; open: number }>(
+        `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, count(j.id)::integer AS open
+           FROM "user" u
+           LEFT JOIN job j ON j.assigned_to = u.id AND j.shop_id = u.shop_id AND j.deleted_at IS NULL
+                          AND j.status <> 'completed'
+          WHERE u.shop_id = $1 AND (u.role = 'technician' OR j.id IS NOT NULL)
+          GROUP BY u.id ORDER BY open DESC, u.id`,
+        [shopId],
+      );
     },
 
     async historyJobs(target) {

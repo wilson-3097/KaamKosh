@@ -16,6 +16,7 @@ import {
   applyEdit,
   applyHistory,
   applyNewJob,
+  applyPayment,
   applyUndo,
   applyUpdate,
   type LastChange,
@@ -369,8 +370,33 @@ export function runEdit(
   );
 }
 
-/** POST /api/jobs/:id/confirm: the manager's OK by tap. */
+/** POST /api/jobs/:id/confirm: the manager's OK by tap. `jobId` null: "All good", every job awaiting it. */
 export function runConfirm(
+  jobId: number | null,
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if (jobId !== null && (await shop.jobFacts(jobId)) === null) throw notFound();
+    const out = await applyConfirm(null, jobId, tapReq(auth, clientId), shop, now);
+    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
+  });
+}
+
+const tapReq = (auth: Auth, clientId: string): Req => ({
+  sessionId: auth.sessionId,
+  userId: auth.userId,
+  clientId,
+  transcript: "",
+  source: "tap",
+  role: auth.role,
+});
+
+/** POST /api/jobs/:id/payment: the मिले button (P1 item 5). Undone like any update. */
+export function runPayment(
   jobId: number,
   clientId: string,
   token: string,
@@ -380,16 +406,15 @@ export function runConfirm(
   const meta = { clientId, token, source: "tap", transcript: null };
   return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
     if ((await shop.jobFacts(jobId)) === null) throw notFound();
-    const req: Req = {
-      sessionId: auth.sessionId,
-      userId: auth.userId,
-      clientId,
-      transcript: "",
-      source: "tap",
-      role: auth.role,
+    if (!on("money"))
+      return { intent: "update_job", outcome: errorOutcome(reply.r21()), last: undefined };
+    const out = await applyPayment(jobId, tapReq(auth, clientId), shop, now);
+    return {
+      intent: "update_job",
+      outcome: out,
+      last: out.change ?? undefined,
+      touched: out.change?.job_ids[0],
     };
-    const out = await applyConfirm(null, jobId, req, shop, now);
-    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
   });
 }
 
@@ -446,7 +471,7 @@ async function decide(
   }
   if (u.intent === "undo") return undo();
   if (u.intent === "ask_count" || u.intent === "ask_today")
-    return { intent: u.intent, outcome: await applyCount(u, shop, now), last: undefined };
+    return { intent: u.intent, outcome: await applyCount(u, shop, now, req), last: undefined };
   if (u.intent === "confirm_jobs") {
     const out = await applyConfirm(u, null, req, shop, now);
     return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };

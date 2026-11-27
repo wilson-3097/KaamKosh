@@ -336,6 +336,22 @@ export const r38 = (n: number): Line => ({
   en: `Withdrew the OK on ${count(n, "job")}.`,
 });
 
+// ---------------------------------------------------------------- P1 item 5: money
+
+/** Reply 35: money pending, with a line of its own for none. */
+export const r35 = (n: number, sum: number): Line =>
+  n === 0
+    ? { hi: "कोई पैसा बाकी नहीं है।", en: "No money pending." }
+    : {
+        hi: `${n} जॉब का पैसा बाकी है, कुल ${sum} रुपये।`,
+        en: `${count(n, "job")} unpaid, ₹${sum} in all.`,
+      };
+/** The मिले button on a job whose payment is not pending (no design number). */
+export const nothingPending = (): Line => ({
+  hi: "इस जॉब का कोई पैसा बाकी नहीं है।",
+  en: "Nothing is pending on this job.",
+});
+
 export const r29 = (): Line => ({
   hi: "ग्राहक या गाड़ी का नाम बोलिए।",
   en: "Say the customer or the vehicle.",

@@ -230,9 +230,33 @@ export type Summary = {
     completed_today: number;
     line: { hi: string; en: string };
   };
+  /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
+  counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
+  /** Team shops (H1): the jobs awaiting the OK, the same list as tiles.awaiting_ok. Null for a solo worker. */
+  to_confirm: JobSummary[] | null;
+  /** Team shops (H1 "By technician"): each technician, and anyone else with open jobs, by open jobs. Null solo. */
+  by_technician: { id: number; name: string; name_hi: string; open: number }[] | null;
+  /** Solo workers (H4, W15, gap doc D3). Null for a team shop. */
+  money: Money | null;
 };
-/** POST /api/jobs/:id/confirm (P1 item 3): the manager's OK by tap. Answers SayResponse. */
+/** All in rupees. `month` is this India month ("2026-11"). received: jobs completed this month and paid. jobs: jobs
+ * completed this month. pending and pending_jobs: every job with payment pending, of any month, newest first.
+ * weeks: the last four Monday-to-Sunday weeks, oldest first, the current one last; earned is the total of the jobs
+ * completed in the week, paid or not. */
+export type Money = {
+  month: string;
+  received: number;
+  pending: number;
+  jobs: number;
+  pending_jobs: JobSummary[];
+  weeks: { from: string; to: string; earned: number }[];
+};
+/** POST /api/jobs/:id/confirm (P1 item 3): the manager's OK by tap. Answers SayResponse. POST /api/jobs/confirm
+ * with the same body is "All good" (H1): the OK on every job awaiting it. */
 export type ConfirmRequest = { client_id: string };
+/** POST /api/jobs/:id/payment (P1 item 5, the मिले button of H4 and H5): the pending payment received. Answers
+ * SayResponse with a saved card (H6), undone by /api/undo. */
+export type PaymentRequest = { client_id: string };
 
 export type ApiError = {
   error:

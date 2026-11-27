@@ -262,3 +262,23 @@ test("a cost request's answer reads on its timeline item (I1, I2)", async () => 
     ["sent_back", "wrong_amount", "Meena", "मीना"],
   );
 });
+
+test("GET /api/jobs is the session check and ONE list statement, for a shop and a solo worker (P1 item 4)", async () => {
+  const kit = await makeKit();
+  for (const [mobile, otp] of [RAJU, IMRAN]) {
+    const token = await kit.login(mobile, otp);
+    const seen: string[] = [];
+    const query = kit.db.query;
+    kit.db.query = ((text: string, params?: unknown[]) => {
+      seen.push(text);
+      return query.call(kit.db, text, params);
+    }) as typeof query;
+    try {
+      await jobs(kit, token);
+    } finally {
+      kit.db.query = query;
+    }
+    assert.equal(seen.length, 2, seen.join("\n---\n"));
+    assert.match(seen[0] ?? "", /FROM session s/);
+  }
+});

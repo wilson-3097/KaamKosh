@@ -1,7 +1,7 @@
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Line } from "@kaamkosh/shared/strings";
-import type { Card, JobStatus, JobSummary, Summary } from "@kaamkosh/shared/types";
+import type { Card, JobStatus, JobSummary, Money, Summary } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
 import {
   type Entity,
@@ -74,7 +74,9 @@ function customerName(said: string): { name: string; spoken: string | null } {
 }
 
 const jobTitle = (j: JobSummary) =>
-  `${j.number} · ${j.customer ?? "?"} · ${[j.vehicle, j.plate_last4].filter(Boolean).join(" ")}`.trim();
+  [j.number, j.customer ?? "?", [j.vehicle, j.plate_last4].filter(Boolean).join(" ")]
+    .filter(Boolean)
+    .join(" · ");
 const jobSubtitle = (j: JobSummary) =>
   [STATUS_EN[j.status], j.assignee].filter(Boolean).join(" · ");
 
@@ -306,6 +308,18 @@ export async function applyUpdate(
 ): Promise<Outcome & { change: LastChange | null }> {
   const solo = (await shop.shop()).kind === "solo";
   const asks = opts.asks && !solo;
+  const paymentNote = isPaymentNote(u);
+  // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
+  // job and never asks question 25; a solo customer's newest job with payment pending. Else the usual rules.
+  if (paymentNote && FEATURES.includes("money")) {
+    const old =
+      found.kind === "no_active"
+        ? await shop.newestJobOf(found.ref, "completed")
+        : solo && found.kind === "customer" && found.customer_id !== null
+          ? await shop.newestJobOf(`c${found.customer_id}`, "pending")
+          : null;
+    if (old !== null) found = { kind: "job", job_id: old, chosen_by: "named" };
+  }
   if (found.kind === "several") {
     const jobs = await severalJobs(shop, found.job_ids);
     if (asks && jobs.length > 0)
@@ -359,7 +373,6 @@ export async function applyUpdate(
   }
 
   const f = u.fields;
-  const paymentNote = isPaymentNote(u);
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 
   // Anyone may still add a payment note to a confirmed job.
@@ -410,7 +423,7 @@ export async function applyUpdate(
   }
 
   const hadPrice = !madeJob && (await shop.hasPricedUpdate(jobId));
-  const status = f.status ?? (solo ? "completed" : null);
+  const status = f.status ?? (solo && madeJob ? "completed" : null);
   const updateId = await shop.insertUpdate({
     jobId,
     userId: req.userId,
@@ -478,7 +491,8 @@ export async function applyUpdate(
     kind: "saved",
     job: summary,
     changes,
-    line: whatLine({ ...f, translations: t }),
+    // A payment note has no text of its own: the box shows the job's work (H6).
+    line: paymentNote ? summary.work : whatLine({ ...f, translations: t }),
     can_undo: true,
     note,
     old_amount: null,
@@ -829,6 +843,33 @@ export async function applyEdit(
   return changed(shop, facts, edit.field, old, value, logIds, now);
 }
 
+// ---------------------------------------------------------------- money (P1 item 5)
+
+/**
+ * POST /api/jobs/:id/payment, the मिले button (H5, H6): the job's pending payment received. Saved as a payment note
+ * of the job's total (design 6.1), so anyone may, on a confirmed job too, and the Undo button takes it back.
+ */
+export async function applyPayment(
+  jobId: number,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const j = await shop.summary(jobId);
+  if (j.payment !== "pending") return { ...errorCard(reply.nothingPending()), change: null };
+  const u = emptyUnderstood("update_job");
+  u.fields.amount = j.total > 0 ? j.total : null;
+  u.fields.payment = "received";
+  // Nothing was said: the raw transcript stays empty, and the job page reads the line in the screen's script.
+  u.translations = {
+    transcript:
+      j.total > 0
+        ? { hi: `${j.total} रुपये मिले`, en: `₹${j.total} received` }
+        : { hi: "पैसे मिले", en: "Payment received" },
+  };
+  return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);
+}
+
 // ---------------------------------------------------------------- manager (P1 item 3)
 
 type Tiles = Summary["tiles"];
@@ -843,9 +884,47 @@ export function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
   };
 }
 
+/** Money pending (design 6.1): every job with payment pending, of any date. One sum for the tile, H5 and reply 35. */
+export function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
+  const pending = jobs.filter((j) => j.payment === "pending");
+  return { jobs: pending, total: pending.reduce((sum, j) => sum + j.total, 0) };
+}
+
+/** A solo worker's money (gap doc D3): this India month, money pending, the last four Monday-to-Sunday weeks. */
+export function moneyOf(jobs: JobSummary[], now: Date): Money {
+  const today = istDay(now);
+  const month = today.slice(0, 7);
+  const doneOn = (j: JobSummary) => (j.completed_at ? istDay(new Date(j.completed_at)) : null);
+  const thisMonth = jobs.filter((j) => doneOn(j)?.startsWith(month));
+  const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const weeks = [3, 2, 1, 0].map((k) => {
+    const from = addDays(monday, -7 * k);
+    const to = addDays(from, 6);
+    const earned = jobs
+      .filter((j) => {
+        const d = doneOn(j);
+        return d !== null && d >= from && d <= to;
+      })
+      .reduce((sum, j) => sum + j.total, 0);
+    return { from, to, earned };
+  });
+  const pending = pendingOf(jobs);
+  return {
+    month,
+    received: thisMonth
+      .filter((j) => j.payment === "received")
+      .reduce((sum, j) => sum + j.total, 0),
+    pending: pending.total,
+    jobs: thisMonth.length,
+    pending_jobs: pending.jobs,
+    weeks,
+  };
+}
+
 export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
   const [info, jobs] = await Promise.all([shop.shop(), shop.listJobs()]);
-  const tiles = tilesOf(jobs, info.kind === "team");
+  const team = info.kind === "team";
+  const tiles = tilesOf(jobs, team);
   const today = istDay(now);
   const done = jobs.filter(
     (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
@@ -861,6 +940,15 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
       ...counts,
       line: reply.r36(counts.open, counts.waiting_parts, counts.completed_today),
     },
+    counts: {
+      open: tiles.open.length,
+      overdue: tiles.overdue.length,
+      waiting_parts: tiles.waiting_parts.length,
+      to_confirm: tiles.awaiting_ok.length,
+    },
+    to_confirm: team ? tiles.awaiting_ok : null,
+    by_technician: team ? await shop.byTechnician() : null,
+    money: team ? null : moneyOf(jobs, now),
   };
 }
 
@@ -874,10 +962,37 @@ const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] 
     job: j,
   }));
 
-/** ask_count (reply 34) and ask_today (reply 36): the same lists as GET /api/summary. */
-export async function applyCount(u: Understood, shop: ShopDb, now: Date): Promise<Outcome> {
-  const s = await summaryOf(shop, now);
+/** ask_count (reply 34) and ask_today (reply 36): the same lists as GET /api/summary. "Paisa baaki" (reply 35,
+ * H5): the jobs with money pending, for the solo worker and the manager; the shop's money is not a technician's. */
+export async function applyCount(
+  u: Understood,
+  shop: ShopDb,
+  now: Date,
+  req: Req,
+): Promise<Outcome> {
   const type = u.count_type;
+  if (type === "payment_pending" && u.intent === "ask_count") {
+    if (req.role === "technician") return errorCard(reply.r33());
+    const p = pendingOf(await shop.listJobs());
+    return {
+      reply: reply.r35(p.jobs.length, p.total),
+      card: {
+        kind: "answer",
+        about: {
+          customer: "",
+          customer_hi: "",
+          vehicle: null,
+          vehicle_hi: null,
+          place: null,
+          count: p.jobs.length,
+          kind: "pending",
+          total: p.total,
+        },
+        list: jobRows(p.jobs),
+      },
+    };
+  }
+  const s = await summaryOf(shop, now);
   if (u.intent === "ask_today" || type === null || type === "payment_pending")
     return { reply: s.today.line, card: { kind: "answer", about: null, list: [] } };
   const jobs = s.tiles[type];

@@ -309,6 +309,12 @@ const CALLS: Record<string, unknown[][]> = {
   r37: [[0], [1], [2]],
   r38: [[1], [2]],
   r39: [[]],
+  r35: [
+    [0, 0],
+    [1, 400],
+    [2, 3800],
+  ],
+  nothingPending: [[]],
 };
 
 test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 rule 2)", () => {
@@ -352,6 +358,8 @@ test("the screens' Hindi lines, word for word", () => {
   assert.equal(r.r5(500).hi, "दो रकम सुनीं, 500 रखी।"); // D5
   assert.equal(r.r13().hi, "इस नाम का खुला जॉब नहीं मिला।"); // D2
   assert.equal(r.r14().hi, "कौन सा जॉब? जॉब खोलकर बोलिए, या नाम बोलिए।"); // D3
+  assert.equal(r.r35(2, 3800).en, "2 jobs unpaid, ₹3800 in all."); // reply 35
+  assert.equal(r.r35(1, 400).en, "1 job unpaid, ₹400 in all.");
   assert.equal(r.r15("Sharma ji", "शर्मा जी", "update").hi, "शर्मा जी: अपडेट हटा दिया।"); // B5
   assert.equal(r.r20().hi, "आवाज़ नहीं आई, फ़ोन मुँह के पास लाकर बोलिए।"); // E2
   assert.equal(r.r25(named).hi, "वर्मा जी की एक्टिवा का खुला जॉब नहीं है। नया जॉब बनाऊँ?"); // G3
