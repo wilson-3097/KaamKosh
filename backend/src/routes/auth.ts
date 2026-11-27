@@ -35,17 +35,67 @@ type UserRow = {
   shop_id: number;
   shop_name: string;
   shop_kind: "solo" | "team";
+  team_code: string | null;
 };
 
-const USER_SELECT = `SELECT u.id, u.name, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind
+const USER_SELECT = `SELECT u.id, u.name, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind,
+                            s.team_code
                        FROM "user" u JOIN shop s ON s.id = u.shop_id`;
 
 async function meOf(deps: Deps, u: UserRow): Promise<Me> {
+  const owner = u.role === "manager" && u.shop_kind === "team";
   return {
     user: { id: u.id, name: u.name, role: u.role, shop_name: u.shop_name },
-    shop: { id: u.shop_id, name: u.shop_name, kind: u.shop_kind },
+    shop: {
+      id: u.shop_id,
+      name: u.shop_name,
+      kind: u.shop_kind,
+      team_code: owner ? u.team_code : null,
+    },
     mode: await modeFor(deps, u),
     features: FEATURES,
+  };
+}
+
+/** A new session for a user, answered as login answers it. Used by login and by sign-up. */
+export async function openSession(deps: Deps, userId: number): Promise<LoginResponse> {
+  const user = (await deps.db.query<UserRow>(`${USER_SELECT} WHERE u.id = $1`, [userId]))[0];
+  if (!user) throw noSession();
+  const token = randomBytes(32).toString("base64url");
+  const at = deps.now().toISOString();
+  // shortcut: the token is stored as it is, as design 9 says; hash it before real customer data.
+  await deps.db.query(
+    "INSERT INTO session (id, user_id, created_at, last_seen_at) VALUES ($1, $2, $3, $3)",
+    [token, user.id, at],
+  );
+  return { ...(await meOf(deps, user)), token };
+}
+
+/** Tries per key (number and address), in memory: the sixth in a window answers 429. One instance runs (plan
+ * decision 21), so the count is whole. `take` returns a function that gives the slot back after a right try. */
+export function triesLimiter(now: () => Date) {
+  const tries = new Map<string, { start: number; count: number }>();
+  return function take(key: string, reply: FastifyReply): () => void {
+    const t = now().getTime();
+    for (const [k, v] of tries) if (t - v.start >= LOGIN_WINDOW_MS) tries.delete(k);
+    let entry = tries.get(key);
+    if (entry && entry.count >= LOGIN_TRIES) {
+      void reply.header("Retry-After", String(LOGIN_WINDOW_MS / 1000));
+      throw new ApiException(429, "slow_down");
+    }
+    if (!entry) {
+      // Full: forget the oldest key rather than stop counting new ones.
+      if (tries.size >= MAX_TRACKED_TRIES) tries.delete(tries.keys().next().value as string);
+      entry = { start: t, count: 0 };
+      tries.set(key, entry);
+    }
+    // The slot is taken before any await, so a burst of parallel tries cannot all see a count of zero.
+    entry.count++;
+    const taken = entry;
+    return () => {
+      taken.count--;
+      if (taken.count <= 0 && tries.get(key) === taken) tries.delete(key);
+    };
   };
 }
 
@@ -54,12 +104,7 @@ export type AuthHook = (req: FastifyRequest, reply: FastifyReply) => Promise<voi
 export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: AuthHook } {
   const { db, now } = deps;
   app.decorateRequest("auth", null as never); // set by the token hook
-  // Wrong tries per number and address, in memory. One instance runs (plan decision 21), so the count is whole.
-  const tries = new Map<string, { start: number; count: number }>();
-  const live = () => {
-    const t = now().getTime();
-    for (const [k, v] of tries) if (t - v.start >= LOGIN_WINDOW_MS) tries.delete(k);
-  };
+  const take = triesLimiter(now);
 
   const authHook: AuthHook = async (req) => {
     const header = req.headers.authorization;
@@ -93,38 +138,15 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     if (!body || typeof body.mobile !== "string" || typeof body.otp !== "string")
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
-    const key = `${mobile ?? body.mobile.slice(0, 32)}|${req.ip}`;
-    live();
-    let entry = tries.get(key);
-    if (entry && entry.count >= LOGIN_TRIES) {
-      void reply.header("Retry-After", String(LOGIN_WINDOW_MS / 1000));
-      throw new ApiException(429, "slow_down");
-    }
-    if (!entry) {
-      // Full: forget the oldest key rather than stop counting new ones.
-      if (tries.size >= MAX_TRACKED_TRIES) tries.delete(tries.keys().next().value as string);
-      entry = { start: now().getTime(), count: 0 };
-      tries.set(key, entry);
-    }
-    // The slot is taken before any await, so a burst of parallel tries cannot all see a count of zero.
-    entry.count++;
+    const giveBack = take(`${mobile ?? body.mobile.slice(0, 32)}|${req.ip}`, reply);
     const user = mobile
       ? (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]
       : undefined;
     if (!user || user.otp === null || user.otp !== body.otp)
       throw new ApiException(401, "bad_login");
     // A right try gives its slot back: only wrong tries count (plan decision 4).
-    entry.count--;
-    if (entry.count <= 0 && tries.get(key) === entry) tries.delete(key);
-    const token = randomBytes(32).toString("base64url");
-    const at = now().toISOString();
-    // shortcut: the token is stored as it is, as design 9 says; hash it before real customer data.
-    await db.query(
-      "INSERT INTO session (id, user_id, created_at, last_seen_at) VALUES ($1, $2, $3, $3)",
-      [token, user.id, at],
-    );
-    const res: LoginResponse = { ...(await meOf(deps, user)), token };
-    return res;
+    giveBack();
+    return openSession(deps, user.id);
   });
 
   app.get("/api/me", { onRequest: authHook }, async (req) => {
