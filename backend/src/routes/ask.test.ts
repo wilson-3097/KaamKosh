@@ -194,6 +194,26 @@ test("out of scope gets reply 47, a work sentence reply 48, and neither saves", 
   assert.equal(await untouched(kit), before);
 });
 
+test("the rules' query passes the same checks: a technician grouping asked by Imran is reply 47", async () => {
+  const kit = await makeKit();
+  const r = await ask(kit, await kit.login(...IMRAN), "Is mahine kisne kitne job kiye?");
+  assert.equal(
+    r.reply.en,
+    "That information is unavailable here. Try: how much did I earn last month?",
+  );
+});
+
+test("the count's transaction is read only: a write inside it is refused", async () => {
+  const kit = await makeKit();
+  await assert.rejects(
+    kit.db.tx(null, async (q) => {
+      await q.query("SET TRANSACTION READ ONLY");
+      await q.query("DELETE FROM chat_message");
+    }),
+    /read-only/,
+  );
+});
+
 test("solo and manager only: a technician gets 403 on both calls", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);

@@ -525,6 +525,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const rows = await db.query<{ id: number; value: string }>(
         `SELECT u.id, u.${field}::text AS value FROM job_update u JOIN job j ON j.id = u.job_id
           WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.${field} IS NOT NULL
+            AND u.amount_kind IS DISTINCT FROM 'cost' -- a parts cost (P1 item 10) is never the amount corrected
             AND ($3::integer IS NULL OR u.user_id = $3)
           ORDER BY u.id DESC LIMIT 1`,
         [jobId, shopId, userId],

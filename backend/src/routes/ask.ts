@@ -10,7 +10,13 @@ import type { Deps } from "../app.ts";
 import { AUDIO_TYPES, MAX_TEXT_CHARS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, badRequest } from "../errors.ts";
-import { type Answer, type AskCtx, checkedAnswer, readByModel } from "../insights/ask.ts";
+import {
+  type Answer,
+  type AskCtx,
+  checkedAnswer,
+  checkRead,
+  readByModel,
+} from "../insights/ask.ts";
 import { type Read, readByRules } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
 import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
@@ -181,12 +187,15 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
           modelRefused = r.read === null;
         }
       }
-      if (read === null && !modelRefused)
+      if (read === null && !modelRefused) {
         read = readByRules(text, {
           trade: shop.trade,
           shopKind: shop.kind,
           customers: customers.map((x) => ({ ref: `c${x.id}`, name: x.name, spoken: null })),
         });
+        // The rules' query passes the same checks as the model's (a technician grouping for solo is reply 47).
+        if (read.query) read = checkRead(read, ctx);
+      }
 
       // Steps 2 to 5: count in a READ ONLY transaction with a 2-second statement timeout, then word and check.
       let a: Answer;

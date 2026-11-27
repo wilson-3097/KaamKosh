@@ -347,10 +347,9 @@ export async function answer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<
   const p = period(span, today, cut);
 
   // Absent: nothing completed, no parts bought and nothing pending in the span.
-  const [e, s] = await Promise.all([
-    m.figure("earned", span, filter),
-    m.figure("spent", span, filter),
-  ]);
+  // One after the other: these run on one transaction's connection.
+  const e = await m.figure("earned", span, filter);
+  const s = await m.figure("spent", span, filter);
   const pend = measure === "pending" ? await m.figure("pending", span, filter) : { jobs: 0 };
   const absent = e.jobs + s.jobs + pend.jobs === 0;
 
@@ -362,10 +361,8 @@ export async function answer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<
     const bcut = bdays.from < first;
     const bspan: Days = bcut ? { from: first, to: bdays.to } : bdays;
     const bp = period(bspan, today, bcut);
-    const [now, before] = await Promise.all([
-      m.figure(measure, span, filter),
-      m.figure(measure, bspan, filter),
-    ]);
+    const now = await m.figure(measure, span, filter);
+    const before = await m.figure(measure, bspan, filter);
     if (now.jobs === 0 || before.jobs === 0 || now.value === null || before.value === null)
       return { reply: reply.r50(p, "compare"), result: null, period: p };
     return {

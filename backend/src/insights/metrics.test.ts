@@ -540,6 +540,26 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
   );
 });
 
+test("a correction of the amount changes the price, never the job's parts cost", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const job = (
+    await kit.db.query<{ id: number }>(
+      "SELECT job_id AS id FROM job_update WHERE work_done = 'kitchen ki wiring badli'",
+    )
+  )[0]?.id as number;
+  const r = await kit.say(t, { text: "nahi, amount 2500 hai", screen: "job", job_id: String(job) });
+  assert.match(r.reply?.en ?? "", /from ₹2400 to ₹2500/);
+  const rows = await kit.db.query<{ amount: number; amount_kind: string }>(
+    "SELECT amount, amount_kind FROM job_update WHERE job_id = $1 ORDER BY id",
+    [job],
+  );
+  assert.deepEqual(rows, [
+    { amount: 2500, amount_kind: "charged" },
+    { amount: 650, amount_kind: "cost" },
+  ]);
+});
+
 test("Hisaab: a technician gets 403 not_allowed, no token gets 401", async () => {
   const kit = await makeKit();
   const res = await get(kit, await kit.login(...RAJU));
