@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { FEATURES, LOGIN_TRIES, LOGIN_WINDOW_MS } from "../config.ts";
+import { FEATURES, LIMITS, LOGIN_TRIES, LOGIN_WINDOW_MS } from "../config.ts";
 import { ApiException, badRequest, noSession } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 
@@ -76,33 +76,62 @@ export async function openSession(deps: Deps, userId: number): Promise<LoginResp
   return { ...(await meOf(deps, user)), token };
 }
 
-/** Tries per key (number and address), in memory: the sixth in a window answers 429. One instance runs (plan
- * decision 21), so the count is whole. `take` returns a function that gives the slot back after a right try. */
-export function triesLimiter(now: () => Date) {
-  const tries = new Map<string, { start: number; count: number }>();
-  return function take(key: string, reply: FastifyReply): () => void {
+export type Take = (key: string, reply: FastifyReply) => () => void;
+
+const slowDown = (reply: FastifyReply, ms: number) => {
+  void reply.header("Retry-After", String(Math.max(1, Math.ceil(ms / 1000))));
+  return new ApiException(429, "slow_down");
+};
+
+/** Tries per key, in memory: one over `tries` in a window answers 429. One instance runs (plan decision 21), so
+ * the count is whole. `take` returns a function that gives the slot back after a right try. A count still in its
+ * window is never forgotten: when `cap` keys are counting, a new key is refused (429) until one expires. */
+export function triesLimiter(
+  now: () => Date,
+  tries = LOGIN_TRIES,
+  windowMs = LOGIN_WINDOW_MS,
+  cap = MAX_TRACKED_TRIES,
+): Take {
+  const counts = new Map<string, { start: number; count: number }>();
+  return function take(key, reply) {
     const t = now().getTime();
-    for (const [k, v] of tries) if (t - v.start >= LOGIN_WINDOW_MS) tries.delete(k);
-    let entry = tries.get(key);
-    if (entry && entry.count >= LOGIN_TRIES) {
-      void reply.header("Retry-After", String(LOGIN_WINDOW_MS / 1000));
-      throw new ApiException(429, "slow_down");
-    }
+    for (const [k, v] of counts) if (t - v.start >= windowMs) counts.delete(k);
+    let entry = counts.get(key);
+    if (entry && entry.count >= tries) throw slowDown(reply, entry.start + windowMs - t);
     if (!entry) {
-      // Full: forget the oldest key rather than stop counting new ones.
-      if (tries.size >= MAX_TRACKED_TRIES) tries.delete(tries.keys().next().value as string);
+      // Keys are in insertion order, so the first one expires first.
+      const first = counts.values().next().value;
+      if (first && counts.size >= cap) throw slowDown(reply, first.start + windowMs - t);
       entry = { start: t, count: 0 };
-      tries.set(key, entry);
+      counts.set(key, entry);
     }
     // The slot is taken before any await, so a burst of parallel tries cannot all see a count of zero.
     entry.count++;
     const taken = entry;
     return () => {
       taken.count--;
-      if (taken.count <= 0 && tries.get(key) === taken) tries.delete(key);
+      if (taken.count <= 0 && counts.get(key) === taken) counts.delete(key);
     };
   };
 }
+
+/** Takes a slot from each limiter in turn; when one refuses, the slots already taken are given back. */
+export function takeAll(reply: FastifyReply, takes: [Take, string][]): () => void {
+  const back: (() => void)[] = [];
+  try {
+    for (const [take, key] of takes) back.push(take(key, reply));
+  } catch (err) {
+    for (const b of back) b();
+    throw err;
+  }
+  return () => {
+    for (const b of back) b();
+  };
+}
+
+/** A limiter from a [tries, window] pair of LIMITS. */
+export const limiterOf = (now: () => Date, [tries, windowMs]: readonly [number, number]) =>
+  triesLimiter(now, tries, windowMs);
 
 export type AuthHook = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
 
@@ -110,6 +139,8 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
   const { db, now } = deps;
   app.decorateRequest("auth", null as never); // set by the token hook
   const take = triesLimiter(now);
+  const takeNumber = limiterOf(now, LIMITS.numberWrong);
+  const takeAddress = limiterOf(now, LIMITS.addressWrong);
 
   const authHook: AuthHook = async (req) => {
     const header = req.headers.authorization;
@@ -143,7 +174,13 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     if (!body || typeof body.mobile !== "string" || typeof body.otp !== "string")
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
-    const giveBack = take(`${mobile ?? body.mobile.slice(0, 32)}|${req.ip}`, reply);
+    // Wrong tries count per (number, address), per address and per number whatever the address. A number that is
+    // no number is one key per address, so junk cannot fill the counters.
+    const giveBack = takeAll(reply, [
+      [takeAddress, req.ip],
+      [take, `${mobile ?? "?"}|${req.ip}`],
+      ...(mobile ? [[takeNumber, mobile] as [Take, string]] : []),
+    ]);
     const user = mobile
       ? (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]
       : undefined;

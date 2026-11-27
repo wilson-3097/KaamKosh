@@ -5,7 +5,7 @@ import type { Health } from "@kaamkosh/shared/types";
 import Fastify, { type FastifyInstance } from "fastify";
 import { FEATURES, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
-import { ApiException, type ErrorCode } from "./errors.ts";
+import { ApiException, type ErrorCode, textOk } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAsk } from "./routes/ask.ts";
 import { registerAuth } from "./routes/auth.ts";
@@ -46,7 +46,14 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
     if (body === "") return done(null, undefined);
     try {
-      done(null, JSON.parse(body as string));
+      // Every string, keys included, goes through the one text check (a NUL byte is a 400, never a 500).
+      done(
+        null,
+        JSON.parse(body as string, (k, v) => {
+          textOk(k);
+          return typeof v === "string" ? textOk(v) : v;
+        }),
+      );
     } catch {
       const err = new Error("malformed JSON") as Error & { statusCode: number };
       err.statusCode = 400;
@@ -64,6 +71,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
     if (!origin || !origins.includes(origin)) return;
     reply.header("Access-Control-Allow-Origin", origin);
     reply.header("Vary", "Origin");
+    reply.header("Access-Control-Expose-Headers", "Retry-After"); // a 429's wait, read by the app
     if (req.method === "OPTIONS") {
       reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH");
       reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type");

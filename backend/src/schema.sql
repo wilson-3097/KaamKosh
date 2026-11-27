@@ -150,6 +150,8 @@ CREATE TABLE IF NOT EXISTS chat_message (
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS place_spoken text;
 ALTER TABLE job_update ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE job ADD COLUMN IF NOT EXISTS complaint_t jsonb;
+-- The route a client_id was claimed on: the same id on another route is refused, never replayed.
+ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS shop_team_code ON shop (team_code);
 CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);

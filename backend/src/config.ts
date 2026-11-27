@@ -25,7 +25,18 @@ export const AUDIO_TYPES = {
 
 export const LOGIN_TRIES = 5;
 export const LOGIN_WINDOW_MS = 60_000;
+// Tries limits beside the per-(number, address) one above, each as [tries, window]. Proposals.
+const HOUR = 3_600_000;
+export const LIMITS = {
+  numberWrong: [20, HOUR], // wrong OTPs per number, from any address
+  addressWrong: [30, HOUR], // wrong OTPs per address, over every number (login and sign-up verify)
+  signupAddress: [10, HOUR], // sign-up OTPs asked per address, a taken number included
+  signupAll: [200, HOUR], // sign-up OTPs asked in all
+  teamCodeAddress: [10, HOUR], // wrong team codes per address
+  teamCodeAll: [50, HOUR], // wrong team codes in all
+} as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
+export const SIGNUP_OTP_DIGITS = 6; // a seeded login keeps its 4 digits
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
 // Placeholders. Sizing rule (open question 2): daily cap x seconds a sentence x days up <= the key's balance.

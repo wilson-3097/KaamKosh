@@ -14,5 +14,11 @@ export class ApiException extends Error {
 }
 
 export const badRequest = () => new ApiException(400, "bad_request");
+
+/** Every text a request carries passes here: Postgres text and jsonb refuse a NUL byte, which would be a 500. */
+export function textOk(s: string): string {
+  if (s.includes("\u0000")) throw badRequest();
+  return s;
+}
 export const noSession = () => new ApiException(401, "no_session");
 export const notFound = () => new ApiException(404, "not_found");

@@ -87,7 +87,7 @@ test("two different amounts: keep the first, take the payment from its clause", 
 
 test("the same amount twice is one amount", () => {
   const u = update({ amount: 1500, amount_kind: "charged", payment: "received" });
-  const r = check(u, "1500 rupaye, 1500 rupaye liye", TEAM_CTX);
+  const r = check(u, "1500 rupaye liye, 1500 rupaye", TEAM_CTX);
   assert.deepEqual(r, { u, notes: [] });
 });
 
@@ -442,4 +442,68 @@ test("P1 item 10: the model's shape takes parts_cost, and an output without the 
   );
   const bad = { ...raw(), fields: { ...raw().fields, parts_cost: "180" } };
   assert.equal(checkModelOutput(bad, RAJU_WORK, TEAM_CTX), null);
+});
+
+test("a status, payment, kind or due the rules do not read is not saved (the model invents none)", () => {
+  const said = "job 141 oil badla 500";
+  const r = check(
+    update({
+      work_done: "oil badla",
+      amount: 500,
+      amount_kind: "total",
+      payment: "received",
+      status: "completed",
+    }),
+    said,
+    TEAM_CTX,
+  );
+  assert.ok("u" in r);
+  assert.deepEqual(
+    [r.u.fields.status, r.u.fields.payment, r.u.fields.amount_kind, r.u.fields.amount],
+    [null, null, "charged", 500],
+  );
+  // Said: kept.
+  const kept = check(
+    update({ amount: 500, amount_kind: "charged", payment: "received", status: "completed" }),
+    "job 141, 500 rupaye liye, kaam ho gaya",
+    TEAM_CTX,
+  );
+  assert.ok("u" in kept);
+  assert.deepEqual([kept.u.fields.status, kept.u.fields.payment], ["completed", "received"]);
+
+  const fix = update({}, "correct");
+  fix.correct = { field: "status", value: "completed" };
+  const c = check(fix, "nahi job 141 galat tha", TEAM_CTX);
+  assert.ok("u" in c);
+  assert.equal(c.u.correct, null);
+
+  const nj = update({ complaint: "brake", due: "2026-12-25" }, "new_job");
+  const n = check(nj, "naya job Gupta ji brake", TEAM_CTX);
+  assert.ok("u" in n);
+  assert.equal(n.u.fields.due, null);
+  const kal = check(
+    update({ complaint: "brake", due: "tomorrow" }, "new_job"),
+    "naya job Gupta ji brake, kal tak",
+    TEAM_CTX,
+  );
+  assert.ok("u" in kal);
+  assert.equal(kal.u.fields.due, "tomorrow");
+});
+
+test("a new job's assignee from the model is kept only when the name was said", () => {
+  const raw = (assignee: string) => {
+    const u = update({ complaint: "brake" }, "new_job");
+    u.target = { ...u.target, named: false, ref: null };
+    u.fields.assignee_said = assignee;
+    return u;
+  };
+  assert.equal(
+    checkModelOutput(raw("Salim"), "naya job Gupta ji brake", TEAM_CTX)?.fields.assignee_said,
+    null,
+  );
+  assert.equal(
+    checkModelOutput(raw("Salim"), "naya job Gupta ji brake, Salim ko do", TEAM_CTX)?.fields
+      .assignee_said,
+    "Salim",
+  );
 });

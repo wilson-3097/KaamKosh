@@ -66,7 +66,7 @@ export type ShopDb = {
     jobId: number,
     field: UpdateField,
     userId: number | null,
-  ): Promise<{ id: number; value: string } | null>;
+  ): Promise<{ id: number; value: string; decided: boolean } | null>;
   setField(
     entity: Entity,
     id: number,
@@ -81,6 +81,10 @@ export type ShopDb = {
   changedAfter(jobId: number, logId: number): Promise<boolean>;
   /** The update has been corrected since it was saved (any change_log row on it). */
   updateCorrected(updateId: number): Promise<boolean>;
+  /** A manager answered one of these updates, or an update behind one of these change_log rows (P1 item 6). */
+  decidedAny(updateIds: number[], logIds: number[]): Promise<boolean>;
+  /** What an undo compares later: the newest change_log id, and the job's confirmed_at. */
+  undoMark(jobId: number): Promise<{ log_max: number; confirmed_at: string | null }>;
   maxUpdateId(jobId: number): Promise<number>;
 
   // The manager's OK (P1 item 3)
@@ -139,6 +143,7 @@ export type JobFacts = {
   place: string | null;
   complaint: string | null;
   confirmed: boolean;
+  confirmed_at: string | null;
 };
 
 export type NewJob = {
@@ -340,7 +345,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     const rows = await db.query<JobFacts>(
       `SELECT j.id, j.number, j.status, j.customer_id, c.name AS customer, c.name_spoken AS customer_spoken,
               j.machine_id, m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4, c.place, j.complaint,
-              (j.confirmed_at IS NOT NULL) AS confirmed
+              (j.confirmed_at IS NOT NULL) AS confirmed, j.confirmed_at
          FROM job j
          LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
          LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
@@ -661,8 +666,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
 
     async updateWith(jobId, field, userId) {
       if (!EDITABLE.update.fields.includes(field)) throw new Error(`not a field: ${field}`);
-      const rows = await db.query<{ id: number; value: string }>(
-        `SELECT u.id, u.${field}::text AS value FROM job_update u JOIN job j ON j.id = u.job_id
+      const rows = await db.query<{ id: number; value: string; decided: boolean }>(
+        `SELECT u.id, u.${field}::text AS value, (u.decision IS NOT NULL) AS decided
+           FROM job_update u JOIN job j ON j.id = u.job_id
           WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.${field} IS NOT NULL
             AND u.amount_kind IS DISTINCT FROM 'cost' -- a parts cost (P1 item 10) is never the amount corrected
             AND ($3::integer IS NULL OR u.user_id = $3)
@@ -728,6 +734,27 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [updateId, shopId],
       );
       return rows.length > 0;
+    },
+
+    async decidedAny(updateIds, logIds) {
+      const rows = await db.query(
+        `SELECT 1 FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE j.shop_id = $1 AND u.decision IS NOT NULL
+            AND (u.id = ANY($2::int[])
+              OR u.id IN (SELECT entity_id FROM change_log WHERE entity = 'update' AND id = ANY($3::int[])))
+          LIMIT 1`,
+        [shopId, updateIds, logIds],
+      );
+      return rows.length > 0;
+    },
+
+    async undoMark(jobId) {
+      const rows = await db.query<{ log_max: number; confirmed_at: string | null }>(
+        `SELECT (SELECT coalesce(max(id), 0) FROM change_log) AS log_max,
+                (SELECT confirmed_at FROM job WHERE id = $1 AND shop_id = $2) AS confirmed_at`,
+        [jobId, shopId],
+      );
+      return rows[0] as { log_max: number; confirmed_at: string | null };
     },
 
     async maxUpdateId(jobId) {

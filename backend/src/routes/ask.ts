@@ -120,7 +120,7 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     }
     if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
 
-    const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now());
+    const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now(), "ask");
     if (c.state === "done") return c.response as unknown as AskResponse;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     const started = performance.now();

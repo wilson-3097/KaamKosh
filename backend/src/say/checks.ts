@@ -5,7 +5,7 @@
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
 import { tokenize } from "./numbers.ts";
-import { findAmounts, findCosts, jobNumberSaid, parse } from "./parser.ts";
+import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
 import {
   type Note,
   type Pair,
@@ -27,24 +27,32 @@ export function check(
   const f = out.fields;
   const said = new Set(tokenize(text).tokens.map((t) => t.norm));
   const fromTranscript = (value: string) => tokenize(value).tokens.every((t) => said.has(t.norm));
-  // A new job saves only its complaint as text; due and assignee are checked where they are applied.
+  // A value that is not text (a status, a payment, a kind, a due day) is kept only where the rules read the same.
+  const agree = <T>(v: T, rules: T): T | null => (v === rules ? v : null);
+  // A new job saves its complaint as text, and its due day; the assignee is checked against the names said
+  // (checkModelOutput) and against the shop's members where it is applied.
   if (out.intent === "new_job") {
     if (f.complaint !== null && !fromTranscript(f.complaint)) f.complaint = null;
+    f.due = agree(f.due, saidFacts(text, ctx).due);
     return { u: pairsFollow(out), notes };
   }
-  // A correction's value must be said: an amount the rules find, or text made of the transcript's words.
+  // A correction's value must be said: an amount the rules find, a status the rules read, or text made of the
+  // transcript's words.
   if (out.intent === "correct" && out.correct) {
     const v = out.correct.value;
     const ok =
       out.correct.field === "amount"
         ? findAmounts(text, ctx).includes(Number(v))
-        : out.correct.field === "status" || fromTranscript(String(v));
+        : out.correct.field === "status"
+          ? v === saidFacts(text, ctx).status
+          : fromTranscript(String(v));
     if (!ok) out.correct = null;
     return { u: out, notes };
   }
   // Other intents are the pipeline's business; only a record to save is checked here.
   if (out.intent !== "update_job") return { u: out, notes };
 
+  const rules = saidFacts(text, ctx);
   if (f.amount !== null) {
     const found = findAmounts(text, ctx);
     if (!found.includes(f.amount)) {
@@ -54,13 +62,16 @@ export function check(
       notes.push("amount_dropped");
     } else if (new Set(found).size > 1) {
       // two different amounts: keep the first, with the payment and the kind of its clause
-      const rules = parse(text, ctx).fields;
       f.amount = found[0] ?? f.amount;
       f.payment = rules.payment;
       f.amount_kind = rules.amount_kind ?? f.amount_kind;
       notes.push("two_amounts");
     }
   }
+
+  f.status = agree(f.status, rules.status);
+  f.payment = agree(f.payment, rules.payment);
+  if (f.amount !== null) f.amount_kind = rules.amount_kind;
 
   // A parts cost (P1 item 10) is checked like the amount: a cost the rules find, else it is dropped.
   if (f.parts_cost !== null && !findCosts(text, ctx).includes(f.parts_cost)) f.parts_cost = null;
@@ -131,7 +142,9 @@ export const englishOk = (s: string): boolean => !DEVANAGARI.test(s);
 function side(v: unknown, ok: (s: string) => boolean): string | undefined {
   if (typeof v !== "string") return undefined;
   const s = v.trim();
-  return s !== "" && [...s].length <= MAX_TRANSLATION_CHARS && ok(s) ? s : undefined;
+  return s !== "" && !s.includes("\u0000") && [...s].length <= MAX_TRANSLATION_CHARS && ok(s)
+    ? s
+    : undefined;
 }
 
 /**
@@ -321,6 +334,8 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
     if (v !== null && !saidName(v)) t[k] = null;
   }
   if (t.plate_last4 !== null && !norms.has(t.plate_last4)) t.plate_last4 = null;
+  if (u.fields.assignee_said !== null && !saidName(u.fields.assignee_said))
+    u.fields.assignee_said = null;
   if (t.job_number !== null && t.job_number !== jobNumberSaid(text)) t.job_number = null;
 
   const named = (ref: string) => {

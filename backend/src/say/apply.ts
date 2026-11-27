@@ -40,6 +40,10 @@ export type LastChange = {
   log_ids?: number[];
   /** P1 item 10: the parts-cost row saved with the update, just before it; removed with it. */
   cost_id?: number;
+  /** The newest change_log id when the change was made: any later row on the job is someone else's change. */
+  log_max?: number;
+  /** The job's confirmed_at when the change was made: a different one now means it was confirmed since. */
+  confirmed_at?: string | null;
 };
 
 /** An amount said with a payment word and with no finding, work or need (design 6.1). */
@@ -395,8 +399,9 @@ export async function applyUpdate(
   const f = u.fields;
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 
-  // Anyone may still add a payment note to a confirmed job.
-  if (found.kind === "job" && !paymentNote && locked(await shop.jobFacts(found.job_id), req))
+  // Anyone may still add a payment note to a confirmed job; one that also says a status is a change like any other.
+  const noteOnly = paymentNote && f.status === null;
+  if (found.kind === "job" && !noteOnly && locked(await shop.jobFacts(found.job_id), req))
     return closed();
 
   let jobId: number;
@@ -513,6 +518,9 @@ export async function applyUpdate(
   let line = solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
   const extra: { hi: string; en: string }[] = [];
   if (hadPrice && !paymentNote && (kind === "charged" || kind === "total"))
+    extra.push(reply.r3(summary.total));
+  // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.
+  if (paymentNote && summary.total > 0 && summary.total !== f.amount)
     extra.push(reply.r3(summary.total));
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
@@ -735,15 +743,23 @@ export async function applyUndo(
   const facts = await shop.jobFacts(jobId);
   // The job is already gone (removed some other way): there is nothing left to remove.
   if (!facts) return { ...errorCard(reply.r16()), cleared: true };
-  // Confirmed since: only the manager may still take a change back (reply 18).
-  if (locked(facts, req)) return { ...errorCard(reply.r18()), cleared: false };
+  // Confirmed since: only the manager may still take a change back (reply 18). A payment note on a job that was
+  // already confirmed when it was made is still its author's to take back.
+  if (locked(facts, req) && facts.confirmed_at !== last.confirmed_at)
+    return { ...errorCard(reply.r18()), cleared: false };
 
-  // "Changed since": a later update (decision 7), or for a correction also a later change_log row.
+  // "Changed since" (reply 17): a later update (decision 7), a later change_log row on the job by anyone (a typed
+  // edit or a correction), or a manager's answer to a cost request this undo would write. A last change saved
+  // before log_max existed falls back to the old checks.
   const logIds = last.log_ids ?? [];
+  const since = last.log_max ?? (logIds.length > 0 ? Math.max(...logIds) : null);
+  const rows = [last.update_id, ...(last.cost_id !== undefined ? [last.cost_id] : [])];
   if (
     (await shop.hasUpdatesAfter(jobId, last.update_id)) ||
-    (logIds.length > 0 && (await shop.changedAfter(jobId, Math.max(...logIds)))) ||
-    (logIds.length === 0 && (await shop.updateCorrected(last.update_id)))
+    (since !== null
+      ? await shop.changedAfter(jobId, since)
+      : await shop.updateCorrected(last.update_id)) ||
+    (await shop.decidedAny(rows, logIds))
   ) {
     return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), cleared: false };
   }
@@ -846,6 +862,9 @@ export async function applyCorrect(
     const anyone = await shop.updateWith(facts.id, c.field, null);
     return anyone ? { ...errorCard(reply.r33()), change: null } : none;
   }
+  // A cost request the manager answered is settled: nobody changes it (as the undo refuses, reply 17).
+  if (target.decided)
+    return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), change: null };
   if (target.value === value) return none;
   const { logId, old } = await shop.setField("update", target.id, c.field, value, req.userId, now);
   return changed(shop, facts, c.field, old, value, [logId], now);

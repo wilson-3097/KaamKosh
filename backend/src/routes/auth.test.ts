@@ -3,7 +3,7 @@ import { after, test } from "node:test";
 import type { LoginResponse, Me } from "@kaamkosh/shared/types";
 import { FEATURES, JUDGE_KITS, TEAM_LOGINS } from "../config.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
-import { normaliseMobile } from "./auth.ts";
+import { normaliseMobile, triesLimiter } from "./auth.ts";
 
 after(closeTestDb);
 
@@ -234,4 +234,19 @@ test("behind a proxy only the last forwarded address counts", async () => {
     headers: { "x-forwarded-for": "6.6.6.99, 10.9.9.9" },
   });
   assert.equal(sixth.statusCode, 429, "a forged first entry does not buy new tries");
+});
+
+test("a full limiter refuses a new key and never forgets a count still in its window", () => {
+  let t = 0;
+  const headers: Record<string, string> = {};
+  const reply = { header: (k: string, v: string) => (headers[k] = v) } as never;
+  const take = triesLimiter(() => new Date(t), 2, 60_000, 2);
+  take("a", reply);
+  take("a", reply);
+  take("b", reply);
+  assert.throws(() => take("c", reply), { status: 429 });
+  assert.throws(() => take("a", reply), { status: 429 }, "a is still counted");
+  t = 60_000;
+  assert.doesNotThrow(() => take("c", reply));
+  assert.equal(headers["Retry-After"], "60");
 });

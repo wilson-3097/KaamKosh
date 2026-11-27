@@ -5,7 +5,7 @@ import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { AUDIO_TYPES, MAX_TEXT_CHARS } from "../config.ts";
-import { ApiException, badRequest } from "../errors.ts";
+import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
 import { fastRule } from "../say/fastRules.ts";
@@ -85,7 +85,7 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
       const type = part.mimetype.split(";")[0]?.trim().toLowerCase() ?? "";
       audio = { bytes: await part.toBuffer(), type, name: part.filename || "audio" }; // throws 413 when over the size limit
     } else if (typeof part.value === "string" && !(part.fieldname in fields)) {
-      fields[part.fieldname] = part.value;
+      fields[part.fieldname] = textOk(part.value);
     } else {
       throw badRequest();
     }
@@ -124,7 +124,14 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
-    const c = await claim(deps.db, auth.sessionId, fields.client_id, auth.userId, deps.now());
+    const c = await claim(
+      deps.db,
+      auth.sessionId,
+      fields.client_id,
+      auth.userId,
+      deps.now(),
+      "say",
+    );
     if (c.state === "done") return c.response;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     const input: SayInput = {
@@ -233,7 +240,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     const body = req.body as { client_id?: unknown } | null;
     if (!body || !clientIdOk(body.client_id)) throw badRequest();
     const auth = req.auth;
-    const c = await claim(deps.db, auth.sessionId, body.client_id, auth.userId, deps.now());
+    const c = await claim(deps.db, auth.sessionId, body.client_id, auth.userId, deps.now(), "undo");
     if (c.state === "done") return c.response;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     try {

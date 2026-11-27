@@ -11,9 +11,16 @@ import type {
 } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
-import { FEATURES, SIGNUP_OTP_MS } from "../config.ts";
+import { FEATURES, LIMITS, SIGNUP_OTP_DIGITS, SIGNUP_OTP_MS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
-import { normaliseMobile, openSession, triesLimiter } from "./auth.ts";
+import {
+  limiterOf,
+  normaliseMobile,
+  openSession,
+  type Take,
+  takeAll,
+  triesLimiter,
+} from "./auth.ts";
 
 const MAX_NAME_CHARS = 40;
 const MAX_PENDING = 10_000;
@@ -33,6 +40,11 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
   const pending = new Map<string, { name: string; otp: string; start: number }>();
   const takeSignup = triesLimiter(now);
   const takeVerify = triesLimiter(now);
+  const signupAddress = limiterOf(now, LIMITS.signupAddress);
+  const signupAll = limiterOf(now, LIMITS.signupAll);
+  const verifyAddress = limiterOf(now, LIMITS.addressWrong);
+  const codeAddress = limiterOf(now, LIMITS.teamCodeAddress);
+  const codeAll = limiterOf(now, LIMITS.teamCodeAll);
 
   const gate = async () => {
     if (!FEATURES.includes("signup")) throw notFound();
@@ -47,14 +59,19 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     const name = body.name.trim().replace(/\s+/g, " ");
     const mobile = normaliseMobile(body.mobile);
     if (!name || [...name].length > MAX_NAME_CHARS || !mobile) throw badRequest();
-    // Every call counts: each one makes a new OTP.
-    takeSignup(`${mobile}|${req.ip}`, reply);
+    // Every call counts: each one makes a new OTP. Counted per address and in all too, before the number is
+    // looked up, so a taken number (409) cannot be tested faster than the limits allow.
+    takeAll(reply, [
+      [signupAll, "all"],
+      [signupAddress, req.ip],
+      [takeSignup, `${mobile}|${req.ip}`],
+    ]);
     // Never hand out a new OTP for a number that has an account: that would open someone else's account.
     if (await phoneTaken(mobile)) throw taken();
     const t = now().getTime();
     for (const [k, v] of pending) if (t - v.start >= SIGNUP_OTP_MS) pending.delete(k);
     if (pending.size >= MAX_PENDING) pending.delete(pending.keys().next().value as string);
-    const otp = String(randomInt(10_000)).padStart(4, "0");
+    const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
     pending.delete(mobile); // a new sign-up for the number replaces the old one and moves it to the back
     pending.set(mobile, { name, otp, start: t });
     const res: SignupResponse = { otp };
@@ -73,7 +90,18 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     )
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
-    const giveBack = takeVerify(`${mobile ?? body.mobile.slice(0, 32)}|${req.ip}`, reply);
+    // A wrong team code keeps its try counted on every limiter, so codes cannot be guessed faster than OTPs,
+    // nor across numbers from one address or many.
+    const giveBack = takeAll(reply, [
+      [verifyAddress, req.ip],
+      [takeVerify, `${mobile ?? "?"}|${req.ip}`],
+      ...(body.kind === "team"
+        ? ([
+            [codeAll, "all"],
+            [codeAddress, req.ip],
+          ] as [Take, string][])
+        : []),
+    ]);
     const wait = mobile ? pending.get(mobile) : undefined;
     if (!mobile || !wait || now().getTime() - wait.start >= SIGNUP_OTP_MS || wait.otp !== body.otp)
       throw new ApiException(401, "bad_login");

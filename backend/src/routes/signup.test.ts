@@ -17,7 +17,7 @@ async function start(kit: Kit, name: string, mobile: string): Promise<string> {
   const res = await post(kit, "/api/signup", { name, mobile });
   assert.equal(res.statusCode, 200, res.body);
   const { otp } = json<{ otp: string }>(res);
-  assert.match(otp, /^\d{4}$/);
+  assert.match(otp, /^\d{6}$/);
   return otp;
 }
 async function meOf(kit: Kit, phone: string, otp: string): Promise<Me> {

@@ -2,6 +2,7 @@
 // unconfirmed until phone tests T1 and T4. The key is read from `deps.env` at call time and is never logged.
 import type { Deps } from "./app.ts";
 import {
+  MAX_TEXT_CHARS,
   STT_LANGUAGE,
   STT_MAX_KEYTERMS,
   STT_MODE,
@@ -68,7 +69,12 @@ export async function transcribe(
     if (!res.ok) return { ok: false, why: whyOf(res.status), ms: ms() };
     const data = (await res.json()) as { transcript?: unknown };
     if (typeof data.transcript !== "string") return { ok: false, why: "failed", ms: ms() };
-    return { ok: true, text: data.transcript.trim(), ms: ms() };
+    // Heard text is held to what typed text may be: no NUL byte (Postgres refuses it), at most 300 code points.
+    const text = Array.from(data.transcript.replaceAll("\u0000", "").trim())
+      .slice(0, MAX_TEXT_CHARS)
+      .join("")
+      .trim();
+    return { ok: true, text, ms: ms() };
   } catch (err) {
     const aborted =
       err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");

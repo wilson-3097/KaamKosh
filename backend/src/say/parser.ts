@@ -683,6 +683,20 @@ export function findCosts(text: string, ctx: ParseCtx): number[] {
   return read(text, ctx).costs.map((c) => c.num.value);
 }
 
+/** What the rules read as said: the checks keep a model's status, payment, kind and due only where these agree. */
+export function saidFacts(
+  text: string,
+  ctx: ParseCtx,
+): Pick<Understood["fields"], "status" | "payment" | "amount_kind" | "due"> {
+  const r = read(text, ctx);
+  return {
+    status: r.st.status,
+    payment: r.pay?.payment ?? null,
+    amount_kind: r.amounts[0] ? r.kind : null,
+    due: r.due?.due ?? null,
+  };
+}
+
 /** The job number said ("job 141"), or null. The checks hold the model's job number to it. */
 export function jobNumberSaid(text: string): number | null {
   return findJob(tokenize(text).tokens)?.number ?? null;

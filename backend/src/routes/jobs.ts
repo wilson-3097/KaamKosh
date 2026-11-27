@@ -1,12 +1,12 @@
 import type { SayResponse } from "@kaamkosh/shared/types";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
 import { claim, release, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
-import type { Auth, AuthHook } from "./auth.ts";
+import type { AuthHook } from "./auth.ts";
 
 const EDIT_FIELDS = ["customer", "vehicle", "complaint"] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
@@ -34,11 +34,19 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
 
   /** The once-only rule of /api/undo for a tap route: replay a stored response, 409 while one runs. */
   async function once(
-    auth: Auth,
+    req: FastifyRequest,
     clientId: string,
     run: (token: string) => Promise<SayResponse>,
   ): Promise<SayResponse> {
-    const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now());
+    const auth = req.auth;
+    const c = await claim(
+      deps.db,
+      auth.sessionId,
+      clientId,
+      auth.userId,
+      deps.now(),
+      req.routeOptions.url ?? req.url,
+    );
     if (c.state === "done") return c.response;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     try {
@@ -70,13 +78,13 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const id = pathId(req);
     const clientId = clientIdOf(req);
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, (token) => runConfirm(id, clientId, token, req.auth, deps));
+    return once(req, clientId, (token) => runConfirm(id, clientId, token, req.auth, deps));
   });
 
   // H1's "All good": the OK on every job awaiting it, as "Sab theek hai" does.
   app.post("/api/jobs/confirm", { onRequest: authHook }, async (req) => {
     const clientId = clientIdOf(req);
-    return once(req.auth, clientId, (token) => runConfirm(null, clientId, token, req.auth, deps));
+    return once(req, clientId, (token) => runConfirm(null, clientId, token, req.auth, deps));
   });
 
   // P1 item 6: the manager's answer to a cost request. DecisionRequest in, SayResponse out, once per client_id.
@@ -90,7 +98,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     if (!decision || (decision === "sent_back") !== (reason !== null)) throw badRequest();
     if (body.reason != null && reason === null) throw badRequest();
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, (token) =>
+    return once(req, clientId, (token) =>
       runDecision(id, decision, reason, clientId, token, req.auth, deps),
     );
   });
@@ -100,7 +108,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const id = pathId(req);
     const clientId = clientIdOf(req);
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, (token) => runPayment(id, clientId, token, req.auth, deps));
+    return once(req, clientId, (token) => runPayment(id, clientId, token, req.auth, deps));
   });
 
   // P1 item 2: a field fixed by typing. JobEdit in, SayResponse out, once only per client_id like /api/undo.
@@ -120,7 +128,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, (token) =>
+    return once(req, clientId, (token) =>
       runEdit(id, { field, value }, clientId, token, req.auth, deps),
     );
   });

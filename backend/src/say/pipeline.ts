@@ -5,7 +5,7 @@ import type { CostReason, Feature, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
-import { ApiException, notFound } from "../errors.ts";
+import { ApiException, badRequest, notFound } from "../errors.ts";
 import { hasMeasure } from "../insights/askRules.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
@@ -76,32 +76,40 @@ export type Claim =
   | { state: "done"; response: SayResponse }
   | { state: "busy" };
 
-/** Inserts the request_log row for (session, client id), or reports what is already there. */
+/**
+ * Inserts the request_log row for (session, client id), or reports what is already there. `route` names the
+ * route: an id already used on another route is a 400, never that route's replay (a row from before the column,
+ * route null, counts as this route's).
+ */
 export async function claim(
   db: Db,
   sessionId: string,
   clientId: string,
   userId: number,
   now: Date,
+  route = "say",
 ): Promise<Claim> {
   const stale = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
   const token = now.toISOString();
   // One statement: a new row, or the takeover of a row with no response that is old enough, is ours to run.
   const mine = await db.query(
-    `INSERT INTO request_log (session_id, client_id, user_id, created_at) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (session_id, client_id) DO UPDATE SET created_at = EXCLUDED.created_at, user_id = EXCLUDED.user_id
+    `INSERT INTO request_log (session_id, client_id, user_id, created_at, route) VALUES ($1, $2, $3, $4, $6)
+     ON CONFLICT (session_id, client_id) DO UPDATE
+       SET created_at = EXCLUDED.created_at, user_id = EXCLUDED.user_id, route = EXCLUDED.route
        WHERE request_log.response IS NULL AND request_log.created_at <= $5
+         AND coalesce(request_log.route, EXCLUDED.route) = EXCLUDED.route
      RETURNING 1`,
-    [sessionId, clientId, userId, token, stale],
+    [sessionId, clientId, userId, token, stale, route],
   );
   if (mine.length > 0) return { state: "run", token };
   // The response is stored as text, not jsonb: jsonb reorders keys, and a replay must be byte for byte the same.
   const row = (
-    await db.query<{ response: string | null }>(
-      "SELECT response FROM request_log WHERE session_id = $1 AND client_id = $2",
+    await db.query<{ response: string | null; route: string | null }>(
+      "SELECT response, route FROM request_log WHERE session_id = $1 AND client_id = $2",
       [sessionId, clientId],
     )
   )[0];
+  if (row && row.route !== null && row.route !== route) throw badRequest();
   if (row?.response) return { state: "done", response: JSON.parse(row.response) as SayResponse };
   return { state: "busy" };
 }
@@ -265,6 +273,9 @@ async function execute(
   return deps.db.tx(auth.shopId, async (q): Promise<SayResponse> => {
     const shop = shopDb(q, auth.shopId, deps.now);
     const done = await work(shop, q, deps.now());
+    // What an undo checks later (design 6.3): was the job changed or confirmed by anyone since.
+    if (done.last && done.last.kind !== "confirm")
+      Object.assign(done.last, await shop.undoMark(done.last.job_ids[0] as number));
     if (done.last !== undefined) await writeLastChange(q, auth.sessionId, done.last);
     if (done.touched !== undefined)
       await setContext(q, auth.sessionId, "touched", {
