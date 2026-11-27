@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added money, payment, cost requests, Hisaab and the chat.
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added parts cost in sentences and hands-free.
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -30,7 +30,7 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 
-Coming next (not on this page until pushed): My work and the passport (screens J1, J2), hands-free, and parts cost in sentences. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
+Coming next (not on this page until pushed): My work and the passport (screens J1, J2). The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
@@ -136,13 +136,13 @@ Response (`LoginResponse`):
   "user": { "id": 3, "name": "Raju", "name_hi": "राजू", "role": "technician", "shop_name": "Meena Service Centre" },
   "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "signup", "hisaab", "chat"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"],
   "token": "9qIWMLRfNEEHi6T5_A_rZ-wqyJ-LbUmFJVWa06TSGQk"
 }
 ```
 
 - `user.role`: `solo`, `manager` or `technician`. `shop.kind`: `solo` (Imran's layout: a simple list) or `team` (job cards with who does what).
-- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
+- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `hands_free`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
 - `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
 
@@ -288,6 +288,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
 | `job_id` | when `screen=job` | The open job's `id`. Also send it when answering a choice card that carries a `job_id` |
 | `create` | only for a choice | `"true"` when the tapped choice has `create: true` |
+| `in_cancel_window` | hands-free only | `"true"` when this audio was heard in the few seconds after a reply was spoken (see "Hands-free" below) |
 
 ```js
 const form = new FormData();
@@ -327,7 +328,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
 | Field | Meaning |
 |---|---|
 | `transcript` | What was heard (voice) or typed, exactly as the speaker said it. `null` for a tap action such as undo |
-| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `ask_count`, `ask_today`, `unknown` |
+| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
 | `reply` | The line to show and speak (both languages), or null |
 | `card` | What to draw (below), or null |
 | `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ title, line }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. Null otherwise. `reply` is always filled too |
@@ -339,7 +340,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ### The cards (`card.kind`)
 
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
-`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6).
+`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`) and feeds Hisaab's "spent".
 
 **`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `can_undo` is set on the OK's answer. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
@@ -376,6 +377,27 @@ The server decides the wording, so just show `reply`. A few cases worth knowing:
 - Speech service failed: reply "No network. Retry, or type." with `error.retry: true`.
 - A technician saying a manager-only thing ("Sab theek hai"): reply "Only the manager can do this."
 
+### Hands-free (P1 item 7)
+
+For an app that listens without a button. Two parts, both optional: an app that ignores them keeps working.
+
+**1. Answering a question by voice.** When a reply is a `question` card, the server keeps that question for the session for **60 seconds**: the card has `expires_at` (ISO time) and `timeout_reply` (`{hi, en}`, what to show or say when no answer comes: "Not saved."). The next sentence is first tried as the answer, by rules only. A whole-sentence answer runs the original sentence exactly as a tap would have:
+
+| The question | Spoken answers that count |
+|---|---|
+| "Which job?" | A customer's name, a word of the vehicle (`Swift wali`), the plate digits, the job number, or a position (`pehla`, `doosra`, `teesra`) |
+| "Start a new job?" / "Add to the open job?" | `haan`, `ha`, `ji`, `yes` / `nahi`, `no`, as the whole sentence. `nahi` closes the question with the reply "Not saved." |
+
+Anything else is a new sentence: the question is closed and the sentence is handled normally. (So `nahi` to a **"Which job?"** question is not an answer: it is read as the usual "nahi", which undoes a save made in the last 30 seconds.) After `expires_at` the question stays on the screen as `timeout_reply` until it is tapped.
+
+**2. The cancel window.** The few seconds right after the app speaks a reply, in which "hata do" or "nahi" cancels what was just saved. Send `in_cancel_window=true` on the `/api/say` call for audio heard in that window. Inside it only an **undo** or a **correction** counts. Anything else, silence included, is dropped: the server answers
+
+```json
+{ "intent": "ignored", "reply": null, "card": null, "...": "mode, transcript, ms as usual" }
+```
+
+Draw nothing for `ignored`. This is the only case where `reply` and `card` are both null.
+
 ### Sentences to try (no keys needed)
 
 From [`shared/samples.ts`](../shared/samples.ts), as Imran (solo) and Raju (shop):
@@ -389,7 +411,8 @@ From [`shared/samples.ts`](../shared/samples.ts), as Imran (solo) and Raju (shop
 | Raju | Naya job, Verma ji ki Activa, self start nahi ho raha | `saved`, new job 142 |
 | Raju | Nahi, amount barah sau hai | `saved`, amount corrected |
 | Raju | Sharma ji brake pad laga diye, 500 rupaye | `question` card (three Sharma jobs) |
-| Anyone | Hata do | undo |
+| Imran | Sharma ji ke ghar MCB badla, saadhe char sau rupaye liye, saamaan 180 ka aaya | `saved`, ₹450 charged, ₹180 parts cost (`parts_cost: 180`) |
+| Anyone | Hata do | undo (a parts cost goes with its save) |
 | Meena | Sab theek hai | the OK for the jobs waiting for it |
 
 Devanagari works too (`शर्मा जी की स्विफ्ट, ...`).
@@ -524,7 +547,7 @@ Response: the same `LoginResponse` as `POST /api/login`, including `token`. **Th
   "user": { "id": 26, "name": "Sonu", "name_hi": "Sonu", "role": "solo", "shop_name": "Sonu" },
   "shop": { "id": 11, "name": "Sonu", "kind": "solo", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "signup", "hisaab", "chat"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"],
   "token": "ElBRYk0O..."
 }
 ```
