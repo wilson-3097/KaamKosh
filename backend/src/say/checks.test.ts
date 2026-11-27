@@ -395,3 +395,13 @@ test("hindiOk and englishOk: one script per side, digits and units allowed", () 
   assert.ok(englishOk("Fitted a new MCB, ₹450"));
   assert.ok(!englishOk("Fitted नया MCB"));
 });
+
+test("an invented work line loses its pair even when the transcript has none", () => {
+  const text = "Swift mein pad badle";
+  const u = update({ work_done: "engine khol diya" });
+  u.translations = { work_done: { hi: "इंजन खोल दिया", en: "Opened the engine" } };
+  const r = check(u, text, TEAM_CTX);
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.work_done, text);
+  assert.deepEqual(r.u.translations, {});
+});

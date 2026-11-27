@@ -69,6 +69,7 @@ export function check(
     const value = f[key];
     if (value !== null && !fromTranscript(value)) {
       f[key] = null;
+      delete out.translations?.[key];
       invented = true;
     }
   }
