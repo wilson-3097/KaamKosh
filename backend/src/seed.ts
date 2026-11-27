@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import { JUDGE_KITS, type Login, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connect, type Db, isEmpty } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
+import { seedHistory } from "./seedHistory.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
 
 type Role = Login["role"];
@@ -216,7 +217,7 @@ const TECHS = ["Raju", "Salim", "Deepak"];
 async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
   const shopId = await insertId(
     q,
-    "INSERT INTO shop (name, kind, team_code) VALUES ('Meena Service Centre', 'team', $1)",
+    "INSERT INTO shop (name, kind, trade, team_code) VALUES ('Meena Service Centre', 'team', 'vehicle', $1)",
     [newTeamCode()],
   );
   const userIds = new Map<string, number>();
@@ -632,6 +633,7 @@ async function seedAll(q: Db, now: Date, worldCount: number): Promise<void> {
   for (const w of worlds().slice(0, worldCount)) {
     await seedSolo(q, now, w);
     await seedTeam(q, now, w);
+    await seedHistory(q, now); // P1 item 10: six months for Hisaab, on this world's two shops
   }
 }
 

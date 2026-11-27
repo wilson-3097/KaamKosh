@@ -74,7 +74,7 @@ export type TimelineItem = {
   work_done: string | null;
   needs: string | null;
   amount: number | null;
-  amount_kind: "charged" | "estimate" | "total" | "payment" | null;
+  amount_kind: "charged" | "estimate" | "total" | "payment" | "cost" | null; // cost: a parts cost (P1 item 10)
   payment: "received" | "pending" | null;
   status: JobStatus | null;
   deleted_by: string | null;
@@ -178,5 +178,22 @@ export type ApiError = {
     | "slow_down"
     | "server_error"
     | "mobile_taken" // 409, sign-up with a number that has an account
-    | "bad_team_code"; // 404, sign-up with a team code no team has
+    | "bad_team_code" // 404, sign-up with a team code no team has
+    | "not_allowed"; // 403, a technician asks for Hisaab or the chat (P1 items 10 and 11)
+};
+
+/** GET /api/hisaab (P1 item 10, design 6.7): the six insights. Months are calendar months in India time; "this
+ * month" runs to today. work_types[].type is an id of shared/workTypes.ts ("other" for other work). people is the
+ * three regular customers of the last six months (solo), or this month's jobs per technician (team). */
+export type Hisaab = {
+  month: string; // "2026-11"
+  earned: { value: number; jobs: number; average: number | null; last_month: number };
+  spent: { value: number; kept: number };
+  pending: { value: number; jobs: number };
+  months: { month: string; earned: number; spent: number }[]; // the last six, oldest first
+  work_types: { type: string; jobs: number; value: number }[]; // this month: the top four, then "other"
+  people: {
+    kind: "customers" | "technicians";
+    rows: { id: number; name: string; jobs: number; value: number }[];
+  };
 };

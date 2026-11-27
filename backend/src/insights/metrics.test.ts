@@ -1,0 +1,560 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import type { Hisaab } from "@kaamkosh/shared/types";
+import type { Db } from "../db.ts";
+import { recomputeJob, workTypeOf } from "../recompute.ts";
+import { IMRAN_OLD_CUSTOMERS, imranOldJobs, type OldJob, shopOldJobs } from "../seedHistory.ts";
+import { closeTestDb, IST_NOON, type Kit, makeKit } from "../testkit.ts";
+import { addDays, istDay, istDayStartUtc } from "../time.ts";
+import { addMonths, hisaab, metrics, monthDays } from "./metrics.ts";
+
+after(closeTestDb);
+
+const IMRAN = ["9000000001", "1111"] as const;
+const MEENA = ["9000000002", "2222"] as const;
+const RAJU = ["9000000003", "3333"] as const;
+const NOW = new Date(IST_NOON); // 28 Nov 2026, 12:00 India time
+
+const get = (kit: Kit, token: string | null, url = "/api/hisaab") =>
+  kit.app.inject({
+    method: "GET",
+    url,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+
+// ---------------------------------------------------------------- work types
+
+test("work types follow Appendix B: the first type in list order, either script, else other", () => {
+  assert.equal(workTypeOf("electrician", ["switch board ki wiring theek ki"]), "wiring");
+  assert.equal(workTypeOf("electrician", ["पंखा ठीक किया"]), "fan");
+  assert.equal(workTypeOf("electrician", ["MCB badla"]), "mcb_fuse");
+  assert.equal(workTypeOf("electrician", [null, "doorbell lagayi"]), "other");
+  assert.equal(workTypeOf("vehicle", ["brake oil badla"]), "brakes");
+  assert.equal(workTypeOf("vehicle", ["start nahi hoti"]), "battery_electrical");
+  assert.equal(workTypeOf("vehicle", ["टायर बदला"]), "chain_tyres");
+  assert.equal(workTypeOf("general", ["MCB badla"]), "other");
+  // whole words only: "headlight" is not "light"
+  assert.equal(workTypeOf("vehicle", ["headlight badli"]), "other");
+});
+
+// ---------------------------------------------------------------- a small fixture, counted by hand
+
+const ist = (day: string, hh: number, mm = 0) =>
+  new Date(istDayStartUtc(day).getTime() + (hh * 60 + mm) * 60_000).toISOString();
+
+async function insert(q: Db, sql: string, params: unknown[]): Promise<number> {
+  return ((await q.query<{ id: number }>(`${sql} RETURNING id`, params))[0] as { id: number }).id;
+}
+
+type Up = {
+  at: string;
+  work?: string;
+  amount?: number;
+  kind?: string;
+  payment?: string;
+  status?: string;
+  deleted?: boolean;
+};
+
+/** A solo electrician with five jobs (and one job in another shop), counted by hand in the tests below. */
+async function fixture(db: Db) {
+  const shop = await insert(
+    db,
+    "INSERT INTO shop (name, kind, trade) VALUES ('F', 'solo', 'electrician')",
+    [],
+  );
+  const other = await insert(
+    db,
+    "INSERT INTO shop (name, kind, trade) VALUES ('G', 'solo', 'electrician')",
+    [],
+  );
+  const user = await insert(
+    db,
+    `INSERT INTO "user" (shop_id, name, role) VALUES ($1, 'U', 'solo')`,
+    [shop],
+  );
+  const otherUser = await insert(
+    db,
+    `INSERT INTO "user" (shop_id, name, role) VALUES ($1, 'V', 'solo')`,
+    [other],
+  );
+  const x = await insert(db, "INSERT INTO customer (shop_id, name) VALUES ($1, 'X ji')", [shop]);
+  const y = await insert(db, "INSERT INTO customer (shop_id, name) VALUES ($1, 'Y ji')", [shop]);
+  let n = 0;
+  const job = async (
+    s: number,
+    u: number,
+    c: number | null,
+    created: string,
+    ups: Up[],
+    del = false,
+  ) => {
+    const id = await insert(
+      db,
+      "INSERT INTO job (shop_id, number, customer_id, created_by, created_at, deleted_at) VALUES ($1, $2, $3, $4, $5, $6)",
+      [s, ++n, c, u, created, del ? created : null],
+    );
+    for (const up of ups)
+      await db.query(
+        `INSERT INTO job_update (job_id, user_id, transcript, work_done, amount, amount_kind, payment, status, created_at, deleted_at)
+         VALUES ($1, $2, 't', $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          id,
+          u,
+          up.work ?? null,
+          up.amount ?? null,
+          up.kind ?? null,
+          up.payment ?? null,
+          up.status ?? null,
+          up.at,
+          up.deleted ? up.at : null,
+        ],
+      );
+    await recomputeJob(db, id);
+    return id;
+  };
+  // A: 00:01 India time on 1 Nov, so it is November's even though it is still 31 Oct in UTC.
+  const a = await job(shop, user, x, ist("2026-11-01", 0), [
+    { at: ist("2026-11-01", 0, 1), kind: "cost", amount: 200 },
+    {
+      at: ist("2026-11-01", 0, 1),
+      work: "MCB badla",
+      amount: 1000,
+      kind: "charged",
+      payment: "received",
+      status: "completed",
+    },
+  ]);
+  // B: 23:59 India time on 31 Oct: October's. Pending.
+  await job(shop, user, y, ist("2026-10-30", 10), [
+    {
+      at: ist("2026-10-31", 23, 59),
+      work: "pankha theek kiya",
+      amount: 500,
+      kind: "charged",
+      payment: "pending",
+      status: "completed",
+    },
+  ]);
+  // C: two charged amounts (500), a cost of 100, and a removed cost of 999.
+  await job(shop, user, x, ist("2026-11-20", 9), [
+    { at: ist("2026-11-20", 10), work: "socket badla", amount: 300, kind: "charged" },
+    { at: ist("2026-11-20", 11), kind: "cost", amount: 100 },
+    { at: ist("2026-11-20", 11, 30), kind: "cost", amount: 999, deleted: true },
+    {
+      at: ist("2026-11-20", 12),
+      amount: 200,
+      kind: "charged",
+      payment: "received",
+      status: "completed",
+    },
+  ]);
+  // D: a removed job: never counted.
+  await job(
+    shop,
+    user,
+    x,
+    ist("2026-11-10", 9),
+    [
+      {
+        at: ist("2026-11-10", 10),
+        work: "fan lagaya",
+        amount: 700,
+        kind: "charged",
+        status: "completed",
+      },
+    ],
+    true,
+  );
+  // E: still open, payment pending: pending counts it, earned does not.
+  await job(shop, user, y, ist("2026-11-25", 9), [
+    {
+      at: ist("2026-11-25", 10),
+      work: "wiring",
+      amount: 400,
+      kind: "charged",
+      payment: "pending",
+      status: "in_progress",
+    },
+  ]);
+  // Another shop's November job: never counted here.
+  await job(other, otherUser, null, ist("2026-11-15", 9), [
+    { at: ist("2026-11-15", 10), work: "MCB", amount: 5000, kind: "charged", status: "completed" },
+    { at: ist("2026-11-15", 10), kind: "cost", amount: 900 },
+  ]);
+  return { shop, other, user, x, y, a };
+}
+
+test("Hisaab on a small fixture equals the hand count", async () => {
+  const kit = await makeKit({ seed: false });
+  const f = await fixture(kit.db);
+  const h = await hisaab(kit.db, f.shop, NOW);
+  const expected: Hisaab = {
+    month: "2026-11",
+    // A 1000 + C 500; B is October's; D is removed; E is open
+    earned: { value: 1500, jobs: 2, average: 750, last_month: 500 },
+    // A's 200 + C's 100; the removed 999 and the other shop's 900 never count
+    spent: { value: 300, kept: 1200 },
+    // B 500 and E 400, of any date
+    pending: { value: 900, jobs: 2 },
+    // the first record is 30 Oct, so June to September are left out, never ₹0
+    months: [
+      { month: "2026-10", earned: 500, spent: 0 },
+      { month: "2026-11", earned: 1500, spent: 300 },
+    ],
+    work_types: [
+      { type: "mcb_fuse", jobs: 1, value: 1000 },
+      { type: "switch_socket", jobs: 1, value: 500 },
+    ],
+    people: {
+      kind: "customers",
+      rows: [
+        { id: f.x, name: "X ji", jobs: 2, value: 1500 },
+        { id: f.y, name: "Y ji", jobs: 1, value: 500 },
+      ],
+    },
+  };
+  assert.deepEqual(h, expected);
+  // the other shop sees only its own
+  const g = await hisaab(kit.db, f.other, NOW);
+  assert.deepEqual([g.earned.value, g.spent.value], [5000, 900]);
+});
+
+test("a parts cost never changes a total and never counts as earned; the W17 sentence adds 450 and 180", async () => {
+  const kit = await makeKit({ seed: false });
+  const f = await fixture(kit.db);
+  const totals = await kit.db.query<{ total: number }>(
+    "SELECT total FROM job WHERE shop_id = $1 ORDER BY number",
+    [f.shop],
+  );
+  assert.deepEqual(
+    totals.map((t) => t.total),
+    [1000, 500, 500, 700, 400],
+  );
+  const before = await hisaab(kit.db, f.shop, NOW);
+  // "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye", as the two rows the parser will save (P1 item 10,
+  // parser part left for later): a charged 450, received, and a cost of 180.
+  const id = await insert(
+    kit.db,
+    "INSERT INTO job (shop_id, number, customer_id, created_by, created_at) VALUES ($1, 99, $2, $3, $4)",
+    [f.shop, f.x, f.user, ist("2026-11-28", 11)],
+  );
+  const t = "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye";
+  await kit.db.query(
+    `INSERT INTO job_update (job_id, user_id, transcript, work_done, amount, amount_kind, payment, status, created_at)
+     VALUES ($1, $2, $3, 'Naya MCB lagaya', 450, 'charged', 'received', 'completed', $4),
+            ($1, $2, $3, NULL, 180, 'cost', NULL, NULL, $4)`,
+    [id, f.user, t, ist("2026-11-28", 11)],
+  );
+  await recomputeJob(kit.db, id);
+  const after = await hisaab(kit.db, f.shop, NOW);
+  assert.equal(after.earned.value - before.earned.value, 450);
+  assert.equal(after.spent.value - before.spent.value, 180);
+  assert.equal(after.spent.kept - before.spent.kept, 270);
+  const job = (
+    await kit.db.query<{ total: number; work_type: string }>(
+      "SELECT total, work_type FROM job WHERE id = $1",
+      [id],
+    )
+  )[0];
+  assert.deepEqual(job, { total: 450, work_type: "mcb_fuse" });
+});
+
+test("measures, tables and filters on the fixture", async () => {
+  const kit = await makeKit({ seed: false });
+  const f = await fixture(kit.db);
+  const m = metrics(kit.db, f.shop);
+  const nov = monthDays("2026-11", "2026-11-28");
+  assert.deepEqual(await m.figure("kept", nov), { value: 1200, jobs: 2 });
+  assert.deepEqual(await m.figure("average", { from: "2026-09-01", to: "2026-09-30" }), {
+    value: null,
+    jobs: 0,
+  });
+  assert.deepEqual(await m.figure("jobs", nov), { value: 2, jobs: 2 });
+  assert.deepEqual(await m.figure("earned", nov, { customer_id: f.y }), { value: 0, jobs: 0 });
+  assert.deepEqual(
+    await m.figure("pending", nov),
+    { value: 0, jobs: 0 },
+    "E is not completed, B is October's",
+  );
+  assert.deepEqual(await m.figure("earned", nov, { work_type: "mcb_fuse" }), {
+    value: 1000,
+    jobs: 1,
+  });
+  // the shop filter: the other shop's customer id matches nothing here
+  assert.deepEqual(await m.figure("earned", nov, { customer_id: 999 }), { value: 0, jobs: 0 });
+  assert.deepEqual(
+    (await m.table("pending", null, "customer")).map((r) => [r.label, r.jobs, r.value]),
+    [["Y ji", 2, 900]],
+  );
+  assert.deepEqual(
+    (await m.table("earned", nov, "payment")).map((r) => [r.key, r.value]),
+    [["received", 1500]],
+  );
+  assert.equal(await m.firstDay(), "2026-10-30");
+});
+
+// ---------------------------------------------------------------- the seeded world (W17), counted from the seed lists
+
+type Rec = {
+  done: string; // the completion instant
+  amount: number;
+  payment: "received" | "pending";
+  type: string;
+  who: string; // customer (solo) or technician (team)
+  costs: { at: string; amount: number }[];
+};
+
+const atDay = (daysAgo: number, hour: number, minus = 0) =>
+  new Date(
+    istDayStartUtc(addDays(istDay(NOW), -daysAgo)).getTime() + hour * 3_600_000 - minus * 60_000,
+  ).toISOString();
+
+function fromOld(jobs: OldJob[], who: (j: OldJob) => string, trade: string): Rec[] {
+  return jobs.map((j) => ({
+    done: atDay(j.daysAgo, j.hour),
+    amount: j.amount,
+    payment: "received",
+    type: workTypeOf(trade, [j.work]),
+    who: who(j),
+    costs: j.cost === null ? [] : [{ at: atDay(j.daysAgo, j.hour, 30), amount: j.cost }],
+  }));
+}
+
+/** A recent seeded job (seed.ts): days ago at 11:00 India time, with its parts cost from seedHistory.ts. */
+const recent = (
+  daysAgo: number,
+  amount: number,
+  type: string,
+  who: string,
+  cost: number | null = null,
+  payment: "received" | "pending" = "received",
+): Rec => ({
+  done: atDay(daysAgo, 11),
+  amount,
+  payment,
+  type,
+  who,
+  costs: cost === null ? [] : [{ at: atDay(daysAgo, 11, 30), amount: cost }],
+});
+
+// seed.ts, IMRAN_JOBS, by hand: days ago, amount, work type, customer, cost (seedHistory.ts), payment
+const IMRAN_RECENT: Rec[] = [
+  recent(53, 850, "appliance", "Mehta ji", 300),
+  recent(48, 1200, "switch_socket", "Yadav ji", 350),
+  recent(42, 900, "wiring", "Sharma ji"),
+  recent(37, 600, "inverter_battery", "Bose ji"),
+  recent(31, 250, "fan", "Nair ji"),
+  recent(26, 450, "mcb_fuse", "Rao ji", 180),
+  recent(21, 2400, "wiring", "Mehta ji", 650, "pending"),
+  recent(16, 150, "lights", "Yadav ji"),
+  recent(12, 1800, "switch_socket", "Gupta ji"),
+  recent(9, 1400, "fan", "Bose ji", 500, "pending"),
+  recent(6, 300, "fan", "Sharma ji"),
+  recent(3, 200, "switch_socket", "Nair ji"),
+];
+// seed.ts, jobs 117 to 134, by hand: days ago, amount, work type, technician, cost (seedHistory.ts)
+const SHOP_RECENT: Rec[] = [
+  recent(54, 900, "engine_oil", "Raju"),
+  recent(50, 1400, "brakes", "Salim", 600),
+  recent(47, 3200, "battery_electrical", "Deepak", 2100),
+  recent(44, 1100, "engine_oil", "Raju"),
+  recent(40, 650, "chain_tyres", "Salim"),
+  recent(37, 400, "clutch_gears", "Deepak"),
+  recent(34, 2400, "chain_tyres", "Raju", 1500),
+  recent(30, 750, "battery_electrical", "Salim"),
+  recent(27, 1800, "other", "Deepak", 700),
+  recent(24, 500, "other", "Raju"),
+  recent(20, 350, "other", "Salim", 120),
+  recent(17, 3600, "clutch_gears", "Deepak"),
+  recent(14, 1200, "engine_oil", "Raju", 300),
+  recent(10, 700, "other", "Salim"),
+  recent(7, 600, "other", "Deepak", 250),
+  recent(4, 1100, "engine_oil", "Raju"),
+  { ...recent(0, 1500, "engine_oil", "Salim"), done: NOW.toISOString() }, // 133, completed at the seed's now
+  { ...recent(0, 600, "brakes", "Deepak"), done: NOW.toISOString() }, // 134
+];
+
+/** Hisaab computed in plain JS from the records: the hand count the endpoint must equal. */
+function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): Hisaab {
+  const today = istDay(NOW);
+  const month = today.slice(0, 7);
+  const inDays = (at: string, d: { from: string; to: string }) => {
+    const day = istDay(new Date(at));
+    return day >= d.from && day <= d.to;
+  };
+  const earned = (d: { from: string; to: string }) => recs.filter((r) => inDays(r.done, d));
+  const sum = (rs: Rec[]) => rs.reduce((n, r) => n + r.amount, 0);
+  const spent = (d: { from: string; to: string }) =>
+    recs
+      .flatMap((r) => r.costs)
+      .filter((c) => inDays(c.at, d))
+      .reduce((n, c) => n + c.amount, 0);
+  const thisMonth = monthDays(month, today);
+  const now = earned(thisMonth);
+  const first = recs.map((r) => istDay(new Date(r.done))).sort()[0] as string;
+  const months = [5, 4, 3, 2, 1, 0]
+    .map((k) => addMonths(month, -k))
+    .filter((mm) => monthDays(mm, today).to >= first)
+    .map((mm) => ({
+      month: mm,
+      earned: sum(earned(monthDays(mm, today))),
+      spent: spent(monthDays(mm, today)),
+    }));
+  const group = (rs: Rec[], key: (r: Rec) => string) => {
+    const g = new Map<string, { jobs: number; value: number }>();
+    for (const r of rs) {
+      const x = g.get(key(r)) ?? { jobs: 0, value: 0 };
+      g.set(key(r), { jobs: x.jobs + 1, value: x.value + r.amount });
+    }
+    return [...g.entries()];
+  };
+  const types = group(now, (r) => r.type)
+    .filter(([t]) => t !== "other")
+    .sort((a, b) => b[1].value - a[1].value || b[1].jobs - a[1].jobs);
+  const top = types.slice(0, 4);
+  const restRecs = now.filter((r) => !top.some(([t]) => t === r.type));
+  const work_types = top.map(([type, x]) => ({ type, ...x }));
+  if (restRecs.length > 0)
+    work_types.push({ type: "other", jobs: restRecs.length, value: sum(restRecs) });
+  const peopleFrom =
+    kind === "solo" ? earned({ from: `${addMonths(month, -5)}-01`, to: today }) : now;
+  const people = group(peopleFrom, (r) => r.who)
+    .sort((a, b) => b[1].jobs - a[1].jobs || b[1].value - a[1].value)
+    .slice(0, kind === "solo" ? 3 : undefined)
+    .map(([name, x]) => ({ id: ids.get(name) as number, name, ...x }));
+  const e = sum(now);
+  const s = spent(thisMonth);
+  const pending = recs.filter((r) => r.payment === "pending");
+  return {
+    month,
+    earned: {
+      value: e,
+      jobs: now.length,
+      average: now.length ? Math.round(e / now.length) : null,
+      last_month: sum(earned(monthDays(addMonths(month, -1), today))),
+    },
+    spent: { value: s, kept: e - s },
+    pending: { value: sum(pending), jobs: pending.length },
+    months,
+    work_types,
+    people: { kind: kind === "solo" ? "customers" : "technicians", rows: people },
+  };
+}
+
+async function idsOf(kit: Kit, sql: string): Promise<Map<string, number>> {
+  const rows = await kit.db.query<{ id: number; name: string }>(sql);
+  return new Map(rows.map((r) => [r.name, r.id]));
+}
+
+test("W17: Imran's Hisaab on the seeded world equals the count from the seed lists, and is pinned", async () => {
+  const kit = await makeKit({ at: IST_NOON });
+  const res = await get(kit, await kit.login(...IMRAN));
+  assert.equal(res.statusCode, 200);
+  const h = JSON.parse(res.body) as Hisaab;
+  const old = imranOldJobs();
+  const recs = [
+    ...IMRAN_RECENT,
+    ...fromOld(
+      old,
+      (j) => (IMRAN_OLD_CUSTOMERS[j.customer] as { name: string }).name,
+      "electrician",
+    ),
+  ];
+  const ids = await idsOf(
+    kit,
+    `SELECT c.id, c.name FROM customer c JOIN shop s ON s.id = c.shop_id WHERE s.kind = 'solo'`,
+  );
+  assert.deepEqual(h, handCount(recs, "solo", ids));
+  // Pinned by hand from seed.ts: November is the seven newest jobs of the twelve.
+  assert.deepEqual(h.earned, { value: 6700, jobs: 7, average: 957, last_month: 5250 });
+  assert.deepEqual(h.spent, { value: 1330, kept: 5370 });
+  assert.deepEqual(h.pending, { value: 3800, jobs: 2 });
+  assert.deepEqual(h.work_types, [
+    { type: "wiring", jobs: 1, value: 2400 },
+    { type: "switch_socket", jobs: 2, value: 2000 },
+    { type: "fan", jobs: 2, value: 1700 },
+    { type: "mcb_fuse", jobs: 1, value: 450 },
+    { type: "other", jobs: 1, value: 150 },
+  ]);
+  // The older months come from seedHistory.ts's fixed generator; pinned so a change to it shows here.
+  assert.deepEqual(
+    h.months.map((m) => [m.month, m.earned, m.spent]),
+    [
+      ["2026-06", 9550, 970],
+      ["2026-07", 13900, 2800],
+      ["2026-08", 7350, 1080],
+      ["2026-09", 11200, 970],
+      ["2026-10", 5250, 960],
+      ["2026-11", 6700, 1330],
+    ],
+  );
+  assert.deepEqual(
+    h.people.rows.map((r) => [r.name, r.jobs, r.value]),
+    [
+      ["Tiwari ji", 10, 3900],
+      ["Kulkarni ji", 9, 5150],
+      ["Sethi ji", 8, 7550],
+    ],
+  );
+});
+
+test("W17: Meena's Hisaab on the seeded world equals the count from the seed lists, and is pinned", async () => {
+  const kit = await makeKit({ at: IST_NOON });
+  const res = await get(kit, await kit.login(...MEENA));
+  assert.equal(res.statusCode, 200);
+  const h = JSON.parse(res.body) as Hisaab;
+  const recs = [...SHOP_RECENT, ...fromOld(shopOldJobs(), (j) => j.tech as string, "vehicle")];
+  const ids = await idsOf(
+    kit,
+    `SELECT u.id, u.name FROM "user" u JOIN shop s ON s.id = u.shop_id WHERE s.kind = 'team'`,
+  );
+  assert.deepEqual(h, handCount(recs, "team", ids));
+  assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10800 });
+  assert.deepEqual(
+    h.months.map((m) => [m.month, m.earned, m.spent]),
+    [
+      ["2026-06", 22300, 5720],
+      ["2026-07", 19900, 3130],
+      ["2026-08", 13500, 1690],
+      ["2026-09", 15700, 4100],
+      ["2026-10", 10800, 4200],
+      ["2026-11", 11950, 1370],
+    ],
+  );
+  assert.deepEqual(h.spent, { value: 1370, kept: 10580 });
+  assert.deepEqual(h.pending, { value: 0, jobs: 0 });
+  assert.deepEqual(h.work_types, [
+    { type: "engine_oil", jobs: 3, value: 3800 },
+    { type: "clutch_gears", jobs: 1, value: 3600 },
+    { type: "brakes", jobs: 1, value: 600 },
+    { type: "other", jobs: 5, value: 3950 },
+  ]);
+  assert.deepEqual(
+    h.people.rows.map((r) => [r.name, r.jobs, r.value]),
+    [
+      ["Deepak", 4, 6600],
+      ["Raju", 3, 2800],
+      ["Salim", 3, 2550],
+    ],
+  );
+});
+
+test("Hisaab: a technician gets 403 not_allowed, no token gets 401", async () => {
+  const kit = await makeKit();
+  const res = await get(kit, await kit.login(...RAJU));
+  assert.equal(res.statusCode, 403);
+  assert.deepEqual(JSON.parse(res.body), { error: "not_allowed" });
+  assert.equal((await get(kit, null)).statusCode, 401);
+});
+
+test("Hisaab counts only the caller's shop: a judge kit's sale leaves the team's Imran unchanged", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const team = JSON.parse((await get(kit, await kit.login(...IMRAN))).body) as Hisaab;
+  const judge = await kit.login("9000010001", "7101");
+  await kit.say(judge, { text: "Mehta ji ka switch badla, 999 rupaye liye" });
+  const judgeH = JSON.parse((await get(kit, judge)).body) as Hisaab;
+  const again = JSON.parse((await get(kit, await kit.login(...IMRAN))).body) as Hisaab;
+  assert.equal(judgeH.earned.value, team.earned.value + 999);
+  assert.deepEqual(again, team);
+});

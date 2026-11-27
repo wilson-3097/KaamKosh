@@ -350,7 +350,7 @@ test("W9: a solo correction changes Imran's last job; undo restores it", async (
   const t = await kit.login(...IMRAN);
   await kit.say(t, { text: S(2).latin });
   const r = await kit.say(t, { text: "Nahi, amount saat sau hai" });
-  assert.equal(r.reply?.en, "Job 13 (Sharma ji): amount changed from ₹450 to ₹700.");
+  assert.equal(r.reply?.en, "Job 84 (Sharma ji): amount changed from ₹450 to ₹700.");
   assert.equal(r.card?.kind === "saved" && r.card.job.total, 700);
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
@@ -513,7 +513,7 @@ test("W10: the four tiles match the lists behind them, and the spoken counts mat
   const kit = await makeKit();
   const t = await kit.login(...MEENA);
   const jobs = await jobsOf(kit, t);
-  assert.equal(jobs.length, 25);
+  assert.equal(jobs.length, 81);
   const s = await summaryOf(kit, t);
   assert.deepEqual(ids(s.tiles.open), ids(jobs.filter((j) => j.status !== "completed")));
   assert.deepEqual(ids(s.tiles.overdue), ids(jobs.filter((j) => j.overdue)));

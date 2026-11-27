@@ -157,7 +157,11 @@ test("buildCtx lists every entry, most recently active first, with the active jo
   const { team, solo } = await shops(kit);
   const ctx = await buildCtx(team, false);
   assert.equal(ctx.shopKind, "team");
-  assert.equal(ctx.entries.length, 23, "one per vehicle: 10 named + 13 others");
+  assert.equal(
+    ctx.entries.length,
+    35,
+    "one per vehicle: 10 named + 13 others + 12 older (seedHistory)",
+  );
   const swift = ctx.entries.find((e) => e.vehicle === "Swift");
   assert.deepEqual(
     [swift?.job_number, swift?.status, swift?.plate_last4, swift?.customer_spoken],
@@ -168,10 +172,10 @@ test("buildCtx lists every entry, most recently active first, with the active jo
     ctx.members.map((m) => m.name),
     ["Meena", "Raju", "Salim", "Deepak"],
   );
-  assert.equal(ctx.jobNumbers.length, 25);
+  assert.equal(ctx.jobNumbers.length, 81);
   const soloCtx = await buildCtx(solo, true);
   assert.equal(soloCtx.shopKind, "solo");
   assert.equal(soloCtx.onJobPage, true);
   assert.ok(soloCtx.entries.every((e) => e.ref.startsWith("c") && e.vehicle === null));
-  assert.equal(soloCtx.entries.length, 7);
+  assert.equal(soloCtx.entries.length, 19);
 });
