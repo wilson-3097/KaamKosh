@@ -21,4 +21,5 @@ export function textOk(s: string): string {
   return s;
 }
 export const noSession = () => new ApiException(401, "no_session");
+export const notAllowed = () => new ApiException(403, "not_allowed");
 export const notFound = () => new ApiException(404, "not_found");

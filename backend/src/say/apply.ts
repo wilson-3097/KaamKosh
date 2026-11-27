@@ -815,7 +815,7 @@ async function changed(
     card: {
       kind: "saved",
       job: await shop.summary(facts.id),
-      changes: [{ field, value }],
+      changes: [{ field, value: field === "amount" ? Number(value) : value }],
       line: null,
       can_undo: true,
       note: null,
@@ -996,7 +996,7 @@ export async function applyDecision(
 type Tiles = Summary["tiles"];
 
 /** The four tiles, by the counts of design 6.1. The spoken counts are their lengths, so the two always agree. */
-export function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
+function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
   return {
     open: jobs.filter((j) => j.status !== "completed"),
     overdue: jobs.filter((j) => j.overdue),
@@ -1006,13 +1006,13 @@ export function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
 }
 
 /** Money pending (design 6.1): every job with payment pending, of any date. One sum for the tile, H5 and reply 35. */
-export function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
+function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
   const pending = jobs.filter((j) => j.payment === "pending");
   return { jobs: pending, total: pending.reduce((sum, j) => sum + j.total, 0) };
 }
 
 /** A solo worker's money (gap doc D3): this India month, money pending, the last four Monday-to-Sunday weeks. */
-export function moneyOf(jobs: JobSummary[], now: Date): Money {
+function moneyOf(jobs: JobSummary[], now: Date): Money {
   const today = istDay(now);
   const month = today.slice(0, 7);
   const doneOn = (j: JobSummary) => (j.completed_at ? istDay(new Date(j.completed_at)) : null);

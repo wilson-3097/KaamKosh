@@ -13,7 +13,7 @@ import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
 
-export const HISTORY_SEED = 20261128;
+const HISTORY_SEED = 20261128;
 
 /** mulberry32: a small fixed generator, so the history is the same on every run. */
 export function generator(seed: number): () => number {
@@ -44,7 +44,7 @@ export const IMRAN_OLD_CUSTOMERS: { name: string; spoken: string }[] = [
 ];
 
 // Electrician work, with its usual price. Every work type of shared/workTypes.ts appears, and "other" too.
-export const IMRAN_OLD_WORK: [string, number][] = [
+const IMRAN_OLD_WORK: [string, number][] = [
   ["ghar ki wiring badli", 3500],
   ["naya fitting lagaya", 900],
   ["taar badla", 400],
@@ -68,7 +68,7 @@ export const IMRAN_OLD_WORK: [string, number][] = [
 ];
 
 // The shop's older customers, each with a vehicle no other customer has.
-export const SHOP_OLD_CUSTOMERS: {
+const SHOP_OLD_CUSTOMERS: {
   name: string;
   spoken: string;
   vehicle: string;
@@ -120,7 +120,7 @@ export const SHOP_OLD_CUSTOMERS: {
 ];
 
 // Vehicle work, with its usual price. Every vehicle work type appears, and "other" too.
-export const SHOP_OLD_WORK: [string, number][] = [
+const SHOP_OLD_WORK: [string, number][] = [
   ["brake pad badle", 1200],
   ["disc brake theek kiya", 800],
   ["clutch cable badli", 450],
@@ -139,10 +139,10 @@ export const SHOP_OLD_WORK: [string, number][] = [
   ["AC gas bhari", 1500],
   ["horn theek kiya", 250],
 ];
-export const SHOP_TECHS = ["Raju", "Salim", "Deepak"];
+const SHOP_TECHS = ["Raju", "Salim", "Deepak"];
 
 // Every older work line in both scripts (gap doc D1), by hand: Hindi in Devanagari only, English plain.
-export const HISTORY_TEXT: Record<string, { hi: string; en: string }> = {
+const HISTORY_TEXT: Record<string, { hi: string; en: string }> = {
   "ghar ki wiring badli": { hi: "घर की वायरिंग बदली", en: "Rewired the house" },
   "naya fitting lagaya": { hi: "नई फ़िटिंग लगाई", en: "Installed a new fitting" },
   "taar badla": { hi: "तार बदला", en: "Replaced the wire" },
@@ -205,14 +205,14 @@ const costPair = (n: number) => ({
 });
 
 // Parts costs on recent seeded jobs, by job number: Imran's (before renumbering) and the shop's.
-export const IMRAN_RECENT_COSTS: [number, number][] = [
+const IMRAN_RECENT_COSTS: [number, number][] = [
   [1, 300], // Mehta ji, geyser element
   [2, 350], // Yadav ji, switch board
   [6, 180], // Rao ji, MCB
   [7, 650], // Mehta ji, kitchen wiring
   [10, 500], // Bose ji, two fans
 ];
-export const SHOP_RECENT_COSTS: [number, number][] = [
+const SHOP_RECENT_COSTS: [number, number][] = [
   [118, 600],
   [119, 2100],
   [123, 1500],

@@ -1,7 +1,7 @@
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
-import type { CostReason, Feature, SayResponse } from "@kaamkosh/shared/types";
+import type { CostReason, Feature, Mode, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
@@ -128,13 +128,35 @@ export async function release(
 }
 
 /**
+ * The once-only rule (design 3, step 2) around one run: a stored response is replayed, a run still going is 409,
+ * and a run that fails before saving deletes its claim, so Retry runs again. `run` gets the claim's token.
+ */
+export async function once<T = SayResponse>(
+  deps: Deps,
+  auth: Auth,
+  clientId: string,
+  route: string,
+  run: (token: string) => Promise<T>,
+): Promise<T> {
+  const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now(), route);
+  if (c.state === "done") return c.response as T;
+  if (c.state === "busy") throw new ApiException(409, "in_progress");
+  try {
+    return await run(c.token);
+  } catch (err) {
+    await release(deps.db, auth.sessionId, clientId, c.token).catch(() => {});
+    throw err;
+  }
+}
+
+/**
  * Stores the response on this run's claimed row. Zero rows means the claim was taken over or already answered:
  * a 409, thrown inside the transaction so the work is rolled back and the phone asks again for the stored one.
  */
-async function storeOn(
+export async function storeOn(
   q: Db,
   claimed: { sessionId: string; clientId: string; token: string },
-  res: SayResponse,
+  res: { ms: { stt: number; nlu: number; total: number } },
   log: {
     mode: string;
     source: string;
@@ -192,21 +214,21 @@ export async function readLastChange(db: Db, sessionId: string): Promise<LastCha
   return rows[0]?.last ?? null;
 }
 
-export function writeLastChange(db: Db, sessionId: string, c: LastChange | null): Promise<void> {
-  return setContext(db, sessionId, "last", c);
-}
-
-async function setContext(db: Db, sessionId: string, key: string, value: unknown): Promise<void> {
-  if (value === null)
-    await db.query("UPDATE session SET context = context - $2::text WHERE id = $1", [
-      sessionId,
-      key,
-    ]);
-  else
-    await db.query(
-      "UPDATE session SET context = jsonb_set(context, ARRAY[$2::text], $3::jsonb) WHERE id = $1",
-      [sessionId, key, JSON.stringify(value)],
-    );
+/** Writes keys of the session's context in one statement: a null value removes its key. */
+async function setContext(
+  db: Db,
+  sessionId: string,
+  values: Record<string, unknown>,
+): Promise<void> {
+  const keys = Object.keys(values);
+  if (keys.length === 0) return;
+  const drop = keys.filter((k) => values[k] === null);
+  const put = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null));
+  await db.query("UPDATE session SET context = (context - $2::text[]) || $3::jsonb WHERE id = $1", [
+    sessionId,
+    drop,
+    JSON.stringify(put),
+  ]);
 }
 
 /** The session's open question (design 6.4), or null once it is older than QUESTION_MS. */
@@ -259,7 +281,7 @@ type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 /**
  * One transaction under the shop's lock: do the work, remember the session's last change, store the response
  * on the claimed request_log row. The mode is read first, because it may read the database and no query may
- * wait on the transaction that is open.
+ * wait on the transaction that is open; a caller that already read it, and counted nothing since, passes it.
  */
 async function execute(
   deps: Deps,
@@ -267,22 +289,23 @@ async function execute(
   meta: { clientId: string; token: string; source: string; transcript: string | null },
   timing: { stt: number; nlu: number },
   work: Work,
+  known?: Mode,
 ): Promise<SayResponse> {
   const started = performance.now();
-  const mode = await modeFor(deps, { id: auth.userId });
+  const mode = known ?? (await modeFor(deps, { id: auth.userId }));
   return deps.db.tx(auth.shopId, async (q): Promise<SayResponse> => {
     const shop = shopDb(q, auth.shopId, deps.now);
     const done = await work(shop, q, deps.now());
     // What an undo checks later (design 6.3): was the job changed or confirmed by anyone since.
     if (done.last && done.last.kind !== "confirm")
       Object.assign(done.last, await shop.undoMark(done.last.job_ids[0] as number));
-    if (done.last !== undefined) await writeLastChange(q, auth.sessionId, done.last);
-    if (done.touched !== undefined)
-      await setContext(q, auth.sessionId, "touched", {
-        job_id: done.touched,
-        at: deps.now().toISOString(),
-      });
-    if (done.question !== undefined) await setContext(q, auth.sessionId, "question", done.question);
+    await setContext(q, auth.sessionId, {
+      ...(done.last !== undefined && { last: done.last }),
+      ...(done.touched !== undefined && {
+        touched: { job_id: done.touched, at: deps.now().toISOString() },
+      }),
+      ...(done.question !== undefined && { question: done.question }),
+    });
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
       mode,
@@ -319,6 +342,7 @@ export function runSentence(
   deps: Deps,
   understood?: Understood | null,
   timing: { stt: number; nlu: number } = { stt: 0, nlu: 0 },
+  mode?: Mode,
 ): Promise<SayResponse> {
   return execute(
     deps,
@@ -346,6 +370,7 @@ export function runSentence(
         done.question = null;
       return done;
     },
+    mode,
   );
 }
 

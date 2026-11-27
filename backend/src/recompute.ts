@@ -86,9 +86,9 @@ export function workTypeOf(trade: Trade | string, texts: (string | null)[]): str
 /** Re-derives the four columns and the work type from the live updates. A job no longer completed loses its OK. */
 export async function recomputeJob(db: Db, jobId: number): Promise<void> {
   const updates = await db.query<
-    LiveUpdate & { diagnosis: string | null; work_done: string | null; parts: string[] | null }
+    LiveUpdate & { diagnosis: string | null; work_done: string | null }
   >(
-    `SELECT id, amount, amount_kind, payment, status, created_at, diagnosis, work_done, parts
+    `SELECT id, amount, amount_kind, payment, status, created_at, diagnosis, work_done
        FROM job_update WHERE job_id = $1 AND deleted_at IS NULL ORDER BY id`,
     [jobId],
   );
@@ -101,7 +101,7 @@ export async function recomputeJob(db: Db, jobId: number): Promise<void> {
   const d = deriveJob(updates);
   const workType = workTypeOf(job?.trade ?? "general", [
     job?.complaint ?? null,
-    ...updates.flatMap((u) => [u.diagnosis, u.work_done, ...(u.parts ?? [])]),
+    ...updates.flatMap((u) => [u.diagnosis, u.work_done]),
   ]);
   await db.query(
     `UPDATE job SET status = $2, total = $3, payment = $4, completed_at = $5, work_type = $6,

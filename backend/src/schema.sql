@@ -161,6 +161,15 @@ CREATE INDEX IF NOT EXISTS job_customer ON job (customer_id);
 CREATE INDEX IF NOT EXISTS job_update_job_created ON job_update (job_id, created_at);
 CREATE INDEX IF NOT EXISTS job_update_kind_created ON job_update (amount_kind, created_at);
 CREATE INDEX IF NOT EXISTS machine_shop ON machine (shop_id);
+-- Added after the final review: the job page and every undo read change_log by entity; the chat reads its
+-- messages by user; the purge (db.ts) deletes by time; the entries list reads customers by shop and machines
+-- by customer.
+CREATE INDEX IF NOT EXISTS change_log_entity ON change_log (entity, entity_id);
+CREATE INDEX IF NOT EXISTS chat_message_user ON chat_message (user_id, id);
+CREATE INDEX IF NOT EXISTS request_log_created ON request_log (created_at);
+CREATE INDEX IF NOT EXISTS session_last_seen ON session (last_seen_at);
+CREATE INDEX IF NOT EXISTS customer_shop ON customer (shop_id);
+CREATE INDEX IF NOT EXISTS machine_customer ON machine (customer_id);
 
 -- Row-level security on, no policies: the app's role owns the tables and is unaffected,
 -- and Supabase's web API roles see nothing even if its Data API stays on.

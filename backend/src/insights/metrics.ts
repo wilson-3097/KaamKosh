@@ -197,13 +197,12 @@ export async function hisaab(db: Db, shopId: number, now: Date): Promise<Hisaab>
   const lastMonth = monthDays(addMonths(month, -1), today);
   const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: today };
 
-  const [earned, spent, pending, last, first] = await Promise.all([
-    m.figure("earned", thisMonth),
-    m.figure("spent", thisMonth),
-    m.figure("pending", null),
-    m.figure("earned", lastMonth),
-    m.firstDay(),
-  ]);
+  // Two at a time at most, here and below: one Hisaab must not hold the whole pool of five while phones poll.
+  const [[earned, spent], [pending, last]] = [
+    await Promise.all([m.figure("earned", thisMonth), m.figure("spent", thisMonth)]),
+    await Promise.all([m.figure("pending", null), m.figure("earned", lastMonth)]),
+  ];
+  const first = await m.firstDay();
 
   // The last six months, oldest first. A month that ended before the shop's first record is left out, never ₹0.
   const months: Hisaab["months"] = [];

@@ -1,6 +1,6 @@
 // The process entry. The only file besides the seed script that touches process.env, the real clock and the real fetch.
 import { buildApp } from "./app.ts";
-import { connect } from "./db.ts";
+import { connect, purgeOld } from "./db.ts";
 import { seedIfEmpty } from "./seed.ts";
 
 const url = process.env.DATABASE_URL;
@@ -14,6 +14,10 @@ const now = () => new Date();
 if (await seedIfEmpty(db, now())) console.log("Seeded the sample world.");
 
 const app = buildApp({ db, now, env: process.env, fetch }, { logger: true });
+// Old request_log rows and idle sessions, at start and then hourly. Here, not in buildApp, so tests stay exact.
+const purge = () => purgeOld(db, now()).catch((err) => app.log.error(err, "purge failed"));
+await purge();
+setInterval(purge, 3_600_000).unref();
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, async () => {
     await app.close();

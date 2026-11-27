@@ -2,13 +2,7 @@
 // present; a cap or a refusal can switch one off. An app decides the mic from `speech` alone.
 import type { Mode } from "@kaamkosh/shared/types";
 import type { Deps } from "./app.ts";
-import {
-  LLM_DEFAULT_BASE_URL,
-  LLM_DEFAULT_MODEL,
-  PROVIDER_DAILY_CAP,
-  PROVIDER_OFF_MS,
-  VOICE_CAP_PER_USER,
-} from "./config.ts";
+import { PROVIDER_DAILY_CAP, PROVIDER_OFF_MS, VOICE_CAP_PER_USER } from "./config.ts";
 import type { Db } from "./db.ts";
 import { istDay } from "./time.ts";
 
@@ -16,13 +10,9 @@ export type Provider = "sarvam" | "model";
 
 const set = (v: string | undefined): boolean => typeof v === "string" && v.trim() !== "";
 
-/** The model is on only when a key and a base URL and a model are all known (plan decision 11). */
+/** The model is on when its key is set: the base URL and the model have defaults (plan decision 11). */
 export function modelOn(env: Deps["env"]): boolean {
-  return (
-    set(env.LLM_API_KEY) &&
-    (set(env.LLM_BASE_URL) || LLM_DEFAULT_BASE_URL !== "") &&
-    (set(env.LLM_MODEL) || LLM_DEFAULT_MODEL !== "")
-  );
+  return set(env.LLM_API_KEY);
 }
 
 // A provider that answered "payment" or "auth" is switched off for everyone for 10 minutes, then tried again.
@@ -44,18 +34,21 @@ export async function modeFor(deps: Deps, user: { id: number } | null): Promise<
 
   if (user) {
     const day = istDay(deps.now());
+    // One statement: the user's counters and today's provider counts.
     const [u] = await deps.db.query<{
       voice_day: string | null;
       voice_count: number;
       no_voice_cap: boolean;
-    }>('SELECT voice_day, voice_count, no_voice_cap FROM "user" WHERE id = $1', [user.id]);
+      usage: Partial<Record<Provider, number>>;
+    }>(
+      `SELECT voice_day, voice_count, no_voice_cap,
+              (SELECT coalesce(jsonb_object_agg(provider, count), '{}') FROM usage WHERE day = $2) AS usage
+         FROM "user" WHERE id = $1`,
+      [user.id, day],
+    );
     // Nothing limits a judge (Wilson, 27 Nov night): a kit user has no cap, and the counters do not hide a judge's mic.
     if (u && !u.no_voice_cap) {
-      const usage = await deps.db.query<{ provider: Provider; count: number }>(
-        "SELECT provider, count FROM usage WHERE day = $1",
-        [day],
-      );
-      const used = (p: Provider) => usage.find((x) => x.provider === p)?.count ?? 0;
+      const used = (p: Provider) => u.usage[p] ?? 0;
       if (speech && u.voice_day === day && u.voice_count >= VOICE_CAP_PER_USER) {
         speech = false;
         limited = true;
@@ -94,6 +87,10 @@ export async function countProvider(db: Db, provider: Provider, now: Date): Prom
 
 /** Counts a model call for a user who has a cap; judges' calls do not count. */
 export async function countModel(db: Db, userId: number, now: Date): Promise<void> {
-  const rows = await db.query('SELECT 1 FROM "user" WHERE id = $1 AND NOT no_voice_cap', [userId]);
-  if (rows.length > 0) await countProvider(db, "model", now);
+  await db.query(
+    `INSERT INTO usage (day, provider, count)
+     SELECT $1, 'model', 1 FROM "user" WHERE id = $2 AND NOT no_voice_cap
+     ON CONFLICT (day, provider) DO UPDATE SET count = usage.count + 1`,
+    [istDay(now), userId],
+  );
 }

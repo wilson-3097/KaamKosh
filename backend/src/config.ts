@@ -14,6 +14,7 @@ export const FEATURES: Feature[] = [
   "chat",
 ]; // P1 items switched on (design section 8)
 
+export const MAX_ID = 2_147_483_647; // a Postgres integer: a bigger id is no row
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)
 export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
@@ -51,7 +52,6 @@ export const RECENT_MS = 2 * 60_000; // the 2-minute rule (design 5.3, P1 item 1
 export const STALE_CLAIM_MS = 15_000;
 export const PROVIDER_OFF_MS = 10 * 60_000; // after a payment or auth refusal, try the provider again
 export const MODEL_MAX_ENTRIES = 40;
-export const BARE_AMOUNT_MIN = 50;
 
 // Speech to text: Sarvam. Checked against its documentation on 27 Nov, unconfirmed until phone tests T1 and T4.
 export const STT_URL = "https://api.sarvam.ai/speech-to-text";
@@ -61,8 +61,8 @@ export const STT_LANGUAGE = "hi-IN";
 export const STT_MAX_KEYTERMS = 50;
 
 // The model. One key turns it on; the base URL and model can come from the environment.
-export const LLM_DEFAULT_BASE_URL: string = "https://api.groq.com/openai/v1";
-export const LLM_DEFAULT_MODEL: string = "openai/gpt-oss-20b"; // T5 may pick another: set LLM_MODEL, no code change
+export const LLM_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+export const LLM_DEFAULT_MODEL = "openai/gpt-oss-20b"; // T5 may pick another: set LLM_MODEL, no code change
 export const LLM_REASONING_EFFORT = "low";
 
 export type Login = {

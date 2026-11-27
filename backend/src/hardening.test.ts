@@ -1,8 +1,9 @@
-// The final review's correctness and security findings (28 Nov), each through the real HTTP routes.
+// The final reviews' findings (28 Nov): correctness and security, then efficiency, through the real routes.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { SAMPLES } from "@kaamkosh/shared/samples";
 import type { JobDetail, JobSummary, SayResponse } from "@kaamkosh/shared/types";
+import { purgeOld } from "./db.ts";
 import { closeTestDb, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
@@ -331,4 +332,85 @@ test("a cross-origin app can read Retry-After", async () => {
     headers: { origin: "https://app.test" },
   });
   assert.match(String(r.headers["access-control-expose-headers"]), /Retry-After/);
+});
+
+test("the polled GETs carry a weak ETag and answer 304 when nothing changed", async () => {
+  const kit = await makeKit({ env: { CORS_ORIGINS: "https://app.test" } });
+  const meena = await kit.login(...MEENA);
+  const id = (await jobOf(kit, meena, 141)).id;
+  for (const url of ["/api/jobs", `/api/jobs/${id}`, "/api/summary", "/api/hisaab"]) {
+    const first = await call(kit, meena, "GET", url);
+    const tag = String(first.headers.etag);
+    assert.match(tag, /^W\/"[\w-]+"$/, url);
+    const again = await kit.app.inject({
+      method: "GET",
+      url,
+      headers: {
+        authorization: `Bearer ${meena}`,
+        "if-none-match": tag,
+        origin: "https://app.test",
+      },
+    });
+    assert.equal(again.statusCode, 304, url);
+    assert.equal(again.body, "", url);
+    assert.match(String(again.headers["access-control-expose-headers"]), /ETag/);
+  }
+  const before = String((await call(kit, meena, "GET", "/api/jobs")).headers.etag);
+  await kit.say(meena, { text: "job 141 kaam chalu hai" });
+  const changed = await kit.app.inject({
+    method: "GET",
+    url: "/api/jobs",
+    headers: { authorization: `Bearer ${meena}`, "if-none-match": before },
+  });
+  assert.equal(changed.statusCode, 200);
+  assert.notEqual(String(changed.headers.etag), before);
+});
+
+test("the purge deletes request_log rows over 7 days old and sessions idle over 30 days, and nothing newer", async () => {
+  const kit = await makeKit();
+  const old = await kit.login(...RAJU);
+  const fresh = await kit.login(...MEENA);
+  await kit.say(old, { client_id: "r-old", text: "job 141 kaam chalu hai" });
+  await kit.say(fresh, { client_id: "r-new", text: "job 140 kaam chalu hai" });
+  const now = new Date(kit.clock.get());
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  await kit.db.query("UPDATE request_log SET created_at = $1 WHERE client_id = 'r-old'", [
+    daysAgo(8),
+  ]);
+  await kit.db.query("UPDATE request_log SET created_at = $1 WHERE client_id = 'r-new'", [
+    daysAgo(6),
+  ]);
+  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [old, daysAgo(31)]);
+  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [fresh, daysAgo(29)]);
+  await purgeOld(kit.db, now);
+  const logs = await kit.db.query<{ client_id: string }>(
+    "SELECT client_id FROM request_log ORDER BY client_id",
+  );
+  assert.deepEqual(
+    logs.map((r) => r.client_id),
+    ["r-new"],
+  );
+  assert.equal((await call(kit, old, "GET", "/api/me")).statusCode, 401);
+  assert.equal((await call(kit, fresh, "GET", "/api/me")).statusCode, 200);
+});
+
+test("one Hisaab call has at most two queries in flight, so it cannot take the whole pool", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const db = kit.db as { query: (...a: unknown[]) => Promise<unknown> };
+  const query = db.query.bind(db);
+  let now = 0;
+  let peak = 0;
+  db.query = async (...a) => {
+    peak = Math.max(peak, ++now);
+    try {
+      return await query(...a);
+    } finally {
+      now--;
+    }
+  };
+  const r = await call(kit, meena, "GET", "/api/hisaab");
+  db.query = query;
+  assert.equal(r.statusCode, 200);
+  assert.ok(peak <= 2, `peak ${peak}`);
 });

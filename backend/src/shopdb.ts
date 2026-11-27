@@ -226,27 +226,8 @@ export function whatLine(u: Texts): Line | null {
   return joinLines([main, lineOf(u.needs, t.needs)]);
 }
 
-type SummaryRow = {
-  id: number;
-  number: number;
-  customer: string | null;
-  customer_hi: string | null;
-  vehicle: string | null;
-  vehicle_hi: string | null;
-  plate_last4: string | null;
-  status: JobSummary["status"];
-  total: number;
-  payment: JobSummary["payment"];
-  due: string | null;
-  is_repeat: boolean;
-  assignee: string | null;
-  assignee_hi: string | null;
-  overdue: boolean;
-  confirmed: boolean;
-  confirmed_by: string | null;
-  confirmed_by_hi: string | null;
-  confirmed_at: string | null;
-  completed_at: string | null;
+/** A row of SUMMARY_SQL: a JobSummary's columns, and those the summary is made from or the job page adds. */
+type SummaryRow = Omit<JobSummary, "at" | "work"> & {
   last_at: string;
   complaint: string | null;
   complaint_t: Pair | null;
@@ -254,6 +235,10 @@ type SummaryRow = {
   w_diagnosis: string | null;
   w_needs: string | null;
   w_t: Pairs | null;
+  customer_id: number | null;
+  machine_id: number | null;
+  place: string | null;
+  place_hi: string | null;
 };
 
 /** A cost request (P1 item 6) is an update with a need and an estimate in a team shop: its decision
@@ -284,52 +269,44 @@ const SUMMARY_SQL = `
          AND (u.work_done IS NOT NULL OR u.diagnosis IS NOT NULL OR u.needs IS NOT NULL)
        ORDER BY u.id DESC LIMIT 1) lw ON true`;
 
-function toSummary(r: SummaryRow): JobSummary {
+function toSummary({
+  last_at,
+  complaint,
+  complaint_t,
+  w_work,
+  w_diagnosis,
+  w_needs,
+  w_t,
+  customer_id: _c,
+  machine_id: _m,
+  place: _p,
+  place_hi: _ph,
+  ...row
+}: SummaryRow): JobSummary {
   return {
-    id: r.id,
-    number: r.number,
-    customer: r.customer,
-    customer_hi: r.customer_hi,
-    vehicle: r.vehicle,
-    vehicle_hi: r.vehicle_hi,
-    plate_last4: r.plate_last4,
-    status: r.status,
-    total: r.total,
-    payment: r.payment,
-    due: r.due,
-    is_repeat: r.is_repeat,
-    assignee: r.assignee,
-    assignee_hi: r.assignee_hi,
-    overdue: r.overdue,
-    confirmed: r.confirmed,
-    confirmed_by: r.confirmed_by,
-    confirmed_by_hi: r.confirmed_by_hi,
-    confirmed_at: r.confirmed_at,
-    completed_at: r.completed_at,
-    at: r.last_at,
+    ...row,
+    at: last_at,
     // The newest live update's {what}; a job with none shows its complaint (G1).
     work:
-      r.w_t !== null
-        ? whatLine({
-            work_done: r.w_work,
-            diagnosis: r.w_diagnosis,
-            needs: r.w_needs,
-            translations: r.w_t,
-          })
-        : lineOf(r.complaint, r.complaint_t),
+      w_t !== null
+        ? whatLine({ work_done: w_work, diagnosis: w_diagnosis, needs: w_needs, translations: w_t })
+        : lineOf(complaint, complaint_t),
   };
 }
 
 export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   const today = () => istDay(now());
 
-  async function shop(): Promise<ShopInfo> {
-    const rows = await db.query<ShopInfo>("SELECT id, name, kind FROM shop WHERE id = $1", [
-      shopId,
-    ]);
-    const row = rows[0];
-    if (!row) throw new Error(`shop ${shopId} does not exist`);
-    return row;
+  // A shop's name and kind never change, so one read serves every caller of this accessor.
+  let info: Promise<ShopInfo> | undefined;
+  function shop(): Promise<ShopInfo> {
+    info ??= db
+      .query<ShopInfo>("SELECT id, name, kind FROM shop WHERE id = $1", [shopId])
+      .then((rows) => {
+        if (!rows[0]) throw new Error(`shop ${shopId} does not exist`);
+        return rows[0];
+      });
+    return info;
   }
 
   /** Throws unless the job is this shop's: a write must never reach another shop's row. */
@@ -408,18 +385,10 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     },
 
     async getJob(id) {
-      const rows = await db.query<
-        SummaryRow & {
-          customer_id: number | null;
-          machine_id: number | null;
-          place: string | null;
-          place_hi: string | null;
-        }
-      >(`${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`, [
-        shopId,
-        today(),
-        id,
-      ]);
+      const rows = await db.query<SummaryRow>(
+        `${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`,
+        [shopId, today(), id],
+      );
       const row = rows[0];
       if (!row) return null;
       const rawTimeline = await db.query<
@@ -445,13 +414,17 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         needs_t: lineOf(u.needs, t.needs),
       }));
       const changes = await db.query<ChangeItem>(
-        `SELECT l.id, CASE WHEN l.entity = 'update' THEN l.entity_id END AS update_id, l.field, l.old_value,
-                l.new_value, w.name AS by, coalesce(w.name_spoken, w.name) AS by_hi, l.changed_at AS at
+        // The API's field names (a name is `customer`, a label `vehicle`); the spoken forms that go with a typed
+        // name are not shown.
+        `SELECT l.id, CASE WHEN l.entity = 'update' THEN l.entity_id END AS update_id,
+                CASE l.entity WHEN 'customer' THEN 'customer' WHEN 'machine' THEN 'vehicle' ELSE l.field END AS field,
+                l.old_value, l.new_value, w.name AS by, coalesce(w.name_spoken, w.name) AS by_hi, l.changed_at AS at
            FROM change_log l JOIN "user" w ON w.id = l.changed_by
-          WHERE (l.entity = 'job' AND l.entity_id = $1)
+          WHERE ((l.entity = 'job' AND l.entity_id = $1)
              OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = $1))
              OR (l.entity = 'customer' AND l.entity_id = $2)
-             OR (l.entity = 'machine' AND l.entity_id = $3)
+             OR (l.entity = 'machine' AND l.entity_id = $3))
+            AND l.field NOT IN ('name_spoken', 'label_spoken')
           ORDER BY l.id DESC`,
         [row.id, row.customer_id, row.machine_id],
       );
@@ -591,11 +564,13 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     },
 
     async insertUpdate(u) {
-      await ownJob(u.jobId);
+      // One statement: the row is written only when the job is this shop's.
       const rows = await db.query<{ id: number }>(
         `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind,
                                  payment, status, chosen_by, source, created_at, translations)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+          WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $15)
+         RETURNING id`,
         [
           u.jobId,
           u.userId,
@@ -611,9 +586,11 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           u.source,
           u.at.toISOString(),
           JSON.stringify(u.translations ?? {}),
+          shopId,
         ],
       );
-      return (rows[0] as { id: number }).id;
+      if (!rows[0]) throw new Error(`job ${u.jobId} is not in shop ${shopId}`);
+      return rows[0].id;
     },
 
     async hasPricedUpdate(jobId) {
@@ -827,19 +804,20 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL ORDER BY id`,
         [shopId, id],
       );
-      const out: HistoryJob[] = [];
-      for (const j of jobs) {
-        const updates = await db.query<HistoryJob["updates"][number]>(
-          `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
-                  u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
-                  u.translations
-             FROM job_update u JOIN "user" w ON w.id = u.user_id
-            WHERE u.job_id = $1 AND u.deleted_at IS NULL ORDER BY u.id`,
-          [j.id],
-        );
-        out.push({ ...j, updates });
-      }
-      return out;
+      if (jobs.length === 0) return [];
+      // Every job's live updates in one statement, grouped here.
+      const updates = await db.query<HistoryJob["updates"][number] & { job_id: number }>(
+        `SELECT u.job_id, u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
+                u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
+                u.translations
+           FROM job_update u JOIN "user" w ON w.id = u.user_id
+          WHERE u.job_id = ANY($1::int[]) AND u.deleted_at IS NULL ORDER BY u.id`,
+        [jobs.map((j) => j.id)],
+      );
+      return jobs.map((j) => ({
+        ...j,
+        updates: updates.filter((x) => x.job_id === j.id).map(({ job_id: _job, ...x }) => x),
+      }));
     },
   };
 }

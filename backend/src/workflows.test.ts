@@ -388,6 +388,9 @@ for (const deva of [false, true]) {
     assert.equal(r.reply?.en, S(8).en);
     assert.equal(r.intent, "correct");
     assert.equal(r.card?.kind === "saved" && r.card.job.total, 1200);
+    assert.deepEqual(r.card?.kind === "saved" && r.card.changes, [
+      { field: "amount", value: 1200 },
+    ]);
     const { detail } = await pageOf(kit, t, 141);
     assert.equal(detail.timeline[0]?.amount, 1200);
     assert.deepEqual(
@@ -473,10 +476,7 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
   assert.equal(detail.job.vehicle, "Swift Dzire");
   assert.deepEqual(
     detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by]),
-    [
-      ["label_spoken", "स्विफ्ट", null, "Raju"],
-      ["label", "Swift", "Swift Dzire", "Raju"],
-    ],
+    [["vehicle", "Swift", "Swift Dzire", "Raju"]],
   );
   const undo = await kit.app.inject({
     method: "POST",
@@ -488,7 +488,15 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
     (JSON.parse(undo.body) as SayResponse).reply?.en,
     "Removed the last change on Sharma ji.",
   );
-  assert.equal((await pageOf(kit, t, 141)).detail.job.vehicle, "Swift");
+  const after = (await pageOf(kit, t, 141)).detail;
+  assert.equal(after.job.vehicle, "Swift");
+  assert.deepEqual(
+    after.changes.map((c) => [c.field, c.old_value, c.new_value]),
+    [
+      ["vehicle", "Swift Dzire", "Swift"],
+      ["vehicle", "Swift", "Swift Dzire"],
+    ],
+  );
 
   for (const bad of [
     { client_id: "e2", field: "amount", value: "5" },

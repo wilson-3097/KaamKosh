@@ -29,7 +29,7 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 const taken = () => new ApiException(409, "mobile_taken");
 
 /** Upper case, with spaces and hyphens removed. */
-export function normaliseTeamCode(raw: string): string {
+function normaliseTeamCode(raw: string): string {
   return raw.replace(/[\s-]/g, "").toUpperCase();
 }
 

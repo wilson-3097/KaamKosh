@@ -5,7 +5,7 @@ import type { Health } from "@kaamkosh/shared/types";
 import Fastify, { type FastifyInstance } from "fastify";
 import { FEATURES, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
-import { ApiException, type ErrorCode, textOk } from "./errors.ts";
+import { ApiException, textOk } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAsk } from "./routes/ask.ts";
 import { registerAuth } from "./routes/auth.ts";
@@ -28,10 +28,6 @@ const VERSION: string = (
 ).version;
 
 const JSON_BODY_LIMIT = 10 * 1024;
-
-function errorBody(code: ErrorCode) {
-  return { error: code };
-}
 
 export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
   const { env } = deps;
@@ -71,24 +67,24 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
     if (!origin || !origins.includes(origin)) return;
     reply.header("Access-Control-Allow-Origin", origin);
     reply.header("Vary", "Origin");
-    reply.header("Access-Control-Expose-Headers", "Retry-After"); // a 429's wait, read by the app
+    reply.header("Access-Control-Expose-Headers", "Retry-After, ETag"); // a 429's wait, the poll's tag
     if (req.method === "OPTIONS") {
       reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH");
-      reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type, If-None-Match");
       return reply.code(204).send();
     }
   });
 
   app.setErrorHandler((err, req, reply) => {
-    if (err instanceof ApiException) return reply.code(err.status).send(errorBody(err.code));
+    if (err instanceof ApiException) return reply.code(err.status).send({ error: err.code });
     const status = (err as { statusCode?: number }).statusCode;
     if ((err as { validation?: unknown }).validation)
-      return reply.code(400).send(errorBody("bad_request"));
-    if (status === 413) return reply.code(413).send(errorBody("too_large"));
+      return reply.code(400).send({ error: "bad_request" });
+    if (status === 413) return reply.code(413).send({ error: "too_large" });
     if (status !== undefined && status >= 400 && status < 500)
-      return reply.code(400).send(errorBody("bad_request"));
+      return reply.code(400).send({ error: "bad_request" });
     req.log.error(err);
-    return reply.code(500).send(errorBody("server_error"));
+    return reply.code(500).send({ error: "server_error" });
   });
 
   app.get("/api/health", async (_req, reply) => {
@@ -96,7 +92,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
       await deps.db.query("SELECT 1");
     } catch (err) {
       app.log.error(err);
-      return reply.code(503).send(errorBody("server_error"));
+      return reply.code(503).send({ error: "server_error" });
     }
     const health: Health = {
       mode: await modeFor(deps, null),
@@ -126,7 +122,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
     if (webDir && req.method === "GET" && !req.url.startsWith("/api")) {
       return reply.sendFile("index.html");
     }
-    return reply.code(404).send(errorBody("not_found"));
+    return reply.code(404).send({ error: "not_found" });
   });
 
   return app;

@@ -1,75 +1,69 @@
+import { createHash } from "node:crypto";
 import type { SayResponse } from "@kaamkosh/shared/types";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { MAX_TEXT_CHARS } from "../config.ts";
+import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
-import { claim, release, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
+import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
 import type { AuthHook } from "./auth.ts";
+import { clientIdOk } from "./say.ts";
 
 const EDIT_FIELDS = ["customer", "vehicle", "complaint"] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
 
-/** The job id of the path: digits that fit a Postgres integer, else 400. */
+/** The id of the path: digits, else 400; one that no Postgres integer holds is no row, 404. */
 function pathId(req: { params: unknown }): number {
   const raw = (req.params as { id: string }).id;
   if (!/^\d+$/.test(raw)) throw badRequest();
+  if (Number(raw) > MAX_ID) throw notFound();
   return Number(raw);
 }
 
-const MAX_ID = 2_147_483_647; // a Postgres integer
+/**
+ * A weak ETag from a hash of the body, for the screens' 5-second poll: a request whose If-None-Match holds it
+ * answers 304 with no body. An onSend hook, so it sees the body exactly as sent.
+ */
+export async function etag(req: FastifyRequest, reply: FastifyReply, payload: unknown) {
+  if (reply.statusCode !== 200 || typeof payload !== "string") return payload;
+  const tag = `W/"${createHash("sha1").update(payload).digest("base64url")}"`;
+  void reply.header("ETag", tag);
+  const asked = req.headers["if-none-match"]?.split(",").map((t) => t.trim()) ?? [];
+  if (!asked.includes(tag)) return payload;
+  void reply.code(304);
+  return "";
+}
 
 /** The body's client_id: 1 to 64 characters, else 400. */
 function clientIdOf(req: { body: unknown }): string {
   const clientId = (req.body as { client_id?: unknown } | null)?.client_id;
-  if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 64)
-    throw badRequest();
+  if (!clientIdOk(clientId)) throw badRequest();
   return clientId;
 }
 
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
-
-  /** The once-only rule of /api/undo for a tap route: replay a stored response, 409 while one runs. */
-  async function once(
+  /** A tap route's once-only rule, keyed on its route. */
+  const once = (
     req: FastifyRequest,
     clientId: string,
     run: (token: string) => Promise<SayResponse>,
-  ): Promise<SayResponse> {
-    const auth = req.auth;
-    const c = await claim(
-      deps.db,
-      auth.sessionId,
-      clientId,
-      auth.userId,
-      deps.now(),
-      req.routeOptions.url ?? req.url,
-    );
-    if (c.state === "done") return c.response;
-    if (c.state === "busy") throw new ApiException(409, "in_progress");
-    try {
-      return await run(c.token);
-    } catch (err) {
-      await release(deps.db, auth.sessionId, clientId, c.token).catch(() => {});
-      throw err;
-    }
-  }
+  ) => onceOn(deps, req.auth, clientId, req.routeOptions.url ?? req.url, run);
 
-  app.get("/api/jobs", { onRequest: authHook }, async (req) => {
+  app.get("/api/jobs", { onRequest: authHook, onSend: etag }, async (req) => {
     return { jobs: await scoped(req.auth.shopId).listJobs() };
   });
 
-  app.get("/api/jobs/:id", { onRequest: authHook }, async (req) => {
-    const id = pathId(req);
-    const job = id > MAX_ID ? null : await scoped(req.auth.shopId).getJob(id);
+  app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {
+    const job = await scoped(req.auth.shopId).getJob(pathId(req));
     if (!job) throw notFound();
     return job;
   });
 
   // P1 item 3: the manager's tiles and today's line.
-  app.get("/api/summary", { onRequest: authHook }, async (req) => {
+  app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
     return summaryOf(scoped(req.auth.shopId), deps.now());
   });
 
@@ -77,7 +71,6 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.post("/api/jobs/:id/confirm", { onRequest: authHook }, async (req) => {
     const id = pathId(req);
     const clientId = clientIdOf(req);
-    if (id > MAX_ID) throw notFound();
     return once(req, clientId, (token) => runConfirm(id, clientId, token, req.auth, deps));
   });
 
@@ -97,7 +90,6 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     // A reason with sent_back and only then.
     if (!decision || (decision === "sent_back") !== (reason !== null)) throw badRequest();
     if (body.reason != null && reason === null) throw badRequest();
-    if (id > MAX_ID) throw notFound();
     return once(req, clientId, (token) =>
       runDecision(id, decision, reason, clientId, token, req.auth, deps),
     );
@@ -107,7 +99,6 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.post("/api/jobs/:id/payment", { onRequest: authHook }, async (req) => {
     const id = pathId(req);
     const clientId = clientIdOf(req);
-    if (id > MAX_ID) throw notFound();
     return once(req, clientId, (token) => runPayment(id, clientId, token, req.auth, deps));
   });
 
@@ -117,17 +108,9 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const body = req.body as Partial<Record<string, unknown>> | null;
     const field = EDIT_FIELDS.find((f) => f === body?.field);
     const value = typeof body?.value === "string" ? body.value.trim() : "";
-    const clientId = body?.client_id;
-    if (
-      !field ||
-      value === "" ||
-      typeof clientId !== "string" ||
-      clientId.length < 1 ||
-      clientId.length > 64
-    )
-      throw badRequest();
+    const clientId = clientIdOf(req);
+    if (!field || value === "") throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
-    if (id > MAX_ID) throw notFound();
     return once(req, clientId, (token) =>
       runEdit(id, { field, value }, clientId, token, req.auth, deps),
     );

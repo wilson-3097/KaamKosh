@@ -7,9 +7,8 @@ import type { Line } from "@kaamkosh/shared/strings";
 import type { AskResponse, ChatMessage, InsightQuery, Mode } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
-import { AUDIO_TYPES, MAX_TEXT_CHARS } from "../config.ts";
 import type { Db } from "../db.ts";
-import { ApiException, badRequest } from "../errors.ts";
+import { badRequest, notAllowed } from "../errors.ts";
 import {
   type Answer,
   type AskCtx,
@@ -19,50 +18,35 @@ import {
 } from "../insights/ask.ts";
 import { type Read, readByRules } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
-import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
-import { claim, release } from "../say/pipeline.ts";
-import { REPLY_22, REPLY_23, r20 } from "../say/reply.ts";
+import { countModel, modeFor, switchOff } from "../mode.ts";
+import { once, storeOn } from "../say/pipeline.ts";
+import { r20 } from "../say/reply.ts";
 import { r47, r48 } from "../say/replyAsk.ts";
-import { transcribe } from "../stt.ts";
+import type { Audio } from "../stt.ts";
 import { istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
-import { notAllowed } from "./hisaab.ts";
-import { clientIdOk, readForm } from "./say.ts";
+import { clientIdOk, hear, readForm, sentenceOf } from "./say.ts";
 
 const KEEP = 50; // messages kept per user (design 7)
 const COUNT_TIMEOUT_MS = 2000; // design 4.6: the chat's counts run with a 2-second statement timeout
 
-type Audio = { bytes: Uint8Array; type: string; name: string };
-
 /** Stores the response on this run's claimed request_log row, source "ask". Zero rows: someone took the claim
- * over, so throw 409 and the chat rows written in the same transaction roll back. */
-async function store(
+ * over, so storeOn throws 409 and the chat rows written in the same transaction roll back. */
+const store = (
   q: Db,
   auth: Auth,
   clientId: string,
   token: string,
   res: AskResponse,
   outcome: string,
-): Promise<void> {
-  const rows = await q.query(
-    `UPDATE request_log SET response = $4, mode = $5, source = 'ask', transcript = $6, intent = 'ask_hisaab',
-            outcome = $7, ms_stt = $8, ms_nlu = $9, ms_total = $10
-      WHERE session_id = $1 AND client_id = $2 AND created_at = $3 AND response IS NULL RETURNING 1`,
-    [
-      auth.sessionId,
-      clientId,
-      token,
-      JSON.stringify(res),
-      `${res.mode.speech}/${res.mode.nlu}`,
-      res.transcript,
-      outcome,
-      res.ms.stt,
-      res.ms.nlu,
-      res.ms.total,
-    ],
-  );
-  if (rows.length === 0) throw new ApiException(409, "in_progress");
-}
+) =>
+  storeOn(q, { sessionId: auth.sessionId, clientId, token }, res, {
+    mode: `${res.mode.speech}/${res.mode.nlu}`,
+    source: "ask",
+    transcript: res.transcript,
+    intent: "ask_hisaab",
+    outcome,
+  });
 
 async function lastQueries(db: Db, userId: number): Promise<InsightQuery[]> {
   const rows = await db.query<{ query: InsightQuery }>(
@@ -112,27 +96,18 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     }
     if (!clientIdOk(fields.client_id)) throw badRequest();
     const clientId = fields.client_id;
-    if ((fields.text === undefined) === (audio === null)) throw badRequest();
-    let text = fields.text?.trim() ?? "";
-    if (fields.text !== undefined) {
-      if (text === "") throw badRequest();
-      if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
-    }
-    if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
+    let text = sentenceOf(fields, audio);
 
-    const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now(), "ask");
-    if (c.state === "done") return c.response as unknown as AskResponse;
-    if (c.state === "busy") throw new ApiException(409, "in_progress");
-    const started = performance.now();
-    const timing = { stt: 0, nlu: 0 };
-    const out = (mode: Mode, reply: Line, transcript: string | null): AskResponse => ({
-      mode,
-      transcript,
-      reply,
-      result: null,
-      ms: { ...timing, total: timing.stt + timing.nlu },
-    });
-    try {
+    return once<AskResponse>(deps, auth, clientId, "ask", async (token) => {
+      const started = performance.now();
+      const timing = { stt: 0, nlu: 0 };
+      const out = (mode: Mode, reply: Line, transcript: string | null): AskResponse => ({
+        mode,
+        transcript,
+        reply,
+        result: null,
+        ms: { ...timing, total: timing.stt + timing.nlu },
+      });
       const mode = await modeFor(deps, { id: auth.userId });
       const today = istDay(deps.now());
       const m = metrics(deps.db, auth.shopId);
@@ -149,25 +124,13 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
       const ctx: AskCtx = { today, role: auth.role, trade: shop.trade, customers, technicians };
 
       if (audio) {
-        if (mode.speech === "none") {
-          await release(deps.db, auth.sessionId, clientId, c.token);
-          return out(mode, REPLY_23, null);
-        }
-        const stt = await transcribe(audio, customers.map((x) => x.name).slice(0, 50), deps);
-        timing.stt = stt.ms;
-        if (!stt.ok) {
-          await release(deps.db, auth.sessionId, clientId, c.token);
-          if (stt.why === "payment" || stt.why === "auth") {
-            switchOff(deps, "sarvam");
-            return out(await modeFor(deps, { id: auth.userId }), REPLY_23, null);
-          }
-          return out(mode, REPLY_22, null);
-        }
-        await countSpeech(deps.db, auth.userId, deps.now());
-        text = stt.text;
+        const terms = async () => customers.map((x) => x.name).slice(0, 50);
+        const heard = await hear(deps, auth, { clientId, token }, mode, audio, terms, timing);
+        if (!heard.ok) return out(heard.mode, heard.line, null);
+        text = heard.text;
         if (text === "") {
           const res = out(mode, r20(), "");
-          await deps.db.tx(null, (q) => store(q, auth, clientId, c.token, res, "error"));
+          await deps.db.tx(null, (q) => store(q, auth, clientId, token, res, "error"));
           return res;
         }
       }
@@ -245,12 +208,9 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
              (SELECT id FROM chat_message WHERE user_id = $1 ORDER BY id DESC LIMIT ${KEEP})`,
           [auth.userId],
         );
-        await store(q, auth, clientId, c.token, res, a.result?.kind ?? "reply");
+        await store(q, auth, clientId, token, res, a.result?.kind ?? "reply");
       });
       return res;
-    } catch (err) {
-      await release(deps.db, auth.sessionId, clientId, c.token).catch(() => {});
-      throw err;
-    }
+    });
   });
 }

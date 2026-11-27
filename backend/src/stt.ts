@@ -11,6 +11,9 @@ import {
   STT_URL,
 } from "./config.ts";
 
+/** A recording as the routes read it from the form. */
+export type Audio = { bytes: Uint8Array; type: string; name: string };
+
 export type SttResult =
   | { ok: true; text: string; ms: number }
   | { ok: false; why: "timeout" | "rate_limit" | "payment" | "auth" | "failed"; ms: number };
@@ -24,10 +27,7 @@ function whyOf(status: number): Why {
   return "failed";
 }
 
-function form(
-  audio: { bytes: Uint8Array; type: string; name: string },
-  keyterms: string[],
-): FormData {
+function form(audio: Audio, keyterms: string[]): FormData {
   const f = new FormData();
   f.append("file", new Blob([audio.bytes], { type: audio.type }), audio.name);
   f.append("model", STT_MODEL);
@@ -39,7 +39,7 @@ function form(
 
 /** Never throws. The timeout runs on real time, not on the test clock, which is why it is a parameter. */
 export async function transcribe(
-  audio: { bytes: Uint8Array; type: string; name: string },
+  audio: Audio,
   keyterms: string[],
   deps: Deps,
   timeoutMs: number = STT_TIMEOUT_MS,

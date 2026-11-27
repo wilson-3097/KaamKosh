@@ -1,18 +1,19 @@
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
-// step 2 (once only) is `claim`; the rest is the pipeline.
+// step 2 (once only) is `once`; the rest is the pipeline.
+import type { Line } from "@kaamkosh/shared/strings";
 import type { Mode, SayResponse } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { AUDIO_TYPES, MAX_TEXT_CHARS } from "../config.ts";
+import { AUDIO_TYPES, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
 import {
-  claim,
   on,
+  once,
   readQuestion,
   release,
   runSentence,
@@ -24,15 +25,13 @@ import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
 import type { Understood } from "../say/types.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
-import { transcribe } from "../stt.ts";
+import { type Audio, transcribe } from "../stt.ts";
 import { istDay } from "../time.ts";
-import type { AuthHook } from "./auth.ts";
+import type { Auth, AuthHook } from "./auth.ts";
 
-const MAX_ID = 2_147_483_647;
 const SCREENS = ["jobs", "job", "home"] as const; // home: the manager home, from P1 item 3
 const SOURCES = ["typed", "choice", "voice", "device_speech"] as const;
 
-type Audio = { bytes: Uint8Array; type: string; name: string };
 type Parsed = { fields: Record<string, string>; audio: Audio | null };
 
 /** A response that comes from no sentence: a speech failure, no microphone, nothing heard. */
@@ -62,8 +61,9 @@ async function keyTerms(shop: ShopDb): Promise<string[]> {
 }
 
 /** The entry of the open job page, for the model. */
-async function pageEntry(shop: ShopDb, jobId: number | null): Promise<string | null> {
-  const f = jobId === null ? null : await shop.jobFacts(jobId);
+function pageEntry(
+  f: { machine_id: number | null; customer_id: number | null } | null,
+): string | null {
   if (!f) return null;
   return f.machine_id !== null
     ? `v${f.machine_id}`
@@ -93,16 +93,66 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
   return { fields, audio };
 }
 
+/**
+ * The sentence of /api/say and /api/ask: exactly one of text (trimmed, 1 to 300 code points, else 400 or 413) or
+ * audio of a known type. The text is "" when audio came.
+ */
+export function sentenceOf(fields: Record<string, string>, audio: Audio | null): string {
+  if ((fields.text === undefined) === (audio === null)) throw badRequest();
+  if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
+  if (fields.text === undefined) return "";
+  const text = fields.text.trim();
+  if (text === "") throw badRequest();
+  if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
+  return text;
+}
+
+export type Heard =
+  | { ok: true; text: string }
+  | { ok: false; mode: Mode; line: Line; retry: boolean };
+
+/**
+ * Speech for a claimed request (design 3, step 3). No speech: reply 23. A failed call: reply 22, retry; a refused
+ * key switches the provider off and answers reply 23 in the new mode. Each failure releases the claim, so the same
+ * id runs again. A sentence heard is counted. `timing.stt` is set.
+ */
+export async function hear(
+  deps: Deps,
+  auth: Auth,
+  claimed: { clientId: string; token: string },
+  mode: Mode,
+  audio: Audio,
+  terms: () => Promise<string[]>,
+  timing: { stt: number },
+): Promise<Heard> {
+  const fail = async (m: Mode, line: Line, retry: boolean): Promise<Heard> => {
+    await release(deps.db, auth.sessionId, claimed.clientId, claimed.token);
+    return { ok: false, mode: m, line, retry };
+  };
+  if (mode.speech === "none") return fail(mode, REPLY_23, false);
+  const stt = await transcribe(audio, await terms(), deps);
+  timing.stt = stt.ms;
+  if (!stt.ok) {
+    if (stt.why === "payment" || stt.why === "auth") {
+      switchOff(deps, "sarvam");
+      return fail(await modeFor(deps, { id: auth.userId }), REPLY_23, false);
+    }
+    return fail(mode, REPLY_22, true);
+  }
+  await countSpeech(deps.db, auth.userId, deps.now());
+  return { ok: true, text: stt.text };
+}
+
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   app.post("/api/say", { onRequest: authHook }, async (req) => {
     const { fields, audio } = await readForm(req);
     const auth = req.auth;
 
     if (!clientIdOk(fields.client_id)) throw badRequest();
+    const clientId = fields.client_id;
     const screen = SCREENS.find((s) => s === fields.screen);
     const source = SOURCES.find((s) => s === fields.source);
     if (!screen || !source) throw badRequest();
-    if ((fields.text === undefined) === (audio === null)) throw badRequest(); // exactly one of text or audio
     let jobId: number | null = null;
     if (fields.job_id !== undefined) {
       if (!/^\d+$/.test(fields.job_id) || Number(fields.job_id) > MAX_ID) throw badRequest();
@@ -114,63 +164,36 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       throw badRequest();
     // P1 item 7: without hands-free the field changes nothing.
     const inWindow = fields.in_cancel_window === "true" && on("hands_free");
-
-    let text = "";
-    if (fields.text !== undefined) {
-      text = fields.text.trim();
-      if (text === "") throw badRequest();
-      if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
-    }
-    if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
+    const text = sentenceOf(fields, audio);
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
-    const c = await claim(
-      deps.db,
-      auth.sessionId,
-      fields.client_id,
-      auth.userId,
-      deps.now(),
-      "say",
-    );
-    if (c.state === "done") return c.response;
-    if (c.state === "busy") throw new ApiException(409, "in_progress");
-    const input: SayInput = {
-      text,
-      screen,
-      source,
-      jobId,
-      create: fields.create === "true",
-      clientId: fields.client_id,
-      claimedAt: c.token,
-      inCancelWindow: inWindow,
-    };
-    const claimed = { sessionId: auth.sessionId, clientId: input.clientId, token: c.token };
-    try {
+    return once(deps, auth, clientId, "say", async (token) => {
+      const input: SayInput = {
+        text,
+        screen,
+        source,
+        jobId,
+        create: fields.create === "true",
+        clientId,
+        claimedAt: token,
+        inCancelWindow: inWindow,
+      };
+      const claimed = { sessionId: auth.sessionId, clientId, token };
       const mode = await modeFor(deps, { id: auth.userId });
-      // With no speech key, a cap or a switched-off provider: reply 23, and the app hides the mic. Not stored,
-      // so the same id runs once the mic is back.
-      if (audio && mode.speech === "none") {
-        await release(deps.db, auth.sessionId, input.clientId, c.token);
-        return plain(mode, REPLY_23, false, null);
-      }
       // The order is fixed: claim, speech, fast rule, model, then ONE transaction. No transaction is open
       // while speech or the model is awaited.
       const timing = { stt: 0, nlu: 0 };
       const shop = shopDb(deps.db, auth.shopId, deps.now);
+      // A request that counted nothing keeps this mode for its response; one that did reads it again.
+      let counted = false;
       if (audio) {
-        const stt = await transcribe(audio, await keyTerms(shop), deps);
-        timing.stt = stt.ms;
-        if (!stt.ok) {
-          await release(deps.db, auth.sessionId, input.clientId, c.token);
-          if (stt.why === "payment" || stt.why === "auth") {
-            switchOff(deps, "sarvam");
-            return plain(await modeFor(deps, { id: auth.userId }), REPLY_23, false, null, timing);
-          }
-          return plain(mode, REPLY_22, true, null, timing);
-        }
-        await countSpeech(deps.db, auth.userId, deps.now());
-        input.text = stt.text;
-        if (stt.text === "") {
+        // With no speech key, a cap or a switched-off provider: reply 23, and the app hides the mic. Not stored,
+        // so the same id runs once the mic is back.
+        const heard = await hear(deps, auth, claimed, mode, audio, () => keyTerms(shop), timing);
+        if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
+        counted = true;
+        input.text = heard.text;
+        if (heard.text === "") {
           // Silence in the hands-free window is the usual case: nothing to say back.
           const res = inWindow
             ? {
@@ -203,51 +226,41 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         });
       }
       let understood: Understood | null = null;
-      if (
-        mode.nlu === "model" &&
-        !inWindow && // only an undo or a correction counts there, and the rules read both
-        !input.declined &&
-        fastRule(input.text) === null &&
-        (input.jobId === null || (await shop.jobFacts(input.jobId)))
-      ) {
-        const started = performance.now();
-        const ctx = await buildCtx(shop, input.jobId !== null);
-        const m = await understand(
-          input.text,
-          ctx,
-          {
-            screen: input.screen,
-            role: auth.role,
-            today: istDay(deps.now()),
-            pageEntry: await pageEntry(shop, input.jobId),
-          },
-          deps,
-        );
-        timing.nlu = Math.round(performance.now() - started);
-        understood = m.u;
-        // Like speech: a refusal switches the model off for everyone for ten minutes. Only an answered call counts.
-        if (m.why === "payment" || m.why === "auth") switchOff(deps, "model");
-        if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
+      if (mode.nlu === "model" && !inWindow && !input.declined && fastRule(input.text) === null) {
+        // only an undo or a correction counts in the window, and the rules read both
+        const page = input.jobId === null ? null : await shop.jobFacts(input.jobId);
+        if (input.jobId === null || page) {
+          const started = performance.now();
+          const ctx = await buildCtx(shop, input.jobId !== null);
+          const m = await understand(
+            input.text,
+            ctx,
+            {
+              screen: input.screen,
+              role: auth.role,
+              today: istDay(deps.now()),
+              pageEntry: pageEntry(page),
+            },
+            deps,
+          );
+          timing.nlu = Math.round(performance.now() - started);
+          understood = m.u;
+          // Like speech: a refusal switches the model off for everyone for ten minutes. Only an answered call counts.
+          if (m.why === "payment" || m.why === "auth") switchOff(deps, "model");
+          if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
+          counted = true;
+        }
       }
-      return await runSentence(input, auth, deps, understood, timing);
-    } catch (err) {
-      await release(deps.db, auth.sessionId, input.clientId, c.token).catch(() => {});
-      throw err;
-    }
+      return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode);
+    });
   });
 
   app.post("/api/undo", { onRequest: authHook }, async (req) => {
     const body = req.body as { client_id?: unknown } | null;
     if (!body || !clientIdOk(body.client_id)) throw badRequest();
-    const auth = req.auth;
-    const c = await claim(deps.db, auth.sessionId, body.client_id, auth.userId, deps.now(), "undo");
-    if (c.state === "done") return c.response;
-    if (c.state === "busy") throw new ApiException(409, "in_progress");
-    try {
-      return await runUndo(body.client_id, c.token, auth, deps);
-    } catch (err) {
-      await release(deps.db, auth.sessionId, body.client_id, c.token).catch(() => {});
-      throw err;
-    }
+    const clientId = body.client_id;
+    return once(deps, req.auth, clientId, "undo", (token) =>
+      runUndo(clientId, token, req.auth, deps),
+    );
   });
 }

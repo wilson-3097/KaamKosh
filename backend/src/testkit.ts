@@ -6,12 +6,11 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app.ts";
 import { clearAll, connectTest, type Db } from "./db.ts";
 import { seedIfEmpty } from "./seed.ts";
+import type { Audio } from "./stt.ts";
 
 export const IST_NOON = "2026-11-28T06:30:00.000Z"; // 12:00 India time
 export const IST_2359 = "2026-11-28T18:29:00.000Z"; // 23:59 India time, 28 Nov
 export const IST_0001 = "2026-11-28T18:31:00.000Z"; // 00:01 India time, 29 Nov
-
-type Audio = { bytes: Uint8Array; type: string; name: string };
 
 export type Kit = {
   app: FastifyInstance;

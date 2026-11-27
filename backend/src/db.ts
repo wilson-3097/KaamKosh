@@ -115,6 +115,17 @@ export async function clearAll(db: Db): Promise<void> {
   await db.query(`TRUNCATE ${TABLES} RESTART IDENTITY CASCADE`);
 }
 
+export const REQUEST_LOG_DAYS = 7;
+export const SESSION_IDLE_DAYS = 30;
+
+/** Deletes request_log rows older than 7 days and sessions idle for over 30 days (their request_log rows go with
+ * them). The server runs it at start and hourly; a replay older than that is never asked for. */
+export async function purgeOld(db: Db, now: Date): Promise<void> {
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  await db.query("DELETE FROM request_log WHERE created_at < $1", [ago(REQUEST_LOG_DAYS)]);
+  await db.query("DELETE FROM session WHERE last_seen_at < $1", [ago(SESSION_IDLE_DAYS)]);
+}
+
 export async function isEmpty(db: Db): Promise<boolean> {
   const rows = await db.query<{ n: number }>("SELECT count(*) AS n FROM shop");
   return (rows[0]?.n ?? 0) === 0;
