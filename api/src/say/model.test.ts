@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Deps } from "../app.ts";
+import { TEAM_CTX } from "./fixtures.ts";
+import { understand } from "./model.ts";
+import { emptyUnderstood, type ParseCtx, type Understood } from "./types.ts";
+
+const ENV = { LLM_API_KEY: "secret-key", LLM_BASE_URL: "https://llm.test/v1/", LLM_MODEL: "m1" };
+const extra = { screen: "jobs", role: "technician" as const, today: "2026-11-28", pageEntry: null };
+type Call = { url: string; init: RequestInit };
+
+function deps(
+  answer: (c: Call) => Response | Promise<Response>,
+  env: Record<string, string> = ENV,
+) {
+  const calls: Call[] = [];
+  const d: Deps = {
+    db: undefined as never,
+    now: () => new Date(),
+    env,
+    fetch: (async (url: string, init: RequestInit) => {
+      const c = { url: String(url), init };
+      calls.push(c);
+      return answer(c);
+    }) as typeof fetch,
+  };
+  return { d, calls };
+}
+const reply = (content: unknown, status = 200) =>
+  new Response(
+    JSON.stringify({
+      choices: [
+        { message: { content: typeof content === "string" ? content : JSON.stringify(content) } },
+      ],
+    }),
+    { status },
+  );
+
+const TEXT = "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di";
+function good(): Understood {
+  const u = emptyUnderstood("update_job");
+  u.target = {
+    ...u.target,
+    named: true,
+    ref: "v1",
+    customer_said: "Sharma ji",
+    vehicle_said: "Swift",
+  };
+  u.fields = {
+    ...u.fields,
+    work_done: "naye brake pad laga diye",
+    amount: 1500,
+    amount_kind: "charged",
+    status: "completed",
+  };
+  return u;
+}
+
+test("a valid answer comes back as the Understood", async () => {
+  const { d } = deps(() => reply(good()));
+  assert.deepEqual(await understand(TEXT, TEAM_CTX, extra, d), good());
+});
+
+test("the call: base URL, model, strict schema, low effort, no key in the body", async () => {
+  const { d, calls } = deps(() => reply(good()));
+  await understand(TEXT, TEAM_CTX, extra, d);
+  const c = calls[0] as Call;
+  assert.equal(c.url, "https://llm.test/v1/chat/completions");
+  assert.equal((c.init.headers as Record<string, string>).authorization, "Bearer secret-key");
+  const body = JSON.parse(c.init.body as string);
+  assert.equal(body.model, "m1");
+  assert.equal(body.temperature, 0);
+  assert.equal(body.reasoning_effort, "low");
+  assert.equal(body.response_format.type, "json_schema");
+  assert.equal(body.response_format.json_schema.strict, true);
+  assert.equal(body.response_format.json_schema.schema.additionalProperties, false);
+  assert.doesNotMatch(c.init.body as string, /secret-key/);
+  assert.equal(
+    (c.init.body as string).split("naye brake pad laga diye").length - 1,
+    1,
+    "the transcript appears once",
+  );
+});
+
+test("bad output: not JSON, a missing field, an unknown intent, an extra field", async () => {
+  const missing = structuredClone(good()) as Record<string, unknown>;
+  delete missing.count_type;
+  const bad = [
+    "not json at all",
+    missing,
+    { ...good(), intent: "delete_everything" },
+    { ...good(), shop_id: 7 },
+    { ...good(), fields: { ...good().fields, amount: "1500" } },
+  ];
+  for (const b of bad) {
+    const { d } = deps(() => reply(b));
+    assert.equal(await understand(TEXT, TEAM_CTX, extra, d), null, JSON.stringify(b).slice(0, 60));
+  }
+});
+
+test("a ref that was not in the list is treated as not found", async () => {
+  const u = good();
+  u.target.ref = "v777";
+  const r = await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d);
+  assert.equal(r?.target.ref, null);
+});
+
+test("a ref whose names are not in the transcript becomes an alternative", async () => {
+  const u = good();
+  u.target.ref = "v3"; // Khan sahab's Splendor: nothing of it was said
+  const r = await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d);
+  assert.equal(r?.target.ref, null);
+  assert.deepEqual(r?.target.alternatives, ["v3"]);
+});
+
+test("failures are null: 429, 500, a timeout, a throw, no 200 body, no key", async () => {
+  for (const status of [429, 500])
+    assert.equal(
+      await understand(TEXT, TEAM_CTX, extra, deps(() => reply(good(), status)).d),
+      null,
+    );
+  const hang = deps(
+    ({ init }) =>
+      new Promise((_, rej) =>
+        (init.signal as AbortSignal).addEventListener("abort", () =>
+          rej((init.signal as AbortSignal).reason),
+        ),
+      ),
+  );
+  assert.equal(await understand(TEXT, TEAM_CTX, extra, hang.d, 20), null);
+  const thrower: Deps = {
+    ...deps(() => reply(good())).d,
+    fetch: (async () => {
+      throw new Error("offline");
+    }) as typeof fetch,
+  };
+  assert.equal(await understand(TEXT, TEAM_CTX, extra, thrower), null);
+  assert.equal(await understand(TEXT, TEAM_CTX, extra, deps(() => new Response("{}")).d), null);
+  const none = deps(() => reply(good()), {});
+  assert.equal(await understand(TEXT, TEAM_CTX, extra, none.d), null);
+  assert.equal(none.calls.length, 0);
+});
+
+test("the prompt holds at most 40 entries when the shop has 60", async () => {
+  const many: ParseCtx = {
+    ...TEAM_CTX,
+    entries: Array.from({ length: 60 }, (_, i) => ({
+      ...(TEAM_CTX.entries[0] as ParseCtx["entries"][number]),
+      ref: `v${i + 1}`,
+      customer: `Cust${i}`,
+      vehicle: `Veh${i}`,
+    })),
+  };
+  const { d, calls } = deps(() => reply(good()));
+  await understand(TEXT, many, extra, d);
+  const user = JSON.parse(
+    (JSON.parse((calls[0] as Call).init.body as string) as { messages: { content: string }[] })
+      .messages[1]?.content ?? "{}",
+  );
+  assert.equal(user.entries.length, 40);
+  assert.equal(user.entries[0].ref, "v1");
+});
+
+test("the model's default base URL and model apply when only the key is set", async () => {
+  const { d, calls } = deps(() => reply(good()), { LLM_API_KEY: "k" });
+  await understand(TEXT, TEAM_CTX, extra, d);
+  assert.equal((calls[0] as Call).url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(JSON.parse((calls[0] as Call).init.body as string).model, "openai/gpt-oss-20b");
+});

@@ -1,0 +1,201 @@
+// One template function per reply number of design 4.5. The model never words a reply.
+// Hindi is in Devanagari (Appendix A); tests compare the English line. A name is written in its spoken form
+// in the Hindi line when it has one. Parts that were not said are left out, with their commas.
+import { type Line, REPLY_22, REPLY_23 } from "@kaamkosh/shared/strings";
+import type { JobStatus } from "@kaamkosh/shared/types";
+
+export { REPLY_22, REPLY_23 };
+
+const STATUS_HI: Record<JobStatus, string> = {
+  new: "नया",
+  in_progress: "काम चालू",
+  waiting_parts: "parts का wait",
+  completed: "complete",
+};
+const STATUS_EN: Record<JobStatus, string> = {
+  new: "new",
+  in_progress: "in progress",
+  waiting_parts: "waiting for parts",
+  completed: "completed",
+};
+
+export type SaveFacts = {
+  customer: string | null;
+  customerSpoken?: string | null;
+  vehicle?: string | null;
+  vehicleSpoken?: string | null;
+  jobNumber?: number | null;
+  /** A job made from this update: reply 1 starts with "New job n." (P1) */
+  newJob?: boolean;
+  diagnosis: string | null;
+  work: string | null;
+  needs: string | null;
+  amount: number | null;
+  kind: "charged" | "estimate" | "total" | "payment" | null;
+  payment: "received" | "pending" | null;
+  status: JobStatus | null;
+};
+
+const join = (parts: (string | null | false | undefined)[], sep = ", "): string =>
+  parts.filter((p): p is string => typeof p === "string" && p !== "").join(sep);
+
+const spokenOr = (name: string | null | undefined, spoken: string | null | undefined) =>
+  spoken ?? name ?? null;
+
+function moneyHi(f: SaveFacts): string | null {
+  const pay = f.payment === "received" ? "मिले" : f.payment === "pending" ? "बाकी" : null;
+  if (f.amount === null) return pay ? `पैसे ${pay}` : null;
+  const base =
+    f.kind === "estimate"
+      ? `खर्चा ${f.amount} रुपये`
+      : f.kind === "total"
+        ? `total ${f.amount} रुपये`
+        : `${f.amount} रुपये`;
+  return join([base, pay], " ");
+}
+
+function moneyEn(f: SaveFacts): string[] {
+  if (f.amount === null) return f.payment ? [`payment ${f.payment}`] : [];
+  if (f.kind === "payment") return ["payment note", join([`₹${f.amount}`, f.payment], " ")];
+  return [join([`₹${f.amount}`, f.kind], " "), ...(f.payment ? [f.payment] : [])];
+}
+
+function fieldsEn(f: SaveFacts): string[] {
+  return [f.diagnosis && "finding", f.work && "work done", f.needs && "need"].filter(
+    (x): x is string => typeof x === "string",
+  );
+}
+
+/** {what}: the work done, else the finding. A need, if one was said, follows it. */
+const whatHi = (f: SaveFacts): string | null => join([f.work ?? f.diagnosis, f.needs]) || null;
+
+/** Reply 1: an update saved on a job in a shop. */
+export function r1(f: SaveFacts): Line {
+  const who =
+    join([spokenOr(f.customer, f.customerSpoken), spokenOr(f.vehicle, f.vehicleSpoken)]) ||
+    (f.jobNumber ? `job ${f.jobNumber}` : "");
+  const body = join([whatHi(f), moneyHi(f), f.status && STATUS_HI[f.status]]);
+  const hi = join(
+    [
+      f.newJob && f.jobNumber ? `नया job ${f.jobNumber}।` : null,
+      `${who ? `${who}: ` : ""}${body}। Save हो गया।`,
+    ],
+    " ",
+  );
+
+  const enWho = join([f.customer, f.vehicle]);
+  const enBody = join([...fieldsEn(f), ...moneyEn(f), f.status && STATUS_EN[f.status]]);
+  const enHead = `Saved on job${f.jobNumber ? ` ${f.jobNumber}` : ""}${enWho ? ` (${enWho})` : ""}`;
+  const en = join(
+    [
+      f.newJob && f.jobNumber ? `New job ${f.jobNumber}.` : null,
+      `${enHead}${enBody ? `: ${enBody}` : ""}.`,
+    ],
+    " ",
+  );
+  return { hi, en };
+}
+
+/** Reply 2: a job saved for a solo worker. */
+export function r2(f: SaveFacts): Line {
+  const who = spokenOr(f.customer, f.customerSpoken) ?? "काम";
+  const hi = `${who}: ${join([whatHi(f), moneyHi(f)])}। Save हो गया।`;
+  const enBody = join([...fieldsEn(f), ...moneyEn(f)]);
+  const en = `Saved${f.customer ? ` for ${f.customer}` : ""}${enBody ? `: ${enBody}` : ""}.`;
+  return { hi, en };
+}
+
+export const r3 = (total: number): Line => ({
+  hi: `Total ${total} रुपये।`,
+  en: `Job total ₹${total}.`,
+});
+export const r4 = (): Line => ({
+  hi: "Amount समझ नहीं आया, दोबारा बोलिए।",
+  en: "Amount not understood. Say it again.",
+});
+export const r5 = (first: number): Line => ({
+  hi: `दो amount सुने, ${first} रखा।`,
+  en: `Two amounts heard. Kept ₹${first}.`,
+});
+
+/** Reply 6: history of the active job. `status` may also be "new". `earlier` counts earlier visits. */
+export function r6(author: string, text: string, status: JobStatus, earlier: number): Line {
+  return {
+    hi: join(
+      [
+        `${author} ने बताया: ${text}। Status: ${STATUS_HI[status]}।`,
+        earlier > 0 ? `पहले ${earlier} बार आई थी।` : null,
+      ],
+      " ",
+    ),
+    en: join(
+      [
+        `${author} reported this. Status: ${STATUS_EN[status]}.`,
+        earlier > 0 ? `${earlier} earlier visits.` : null,
+      ],
+      " ",
+    ),
+  };
+}
+
+export const r7 = (k: number, work: string | null): Line => ({
+  hi: work ? `${k} बार आई थी, पिछली बार ${work}।` : `${k} बार आई थी।`,
+  en: `${k} earlier visits. The last one is read out.`,
+});
+export const r8 = (k: number, work: string | null): Line => ({
+  hi: work ? `${k} बार गए थे, पिछली बार ${work}।` : `${k} बार गए थे।`,
+  en: `${k} earlier jobs. The last one is read out.`,
+});
+export const r9 = (): Line => ({
+  hi: "पहली बार है, कोई पुराना काम नहीं मिला।",
+  en: "First visit. No earlier work found.",
+});
+export const r10 = (): Line => ({
+  hi: "इस नाम का कोई काम नहीं मिला।",
+  en: "No work found under that name.",
+});
+export const r11 = (): Line => ({ hi: "किसका? नाम बोलिए।", en: "Whose? Say the name." });
+export const r12 = (n: number): Line => ({
+  hi: `${n} job मिले। Job खोलकर बोलिए।`,
+  en: `${n} jobs match. Open one and say it again.`,
+});
+export const r13 = (): Line => ({
+  hi: "इस नाम का खुला job नहीं मिला।",
+  en: "No open job by that name.",
+});
+export const r14 = (): Line => ({
+  hi: "कौन सा job? Job खोलकर बोलिए, या नाम बोलिए।",
+  en: "Which job? Open one, or say the customer's name.",
+});
+
+const CHANGE_HI = {
+  update: "update",
+  "naya job": "नया job",
+  badlav: "बदलाव",
+  confirm: "OK",
+} as const;
+export type ChangeKind = keyof typeof CHANGE_HI;
+
+/** Reply 15: undo done. */
+export function r15(customer: string | null, spoken: string | null, change: ChangeKind): Line {
+  const who = spokenOr(customer, spoken);
+  return {
+    hi: `${who ? `${who}: ` : ""}${CHANGE_HI[change]} हटा दिया।`,
+    en: `Removed the last change${customer ? ` on ${customer}` : ""}.`,
+  };
+}
+export const r16 = (): Line => ({ hi: "हटाने को कुछ नहीं है।", en: "Nothing to remove." });
+export const r17 = (customer: string | null, spoken: string | null): Line => ({
+  hi: `${spokenOr(customer, spoken) ?? "इस"} के job में बाद में बदलाव हुआ है, नया update बोलिए।`,
+  en: "That job changed since. Say a new update.",
+});
+export const r19 = (): Line => ({
+  hi: "समझ नहीं आया, दोबारा बोलिए।",
+  en: "Not understood. Nothing was saved.",
+});
+export const r20 = (): Line => ({
+  hi: "आवाज़ नहीं आई, phone मुँह के पास लाकर बोलिए।",
+  en: "Nothing heard. Hold the phone closer.",
+});
+export const r21 = (): Line => ({ hi: "यह अभी नहीं आता।", en: "Not available yet." });
+export const r39 = (): Line => ({ hi: "इसका जवाब अभी नहीं है।", en: "No answer for that yet." });

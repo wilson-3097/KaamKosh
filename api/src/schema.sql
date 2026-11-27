@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS request_log (
   transcript text,
   intent text,
   outcome text,
-  response jsonb,
+  response text, -- the response as sent, as text: jsonb would reorder keys and a replay must match byte for byte
   ms_stt integer,
   ms_nlu integer,
   ms_total integer,

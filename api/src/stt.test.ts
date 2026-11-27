@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Deps } from "./app.ts";
+import { STT_URL } from "./config.ts";
+import { transcribe } from "./stt.ts";
+
+const audio = { bytes: new Uint8Array([1, 2, 3]), type: "audio/webm", name: "a.webm" };
+type Call = { url: string; init: RequestInit };
+
+function deps(
+  answer: (call: Call) => Response | Promise<Response>,
+  env: Record<string, string> = { SARVAM_API_KEY: "test-key" },
+) {
+  const calls: Call[] = [];
+  const d: Deps = {
+    db: undefined as never,
+    now: () => new Date(),
+    env,
+    fetch: (async (url: string, init: RequestInit) => {
+      const call = { url: String(url), init };
+      calls.push(call);
+      return answer(call);
+    }) as typeof fetch,
+  };
+  return { d, calls };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+test("a transcript comes back as text, with the key in the header and the settings in the form", async () => {
+  const { d, calls } = deps(() => json({ transcript: "  शर्मा जी की Swift  " }));
+  const r = await transcribe(audio, ["Sharma ji", "Swift"], d);
+  assert.deepEqual(r.ok && r.text, "शर्मा जी की Swift");
+  assert.ok(r.ms > 0);
+  assert.equal((calls[0] as Call).url, STT_URL);
+  assert.equal(
+    ((calls[0] as Call).init.headers as Record<string, string>)["api-subscription-key"],
+    "test-key",
+  );
+  const form = (calls[0] as Call).init.body as FormData;
+  assert.equal(form.get("model"), "saaras:v4");
+  assert.equal(form.get("mode"), "codemix");
+  assert.equal(form.get("language_code"), "hi-IN");
+  assert.equal(JSON.parse(form.get("keyterms") as string).length, 2);
+  assert.ok(form.get("file") instanceof Blob);
+});
+
+test("at most 50 key terms, without duplicates", async () => {
+  const { d, calls } = deps(() => json({ transcript: "x" }));
+  await transcribe(
+    audio,
+    Array.from({ length: 80 }, (_, i) => `name${i % 70}`),
+    d,
+  );
+  assert.equal(
+    JSON.parse(((calls[0] as Call).init.body as FormData).get("keyterms") as string).length,
+    50,
+  );
+});
+
+test("errors are named: 429, 402, 403, 500", async () => {
+  for (const [status, why] of [
+    [429, "rate_limit"],
+    [402, "payment"],
+    [403, "auth"],
+    [500, "failed"],
+  ] as const) {
+    const { d } = deps(() => json({}, status));
+    const r = await transcribe(audio, [], d);
+    assert.deepEqual([r.ok, !r.ok && r.why], [false, why], String(status));
+  }
+});
+
+test("a call that never answers is a timeout", async () => {
+  const { d } = deps(
+    ({ init }) =>
+      new Promise((_, reject) =>
+        (init.signal as AbortSignal).addEventListener("abort", () =>
+          reject((init.signal as AbortSignal).reason),
+        ),
+      ),
+  );
+  const r = await transcribe(audio, [], d, 20);
+  assert.deepEqual([r.ok, !r.ok && r.why], [false, "timeout"]);
+});
+
+test("a throwing fetch, a body that is not JSON, and a missing transcript are failures", async () => {
+  const throwing: Deps = {
+    ...deps(() => json({})).d,
+    fetch: (async () => {
+      throw new Error("offline");
+    }) as typeof fetch,
+  };
+  assert.equal(((await transcribe(audio, [], throwing)) as { why: string }).why, "failed");
+  assert.equal(
+    ((await transcribe(audio, [], deps(() => new Response("<html>")).d)) as { why: string }).why,
+    "failed",
+  );
+  assert.equal(
+    ((await transcribe(audio, [], deps(() => json({ other: 1 })).d)) as { why: string }).why,
+    "failed",
+  );
+});
+
+test("an empty transcript is ok with empty text", async () => {
+  const r = await transcribe(audio, [], deps(() => json({ transcript: "" })).d);
+  assert.deepEqual(r.ok && r.text, "");
+});
+
+test("a 422 on the key terms is retried once without them", async () => {
+  let n = 0;
+  const { d, calls } = deps(() => (++n === 1 ? json({}, 422) : json({ transcript: "ok" })));
+  const r = await transcribe(audio, ["Sharma ji"], d);
+  assert.equal(r.ok && r.text, "ok");
+  assert.equal(calls.length, 2);
+  assert.equal(((calls[1] as Call).init.body as FormData).get("keyterms"), null);
+});
+
+test("the key never shows in a result", async () => {
+  const { d } = deps(() => json({}, 500));
+  assert.doesNotMatch(JSON.stringify(await transcribe(audio, [], d)), /test-key/);
+});
+
+test("with no key it does not call out", async () => {
+  const { d, calls } = deps(() => json({ transcript: "x" }), {});
+  const r = await transcribe(audio, [], d);
+  assert.equal(r.ok, false);
+  assert.equal(calls.length, 0);
+});

@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
+import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import type { Health } from "@kaamkosh/shared/types";
 import Fastify, { type FastifyInstance } from "fastify";
+import { MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
 import { ApiException, type ErrorCode } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAuth } from "./routes/auth.ts";
 import { registerJobs } from "./routes/jobs.ts";
+import { registerSay } from "./routes/say.ts";
 
 export type Deps = {
   db: Db;
@@ -32,7 +35,20 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   const app = Fastify({
     logger: opts.logger ?? false,
     bodyLimit: JSON_BODY_LIMIT,
-    trustProxy: env.TRUST_PROXY === "true",
+    // One proxy hop (Cloud Run): its address is the last entry of X-Forwarded-For, the one a client cannot forge.
+    trustProxy: env.TRUST_PROXY === "true" ? (_addr: string, hop: number) => hop < 1 : false,
+  });
+
+  // An empty body with a JSON content type (a fetch wrapper that sets it on every call) is no body, not an error.
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
+    if (body === "") return done(null, undefined);
+    try {
+      done(null, JSON.parse(body as string));
+    } catch {
+      const err = new Error("malformed JSON") as Error & { statusCode: number };
+      err.statusCode = 400;
+      done(err, undefined);
+    }
   });
 
   // CORS for a fixed list of origins. Never "*".
@@ -77,6 +93,11 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
 
   const { authHook } = registerAuth(app, deps);
   registerJobs(app, deps, authHook);
+  // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
+  app.register(multipart, {
+    limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 12, fieldSize: 8 * 1024 },
+  });
+  registerSay(app, deps, authHook);
 
   // The web app: a GET outside /api returns the matching file, or index.html when there is none.
   const webDir = env.WEB_DIR?.trim();

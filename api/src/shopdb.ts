@@ -2,8 +2,11 @@
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
 // on the `Db` that `db.tx` hands out.
-import type { JobDetail, JobSummary, TimelineItem } from "@kaamkosh/shared/types";
+import type { JobDetail, JobStatus, JobSummary, TimelineItem } from "@kaamkosh/shared/types";
+import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
+import { recomputeJob } from "./recompute.ts";
+import type { RefEntry } from "./say/types.ts";
 import { istDay } from "./time.ts";
 
 export type ShopInfo = { id: number; name: string; kind: "solo" | "team" };
@@ -13,7 +16,97 @@ export type ShopDb = {
   listJobs(): Promise<JobSummary[]>;
   /** null for an unknown id and for another shop's id alike; a deleted job is also null. */
   getJob(id: number): Promise<JobDetail | null>;
-  // later tasks add methods here; none of them takes a shop id
+
+  // Finding the job (design 5, Task C1)
+  /** Every vehicle, and every customer with no vehicle, most recently active first (design 4.2). */
+  entries(): Promise<RefEntry[]>;
+  members(): Promise<{ id: number; name: string; name_spoken: string | null }[]>;
+  jobNumbers(): Promise<number[]>;
+  /** Design 5.2: not completed, or completed within ACTIVE_HOURS; not-completed first, then newest. */
+  activeJobsOf(ref: string): Promise<{ id: number; status: JobStatus }[]>;
+  jobByNumber(n: number): Promise<number | null>;
+  /** A job of this shop that is not deleted, with the names a reply needs. */
+  jobFacts(jobId: number): Promise<JobFacts | null>;
+
+  // Writing (Task C3). The caller runs these inside one transaction.
+  insertCustomer(c: { name: string; spoken: string | null }): Promise<number>;
+  /** Takes the next job number of the shop. */
+  insertJob(j: NewJob): Promise<{ id: number; number: number }>;
+  insertUpdate(u: NewUpdate): Promise<number>;
+  /** True when the job already has a live charged or total amount (reply 3 is added for the next one). */
+  hasPricedUpdate(jobId: number): Promise<boolean>;
+  summary(jobId: number): Promise<JobSummary>;
+  /** Re-derives the job's status, total, payment and completed time. */
+  recompute(jobId: number): Promise<void>;
+
+  // Undo (Task C5)
+  markUpdateDeleted(updateId: number, byUserId: number, at: Date): Promise<void>;
+  markJobDeleted(jobId: number, byUserId: number, at: Date): Promise<void>;
+  /** Any update, live or removed, on the job with an id above `updateId`. */
+  hasUpdatesAfter(jobId: number, updateId: number): Promise<boolean>;
+
+  // History (Task C4)
+  historyJobs(target: { machineId: number } | { customerId: number }): Promise<HistoryJob[]>;
+};
+
+export type JobFacts = {
+  id: number;
+  number: number;
+  status: JobStatus;
+  customer_id: number | null;
+  customer: string | null;
+  customer_spoken: string | null;
+  machine_id: number | null;
+  vehicle: string | null;
+  vehicle_spoken: string | null;
+  plate_last4: string | null;
+  place: string | null;
+  complaint: string | null;
+};
+
+export type NewJob = {
+  customerId: number | null;
+  machineId: number | null;
+  complaint: string | null;
+  assignedTo: number | null;
+  createdBy: number;
+  at: Date;
+};
+
+export type NewUpdate = {
+  jobId: number;
+  userId: number;
+  transcript: string;
+  diagnosis: string | null;
+  work: string | null;
+  needs: string | null;
+  amount: number | null;
+  kind: "charged" | "estimate" | "total" | "payment" | null;
+  payment: "received" | "pending" | null;
+  status: "in_progress" | "waiting_parts" | "completed" | null;
+  chosenBy: "named" | "page" | "recent" | "choice" | null;
+  source: string;
+  at: Date;
+};
+
+/** A live job of a vehicle or customer with its live updates, oldest first. */
+export type HistoryJob = {
+  id: number;
+  number: number;
+  status: JobStatus;
+  complaint: string | null;
+  created_at: string;
+  updates: {
+    id: number;
+    author: string;
+    at: string;
+    transcript: string;
+    diagnosis: string | null;
+    work_done: string | null;
+    needs: string | null;
+    amount: number | null;
+    payment: "received" | "pending" | null;
+  }[];
 };
 
 type SummaryRow = {
@@ -75,6 +168,28 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     return row;
   }
 
+  /** Throws unless the job is this shop's: a write must never reach another shop's row. */
+  async function ownJob(jobId: number): Promise<void> {
+    const rows = await db.query("SELECT 1 FROM job WHERE id = $1 AND shop_id = $2", [
+      jobId,
+      shopId,
+    ]);
+    if (rows.length === 0) throw new Error(`job ${jobId} is not in shop ${shopId}`);
+  }
+
+  async function jobFacts(jobId: number): Promise<JobFacts | null> {
+    const rows = await db.query<JobFacts>(
+      `SELECT j.id, j.number, j.status, j.customer_id, c.name AS customer, c.name_spoken AS customer_spoken,
+              j.machine_id, m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4, c.place, j.complaint
+         FROM job j
+         LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+         LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
+        WHERE j.shop_id = $1 AND j.id = $2 AND j.deleted_at IS NULL`,
+      [shopId, jobId],
+    );
+    return rows[0] ?? null;
+  }
+
   return {
     shop,
 
@@ -110,6 +225,200 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [row.id],
       );
       return { job: { ...toSummary(row), complaint: row.complaint }, timeline };
+    },
+
+    async entries() {
+      const since = new Date(now().getTime() - ACTIVE_HOURS * 3_600_000).toISOString();
+      const rows = await db.query<RefEntry & { activity: string }>(
+        `SELECT 'v' || m.id AS ref, c.name AS customer, c.name_spoken AS customer_spoken, c.place,
+                m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4,
+                act.number AS job_number, act.status,
+                coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
+                           WHERE j.machine_id = m.id AND u.deleted_at IS NULL),
+                         (SELECT max(j.created_at) FROM job j WHERE j.machine_id = m.id),
+                         '1970-01-01') AS activity
+           FROM machine m
+           JOIN customer c ON c.id = m.customer_id AND c.shop_id = m.shop_id
+           LEFT JOIN LATERAL (
+             SELECT j.number, j.status FROM job j
+              WHERE j.machine_id = m.id AND j.shop_id = m.shop_id AND j.deleted_at IS NULL
+                AND (j.status <> 'completed' OR j.completed_at >= $2)
+              ORDER BY (j.status = 'completed'), j.id DESC LIMIT 1) act ON true
+          WHERE m.shop_id = $1
+         UNION ALL
+         SELECT 'c' || c.id, c.name, c.name_spoken, c.place, NULL, NULL, NULL, NULL, NULL,
+                coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
+                           WHERE j.customer_id = c.id AND u.deleted_at IS NULL),
+                         (SELECT max(j.created_at) FROM job j WHERE j.customer_id = c.id),
+                         '1970-01-01')
+           FROM customer c
+          WHERE c.shop_id = $1 AND NOT EXISTS (SELECT 1 FROM machine m WHERE m.customer_id = c.id)
+         ORDER BY activity DESC, ref`,
+        [shopId, since],
+      );
+      return rows.map(({ activity: _activity, ...entry }) => entry);
+    },
+
+    async members() {
+      return db.query<{ id: number; name: string; name_spoken: string | null }>(
+        'SELECT id, name, name_spoken FROM "user" WHERE shop_id = $1 ORDER BY id',
+        [shopId],
+      );
+    },
+
+    async jobNumbers() {
+      const rows = await db.query<{ number: number }>(
+        "SELECT number FROM job WHERE shop_id = $1 AND deleted_at IS NULL ORDER BY number",
+        [shopId],
+      );
+      return rows.map((r) => r.number);
+    },
+
+    async activeJobsOf(ref) {
+      const id = Number(ref.slice(1));
+      if (!Number.isInteger(id) || (ref[0] !== "v" && ref[0] !== "c")) return [];
+      const since = new Date(now().getTime() - ACTIVE_HOURS * 3_600_000).toISOString();
+      const column = ref[0] === "v" ? "machine_id" : "customer_id";
+      return db.query<{ id: number; status: JobStatus }>(
+        `SELECT id, status FROM job
+          WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL
+            AND (status <> 'completed' OR completed_at >= $3)
+          ORDER BY (status = 'completed'), id DESC`,
+        [shopId, id, since],
+      );
+    },
+
+    async jobByNumber(n) {
+      const rows = await db.query<{ id: number }>(
+        "SELECT id FROM job WHERE shop_id = $1 AND number = $2 AND deleted_at IS NULL",
+        [shopId, n],
+      );
+      return rows[0]?.id ?? null;
+    },
+
+    jobFacts,
+
+    async insertCustomer(c) {
+      const rows = await db.query<{ id: number }>(
+        "INSERT INTO customer (shop_id, name, name_spoken) VALUES ($1, $2, $3) RETURNING id",
+        [shopId, c.name, c.spoken],
+      );
+      return (rows[0] as { id: number }).id;
+    },
+
+    async insertJob(j) {
+      // The caller holds the shop's advisory lock, so max + 1 cannot be taken twice.
+      const rows = await db.query<{ id: number; number: number }>(
+        `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at)
+         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7)
+         RETURNING id, number`,
+        [
+          shopId,
+          j.customerId,
+          j.machineId,
+          j.complaint,
+          j.assignedTo,
+          j.createdBy,
+          j.at.toISOString(),
+        ],
+      );
+      return rows[0] as { id: number; number: number };
+    },
+
+    async insertUpdate(u) {
+      await ownJob(u.jobId);
+      const rows = await db.query<{ id: number }>(
+        `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind,
+                                 payment, status, chosen_by, source, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+        [
+          u.jobId,
+          u.userId,
+          u.transcript,
+          u.diagnosis,
+          u.work,
+          u.needs,
+          u.amount,
+          u.kind,
+          u.payment,
+          u.status,
+          u.chosenBy,
+          u.source,
+          u.at.toISOString(),
+        ],
+      );
+      return (rows[0] as { id: number }).id;
+    },
+
+    async hasPricedUpdate(jobId) {
+      const rows = await db.query(
+        `SELECT 1 FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.amount_kind IN ('charged', 'total') LIMIT 1`,
+        [jobId, shopId],
+      );
+      return rows.length > 0;
+    },
+
+    async summary(jobId) {
+      const rows = await db.query<SummaryRow>(`${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3`, [
+        shopId,
+        today(),
+        jobId,
+      ]);
+      if (!rows[0]) throw new Error(`job ${jobId} is not in shop ${shopId}`);
+      return toSummary(rows[0]);
+    },
+
+    async recompute(jobId) {
+      await ownJob(jobId);
+      await recomputeJob(db, jobId);
+    },
+
+    async markUpdateDeleted(updateId, byUserId, at) {
+      await db.query(
+        `UPDATE job_update SET deleted_at = $3, deleted_by = $4
+          WHERE id = $1 AND job_id IN (SELECT id FROM job WHERE shop_id = $2)`,
+        [updateId, shopId, at.toISOString(), byUserId],
+      );
+    },
+
+    async markJobDeleted(jobId, byUserId, at) {
+      await db.query(
+        "UPDATE job SET deleted_at = $3, deleted_by = $4 WHERE id = $1 AND shop_id = $2",
+        [jobId, shopId, at.toISOString(), byUserId],
+      );
+    },
+
+    async hasUpdatesAfter(jobId, updateId) {
+      const rows = await db.query<{ n: number }>(
+        `SELECT count(*) AS n FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.id > $3`,
+        [jobId, shopId, updateId],
+      );
+      return (rows[0]?.n ?? 0) > 0;
+    },
+
+    async historyJobs(target) {
+      const [column, id] =
+        "machineId" in target
+          ? ["machine_id", target.machineId]
+          : ["customer_id", target.customerId];
+      const jobs = await db.query<Omit<HistoryJob, "updates">>(
+        `SELECT id, number, status, complaint, created_at FROM job
+          WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL ORDER BY id`,
+        [shopId, id],
+      );
+      const out: HistoryJob[] = [];
+      for (const j of jobs) {
+        const updates = await db.query<HistoryJob["updates"][number]>(
+          `SELECT u.id, w.name AS author, u.created_at AS at, u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.payment
+             FROM job_update u JOIN "user" w ON w.id = u.user_id
+            WHERE u.job_id = $1 AND u.deleted_at IS NULL ORDER BY u.id`,
+          [j.id],
+        );
+        out.push({ ...j, updates });
+      }
+      return out;
     },
   };
 }

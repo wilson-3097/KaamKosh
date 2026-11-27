@@ -1,0 +1,300 @@
+// The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
+// rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
+// the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
+import type { SayResponse } from "@kaamkosh/shared/types";
+import type { Deps } from "../app.ts";
+import { NAHI_UNDO_MS, STALE_CLAIM_MS } from "../config.ts";
+import type { Db } from "../db.ts";
+import { notFound } from "../errors.ts";
+import { modeFor } from "../mode.ts";
+import type { Auth } from "../routes/auth.ts";
+import { type ShopDb, shopDb } from "../shopdb.ts";
+import { applyHistory, applyUndo, applyUpdate, type LastChange } from "./apply.ts";
+import { check } from "./checks.ts";
+import { fastRule } from "./fastRules.ts";
+import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
+import { tokenize } from "./numbers.ts";
+import { parse } from "./parser.ts";
+import * as reply from "./reply.ts";
+import { buildCtx, resolve } from "./resolve.ts";
+import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood } from "./types.ts";
+
+export type SayInput = {
+  text: string;
+  screen: "jobs" | "job";
+  source: "typed" | "choice" | "voice" | "device_speech";
+  jobId: number | null;
+  create: boolean; // P1 item 1
+  clientId: string;
+};
+
+const P1_INTENTS: Intent[] = ["new_job", "correct", "ask_count", "ask_today", "confirm_jobs"];
+
+const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
+  card: { kind: "error", retry: false },
+  reply: line,
+});
+
+// ---------------------------------------------------------------- once only (design 3, step 2)
+
+export type Claim = { state: "run" } | { state: "done"; response: SayResponse } | { state: "busy" };
+
+/** Inserts the request_log row for (session, client id), or reports what is already there. */
+export async function claim(
+  db: Db,
+  sessionId: string,
+  clientId: string,
+  userId: number,
+  now: Date,
+): Promise<Claim> {
+  const stale = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
+  // One statement: a new row, or the takeover of a row with no response that is old enough, is ours to run.
+  const mine = await db.query(
+    `INSERT INTO request_log (session_id, client_id, user_id, created_at) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (session_id, client_id) DO UPDATE SET created_at = EXCLUDED.created_at, user_id = EXCLUDED.user_id
+       WHERE request_log.response IS NULL AND request_log.created_at <= $5
+     RETURNING 1`,
+    [sessionId, clientId, userId, now.toISOString(), stale],
+  );
+  if (mine.length > 0) return { state: "run" };
+  // The response is stored as text, not jsonb: jsonb reorders keys, and a replay must be byte for byte the same.
+  const row = (
+    await db.query<{ response: string | null }>(
+      "SELECT response FROM request_log WHERE session_id = $1 AND client_id = $2",
+      [sessionId, clientId],
+    )
+  )[0];
+  if (row?.response) return { state: "done", response: JSON.parse(row.response) as SayResponse };
+  return { state: "busy" };
+}
+
+/** Deletes the row after a failure before saving, so Retry runs again. */
+export async function release(db: Db, sessionId: string, clientId: string): Promise<void> {
+  await db.query(
+    "DELETE FROM request_log WHERE session_id = $1 AND client_id = $2 AND response IS NULL",
+    [sessionId, clientId],
+  );
+}
+
+/** Stores a response that came from no sentence (nothing heard), so a replay of the same id returns it. */
+export async function storeResponse(
+  db: Db,
+  sessionId: string,
+  clientId: string,
+  res: SayResponse,
+  source: string,
+): Promise<void> {
+  await db.query(
+    `UPDATE request_log SET response = $3, mode = $4, source = $5, transcript = $6, intent = $7, outcome = $8,
+            ms_stt = $9, ms_nlu = $10, ms_total = $11 WHERE session_id = $1 AND client_id = $2`,
+    [
+      sessionId,
+      clientId,
+      JSON.stringify(res),
+      `${res.mode.speech}/${res.mode.nlu}`,
+      source,
+      res.transcript,
+      res.intent,
+      res.card?.kind ?? null,
+      res.ms.stt,
+      res.ms.nlu,
+      res.ms.total,
+    ],
+  );
+}
+
+// ---------------------------------------------------------------- the session's last change (design 6.3)
+
+export async function readLastChange(db: Db, sessionId: string): Promise<LastChange | null> {
+  const rows = await db.query<{ last: LastChange | null }>(
+    "SELECT context -> 'last' AS last FROM session WHERE id = $1",
+    [sessionId],
+  );
+  return rows[0]?.last ?? null;
+}
+
+export async function writeLastChange(
+  db: Db,
+  sessionId: string,
+  c: LastChange | null,
+): Promise<void> {
+  if (c === null)
+    await db.query("UPDATE session SET context = context - 'last' WHERE id = $1", [sessionId]);
+  else
+    await db.query(
+      "UPDATE session SET context = jsonb_set(context, '{last}', $2::jsonb) WHERE id = $1",
+      [sessionId, JSON.stringify(c)],
+    );
+}
+
+// ---------------------------------------------------------------- the loop
+
+type Done = { intent: string; outcome: Outcome; last: LastChange | null | undefined };
+
+type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
+
+/**
+ * One transaction under the shop's lock: do the work, remember the session's last change, store the response
+ * on the claimed request_log row. The mode is read first, because it may read the database and no query may
+ * wait on the transaction that is open.
+ */
+async function execute(
+  deps: Deps,
+  auth: Auth,
+  meta: { clientId: string; source: string; transcript: string | null },
+  timing: { stt: number; nlu: number },
+  work: Work,
+): Promise<SayResponse> {
+  const started = performance.now();
+  const mode = await modeFor(deps, { id: auth.userId });
+  return deps.db.tx(auth.shopId, async (q): Promise<SayResponse> => {
+    const shop = shopDb(q, auth.shopId, deps.now);
+    const done = await work(shop, q, deps.now());
+    if (done.last !== undefined) await writeLastChange(q, auth.sessionId, done.last);
+    const spent = Math.max(0, Math.round(performance.now() - started));
+    const res: SayResponse = {
+      mode,
+      transcript: meta.transcript,
+      intent: done.intent,
+      reply: done.outcome.reply,
+      card: done.outcome.card,
+      ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
+    };
+    await q.query(
+      `UPDATE request_log SET response = $3, mode = $4, source = $5, transcript = $6, intent = $7, outcome = $8,
+              ms_stt = $9, ms_nlu = $10, ms_total = $11
+        WHERE session_id = $1 AND client_id = $2`,
+      [
+        auth.sessionId,
+        meta.clientId,
+        JSON.stringify(res),
+        `${mode.speech}/${mode.nlu}`,
+        meta.source,
+        meta.transcript,
+        done.intent,
+        done.outcome.card.kind,
+        res.ms.stt,
+        res.ms.nlu,
+        res.ms.total,
+      ],
+    );
+    return res;
+  });
+}
+
+/**
+ * `understood` is the model's reading, when there was one (Task D3). `timing` carries the speech and model
+ * milliseconds. The claim for (session, client id) must already be held: this stores the response on it.
+ */
+export function runSentence(
+  input: SayInput,
+  auth: Auth,
+  deps: Deps,
+  understood?: Understood | null,
+  timing: { stt: number; nlu: number } = { stt: 0, nlu: 0 },
+): Promise<SayResponse> {
+  return execute(
+    deps,
+    auth,
+    { clientId: input.clientId, source: input.source, transcript: input.text },
+    timing,
+    async (shop, q, now) => {
+      if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
+      const req: Req = {
+        sessionId: auth.sessionId,
+        userId: auth.userId,
+        clientId: input.clientId,
+        transcript: input.text,
+        source: input.source,
+      };
+      return decide(input, auth, req, shop, q, understood ?? null, now);
+    },
+  );
+}
+
+/** POST /api/undo: the Undo button. The same once-only rule and transaction as a sentence. */
+export function runUndo(clientId: string, auth: Auth, deps: Deps): Promise<SayResponse> {
+  return execute(
+    deps,
+    auth,
+    { clientId, source: "tap", transcript: null },
+    { stt: 0, nlu: 0 },
+    async (shop, q, now) => {
+      const req: Req = {
+        sessionId: auth.sessionId,
+        userId: auth.userId,
+        clientId,
+        transcript: "",
+        source: "tap",
+      };
+      const out = await applyUndo(await readLastChange(q, auth.sessionId), req, shop, now);
+      return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
+    },
+  );
+}
+
+async function decide(
+  input: SayInput,
+  auth: Auth,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  given: Understood | null,
+  now: Date,
+): Promise<Done> {
+  const pageJobId = input.jobId;
+  const last = await readLastChange(q, auth.sessionId);
+  const undo = async (): Promise<Done> => {
+    const out = await applyUndo(last, req, shop, now);
+    return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
+  };
+
+  // Step 5: fast rules. Only a whole-sentence match.
+  const fast = given === null ? fastRule(input.text) : null;
+  if (fast?.kind === "undo") return undo();
+  if (fast?.kind === "undo_if_recent") {
+    const recent = last !== null && now.getTime() - new Date(last.at).getTime() < NAHI_UNDO_MS;
+    return recent
+      ? undo()
+      : { intent: "unknown", outcome: errorOutcome(reply.r19()), last: undefined };
+  }
+  const ctx = await buildCtx(shop, pageJobId !== null);
+  if (fast?.kind === "history_unnamed") {
+    const u = emptyUnderstood("ask_history");
+    const found = await resolve(u, ctx, pageJobId, shop);
+    return { intent: "ask_history", outcome: await applyHistory(u, found, shop), last: undefined };
+  }
+
+  // Step 6: understand.
+  const u = given ?? parse(input.text, ctx);
+
+  // A feature that is not built yet is answered before any check, whoever speaks (plan decision 13).
+  if (P1_INTENTS.includes(u.intent))
+    return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
+  if (u.intent === "unknown") {
+    const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
+    return {
+      intent: "unknown",
+      outcome: errorOutcome(asks ? reply.r39() : reply.r19()),
+      last: undefined,
+    };
+  }
+  if (u.intent === "undo") return undo();
+
+  // Step 7: checks.
+  const checked = check(u, input.text, ctx);
+  if ("reject" in checked)
+    return { intent: u.intent, outcome: errorOutcome(reply.r19()), last: undefined };
+
+  // Step 8: find the job. Step 9: apply.
+  const found = await resolve(checked.u, ctx, pageJobId, shop);
+  if (checked.u.intent === "ask_history") {
+    return {
+      intent: "ask_history",
+      outcome: await applyHistory(checked.u, found, shop),
+      last: undefined,
+    };
+  }
+  const out = await applyUpdate(checked.u, found, req, checked.notes, shop, now);
+  return { intent: "update_job", outcome: out, last: out.change ?? undefined };
+}

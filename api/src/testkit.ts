@@ -16,7 +16,7 @@ type Audio = { bytes: Uint8Array; type: string; name: string };
 export type Kit = {
   app: FastifyInstance;
   db: Db;
-  clock: { set(iso: string): void; advance(ms: number): void };
+  clock: { set(iso: string): void; advance(ms: number): void; get(): string };
   calls: { url: string; init: RequestInit | undefined }[];
   respond(fn: (url: string) => Response | Promise<Response>): void;
   login(mobile: string, otp: string): Promise<string>;
@@ -101,6 +101,7 @@ export async function makeKit(
     app,
     db,
     clock: {
+      get: () => current.toISOString(),
       set: (iso) => {
         current = new Date(iso);
       },
