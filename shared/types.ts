@@ -388,3 +388,33 @@ export type ChatMessage = {
   result: InsightResult | null;
   at: string;
 };
+
+/** "self" until the manager's OK on a team job, then "employer". Labels in STAMPS (shared/strings.ts). */
+export type Stamp = "self" | "employer";
+/** GET /api/me/work (P1 item 8, J1 and W17): the user's own completed jobs, newest first. A job is the user's when
+ * it is assigned to them, or, unassigned, when they said it was finished. at: when it was completed. work: the
+ * newest work done, else finding, in both scripts; null when none was said. passport_url: LIVE_URL + "/p/" + the
+ * token, or the relative "/p/<token>" when LIVE_URL is empty; the web app reads the token from it. */
+export type MyWork = {
+  count: number;
+  rows: {
+    job_id: number;
+    at: string;
+    customer: string | null;
+    customer_hi: string | null;
+    vehicle: string | null;
+    vehicle_hi: string | null;
+    work: Line | null;
+    stamp: Stamp;
+  }[];
+  passport_url: string;
+};
+/** GET /api/passport/:token (P1 item 8, J2), no session needed: the same rows with no customer, vehicle, price
+ * or phone. An unknown token answers 404 not_found; too many unknown tokens from one address, 429 slow_down. */
+export type Passport = {
+  name: string;
+  name_hi: string;
+  trade: Line;
+  count: number;
+  rows: { at: string; work: Line | null; stamp: Stamp }[];
+};

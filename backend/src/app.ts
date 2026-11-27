@@ -13,6 +13,7 @@ import { registerHisaab } from "./routes/hisaab.ts";
 import { registerJobs } from "./routes/jobs.ts";
 import { registerSay } from "./routes/say.ts";
 import { registerSignup } from "./routes/signup.ts";
+import { registerWork } from "./routes/work.ts";
 
 export type Deps = {
   db: Db;
@@ -102,6 +103,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   registerSignup(app, deps);
   registerJobs(app, deps, authHook);
   registerHisaab(app, deps, authHook);
+  registerWork(app, deps, authHook);
   // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
   app.register(multipart, {
     limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 12, fieldSize: 8 * 1024 },
