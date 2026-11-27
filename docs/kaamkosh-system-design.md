@@ -600,7 +600,7 @@ type Period = { from: string; to: string; label_hi: string; label_en: string }; 
 type InsightResult =
   | { kind: "figures"; period: Period; figures: { measure: Measure; value: number | null }[]; jobs: number }
   | { kind: "table"; period: Period; measure: Measure; rows: { label: string; jobs: number; value: number }[] }
-  | { kind: "series"; period: Period; unit: "month" | "week"; measures: Measure[]; rows: { label: string; values: number[] }[] }   // one or two measures, at most 12 rows
+  | { kind: "series"; period: Period; unit: "month" | "week"; measures: Measure[]; rows: { label: string; values: number[] }[] }   // one or two measures, at most 24 rows
   | { kind: "compare"; measure: Measure; now: { period: Period; value: number }; before: { period: Period; value: number } };
 type AskResponse = { mode: Mode; transcript: string | null; reply: { hi: string; en: string };
   result: InsightResult | null; ms: { stt: number; nlu: number; total: number } };
@@ -609,7 +609,7 @@ type AskResponse = { mode: Mode; transcript: string | null; reply: { hi: string;
 | Step | What happens |
 |---|---|
 | 1. Read the question | With the model key: one model call. It gets the question, today's date in India time, the trade's work types, up to 200 of the shop's customer names with refs, the technicians with refs (manager only), and the last three queries for follow-ups. It returns `{ "kind": "insight" | "work_sentence" | "other", "query": InsightQuery | null }`. With no key: the rules of Appendix B ("Hisaab questions") |
-| 2. Check | Every enum is known. Refs exist in this shop. A month is 1 to 12; a range is at most 24 months and ends no later than today. `limit` is at most 10. `technician` grouping only for a manager. Anything that fails gets reply 47 |
+| 2. Check | Every enum is known. Refs exist in this shop. A month is 1 to 12; a range is at most 24 months and ends no later than today; a series by week covers at most 24 weeks. `limit` is at most 10. `technician` grouping only for a manager. Anything that fails gets reply 47 |
 | 3. Resolve the period | Code turns `PeriodAsked` into dates and labels. "Is mahine" runs to today |
 | 4. Count | `metrics.ts`, as above, in a `READ ONLY` transaction (4.6). No text from the model reaches SQL |
 | 5. Reply | Replies 40 to 50 of 4.5, from templates. Numbers come from step 4 only. Before sending, code checks that every number in the line is in the result; if one is not, the answer is reply 47 and the miss is logged |
@@ -924,7 +924,7 @@ The time is in the two network calls, not in the database: an in-process file da
 
 | Matter | Rule |
 |---|---|
-| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
+| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5433 so a Postgres already on 5432 does not clash), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
 | Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on Cloud Run it is Neon's pooled connection string, kept in Cloud Run's secret settings. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
 | Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The database driver is plain JavaScript, so the image needs no compiler |
 | Server | Listens on `0.0.0.0`. The seed needs no manual step: it runs by itself on an empty database (10) |
