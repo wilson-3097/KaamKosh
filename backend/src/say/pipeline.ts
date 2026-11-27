@@ -251,6 +251,7 @@ async function execute(
       transcript: meta.transcript,
       intent: done.intent,
       reply: done.outcome.reply,
+      ...(done.outcome.parts && { reply_parts: done.outcome.parts }),
       card: done.outcome.card,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };

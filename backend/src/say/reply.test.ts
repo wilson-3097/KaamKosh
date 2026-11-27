@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Line } from "@kaamkosh/shared/strings";
+import * as strings from "@kaamkosh/shared/strings";
 import * as r from "./reply.ts";
 
 const base: r.SaveFacts = {
@@ -57,7 +59,7 @@ test("reply 1: work done, charged, completed", () => {
 test("reply 1: a payment note", () => {
   const f = { ...base, amount: 1500, kind: "payment" as const, payment: "received" as const };
   assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
-  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1500 रुपये मिले। Save हो गया।");
+  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1500 रुपये मिले। सेव हो गया।");
 });
 
 test("reply 1: a status only", () => {
@@ -96,7 +98,7 @@ test("reply 2 with no customer starts with Saved and काम", () => {
 test("a job made from an update says so first", () => {
   const f = { ...base, newJob: true, jobNumber: 142, work: "x" };
   assert.ok(r.r1(f).en.startsWith("New job 142. Saved on job 142"));
-  assert.ok(r.r1(f).hi.startsWith("नया job 142।"));
+  assert.ok(r.r1(f).hi.startsWith("नया जॉब 142।"));
 });
 
 test("the Hindi uses the spoken name when there is one", () => {
@@ -133,7 +135,7 @@ test("the English column of 4.5, exactly", () => {
   assert.equal(r.r20().en, "Nothing heard. Hold the phone closer.");
   assert.equal(r.r21().en, "Not available yet.");
   assert.equal(r.r39().en, "No answer for that yet.");
-  assert.equal(r.REPLY_22.en, "No network. Retry, or type.");
+  assert.equal(r.REPLY_22.en, "No network.");
   assert.equal(r.REPLY_23.en, "No microphone here. Type instead.");
 });
 
@@ -174,9 +176,9 @@ test("the P1 item 1 lines", () => {
   assert.equal(r.r24(142, "Verma ji", "वर्मा जी").en, "New job 142 for Verma ji.");
   assert.match(r.r24(142, "Verma ji", "वर्मा जी").hi, /वर्मा जी.*142/);
   const verma = { customer: "Verma ji", vehicle: "Activa" };
-  assert.equal(r.r25(verma).en, "No open job for this vehicle. Start a new one?");
+  assert.equal(r.r25(verma).en, "No open job for Verma ji's Activa. Start a new one?");
   assert.equal(r.r26("Reddy ji", "Baleno").en, "Not found. Start a new job for Reddy ji?");
-  assert.equal(r.r27(verma).en, "A job is already open for this vehicle. Add to it?");
+  assert.equal(r.r27(verma).en, "A job is already open for Verma ji's Activa. Add to it?");
   assert.equal(r.r28().en, "Which job?");
   assert.equal(r.r29().en, "Say the customer or the vehicle.");
   for (const line of [
@@ -205,4 +207,162 @@ test("English count lines take the singular for one", () => {
   assert.equal(r.r37(2).en, "2 jobs confirmed.");
   assert.equal(r.r38(1).en, "Withdrew the OK on 1 job.");
   assert.equal(r.r38(2).en, "Withdrew the OK on 2 jobs.");
+});
+
+// ---------------------------------------------------------------- one script per screen (v2)
+
+const STATUSES = ["new", "in_progress", "waiting_parts", "completed"] as const;
+const facts: r.SaveFacts[] = [];
+for (const kind of ["charged", "estimate", "total", "payment", null] as const)
+  for (const payment of ["received", "pending", null] as const)
+    for (const status of [...STATUSES.slice(1), null] as const)
+      for (const amount of [1500, null])
+        facts.push({
+          customer: "Sharma ji",
+          customerSpoken: "शर्मा जी",
+          vehicle: "Swift",
+          vehicleSpoken: "स्विफ्ट",
+          jobNumber: 141,
+          newJob: amount === null,
+          diagnosis: "आगे के ब्रेक पैड घिस गए हैं",
+          work: kind === "charged" ? "नए ब्रेक पैड लगा दिए" : null,
+          needs: kind === "estimate" ? "नए लगाने पड़ेंगे" : null,
+          amount,
+          kind,
+          payment,
+          status,
+        });
+facts.push({ ...(facts[0] as r.SaveFacts), customer: null, customerSpoken: null, vehicle: null });
+const named = {
+  customer: "Verma ji",
+  customerSpoken: "वर्मा जी",
+  vehicle: "Activa",
+  vehicleSpoken: "एक्टिवा",
+};
+const counts = ["open", "overdue", "waiting_parts", "awaiting_ok"] as const;
+const fields = ["amount", "status", "work_done", "diagnosis", "customer", "vehicle", "complaint"];
+
+/** Every export of reply.ts with the values it is called with. An export missing here fails the test. */
+const CALLS: Record<string, unknown[][]> = {
+  r1: facts.map((f) => [f]),
+  r2: facts.map((f) => [f]),
+  r3: [[2300]],
+  r4: [[]],
+  r5: [[500]],
+  r6: STATUSES.flatMap((st) => [0, 1, 2].map((n) => ["Raju", "नए ब्रेक पैड लगा दिए", st, n, "राजू"])),
+  r7: [
+    [2, "क्लच प्लेट बदली"],
+    [1, null],
+  ],
+  r8: [
+    [2, "पंखे का रेगुलेटर बदला"],
+    [1, null],
+  ],
+  r9: [[]],
+  r10: [[]],
+  r11: [[]],
+  r12: [[1], [2]],
+  r13: [[]],
+  r14: [[]],
+  r15: (["update", "naya job", "badlav", "confirm"] as const).flatMap((k) => [
+    ["Sharma ji", "शर्मा जी", k],
+    [null, null, k],
+  ]),
+  r16: [[]],
+  r17: [
+    ["Sharma ji", "शर्मा जी"],
+    [null, null],
+  ],
+  r18: [[]],
+  r19: [[]],
+  r20: [[]],
+  r21: [[]],
+  r24: [
+    [142, "Verma ji", "वर्मा जी"],
+    [142, null, null],
+  ],
+  r25: [[named], [{ customer: null, vehicle: null }]],
+  r26: [
+    ["वर्मा जी", "एक्टिवा"],
+    ["रेड्डी जी", null],
+  ],
+  r27: [[named], [{ customer: null, vehicle: null }]],
+  r28: [[]],
+  r29: [[]],
+  r31: fields.flatMap((field) => [
+    [
+      { ...named, jobNumber: 141 },
+      field,
+      field === "status" ? "in_progress" : "1500",
+      field === "status" ? "completed" : "1200",
+    ],
+    [{ customer: null, vehicle: null, jobNumber: 141 }, field, null, "1200"],
+  ]),
+  r32: [[]],
+  r33: [[]],
+  r34: counts.flatMap((t) => [
+    [t, 0],
+    [t, 1],
+    [t, 2],
+  ]),
+  r36: [[3, 1, 2]],
+  r37: [[0], [1], [2]],
+  r38: [[1], [2]],
+  r39: [[]],
+};
+
+test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 rule 2)", () => {
+  const lines: [string, Line][] = [
+    ["REPLY_22", r.REPLY_22],
+    ["REPLY_23", r.REPLY_23],
+  ];
+  for (const [name, fn] of Object.entries(r)) {
+    if (typeof fn !== "function") continue;
+    if (name === "r12Parts") {
+      for (const n of [1, 2]) {
+        const p = r.r12Parts(n);
+        lines.push([`${name} title`, p.title], [`${name} line`, p.line]);
+      }
+      continue;
+    }
+    const calls = CALLS[name];
+    assert.ok(calls, `no sample values for ${name}`);
+    for (const args of calls) lines.push([name, (fn as (...a: unknown[]) => Line)(...args)]);
+  }
+  for (const [name, line] of [
+    ...lines,
+    ...Object.entries(strings).filter((e): e is [string, Line] => typeof e[1] === "object"),
+  ]) {
+    assert.match(line.hi, /[\u0900-\u097F]/, `${name}: ${line.hi}`);
+    assert.doesNotMatch(line.hi, /[A-Za-z]/, `${name}: ${line.hi}`);
+    assert.ok(line.en.length > 0, name);
+  }
+});
+
+test("reply 12 comes in two parts too, drawn apart on D1", () => {
+  assert.deepEqual(r.r12Parts(2), {
+    title: { hi: "2 जॉब मिले", en: "2 jobs match" },
+    line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
+  });
+  assert.equal(r.r12(2).hi, "2 जॉब मिले। जॉब खोलकर बोलिए।");
+});
+
+test("the screens' Hindi lines, word for word", () => {
+  assert.equal(r.r4().hi, "रकम समझ नहीं आई, दोबारा बोलिए।"); // D4
+  assert.equal(r.r5(500).hi, "दो रकम सुनीं, 500 रखी।"); // D5
+  assert.equal(r.r13().hi, "इस नाम का खुला जॉब नहीं मिला।"); // D2
+  assert.equal(r.r14().hi, "कौन सा जॉब? जॉब खोलकर बोलिए, या नाम बोलिए।"); // D3
+  assert.equal(r.r15("Sharma ji", "शर्मा जी", "update").hi, "शर्मा जी: अपडेट हटा दिया।"); // B5
+  assert.equal(r.r20().hi, "आवाज़ नहीं आई, फ़ोन मुँह के पास लाकर बोलिए।"); // E2
+  assert.equal(r.r25(named).hi, "वर्मा जी की एक्टिवा का खुला जॉब नहीं है। नया जॉब बनाऊँ?"); // G3
+  assert.equal(r.r27(named).hi, "वर्मा जी की एक्टिवा का जॉब पहले से खुला है। उसी में जोड़ूँ?"); // G4
+  assert.equal(r.r28().hi, "कौन सा जॉब?"); // G2
+  assert.equal(r.r37(2).hi, "2 जॉब पक्के हो गए।"); // H2
+  assert.equal(r.REPLY_22.hi, "नेटवर्क नहीं है।"); // E3
+  assert.equal(r.REPLY_23.hi, "माइक यहाँ नहीं चलेगा, लिखिए।"); // E5
+  assert.match(
+    r.r1({ ...(facts[0] as r.SaveFacts), status: "waiting_parts" }).hi,
+    /पार्ट्स का इंतज़ार/,
+  );
+  assert.match(r.r1({ ...(facts[0] as r.SaveFacts), status: "completed" }).hi, /पूरा। सेव हो गया।$/);
 });

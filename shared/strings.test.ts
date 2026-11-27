@@ -12,14 +12,16 @@ import { TRADES } from "./trades.ts";
 
 const DEVANAGARI = /[ऀ-ॿ]/;
 
-test("replies 22 and 23 have the English of the design", () => {
-  assert.equal(REPLY_22.en, "No network. Retry, or type.");
+test("replies 22 and 23 and the login line have the English of the v2 screens (E3, E5, A3)", () => {
+  assert.equal(REPLY_22.en, "No network.");
   assert.equal(REPLY_23.en, "No microphone here. Type instead.");
+  assert.deepEqual(LOGIN_BAD, { hi: "ओटीपी गलत है", en: "Wrong OTP" });
 });
 
-test("every string has Devanagari Hindi and non-empty English", () => {
+test("every string has Devanagari-only Hindi and non-empty English", () => {
   for (const line of [REPLY_22, REPLY_23, LOGIN_BAD, LOGIN_WAIT]) {
     assert.match(line.hi, DEVANAGARI);
+    assert.doesNotMatch(line.hi, /[A-Za-z]/);
     assert.ok(line.en.length > 0);
   }
 });

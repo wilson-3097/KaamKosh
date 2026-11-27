@@ -137,6 +137,18 @@ test("W3: one update lands on the right job each way", async () => {
   assert.equal(await latest(141), "Sharma ji ki Swift, battery chahiye");
 });
 
+test("D1: reply 12 comes whole and in its two parts", async () => {
+  const kit = await makeKit();
+  const r = await kit.say(await kit.login(...RAJU), {
+    text: "Sharma ji ki gaadi mein pehle kya kiya tha?",
+  });
+  assert.equal(r.reply?.en, "2 jobs match. Open one and say it again.");
+  assert.deepEqual(r.reply_parts, {
+    title: { hi: "2 जॉब मिले", en: "2 jobs match" },
+    line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
+  });
+});
+
 test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
@@ -151,7 +163,7 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   );
   assert.equal(
     (await kit.say(t, { text: "Verma ji ki Activa, kaam ho gaya" })).reply?.en,
-    "No open job for this vehicle. Start a new one?",
+    "No open job for Verma ji's Activa. Start a new one?",
   );
   assert.equal(
     (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM job_update"))[0]?.n,
@@ -206,7 +218,7 @@ test("W8: a second new job for an open vehicle asks before a duplicate; both tap
   const t = await kit.login(...MEENA);
   await kit.say(t, { text: S(7).latin });
   const again = await kit.say(t, { text: "Naya job, Verma ji ki Activa, brake dheela hai" });
-  assert.equal(again.reply?.en, "A job is already open for this vehicle. Add to it?");
+  assert.equal(again.reply?.en, "A job is already open for Verma ji's Activa. Add to it?");
   const [add, make] = choicesOf(again);
   assert.ok(add?.job_id && make?.create);
   const jobCount = (await jobsOf(kit, t)).length;

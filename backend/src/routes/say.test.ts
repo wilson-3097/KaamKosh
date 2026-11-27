@@ -337,7 +337,7 @@ test("D1: the model's pairs are stored with the update and shown in both scripts
   assert.equal(r.card?.kind, "saved");
   if (r.card?.kind !== "saved") return;
   assert.deepEqual(r.card.line, { hi: "नया एमसीबी लगाया", en: "Fitted a new MCB" });
-  assert.ok(r.reply?.hi.startsWith("शर्मा जी: नया एमसीबी लगाया, 450 रुपये मिले।"), r.reply?.hi);
+  assert.equal(r.reply?.hi, "शर्मा जी: नया एमसीबी लगाया, 450 रुपये मिले। सेव हो गया।");
   const page = (await kit.app
     .inject({
       method: "GET",
@@ -370,7 +370,7 @@ test("a failed speech call is reply 22 with Retry, and the same id runs again", 
   const token = await kit.login("9000000001", "1111");
   kit.respond(() => json({}, 500));
   const a = await kit.sayRaw(token, { client_id: "same", source: "voice" }, AUDIO);
-  assert.equal(body(a).reply?.en, "No network. Retry, or type.");
+  assert.equal(body(a).reply?.en, "No network.");
   assert.deepEqual(body(a).card, { kind: "error", retry: true });
   kit.respond((url) =>
     isSpeech(url) ? json({ transcript: "Sharma ji ke yahan pehle kya kiya tha?" }) : json({}, 500),

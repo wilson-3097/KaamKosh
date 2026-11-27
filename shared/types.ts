@@ -172,6 +172,8 @@ export type SayResponse = {
   transcript: string | null;
   intent: string;
   reply: { hi: string; en: string } | null;
+  /** Only for a reply drawn in two parts (reply 12: "2 जॉब मिले" then "जॉब खोलकर बोलिए।"); reply is still whole. */
+  reply_parts?: { title: Line; line: Line };
   card: Card | null;
   ms: { stt: number; nlu: number; total: number };
 };

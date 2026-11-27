@@ -81,6 +81,7 @@ function severalOutcome(jobs: JobSummary[]): Outcome {
   if (jobs.length === 0) return errorCard(reply.r14());
   return {
     reply: reply.r12(jobs.length),
+    parts: reply.r12Parts(jobs.length),
     card: {
       kind: "answer",
       about: null,

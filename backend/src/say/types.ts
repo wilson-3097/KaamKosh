@@ -49,7 +49,12 @@ export type Req = {
   role?: "manager" | "technician" | "solo";
 };
 
-export type Outcome = { card: Card; reply: { hi: string; en: string } };
+/** parts: a reply the screens draw in two pieces (reply 12 on D1), beside the whole line. */
+export type Outcome = {
+  card: Card;
+  reply: { hi: string; en: string };
+  parts?: { title: { hi: string; en: string }; line: { hi: string; en: string } };
+};
 
 export type Intent =
   | "update_job"
