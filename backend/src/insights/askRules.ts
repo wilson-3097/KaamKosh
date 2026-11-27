@@ -1,0 +1,128 @@
+// The chat's no-key reading (design 6.7 step 1, Appendix B "Hisaab questions", P1 item 11): a measure word, an
+// optional period word or two (two make a comparison) and an optional grouping. Anything without a measure word is
+// "other" (reply 47), or a "work_sentence" (reply 48) when the say parser reads it as work. Follow-ups are left to
+// the model: the rules never read one.
+import type { GroupBy, InsightQuery, Measure, PeriodAsked } from "@kaamkosh/shared/types";
+import { workTypeOf } from "../recompute.ts";
+import { findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
+import { nameKey } from "../say/names.ts";
+import { type Tok, tokenize } from "../say/numbers.ts";
+import { parse } from "../say/parser.ts";
+
+export type Read = { kind: "insight" | "work_sentence" | "other"; query: InsightQuery | null };
+
+const MEASURES: [Measure, Phrase[]][] = [
+  ["jobs", phrases("kitne job, kitne kaam", "कितने job, कितने जॉब, कितने काम")],
+  ["earned", phrases("kamaya, kamaai, kamai, kamayi, kitna mila", "कमाया, कमाई, कितना मिला")],
+  [
+    "spent",
+    phrases(
+      "kharcha hua, kharch hua, saamaan pe, saaman pe, saamaan par, kitna laga",
+      "खर्चा हुआ, खर्च हुआ, सामान पे, सामान पर, कितना लगा",
+    ),
+  ],
+  ["kept", phrases("bacha, bache", "बचा, बचे")],
+  ["pending", phrases("baaki, baki, udhaar", "बाकी, उधार")],
+  ["average", phrases("ausat, average", "औसत")],
+];
+
+const named = (name: Extract<PeriodAsked, { kind: "named" }>["name"]): PeriodAsked => ({
+  kind: "named",
+  name,
+});
+const MONTHS: [string, string][] = [
+  ["january, jan, janvari", "जनवरी"],
+  ["february, feb, farvari", "फ़रवरी, फरवरी"],
+  ["march", "मार्च"],
+  ["april", "अप्रैल"],
+  ["may", "मई"],
+  ["june", "जून"],
+  ["july, julai", "जुलाई"],
+  ["august, agast", "अगस्त"],
+  ["september, sitambar", "सितंबर, सितम्बर"],
+  ["october, oct, aktubar, oktobar", "अक्टूबर, अक्तूबर"],
+  ["november, nov, navambar", "नवंबर, नवम्बर"],
+  ["december, dec, disambar", "दिसंबर, दिसम्बर"],
+];
+const PERIODS: [PeriodAsked, Phrase[]][] = [
+  [named("today"), phrases("aaj", "आज")],
+  [named("yesterday"), phrases("kal", "कल")],
+  [named("this_week"), phrases("is hafte, is hafta", "इस हफ्ते, इस हफ़्ते")],
+  [named("last_week"), phrases("pichhle hafte, pichle hafte", "पिछले हफ्ते, पिछले हफ़्ते")],
+  [named("this_month"), phrases("is mahine, is mahina", "इस महीने")],
+  [named("last_month"), phrases("pichhle mahine, pichle mahine", "पिछले महीने")],
+  [named("this_year"), phrases("is saal, is sal", "इस साल")],
+  ...MONTHS.map(([latin, deva], i): [PeriodAsked, Phrase[]] => [
+    { kind: "month", month: i + 1, year: null },
+    phrases(latin, deva),
+  ]),
+];
+const GROUPS: [GroupBy, Phrase[]][] = [
+  ["month", phrases("har mahine, mahine ke hisaab se", "हर महीने, महीने के हिसाब से")],
+  ["week", phrases("har hafte, hafte ke hisaab se", "हर हफ्ते, हर हफ़्ते")],
+  ["work_type", phrases("kis kaam, kaam ke hisaab se", "किस काम, काम के हिसाब से")],
+  ["customer", phrases("kis customer, kiska, kiske", "किस customer, किसका, किसके")],
+  ["technician", phrases("kisne", "किसने")],
+];
+
+/** Every match of a list, with where it starts, in sentence order. */
+function hits<T>(tokens: Tok[], lists: [T, Phrase[]][]): { what: T; at: number }[] {
+  const out: { what: T; at: number }[] = [];
+  for (let i = 0; i < tokens.length; i++)
+    for (const [what, list] of lists) if (matchAt(tokens, i, list) > 0) out.push({ what, at: i });
+  return out;
+}
+
+/** True when the sentence has a measure word: on the Jobs mic it then opens the chat (ask_hisaab). */
+export function hasMeasure(text: string): boolean {
+  const { tokens } = tokenize(text);
+  return MEASURES.some(([, list]) => findPhrase(tokens, list) !== null);
+}
+
+export type RulesCtx = {
+  trade: string;
+  shopKind: "solo" | "team";
+  /** This shop's customers with their refs ("c" + id), for a name said in the question. */
+  customers: { ref: string; name: string; spoken: string | null }[];
+};
+
+export function readByRules(text: string, ctx: RulesCtx): Read {
+  const { tokens } = tokenize(text);
+  const measures = [...new Set(hits(tokens, MEASURES).map((h) => h.what))];
+  if (measures.length === 0) {
+    const u = parse(text, {
+      shopKind: ctx.shopKind,
+      onJobPage: false,
+      entries: [],
+      members: [],
+      jobNumbers: [],
+    });
+    const work = ["update_job", "new_job", "correct"].includes(u.intent);
+    return { kind: work ? "work_sentence" : "other", query: null };
+  }
+  const periods: PeriodAsked[] = [];
+  for (const h of hits(tokens, PERIODS))
+    if (!periods.some((p) => JSON.stringify(p) === JSON.stringify(h.what))) periods.push(h.what);
+  const group = hits(tokens, GROUPS)[0]?.what ?? "none";
+
+  const filter: InsightQuery["filter"] = {};
+  const keys = new Set(tokens.map((t) => nameKey(t.text)));
+  const customer = ctx.customers.find(
+    (c) => keys.has(nameKey(c.name)) || (c.spoken !== null && keys.has(nameKey(c.spoken))),
+  );
+  if (customer) filter.customer_ref = customer.ref;
+  const type = workTypeOf(ctx.trade, [text]);
+  if (group !== "work_type" && type !== "other") filter.work_type = type;
+
+  return {
+    kind: "insight",
+    query: {
+      measures,
+      group_by: group,
+      period: periods[0] ?? null,
+      compare_to: periods[1] ?? null,
+      filter,
+      limit: null,
+    },
+  };
+}

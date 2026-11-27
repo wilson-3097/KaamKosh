@@ -422,7 +422,7 @@ test("W9: a solo correction changes Imran's last job; undo restores it", async (
   const t = await kit.login(...IMRAN);
   await kit.say(t, { text: S(2).latin });
   const r = await kit.say(t, { text: "Nahi, amount saat sau hai" });
-  assert.equal(r.reply?.en, "Job 13 (Sharma ji): amount changed from ₹450 to ₹700.");
+  assert.equal(r.reply?.en, "Job 84 (Sharma ji): amount changed from ₹450 to ₹700.");
   assert.equal(r.card?.kind === "saved" && r.card.job.total, 700);
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
@@ -625,7 +625,7 @@ test("W10: the four tiles match the lists behind them, and the spoken counts mat
   const kit = await makeKit();
   const t = await kit.login(...MEENA);
   const jobs = await jobsOf(kit, t);
-  assert.equal(jobs.length, 25);
+  assert.equal(jobs.length, 81);
   const s = await summaryOf(kit, t);
   assert.deepEqual(ids(s.tiles.open), ids(jobs.filter((j) => j.status !== "completed")));
   assert.deepEqual(ids(s.tiles.overdue), ids(jobs.filter((j) => j.overdue)));
@@ -885,11 +885,13 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
   const imran = await kit.login(...IMRAN);
   const raju = await kit.login(...RAJU);
   const meena = await kit.login(...MEENA);
-  const count = (await jobsOf(kit, imran)).length;
+  const before = await jobsOf(kit, imran);
+  const pending = before.find((j) => j.customer === "Mehta ji" && j.payment === "pending");
+  assert.ok(pending, "Mehta ji has a job with a payment pending");
   const solo = await kit.say(imran, { text: "Mehta ji, 2400 rupaye mile" });
   assert.equal(solo.reply?.en, "Saved for Mehta ji: payment note, ₹2400 received.");
-  assert.equal((await jobsOf(kit, imran)).length, count, "no new job");
-  assert.equal(solo.card?.kind === "saved" && solo.card.job.number, 7);
+  assert.equal((await jobsOf(kit, imran)).length, before.length, "no new job");
+  assert.equal(solo.card?.kind === "saved" && solo.card.job.number, pending.number);
 
   // Verma ji's Activa has no active job: its newest completed job, with no question.
   const shop = await kit.say(raju, { text: "Verma ji ki Activa, 750 rupaye mile" });

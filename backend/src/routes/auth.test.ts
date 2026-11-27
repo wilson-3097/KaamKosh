@@ -143,7 +143,19 @@ test("me answers who is logged in", async () => {
   assert.equal(me.user.name_hi, "राजू");
   assert.equal(me.user.shop_name, "Meena Service Centre");
   assert.deepEqual(me.mode, { speech: "none", nlu: "rules", limited: false });
-  assert.deepEqual(me.features, FEATURES);
+  // A technician is not told about Hisaab or the chat: the API answers 403 to both.
+  assert.deepEqual(
+    me.features,
+    FEATURES.filter((f) => f !== "hisaab" && f !== "chat"),
+  );
+  for (const [mobile, otp] of [
+    ["9000000001", "1111"],
+    ["9000000002", "2222"],
+  ] as const) {
+    const t = await kit.login(mobile, otp);
+    const m = JSON.parse((await authed(kit, "GET", "/api/me", t)).body) as Me;
+    assert.deepEqual(m.features, FEATURES, `${mobile} keeps every feature`);
+  }
 });
 
 test("logout ends this session and only this one", async () => {

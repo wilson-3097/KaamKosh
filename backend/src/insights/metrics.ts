@@ -1,0 +1,271 @@
+// Every measure of design 6.7, the one place Hisaab and the chat count from (P1 items 10 and 11).
+// This is the shop-filtered accessor for these counts: every query starts from `job j WHERE j.shop_id = $1`, leaves
+// out removed jobs and removed updates, and binds every value as a parameter. The only text put into SQL comes
+// from the fixed fragments below, never from a request or the model. Days are India days, both ends included.
+import type { Hisaab, Measure } from "@kaamkosh/shared/types";
+import { OTHER_WORK } from "@kaamkosh/shared/workTypes";
+import type { Db } from "../db.ts";
+import { addDays, istDay, istDayStartUtc } from "../time.ts";
+
+export type { Measure };
+export type Group = "work_type" | "customer" | "technician" | "payment";
+/** India days, both ends included. */
+export type Days = { from: string; to: string };
+/** Ids are this shop's: a foreign id simply matches nothing, because every query is filtered by the shop. */
+export type Filter = {
+  customer_id?: number;
+  work_type?: string;
+  technician_id?: number;
+  payment?: "received" | "pending";
+};
+/** key: a work type id, a payment ("received", "pending" or "none"), or a customer's or member's id as text. */
+export type Row = { key: string; label: string; jobs: number; value: number | null };
+
+type Base = "earned" | "spent" | "pending";
+type Sum = { label: string; jobs: number; value: number };
+
+const KEY: Record<Group | "none", string> = {
+  none: "'all'",
+  work_type: `coalesce(j.work_type, '${OTHER_WORK}')`,
+  customer: "j.customer_id::text",
+  technician: "j.assigned_to::text",
+  payment: "coalesce(j.payment, 'none')",
+};
+const LABEL: Record<Group | "none", string> = {
+  none: "'all'",
+  work_type: KEY.work_type,
+  customer: "max(c.name)",
+  technician: "max(t.name)",
+  payment: KEY.payment,
+};
+
+/** The UTC instants that bound a span of India days: [start of `from`, start of the day after `to`). */
+function bounds(days: Days): [string, string] {
+  return [
+    istDayStartUtc(days.from).toISOString(),
+    istDayStartUtc(addDays(days.to, 1)).toISOString(),
+  ];
+}
+
+const byValue = (a: Row, b: Row) =>
+  (b.value ?? -1) - (a.value ?? -1) || b.jobs - a.jobs || a.label.localeCompare(b.label);
+
+export type Metrics = ReturnType<typeof metrics>;
+
+export function metrics(db: Db, shopId: number) {
+  /** earned: totals of jobs completed in the days. spent: parts costs said in the days. pending: totals of jobs
+   * with payment pending, completed in the days, or of any date when `days` is null. */
+  async function base(
+    b: Base,
+    days: Days | null,
+    by: Group | null,
+    f: Filter,
+  ): Promise<Map<string, Sum>> {
+    const params: unknown[] = [shopId];
+    const p = (v: unknown) => {
+      params.push(v);
+      return `$${params.length}`;
+    };
+    const where = ["j.shop_id = $1", "j.deleted_at IS NULL"];
+    let from = "job j";
+    let value = "j.total";
+    const span = days ? bounds(days) : null;
+    if (b === "spent") {
+      from +=
+        " JOIN job_update u ON u.job_id = j.id AND u.deleted_at IS NULL AND u.amount_kind = 'cost'";
+      value = "u.amount";
+      if (span) where.push(`u.created_at >= ${p(span[0])}`, `u.created_at < ${p(span[1])}`);
+    } else {
+      if (b === "earned") where.push("j.completed_at IS NOT NULL");
+      if (b === "pending") where.push("j.payment = 'pending'");
+      if (span) where.push(`j.completed_at >= ${p(span[0])}`, `j.completed_at < ${p(span[1])}`);
+    }
+    if (f.customer_id !== undefined) where.push(`j.customer_id = ${p(f.customer_id)}`);
+    if (f.technician_id !== undefined) where.push(`j.assigned_to = ${p(f.technician_id)}`);
+    if (f.payment !== undefined) where.push(`j.payment = ${p(f.payment)}`);
+    if (f.work_type !== undefined) where.push(`${KEY.work_type} = ${p(f.work_type)}`);
+    const g = by ?? "none";
+    if (g === "customer" || g === "technician") where.push(`${KEY[g]} IS NOT NULL`);
+    const rows = await db.query<{ key: string; label: string; jobs: number; value: number }>(
+      `SELECT ${KEY[g]} AS key, ${LABEL[g]} AS label, count(DISTINCT j.id) AS jobs,
+              coalesce(sum(${value}), 0) AS value
+         FROM ${from}
+         LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+         LEFT JOIN "user" t ON t.id = j.assigned_to AND t.shop_id = j.shop_id
+        WHERE ${where.join(" AND ")}
+        GROUP BY 1`,
+      params,
+    );
+    return new Map(
+      rows.map((r) => [r.key, { label: r.label, jobs: Number(r.jobs), value: Number(r.value) }]),
+    );
+  }
+
+  /** One measure, grouped one way or not at all. Rows largest first. */
+  async function rows(m: Measure, days: Days | null, by: Group | null, f: Filter): Promise<Row[]> {
+    const out: Row[] = [];
+    if (m === "spent" || m === "pending") {
+      for (const [key, s] of await base(m, days, by, f)) out.push({ key, ...s });
+    } else {
+      const earned = await base("earned", days, by, f);
+      const spent = m === "kept" ? await base("spent", days, by, f) : new Map<string, Sum>();
+      const keys = new Set([...earned.keys(), ...spent.keys()]);
+      for (const key of keys) {
+        const e = earned.get(key);
+        const s = spent.get(key);
+        const jobs = e?.jobs ?? 0;
+        const label = e?.label ?? s?.label ?? key;
+        const value =
+          m === "earned"
+            ? (e?.value ?? 0)
+            : m === "jobs"
+              ? jobs
+              : m === "kept"
+                ? (e?.value ?? 0) - (s?.value ?? 0)
+                : jobs === 0
+                  ? null
+                  : Math.round((e?.value ?? 0) / jobs);
+        out.push({ key, label, jobs, value });
+      }
+    }
+    return out.sort(byValue);
+  }
+
+  return {
+    /** A measure over the days (null: any date) for the filter. average is null with no jobs. */
+    async figure(
+      m: Measure,
+      days: Days | null,
+      f: Filter = {},
+    ): Promise<{ value: number | null; jobs: number }> {
+      const r = (await rows(m, days, null, f))[0];
+      if (r) return { value: r.value, jobs: r.jobs };
+      return { value: m === "average" ? null : 0, jobs: 0 };
+    },
+
+    /** A measure per work type, customer, technician or payment, largest first. */
+    table: (m: Measure, days: Days | null, by: Group, f: Filter = {}) => rows(m, days, by, f),
+
+    /** The India day of the shop's first live job, or null for a shop with none. */
+    async firstDay(): Promise<string | null> {
+      const r = await db.query<{ at: string | null }>(
+        "SELECT min(created_at) AS at FROM job WHERE shop_id = $1 AND deleted_at IS NULL",
+        [shopId],
+      );
+      const at = r[0]?.at;
+      return at ? istDay(new Date(at)) : null;
+    },
+
+    /** This shop's customers or members by id, for refs the chat checks. */
+    async names(kind: "customer" | "technician"): Promise<{ id: number; name: string }[]> {
+      return db.query<{ id: number; name: string }>(
+        kind === "customer"
+          ? "SELECT id, name FROM customer WHERE shop_id = $1 ORDER BY id"
+          : `SELECT id, name FROM "user" WHERE shop_id = $1 AND role = 'technician' ORDER BY id`,
+        [shopId],
+      );
+    },
+  };
+}
+
+// ---------------------------------------------------------------- months, India time
+
+/** "YYYY-MM" plus n months. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const i = y * 12 + (m - 1) + n;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+}
+
+/** A month's days, cut at `today` when it runs past it. */
+export function monthDays(month: string, today: string): Days {
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  return { from: `${month}-01`, to: last < today ? last : today };
+}
+
+// ---------------------------------------------------------------- Hisaab
+
+const TOP_TYPES = 4;
+const TOP_CUSTOMERS = 3;
+
+/** The six insights of GET /api/hisaab (design 6.7, specs 9), counted at `now`. */
+export async function hisaab(db: Db, shopId: number, now: Date): Promise<Hisaab> {
+  const m = metrics(db, shopId);
+  const today = istDay(now);
+  const month = today.slice(0, 7);
+  const thisMonth = monthDays(month, today);
+  const lastMonth = monthDays(addMonths(month, -1), today);
+  const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: today };
+
+  const [earned, spent, pending, last, first] = await Promise.all([
+    m.figure("earned", thisMonth),
+    m.figure("spent", thisMonth),
+    m.figure("pending", null),
+    m.figure("earned", lastMonth),
+    m.firstDay(),
+  ]);
+
+  // The last six months, oldest first. A month that ended before the shop's first record is left out, never ₹0.
+  const months: Hisaab["months"] = [];
+  for (let k = 5; k >= 0; k--) {
+    const mm = addMonths(month, -k);
+    const days = monthDays(mm, today);
+    if (first === null || days.to < first) continue;
+    const [e, s] = await Promise.all([m.figure("earned", days), m.figure("spent", days)]);
+    months.push({ month: mm, earned: e.value ?? 0, spent: s.value ?? 0 });
+  }
+
+  // This month by work type: the top four, then everything else as "other".
+  const types = await m.table("earned", thisMonth, "work_type");
+  const top = types.filter((r) => r.key !== OTHER_WORK).slice(0, TOP_TYPES);
+  const rest = types.filter((r) => !top.includes(r));
+  const work_types: Hisaab["work_types"] = top.map((r) => ({
+    type: r.key,
+    jobs: r.jobs,
+    value: r.value ?? 0,
+  }));
+  const restJobs = rest.reduce((n, r) => n + r.jobs, 0);
+  if (restJobs > 0)
+    work_types.push({
+      type: OTHER_WORK,
+      jobs: restJobs,
+      value: rest.reduce((n, r) => n + (r.value ?? 0), 0),
+    });
+
+  // Regular customers (solo): most jobs in six months, ties to more money. Technicians (team): this month.
+  const kind = (
+    await db.query<{ kind: string }>("SELECT kind FROM shop WHERE id = $1", [shopId])
+  )[0]?.kind;
+  const byJobs = (a: Row, b: Row) => b.jobs - a.jobs || (b.value ?? 0) - (a.value ?? 0);
+  const peopleRows = (rows: Row[]) =>
+    rows.map((r) => ({ id: Number(r.key), name: r.label, jobs: r.jobs, value: r.value ?? 0 }));
+  const people: Hisaab["people"] =
+    kind === "team"
+      ? {
+          kind: "technicians",
+          rows: peopleRows((await m.table("earned", thisMonth, "technician")).sort(byJobs)),
+        }
+      : {
+          kind: "customers",
+          rows: peopleRows(
+            (await m.table("earned", sixMonths, "customer")).sort(byJobs).slice(0, TOP_CUSTOMERS),
+          ),
+        };
+
+  const earnedValue = earned.value ?? 0;
+  const spentValue = spent.value ?? 0;
+  return {
+    month,
+    earned: {
+      value: earnedValue,
+      jobs: earned.jobs,
+      average: earned.jobs === 0 ? null : Math.round(earnedValue / earned.jobs),
+      last_month: last.value ?? 0,
+    },
+    spent: { value: spentValue, kept: earnedValue - spentValue },
+    pending: { value: pending.value ?? 0, jobs: pending.jobs },
+    months,
+    work_types,
+    people,
+  };
+}

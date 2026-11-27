@@ -1,7 +1,11 @@
 // A job's status, total, payment and completed time are derived from its live updates (design 6.1).
 // Nothing writes those four columns by hand, so they cannot disagree with the timeline.
+import type { Trade } from "@kaamkosh/shared/trades";
 import type { JobStatus } from "@kaamkosh/shared/types";
+import { OTHER_WORK, WORK_TYPES } from "@kaamkosh/shared/workTypes";
 import type { Db } from "./db.ts";
+import { findPhrase, type Phrase, phrases } from "./say/lexicon.ts";
+import { tokenize } from "./say/numbers.ts";
 
 export type LiveUpdate = {
   id: number;
@@ -64,19 +68,46 @@ export function deriveJob(updates: LiveUpdate[]): Derived {
   };
 }
 
-/** Re-derives the four columns from the live updates. A job no longer completed loses its OK. */
+// Each trade's work types with their words as token phrases, built once.
+const TYPE_PHRASES = new Map<string, { id: string; words: Phrase[] }[]>(
+  Object.entries(WORK_TYPES).map(([trade, list]) => [
+    trade,
+    list.map((t) => ({ id: t.id, words: phrases(t.latin, t.deva) })),
+  ]),
+);
+
+/** Design 6.7: the first type in list order whose word appears in the texts, else "other". No model involved. */
+export function workTypeOf(trade: Trade | string, texts: (string | null)[]): string {
+  const tokens = tokenize(texts.filter((t) => t).join(" . ")).tokens;
+  const hit = (TYPE_PHRASES.get(trade) ?? []).find((t) => findPhrase(tokens, t.words) !== null);
+  return hit?.id ?? OTHER_WORK;
+}
+
+/** Re-derives the four columns and the work type from the live updates. A job no longer completed loses its OK. */
 export async function recomputeJob(db: Db, jobId: number): Promise<void> {
-  const updates = await db.query<LiveUpdate>(
-    `SELECT id, amount, amount_kind, payment, status, created_at
+  const updates = await db.query<
+    LiveUpdate & { diagnosis: string | null; work_done: string | null; parts: string[] | null }
+  >(
+    `SELECT id, amount, amount_kind, payment, status, created_at, diagnosis, work_done, parts
        FROM job_update WHERE job_id = $1 AND deleted_at IS NULL ORDER BY id`,
     [jobId],
   );
+  const job = (
+    await db.query<{ complaint: string | null; trade: string }>(
+      "SELECT j.complaint, s.trade FROM job j JOIN shop s ON s.id = j.shop_id WHERE j.id = $1",
+      [jobId],
+    )
+  )[0];
   const d = deriveJob(updates);
+  const workType = workTypeOf(job?.trade ?? "general", [
+    job?.complaint ?? null,
+    ...updates.flatMap((u) => [u.diagnosis, u.work_done, ...(u.parts ?? [])]),
+  ]);
   await db.query(
-    `UPDATE job SET status = $2, total = $3, payment = $4, completed_at = $5,
+    `UPDATE job SET status = $2, total = $3, payment = $4, completed_at = $5, work_type = $6,
             confirmed_by = CASE WHEN $2 = 'completed' THEN confirmed_by END,
             confirmed_at = CASE WHEN $2 = 'completed' THEN confirmed_at END
       WHERE id = $1`,
-    [jobId, d.status, d.total, d.payment, d.completed_at],
+    [jobId, d.status, d.total, d.payment, d.completed_at, workType],
   );
 }

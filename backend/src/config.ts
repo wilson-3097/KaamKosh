@@ -9,6 +9,8 @@ export const FEATURES: Feature[] = [
   "money",
   "cost_request",
   "signup",
+  "hisaab",
+  "chat",
 ]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points

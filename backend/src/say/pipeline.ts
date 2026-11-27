@@ -6,6 +6,7 @@ import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, notFound } from "../errors.ts";
+import { hasMeasure } from "../insights/askRules.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
@@ -28,6 +29,7 @@ import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
 import * as reply from "./reply.ts";
+import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
 import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood } from "./types.ts";
 
@@ -495,6 +497,13 @@ async function decide(
   // A feature that is not built yet is answered before any check, whoever speaks (plan decision 13).
   if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
+    // P1 item 11: a Hisaab question on the Jobs mic opens the chat with it asked (design 6.7). Not for a technician.
+    if (on("chat") && auth.role !== "technician" && hasMeasure(input.text))
+      return {
+        intent: "ask_hisaab",
+        outcome: { card: { kind: "open_chat", text: input.text }, reply: openChatLine() },
+        last: undefined,
+      };
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
       intent: "unknown",

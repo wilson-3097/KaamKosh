@@ -7,7 +7,9 @@ import { FEATURES, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
 import { ApiException, type ErrorCode } from "./errors.ts";
 import { modeFor } from "./mode.ts";
+import { registerAsk } from "./routes/ask.ts";
 import { registerAuth } from "./routes/auth.ts";
+import { registerHisaab } from "./routes/hisaab.ts";
 import { registerJobs } from "./routes/jobs.ts";
 import { registerSay } from "./routes/say.ts";
 import { registerSignup } from "./routes/signup.ts";
@@ -99,11 +101,13 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   const { authHook } = registerAuth(app, deps);
   registerSignup(app, deps);
   registerJobs(app, deps, authHook);
+  registerHisaab(app, deps, authHook);
   // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
   app.register(multipart, {
     limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 12, fieldSize: 8 * 1024 },
   });
   registerSay(app, deps, authHook);
+  registerAsk(app, deps, authHook);
 
   // The web app: a GET outside /api returns the matching file, or index.html when there is none.
   const webDir = env.WEB_DIR?.trim();

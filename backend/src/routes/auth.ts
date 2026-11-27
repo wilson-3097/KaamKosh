@@ -1,6 +1,6 @@
 // Login, me, logout, and the token hook every other route uses (design section 9).
 import { randomBytes } from "node:crypto";
-import type { LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
+import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { FEATURES, LOGIN_TRIES, LOGIN_WINDOW_MS } from "../config.ts";
@@ -43,6 +43,9 @@ const USER_SELECT = `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS nam
                             s.team_code
                        FROM "user" u JOIN shop s ON s.id = u.shop_id`;
 
+/** Hisaab and the chat are for a solo worker and a manager only (403 for a technician), so a technician is not told they exist. */
+const NOT_FOR_TECHNICIAN: Feature[] = ["hisaab", "chat"];
+
 async function meOf(deps: Deps, u: UserRow): Promise<Me> {
   const owner = u.role === "manager" && u.shop_kind === "team";
   return {
@@ -54,7 +57,8 @@ async function meOf(deps: Deps, u: UserRow): Promise<Me> {
       team_code: owner ? u.team_code : null,
     },
     mode: await modeFor(deps, u),
-    features: FEATURES,
+    features:
+      u.role === "technician" ? FEATURES.filter((f) => !NOT_FOR_TECHNICIAN.includes(f)) : FEATURES,
   };
 }
 

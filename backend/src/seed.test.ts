@@ -82,7 +82,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       },
     );
 
-    await t.test("team shops hold jobs 117 to 141 with the table's statuses", async () => {
+    await t.test("team shops hold jobs 61 to 141 with the table's statuses", async () => {
       for (const shop of await teamShops()) {
         const jobs = await db.query<{ number: number; status: string }>(
           "SELECT number, status FROM job WHERE shop_id = $1 ORDER BY number",
@@ -90,7 +90,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         );
         assert.deepEqual(
           jobs.map((j) => j.number),
-          Array.from({ length: 25 }, (_, i) => 117 + i),
+          Array.from({ length: 81 }, (_, i) => 61 + i),
         );
         const status = (num: number) => jobs.find((j) => j.number === num)?.status;
         assert.equal(status(141), "new");
@@ -229,7 +229,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
           payment: string | null;
           completed_at: string;
         }>("SELECT status, payment, completed_at FROM job WHERE shop_id = $1", [shop]);
-        assert.equal(jobs.length, 12);
+        assert.equal(jobs.length, 83);
         assert.ok(jobs.every((j) => j.status === "completed"));
         assert.equal(jobs.filter((j) => j.payment === "pending").length, 2);
         assert.ok(jobs.every((j) => istDay(new Date(j.completed_at)) !== today));
