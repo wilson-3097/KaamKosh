@@ -1004,3 +1004,23 @@ test("W13: a need with an estimate is a request; only the manager answers it, on
   );
   assert.equal((await pageOf(kit, raju, 141)).detail.timeline[0]?.decision, "approved");
 });
+
+test("'All good' and the payment tap stay in their shop; a pending job with no amount is paid too", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const meena = await kit.login(...MEENA);
+  const judge = await kit.login("9000030001", "7301"); // a judge kit's Meena: a shop of her own
+  assert.equal(
+    (await tapJob(kit, meena, "/api/jobs/confirm", "i1")).body?.reply?.en,
+    "2 jobs confirmed.",
+  );
+  assert.equal((await summaryOf(kit, judge)).counts.to_confirm, 2);
+  const theirs = (await jobsOf(kit, judge)).find((j) => j.number === 141)?.id as number;
+  await kit.say(judge, { text: "job 141, paise baaki" });
+  assert.equal((await tapJob(kit, meena, `/api/jobs/${theirs}/payment`, "i2")).status, 404);
+  const paid = await tapJob(kit, judge, `/api/jobs/${theirs}/payment`, "i3");
+  assert.equal(paid.body?.card?.kind === "saved" && paid.body.card.job.payment, "received");
+  assert.equal(
+    (await pageOf(kit, judge, 141)).detail.timeline[0]?.transcript_t?.en,
+    "Payment received",
+  );
+});
