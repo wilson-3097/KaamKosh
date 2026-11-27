@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added the two-script fields (Hindi and English) for the v2 screens.
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added money, payment, cost requests, Hisaab and the chat.
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -21,10 +21,16 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/summary` | The manager's tiles and today's line | Ready |
 | `POST /api/jobs/:id/confirm` | The manager's OK by tap | Ready |
 | `PATCH /api/jobs/:id` | Fix a customer, vehicle or complaint by typing | Ready |
+| `POST /api/jobs/confirm` | "All good": the OK on every job awaiting it | Ready |
+| `POST /api/jobs/:id/payment` | The "मिले" tap: a pending payment is received | Ready |
+| `POST /api/updates/:id/decision` | The manager answers a cost request | Ready |
+| `GET /api/hisaab` | Hisaab: the six insights (solo and manager) | Ready (no v2 screen yet) |
+| `POST /api/ask` | The chat: a question, typed or spoken | Ready (no v2 screen yet) |
+| `GET /api/ask` | The chat history, last 50 messages | Ready (no v2 screen yet) |
 | `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 
-Coming next (not on this page until pushed): money pending and payment, cost requests, My work and the passport, Hisaab, the chat, hands-free. The first pass of the screens-v2 changes (Devanagari-only names, `_hi` fields, richer cards) is also coming: see [`screens-vs-api-gap.md`](screens-vs-api-gap.md). Those only add fields.
+Coming next (not on this page until pushed): My work and the passport (screens J1, J2), hands-free, and parts cost in sentences. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
@@ -75,6 +81,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 400 | `bad_request` | A field is missing or malformed |
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
+| 403 | `not_allowed` | A technician calls Hisaab or the chat |
 | 404 | `not_found` | An id that does not exist, or belongs to another shop |
 | 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
@@ -129,13 +136,13 @@ Response (`LoginResponse`):
   "user": { "id": 3, "name": "Raju", "name_hi": "राजू", "role": "technician", "shop_name": "Meena Service Centre" },
   "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "signup"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "signup", "hisaab", "chat"],
   "token": "9qIWMLRfNEEHi6T5_A_rZ-wqyJ-LbUmFJVWa06TSGQk"
 }
 ```
 
 - `user.role`: `solo`, `manager` or `technician`. `shop.kind`: `solo` (Imran's layout: a simple list) or `team` (job cards with who does what).
-- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `signup`. Show the sign-up links on the login screen only when `signup` is listed. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
+- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
 - `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
 
@@ -261,7 +268,7 @@ Poll this every 5 seconds to keep a second phone in sync. It is one query.
 }
 ```
 
-- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (not built yet, always null for now). The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | null`. Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
+- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (see "Cost requests"): `decision` is `null` for ordinary updates, `"pending"` on a need with an estimate that the manager has not answered, then `"approved"` or `"sent_back"`. The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | null`. Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
 - `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `customer`, `vehicle`, `complaint`, and so on; the values are text.
 
 ---
@@ -332,9 +339,9 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ### The cards (`card.kind`)
 
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
-`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button.
+`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6).
 
-**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
+**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `can_undo` is set on the OK's answer. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
 ```json
 { "kind": "answer",
@@ -343,7 +350,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
               "text": { "hi": "पंखे का रेगुलेटर बदला", "en": "Replaced the fan regulator" } } ] }
 ```
 
-**`question`**: the server needs one short answer before it can save (screens D1, D3, G2 to G4: "Which job?", "Start a new one?"). `choices` are buttons: show `title` and `subtitle`. When the user taps one, send **another** `/api/say` with `source: "choice"`, `text` set to that choice's `text`, `job_id` set to the choice's `job_id` if it has one, and `create: "true"` if the choice has `create: true`. Use a new `client_id`. The server then saves to the job that was tapped.
+**`question`**: the server needs one short answer before it can save (screens D1, D3, G2 to G4: "Which job?", "Start a new one?"). `choices` are buttons: show `title` and `subtitle`. A choice that is a job carries `job` (a full `JobSummary`, use it to draw the row with its marks); the "new job" choice has `title_t` (`{hi, en}`) instead. When the user taps one, send **another** `/api/say` with `source: "choice"`, `text` set to that choice's `text`, `job_id` set to the choice's `job_id` if it has one, and `create: "true"` if the choice has `create: true`. Use a new `client_id`. The server then saves to the job that was tapped.
 
 ```json
 { "kind": "question",
@@ -355,7 +362,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 
 **`done`**: an action finished and there is nothing to draw (for example an undo). Show the `reply`.
 
-**`error`**: nothing was saved (screens D2, D6, E1 to E3). `retry: true` means show a Retry button (the same `client_id` is safe to resend); `false` means the user should say or type it again.
+**`error`**: nothing was saved (screens D2, D3, D6, E1 to E3). `retry: true` means show a Retry button (the same `client_id` is safe to resend); `false` means the user should say or type it again. `doubt: true` means the server is unsure rather than failed ("Which job?", "No job by that name"): draw the **amber** badge; `doubt: false` is a real error: **red**.
 
 **`open_chat`**: reserved for the chat (not sent yet).
 
@@ -403,7 +410,7 @@ Returns a `SayResponse` with `intent: "undo"`, `transcript: null`, a reply such 
 
 ## 11. `GET /api/summary`
 
-For the manager's Summary tab. Show the tab when `features` contains `"manager"`. Any signed-in user can call it, but the numbers are the shop's.
+For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, W15). Show the tab when `features` contains `manager` or `money` **and** the user is a manager or solo worker. The numbers are the shop's.
 
 ```json
 {
@@ -414,19 +421,44 @@ For the manager's Summary tab. Show the tab when `features` contains `"manager"`
     "awaiting_ok": [ "JobSummary" ]
   },
   "today": {
-    "open": 8,
+    "open": 7,
     "waiting_parts": 3,
     "completed_today": 2,
-    "line": { "hi": "8 job open, 3 parts के wait में, 2 आज complete।", "en": "8 open, 3 waiting for parts, 2 completed today." }
-  }
+    "line": { "hi": "7 जॉब खुले, 3 पार्ट्स के इंतज़ार में, 2 आज पूरे।", "en": "7 open, 3 waiting for parts, 2 completed today." }
+  },
+  "counts": { "open": 7, "overdue": 2, "waiting_parts": 3, "to_confirm": 2 },
+  "to_confirm": [ "JobSummary" ],
+  "by_technician": [ { "id": 3, "name": "Raju", "name_hi": "राजू", "open": 3 } ],
+  "money": null
 }
 ```
 
-Each tile is the full list of jobs behind it: the tile's number is `list.length`, and a tap on a tile shows the list. `awaiting_ok` are jobs completed and not yet confirmed. `today.line` is a ready-made sentence.
+- **Team shop (manager, H1 and W14).** `counts` are the four tile numbers. Each tile's full list is in `tiles`. `to_confirm` is the list of jobs awaiting the OK (the same as `tiles.awaiting_ok`). `by_technician` is open jobs per technician. `money` is `null`.
+- **Solo worker (H4 and W15).** `by_technician` and `to_confirm` are `null`; `money` is filled:
 
-## 12. `POST /api/jobs/:id/confirm`
+```json
+"money": {
+  "month": "2026-11",
+  "received": 2900,
+  "pending": 3800,
+  "jobs": 7,
+  "pending_jobs": [ "JobSummary", "..." ],
+  "weeks": [
+    { "from": "2026-11-02", "to": "2026-11-08", "earned": 2850 },
+    { "from": "2026-11-09", "to": "2026-11-15", "earned": 150 },
+    { "from": "2026-11-16", "to": "2026-11-22", "earned": 3500 },
+    { "from": "2026-11-23", "to": "2026-11-29", "earned": 200 }
+  ]
+}
+```
 
-The manager's OK on one job by tap. `{ "client_id": "<fresh uuid>" }`. Returns a `SayResponse` (a `saved` card with the job now `confirmed: true`, or an `error` card with a reply saying why not: for example "Nothing is waiting." or "Only the manager can do this."). It can be undone with `/api/undo`.
+`received` is jobs completed this month **and paid**, `jobs` is jobs completed this month, `pending` and `pending_jobs` are every job still waiting for payment (any month, newest first), and `weeks` are the last four Monday-to-Sunday weeks (India time), oldest first with the current week last. `earned` in a week is the total of jobs completed that week, paid or not. For the bars, scale to the biggest week.
+
+## 12. `POST /api/jobs/:id/confirm` and `POST /api/jobs/confirm`
+
+The manager's OK. `POST /api/jobs/:id/confirm` is the OK on one job; `POST /api/jobs/confirm` is **"All good"** (H1): the OK on every job awaiting it. Body for both: `{ "client_id": "<fresh uuid>" }`. Manager only.
+
+Returns a `SayResponse`: `intent: "confirm_jobs"`, a reply such as "2 jobs confirmed." (screen H2) and an `answer` card listing the confirmed jobs (each row has `job`, now `confirmed: true`, with `confirmed_by` and `confirmed_at` for H3) and `can_undo: true`. An `error` card with a reason when it cannot: "Nothing is waiting.", "Only the manager can do this." (a technician gets HTTP 200 with that error card, not an HTTP error). Undo with `POST /api/undo`.
 
 After the OK, a technician cannot add to the job (reply "This job is confirmed and locked.") except a payment note.
 
@@ -492,7 +524,7 @@ Response: the same `LoginResponse` as `POST /api/login`, including `token`. **Th
   "user": { "id": 26, "name": "Sonu", "name_hi": "Sonu", "role": "solo", "shop_name": "Sonu" },
   "shop": { "id": 11, "name": "Sonu", "kind": "solo", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "signup"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "signup", "hisaab", "chat"],
   "token": "ElBRYk0O..."
 }
 ```
@@ -512,7 +544,109 @@ Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP
 
 ---
 
-## 15. A typical flow
+## 15. Money pending and payment (screens H4 to H6)
+
+**Spoken:** "Paisa baaki kitna hai?" through `/api/say` answers with an `answer` card whose `about.kind` is `"pending"`. `about.total` is the sum, `list` has one row per unpaid job, each with `job_id` and the full `job`. Reply: "2 jobs unpaid, ₹3800 in all." A technician gets the reply "Only the manager can do this." with an `error` card (the question is for the manager and solo worker).
+
+```json
+{ "intent": "ask_count",
+  "reply": { "hi": "2 जॉब का पैसा बाकी है, कुल 3800 रुपये।", "en": "2 jobs unpaid, ₹3800 in all." },
+  "card": { "kind": "answer",
+    "about": { "customer": "", "customer_hi": "", "vehicle": null, "vehicle_hi": null, "place": null, "count": 2, "kind": "pending", "total": 3800 },
+    "list": [ { "title": "81 · Bose ji", "subtitle": "completed", "amount": 1400, "payment": "pending", "job_id": 10, "job": { "...JobSummary": "" } } ] } }
+```
+
+**The "मिले" button:** `POST /api/jobs/:id/payment`, body `{ "client_id": "<fresh uuid>" }`. It marks the job's pending payment as received. Returns a `SayResponse` with a `saved` card (screen H6) and the reply "Saved for Mehta ji: payment note, ₹2400 received."; `card.job.payment` is now `"received"`. Anyone in the shop may tap it, also on a confirmed job. Undo takes it back (`POST /api/undo`). A job with nothing pending answers "Nothing is pending on this job." (an `error` card).
+
+The money summary for a solo worker is in `GET /api/summary` (`money`).
+
+---
+
+## 16. Cost requests (screens I1 to I3)
+
+A technician's **need with an estimate** ("brake pad ghis gaye, naye lagane padenge, 1500 ka kharcha") is a cost request for the manager. In a team shop, such a timeline item has `decision: "pending"` and `amount_kind: "estimate"`, with `needs` and `needs_t`.
+
+The manager answers it: `POST /api/updates/:id/decision` where `:id` is the **timeline item's** `id`.
+
+```json
+{ "client_id": "<fresh uuid>", "decision": "sent_back", "reason": "customer_refused" }
+```
+
+- `decision`: `approved` or `sent_back`.
+- `reason`: required with `sent_back`, not allowed with `approved`: `customer_refused`, `wrong_amount` or `not_needed`. The three labels, in both languages, are in `shared/strings.ts` as `REASONS`; the stamps are in `STAMPS` and `WHY_NOT`.
+- Manager only (a technician gets HTTP 200 and an `error` card "Only the manager can do this."). Answered once: a second answer is refused.
+
+Returns a `SayResponse`: `intent: "cost_decision"`, reply "Job 139 (Khan sahab, Splendor): estimate sent back, customer refused." and a `saved` card. The job's timeline item then carries:
+
+```json
+{ "decision": "sent_back", "reason": "customer_refused", "decided_by": "Meena", "decided_by_hi": "मीना", "decided_at": "2026-11-27T19:27:17.202Z" }
+```
+
+Work never waits for the answer: the technician can keep saving updates on the job. A decision is **not** undoable.
+
+---
+
+## 17. Hisaab (solo and manager; no v2 screen yet)
+
+`GET /api/hisaab`. Show it when `features` contains `hisaab` (technicians never get it: a call gets `403 not_allowed`). Money is in rupees; months are calendar months in India time and "this month" runs up to today.
+
+```json
+{
+  "month": "2026-11",
+  "earned":  { "value": 6700, "jobs": 7, "average": 957, "last_month": 5250 },
+  "spent":   { "value": 1330, "kept": 5370 },
+  "pending": { "value": 1400, "jobs": 1 },
+  "months": [ { "month": "2026-06", "earned": 9550, "spent": 970 }, "... six months, oldest first" ],
+  "work_types": [ { "type": "wiring", "jobs": 1, "value": 2400 }, "... top four, then \"other\"" ],
+  "people": { "kind": "customers", "rows": [ { "id": 34, "name": "Tiwari ji", "jobs": 10, "value": 3900 } ] }
+}
+```
+
+- `spent` is parts costs; `kept` is earned minus spent. `earned.average` is null when there are no jobs.
+- `work_types[].type` is an id from [`shared/workTypes.ts`](../shared/workTypes.ts); it also has the Hindi and English labels. `"other"` is other work.
+- `people.kind` is `customers` for a solo worker (the three regular customers) and `technicians` for a manager (this month's jobs per technician).
+
+---
+
+## 18. The chat (solo and manager; no v2 screen yet)
+
+Questions about the accounts, in words. Show it when `features` contains `chat`. A technician gets `403 not_allowed`. The model (or, with no key, a rules reader) only reads the question into a query; **code counts and templates word the answer**, so every number equals Hisaab's.
+
+### `POST /api/ask`
+
+Same form as `/api/say` (`multipart/form-data` with `client_id` and either `text` or an `audio` file), or JSON `{ "client_id": "<fresh uuid>", "text": "Pichhle mahine kitna kamaya?" }`. Same once-only rule.
+
+```json
+{
+  "transcript": "Pichhle mahine kitna kamaya?",
+  "reply": {
+    "hi": "अक्टूबर में ₹5,250 की कमाई, 7 जॉब। सामान पर ₹960 खर्च, ₹4,290 बचे।",
+    "en": "October: earned ₹5,250 from 7 jobs. Spent ₹960 on parts, kept ₹4,290."
+  },
+  "result": {
+    "kind": "figures",
+    "period": { "from": "2026-10-01", "to": "2026-10-31", "label_hi": "अक्टूबर", "label_en": "October" },
+    "figures": [ { "measure": "earned", "value": 5250 }, { "measure": "spent", "value": 960 }, { "measure": "kept", "value": 4290 } ],
+    "jobs": 7
+  },
+  "mode": { "speech": "none", "nlu": "rules", "limited": false },
+  "ms": { "stt": 0, "nlu": 0, "total": 9 }
+}
+```
+
+`result.kind` says how to draw it: `figures` (a few numbers), `table` (`rows` of `label`, `jobs`, `value`; the `label` is a name, a work type id or a payment word `received | pending | none`), `series` (`rows` of `label` with `values` per measure, for a chart), `compare` (`now` and `before`, each with a `period` and `value`). `result` is null when the answer is only a line (the question could not be read, or the data is missing: then `reply` says so and suggests a question that works). Always show `reply`.
+
+### `GET /api/ask`
+
+`{ "messages": [ { "id": 1, "role": "user", "text": "...", "reply": null, "result": null, "at": "..." }, { "id": 2, "role": "app", "text": "...", "reply": { "hi": "...", "en": "..." }, "result": { }, "at": "..." } ] }`: the last 50 messages, oldest first.
+
+### From the Jobs mic
+
+If a user on the Jobs screen says an accounts question, `POST /api/say` answers with `intent: "ask_hisaab"` and `card: { "kind": "open_chat", "text": "<the question>" }`. Open the chat and send `card.text` to `POST /api/ask`.
+
+---
+
+## 19. A typical flow
 
 1. **Start.** Read the saved token. If there is one, `GET /api/me`; on 401 show the login.
 2. **Login.** `POST /api/login`. Keep `token`, `user.role`, `shop.kind`, `features`, `mode`.
@@ -525,7 +659,7 @@ Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP
 
 ---
 
-## 16. After you pull: reset your local database
+## 20. After you pull: reset your local database
 
 Some pushes add database columns and sample data (sign-up's team codes, the Hindi and English pairs). A local database made before that push will not have them. After pulling, run:
 

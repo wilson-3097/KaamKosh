@@ -14,7 +14,7 @@ export function rupees(n: number): string {
 }
 const jobsEn = (n: number) => `${n} job${n === 1 ? "" : "s"}`;
 /** A value of a measure: money, or a count of jobs. */
-const valueHi = (m: Measure, v: number) => (m === "jobs" ? `${v} job` : rupees(v));
+const valueHi = (m: Measure, v: number) => (m === "jobs" ? `${v} जॉब` : rupees(v));
 const valueEn = (m: Measure, v: number) => (m === "jobs" ? jobsEn(v) : rupees(v));
 
 /** 40: earned, with the spending line when parts were bought. */
@@ -22,7 +22,7 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
   const kept = spent === null ? null : earned - spent;
   return {
     hi:
-      `${p.label_hi} में ${rupees(earned)} की कमाई, ${n} job।` +
+      `${p.label_hi} में ${rupees(earned)} की कमाई, ${n} जॉब।` +
       (spent === null ? "" : ` सामान पर ${rupees(spent)} खर्च, ${rupees(kept ?? 0)} बचे।`),
     en:
       `${p.label_en}: earned ${rupees(earned)} from ${jobsEn(n)}.` +
@@ -30,15 +30,15 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
   };
 }
 export const r41 = (p: Period, spent: number, n: number): Line => ({
-  hi: `${p.label_hi} में सामान पर ${rupees(spent)} खर्च, ${n} job में।`,
+  hi: `${p.label_hi} में सामान पर ${rupees(spent)} खर्च, ${n} जॉब में।`,
   en: `${p.label_en}: spent ${rupees(spent)} on parts, across ${jobsEn(n)}.`,
 });
 export const r42 = (pending: number, n: number): Line => ({
-  hi: `${rupees(pending)} बाकी है, ${n} job का।`,
+  hi: `${rupees(pending)} बाकी है, ${n} जॉब का।`,
   en: `${rupees(pending)} pending, on ${jobsEn(n)}.`,
 });
 export const r43 = (p: Period, top: Line, value: number, n: number): Line => ({
-  hi: `${p.label_hi} में ${top.hi} से सबसे ज़्यादा: ${rupees(value)}, ${n} job।`,
+  hi: `${p.label_hi} में ${top.hi} से सबसे ज़्यादा: ${rupees(value)}, ${n} जॉब।`,
   en: `${p.label_en}: most from ${top.en}, ${rupees(value)} from ${jobsEn(n)}.`,
 });
 export const r44 = (k: number, unit: "month" | "week"): Line => ({
@@ -60,11 +60,11 @@ export function r45(
   };
 }
 export const r46jobs = (p: Period, n: number): Line => ({
-  hi: `${p.label_hi} में ${n} job।`,
+  hi: `${p.label_hi} में ${n} जॉब।`,
   en: `${p.label_en}: ${jobsEn(n)}.`,
 });
 export const r46average = (p: Period, avg: number): Line => ({
-  hi: `${p.label_hi} में एक job का औसत ${rupees(avg)}।`,
+  hi: `${p.label_hi} में एक जॉब का औसत ${rupees(avg)}।`,
   en: `${p.label_en}: ${rupees(avg)} a job on average.`,
 });
 export const r47 = (): Line => ({
@@ -72,7 +72,7 @@ export const r47 = (): Line => ({
   en: "That information is unavailable here. Try: how much did I earn last month?",
 });
 export const r48 = (): Line => ({
-  hi: "यहाँ हिसाब पूछिए। काम लिखने के लिए Jobs पर बोलिए।",
+  hi: "यहाँ हिसाब पूछिए। काम लिखने के लिए काम पर बोलिए।",
   en: "Ask about your accounts here. To log work, speak on Jobs.",
 });
 export const r49 = (p: Period): Line => ({
