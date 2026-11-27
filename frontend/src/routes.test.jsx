@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setToken } from "@/api";
 import { LanguageProvider } from "@/i18n/index.jsx";
@@ -23,7 +23,8 @@ vi.mock("@/api", () => {
   };
 });
 
-vi.mock("@/layouts/useIsWide.js", () => ({ useIsWide: () => false }));
+const view = vi.hoisted(() => ({ wide: false, jobsMounts: 0, go: null }));
+vi.mock("@/layouts/useIsWide.js", () => ({ useIsWide: () => view.wide }));
 
 // The pages are other builders' work: each is replaced by its own name.
 vi.mock("@/features/start/LanguagePage.jsx", () => ({ default: () => "LanguagePage" }));
@@ -32,7 +33,17 @@ vi.mock("@/features/start/OtpPage.jsx", () => ({ default: () => "OtpPage" }));
 vi.mock("@/features/start/SignupPage.jsx", () => ({ default: () => "SignupPage" }));
 vi.mock("@/features/start/SignupOtpPage.jsx", () => ({ default: () => "SignupOtpPage" }));
 vi.mock("@/features/start/SignupTeamPage.jsx", () => ({ default: () => "SignupTeamPage" }));
-vi.mock("@/features/jobs/JobsPage.jsx", () => ({ default: () => "JobsPage" }));
+vi.mock("@/features/jobs/JobsPage.jsx", async () => {
+  const { useEffect } = await import("react");
+  return {
+    default: () => {
+      useEffect(() => {
+        view.jobsMounts += 1;
+      }, []);
+      return "JobsPage";
+    },
+  };
+});
 vi.mock("@/features/job/JobPage.jsx", () => ({ default: () => "JobPage" }));
 vi.mock("@/features/summary/SummaryPage.jsx", () => ({ default: () => "SummaryPage" }));
 vi.mock("@/features/mywork/MyWorkPage.jsx", () => ({ default: () => "MyWorkPage" }));
@@ -48,10 +59,17 @@ const person = (role) => ({
 });
 
 function Where() {
-  return <output data-testid="path">{useLocation().pathname}</output>;
+  const location = useLocation();
+  view.go = useNavigate();
+  return (
+    <>
+      <output data-testid="path">{location.pathname}</output>
+      <output data-testid="from">{location.state?.from ?? ""}</output>
+    </>
+  );
 }
 
-function open(path, { lang = "hi", me = null } = {}) {
+function open(path, { lang = "hi", me = null, state } = {}) {
   if (me) {
     localStorage.setItem("kk.token", JSON.stringify("t1"));
     api.me.mockResolvedValue(me);
@@ -61,7 +79,7 @@ function open(path, { lang = "hi", me = null } = {}) {
     <QueryClientProvider client={createQueryClient()}>
       <LanguageProvider>
         <SessionProvider>
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={[{ pathname: path, state }]}>
             <AppRoutes />
             <Where />
           </MemoryRouter>
@@ -76,6 +94,8 @@ const path = () => screen.getByTestId("path").textContent;
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  view.wide = false;
+  view.jobsMounts = 0;
 });
 afterEach(cleanup);
 
@@ -151,6 +171,32 @@ describe("route guards", () => {
   it("shows the job page on the phone", async () => {
     open("/jobs/7", { me: person("technician") });
     await waitFor(() => expect(screen.getByText("JobPage")).toBeTruthy());
+  });
+
+  it("keeps the Jobs page mounted on the web when a job is opened", async () => {
+    view.wide = true;
+    open("/jobs", { me: person("technician") });
+    await waitFor(() => expect(screen.getByText("JobsPage")).toBeTruthy());
+    act(() => view.go("/jobs/7"));
+    expect(path()).toBe("/jobs/7");
+    act(() => view.go("/jobs/8"));
+    act(() => view.go("/jobs"));
+    expect(screen.getByText("JobsPage")).toBeTruthy();
+    expect(view.jobsMounts).toBe(1);
+  });
+
+  it("remembers the address a signed-out visitor asked for", async () => {
+    open("/jobs/7");
+    await waitFor(() => expect(path()).toBe("/login"));
+    expect(screen.getByTestId("from").textContent).toBe("/jobs/7");
+  });
+
+  it("sends a new login back to that address, and ignores one that is not a path", async () => {
+    open("/login", { me: person("solo"), state: { from: "/summary" } });
+    await waitFor(() => expect(path()).toBe("/summary"));
+    cleanup();
+    open("/login", { me: person("solo"), state: { from: "https://example.com" } });
+    await waitFor(() => expect(path()).toBe("/jobs"));
   });
 });
 

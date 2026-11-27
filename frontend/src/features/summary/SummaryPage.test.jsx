@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setMockDelay } from "@/api";
+import { api, setMockDelay } from "@/api";
 import { CANVAS_NOW, freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import SummaryPage from "./SummaryPage.jsx";
@@ -130,6 +130,7 @@ describe("Summary for a solo worker", () => {
 
   it("draws W15 in English and marks a job paid", async () => {
     view.wide = true;
+    const reads = vi.spyOn(api, "summary");
     const present = open("en");
     expect(await screen.findByText("November")).toBeTruthy();
     for (const word of ["Pending", "Jobs", "Money pending", "Earned each week"]) {
@@ -147,5 +148,8 @@ describe("Summary for a solo worker", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: /Mehta ji/ })).toBeNull());
     expect(screen.getByText("₹3,700")).toBeTruthy();
     expect(screen.getAllByText("₹250").length).toBeGreaterThan(0);
+    // present() reads the lists again; the button does not ask a second time.
+    expect(reads).toHaveBeenCalledTimes(2);
+    reads.mockRestore();
   });
 });

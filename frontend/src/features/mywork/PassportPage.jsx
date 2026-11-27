@@ -39,7 +39,7 @@ export default function PassportPage() {
     );
   } else if (query.isError && query.error?.code === "not_found") {
     body = <p className="m-0 mt-[28px] px-[4px] text-body">{t("passport.notFound")}</p>;
-  } else if (query.isError) {
+  } else if (query.isError && !query.data) {
     body = (
       <div className="mt-[28px] flex flex-col items-start gap-[12px] px-[4px]">
         <p role="alert" className="m-0 text-body">

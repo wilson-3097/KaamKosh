@@ -12,11 +12,20 @@ export const WAVE_HEIGHTS = [
 const MIN = 6;
 const MAX = 56;
 
+function reducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
+
 /**
  * The listening waveform: 38 voice-blue bars, 4px wide with 4px gaps, in a 64px row.
  * `levels` is an array of 38 numbers from 0 to 1; without it the canvas's still heights are drawn.
+ * With prefers-reduced-motion the bars stay still whatever the levels are.
  */
-export function Waveform({ levels, className }) {
+export function Waveform({ levels: given, className }) {
+  const levels = reducedMotion() ? undefined : given;
   const heights = WAVE_HEIGHTS.map((still, i) => {
     const level = levels?.[i];
     if (typeof level !== "number" || Number.isNaN(level)) return levels ? MIN : still;

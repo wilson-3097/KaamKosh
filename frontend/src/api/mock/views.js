@@ -181,34 +181,33 @@ export function lastFourWeeks(today) {
 }
 
 /**
- * Money for a solo worker. Every figure is counted over the same four weeks, so
- * received + pending always equals the sum of the weeks.
+ * Money for a solo worker (decision D3 of docs/screens-vs-api-gap.md). The three figures are
+ * the work completed in the month of `month` (India time): received, pending and the count.
+ * The bars are the last four Monday to Sunday weeks, which may reach into the month before.
+ * `pending_jobs` is everyone who still owes, of any month: money owed does not vanish on the 1st.
  * @returns {import("../types.js").SoloSummary}
  */
 export function soloSummary(db, shop, today) {
+  const month = today.slice(0, 7);
   const weeks = lastFourWeeks(today);
-  const first = weeks[0].from;
-  const last = weeks[3].to;
-  const jobs = listJobs(db, shop, today).filter((j) => {
-    if (j.status !== "completed") return false;
-    const day = istDay(j.completed_at ?? j.at);
-    return day >= first && day <= last;
-  });
+  const dayOf = (j) => istDay(j.completed_at ?? j.at);
+  const done = listJobs(db, shop, today).filter((j) => j.status === "completed");
+  const inMonth = done.filter((j) => dayOf(j).slice(0, 7) === month);
   const sum = (list) => list.reduce((total, j) => total + j.total, 0);
-  const pendingJobs = jobs.filter((j) => j.payment === "pending" && j.total > 0);
+  const owes = (j) => j.payment === "pending" && j.total > 0;
   return {
     kind: "solo",
-    month: today.slice(0, 7),
-    received: sum(jobs.filter((j) => j.payment === "received")),
-    pending: sum(pendingJobs),
-    jobs: jobs.length,
-    pending_jobs: pendingJobs,
+    month,
+    received: sum(inMonth.filter((j) => j.payment === "received")),
+    pending: sum(inMonth.filter(owes)),
+    jobs: inMonth.length,
+    pending_jobs: done.filter(owes),
     weeks: weeks.map(({ from, to }) => ({
       from,
       to,
       earned: sum(
-        jobs.filter((j) => {
-          const day = istDay(j.completed_at ?? j.at);
+        done.filter((j) => {
+          const day = dayOf(j);
           return day >= from && day <= to && j.payment !== null;
         }),
       ),

@@ -8,6 +8,14 @@ export function fullNumber(mobile) {
   return `+91 ${mobile.slice(0, 5)} ${mobile.slice(5)}`;
 }
 
+/** The signed-in address a login was asked from (router state `from`), or the Jobs list. */
+export function afterLogin(state) {
+  const from = state?.from;
+  return typeof from === "string" && from.startsWith("/") && !from.startsWith("//")
+    ? from
+    : "/jobs";
+}
+
 /** The words for a failed call on a start screen: a string key. */
 export function errorKey(error) {
   if (error?.code === "bad_login") return "start.wrongOtp";
@@ -78,7 +86,14 @@ export function StartFrame({
         {children}
       </div>
       {footer || below ? (
-        <div className={cn("flex-none px-[20px]", below ? "pb-[12px]" : "pb-[24px]")}>
+        <div
+          className={cn(
+            "flex-none px-[20px]",
+            below
+              ? "pb-[max(12px,env(safe-area-inset-bottom))]"
+              : "pb-[max(24px,env(safe-area-inset-bottom))]",
+          )}
+        >
           {footer}
           {below}
         </div>

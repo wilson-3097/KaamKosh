@@ -45,6 +45,7 @@ export function ReplySurface() {
       open={kind !== null}
       onClose={close}
       labelledBy={TITLE_ID}
+      focusKey={kind}
       className={wide ? "max-h-[calc(100dvh-120px)]" : undefined}
     >
       {kind === "permission" ? <MicPermissionView /> : null}

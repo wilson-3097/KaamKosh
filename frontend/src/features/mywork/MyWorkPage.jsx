@@ -31,7 +31,7 @@ function ShareButton({ token, size }) {
 function Work({ query, beside }) {
   const t = useT();
   if (query.isPending) return <ListSkeleton rows={4} />;
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <div className="flex flex-col items-start gap-[12px] px-[4px]">
         <p role="alert" className="m-0 text-body">

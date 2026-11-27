@@ -80,7 +80,7 @@ export function inputModeOf(state, micAvailable) {
  * Actions:
  * `context` {screen, jobId} · `permission` · `listen` · `tick` · `level` {value} ·
  * `think` {heard?} · `reply` {response} · `fail` {error: "network" | "not_heard"} ·
- * `blocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
+ * `blocked` · `unblocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
  * @param {VoiceState} state
  * @param {{ type: string, [key: string]: unknown }} action
  * @returns {VoiceState}
@@ -140,6 +140,15 @@ export function voiceReducer(state, action) {
     // The browser refused the mic: the text box with its banner, and no sheet.
     case "blocked":
       return rest({ ...state, micBlocked: true, typing: true });
+    // The browser allows the mic again: the banner goes and the Speak control comes back.
+    case "unblocked":
+      if (!state.micBlocked) return state;
+      return {
+        ...state,
+        micBlocked: false,
+        typing: false,
+        localError: state.localError === "mic_blocked" ? null : state.localError,
+      };
     case "cancel":
       return rest(state);
     // The reply is closed: the Type and Speak pills come back, unless the mic is blocked.

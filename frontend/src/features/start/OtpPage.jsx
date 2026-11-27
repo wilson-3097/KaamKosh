@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/kk";
 import { useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
-import { errorKey, fullNumber, OtpEntry, StartFrame } from "./parts.jsx";
+import { afterLogin, errorKey, fullNumber, OtpEntry, StartFrame } from "./parts.jsx";
 
 /** The OTP for a login: four masked boxes. The fourth digit, or Start, logs in. */
 export default function OtpPage() {
@@ -13,6 +13,7 @@ export default function OtpPage() {
   const location = useLocation();
   const { login } = useSession();
   const mobile = location.state?.mobile;
+  const from = location.state?.from;
   const [otp, setOtp] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +27,7 @@ export default function OtpPage() {
     setBusy(true);
     try {
       await login(mobile, digits);
-      navigate("/jobs", { replace: true });
+      navigate(afterLogin(location.state), { replace: true });
     } catch (failure) {
       setError(errorKey(failure));
       setBusy(false);
@@ -38,7 +39,7 @@ export default function OtpPage() {
   return (
     <StartFrame
       back="/login"
-      backState={{ mobile }}
+      backState={{ mobile, from }}
       gap={32}
       onSubmit={() => submit()}
       footer={

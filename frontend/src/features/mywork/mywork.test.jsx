@@ -23,9 +23,12 @@ vi.mock("@/layouts/index.jsx", () => ({
   ),
 }));
 
+let client;
+
 function show(node, { lang = "hi", path = "/" } = {}) {
+  client = createQueryClient();
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <LanguageProvider initial={lang}>
         <MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>
       </LanguageProvider>
@@ -123,6 +126,20 @@ describe("MyWorkPage", () => {
     spy.mockRestore();
   });
 
+  it("keeps the list on screen when a later read fails", async () => {
+    await loginAs("raju");
+    const spy = vi.spyOn(api, "myWork");
+    show(<MyWorkPage />, { lang: "en" });
+    await screen.findByText("Replaced the clutch cable");
+    spy.mockClear();
+    spy.mockRejectedValue(Object.assign(new Error("x"), { status: 400, code: "bad" }));
+    await act(() => client.refetchQueries({ queryKey: ["mywork"] }));
+    expect(spy).toHaveBeenCalled();
+    expect(screen.getByText("Replaced the clutch cable")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    spy.mockRestore();
+  });
+
   it("says so when nothing is finished yet", async () => {
     await loginAs("raju");
     const spy = vi
@@ -174,6 +191,19 @@ describe("PassportPage", () => {
     expect(screen.getByText("25 Nov")).toBeTruthy();
     expect(screen.getAllByText("Employer attested").length).toBe(3);
     expect(document.body.textContent).not.toMatch(/Sharma|Swift|[ऀ-ॿ]/);
+  });
+
+  it("keeps the page on screen when a later read fails", async () => {
+    page(await rajuToken(), "en");
+    await screen.findByRole("heading", { name: "Raju" });
+    const spy = vi
+      .spyOn(api, "passport")
+      .mockRejectedValue(Object.assign(new Error("x"), { status: 400, code: "bad" }));
+    await act(() => client.refetchQueries({ queryKey: ["passport"] }));
+    expect(spy).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Raju" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    spy.mockRestore();
   });
 
   it("says Not found for an unknown token", async () => {

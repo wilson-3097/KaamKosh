@@ -211,10 +211,10 @@
  * @typedef {object} SoloSummary
  * @property {"solo"} kind
  * @property {string} month "YYYY-MM", the month of today in India
- * @property {number} received
- * @property {number} pending
- * @property {number} jobs
- * @property {JobSummary[]} pending_jobs
+ * @property {number} received money of the work completed in `month` and paid
+ * @property {number} pending money of the work completed in `month` and not yet paid
+ * @property {number} jobs the work completed in `month`
+ * @property {JobSummary[]} pending_jobs everyone who still owes, of any month
  * @property {{ from: string, to: string, earned: number }[]} weeks the last four Monday to Sunday weeks
  */
 

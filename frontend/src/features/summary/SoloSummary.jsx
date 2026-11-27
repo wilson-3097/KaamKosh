@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Check, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "@/api";
@@ -23,14 +23,10 @@ function MoneyPending({ jobs }) {
   const pick = usePick();
   const { lang } = useLang();
   const voice = useVoice();
-  const queryClient = useQueryClient();
   const paid = useMutation({
     mutationFn: (id) => api.markPaid(id),
-    onSuccess: (response) => {
-      voice.present(response);
-      queryClient.invalidateQueries({ queryKey: ["summary"] });
-      queryClient.invalidateQueries({ queryKey: ["jobs"] });
-    },
+    // present() shows the answer and reads the lists again.
+    onSuccess: (response) => voice.present(response),
   });
 
   if (jobs.length === 0) return <QuietLine>{t("summary.nothingPending")}</QuietLine>;

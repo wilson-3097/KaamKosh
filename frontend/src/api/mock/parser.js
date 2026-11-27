@@ -186,7 +186,9 @@ function readNumber(keys, start) {
         value = unit + (add ?? 0);
         next += 1;
       } else if (add !== null) {
-        break;
+        // "sava sau" = 125, "paune sau" = 75: a quarter word straight before the multiplier.
+        if (Math.abs(add) !== 0.25 || !MULTIPLIERS.has(keys[next])) break;
+        value = 1 + add;
       }
     }
     const multiplier = MULTIPLIERS.get(keys[next]);

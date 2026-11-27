@@ -76,10 +76,12 @@ const TRADE = {
 export function seed(nowDate = new Date()) {
   const D = istDay(nowDate);
   const nowMs = nowDate.getTime();
-  // A time on a day before today, or today but never in the future.
+  // A time on a day before today, or today but never in the future and never before today began
+  // (a seed in the first minute after midnight must not date today's work as yesterday).
   const at = (daysAgo, h, m = 0) => {
     const t = Date.parse(istAt(dayPlus(D, -daysAgo), h, m));
-    return new Date(Math.min(t, nowMs - 60 * 1000)).toISOString();
+    const floor = daysAgo === 0 ? Date.parse(istAt(D, 0, 0)) : Number.NEGATIVE_INFINITY;
+    return new Date(Math.max(floor, Math.min(t, nowMs - 60 * 1000))).toISOString();
   };
 
   const users = [

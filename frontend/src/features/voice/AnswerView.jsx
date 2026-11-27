@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import {
@@ -102,6 +102,13 @@ export function AnswerView({ response }) {
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState(null);
   const [failed, setFailed] = useState(false);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
 
   const card = response.card;
   const about = card.about ?? null;
@@ -117,11 +124,13 @@ export function AnswerView({ response }) {
     setBusyId(id);
     setFailed(false);
     try {
-      present(await api.markPaid(id));
+      const done = await api.markPaid(id);
+      // Closed while the call ran: refresh the lists, but do not open a sheet on its own.
+      present(done, { show: shown.current });
     } catch {
-      setFailed(true);
+      if (shown.current) setFailed(true);
     } finally {
-      setBusyId(null);
+      if (shown.current) setBusyId(null);
     }
   }
 

@@ -39,6 +39,8 @@ function moneyHi(amount, kind, payment) {
 
 function moneyEn(amount, kind, payment) {
   if (amount === null || amount === undefined) return payment ? `payment ${payment}` : "";
+  // A payment note is money received against the job, not a new charge.
+  if (kind === "payment") return `₹${amount}${payment ? ` ${payment}` : ""}`;
   const word = kind === "estimate" ? "estimate" : kind === "total" ? "total" : "charged";
   return `₹${amount} ${word}${payment ? `, ${payment}` : ""}`;
 }

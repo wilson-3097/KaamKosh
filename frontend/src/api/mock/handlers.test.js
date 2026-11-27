@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { istDay } from "@/lib/format.js";
 import { ApiError, api, setToken } from "../index.js";
 import { MEENA_TEAM_CODE } from "./db.js";
 import { setMockNow } from "./index.js";
@@ -257,6 +258,79 @@ describe("say: limits and errors", () => {
     expect(JSON.parse(localStorage.getItem(STORE_KEY)).seedDay).toBe("2026-11-27");
   });
 
+  it("keeps a sign-up account, its shop and its work across the daily re-seed", async () => {
+    setToken(null);
+    const { otp } = await api.signup({ mobile: "9876511111", name: "Javed" });
+    const session = await api.signupVerify({ mobile: "9876511111", otp, kind: "solo" });
+    setToken(session.token);
+    await type("Tiwari ji ke yahan teen bulb badle, 150 rupaye liye");
+    // Someone who joined the seeded team, and a sign-up still waiting for its OTP.
+    const joiner = await api.signup({ mobile: "9876522222", name: "Asha" });
+    const joined = await api.signupVerify({
+      mobile: "9876522222",
+      otp: joiner.otp,
+      kind: "team",
+      team_code: MEENA_TEAM_CODE,
+    });
+    const waiting = await api.signup({ mobile: "9876533333", name: "Bala" });
+
+    setMockNow(new Date(CANVAS_NOW.getTime() + 24 * 3600 * 1000));
+    // The same session still works, and the work is still there.
+    const { jobs } = await api.jobs();
+    expect(jobs.map((j) => [j.customer, j.total, j.at])).toEqual([
+      ["Tiwari ji", 150, CANVAS_NOW.toISOString()],
+    ]);
+    expect((await api.me()).shop).toMatchObject({ id: session.shop.id, name: "Javed" });
+    expect(JSON.parse(localStorage.getItem(STORE_KEY)).seedDay).toBe("2026-11-27");
+    // The next job does not take the number or the id of the kept one.
+    const next = await type("Tiwari ji ke yahan pankha lagaya, 200 rupaye liye");
+    expect(next.card.job.number).toBe(2);
+    expect(next.card.job.id).not.toBe(jobs[0].id);
+    expect((await api.jobs()).jobs).toHaveLength(2);
+
+    // Logging in again works, for both; the seeded shops are the demo again.
+    setToken(null);
+    expect((await api.login({ mobile: "9876511111", otp })).user.name).toBe("Javed");
+    setToken(joined.token);
+    expect((await api.me()).shop.name).toBe("Meena Service Centre");
+    expect((await api.jobs()).jobs).toHaveLength(14);
+    setToken(null);
+    const late = await api.signupVerify({ mobile: "9876533333", otp: waiting.otp, kind: "solo" });
+    expect(late.user.id).toBeGreaterThan(joined.user.id);
+    await loginAs("imran");
+    expect((await api.jobs()).jobs).toHaveLength(9);
+  });
+
+  it("answers 401 no_session when the session's user is gone", async () => {
+    setToken(null);
+    const { otp } = await api.signup({ mobile: "9876511111", name: "Javed" });
+    const session = await api.signupVerify({ mobile: "9876511111", otp, kind: "solo" });
+    const seeded = await loginAs("imran");
+    // The reset from the console starts the world again: sign-up accounts go, seeded logins stay.
+    window.kkMockReset();
+    expect((await api.me()).user.name).toBe("Imran");
+    setToken(session.token);
+    for (const call of [api.me(), api.jobs(), type("Tiwari ji ke yahan bulb badla"), api.undo()]) {
+      const error = await failure(call);
+      expect(error).toMatchObject({ code: "no_session", status: 401 });
+    }
+    setToken(seeded.token);
+    expect((await api.jobs()).jobs).toHaveLength(9);
+  });
+
+  it("a seed just after India midnight keeps today's work on today", async () => {
+    // 00:00:04 on 28 Nov in India.
+    freshWorld(new Date("2026-11-27T18:30:04Z"));
+    await loginAs("meena");
+    const { jobs } = await api.jobs();
+    const today = jobs.filter((j) => j.completed_at && istDay(j.completed_at) === "2026-11-28");
+    expect(today.map((j) => j.number).sort()).toEqual([133, 134]);
+    for (const j of jobs)
+      expect(Date.parse(j.at)).toBeLessThanOrEqual(Date.parse("2026-11-27T18:30:04Z"));
+    const asked = await type("Aaj kya hua?");
+    expect(asked.reply.en).toContain("2 completed today");
+  });
+
   it("puts window.kkMockReset in place", async () => {
     await type("Gupta ji ke yahan teen bulb badle, 150 rupaye liye");
     expect(window.kkMockReset()).toEqual(expect.any(String));
@@ -307,25 +381,56 @@ describe("summary", () => {
     expect(inWindow.reduce((sum, j) => sum + j.total, 0)).toBe(s.received + s.pending);
   });
 
+  // The seed is relative to its day, so the same nine jobs fall into other months and weeks.
   it.each([
-    "2026-11-23T03:00:00Z",
-    "2026-11-28T12:00:00Z",
-    "2026-11-29T17:00:00Z",
-    "2026-12-02T08:00:00Z",
-    "2027-01-01T00:10:00Z",
-  ])("solo: received + pending = the four weeks, whatever the day (%s)", async (at) => {
-    freshWorld(new Date(at));
-    await loginAs("imran");
-    const s = await api.summary();
-    expect(s.received).toBe(3300);
-    expect(s.pending).toBe(650);
-    expect(s.jobs).toBe(8);
-    expect(s.weeks).toHaveLength(4);
-    expect(s.weeks.reduce((sum, w) => sum + w.earned, 0)).toBe(s.received + s.pending);
-    expect(s.pending_jobs.reduce((sum, j) => sum + j.total, 0)).toBe(s.pending);
-    const manager = await loginAs("meena").then(() => api.summary());
-    expect(manager.counts).toEqual({ open: 7, overdue: 2, waiting_parts: 3, to_confirm: 2 });
-  });
+    ["2026-11-23T03:00:00Z", "2026-11", 3300, 650, 8],
+    ["2026-11-28T12:00:00Z", "2026-11", 3300, 650, 8],
+    ["2026-11-29T17:00:00Z", "2026-11", 3300, 650, 8],
+    // 2 Dec: only the two jobs of 1 Dec are December's; the rest is November's money.
+    ["2026-12-02T08:00:00Z", "2026-12", 650, 400, 2],
+    // 1 Jan, early morning: nothing was finished this month yet.
+    ["2027-01-01T00:10:00Z", "2027-01", 0, 0, 0],
+  ])(
+    "solo: the tiles are the labelled month, the bars the last four weeks (%s)",
+    async (...row) => {
+      const [at, month, received, pending, count] = row;
+      freshWorld(new Date(at));
+      await loginAs("imran");
+      const s = await api.summary();
+      expect(s).toMatchObject({ month, received, pending, jobs: count });
+
+      // The same sums, worked out from the jobs list.
+      const { jobs } = await api.jobs();
+      const total = (list) => list.reduce((sum, j) => sum + j.total, 0);
+      const ofMonth = jobs.filter((j) => istDay(j.completed_at).slice(0, 7) === s.month);
+      expect(ofMonth).toHaveLength(s.jobs);
+      expect(total(ofMonth)).toBe(s.received + s.pending);
+      expect(total(ofMonth.filter((j) => j.payment === "received"))).toBe(s.received);
+
+      // The bars: four Monday to Sunday weeks ending with this one, whatever the month.
+      expect(s.weeks).toHaveLength(4);
+      const today = istDay(new Date(at));
+      expect(s.weeks[3].from <= today && today <= s.weeks[3].to).toBe(true);
+      for (const week of s.weeks) {
+        expect(new Date(`${week.from}T00:00:00Z`).getUTCDay()).toBe(1);
+        expect(new Date(`${week.to}T00:00:00Z`).getUTCDay()).toBe(0);
+        const inWeek = jobs.filter((j) => {
+          const day = istDay(j.completed_at);
+          return day >= week.from && day <= week.to;
+        });
+        expect(week.earned).toBe(total(inWeek));
+      }
+      expect(total(jobs.filter((j) => istDay(j.completed_at) >= s.weeks[0].from))).toBe(3950);
+
+      // Money owed stays on the list across the 1st, with its button.
+      expect(s.pending_jobs.map((j) => [j.customer_hi, j.total])).toEqual([
+        ["मेहता जी", 400],
+        ["राव जी", 250],
+      ]);
+      const manager = await loginAs("meena").then(() => api.summary());
+      expect(manager.counts).toEqual({ open: 7, overdue: 2, waiting_parts: 3, to_confirm: 2 });
+    },
+  );
 });
 
 describe("tap actions", () => {

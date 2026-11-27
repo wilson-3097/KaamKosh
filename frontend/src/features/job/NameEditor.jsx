@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { WifiOff } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api } from "@/api";
 import { Button, Field, Popup } from "@/components/kk";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
@@ -42,6 +42,7 @@ export default function NameEditor({ job, onClose, popupHost }) {
   const { present } = useVoice();
   const current = pick.field(job, "customer");
   const [value, setValue] = useState(current);
+  const labelId = useId();
 
   const save = useMutation({
     mutationFn: (name) => api.editJob(job.id, { field: "customer", value: name }),
@@ -68,6 +69,7 @@ export default function NameEditor({ job, onClose, popupHost }) {
           <Field
             big
             label={t("job.customer")}
+            labelId={labelId}
             value={value}
             onChange={(event) => setValue(event.target.value)}
             autoComplete="off"
@@ -96,7 +98,7 @@ export default function NameEditor({ job, onClose, popupHost }) {
   if (wide) {
     return (
       <Overlay host={popupHost}>
-        <Popup open onClose={onClose}>
+        <Popup open onClose={onClose} labelledBy={labelId}>
           {form}
         </Popup>
       </Overlay>

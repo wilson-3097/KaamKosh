@@ -288,9 +288,24 @@ describe("AnswerView", () => {
       expect(buttons[0].className).toContain("h-[48px]");
       fireEvent.click(buttons[0]);
       expect(env.markPaid).toHaveBeenCalledWith(7);
-      await waitFor(() => expect(voice.present).toHaveBeenCalledWith(fx.paid));
+      await waitFor(() => expect(voice.present).toHaveBeenCalledWith(fx.paid, { show: true }));
     },
   );
+
+  it("a Paid tap that finishes after the surface was closed opens nothing", async () => {
+    let finish;
+    env.markPaid = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const voice = surface("en", reply(fx.pending));
+    fireEvent.click(screen.getAllByRole("button", { name: "Paid" })[0]);
+    cleanup();
+    finish(fx.paid);
+    await waitFor(() => expect(voice.present).toHaveBeenCalledWith(fx.paid, { show: false }));
+  });
 
   it("says so when Paid cannot reach the API", async () => {
     env.markPaid = vi.fn().mockRejectedValue({ code: "network" });
@@ -449,6 +464,71 @@ describe("the web pop-up (W7 to W13)", () => {
     has("Saved", "₹450");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+function Dock({ voice }) {
+  env.voice = voice;
+  return (
+    <LanguageProvider initial="en">
+      <div className="relative">
+        <input aria-label="elsewhere" />
+        <VoiceDock />
+      </div>
+    </LanguageProvider>
+  );
+}
+
+describe("the web pop-up and the keyboard", () => {
+  it("moves focus to the reply's main button, then back to the text box", () => {
+    env.wide = true;
+    const idle = fakeVoice();
+    const view = render(<Dock voice={idle} />);
+    screen.getByRole("textbox", { name: "Type here…" }).focus();
+    view.rerender(<Dock voice={{ ...idle, phase: "thinking", heard: "hello" }} />);
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    view.rerender(<Dock voice={{ ...idle, phase: "reply", localError: "network" }} />);
+    expect(document.activeElement).toBe(button("Retry"));
+    view.rerender(<Dock voice={idle} />);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Type here…" }));
+  });
+
+  it("leaves the keyboard alone while the user types in another box", () => {
+    env.wide = true;
+    const idle = fakeVoice();
+    const view = render(<Dock voice={idle} />);
+    const other = screen.getByRole("textbox", { name: "elsewhere" });
+    other.focus();
+    view.rerender(<Dock voice={{ ...idle, ...reply(fx.savedSolo) }} />);
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("tells the provider while a dock is on screen", () => {
+    const detach = vi.fn();
+    const voice = show("en", <VoiceDock />, { attachDock: vi.fn(() => detach) });
+    expect(voice.attachDock).toHaveBeenCalledTimes(1);
+    cleanup();
+    expect(detach).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Waveform and reduced motion", () => {
+  const bars = () =>
+    [...document.querySelectorAll('[data-part="waveform"] > span')].map((bar) => bar.style.height);
+
+  it("follows the levels, and stays still under prefers-reduced-motion", () => {
+    const before = window.matchMedia;
+    try {
+      window.matchMedia = undefined;
+      surface("en", { phase: "listening", levels: Array(38).fill(1) });
+      expect(new Set(bars())).toEqual(new Set(["56px"]));
+      cleanup();
+      window.matchMedia = (query) => ({ matches: query.includes("prefers-reduced-motion") });
+      surface("en", { phase: "listening", levels: Array(38).fill(1) });
+      expect(bars().slice(0, 3)).toEqual(["20px", "27px", "15px"]);
+    } finally {
+      window.matchMedia = before;
+    }
   });
 });
 

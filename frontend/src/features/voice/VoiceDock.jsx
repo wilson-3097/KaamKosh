@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BottomBar, TextBar, useWide } from "@/components/kk";
 import { useT } from "@/i18n/index.jsx";
 import { ReplySurface, surfaceKind } from "./ReplySurface.jsx";
@@ -17,6 +17,7 @@ export default function VoiceDock({ screen = "jobs", jobId = null }) {
   const t = useT();
   const [text, setText] = useState("");
   const {
+    attachDock,
     setContext,
     phase,
     inputMode,
@@ -33,6 +34,16 @@ export default function VoiceDock({ screen = "jobs", jobId = null }) {
     setContext({ screen, jobId: Number.isFinite(id) ? id : null });
   }, [setContext, screen, id]);
 
+  // The provider ends the loop when no dock is left on screen.
+  useEffect(() => attachDock?.(), [attachDock]);
+
+  // Web: the text row gives way to the pop-up; when it comes back the keyboard returns to it.
+  const open = surfaceKind(voice) !== null;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) wasOpen.current = true;
+  }, [open]);
+
   const canSpeak = micAvailable && !micBlocked;
   const busy = phase === "thinking";
   const note = micBlocked ? t("reply.noMic") : undefined;
@@ -43,7 +54,6 @@ export default function VoiceDock({ screen = "jobs", jobId = null }) {
   }
 
   if (wide) {
-    const open = surfaceKind(voice) !== null;
     return (
       <div className="relative flex-none">
         {open ? (
@@ -55,6 +65,7 @@ export default function VoiceDock({ screen = "jobs", jobId = null }) {
             onSubmit={send}
             busy={busy}
             note={note}
+            autoFocus={wasOpen.current}
             withSpeak={canSpeak}
             onSpeak={startListening}
           />

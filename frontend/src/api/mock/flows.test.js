@@ -1,6 +1,6 @@
 // The canvas flows, end to end through the seam.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { api } from "../index.js";
+import { api, setToken } from "../index.js";
 import { setMockNow } from "./index.js";
 import { CANVAS_NOW, freshWorld, loginAs, type } from "./testkit.js";
 
@@ -598,5 +598,111 @@ describe("once-only", () => {
     await type(sentence);
     await type(sentence);
     expect((await api.jobs()).jobs).toHaveLength(11);
+  });
+});
+
+describe("fixes from the review", () => {
+  it("team: an amount said as received is a payment note, not a second charge", async () => {
+    await loginAs("raju");
+    const done = await type(COMPLETE);
+    expect(done.card.job).toMatchObject({ number: 141, total: 1500 });
+    const paid = await type("Sharma ji ki Swift, pandrah sau rupaye mil gaye", { job_id: 141 });
+    expect(paid.card).toMatchObject({
+      kind: "saved",
+      amount: 1500,
+      amount_kind: "payment",
+      payment: "received",
+    });
+    expect(paid.card.job).toMatchObject({ number: 141, total: 1500, payment: "received" });
+    expect(paid.reply.en).toBe("Saved on job 141 (Sharma ji, Swift): ₹1500 received.");
+    expect((await api.job(141)).timeline[0]).toMatchObject({
+      amount: 1500,
+      amount_kind: "payment",
+    });
+  });
+
+  it("solo: 'char sau rupaye mil gaye' marks the one pending job paid, and makes no new job", async () => {
+    await loginAs("imran");
+    const paid = await type("Mehta ji se char sau rupaye mil gaye");
+    expect(paid.intent).toBe("mark_paid");
+    expect(paid.reply.en).toBe("Saved for Mehta ji: ₹400 received.");
+    expect(await api.summary()).toMatchObject({ received: 3700, pending: 250, jobs: 8 });
+    expect((await api.jobs()).jobs).toHaveLength(9);
+    await api.undo();
+    expect(await api.summary()).toMatchObject({ received: 3300, pending: 650, jobs: 8 });
+  });
+
+  it("a correction that names another customer or job never changes the last job", async () => {
+    await loginAs("raju");
+    const saved = await type("Iyer ji ki i20, starter kharab hai, do hazaar ka kharcha hai");
+    expect(saved.card.job.number).toBe(138);
+    const before = (await api.job(138)).timeline[0].amount;
+
+    const other = await type("Nahi, Sharma ji ka amount barah sau hai");
+    expect(other.card).toMatchObject({ kind: "question", form: "jobs" });
+    const missing = await type("Nahi, job 999 ka amount barah sau hai");
+    expect(missing.card).toMatchObject({ kind: "error", doubt: true });
+    expect((await api.job(138)).timeline[0].amount).toBe(before);
+    expect((await api.job(138)).changes).toEqual([]);
+
+    // Naming the job itself, or no one, still corrects it.
+    const named = await type("Nahi, Iyer ji ka amount barah sau hai");
+    expect(named.reply.en).toBe("Job 138 (Iyer ji, i20): amount changed from ₹2000 to ₹1200.");
+  });
+
+  it("a correction answered from the question card corrects the chosen job", async () => {
+    await loginAs("imran");
+    await type("Gupta ji ke yahan bulb badla, 500 rupaye liye");
+    const asked = await type("Nahi, Sharma ji ka amount barah sau hai");
+    expect(asked.card).toMatchObject({ kind: "question", form: "jobs" });
+    expect(asked.card.choices).toHaveLength(2);
+    const choice = asked.card.choices[0];
+    const fixed = await api.say({
+      screen: "jobs",
+      source: "choice",
+      text: choice.text,
+      job_id: choice.job_id,
+    });
+    expect(fixed.intent).toBe("correct");
+    expect(fixed.card.job).toMatchObject({ id: choice.job_id, customer: "Sharma ji", total: 1200 });
+    const gupta = (await api.jobs()).jobs.find((j) => j.customer === "Gupta ji" && j.total === 500);
+    expect(gupta).toBeTruthy();
+  });
+
+  it("undo of a new job is refused once someone else added work to it", async () => {
+    const meena = await loginAs("meena");
+    const made = await type("Naya job, Verma ji ki Activa, self start nahi ho raha");
+    expect(made.card.job.number).toBe(142);
+    await loginAs("raju");
+    await type("Verma ji ki Activa, self start theek kiya, saat sau rupaye, gaadi de di");
+    setToken(meena.token);
+    const undone = await type("Hata do");
+    expect(undone.card).toEqual({ kind: "error", retry: false, doubt: true });
+    expect(undone.reply.en).toBe("That job changed since. Say a new update.");
+    const row = (await api.jobs()).jobs.find((j) => j.number === 142);
+    expect(row).toMatchObject({ status: "completed", total: 700 });
+  });
+
+  it("undo of a correction is refused once the job has a later update", async () => {
+    const raju = await loginAs("raju");
+    await type("Iyer ji ki i20, starter kharab hai, pandrah sau ka kharcha hai");
+    await type("Nahi, amount barah sau hai");
+    await loginAs("salim");
+    await type("Iyer ji ki i20, starter badal diya, gaadi de di");
+    setToken(raju.token);
+    const undone = await api.undo();
+    expect(undone.card).toEqual({ kind: "error", retry: false, doubt: true });
+    const amounts = (await api.job(138)).timeline.map((u) => u.amount);
+    expect(amounts).toContain(1200);
+    expect(amounts).not.toContain(1500);
+  });
+
+  it("undo of a correction still works while nothing was added", async () => {
+    await loginAs("raju");
+    await type("Iyer ji ki i20, starter kharab hai, pandrah sau ka kharcha hai");
+    await type("Nahi, amount barah sau hai");
+    const undone = await api.undo();
+    expect(undone.card).toEqual({ kind: "done", can_undo: false });
+    expect((await api.job(138)).timeline[0].amount).toBe(1500);
   });
 });

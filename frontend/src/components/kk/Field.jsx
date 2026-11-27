@@ -4,19 +4,27 @@ import { useT } from "@/i18n/index.jsx";
 import { cn } from "./cn.js";
 
 /** The small grey label above a field. */
-export function FieldLabel({ htmlFor, className, children }) {
+export function FieldLabel({ htmlFor, id, className, children }) {
   return (
-    <label htmlFor={htmlFor} className={cn("px-1 text-small font-semibold text-ink-2", className)}>
+    <label
+      id={id}
+      htmlFor={htmlFor}
+      className={cn("px-1 text-small font-semibold text-ink-2", className)}
+    >
       {children}
     </label>
   );
 }
 
-function Group({ id, label, hint, children }) {
+function Group({ id, labelId, label, hint, children }) {
   if (!label && !hint) return children;
   return (
     <div className="flex flex-col gap-2">
-      {label ? <FieldLabel htmlFor={id}>{label}</FieldLabel> : null}
+      {label ? (
+        <FieldLabel id={labelId} htmlFor={id}>
+          {label}
+        </FieldLabel>
+      ) : null}
       {children}
       {hint ? <div className="px-1 text-small text-ink-2">{hint}</div> : null}
     </div>
@@ -26,13 +34,14 @@ function Group({ id, label, hint, children }) {
 /**
  * A text input: 56px, radius 14, 1.5px border that turns ink on focus.
  * `big` is the 60px form field with 22px bold text (a name). `label` and `hint` wrap it in a group.
+ * `labelId` lands on the label, so a dialog around the field can be named by it.
  * Everything else (value, onChange with the native event, placeholder…) goes to the <input>.
  */
-export function Field({ label, hint, big = false, id, className, ...props }) {
+export function Field({ label, labelId, hint, big = false, id, className, ...props }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
-    <Group id={fieldId} label={label} hint={hint}>
+    <Group id={fieldId} labelId={labelId} label={label} hint={hint}>
       <input
         id={fieldId}
         type="text"
@@ -51,6 +60,17 @@ export function Field({ label, hint, big = false, id, className, ...props }) {
 /** "9000000001" is shown as "90000 00001". */
 function grouped(digits) {
   return digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
+}
+
+/**
+ * The ten digits of what was typed, pasted or filled in. A whole number that came with the
+ * country code ("+91 90000 00001") or a leading 0 loses that prefix, not its last digits.
+ */
+export function mobileDigits(text) {
+  let digits = String(text ?? "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 10);
 }
 
 /**
@@ -77,7 +97,7 @@ export function PhoneField({ value = "", onChange, label, hint, id, className, .
           inputMode="numeric"
           autoComplete="tel-national"
           value={grouped(value)}
-          onChange={(event) => onChange?.(event.target.value.replace(/\D/g, "").slice(0, 10))}
+          onChange={(event) => onChange?.(mobileDigits(event.target.value))}
           className="tabular min-w-0 flex-1 self-stretch border-0 bg-transparent text-heading font-semibold text-ink outline-none"
           {...props}
         />

@@ -176,6 +176,15 @@ describe("voiceReducer", () => {
     expect(voiceReducer(state, { type: "reset" }).context).toEqual({ screen: "job", jobId: 141 });
   });
 
+  it("unblocked brings the Speak control back and drops the banner", () => {
+    const state = run([{ type: "blocked" }, { type: "unblocked" }]);
+    expect(state.micBlocked).toBe(false);
+    expect(state.typing).toBe(false);
+    expect(state.localError).toBeNull();
+    expect(inputModeOf(state, true)).toBe("voice");
+    expect(voiceReducer(initialVoiceState, { type: "unblocked" })).toBe(initialVoiceState);
+  });
+
   it("reset forgets a blocked mic and the last reply", () => {
     const state = run([
       { type: "blocked" },

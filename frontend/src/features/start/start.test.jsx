@@ -128,6 +128,30 @@ describe("LoginPage", () => {
     has("Sent to +91 98765 43210");
   });
 
+  it("keeps the ten digits of a pasted number that came with +91 or a leading 0", () => {
+    open("/login", { lang: "en" });
+    const field = screen.getByLabelText("Mobile number");
+    fireEvent.change(field, { target: { value: "+91 90000 00001" } });
+    expect(field.value).toBe("90000 00001");
+    fireEvent.change(field, { target: { value: "09000000001" } });
+    expect(field.value).toBe("90000 00001");
+    fireEvent.change(field, { target: { value: "91234 567890" } });
+    expect(field.value).toBe("91234 56789");
+    expect(button("Next").disabled).toBe(false);
+  });
+
+  it("keeps the pinned buttons clear of the home bar", () => {
+    open("/login");
+    expect(button("आगे").parentElement.className).toContain(
+      "pb-[max(12px,env(safe-area-inset-bottom))]",
+    );
+    cleanup();
+    open("/login/otp", { state: { mobile: IMRAN } });
+    expect(button("शुरू करें").parentElement.className).toContain(
+      "pb-[max(24px,env(safe-area-inset-bottom))]",
+    );
+  });
+
   it("has no back button on the web", () => {
     view.wide = true;
     open("/login");
@@ -178,6 +202,14 @@ describe("OtpPage", () => {
       fireEvent.change(boxes()[index + 1], { target: { value: digit } });
     });
     await waitFor(() => expect(where()).toBe("/jobs|hi|in|solo"));
+  });
+
+  it("ends at the address the login was asked from", async () => {
+    open("/login", { lang: "en", state: { from: "/summary" } });
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: IMRAN } });
+    fireEvent.click(button("Next"));
+    typeOtp(IMRAN_OTP);
+    await waitFor(() => expect(where()).toBe("/summary|en|in|solo"));
   });
 
   it("says to wait after too many tries, and names a lost network", async () => {

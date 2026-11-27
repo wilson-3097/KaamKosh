@@ -34,7 +34,10 @@ export function SessionProvider({ children }) {
   const drop = useCallback(() => {
     setToken(null);
     writeStored(KEY, null);
-    queryClient.clear();
+    // Everything read with the session goes; the public passport page keeps its own query, which
+    // would otherwise stay a skeleton for ever if it was still loading.
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "passport" });
+    queryClient.getMutationCache().clear();
     setState({ status: "out", me: null });
   }, [queryClient]);
 

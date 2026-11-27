@@ -1,6 +1,6 @@
 import { Clock, History, Mic, TriangleAlert, Undo2, Volume2, WifiOff } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useT } from "@/i18n/index.jsx";
 import { cn } from "./cn.js";
 import { DoubtCircle, SavedTick } from "./icons.jsx";
@@ -49,8 +49,35 @@ export function Sheet({ open, onClose, children, labelledBy, title, className })
  * The web's pop-up card: radius 24, 1px line border, padding 24, a soft shadow. No scrim and not
  * modal: the page stays live around it. It pins itself to the bottom of the nearest positioned
  * parent (the list column), 24px up. Escape calls `onClose` when one is given.
+ * Opening it, or a new `focusKey` (its inside changed), moves the keyboard to its main button (the
+ * last one), unless something inside already has it or the user is typing in a box elsewhere;
+ * closing gives the keyboard back.
  */
-export function Popup({ open, onClose, children, labelledBy, className }) {
+export function Popup({ open, onClose, children, labelledBy, focusKey, className }) {
+  const card = useRef(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new focusKey means a new inside
+  useEffect(() => {
+    const node = card.current;
+    if (!open || !node) return;
+    const active = document.activeElement;
+    if (active && active !== node && node.contains(active)) return;
+    // The page stays live beside the card: never pull the keyboard out of a box being typed in.
+    if (active?.matches?.("input, textarea, select, [contenteditable='true']")) return;
+    const buttons = node.querySelectorAll("button:not([disabled])");
+    (buttons[buttons.length - 1] ?? node).focus({ preventScroll: true });
+  }, [open, focusKey]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const before = document.activeElement;
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body) return;
+      if (before?.isConnected && before !== document.body) before.focus?.({ preventScroll: true });
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open || !onClose) return undefined;
     const onKey = (event) => {
@@ -63,13 +90,15 @@ export function Popup({ open, onClose, children, labelledBy, className }) {
   if (!open) return null;
   return (
     <div
+      ref={card}
+      tabIndex={-1}
       role="dialog"
       aria-modal="false"
       aria-labelledby={labelledBy}
       data-part="popup"
       className={cn(
         "absolute inset-x-0 bottom-6 z-[5] flex max-h-[calc(100%-48px)] flex-col overflow-y-auto",
-        "animate-fade-in rounded-sheet border border-line bg-surface p-6 shadow-popup",
+        "animate-fade-in rounded-sheet border border-line bg-surface p-6 shadow-popup outline-none",
         className,
       )}
     >
@@ -79,11 +108,17 @@ export function Popup({ open, onClose, children, labelledBy, className }) {
 }
 
 /** A Sheet on the phone and a Popup on the web, with the same inside. */
-export function Surface({ open, onClose, children, labelledBy, title, className }) {
+export function Surface({ open, onClose, children, labelledBy, title, focusKey, className }) {
   const wide = useWide();
   if (wide) {
     return (
-      <Popup open={open} onClose={onClose} labelledBy={labelledBy} className={className}>
+      <Popup
+        open={open}
+        onClose={onClose}
+        labelledBy={labelledBy}
+        focusKey={focusKey}
+        className={className}
+      >
         {children}
       </Popup>
     );

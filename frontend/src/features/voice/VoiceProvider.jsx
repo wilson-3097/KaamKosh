@@ -54,14 +54,22 @@ const VoiceContext = createContext(null);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Reject with a network-coded error when the call takes too long. */
-function withTimeout(promise, ms) {
+/**
+ * Reject with a network-coded error when the call takes too long.
+ * An answer that still comes after that goes to `onLate`.
+ */
+function withTimeout(promise, ms, onLate) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject({ code: "network", status: 0 }), ms);
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      reject({ code: "network", status: 0 });
+    }, ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
-        resolve(value);
+        if (late) onLate?.(value);
+        else resolve(value);
       },
       (error) => {
         clearTimeout(timer);
@@ -71,12 +79,15 @@ function withTimeout(promise, ms) {
   });
 }
 
-/** Run one client action. While the server says it is still working on it, ask again. */
-async function callAction(action) {
+/**
+ * Run one client action. While the server says it is still working on it, ask again.
+ * `onLate(response)` gets an answer that arrives after the wait was given up.
+ */
+async function callAction(action, onLate) {
   for (let attempt = 0; ; attempt += 1) {
     try {
       const call = action.kind === "undo" ? api.undo() : api.say(action.payload);
-      return await withTimeout(call, SAY_TIMEOUT_MS);
+      return await withTimeout(call, SAY_TIMEOUT_MS, onLate);
     } catch (error) {
       if (error?.code !== "in_progress" || attempt >= BUSY_TRIES) throw error;
       await wait(BUSY_WAIT_MS);
@@ -102,7 +113,7 @@ export function VoiceProvider({
   capabilities = DEFAULT_CAPABILITIES,
   speech = DEFAULT_SPEECH,
 }) {
-  const { me, setMode } = useSession();
+  const { me, setMode, logout } = useSession();
   const { lang } = useLang();
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
@@ -115,12 +126,24 @@ export function VoiceProvider({
 
   // The newest values, for callbacks that must stay the same between renders.
   const live = useRef({});
-  live.current = { state, lang, engineKind, engines, capabilities, speech, setMode, queryClient };
+  live.current = {
+    state,
+    lang,
+    engineKind,
+    engines,
+    capabilities,
+    speech,
+    setMode,
+    logout,
+    queryClient,
+  };
 
   const run = useRef(0); // grows with every new action; a late result of an old one is not shown
   const session = useRef(null); // the open engine: { handle, kind, started }
   const lastAction = useRef(null); // what Retry sends again
   const lastLevel = useRef(0);
+  const docks = useRef(0); // how many VoiceDocks are on screen
+  const dockTimer = useRef(null);
 
   useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
 
@@ -168,10 +191,22 @@ export function VoiceProvider({
       const mine = run.current;
       lastAction.current = action;
       try {
-        const response = await callAction(action);
-        if (mine === run.current) lastAction.current = null;
+        // Too late to show, but the server did save it: the lists must still be fetched again.
+        const response = await callAction(action, (late) => take(late, false));
+        // The server asked for the same thing again (retry: true): keep it for the Retry button.
+        const again = response?.card?.kind === "error" && response.card.retry === true;
+        if (mine === run.current && !again) lastAction.current = null;
         take(response, mine === run.current);
-      } catch {
+      } catch (error) {
+        // The session is gone: sign out here too, instead of calling it a network failure.
+        if (error?.code === "no_session") {
+          if (mine === run.current) {
+            lastAction.current = null;
+            dispatch({ type: "cancel" });
+          }
+          live.current.logout?.();
+          return;
+        }
         if (mine === run.current) failWith("network");
       }
     },
@@ -244,7 +279,8 @@ export function VoiceProvider({
         session.current = null;
         const code = error?.code;
         if (code === "cancelled") dispatch({ type: "cancel" });
-        else if (code === "denied" || (code === "failed" && !current.started)) blockMic();
+        // Only a real refusal blocks the mic; any other failure can be tried again.
+        else if (code === "denied") blockMic();
         else if (code === "network") {
           lastAction.current = null;
           failWith("network");
@@ -347,8 +383,17 @@ export function VoiceProvider({
   }, [perform, startListening]);
 
   const present = useCallback(
-    (response) => {
+    (response, { show = true } = {}) => {
+      // Nobody is looking any more (the surface was closed): only refresh the data.
+      if (!show) {
+        take(response, false);
+        return;
+      }
       if (!response) return;
+      // The mic may still be open beside the web pop-up: close it, as dismiss() does.
+      const current = session.current;
+      session.current = null;
+      current?.handle?.cancel();
       run.current += 1;
       lastAction.current = null;
       take(response, true);
@@ -365,6 +410,24 @@ export function VoiceProvider({
     live.current.speech.stopSpeaking();
     dispatch({ type: "dismiss" });
   }, []);
+
+  /**
+   * A VoiceDock is on screen; call the returned function when it leaves. When the last one is
+   * gone (a page without a dock), the loop ends: the mic closes and nothing is shown later.
+   */
+  const attachDock = useCallback(() => {
+    docks.current += 1;
+    clearTimeout(dockTimer.current);
+    return () => {
+      docks.current -= 1;
+      clearTimeout(dockTimer.current);
+      // One tick later, so going from one page with a dock to another changes nothing.
+      dockTimer.current = setTimeout(() => {
+        if (docks.current > 0 || live.current.state.phase === "idle") return;
+        dismiss();
+      }, 0);
+    };
+  }, [dismiss]);
 
   const setContext = useCallback((next) => {
     dispatch({ type: "context", screen: next?.screen, jobId: next?.jobId ?? null });
@@ -384,6 +447,27 @@ export function VoiceProvider({
     if (listening && state.secondsLeft === 0) stopListening();
   }, [listening, state.secondsLeft, stopListening]);
 
+  // A blocked mic comes back once the browser allows it again (the user changed the setting).
+  const micBlocked = state.micBlocked;
+  useEffect(() => {
+    if (!micBlocked) return;
+    let on = true;
+    const check = async () => {
+      if (document.visibilityState === "hidden") return;
+      const permission = await live.current.capabilities.micPermission();
+      if (on && (permission === "granted" || permission === "prompt")) {
+        dispatch({ type: "unblocked" });
+      }
+    };
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      on = false;
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [micBlocked]);
+
   // Signed out: close the mic and forget the last reply.
   useEffect(() => {
     if (signedIn) return;
@@ -398,6 +482,7 @@ export function VoiceProvider({
   // Leaving the app: release the mic and stop the voice.
   useEffect(
     () => () => {
+      clearTimeout(dockTimer.current);
       session.current?.handle?.cancel();
       session.current = null;
       live.current.speech.stopSpeaking();
@@ -419,6 +504,7 @@ export function VoiceProvider({
       speaking,
       highlightJobId: state.highlightJobId,
       context: state.context,
+      attachDock,
       setContext,
       startListening,
       stopListening,
@@ -438,6 +524,7 @@ export function VoiceProvider({
       state,
       micAvailable,
       speaking,
+      attachDock,
       setContext,
       startListening,
       stopListening,

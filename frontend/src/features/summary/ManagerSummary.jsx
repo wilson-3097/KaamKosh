@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Check, List, Package, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "@/api";
@@ -18,14 +18,10 @@ function ToConfirm({ jobs }) {
   const t = useT();
   const pick = usePick();
   const voice = useVoice();
-  const queryClient = useQueryClient();
   const confirm = useMutation({
     mutationFn: () => api.confirmAll(),
-    onSuccess: (response) => {
-      voice.present(response);
-      queryClient.invalidateQueries({ queryKey: ["summary"] });
-      queryClient.invalidateQueries({ queryKey: ["jobs"] });
-    },
+    // present() shows the answer and reads the lists again.
+    onSuccess: (response) => voice.present(response),
   });
 
   if (jobs.length === 0) return <QuietLine>{t("summary.nothingToConfirm")}</QuietLine>;

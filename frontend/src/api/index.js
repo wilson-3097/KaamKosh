@@ -20,9 +20,20 @@ export function setAdapter(next) {
   adapter = next ?? mockAdapter;
 }
 
-// A failure of these kinds may be sent again as the same action, so it keeps its client_id.
+// A failure of these kinds may be sent again as the same action, so it keeps its client_id:
+// for a short while, and only until some other action goes through. After that the same call
+// is a new action and gets a new id (a kept id would replay the old answer and save nothing).
 const RETRYABLE = new Set(["network", "in_progress", "server_error", "slow_down"]);
+const RETRY_WINDOW_MS = 30 * 1000;
+/** @type {Map<string, { id: string, at: number }>} */
 const pendingIds = new Map();
+
+function keptId(key) {
+  const kept = pendingIds.get(key);
+  if (kept && Date.now() - kept.at < RETRY_WINDOW_MS) return kept.id;
+  pendingIds.delete(key);
+  return null;
+}
 
 function actionKey(name, args) {
   return JSON.stringify([token, name, args], (_key, value) =>
@@ -45,16 +56,20 @@ async function call(name, args, once = false, givenId = null) {
     clientId = givenId;
   } else if (once) {
     key = actionKey(name, args);
-    clientId = pendingIds.get(key) ?? newId();
-    pendingIds.set(key, clientId);
+    clientId = keptId(key) ?? newId();
+    pendingIds.set(key, { id: clientId, at: Date.now() });
   }
   try {
     const result = await adapter(name, { token, args, clientId });
-    if (key) pendingIds.delete(key);
+    // An action went through: every failed one before it is over, a later one is new.
+    if (once) pendingIds.clear();
     return result;
   } catch (thrown) {
     const error = toApiError(thrown);
-    if (key && !RETRYABLE.has(error.code)) pendingIds.delete(key);
+    if (key) {
+      if (RETRYABLE.has(error.code)) pendingIds.set(key, { id: clientId, at: Date.now() });
+      else pendingIds.delete(key);
+    }
     throw error;
   }
 }

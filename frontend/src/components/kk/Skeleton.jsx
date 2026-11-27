@@ -1,8 +1,8 @@
 import { cn } from "./cn.js";
 
-/** One grey block that pulses while something loads. Size it with `className`. */
+/** One still grey block shown while something loads. Size it with `className`. */
 export function Skeleton({ className }) {
-  return <span className={cn("block animate-pulse rounded-mark bg-sunken", className)} />;
+  return <span className={cn("block rounded-mark bg-sunken", className)} />;
 }
 
 /** A card of `rows` placeholder rows, the height of real job rows, shown while a list loads. */

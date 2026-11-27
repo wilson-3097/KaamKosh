@@ -215,4 +215,19 @@ describe("intents", () => {
     expect(question.intent).toBe("unknown");
     expect(question.question).toBe(true);
   });
+
+  it("quarter words straight before the multiplier: sava sau, paune sau", () => {
+    expect(parseAmount("sava sau")).toBe(125);
+    expect(parseAmount("सवा सौ")).toBe(125);
+    expect(parseAmount("paune sau")).toBe(75);
+    expect(parseAmount("sava hazaar")).toBe(1250);
+    // The forms that already worked stay as they were.
+    expect(parseAmount("dedh sau")).toBe(150);
+    expect(parseAmount("paune do sau")).toBe(175);
+    expect(parseAmount("sava do sau")).toBe(225);
+    expect(parseAmount("saadhe teen hazaar")).toBe(3500);
+    expect(parseAmount("sau")).toBe(100);
+    const p = parse("Sharma ji ke yahan pankha lagaya, sava sau rupaye liye", solo);
+    expect(p.amount).toBe(125);
+  });
 });

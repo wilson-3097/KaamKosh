@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
@@ -26,21 +26,27 @@ vi.mock("@/features/voice/VoiceDock.jsx", async () => {
   };
 });
 
-async function open(who, { lang = "hi", path = "/jobs" } = {}) {
-  session.me = await loginAs(who);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+let client;
+
+function tree(lang, path) {
+  return (
     <QueryClientProvider client={client}>
       <LanguageProvider initial={lang}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
-            <Route path="/jobs" element={<JobsPage />} />
-            <Route path="/jobs/:id" element={<JobsPage />} />
+            <Route path="/jobs/:id?" element={<JobsPage />} />
           </Routes>
         </MemoryRouter>
       </LanguageProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+async function open(who, { lang = "hi", path = "/jobs" } = {}) {
+  session.me = await loginAs(who);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(tree(lang, path));
+  return { ...view, redraw: () => view.rerender(tree(lang, path)) };
 }
 
 const rowOf = (text) => screen.getByText(text).closest("a");
@@ -188,5 +194,45 @@ describe("JobsPage on the web (W4, W11)", () => {
     expect(
       screen.getByText("Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees."),
     ).toBeTruthy();
+  });
+
+  it("keeps the open job open when the refreshed list comes back in another order", async () => {
+    await open("raju");
+    expect(await screen.findByText("जॉब 141")).toBeTruthy();
+    const { jobs } = await api.jobs();
+    expect(jobs[0].id).toBe(141);
+    const reordered = [...jobs].reverse();
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: reordered });
+    await act(() => client.refetchQueries({ queryKey: ["jobs"] }));
+    expect(row(141).getAttribute("aria-current")).toBe("true");
+    expect(row(reordered[0].id).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByText("जॉब 141")).toBeTruthy();
+  });
+
+  it("stays on the job in the address when an older save is still marked", async () => {
+    voice.highlightJobId = 141;
+    const view = await open("raju", { lang: "en", path: "/jobs/139" });
+    expect(await screen.findByText("Job 139")).toBeTruthy();
+    expect(row(139).getAttribute("aria-current")).toBe("true");
+    // A save made while the page is open does move the selection (W9).
+    voice.highlightJobId = 140;
+    view.redraw();
+    expect(await screen.findByText("Job 140")).toBeTruthy();
+    expect(row(140).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("names the name editor's pop-up", async () => {
+    await open("raju", { lang: "en", path: "/jobs/141" });
+    fireEvent.click(await screen.findByRole("button", { name: "Sharma ji" }));
+    expect(await screen.findByRole("dialog", { name: "Customer" })).toBeTruthy();
+  });
+});
+
+describe("JobsPage while loading", () => {
+  it("draws still skeleton rows", async () => {
+    await open("raju");
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(document.querySelector(".animate-pulse")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "खुले जॉब · 7" })).toBeTruthy();
   });
 });

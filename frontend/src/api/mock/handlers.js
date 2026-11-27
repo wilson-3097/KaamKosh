@@ -127,7 +127,9 @@ function logChange(ctx, job, update, field, oldValue, newValue) {
 }
 
 function remember(ctx, last, job) {
-  ctx.session.last = { ...last, at: ctx.now.getTime() };
+  // The marks say what existed when this was saved: undo refuses once the job has more.
+  const mark = { update: ctx.db.seq.update, change: ctx.db.seq.change };
+  ctx.session.last = { ...last, at: ctx.now.getTime(), mark };
   if (job) ctx.session.recent = { job_id: job.id, at: ctx.now.getTime() };
 }
 
@@ -228,6 +230,9 @@ function makeJob(ctx, fields) {
   return job;
 }
 
+/** As the backend: an amount said with a payment and no work is money received, not a new charge. */
+const isPaymentNote = (p) => Boolean(p.payment) && !p.diagnosis && !p.work_done && !p.needs;
+
 function makeUpdate(ctx, job, p, said, extra = {}) {
   ctx.db.seq.update += 1;
   const update = {
@@ -242,7 +247,7 @@ function makeUpdate(ctx, job, p, said, extra = {}) {
     work_done: p.work_done,
     needs: p.needs,
     amount: p.amount,
-    amount_kind: p.amount === null ? null : p.amountKind,
+    amount_kind: p.amount === null ? null : isPaymentNote(p) ? "payment" : p.amountKind,
     payment: p.payment,
     status: p.status,
     kind: p.costRequest ? "cost_request" : "update",
@@ -720,7 +725,9 @@ function correct(ctx, p, said, pageJob) {
   let row = null;
   if (p.customer || p.vehicle || p.jobNumber !== null) {
     const found = findTeamJob(ctx, p, said, pageJob, "correct");
-    row = found.job ?? null;
+    // A job that was named but not found is asked about, never swapped for the last one.
+    if (found.response) return found.response;
+    row = found.job;
   }
   row = row ?? pageJob;
   if (!row && ctx.session.last?.job_id) {
@@ -975,7 +982,7 @@ function say(ctx, input) {
   // The answer to a question card: do what the choice says, whatever the sentence names.
   if (source === "choice" && team) {
     if (create) return createJob(ctx, p, said, p.intent);
-    if (pageJob) return applyUpdate(ctx, pageJob, p, said);
+    if (pageJob && p.intent !== "correct") return applyUpdate(ctx, pageJob, p, said);
   }
 
   switch (p.intent) {
@@ -1003,9 +1010,9 @@ function say(ctx, input) {
       return soloSave(ctx, p, said, "new_job");
     case "update_job": {
       if (!team) {
-        // "Paise mil gaye" about one pending job marks it paid; anything else is new work.
-        const onlyPaid =
-          p.payment === "received" && p.amount === null && !p.work_done && !p.diagnosis && !p.needs;
+        // "Paise mil gaye", with or without the amount, about one pending job marks it paid;
+        // anything else is new work.
+        const onlyPaid = p.payment === "received" && isPaymentNote(p);
         if (onlyPaid) {
           const pendingOf = p.customer
             ? openJobs(ctx, (j) => j.customer_id === p.customer.id).filter(
@@ -1054,6 +1061,12 @@ function undo(ctx, transcript = null) {
   }
   const before = view(ctx, row);
   if (before.confirmed && !isManager(ctx)) return fail("undo", transcript, R.closed(), true);
+  // Undo works only while nothing was added to that job after the change it removes.
+  const mark = last.mark;
+  const addedSince =
+    Boolean(mark) &&
+    (db.updates.some((u) => u.job_id === row.id && u.id > mark.update && isLive(u)) ||
+      db.changes.some((c) => c.job_id === row.id && c.id > mark.change));
   const dropMade = () => {
     if (last.made_vehicle) db.vehicles = db.vehicles.filter((v) => v.id !== last.made_vehicle);
     if (last.made_customer) db.customers = db.customers.filter((c) => c.id !== last.made_customer);
@@ -1066,7 +1079,7 @@ function undo(ctx, transcript = null) {
       session.last = null;
       return fail("undo", transcript, R.nothingToUndo(), true);
     }
-    if (later) return fail("undo", transcript, R.changedSince(before), true);
+    if (later || addedSince) return fail("undo", transcript, R.changedSince(before), true);
     update.deleted_by = ctx.user.id;
     update.deleted_at = ctx.nowIso;
     if (update.creates_job) {
@@ -1079,6 +1092,8 @@ function undo(ctx, transcript = null) {
       can_undo: false,
     });
   }
+
+  if (addedSince) return fail("undo", transcript, R.changedSince(before), true);
 
   if (last.type === "new_job") {
     row.deleted = true;
@@ -1248,10 +1263,12 @@ export function handle(name, { token = null, args = [], clientId } = {}) {
   if (!PUBLIC.has(name)) {
     const session = token ? db.sessions[token] : null;
     const user = session ? byId(db.users, session.user_id) : null;
-    if (!session || !user) throw apiError("no_session");
+    const shop = user ? byId(db.shops, user.shop_id) : null;
+    // A session whose user is gone (the world was seeded again) is no session.
+    if (!session || !user || !shop) throw apiError("no_session");
     ctx.session = session;
     ctx.user = user;
-    ctx.shop = byId(db.shops, user.shop_id);
+    ctx.shop = shop;
   }
 
   let replayKey = null;

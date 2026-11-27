@@ -5,16 +5,20 @@ import { AppMark, Button, PhoneField } from "@/components/kk";
 import { useT } from "@/i18n/index.jsx";
 import { StartFrame } from "./parts.jsx";
 
-/** Login: the app's name and the mobile number. Next opens the OTP screen with the number. */
+/**
+ * Login: the app's name and the mobile number. Next opens the OTP screen with the number, and
+ * with `from` (the address that asked for the login), which the OTP screen returns to.
+ */
 export default function LoginPage() {
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobile, setMobile] = useState(() => location.state?.mobile ?? "");
+  const from = location.state?.from;
   const ready = mobile.length === 10;
 
   const next = () => {
-    if (ready) navigate("/login/otp", { state: { mobile } });
+    if (ready) navigate("/login/otp", { state: { mobile, from } });
   };
 
   return (

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { RotateCw, WifiOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
 import { Button, ListSkeleton } from "@/components/kk";
@@ -47,7 +47,8 @@ function Failed({ onRetry }) {
 /**
  * Jobs. On the phone: the list, with the Type and Speak bar pinned under it; a row opens the job
  * page. On the web: the list column (480) with the text box at its foot and the open job (560)
- * beside it; a row selects in place, and with no job in the address the first one is open.
+ * beside it; a row selects in place, and with no job in the address the first one is open. The
+ * open job stays open until another is chosen: a refreshed or re-sorted list never swaps it.
  */
 export default function JobsPage() {
   const wide = useIsWide();
@@ -56,6 +57,9 @@ export default function JobsPage() {
   const { me } = useSession();
   const { highlightJobId } = useVoice();
   const [popupHost, setPopupHost] = useState(null);
+  const [pinned, setPinned] = useState(null);
+  // The save this page was opened with is old news: only a later one moves the selection.
+  const followed = useRef(highlightJobId);
 
   const solo = me?.shop?.kind === "solo";
   const refresh = (me?.features ?? []).includes("refresh");
@@ -69,13 +73,22 @@ export default function JobsPage() {
   // On the web the job just saved opens beside the list (canvas W9).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new save moves the selection
   useEffect(() => {
+    if (followed.current === highlightJobId) return;
+    followed.current = highlightJobId;
     if (!wide || !highlightJobId) return;
     if (String(highlightJobId) !== params.id)
       navigate(`/jobs/${highlightJobId}`, { replace: true });
   }, [wide, highlightJobId]);
 
   const wanted = params.id === undefined ? null : Number(params.id);
-  const selected = wide ? (jobs.find((job) => job.id === wanted) ?? jobs[0] ?? null) : null;
+  const selected = wide
+    ? (jobs.find((job) => job.id === wanted) ??
+      jobs.find((job) => job.id === pinned) ??
+      jobs[0] ??
+      null)
+    : null;
+  // Remember the job that is open, so the 5 s refresh cannot put another in its place.
+  if (selected && selected.id !== pinned) setPinned(selected.id);
 
   let content;
   if (query.isPending) {

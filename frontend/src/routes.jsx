@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import JobPage from "@/features/job/JobPage.jsx";
 import JobsPage from "@/features/jobs/JobsPage.jsx";
 import MyWorkPage from "@/features/mywork/MyWorkPage.jsx";
@@ -7,6 +7,7 @@ import PassportPage from "@/features/mywork/PassportPage.jsx";
 import LanguagePage from "@/features/start/LanguagePage.jsx";
 import LoginPage from "@/features/start/LoginPage.jsx";
 import OtpPage from "@/features/start/OtpPage.jsx";
+import { afterLogin } from "@/features/start/parts.jsx";
 import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
@@ -36,8 +37,9 @@ function Home() {
 function StartOnly({ needsLang = false }) {
   const { status } = useSession();
   const { chosen } = useLang();
+  const location = useLocation();
   if (status === "loading") return <Quiet />;
-  if (status === "in" && chosen) return <Navigate to="/jobs" replace />;
+  if (status === "in" && chosen) return <Navigate to={afterLogin(location.state)} replace />;
   if (needsLang && !chosen) return <Navigate to="/language" replace />;
   return <Outlet />;
 }
@@ -46,9 +48,11 @@ function StartOnly({ needsLang = false }) {
 function SignedIn({ wrap: Wrap }) {
   const { status } = useSession();
   const { chosen } = useLang();
+  const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (!chosen) return <Navigate to="/language" replace />;
-  if (status !== "in") return <Navigate to="/login" replace />;
+  // The address is kept, so the login ends where the person was going.
+  if (status !== "in") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return (
     <Wrap>
       <Outlet />
@@ -63,9 +67,15 @@ function Section({ name, children }) {
   return children;
 }
 
-/** /jobs/:id is a pushed page on the phone and the right-hand panel of Jobs on the web. */
+/**
+ * /jobs and /jobs/:id. A job is a pushed page on the phone and the right-hand panel of Jobs on the
+ * web. One route holds both addresses, so on the web the list stays mounted (its scroll and the
+ * typed text survive) when a job is opened.
+ */
 function JobRoute() {
-  return useIsWide() ? <JobsPage /> : <JobPage />;
+  const { id } = useParams();
+  const wide = useIsWide();
+  return wide || id === undefined ? <JobsPage /> : <JobPage />;
 }
 
 /** Every route. `wrap` is a component put around the signed-in pages only. */
@@ -84,8 +94,7 @@ export default function AppRoutes({ wrap = Fragment }) {
         <Route path="/signup/team" element={<SignupTeamPage />} />
       </Route>
       <Route element={<SignedIn wrap={wrap} />}>
-        <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/jobs/:id" element={<JobRoute />} />
+        <Route path="/jobs/:id?" element={<JobRoute />} />
         <Route
           path="/summary"
           element={
