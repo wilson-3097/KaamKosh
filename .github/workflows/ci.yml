@@ -23,10 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose build
-      - name: The database starts and the image reaches it
-        run: |
-          docker compose up -d --wait db
-          docker compose run --rm api node -e "const c = new (require('pg').Client)({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query('select 1')).then(() => c.end())"
-      - name: The web build is in the image
-        run: docker compose run --rm --no-deps api test -f /app/web/dist/index.html
+      - name: Start everything, with no keys
+        run: docker compose up -d --build --wait
+      - name: The fresh-clone check
+        run: scripts/smoke.sh http://localhost:8080
+      - name: Logs, if it failed
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v

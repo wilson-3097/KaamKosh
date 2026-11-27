@@ -1,0 +1,78 @@
+// Every value the design marks "a proposal" or "unconfirmed" lives here, so one edit changes it.
+import type { Feature } from "@kaamkosh/shared/types";
+
+export const FEATURES: Feature[] = []; // P1 items switched on (design section 8)
+
+export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
+export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
+export const AUDIO_TYPES = {
+  "audio/webm": ".webm",
+  "audio/mp4": ".m4a",
+  "audio/wav": ".wav",
+} as const;
+
+export const LOGIN_TRIES = 5;
+export const LOGIN_WINDOW_MS = 60_000;
+
+export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
+// Placeholders. Sizing rule (open question 2): daily cap x seconds a sentence x days up <= the key's balance.
+export const PROVIDER_DAILY_CAP = { sarvam: 300, model: 2000 };
+
+export const STT_TIMEOUT_MS = 6000;
+export const MODEL_TIMEOUT_MS = 4000;
+export const ACTIVE_HOURS = 48;
+export const NAHI_UNDO_MS = 30_000;
+export const STALE_CLAIM_MS = 15_000;
+export const PROVIDER_OFF_MS = 10 * 60_000; // after a payment or auth refusal, try the provider again
+export const MODEL_MAX_ENTRIES = 40;
+export const BARE_AMOUNT_MIN = 50;
+
+// Speech to text: Sarvam. Checked against its documentation on 27 Nov, unconfirmed until phone tests T1 and T4.
+export const STT_URL = "https://api.sarvam.ai/speech-to-text";
+export const STT_MODEL = "saaras:v4";
+export const STT_MODE = "codemix"; // T1 may switch it to "translit"
+export const STT_LANGUAGE = "hi-IN";
+export const STT_MAX_KEYTERMS = 50;
+
+// The model. One key turns it on; the base URL and model can come from the environment.
+export const LLM_DEFAULT_BASE_URL: string = "https://api.groq.com/openai/v1";
+export const LLM_DEFAULT_MODEL: string = "openai/gpt-oss-20b"; // T5 may pick another: set LLM_MODEL, no code change
+export const LLM_REASONING_EFFORT = "low";
+
+export type Login = {
+  name: string;
+  phone: string;
+  otp: string;
+  role: "manager" | "technician" | "solo";
+};
+
+// Design section 9. The numbers are a proposal; Wilson may change them.
+export const TEAM_LOGINS: Login[] = [
+  { name: "Imran", phone: "9000000001", otp: "1111", role: "solo" },
+  { name: "Meena", phone: "9000000002", otp: "2222", role: "manager" },
+  { name: "Raju", phone: "9000000003", otp: "3333", role: "technician" },
+  { name: "Salim", phone: "9000000004", otp: "4444", role: "technician" },
+  { name: "Deepak", phone: "9000000005", otp: "5555", role: "technician" },
+];
+
+export type JudgeKit = { imran: Login; raju: Login; meena: Login };
+export const JUDGE_KITS: JudgeKit[] = [1, 2, 3, 4].map((k) => ({
+  imran: {
+    name: "Imran",
+    phone: `9000010${String(k).padStart(3, "0")}`,
+    otp: `710${k}`,
+    role: "solo",
+  },
+  raju: {
+    name: "Raju",
+    phone: `9000020${String(k).padStart(3, "0")}`,
+    otp: `720${k}`,
+    role: "technician",
+  },
+  meena: {
+    name: "Meena",
+    phone: `9000030${String(k).padStart(3, "0")}`,
+    otp: `730${k}`,
+    role: "manager",
+  },
+}));

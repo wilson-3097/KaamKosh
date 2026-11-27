@@ -1,0 +1,664 @@
+// The sample world of design section 10, built by one function and run five times:
+// once for the team and once for each judge kit, each in shops of its own.
+
+import { JUDGE_KITS, type Login, TEAM_LOGINS } from "./config.ts";
+import { clearAll, connect, type Db, isEmpty } from "./db.ts";
+import { recomputeJob } from "./recompute.ts";
+import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
+
+type Role = Login["role"];
+type Person = {
+  name: string;
+  spoken: string;
+  phone: string | null;
+  otp: string | null;
+  role: Role;
+};
+type World = {
+  imran: Person;
+  meena: Person;
+  raju: Person;
+  salim: Person;
+  deepak: Person;
+  kit: boolean;
+};
+
+type UpdateSeed = {
+  job: number; // the job's number in its shop
+  by: string; // the member's name
+  at: Date;
+  transcript: string;
+  diagnosis?: string;
+  work?: string;
+  needs?: string;
+  amount?: number;
+  kind?: "charged" | "estimate";
+  payment?: "received" | "pending";
+  status?: "in_progress" | "waiting_parts" | "completed";
+};
+
+const SPOKEN: Record<string, string> = {
+  Imran: "इमरान",
+  Meena: "मीना",
+  Raju: "राजू",
+  Salim: "सलीम",
+  Deepak: "दीपक",
+};
+
+function worldFrom(
+  imran: Login,
+  meena: Login,
+  raju: Login,
+  salim: Login | null,
+  deepak: Login | null,
+  kit: boolean,
+): World {
+  const p = (l: Login | null, name: string, role: Role): Person => ({
+    name,
+    spoken: SPOKEN[name] ?? name,
+    phone: l?.phone ?? null,
+    otp: l?.otp ?? null,
+    role,
+  });
+  return {
+    imran: p(imran, "Imran", "solo"),
+    meena: p(meena, "Meena", "manager"),
+    raju: p(raju, "Raju", "technician"),
+    salim: p(salim, "Salim", "technician"),
+    deepak: p(deepak, "Deepak", "technician"),
+    kit,
+  };
+}
+
+function worlds(): World[] {
+  const by = (n: string) => TEAM_LOGINS.find((l) => l.name === n) ?? null;
+  const team = worldFrom(
+    by("Imran") as Login,
+    by("Meena") as Login,
+    by("Raju") as Login,
+    by("Salim"),
+    by("Deepak"),
+    false,
+  );
+  const kits = JUDGE_KITS.map((k) => worldFrom(k.imran, k.meena, k.raju, null, null, true));
+  return [team, ...kits];
+}
+
+async function insertId(q: Db, sql: string, params: unknown[]): Promise<number> {
+  const rows = await q.query<{ id: number }>(`${sql} RETURNING id`, params);
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error("insert returned no id");
+  return id;
+}
+
+async function insertUpdates(
+  q: Db,
+  jobIds: Map<number, number>,
+  userIds: Map<string, number>,
+  ups: UpdateSeed[],
+) {
+  // Oldest first, so that ids follow time.
+  const sorted = [...ups].sort((a, b) => a.at.getTime() - b.at.getTime());
+  for (const u of sorted) {
+    await q.query(
+      `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind, payment, status, source, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11)`,
+      [
+        jobIds.get(u.job),
+        userIds.get(u.by),
+        u.transcript,
+        u.diagnosis ?? null,
+        u.work ?? null,
+        u.needs ?? null,
+        u.amount ?? null,
+        u.kind ?? null,
+        u.payment ?? null,
+        u.status ?? null,
+        iso(u.at),
+      ],
+    );
+  }
+}
+
+async function recomputeAll(q: Db, jobIds: Map<number, number>) {
+  for (const id of jobIds.values()) await recomputeJob(q, id);
+}
+
+/** The UTC instant of 11:00 India time, `daysAgo` days before the seed day. */
+function daysAgoAt(now: Date, daysAgo: number): Date {
+  return new Date(istDayStartUtc(addDays(istDay(now), -daysAgo)).getTime() + 11 * 3_600_000);
+}
+
+type Cust = { name: string; spoken: string; place?: string };
+type Vehicle = { label: string; spoken: string; last4: string };
+
+// Thirteen made-up customers for jobs 117 to 132. None is Sharma, Verma, Reddy or one of Imran's, and no vehicle is a Baleno.
+const OTHERS: { c: Cust; v: Vehicle }[] = [
+  {
+    c: { name: "Agarwal ji", spoken: "अग्रवाल जी" },
+    v: { label: "Innova", spoken: "इनोवा", last4: "1101" },
+  },
+  {
+    c: { name: "Bhatt ji", spoken: "भट्ट जी" },
+    v: { label: "City", spoken: "सिटी", last4: "2202" },
+  },
+  {
+    c: { name: "Chopra ji", spoken: "चोपड़ा जी" },
+    v: { label: "Creta", spoken: "क्रेटा", last4: "3303" },
+  },
+  {
+    c: { name: "Desai ji", spoken: "देसाई जी" },
+    v: { label: "Ertiga", spoken: "अर्टिगा", last4: "4404" },
+  },
+  {
+    c: { name: "Ghosh ji", spoken: "घोष जी" },
+    v: { label: "Brezza", spoken: "ब्रेज़ा", last4: "5505" },
+  },
+  {
+    c: { name: "Hegde ji", spoken: "हेगड़े जी" },
+    v: { label: "Tiago", spoken: "टियागो", last4: "6606" },
+  },
+  {
+    c: { name: "Jain ji", spoken: "जैन जी" },
+    v: { label: "Nexon", spoken: "नेक्सॉन", last4: "7707" },
+  },
+  {
+    c: { name: "Kapoor ji", spoken: "कपूर जी" },
+    v: { label: "Scooty", spoken: "स्कूटी", last4: "8808" },
+  },
+  {
+    c: { name: "Lal ji", spoken: "लाल जी" },
+    v: { label: "Jupiter", spoken: "जुपिटर", last4: "9909" },
+  },
+  {
+    c: { name: "Menon ji", spoken: "मेनन जी" },
+    v: { label: "Hunter", spoken: "हंटर", last4: "1212" },
+  },
+  {
+    c: { name: "Naik ji", spoken: "नाइक जी" },
+    v: { label: "Platina", spoken: "प्लेटिना", last4: "1313" },
+  },
+  {
+    c: { name: "Pillai ji", spoken: "पिल्लै जी" },
+    v: { label: "Fortuner", spoken: "फॉर्च्यूनर", last4: "1414" },
+  },
+  {
+    c: { name: "Qureshi ji", spoken: "कुरैशी जी" },
+    v: { label: "Thar", spoken: "थार", last4: "1515" },
+  },
+];
+const OTHER_WORK = [
+  "oil aur filter badla",
+  "brake pad badle",
+  "battery badli",
+  "chain set kasa",
+  "clutch cable badli",
+  "tyre badle",
+  "AC gas bhari",
+  "wheel balancing kiya",
+  "plug badle",
+  "engine tuning ki",
+  "silencer theek kiya",
+  "headlight badli",
+  "service kiya",
+];
+const OTHER_AMOUNT = [900, 1400, 3200, 650, 400, 2400, 1800, 500, 350, 1200, 700, 600, 1100];
+const TECHS = ["Raju", "Salim", "Deepak"];
+
+async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
+  const shopId = await insertId(
+    q,
+    "INSERT INTO shop (name, kind) VALUES ('Meena Service Centre', 'team')",
+    [],
+  );
+  const userIds = new Map<string, number>();
+  for (const p of [w.meena, w.raju, w.salim, w.deepak]) {
+    userIds.set(
+      p.name,
+      await insertId(
+        q,
+        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [shopId, p.name, p.spoken, p.phone, p.otp, p.role, w.kit],
+      ),
+    );
+  }
+  const meena = userIds.get("Meena");
+
+  const customer = (c: Cust) =>
+    insertId(
+      q,
+      "INSERT INTO customer (shop_id, name, name_spoken, place) VALUES ($1, $2, $3, $4)",
+      [shopId, c.name, c.spoken, c.place ?? null],
+    );
+  const machine = (customerId: number, v: Vehicle) =>
+    insertId(
+      q,
+      "INSERT INTO machine (shop_id, customer_id, label, label_spoken, plate_last4) VALUES ($1, $2, $3, $4, $5)",
+      [shopId, customerId, v.label, v.spoken, v.last4],
+    );
+
+  const named: Record<string, { c: number; m: number }> = {};
+  const add = async (key: string, c: Cust, v: Vehicle) => {
+    const cid = await customer(c);
+    named[key] = { c: cid, m: await machine(cid, v) };
+  };
+  const sharma = await customer({ name: "Sharma ji", spoken: "शर्मा जी" });
+  const sharmaSwift = await machine(sharma, { label: "Swift", spoken: "स्विफ्ट", last4: "1234" });
+  const sharmaWagon = await machine(sharma, { label: "WagonR", spoken: "वैगन आर", last4: "4321" });
+  await add(
+    "khan",
+    { name: "Khan sahab", spoken: "खान साहब" },
+    { label: "Splendor", spoken: "स्प्लेंडर", last4: "2468" },
+  );
+  await add(
+    "iyer",
+    { name: "Iyer ji", spoken: "अय्यर जी" },
+    { label: "i20", spoken: "आई ट्वेंटी", last4: "7788" },
+  );
+  await add(
+    "joshi",
+    { name: "Joshi ji", spoken: "जोशी जी" },
+    { label: "Pulsar", spoken: "पल्सर", last4: "9090" },
+  );
+  await add(
+    "patel",
+    { name: "Patel ji", spoken: "पटेल जी" },
+    { label: "Alto", spoken: "अल्टो", last4: "3141" },
+  );
+  await add(
+    "singh",
+    { name: "Singh ji", spoken: "सिंह जी" },
+    { label: "Bolero", spoken: "बोलेरो", last4: "5566" },
+  );
+  await add(
+    "dubey",
+    { name: "Dubey ji", spoken: "दुबे जी" },
+    { label: "Dzire", spoken: "डिज़ायर", last4: "6021" },
+  );
+  await add(
+    "thomas",
+    { name: "Thomas ji", spoken: "थॉमस जी" },
+    { label: "Access", spoken: "एक्सेस", last4: "8810" },
+  );
+  await add(
+    "verma",
+    { name: "Verma ji", spoken: "वर्मा जी" },
+    { label: "Activa", spoken: "एक्टिवा", last4: "5678" },
+  );
+  const others: { c: number; m: number }[] = [];
+  for (const o of OTHERS) {
+    const cid = await customer(o.c);
+    others.push({ c: cid, m: await machine(cid, o.v) });
+  }
+
+  const today = istDay(now);
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+
+  type JobSeed = {
+    n: number;
+    c: number;
+    m: number;
+    complaint: string | null;
+    due: string | null;
+    to: string;
+    created: Date;
+    repeat: boolean;
+    confirm: boolean;
+  };
+  const jobs: JobSeed[] = [];
+  const ups: UpdateSeed[] = [];
+
+  // Jobs 117 to 132: completed and confirmed, 54 down to 4 days before the seed, at 11:00 India time (so 3 to 56 days at any hour). Sharma's Swift twice, Verma's Activa once.
+  const fixed: Record<
+    number,
+    { c: number; m: number; work: string; amount: number; repeat: boolean }
+  > = {
+    3: { c: sharma, m: sharmaSwift, work: "oil aur filter badla", amount: 1100, repeat: false },
+    7: {
+      c: named.verma?.c ?? 0,
+      m: named.verma?.m ?? 0,
+      work: "self start theek kiya",
+      amount: 750,
+      repeat: false,
+    },
+    11: { c: sharma, m: sharmaSwift, work: "clutch plate badli", amount: 3600, repeat: true },
+  };
+  let other = 0;
+  for (let i = 0; i < 16; i++) {
+    const n = 117 + i;
+    const f = fixed[i];
+    const o = f ? null : others[other];
+    const work = f?.work ?? OTHER_WORK[other] ?? "service kiya";
+    const amount = f?.amount ?? OTHER_AMOUNT[other] ?? 500;
+    if (!f) other++;
+    const tech = TECHS[i % 3] as string;
+    const done = daysAgoAt(now, 54 - Math.ceil((i * 50) / 15));
+    jobs.push({
+      n,
+      c: f?.c ?? o?.c ?? 0,
+      m: f?.m ?? o?.m ?? 0,
+      complaint: null,
+      due: null,
+      to: tech,
+      created: new Date(done.getTime() - 86_400_000),
+      repeat: f?.repeat ?? false,
+      confirm: true,
+    });
+    ups.push({
+      job: n,
+      by: tech,
+      at: done,
+      transcript: `${work}, ${amount} rupaye`,
+      work,
+      amount,
+      kind: "charged",
+      status: "completed",
+      payment: "received",
+    });
+  }
+
+  // Jobs 133 and 134: completed today, awaiting the OK. Stamped at `now` itself so they stay "today" at 00:01.
+  for (const [n, key, tech, work, amount] of [
+    [133, "dubey", "Salim", "service aur wash kiya", 1500],
+    [134, "thomas", "Deepak", "brake oil badla", 600],
+  ] as const) {
+    const ids = named[key];
+    jobs.push({
+      n,
+      c: ids?.c ?? 0,
+      m: ids?.m ?? 0,
+      complaint: null,
+      due: today,
+      to: tech,
+      created: hoursAgo(26),
+      repeat: false,
+      confirm: false,
+    });
+    ups.push({
+      job: n,
+      by: tech,
+      at: now,
+      transcript: `${work}, ${amount} rupaye`,
+      work,
+      amount,
+      kind: "charged",
+      status: "completed",
+    });
+  }
+
+  // Jobs 135 to 141: the open ones.
+  const open: {
+    n: number;
+    c: number;
+    m: number;
+    complaint: string | null;
+    due: string;
+    to: string;
+    created: Date;
+    repeat?: boolean;
+  }[] = [
+    {
+      n: 135,
+      c: named.singh?.c ?? 0,
+      m: named.singh?.m ?? 0,
+      complaint: "gaadi bandh ho jaati hai",
+      due: today,
+      to: "Raju",
+      created: hoursAgo(50),
+    },
+    {
+      n: 136,
+      c: named.patel?.c ?? 0,
+      m: named.patel?.m ?? 0,
+      complaint: "AC thanda nahi karta",
+      due: addDays(today, -2),
+      to: "Deepak",
+      created: hoursAgo(120),
+    },
+    {
+      n: 137,
+      c: named.joshi?.c ?? 0,
+      m: named.joshi?.m ?? 0,
+      complaint: "chain se awaaz",
+      due: addDays(today, 2),
+      to: "Salim",
+      created: hoursAgo(70),
+    },
+    {
+      n: 138,
+      c: named.iyer?.c ?? 0,
+      m: named.iyer?.m ?? 0,
+      complaint: "start nahi hoti",
+      due: addDays(today, 1),
+      to: "Raju",
+      created: hoursAgo(60),
+    },
+    {
+      n: 139,
+      c: named.khan?.c ?? 0,
+      m: named.khan?.m ?? 0,
+      complaint: "chain dheeli hai",
+      due: addDays(today, -1),
+      to: "Deepak",
+      created: hoursAgo(100),
+    },
+    {
+      n: 140,
+      c: sharma,
+      m: sharmaWagon,
+      complaint: "service due hai",
+      due: today,
+      to: "Salim",
+      created: hoursAgo(30),
+    },
+    {
+      n: 141,
+      c: sharma,
+      m: sharmaSwift,
+      complaint: "brake se awaaz aa rahi hai",
+      due: addDays(today, 1),
+      to: "Raju",
+      created: hoursAgo(2),
+      repeat: true,
+    },
+  ];
+  for (const j of open) jobs.push({ ...j, repeat: j.repeat ?? false, confirm: false });
+  ups.push(
+    { job: 135, by: "Raju", at: hoursAgo(20), transcript: "kaam chalu hai", status: "in_progress" },
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(48),
+      transcript: "gas leak mili, kaam chalu hai",
+      diagnosis: "gas leak mili",
+      status: "in_progress",
+    },
+    {
+      job: 137,
+      by: "Salim",
+      at: hoursAgo(40),
+      transcript: "parts ka wait hai",
+      status: "waiting_parts",
+    },
+    {
+      job: 138,
+      by: "Raju",
+      at: hoursAgo(10),
+      transcript: "battery chahiye, saadhe chaar hazaar ka kharcha hai",
+      needs: "battery",
+      amount: 4500,
+      kind: "estimate",
+      status: "waiting_parts",
+    },
+    {
+      job: 139,
+      by: "Deepak",
+      at: hoursAgo(30),
+      transcript: "chain set chahiye, atharah sau ka kharcha hai",
+      needs: "chain set",
+      amount: 1800,
+      kind: "estimate",
+      status: "waiting_parts",
+    },
+    {
+      job: 140,
+      by: "Salim",
+      at: hoursAgo(5),
+      transcript: "WagonR ka kaam chalu hai",
+      status: "in_progress",
+    },
+  );
+
+  jobs.sort((a, b) => a.n - b.n);
+  const jobIds = new Map<number, number>();
+  const seenMachine = new Set<number>();
+  for (const j of jobs) {
+    const id = await insertId(
+      q,
+      `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, due_date, assigned_to, is_repeat, created_by, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        shopId,
+        j.n,
+        j.c,
+        j.m,
+        j.complaint,
+        j.due,
+        userIds.get(j.to),
+        j.repeat,
+        meena,
+        iso(j.created),
+      ],
+    );
+    jobIds.set(j.n, id);
+    seenMachine.add(j.m);
+  }
+  await insertUpdates(q, jobIds, userIds, ups);
+  await recomputeAll(q, jobIds);
+  for (const j of jobs.filter((x) => x.confirm)) {
+    await q.query(
+      "UPDATE job SET confirmed_by = $2, confirmed_at = completed_at + interval '3 hours' WHERE id = $1",
+      [jobIds.get(j.n), meena],
+    );
+  }
+}
+
+// Imran's twelve jobs, over eight weeks, oldest first: customer key, the work, the amount, days ago, payment.
+const IMRAN_JOBS: [string, string, number, number, "received" | "pending"][] = [
+  ["mehta", "geyser ka element badla", 850, 53, "received"],
+  ["yadav", "switch board naya lagaya", 1200, 48, "received"],
+  ["sharma", "switch board ki wiring theek ki", 900, 42, "received"],
+  ["bose", "inverter ki battery jodi", 600, 37, "received"],
+  ["nair", "fan ka capacitor badla", 250, 31, "received"],
+  ["rao", "MCB badla", 450, 26, "received"],
+  ["mehta", "kitchen ki wiring badli", 2400, 21, "pending"],
+  ["yadav", "tube light holder badla", 150, 16, "received"],
+  ["gupta", "dukaan ka meter board theek kiya", 1800, 12, "received"],
+  ["bose", "do fan lagaye", 1400, 9, "pending"],
+  ["sharma", "pankhe ka regulator badla", 300, 6, "received"],
+  ["nair", "socket badla", 200, 3, "received"],
+];
+const IMRAN_PEOPLE: Record<string, { name: string; spoken: string; place?: string }> = {
+  sharma: { name: "Sharma ji", spoken: "शर्मा जी", place: "Sector 12" },
+  gupta: { name: "Gupta ji", spoken: "गुप्ता जी", place: "dukaan" },
+  mehta: { name: "Mehta ji", spoken: "मेहता जी" },
+  yadav: { name: "Yadav ji", spoken: "यादव जी" },
+  bose: { name: "Bose ji", spoken: "बोस जी" },
+  nair: { name: "Nair ji", spoken: "नायर जी" },
+  rao: { name: "Rao ji", spoken: "राव जी" },
+};
+
+async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
+  const shopId = await insertId(
+    q,
+    "INSERT INTO shop (name, kind, trade) VALUES ('Imran Electricals', 'solo', 'electrician')",
+    [],
+  );
+  const imran = await insertId(
+    q,
+    `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap) VALUES ($1, $2, $3, $4, $5, 'solo', $6)`,
+    [shopId, w.imran.name, w.imran.spoken, w.imran.phone, w.imran.otp, w.kit],
+  );
+  const customers = new Map<string, number>();
+  for (const [key, c] of Object.entries(IMRAN_PEOPLE)) {
+    customers.set(
+      key,
+      await insertId(
+        q,
+        "INSERT INTO customer (shop_id, name, name_spoken, place) VALUES ($1, $2, $3, $4)",
+        [shopId, c.name, c.spoken, c.place ?? null],
+      ),
+    );
+  }
+  const jobIds = new Map<number, number>();
+  const ups: UpdateSeed[] = [];
+  let n = 0;
+  for (const [key, work, amount, daysAgo, payment] of IMRAN_JOBS) {
+    n++;
+    const done = daysAgoAt(now, daysAgo);
+    jobIds.set(
+      n,
+      await insertId(
+        q,
+        "INSERT INTO job (shop_id, number, customer_id, created_by, created_at) VALUES ($1, $2, $3, $4, $5)",
+        [shopId, n, customers.get(key), imran, iso(new Date(done.getTime() - 3_600_000))],
+      ),
+    );
+    ups.push({
+      job: n,
+      by: "Imran",
+      at: done,
+      transcript: `${work}, ${amount} rupaye`,
+      work,
+      amount,
+      kind: "charged",
+      payment,
+      status: "completed",
+    });
+  }
+  await insertUpdates(q, jobIds, new Map([["Imran", imran]]), ups);
+  await recomputeAll(q, jobIds);
+}
+
+async function seedAll(q: Db, now: Date, worldCount: number): Promise<void> {
+  for (const w of worlds().slice(0, worldCount)) {
+    await seedSolo(q, now, w);
+    await seedTeam(q, now, w);
+  }
+}
+
+/** Seeds all five worlds (or the first `worldCount`: tests seed only the team) in one transaction. False, and nothing written, when the database has data. */
+export async function seedIfEmpty(db: Db, now: Date, worldCount = 5): Promise<boolean> {
+  if (!(await isEmpty(db))) return false;
+  await db.tx(null, (q) => seedAll(q, now, worldCount));
+  return true;
+}
+
+/** Deletes every row of every table, then seeds, in one transaction. It ends every session. */
+export async function resetAndSeed(db: Db, now: Date): Promise<void> {
+  await db.tx(null, async (q) => {
+    await clearAll(q);
+    await seedAll(q, now, 5);
+  });
+}
+
+if (import.meta.main) {
+  if (!process.argv.includes("--reset")) {
+    console.error(
+      "usage: node src/seed.ts --reset   (deletes all data, then seeds the sample world)",
+    );
+    process.exit(1);
+  }
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    console.error("DATABASE_URL is not set");
+    process.exit(1);
+  }
+  const db = await connect(url);
+  try {
+    await resetAndSeed(db, new Date());
+    console.log("Seeded: 5 worlds (the team and 4 judge kits). Every session has ended.");
+  } finally {
+    await db.close();
+  }
+}

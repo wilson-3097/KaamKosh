@@ -8,9 +8,12 @@
     "start": "node src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "test:coverage": "node --test --experimental-test-coverage"
+    "test:coverage": "node --test --experimental-test-coverage",
+    "seed:reset": "node --env-file-if-exists=../.env src/seed.ts --reset"
   },
   "dependencies": {
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^11.0.0",
     "@kaamkosh/shared": "*",
     "fastify": "^5.12.8",
     "pg": "^8.23.1"

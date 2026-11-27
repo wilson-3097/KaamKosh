@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { buildApp } from "./app.ts";
+import { closeTestDb, makeKit } from "./testkit.ts";
+
+after(closeTestDb);
+
+const get = async (
+  env: Record<string, string>,
+  url: string,
+  headers: Record<string, string> = {},
+) => {
+  const kit = await makeKit({ env, seed: false });
+  const res = await kit.app.inject({ method: "GET", url, headers });
+  return { status: res.statusCode, body: res.body, headers: res.headers };
+};
+const health = async (env: Record<string, string>) => {
+  const r = await get(env, "/api/health");
+  assert.equal(r.status, 200);
+  return JSON.parse(r.body) as { mode: unknown; version: string };
+};
+
+test("health with no keys", async () => {
+  const h = await health({});
+  assert.deepEqual(h.mode, { speech: "none", nlu: "rules", limited: false });
+  assert.ok(h.version.length > 0);
+});
+
+test("health with every key set", async () => {
+  const h = await health({
+    SARVAM_API_KEY: "x",
+    LLM_API_KEY: "y",
+    LLM_BASE_URL: "https://llm.test/v1",
+    LLM_MODEL: "m",
+  });
+  assert.deepEqual(h.mode, { speech: "sarvam", nlu: "model", limited: false });
+});
+
+test("one key turns the model on, with Groq's base URL and model as the defaults", async () => {
+  assert.deepEqual((await health({ LLM_API_KEY: "y" })).mode, {
+    speech: "none",
+    nlu: "model",
+    limited: false,
+  });
+  assert.deepEqual((await health({ LLM_API_KEY: "  " })).mode, {
+    speech: "none",
+    nlu: "rules",
+    limited: false,
+  });
+  assert.deepEqual((await health({ LLM_BASE_URL: "https://x", LLM_MODEL: "m" })).mode, {
+    speech: "none",
+    nlu: "rules",
+    limited: false,
+  });
+});
+
+test("a model key and a model, with no base URL, uses the default base URL", async () => {
+  assert.equal(
+    ((await health({ LLM_API_KEY: "y", LLM_MODEL: "m" })).mode as { nlu: string }).nlu,
+    "model",
+  );
+});
+
+test("an unknown path and a wrong method are 404 JSON", async () => {
+  const a = await get({}, "/api/nope");
+  assert.equal(a.status, 404);
+  assert.deepEqual(JSON.parse(a.body), { error: "not_found" });
+  const kit = await makeKit({ seed: false });
+  const b = await kit.app.inject({ method: "POST", url: "/api/health" });
+  assert.equal(b.statusCode, 404);
+  assert.deepEqual(JSON.parse(b.body), { error: "not_found" });
+});
+
+test("a route that throws is a bare 500", async () => {
+  const kit = await makeKit({ seed: false });
+  const app = buildApp({ db: kit.db, now: () => new Date(), env: {}, fetch });
+  app.get("/api/boom", async () => {
+    throw new Error("secret detail");
+  });
+  const res = await app.inject({ method: "GET", url: "/api/boom" });
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(JSON.parse(res.body), { error: "server_error" });
+});
+
+test("malformed JSON is 400 and an oversize body is 413", async () => {
+  const kit = await makeKit({ seed: false });
+  const app = buildApp({ db: kit.db, now: () => new Date(), env: {}, fetch });
+  app.post("/api/echo", async (req) => req.body);
+  const bad = await app.inject({
+    method: "POST",
+    url: "/api/echo",
+    headers: { "content-type": "application/json" },
+    payload: "{nope",
+  });
+  assert.equal(bad.statusCode, 400);
+  assert.deepEqual(JSON.parse(bad.body), { error: "bad_request" });
+  const big = await app.inject({
+    method: "POST",
+    url: "/api/echo",
+    headers: { "content-type": "application/json" },
+    payload: JSON.stringify({ x: "a".repeat(11_000) }),
+  });
+  assert.equal(big.statusCode, 413);
+  assert.deepEqual(JSON.parse(big.body), { error: "too_large" });
+});
+
+test("the web app: files, the fallback to index.html, and never a file outside the folder", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  mkdirSync(join(root, "assets"));
+  writeFileSync(join(root, "index.html"), "<html>home</html>");
+  writeFileSync(join(root, "assets", "a.js"), "console.log(1)");
+  writeFileSync(join(root, "..", "kk-outside.txt"), "secret");
+  const env = { WEB_DIR: root };
+  assert.equal((await get(env, "/")).body, "<html>home</html>");
+  assert.equal((await get(env, "/assets/a.js")).body, "console.log(1)");
+  assert.equal((await get(env, "/jobs/12")).body, "<html>home</html>");
+  for (const evil of [
+    "/../kk-outside.txt",
+    "/assets/%2e%2e/%2e%2e/kk-outside.txt",
+    "/%2e%2e/kk-outside.txt",
+  ]) {
+    const r = await get(env, evil);
+    assert.ok(!r.body.includes("secret"), evil);
+  }
+  assert.equal((await get(env, "/api/nope")).status, 404);
+});
+
+test("with WEB_DIR unset a GET outside /api is 404", async () => {
+  assert.equal((await get({}, "/")).status, 404);
+});
+
+test("CORS answers a listed origin and nobody else", async () => {
+  const env = { CORS_ORIGINS: "https://app.test, https://other.test" };
+  const listed = await get(env, "/api/health", { origin: "https://other.test" });
+  assert.equal(listed.headers["access-control-allow-origin"], "https://other.test");
+  assert.equal(listed.headers.vary, "Origin");
+  assert.equal(
+    (await get(env, "/api/health", { origin: "https://evil.test" })).headers[
+      "access-control-allow-origin"
+    ],
+    undefined,
+  );
+  assert.equal(
+    (await get({}, "/api/health", { origin: "https://app.test" })).headers[
+      "access-control-allow-origin"
+    ],
+    undefined,
+  );
+  const kit = await makeKit({ env, seed: false });
+  const pre = await kit.app.inject({
+    method: "OPTIONS",
+    url: "/api/jobs",
+    headers: { origin: "https://app.test" },
+  });
+  assert.equal(pre.statusCode, 204);
+  assert.match(String(pre.headers["access-control-allow-headers"]), /Authorization/);
+  assert.match(String(pre.headers["access-control-allow-methods"]), /POST/);
+});
+
+test("health is 503 when the database fails", async () => {
+  const kit = await makeKit({ seed: false });
+  const broken = {
+    ...kit.db,
+    query: async () => {
+      throw new Error("db down");
+    },
+  } as typeof kit.db;
+  const app = buildApp({ db: broken, now: () => new Date(), env: {}, fetch });
+  const res = await app.inject({ method: "GET", url: "/api/health" });
+  assert.equal(res.statusCode, 503);
+});

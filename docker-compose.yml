@@ -36,6 +36,19 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Not a secret. Set to the live link's address once it exists.
       LIVE_URL: ""
+    healthcheck:
+      # Node's own fetch, so the image needs no curl.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
     restart: unless-stopped
 
 volumes:

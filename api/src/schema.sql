@@ -1,0 +1,167 @@
+-- Postgres 17. Every statement is idempotent, so applying this file again is safe.
+-- Ids are identity integers, money is integer, times are timestamptz, due_date is date, JSON is jsonb.
+
+CREATE TABLE IF NOT EXISTS shop (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('solo', 'team')),
+  trade text NOT NULL DEFAULT 'general',
+  team_code text
+);
+
+CREATE TABLE IF NOT EXISTS "user" (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id),
+  name text NOT NULL,
+  name_spoken text,
+  phone text UNIQUE,
+  otp text,
+  role text NOT NULL CHECK (role IN ('manager', 'technician', 'solo')),
+  voice_day date,
+  voice_count integer NOT NULL DEFAULT 0,
+  no_voice_cap boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS customer (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id),
+  name text NOT NULL,
+  name_spoken text,
+  place text,
+  phone text
+);
+
+CREATE TABLE IF NOT EXISTS machine (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id),
+  customer_id integer NOT NULL REFERENCES customer (id),
+  label text NOT NULL,
+  label_spoken text,
+  plate text,
+  plate_last4 text,
+  details jsonb NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS job (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id),
+  number integer NOT NULL,
+  customer_id integer REFERENCES customer (id),
+  machine_id integer REFERENCES machine (id),
+  complaint text,
+  due_date date,
+  assigned_to integer REFERENCES "user" (id),
+  is_repeat boolean NOT NULL DEFAULT false,
+  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'in_progress', 'waiting_parts', 'completed')),
+  total integer NOT NULL DEFAULT 0,
+  payment text CHECK (payment IN ('received', 'pending')),
+  work_type text,
+  details jsonb NOT NULL DEFAULT '{}',
+  created_by integer REFERENCES "user" (id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz,
+  confirmed_by integer REFERENCES "user" (id),
+  confirmed_at timestamptz,
+  deleted_at timestamptz,
+  deleted_by integer REFERENCES "user" (id),
+  UNIQUE (shop_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS job_update (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  job_id integer NOT NULL REFERENCES job (id),
+  user_id integer NOT NULL REFERENCES "user" (id),
+  transcript text NOT NULL,
+  diagnosis text,
+  work_done text,
+  parts jsonb,
+  needs text,
+  amount integer CHECK (amount IS NULL OR amount > 0),
+  amount_kind text CHECK (amount_kind IN ('charged', 'estimate', 'total', 'payment', 'cost')),
+  payment text CHECK (payment IN ('received', 'pending')),
+  status text CHECK (status IN ('in_progress', 'waiting_parts', 'completed')),
+  chosen_by text CHECK (chosen_by IN ('named', 'page', 'recent', 'choice')),
+  decision text CHECK (decision IN ('pending', 'approved', 'sent_back')),
+  decided_by integer REFERENCES "user" (id),
+  decided_at timestamptz,
+  reason text,
+  source text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz,
+  deleted_by integer REFERENCES "user" (id)
+);
+
+CREATE TABLE IF NOT EXISTS change_log (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  entity text NOT NULL CHECK (entity IN ('job', 'update', 'customer', 'machine')),
+  entity_id integer NOT NULL,
+  field text NOT NULL,
+  old_value text,
+  new_value text,
+  changed_by integer NOT NULL REFERENCES "user" (id),
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS session (
+  id text PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES "user" (id),
+  context jsonb NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS request_log (
+  session_id text NOT NULL REFERENCES session (id) ON DELETE CASCADE,
+  client_id text NOT NULL,
+  user_id integer NOT NULL REFERENCES "user" (id),
+  mode text,
+  source text,
+  transcript text,
+  intent text,
+  outcome text,
+  response jsonb,
+  ms_stt integer,
+  ms_nlu integer,
+  ms_total integer,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (session_id, client_id)
+);
+
+CREATE TABLE IF NOT EXISTS usage (
+  day date NOT NULL,
+  provider text NOT NULL,
+  count integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, provider)
+);
+
+CREATE TABLE IF NOT EXISTS chat_message (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES "user" (id),
+  role text NOT NULL CHECK (role IN ('user', 'app')),
+  text text NOT NULL,
+  query jsonb,
+  result jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);
+CREATE INDEX IF NOT EXISTS job_shop_completed ON job (shop_id, completed_at);
+CREATE INDEX IF NOT EXISTS job_machine ON job (machine_id);
+CREATE INDEX IF NOT EXISTS job_customer ON job (customer_id);
+CREATE INDEX IF NOT EXISTS job_update_job_created ON job_update (job_id, created_at);
+CREATE INDEX IF NOT EXISTS job_update_kind_created ON job_update (amount_kind, created_at);
+CREATE INDEX IF NOT EXISTS machine_shop ON machine (shop_id);
+
+-- Row-level security on, no policies: the app's role owns the tables and is unaffected,
+-- and Supabase's web API roles see nothing even if its Data API stays on.
+ALTER TABLE shop ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer ENABLE ROW LEVEL SECURITY;
+ALTER TABLE machine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_update ENABLE ROW LEVEL SECURITY;
+ALTER TABLE change_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE session ENABLE ROW LEVEL SECURITY;
+ALTER TABLE request_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_message ENABLE ROW LEVEL SECURITY;

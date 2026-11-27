@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { clearAll, connectTest, type Db } from "./db.ts";
+import { resetAndSeed, seedIfEmpty } from "./seed.ts";
+import { addDays, istDay } from "./time.ts";
+
+const CLOCKS = {
+  IST_NOON: "2026-11-28T06:30:00.000Z",
+  IST_2359: "2026-11-28T18:29:00.000Z",
+  IST_0001: "2026-11-28T18:31:00.000Z",
+};
+
+let db: Db;
+before(async () => {
+  db = await connectTest();
+});
+after(() => db.close());
+
+const one = async <T>(sql: string, params: unknown[] = []): Promise<T> => {
+  const rows = await db.query<T>(sql, params);
+  return rows[0] as T;
+};
+const n = async (sql: string, params: unknown[] = []) => (await one<{ n: number }>(sql, params)).n;
+
+async function teamShops(): Promise<number[]> {
+  const r = await db.query<{ id: number }>("SELECT id FROM shop WHERE kind = 'team' ORDER BY id");
+  assert.equal(r.length, 5, "the loops below would pass with no shop at all");
+  return r.map((x) => x.id);
+}
+async function soloShops(): Promise<number[]> {
+  const r = await db.query<{ id: number }>("SELECT id FROM shop WHERE kind = 'solo' ORDER BY id");
+  assert.equal(r.length, 5, "the loops below would pass with no shop at all");
+  return r.map((x) => x.id);
+}
+
+for (const [label, at] of Object.entries(CLOCKS)) {
+  test(`the sample world at ${label}`, async (t) => {
+    const now = new Date(at);
+    const today = istDay(now);
+    await clearAll(db);
+    assert.equal(await seedIfEmpty(db, now), true);
+
+    await t.test("shops, users and logins", async () => {
+      assert.equal(await n("SELECT count(*) AS n FROM shop"), 10);
+      assert.equal(await n('SELECT count(*) AS n FROM "user"'), 25);
+      assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone IS NOT NULL'), 17);
+      assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE no_voice_cap'), 20);
+    });
+
+    await t.test("team shops hold jobs 117 to 141 with the table's statuses", async () => {
+      for (const shop of await teamShops()) {
+        const jobs = await db.query<{ number: number; status: string }>(
+          "SELECT number, status FROM job WHERE shop_id = $1 ORDER BY number",
+          [shop],
+        );
+        assert.deepEqual(
+          jobs.map((j) => j.number),
+          Array.from({ length: 25 }, (_, i) => 117 + i),
+        );
+        const status = (num: number) => jobs.find((j) => j.number === num)?.status;
+        assert.equal(status(141), "new");
+        assert.equal(status(140), "in_progress");
+        for (const x of [139, 138, 137]) assert.equal(status(x), "waiting_parts");
+        for (const x of [136, 135]) assert.equal(status(x), "in_progress");
+        for (const x of [134, 133]) assert.equal(status(x), "completed");
+      }
+    });
+
+    await t.test(
+      "job 141 is untouched and job 139 and 138 carry their need and estimate",
+      async () => {
+        for (const shop of await teamShops()) {
+          const j = await one<{ id: number; complaint: string; name: string; due_date: string }>(
+            `SELECT j.id, j.complaint, u.name, j.due_date FROM job j JOIN "user" u ON u.id = j.assigned_to WHERE j.shop_id = $1 AND j.number = 141`,
+            [shop],
+          );
+          assert.equal(j.complaint, "brake se awaaz aa rahi hai");
+          assert.equal(j.name, "Raju");
+          assert.equal(j.due_date, addDays(today, 1));
+          assert.equal(
+            await n("SELECT count(*) AS n FROM job_update WHERE job_id = $1", [j.id]),
+            0,
+          );
+          for (const [num, need, amount] of [
+            [139, "chain set", 1800],
+            [138, "battery", 4500],
+          ] as const) {
+            const u = await one<{
+              needs: string;
+              amount: number;
+              amount_kind: string;
+              total: number;
+            }>(
+              `SELECT up.needs, up.amount, up.amount_kind, j.total FROM job_update up JOIN job j ON j.id = up.job_id
+              WHERE j.shop_id = $1 AND j.number = $2 ORDER BY up.id DESC LIMIT 1`,
+              [shop, num],
+            );
+            assert.deepEqual(
+              [u.needs, u.amount, u.amount_kind, u.total],
+              [need, amount, "estimate", 0],
+            );
+          }
+        }
+      },
+    );
+
+    await t.test("the four counts hold in every team shop", async () => {
+      for (const shop of await teamShops()) {
+        const c = await one<{ open: number; waiting: number; overdue: number; awaiting: number }>(
+          `SELECT count(*) FILTER (WHERE status <> 'completed') AS open,
+                  count(*) FILTER (WHERE status = 'waiting_parts') AS waiting,
+                  count(*) FILTER (WHERE status <> 'completed' AND due_date < $2) AS overdue,
+                  count(*) FILTER (WHERE status = 'completed' AND confirmed_at IS NULL) AS awaiting
+             FROM job WHERE shop_id = $1`,
+          [shop, today],
+        );
+        assert.deepEqual([c.open, c.waiting, c.overdue, c.awaiting], [7, 3, 2, 2]);
+      }
+    });
+
+    await t.test("jobs 117 to 132 are completed and confirmed 3 to 56 days ago", async () => {
+      for (const shop of await teamShops()) {
+        const rows = await db.query<{
+          completed_at: string;
+          status: string;
+          confirmed_by: number | null;
+        }>(
+          "SELECT completed_at, status, confirmed_by FROM job WHERE shop_id = $1 AND number BETWEEN 117 AND 132",
+          [shop],
+        );
+        assert.equal(rows.length, 16);
+        for (const r of rows) {
+          assert.equal(r.status, "completed");
+          assert.notEqual(r.confirmed_by, null);
+          const days = (now.getTime() - new Date(r.completed_at).getTime()) / 86_400_000;
+          assert.ok(days >= 3 && days <= 56, `completed ${days} days ago`);
+        }
+      }
+    });
+
+    await t.test("Sharma ji, Verma ji and the rest in a team shop", async () => {
+      for (const shop of await teamShops()) {
+        const sharma = await db.query<{ number: number; label: string; work: string | null }>(
+          `SELECT j.number, m.label,
+                  (SELECT up.work_done FROM job_update up WHERE up.job_id = j.id AND up.work_done IS NOT NULL ORDER BY up.id DESC LIMIT 1) AS work
+             FROM job j JOIN customer c ON c.id = j.customer_id JOIN machine m ON m.id = j.machine_id
+            WHERE j.shop_id = $1 AND c.name = 'Sharma ji' ORDER BY j.number`,
+          [shop],
+        );
+        assert.equal(sharma.length, 4);
+        assert.deepEqual(
+          sharma.map((s) => s.label),
+          ["Swift", "Swift", "WagonR", "Swift"],
+        );
+        assert.deepEqual(
+          sharma.slice(2).map((s) => s.number),
+          [140, 141],
+        );
+        assert.equal(sharma[1]?.work, "clutch plate badli");
+        const verma = await db.query<{ status: string }>(
+          `SELECT j.status FROM job j JOIN machine m ON m.id = j.machine_id WHERE j.shop_id = $1 AND m.label = 'Activa' AND m.plate_last4 = '5678'`,
+          [shop],
+        );
+        assert.deepEqual(verma, [{ status: "completed" }]);
+        const bad = await n(
+          `SELECT count(*) AS n FROM customer WHERE shop_id = $1 AND (name LIKE 'Reddy%' OR name = 'Verma ji' AND false)`,
+          [shop],
+        );
+        assert.equal(bad, 0);
+        assert.equal(
+          await n("SELECT count(*) AS n FROM machine WHERE shop_id = $1 AND label = 'Baleno'", [
+            shop,
+          ]),
+          0,
+        );
+      }
+    });
+
+    await t.test("every job except 141 has an update by the person it is with", async () => {
+      for (const shop of await teamShops()) {
+        const rows = await db.query<{ number: number; by_owner: number }>(
+          `SELECT j.number, count(*) FILTER (WHERE up.user_id = j.assigned_to) AS by_owner
+             FROM job j LEFT JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 GROUP BY j.number`,
+          [shop],
+        );
+        for (const r of rows) assert.equal(r.by_owner >= 1, r.number !== 141, `job ${r.number}`);
+      }
+    });
+
+    await t.test("Imran's shop", async () => {
+      for (const shop of await soloShops()) {
+        const jobs = await db.query<{
+          status: string;
+          payment: string | null;
+          completed_at: string;
+        }>("SELECT status, payment, completed_at FROM job WHERE shop_id = $1", [shop]);
+        assert.equal(jobs.length, 12);
+        assert.ok(jobs.every((j) => j.status === "completed"));
+        assert.equal(jobs.filter((j) => j.payment === "pending").length, 2);
+        assert.ok(jobs.every((j) => istDay(new Date(j.completed_at)) !== today));
+        assert.equal(await n("SELECT count(*) AS n FROM machine WHERE shop_id = $1", [shop]), 0);
+        const names = await db.query<{ name: string }>(
+          "SELECT name FROM customer WHERE shop_id = $1",
+          [shop],
+        );
+        assert.equal(new Set(names.map((x) => x.name)).size, names.length);
+        const sharma = await db.query<{ work: string; place: string }>(
+          `SELECT up.work_done AS work, c.place FROM job j JOIN customer c ON c.id = j.customer_id
+             JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 AND c.name = 'Sharma ji' ORDER BY j.number`,
+          [shop],
+        );
+        assert.equal(sharma.length, 2);
+        assert.equal(sharma[1]?.work, "pankhe ka regulator badla");
+        assert.equal(sharma[0]?.place, "Sector 12");
+      }
+    });
+
+    await t.test("only Sharma ji is shared between a world's two shops", async () => {
+      const solos = await soloShops();
+      const teams = await teamShops();
+      for (let i = 0; i < solos.length; i++) {
+        const shared = await db.query<{ name: string }>(
+          "SELECT name FROM customer WHERE shop_id = $1 INTERSECT SELECT name FROM customer WHERE shop_id = $2",
+          [solos[i], teams[i]],
+        );
+        assert.deepEqual(shared, [{ name: "Sharma ji" }]);
+      }
+    });
+  });
+}
+
+const NOW = new Date(CLOCKS.IST_NOON);
+const COUNTS =
+  'SELECT (SELECT count(*) FROM job) AS jobs, (SELECT count(*) FROM job_update) AS ups, (SELECT count(*) FROM customer) AS custs, (SELECT count(*) FROM "user") AS users';
+
+test("a second seed does nothing", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const before = await db.query(COUNTS);
+  assert.equal(await seedIfEmpty(db, NOW), false);
+  assert.deepEqual(await db.query(COUNTS), before);
+});
+
+test("a reset ends every session and equals a fresh seed", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const fresh = await db.query(COUNTS);
+  await db.query("INSERT INTO session (id, user_id) VALUES ('tok', 1)");
+  await resetAndSeed(db, NOW);
+  assert.equal(await n("SELECT count(*) AS n FROM session"), 0);
+  assert.deepEqual(await db.query(COUNTS), fresh);
+});
+
+test("a reset that fails halfway changes nothing", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const before = await db.query(COUNTS);
+  let jobInserts = 0;
+  const flaky: Db = {
+    ...db,
+    tx: (shop, fn) =>
+      db.tx(shop, (q) =>
+        fn({
+          ...q,
+          query: (text: string, params?: unknown[]) => {
+            if (text.includes("INSERT INTO job ") && ++jobInserts === 30)
+              throw new Error("disk full");
+            return q.query(text, params);
+          },
+        } as Db),
+      ),
+  };
+  await assert.rejects(resetAndSeed(flaky, NOW), /disk full/);
+  assert.deepEqual(await db.query(COUNTS), before);
+});
+
+test("importing seed.ts runs nothing, and the bare script prints its usage and exits 1", () => {
+  const file = fileURLToPath(new URL("./seed.ts", import.meta.url));
+  const imported = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", `await import(${JSON.stringify(file)})`],
+    { encoding: "utf8" },
+  );
+  assert.equal(imported.status, 0);
+  assert.equal(imported.stdout + imported.stderr, "");
+  const bare = spawnSync(process.execPath, [file], { encoding: "utf8" });
+  assert.equal(bare.status, 1);
+  assert.match(bare.stderr, /usage/);
+});
