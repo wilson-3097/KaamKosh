@@ -1133,3 +1133,167 @@ test("W17: the MCB sentence adds 450 to earned and 180 to spent; a cost alone is
   });
   assert.equal(no.statusCode, 403);
 });
+
+// ---------------------------------------------------------------- W14: hands-free (P1 item 7)
+
+test("W14: a 'which?' question is answered by voice: a vehicle word, a position or a job number", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const sentence = "Sharma ji ki gaadi, kaam chalu";
+  const q = await kit.say(t, { text: sentence });
+  assert.equal(q.reply?.en, "Which job?");
+  const choices = choicesOf(q);
+  if (q.card?.kind === "question") {
+    assert.equal(q.card.expires_at, new Date(Date.parse(kit.clock.get()) + 60_000).toISOString());
+    assert.deepEqual(q.card.timeout_reply, { hi: `सेव नहीं हुआ: ${sentence}`, en: "Not saved." });
+  }
+  const r = await kit.say(t, { text: "WagonR wali" });
+  assert.equal(r.reply?.en, "Saved on job 140 (Sharma ji, WagonR): in progress.");
+  assert.equal(r.transcript, sentence, "the stored sentence runs again, as a tap would");
+  assert.equal(
+    (await kit.say(t, { text: "WagonR" })).reply?.en,
+    "Not understood. Nothing was saved.",
+  );
+
+  const second = choices[1];
+  await kit.say(t, { text: sentence });
+  kit.clock.advance(59_000);
+  const byPlace = await kit.say(t, { text: "doosra" });
+  assert.equal(byPlace.card?.kind === "saved" && byPlace.card.job.id, second?.job_id);
+
+  await kit.say(t, { text: sentence });
+  const byNumber = await kit.say(t, { text: `job ${choices[0]?.job?.number}` });
+  assert.equal(byNumber.card?.kind === "saved" && byNumber.card.job.id, choices[0]?.job_id);
+});
+
+test("W14: 'haan' makes the new job; 'nahi' closes the question with reply 30 and never undoes", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const ask = "Reddy ji ki Baleno, oil leak hai, kaam ho gaya";
+  assert.equal(
+    (await kit.say(t, { text: ask })).reply?.en,
+    "Not found. Start a new job for Reddy ji?",
+  );
+  const yes = await kit.say(t, { text: "haan ji" });
+  assert.equal(
+    yes.reply?.en,
+    "New job 142. Saved on job 142 (Reddy ji, Baleno): finding, completed.",
+  );
+
+  // a save, then a question answered no: the save stays, nothing is made
+  await kit.say(t, { text: S(4).latin });
+  const count = (await jobsOf(kit, t)).length;
+  await kit.say(t, { text: "Kapoor ji ki Creta, AC kharab hai" });
+  const no = await kit.say(t, { text: "nahi" });
+  assert.deepEqual(no.reply, {
+    hi: "सेव नहीं हुआ: Kapoor ji ki Creta, AC kharab hai",
+    en: "Not saved.",
+  });
+  assert.equal(no.card?.kind, "error");
+  assert.equal((await jobsOf(kit, t)).length, count);
+  assert.equal((await pageOf(kit, t, 141)).detail.timeline[0]?.deleted_at, null, "not undone");
+  // the question is closed: a second "nahi" is the usual undo of the recent save
+  assert.equal(
+    (await kit.say(t, { text: "nahi" })).reply?.en,
+    "Removed the last change on Sharma ji.",
+  );
+});
+
+test("W14: a question closes after 60 s, on any other sentence, and belongs to its session only", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const other = await kit.login(...RAJU); // a second phone of the same user
+  const meena = await kit.login(...MEENA);
+  const ask = "Reddy ji ki Baleno, oil leak hai";
+  const not = "Not understood. Nothing was saved.";
+
+  await kit.say(t, { text: ask });
+  kit.clock.advance(60_000);
+  assert.equal((await kit.say(t, { text: "haan" })).reply?.en, not, "timed out");
+
+  await kit.say(t, { text: ask });
+  await kit.say(t, { text: "job 139, chain set order kar diya" });
+  assert.equal((await kit.say(t, { text: "haan" })).reply?.en, not, "closed by a new sentence");
+
+  await kit.say(t, { text: ask });
+  assert.equal((await kit.say(other, { text: "haan" })).reply?.en, not, "another session");
+  assert.equal((await kit.say(meena, { text: "haan" })).reply?.en, not, "another user");
+  assert.equal(
+    (await jobsOf(kit, meena)).some((j) => j.customer === "Reddy ji"),
+    false,
+    "nothing made",
+  );
+  // the asking session can still answer
+  assert.match((await kit.say(t, { text: "haan" })).reply?.en ?? "", /^New job 142\./);
+});
+
+test("W14: in the cancel window only an undo or a correction counts; anything else is dropped", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const w = { in_cancel_window: "true" };
+  await kit.say(t, { text: S(4).latin });
+  const before = (await pageOf(kit, t, 141)).detail.timeline.length;
+  const on139 = (await pageOf(kit, t, 139)).detail.timeline.length;
+
+  const dropped = await kit.say(t, {
+    ...w,
+    text: "job 139, chain set order kar diya",
+    client_id: "cw1",
+  });
+  assert.deepEqual([dropped.reply, dropped.card, dropped.intent], [null, null, "ignored"]);
+  const again = await kit.say(t, { ...w, text: "something else", client_id: "cw1" });
+  assert.deepEqual(again, dropped, "a replay returns the stored response");
+  assert.equal((await pageOf(kit, t, 139)).detail.timeline.length, on139, "nothing saved");
+
+  const fixed = await kit.say(t, {
+    ...w,
+    text: "nahi, amount 1200 hai",
+    job_id: String((await pageOf(kit, t, 141)).id),
+    screen: "job",
+  });
+  assert.equal(fixed.intent, "correct");
+  const undone = await kit.say(t, { ...w, text: "nahi" });
+  assert.equal(undone.reply?.en, "Removed the last change on Sharma ji.");
+  assert.equal((await pageOf(kit, t, 141)).detail.timeline.length, before);
+
+  const bad = await kit.sayRaw(t, { text: "nahi", in_cancel_window: "yes" });
+  assert.equal(bad.status, 400);
+  // the field is only added: without it the same sentence saves as before
+  assert.equal(
+    (await kit.say(t, { text: "job 139, chain set order kar diya" })).reply?.en,
+    "Saved on job 139 (Khan sahab, Splendor): work done, waiting for parts.",
+  );
+});
+
+test("W14: Me lists hands_free", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const me = await kit.app.inject({
+    method: "GET",
+    url: "/api/me",
+    headers: { authorization: `Bearer ${t}` },
+  });
+  assert.ok((JSON.parse(me.body) as { features: string[] }).features.includes("hands_free"));
+});
+
+test("W14: a spoken answer to a question asked on a job page saves where a tap would", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const page = await pageOf(kit, meena, 141);
+  const onPage = { screen: "job", job_id: String(page.id) };
+  const q26 = await kit.say(meena, { ...onPage, text: "Reddy ji ki Baleno, oil leak hai" });
+  assert.equal(q26.reply?.en, "Not found. Start a new job for Reddy ji?");
+  const made = await kit.say(meena, { ...onPage, text: "haan" });
+  assert.match(made.reply?.en ?? "", /^New job 142\. Saved on job 142 \(Reddy ji, Baleno\)/);
+  assert.equal((await pageOf(kit, meena, 141)).detail.timeline.length, page.detail.timeline.length);
+
+  await kit.say(meena, { text: S(7).latin }); // Verma ji's Activa: job 143
+  const q27 = await kit.say(meena, {
+    ...onPage,
+    text: "Naya job, Verma ji ki Activa, brake dheela hai",
+  });
+  assert.equal(q27.reply?.en, "A job is already open for Verma ji's Activa. Add to it?");
+  const added = await kit.say(meena, { ...onPage, text: "haan" });
+  assert.equal(added.reply?.en, "Saved on job 143 (Verma ji, Activa): finding.");
+  assert.equal((await pageOf(kit, meena, 141)).detail.timeline.length, page.detail.timeline.length);
+});

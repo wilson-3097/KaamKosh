@@ -7,17 +7,20 @@ import type { Deps } from "../app.ts";
 import { AUDIO_TYPES, MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest } from "../errors.ts";
 import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
+import { answerOf } from "../say/answer.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
 import {
   claim,
+  on,
+  readQuestion,
   release,
   runSentence,
   runUndo,
   type SayInput,
   storeResponse,
 } from "../say/pipeline.ts";
-import { REPLY_22, REPLY_23, r20 } from "../say/reply.ts";
+import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
 import type { Understood } from "../say/types.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
@@ -107,6 +110,10 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     }
     if (screen === "job" && jobId === null) throw badRequest();
     if (fields.create !== undefined && fields.create !== "true") throw badRequest();
+    if (fields.in_cancel_window !== undefined && fields.in_cancel_window !== "true")
+      throw badRequest();
+    // P1 item 7: without hands-free the field changes nothing.
+    const inWindow = fields.in_cancel_window === "true" && on("hands_free");
 
     let text = "";
     if (fields.text !== undefined) {
@@ -128,6 +135,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       create: fields.create === "true",
       clientId: fields.client_id,
       claimedAt: c.token,
+      inCancelWindow: inWindow,
     };
     const claimed = { sessionId: auth.sessionId, clientId: input.clientId, token: c.token };
     try {
@@ -156,27 +164,55 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         await countSpeech(deps.db, auth.userId, deps.now());
         input.text = stt.text;
         if (stt.text === "") {
-          const res = plain(mode, r20(), false, "", timing);
+          // Silence in the hands-free window is the usual case: nothing to say back.
+          const res = inWindow
+            ? {
+                ...plain(mode, r20(), false, "", timing),
+                intent: "ignored",
+                reply: null,
+                card: null,
+              }
+            : plain(mode, r20(), false, "", timing);
           await storeResponse(deps.db, claimed, res, input.source);
           return res;
         }
       }
+      // Step 4 (P1 item 7): the session's open question. A spoken answer runs its sentence again exactly as a
+      // tapped choice would; "nahi" closes it with reply 30. Anything else goes on, and the pipeline closes it.
+      const open =
+        on("hands_free") && source !== "choice"
+          ? await readQuestion(deps.db, auth.sessionId, deps.now())
+          : null;
+      const answer = open ? answerOf(open, input.text) : null;
+      if (open && answer === "no") input.declined = r30(open.text_hi);
+      else if (open && answer !== null && answer !== "no") {
+        Object.assign(input, {
+          text: open.text,
+          source: "choice",
+          screen: open.screen,
+          // as a tap sends it: a job choice fixes its job; "naya job" sends no job, or the page's job would win
+          jobId: "job_id" in answer ? answer.job_id : null,
+          create: "create" in answer,
+        });
+      }
       let understood: Understood | null = null;
       if (
         mode.nlu === "model" &&
+        !inWindow && // only an undo or a correction counts there, and the rules read both
+        !input.declined &&
         fastRule(input.text) === null &&
-        (jobId === null || (await shop.jobFacts(jobId)))
+        (input.jobId === null || (await shop.jobFacts(input.jobId)))
       ) {
         const started = performance.now();
-        const ctx = await buildCtx(shop, jobId !== null);
+        const ctx = await buildCtx(shop, input.jobId !== null);
         const m = await understand(
           input.text,
           ctx,
           {
-            screen,
+            screen: input.screen,
             role: auth.role,
             today: istDay(deps.now()),
-            pageEntry: await pageEntry(shop, jobId),
+            pageEntry: await pageEntry(shop, input.jobId),
           },
           deps,
         );

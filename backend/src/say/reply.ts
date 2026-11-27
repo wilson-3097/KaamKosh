@@ -265,6 +265,11 @@ export const r27 = (f: Named): Line => ({
   en: `A job is already open for ${whoseEn(f)}. Add to it?`,
 });
 export const r28 = (): Line => ({ hi: "कौन सा जॉब?", en: "Which job?" });
+/** Reply 30 (P1 item 7): a question timed out, or was answered no. `transcript` is its Hindi side. */
+export const r30 = (transcript: string): Line => ({
+  hi: `सेव नहीं हुआ: ${transcript}`,
+  en: "Not saved.",
+});
 // ---------------------------------------------------------------- P1 item 2: correction
 
 const FIELD_HI: Record<string, string> = {

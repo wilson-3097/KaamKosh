@@ -233,6 +233,11 @@ for (const kind of ["charged", "estimate", "total", "payment", null] as const)
           status,
         });
 facts.push({ ...(facts[0] as r.SaveFacts), customer: null, customerSpoken: null, vehicle: null });
+// P1 item 10: a parts cost beside a price, and alone
+facts.push(
+  { ...(facts[0] as r.SaveFacts), cost: 250 },
+  { ...(facts[0] as r.SaveFacts), amount: null, kind: null, payment: null, cost: 250 },
+);
 const named = {
   customer: "Verma ji",
   customerSpoken: "वर्मा जी",
@@ -249,6 +254,7 @@ const CALLS: Record<string, unknown[][]> = {
   r3: [[2300]],
   r4: [[]],
   r5: [[500]],
+  r30: [["शर्मा जी की गाड़ी, काम चालू"]],
   r6: STATUSES.flatMap((st) => [0, 1, 2].map((n) => ["Raju", "नए ब्रेक पैड लगा दिए", st, n, "राजू"])),
   r7: [
     [2, "क्लच प्लेट बदली"],

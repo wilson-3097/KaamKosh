@@ -722,3 +722,35 @@ test("P1 item 10, the model path: its parts_cost saves a cost row when the rules
     ],
   );
 });
+
+test("P1 item 7: silence in the cancel window says nothing, and the window's audio never reaches the model", async () => {
+  const kit = await makeKit({ env: { ...KEYS } });
+  const token = await kit.login("9000000001", "1111");
+  kit.respond((url) => (isSpeech(url) ? json({ transcript: "" }) : modelSays(understood())));
+  const quiet = body(await kit.sayRaw(token, { source: "voice", in_cancel_window: "true" }, AUDIO));
+  assert.deepEqual([quiet.reply, quiet.card, quiet.intent], [null, null, "ignored"]);
+  kit.respond((url) =>
+    isSpeech(url) ? json({ transcript: IMRAN_LINE }) : modelSays(understood()),
+  );
+  const before = kit.calls.length;
+  const talk = body(await kit.sayRaw(token, { source: "voice", in_cancel_window: "true" }, AUDIO));
+  assert.deepEqual([talk.reply, talk.card], [null, null]);
+  assert.equal(kit.calls.length, before + 1, "speech only");
+  // outside the window the same audio saves, as before
+  const saved = body(await kit.sayRaw(token, { source: "voice" }, AUDIO));
+  assert.equal(saved.card?.kind, "saved");
+});
+
+test("P1 item 7: a spoken answer sends the stored sentence to the model, not the answer", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "llm-test" } });
+  const token = await kit.login("9000000003", "3333");
+  kit.respond(() => modelSays({ not: "the shape" })); // refused: the rules read it
+  const sentence = "Sharma ji ki gaadi, kaam chalu";
+  assert.equal(body(await kit.sayRaw(token, { text: sentence })).reply?.en, "Which job?");
+  const r = body(await kit.sayRaw(token, { text: "WagonR" }));
+  assert.equal(r.reply?.en, "Saved on job 140 (Sharma ji, WagonR): in progress.");
+  const sent = JSON.parse(String(kit.calls.at(-1)?.init?.body)) as {
+    messages: { content: string }[];
+  };
+  assert.equal(JSON.parse(sent.messages[1]?.content ?? "{}").transcript, sentence);
+});

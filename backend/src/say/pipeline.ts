@@ -3,13 +3,14 @@
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
 import type { CostReason, Feature, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
-import { FEATURES, NAHI_UNDO_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
+import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, notFound } from "../errors.ts";
 import { hasMeasure } from "../insights/askRules.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
-import { type ShopDb, shopDb } from "../shopdb.ts";
+import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
+import { type OpenQuestion, questionOf } from "./answer.ts";
 import {
   applyConfirm,
   applyCorrect,
@@ -42,6 +43,10 @@ export type SayInput = {
   clientId: string;
   /** The claim's created_at, from `claim`: the token that lets this run store its response. */
   claimedAt: string;
+  /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
+  inCancelWindow?: boolean;
+  /** P1 item 7: the open question was answered "nahi". Reply 30, nothing saved. */
+  declined?: { hi: string; en: string };
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -52,7 +57,7 @@ const FEATURE_OF: Partial<Record<Intent, Feature>> = {
   ask_today: "manager",
   confirm_jobs: "manager",
 };
-const on = (f: Feature) => FEATURES.includes(f);
+export const on = (f: Feature) => FEATURES.includes(f);
 const built = (u: Understood) => {
   const f = u.count_type === "payment_pending" ? "money" : FEATURE_OF[u.intent]; // "paisa baaki" is P1 item 5
   return f === undefined || on(f);
@@ -196,6 +201,20 @@ async function setContext(db: Db, sessionId: string, key: string, value: unknown
     );
 }
 
+/** The session's open question (design 6.4), or null once it is older than QUESTION_MS. */
+export async function readQuestion(
+  db: Db,
+  sessionId: string,
+  now: Date,
+): Promise<OpenQuestion | null> {
+  const rows = await db.query<{ q: OpenQuestion | null }>(
+    "SELECT context -> 'question' AS q FROM session WHERE id = $1",
+    [sessionId],
+  );
+  const q = rows[0]?.q;
+  return q && now.getTime() - new Date(q.at).getTime() < QUESTION_MS ? q : null;
+}
+
 type Touched = { job_id: number; at: string };
 
 /** The 2-minute rule: the job this session saved on or asked about, when that was under RECENT_MS ago and it still exists. */
@@ -216,13 +235,16 @@ async function recentJob(
 
 // ---------------------------------------------------------------- the loop
 
-/** `touched`: the job this sentence saved on or answered about, for the 2-minute rule. */
+/** `touched`: the job this sentence saved on or answered about, for the 2-minute rule. `outcome` null: audio dropped
+ * in the hands-free window (reply and card null). `question`: the session's open question to keep, or null to close. */
 type Done = {
   intent: string;
-  outcome: Outcome;
+  outcome: Outcome | null;
   last: LastChange | null | undefined;
   touched?: number;
+  question?: OpenQuestion | null;
 };
+const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
 type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 
@@ -249,14 +271,15 @@ async function execute(
         job_id: done.touched,
         at: deps.now().toISOString(),
       });
+    if (done.question !== undefined) await setContext(q, auth.sessionId, "question", done.question);
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
       mode,
       transcript: meta.transcript,
       intent: done.intent,
-      reply: done.outcome.reply,
-      ...(done.outcome.parts && { reply_parts: done.outcome.parts }),
-      card: done.outcome.card,
+      reply: done.outcome?.reply ?? null,
+      ...(done.outcome?.parts && { reply_parts: done.outcome.parts }),
+      card: done.outcome?.card ?? null,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
     await storeOn(
@@ -268,7 +291,7 @@ async function execute(
         source: meta.source,
         transcript: meta.transcript,
         intent: done.intent,
-        outcome: done.outcome.card.kind,
+        outcome: done.outcome?.card.kind ?? null,
       },
     );
     return res;
@@ -306,7 +329,11 @@ export function runSentence(
         source: input.source,
         role: auth.role,
       };
-      return decide(input, auth, req, shop, q, understood ?? null, now);
+      const done = await decide(input, auth, req, shop, q, understood ?? null, now);
+      // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
+      if (on("hands_free") && done.question === undefined && done.outcome !== null)
+        done.question = null;
+      return done;
     },
   );
 }
@@ -464,6 +491,9 @@ async function decide(
 ): Promise<Done> {
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
+  if (input.declined)
+    return { intent: "answer", outcome: errorOutcome(input.declined), last: undefined };
+  const window = input.inCancelWindow === true;
   const last = await readLastChange(q, auth.sessionId);
   const undo = async (): Promise<Done> => {
     const out = await applyUndo(last, req, shop, now);
@@ -489,11 +519,14 @@ async function decide(
       touched: found.kind === "job" ? found.job_id : undefined,
     };
   };
-  if (fast?.kind === "history_unnamed") return history(emptyUnderstood("ask_history"));
+  if (fast?.kind === "history_unnamed")
+    return window ? DROPPED : history(emptyUnderstood("ask_history"));
 
   // Step 6: understand.
   const u = given ?? parse(input.text, ctx);
 
+  // In the hands-free window only an undo or a correction counts (design 6.6, T9).
+  if (window && u.intent !== "undo" && u.intent !== "correct") return DROPPED;
   // A feature that is not built yet is answered before any check, whoever speaks (plan decision 13).
   if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
@@ -526,12 +559,34 @@ async function decide(
 
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);
-  const saved = (intent: string, out: Outcome & { change: LastChange | null }): Done => ({
-    intent,
-    outcome: out,
-    last: out.change ?? undefined,
-    touched: out.change?.job_ids[0],
-  });
+  const saved = (intent: string, out: Outcome & { change: LastChange | null }): Done => {
+    const done: Done = {
+      intent,
+      outcome: out,
+      last: out.change ?? undefined,
+      touched: out.change?.job_ids[0],
+    };
+    // P1 item 7: a question is kept for a spoken answer, and the card says when it times out (reply 30).
+    if (on("hands_free") && out.card.kind === "question") {
+      const said = lineOf(input.text, checked.u.translations?.transcript)?.hi ?? input.text;
+      const sentence = {
+        text: input.text,
+        text_hi: said,
+        screen: input.screen,
+        job_id: input.jobId,
+      };
+      done.question = questionOf(out.card.choices, sentence, now);
+      done.outcome = {
+        ...out,
+        card: {
+          ...out.card,
+          expires_at: new Date(now.getTime() + QUESTION_MS).toISOString(),
+          timeout_reply: reply.r30(said),
+        },
+      };
+    }
+    return done;
+  };
   if (checked.u.intent === "correct") {
     // Nothing named: the open page's job, else the job of the speaker's last change (design 5.4).
     // A solo account resolves to a customer, so this is also how a solo correction finds its job.

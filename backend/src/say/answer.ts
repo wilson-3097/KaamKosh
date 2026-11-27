@@ -1,0 +1,109 @@
+// A spoken answer to the session's open question (design 6.4, P1 item 7), by rules only. The whole sentence must
+// be the answer: a new sentence that only mentions a choice's name is not one, so it is never lost to the old one.
+import type { Card } from "@kaamkosh/shared/types";
+import {
+  CONNECTORS,
+  HONORIFICS,
+  LEFTOVER_WORDS,
+  matchAt,
+  NAHI_ALONE,
+  NO,
+  type Phrase,
+  POSITION,
+  phrases,
+  YES,
+} from "./lexicon.ts";
+import { sameLoose, sameStrict } from "./names.ts";
+import { type Tok, tokenize } from "./numbers.ts";
+
+/** What the session keeps of a question card: the sentence that caused it, and how to recognise each choice. */
+export type OpenQuestion = {
+  at: string;
+  text: string;
+  /** The sentence's Hindi side, for reply 30. */
+  text_hi: string;
+  screen: "jobs" | "job" | "home";
+  job_id: number | null;
+  /** "Naya job banaoon?" or "Usi mein jodoon?": a yes takes the first choice. Else "which?". */
+  yes_no: boolean;
+  choices: {
+    job_id?: number;
+    create?: boolean;
+    number?: number;
+    names: string[]; // customer and vehicle, each in both scripts
+    plate: string | null;
+  }[];
+};
+
+export type Answer = { job_id: number } | { create: true } | "no";
+
+type Choice = Extract<Card, { kind: "question" }>["choices"][number];
+export function questionOf(
+  choices: Choice[],
+  sentence: Pick<OpenQuestion, "text" | "text_hi" | "screen" | "job_id">,
+  at: Date,
+): OpenQuestion {
+  return {
+    at: at.toISOString(),
+    ...sentence,
+    yes_no: choices.some((c) => c.create),
+    choices: choices.map((c) => ({
+      ...(c.job_id !== undefined && { job_id: c.job_id }),
+      ...(c.create && { create: true }),
+      ...(c.job && { number: c.job.number }),
+      names: [c.job?.customer, c.job?.customer_hi, c.job?.vehicle, c.job?.vehicle_hi].filter(
+        (x): x is string => !!x,
+      ),
+      plate: c.job?.plate_last4 ?? null,
+    })),
+  };
+}
+
+const FILLER: Phrase[][] = [
+  CONNECTORS,
+  HONORIFICS,
+  LEFTOVER_WORDS,
+  phrases("job, wala, wali, wale, number", "जॉब, वाला, वाली, वाले, नंबर"),
+];
+const PLACE = ["pehla", "pehli", "doosra", "doosri", "teesra", "teesri"];
+const PLACE_HI = ["पहला", "पहली", "दूसरा", "दूसरी", "तीसरा", "तीसरी"];
+
+const pick = (c: OpenQuestion["choices"][number] | undefined): Answer | null =>
+  c === undefined ? null : c.job_id !== undefined ? { job_id: c.job_id } : { create: true };
+
+function describes(t: Tok, c: OpenQuestion["choices"][number]): boolean {
+  if (t.norm === String(c.number) || t.norm === c.plate) return true;
+  return c.names.some((name) =>
+    tokenize(name).tokens.some(
+      (w) =>
+        w.norm === t.norm ||
+        sameStrict(t.text, { name: w.text, spoken: null }) ||
+        sameLoose(t.text, w.text),
+    ),
+  );
+}
+
+export function answerOf(q: OpenQuestion, text: string): Answer | null {
+  const toks = tokenize(text).tokens;
+  if (toks.length === 0) return null;
+  const whole = (list: Phrase[]) => matchAt(toks, 0, list) === toks.length;
+  if (q.yes_no) {
+    if (whole(YES)) return pick(q.choices[0]);
+    return whole(NO) || whole(NAHI_ALONE) ? "no" : null;
+  }
+  // The words that are not filler: a position alone, or words that all describe exactly one choice.
+  const said: Tok[] = [];
+  for (let i = 0; i < toks.length; ) {
+    const n = Math.max(...FILLER.map((list) => matchAt(toks, i, list)));
+    if (n === 0) said.push(toks[i] as Tok);
+    i += n || 1;
+  }
+  if (said.length === 0) return null;
+  const only = said.length === 1 && matchAt(said, 0, POSITION) === 1 ? (said[0] as Tok).norm : null;
+  if (only !== null) {
+    const k = Math.max(PLACE.indexOf(only), PLACE_HI.indexOf(only));
+    return pick(q.choices[Math.floor(k / 2)]);
+  }
+  const fits = q.choices.filter((c) => said.every((t) => describes(t, c)));
+  return fits.length === 1 ? pick(fits[0]) : null;
+}

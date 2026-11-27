@@ -8,6 +8,7 @@ export const FEATURES: Feature[] = [
   "refresh",
   "money",
   "cost_request",
+  "hands_free",
   "signup",
   "hisaab",
   "chat",
@@ -34,6 +35,7 @@ export const STT_TIMEOUT_MS = 6000;
 export const MODEL_TIMEOUT_MS = 4000;
 export const ACTIVE_HOURS = 48;
 export const NAHI_UNDO_MS = 30_000;
+export const QUESTION_MS = 60_000; // an open question waits this long for a spoken answer (design 6.4, P1 item 7)
 export const RECENT_MS = 2 * 60_000; // the 2-minute rule (design 5.3, P1 item 1)
 export const STALE_CLAIM_MS = 15_000;
 export const PROVIDER_OFF_MS = 10 * 60_000; // after a payment or auth refusal, try the provider again

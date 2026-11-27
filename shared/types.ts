@@ -202,6 +202,10 @@ export type Card =
         /** A choice that is not a job ("New job"): its title in both scripts. */
         title_t?: Line;
       }[];
+      /** P1 item 7, hands-free: a spoken answer counts until this time (ISO, UTC). After it the app shows
+       * `timeout_reply` (reply 30, "सेव नहीं हुआ: …") in place of `reply`, and the choices stay tappable. */
+      expires_at?: string;
+      timeout_reply?: Line;
     }
   | { kind: "done" }
   /** doubt: true for "which job?" and "no job by that name" (D2, D3: an amber badge), false for errors (E1, E2: red). */
