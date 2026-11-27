@@ -566,9 +566,12 @@ const IMRAN_JOBS: [string, string, number, number, "received" | "pending"][] = [
   ["sharma", "pankhe ka regulator badla", 300, 6, "received"],
   ["nair", "socket badla", 200, 3, "received"],
 ];
-const IMRAN_PEOPLE: Record<string, { name: string; spoken: string; place?: string }> = {
-  sharma: { name: "Sharma ji", spoken: "शर्मा जी", place: "Sector 12" },
-  gupta: { name: "Gupta ji", spoken: "गुप्ता जी", place: "dukaan" },
+const IMRAN_PEOPLE: Record<
+  string,
+  { name: string; spoken: string; place?: string; placeSpoken?: string }
+> = {
+  sharma: { name: "Sharma ji", spoken: "शर्मा जी", place: "Sector 12", placeSpoken: "सेक्टर 12" },
+  gupta: { name: "Gupta ji", spoken: "गुप्ता जी", place: "dukaan", placeSpoken: "दुकान" },
   mehta: { name: "Mehta ji", spoken: "मेहता जी" },
   yadav: { name: "Yadav ji", spoken: "यादव जी" },
   bose: { name: "Bose ji", spoken: "बोस जी" },
@@ -593,8 +596,8 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
       key,
       await insertId(
         q,
-        "INSERT INTO customer (shop_id, name, name_spoken, place) VALUES ($1, $2, $3, $4)",
-        [shopId, c.name, c.spoken, c.place ?? null],
+        "INSERT INTO customer (shop_id, name, name_spoken, place, place_spoken) VALUES ($1, $2, $3, $4, $5)",
+        [shopId, c.name, c.spoken, c.place ?? null, c.placeSpoken ?? null],
       ),
     );
   }

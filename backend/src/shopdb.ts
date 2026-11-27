@@ -169,7 +169,9 @@ type SummaryRow = {
   id: number;
   number: number;
   customer: string | null;
+  customer_hi: string | null;
   vehicle: string | null;
+  vehicle_hi: string | null;
   plate_last4: string | null;
   status: JobSummary["status"];
   total: number;
@@ -177,17 +179,20 @@ type SummaryRow = {
   due: string | null;
   is_repeat: boolean;
   assignee: string | null;
+  assignee_hi: string | null;
   overdue: boolean;
   confirmed: boolean;
   completed_at: string | null;
 };
 
 const SUMMARY_SQL = `
-  SELECT j.id, j.number, c.name AS customer, m.label AS vehicle, m.plate_last4, j.status, j.total, j.payment,
-         j.due_date AS due, j.is_repeat, a.name AS assignee,
+  SELECT j.id, j.number, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
+         m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi, m.plate_last4, j.status, j.total,
+         j.payment, j.due_date AS due, j.is_repeat, a.name AS assignee,
+         coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
          (j.confirmed_at IS NOT NULL) AS confirmed, j.completed_at,
-         j.complaint, j.customer_id, j.machine_id
+         j.complaint, j.customer_id, j.machine_id, c.place, coalesce(c.place_spoken, c.place) AS place_hi
     FROM job j
     LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
     LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
@@ -198,7 +203,9 @@ function toSummary(r: SummaryRow & { complaint?: string | null }): JobSummary {
     id: r.id,
     number: r.number,
     customer: r.customer,
+    customer_hi: r.customer_hi,
     vehicle: r.vehicle,
+    vehicle_hi: r.vehicle_hi,
     plate_last4: r.plate_last4,
     status: r.status,
     total: r.total,
@@ -206,6 +213,7 @@ function toSummary(r: SummaryRow & { complaint?: string | null }): JobSummary {
     due: r.due,
     is_repeat: r.is_repeat,
     assignee: r.assignee,
+    assignee_hi: r.assignee_hi,
     overdue: r.overdue,
     confirmed: r.confirmed,
     completed_at: r.completed_at,
@@ -298,6 +306,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           complaint: string | null;
           customer_id: number | null;
           machine_id: number | null;
+          place: string | null;
+          place_hi: string | null;
         }
       >(`${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`, [
         shopId,
@@ -307,15 +317,16 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const row = rows[0];
       if (!row) return null;
       const timeline = await db.query<TimelineItem>(
-        `SELECT u.id, w.name AS author, u.created_at AS at, u.transcript, u.diagnosis, u.work_done, u.needs,
-                u.amount, u.amount_kind, u.payment, u.status, d.name AS deleted_by, u.deleted_at
+        `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
+                u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
+                d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at
            FROM job_update u JOIN "user" w ON w.id = u.user_id LEFT JOIN "user" d ON d.id = u.deleted_by
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
         [row.id],
       );
       const changes = await db.query<ChangeItem>(
         `SELECT l.id, CASE WHEN l.entity = 'update' THEN l.entity_id END AS update_id, l.field, l.old_value,
-                l.new_value, w.name AS by, l.changed_at AS at
+                l.new_value, w.name AS by, coalesce(w.name_spoken, w.name) AS by_hi, l.changed_at AS at
            FROM change_log l JOIN "user" w ON w.id = l.changed_by
           WHERE (l.entity = 'job' AND l.entity_id = $1)
              OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = $1))
@@ -324,7 +335,16 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           ORDER BY l.id DESC`,
         [row.id, row.customer_id, row.machine_id],
       );
-      return { job: { ...toSummary(row), complaint: row.complaint }, timeline, changes };
+      return {
+        job: {
+          ...toSummary(row),
+          complaint: row.complaint,
+          place: row.place,
+          place_hi: row.place_hi,
+        },
+        timeline,
+        changes,
+      };
     },
 
     async entries() {

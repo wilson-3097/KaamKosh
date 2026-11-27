@@ -144,6 +144,13 @@ CREATE TABLE IF NOT EXISTS chat_message (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Added after the first deploy: ADD COLUMN IF NOT EXISTS reaches a database made by an older copy of this file.
+-- place_spoken: the place in Devanagari. translations and complaint_t: free text in both scripts (gap doc D1),
+-- {"<field>": {"hi": "...", "en": "..."}}, only the sides that passed the checks; the raw column stays as said.
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS place_spoken text;
+ALTER TABLE job_update ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE job ADD COLUMN IF NOT EXISTS complaint_t jsonb;
+
 CREATE UNIQUE INDEX IF NOT EXISTS shop_team_code ON shop (team_code);
 CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);
 CREATE INDEX IF NOT EXISTS job_shop_completed ON job (shop_id, completed_at);

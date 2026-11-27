@@ -79,6 +79,7 @@ test("a solo trade defaults to general, and a Latin name has no spoken form", as
     [body.user.id],
   );
   assert.deepEqual(row, { name_spoken: null, trade: "general" });
+  assert.equal(body.user.name_hi, "Javed"); // D4: no Devanagari form, the name itself
 });
 
 test("a team's manager sees the team code; nobody else does", async () => {

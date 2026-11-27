@@ -429,7 +429,9 @@ test("history: a vehicle's earlier visits, read from the newest", async () => {
   if (out.card.kind === "answer") {
     assert.deepEqual(out.card.about, {
       customer: "Sharma ji",
+      customer_hi: "शर्मा जी",
       vehicle: "Swift",
+      vehicle_hi: "स्विफ्ट",
       place: null,
       count: 2,
     });

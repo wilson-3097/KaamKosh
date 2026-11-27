@@ -30,6 +30,7 @@ const MAX_TRACKED_TRIES = 10_000;
 type UserRow = {
   id: number;
   name: string;
+  name_hi: string;
   role: Role;
   otp: string | null;
   shop_id: number;
@@ -38,14 +39,14 @@ type UserRow = {
   team_code: string | null;
 };
 
-const USER_SELECT = `SELECT u.id, u.name, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind,
+const USER_SELECT = `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind,
                             s.team_code
                        FROM "user" u JOIN shop s ON s.id = u.shop_id`;
 
 async function meOf(deps: Deps, u: UserRow): Promise<Me> {
   const owner = u.role === "manager" && u.shop_kind === "team";
   return {
-    user: { id: u.id, name: u.name, role: u.role, shop_name: u.shop_name },
+    user: { id: u.id, name: u.name, name_hi: u.name_hi, role: u.role, shop_name: u.shop_name },
     shop: {
       id: u.shop_id,
       name: u.shop_name,

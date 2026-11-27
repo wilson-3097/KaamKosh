@@ -140,6 +140,7 @@ test("me answers who is logged in", async () => {
   const token = await kit.login("9000000003", "3333");
   const me = JSON.parse((await authed(kit, "GET", "/api/me", token)).body) as Me;
   assert.equal(me.user.name, "Raju");
+  assert.equal(me.user.name_hi, "राजू");
   assert.equal(me.user.shop_name, "Meena Service Centre");
   assert.deepEqual(me.mode, { speech: "none", nlu: "rules", limited: false });
   assert.deepEqual(me.features, FEATURES);

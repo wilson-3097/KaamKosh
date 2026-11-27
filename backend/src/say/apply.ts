@@ -500,11 +500,15 @@ function visits(jobs: HistoryJob[], about: About, solo: boolean): Outcome {
 
 const aboutOf = (f: {
   customer: string | null;
+  customer_spoken: string | null;
   vehicle?: string | null;
+  vehicle_spoken?: string | null;
   place: string | null;
 }): About => ({
   customer: f.customer ?? "",
+  customer_hi: f.customer_spoken ?? f.customer ?? "",
   vehicle: f.vehicle ?? null,
+  vehicle_hi: f.vehicle ? (f.vehicle_spoken ?? f.vehicle) : null,
   place: f.place,
   count: 0,
 });
@@ -518,7 +522,7 @@ async function refTarget(
   if (!entry || !Number.isInteger(id)) return null;
   return {
     target: ref.startsWith("v") ? { machineId: id } : { customerId: id },
-    about: aboutOf({ customer: entry.customer, vehicle: entry.vehicle, place: entry.place }),
+    about: aboutOf(entry),
   };
 }
 
@@ -540,7 +544,11 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
       const jobs = await shop.historyJobs({ customerId });
       return visits(
         jobs,
-        aboutOf({ customer: entry?.customer ?? "", place: entry?.place ?? null }),
+        aboutOf({
+          customer: entry?.customer ?? "",
+          customer_spoken: entry?.customer_spoken ?? null,
+          place: entry?.place ?? null,
+        }),
         true,
       );
     }
@@ -570,7 +578,13 @@ async function historyOfJob(
   const all = target ? await shop.historyJobs(target) : [];
   const current = all.find((j) => j.id === jobId);
   const earlier = all.filter((j) => j.id !== jobId);
-  const about = aboutOf({ customer: f.customer, vehicle: f.vehicle, place: f.place });
+  const about = aboutOf({
+    customer: f.customer,
+    customer_spoken: f.customer_spoken,
+    vehicle: f.vehicle,
+    vehicle_spoken: f.vehicle_spoken,
+    place: f.place,
+  });
 
   // The newest live update of the active job that has a finding, work or need: the handover line (reply 6).
   const withText = [...(current?.updates ?? [])]

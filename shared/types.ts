@@ -18,9 +18,12 @@ export type Feature =
   | "hisaab"
   | "chat";
 export type JobStatus = "new" | "in_progress" | "waiting_parts" | "completed";
+// A field ending in `_hi` is the same name in Devanagari, for the Hindi screens; it is the name itself when the
+// name has no Devanagari form (gap doc D4). Fields are only ever added (design 8).
 export type UserRef = {
   id: number;
   name: string;
+  name_hi: string;
   role: "manager" | "technician" | "solo";
   shop_name: string;
 };
@@ -53,7 +56,9 @@ export type JobSummary = {
   id: number;
   number: number;
   customer: string | null;
+  customer_hi: string | null;
   vehicle: string | null;
+  vehicle_hi: string | null;
   plate_last4: string | null;
   status: JobStatus;
   total: number;
@@ -61,6 +66,7 @@ export type JobSummary = {
   due: string | null;
   is_repeat: boolean;
   assignee: string | null;
+  assignee_hi: string | null;
   overdue: boolean;
   confirmed: boolean;
   completed_at: string | null;
@@ -68,6 +74,7 @@ export type JobSummary = {
 export type TimelineItem = {
   id: number;
   author: string;
+  author_hi: string;
   at: string;
   transcript: string;
   diagnosis: string | null;
@@ -78,6 +85,7 @@ export type TimelineItem = {
   payment: "received" | "pending" | null;
   status: JobStatus | null;
   deleted_by: string | null;
+  deleted_by_hi: string | null;
   deleted_at: string | null;
 };
 /** One row of the change log (P1 item 2): a field changed by voice or by typing. `update_id` is set when the
@@ -89,10 +97,12 @@ export type ChangeItem = {
   old_value: string | null;
   new_value: string | null;
   by: string;
+  by_hi: string;
   at: string;
 };
 export type JobDetail = {
-  job: JobSummary & { complaint: string | null };
+  /** place: the customer's place as stored ("Sector 12"), place_hi in Devanagari ("सेक्टर 12"). */
+  job: JobSummary & { complaint: string | null; place: string | null; place_hi: string | null };
   timeline: TimelineItem[];
   changes: ChangeItem[]; // P1 item 2, newest first
 };
@@ -114,7 +124,9 @@ export type Card =
       kind: "answer";
       about: {
         customer: string;
+        customer_hi: string;
         vehicle: string | null;
+        vehicle_hi: string | null;
         place: string | null;
         count: number;
       } | null;

@@ -44,7 +44,9 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
       id: 0,
       number: 141,
       customer: "Sharma ji",
+      customer_hi: "शर्मा जी",
       vehicle: "Swift",
+      vehicle_hi: "स्विफ्ट",
       plate_last4: "1234",
       status: "new",
       total: 0,
@@ -52,6 +54,7 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
       due: "2026-11-29",
       is_repeat: true,
       assignee: "Raju",
+      assignee_hi: "राजू",
       overdue: false,
       confirmed: false,
       completed_at: null,
@@ -161,6 +164,7 @@ test("a removed update stays in the timeline with who removed it", async () => {
   );
   const d = JSON.parse((await get(kit, token, `/api/jobs/${id}`)).body) as JobDetail;
   assert.equal(d.timeline[0]?.deleted_by, "Raju");
+  assert.equal(d.timeline[0]?.deleted_by_hi, "राजू");
   assert.ok(d.timeline[0]?.deleted_at?.endsWith("Z"));
 });
 
@@ -176,4 +180,37 @@ test("a due date is plain calendar text", async () => {
   const kit = await makeKit();
   const j141 = (await jobs(kit, await kit.login(...RAJU))).find((j) => j.number === 141);
   assert.equal(j141?.due, addDays("2026-11-28", 1));
+});
+
+test("names and the place come in both scripts; a name with no Devanagari form is itself in both (D4)", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const imran = await kit.login(...IMRAN);
+  const sharma = (await jobs(kit, imran)).find((j) => j.customer === "Sharma ji");
+  assert.ok(sharma);
+  const d = JSON.parse((await get(kit, imran, `/api/jobs/${sharma.id}`)).body) as JobDetail;
+  assert.deepEqual(
+    [
+      d.job.customer_hi,
+      d.job.place,
+      d.job.place_hi,
+      d.timeline[0]?.author,
+      d.timeline[0]?.author_hi,
+    ],
+    ["शर्मा जी", "Sector 12", "सेक्टर 12", "Imran", "इमरान"],
+  );
+
+  const raju = await kit.login(...RAJU);
+  const id = await idOf(kit, raju, 139);
+  await kit.db.query(
+    "UPDATE customer SET name = 'Ronald', name_spoken = NULL WHERE id = (SELECT customer_id FROM job WHERE id = $1)",
+    [id],
+  );
+  await kit.db.query(
+    "UPDATE machine SET label_spoken = NULL WHERE id = (SELECT machine_id FROM job WHERE id = $1)",
+    [id],
+  );
+  const j = (await jobs(kit, raju)).find((x) => x.id === id);
+  assert.deepEqual([j?.customer_hi, j?.vehicle_hi], ["Ronald", "Splendor"]);
+  const page = JSON.parse((await get(kit, raju, `/api/jobs/${id}`)).body) as JobDetail;
+  assert.deepEqual([page.job.place, page.job.place_hi], [null, null]);
 });
