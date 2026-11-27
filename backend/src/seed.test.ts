@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { clearAll, connectTest, type Db } from "./db.ts";
-import { resetAndSeed, seedIfEmpty } from "./seed.ts";
+import { englishOk, hindiOk } from "./say/checks.ts";
+import { resetAndSeed, seedIfEmpty, seedPair } from "./seed.ts";
 import { addDays, istDay } from "./time.ts";
 
 const CLOCKS = {
@@ -48,6 +49,38 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone IS NOT NULL'), 17);
       assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE no_voice_cap'), 20);
     });
+
+    await t.test(
+      "every seeded text has both sides of its pair, each in one script (D1)",
+      async () => {
+        type P = { hi: string; en: string };
+        const ok = (p: P | undefined, what: string) => {
+          assert.ok(p && hindiOk(p.hi), `hi of ${what}: ${p?.hi}`);
+          assert.ok(p && englishOk(p.en), `en of ${what}: ${p?.en}`);
+        };
+        const ups = await db.query<{
+          transcript: string;
+          diagnosis: string | null;
+          work_done: string | null;
+          needs: string | null;
+          translations: Record<string, P>;
+        }>("SELECT transcript, diagnosis, work_done, needs, translations FROM job_update");
+        assert.ok(ups.length > 0);
+        for (const u of ups) {
+          ok(u.translations.transcript, u.transcript);
+          for (const k of ["diagnosis", "work_done", "needs"] as const) {
+            if (u[k] === null) assert.equal(u.translations[k], undefined);
+            else ok(u.translations[k], u[k] as string);
+          }
+        }
+        const jobs = await db.query<{ complaint: string | null; complaint_t: P | null }>(
+          "SELECT complaint, complaint_t FROM job",
+        );
+        for (const j of jobs)
+          if (j.complaint === null) assert.equal(j.complaint_t, null);
+          else ok(j.complaint_t ?? undefined, j.complaint);
+      },
+    );
 
     await t.test("team shops hold jobs 117 to 141 with the table's statuses", async () => {
       for (const shop of await teamShops()) {
@@ -288,4 +321,12 @@ test("importing seed.ts runs nothing, and the bare script prints its usage and e
   const bare = spawnSync(process.execPath, [file], { encoding: "utf8" });
   assert.equal(bare.status, 1);
   assert.match(bare.stderr, /usage/);
+});
+
+test("a seeded transcript with an amount is built from its work line, and a text with no pair throws", () => {
+  assert.deepEqual(seedPair("socket badla, 1200 rupaye"), {
+    hi: "सॉकेट बदला, 1200 रुपये",
+    en: "Replaced the socket, 1,200 rupees",
+  });
+  assert.throws(() => seedPair("kuch aur kiya"));
 });

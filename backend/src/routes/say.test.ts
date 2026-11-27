@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { SayResponse } from "@kaamkosh/shared/types";
+import type { JobDetail, SayResponse } from "@kaamkosh/shared/types";
 import { MAX_AUDIO_BYTES } from "../config.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
@@ -310,6 +310,59 @@ test("a spoken sentence is saved like a typed one, and the timings are recorded"
   assert.equal(body(r).transcript, IMRAN_LINE);
   assert.ok(body(r).ms.stt > 0);
   assert.equal(kit.calls.length, 2);
+});
+
+test("D1: the model's pairs are stored with the update and shown in both scripts; a bad side falls back to the raw text", async () => {
+  const kit = await makeKit({ env: KEYS });
+  const token = await kit.login("9000000001", "1111");
+  const ref = await imranRef(kit);
+  const pairs = (workHi: string) => ({
+    transcript: {
+      hi: "शर्मा जी के घर एमसीबी बार-बार ट्रिप हो रहा था, नया एमसीबी लगाया, साढ़े चार सौ रुपये लिए।",
+      en: "At Sharma ji's house the MCB kept tripping. Fitted a new one. Took 450 rupees.",
+    },
+    complaint: { hi: null, en: null },
+    diagnosis: { hi: "एमसीबी बार-बार ट्रिप हो रहा था", en: "The MCB kept tripping" },
+    work_done: { hi: workHi, en: "Fitted a new MCB" },
+    needs: { hi: null, en: null },
+  });
+  const said = (workHi: string) =>
+    modelSays({
+      ...understood(),
+      target: { ...understood().target, ref },
+      translations: pairs(workHi),
+    });
+  kit.respond(() => said("नया एमसीबी लगाया"));
+  const r = body(await kit.sayRaw(token, { text: IMRAN_LINE }));
+  assert.equal(r.card?.kind, "saved");
+  if (r.card?.kind !== "saved") return;
+  assert.deepEqual(r.card.line, { hi: "नया एमसीबी लगाया", en: "Fitted a new MCB" });
+  assert.ok(r.reply?.hi.startsWith("शर्मा जी: नया एमसीबी लगाया, 450 रुपये मिले।"), r.reply?.hi);
+  const page = (await kit.app
+    .inject({
+      method: "GET",
+      url: `/api/jobs/${r.card.job.id}`,
+      headers: { authorization: `Bearer ${token}` },
+    })
+    .then((x) => JSON.parse(x.body))) as JobDetail;
+  const u = page.timeline[0];
+  assert.equal(u?.work_done, "naya MCB lagaya"); // the raw words stay as said
+  assert.deepEqual(u?.work_done_t, { hi: "नया एमसीबी लगाया", en: "Fitted a new MCB" });
+  assert.deepEqual(u?.diagnosis_t, pairs("").diagnosis);
+  assert.deepEqual(u?.transcript_t, pairs("").transcript);
+  assert.equal(u?.needs_t, null);
+
+  // A Hindi side with a Latin word is dropped: Hindi shows the raw words, English keeps its side.
+  kit.respond(() => said("नया MCB लगाया"));
+  const b = body(await kit.sayRaw(token, { text: IMRAN_LINE }));
+  if (b.card?.kind !== "saved") assert.fail("saved");
+  assert.deepEqual(b.card.line, { hi: "naya MCB lagaya", en: "Fitted a new MCB" });
+
+  // With no model, both sides are the raw text.
+  kit.respond(() => json({}, 500));
+  const c = body(await kit.sayRaw(token, { text: IMRAN_LINE }));
+  if (c.card?.kind !== "saved") assert.fail("saved");
+  assert.deepEqual(c.card.line, { hi: "naya MCB lagaya", en: "naya MCB lagaya" });
 });
 
 test("a failed speech call is reply 22 with Retry, and the same id runs again", async () => {

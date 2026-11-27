@@ -74,6 +74,15 @@ export const UNDERSTOOD_SCHEMA = obj({
     type: ["string", "null"],
     enum: ["open", "overdue", "waiting_parts", "awaiting_ok", "payment_pending", null],
   },
+  // Gap doc D1: the same text in each screen's script, read in this same call.
+  translations: obj(
+    Object.fromEntries(
+      ["transcript", "complaint", "diagnosis", "work_done", "needs"].map((k) => [
+        k,
+        obj({ hi: str, en: str }),
+      ]),
+    ),
+  ),
 });
 
 const INSTRUCTIONS = `You read one sentence spoken by a repair technician or shopkeeper in India, in Hindi or Hinglish, typed in Latin or Devanagari letters, and fill in a JSON object. You do not answer, advise or act: you only read.
@@ -83,7 +92,8 @@ Rules:
 - target.ref: copy a "ref" from "entries" when exactly one fits what was said. If you cannot tell between two or three, put their refs in alternatives and set ref to null. Never invent a ref. named is false when no customer, vehicle, plate or job number was said.
 - Text fields (complaint, diagnosis, work_done, needs, customer_said, vehicle_said) use the speaker's own words, never translated or tidied. Leave a field null when it was not said.
 - amount: a whole number of rupees that was said. amount_kind: estimate when said with a need or with "kharcha", total with "total", "kul" or "bill", otherwise charged. payment: received for liye or mile, pending for baaki or udhaar.
-- status: in_progress, waiting_parts or completed, or null. "complete nahi hua" is in_progress.`;
+- status: in_progress, waiting_parts or completed, or null. "complete nahi hua" is in_progress.
+- translations: for the transcript and for each text field you filled (complaint, diagnosis, work_done, needs), give hi and en; for a field you left null give null for both. hi is the same meaning in natural Hindi written only in Devanagari: English words go in Devanagari too (जॉब, ब्रेक पैड, एमसीबी, सर्विस), digits stay 0 to 9, and no Latin letter is left. en is the same meaning in plain English with no Devanagari. Names keep their usual form in each script (शर्मा जी, Sharma ji). These are for display only: the text fields above still keep the speaker's own words.`;
 
 /** The names the model may choose from: the 40 most recently active entries (the list is already in that order). */
 function sentList(ctx: ParseCtx): ParseCtx["entries"] {
@@ -136,7 +146,7 @@ export async function understand(
       body: JSON.stringify({
         model,
         temperature: 0,
-        max_completion_tokens: 800, // the reasoning tokens count against it
+        max_completion_tokens: 1500, // the reasoning tokens count against it, and so do the translations
         reasoning_effort: LLM_REASONING_EFFORT,
         response_format: {
           type: "json_schema",

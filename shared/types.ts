@@ -1,5 +1,6 @@
 // The request and response types of design section 8. Apps and the API import these and nothing else of each other.
 
+import type { Line } from "./strings.ts";
 import type { Trade } from "./trades.ts";
 
 export type Mode = { speech: "sarvam" | "none"; nlu: "model" | "rules"; limited: boolean };
@@ -80,6 +81,12 @@ export type TimelineItem = {
   diagnosis: string | null;
   work_done: string | null;
   needs: string | null;
+  /** Gap doc D1: the same text in both scripts, for the screen's language. Null when the raw field is null; a
+   * side the model did not give (or no model) is the raw text as said. */
+  transcript_t: Line | null;
+  diagnosis_t: Line | null;
+  work_done_t: Line | null;
+  needs_t: Line | null;
   amount: number | null;
   amount_kind: "charged" | "estimate" | "total" | "payment" | null;
   payment: "received" | "pending" | null;
@@ -102,7 +109,12 @@ export type ChangeItem = {
 };
 export type JobDetail = {
   /** place: the customer's place as stored ("Sector 12"), place_hi in Devanagari ("सेक्टर 12"). */
-  job: JobSummary & { complaint: string | null; place: string | null; place_hi: string | null };
+  job: JobSummary & {
+    complaint: string | null;
+    complaint_t: Line | null;
+    place: string | null;
+    place_hi: string | null;
+  };
   timeline: TimelineItem[];
   changes: ChangeItem[]; // P1 item 2, newest first
 };
@@ -118,6 +130,8 @@ export type Card =
       kind: "saved";
       job: JobSummary;
       changes: { field: string; value: string | number }[];
+      /** The box's text in both scripts: the work (else the finding), then the need; a new job's complaint. */
+      line: Line | null;
       can_undo: boolean;
     }
   | {
@@ -136,6 +150,8 @@ export type Card =
         amount: number | null;
         payment: "received" | "pending" | null;
         job_id: number | null;
+        /** History rows only: the row's text in both scripts (the title is the raw text). */
+        text?: Line;
       }[];
     }
   | {

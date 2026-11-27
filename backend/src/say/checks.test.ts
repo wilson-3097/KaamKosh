@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { check, checkModelOutput } from "./checks.ts";
+import { check, checkModelOutput, englishOk, hindiOk } from "./checks.ts";
 import { SOLO_CTX, TEAM_CTX } from "./fixtures.ts";
 import { emptyUnderstood, type Intent, type Understood } from "./types.ts";
 
@@ -367,4 +367,31 @@ test("model: an empty or blank text is not said", () => {
   const blank = checkModelOutput(raw({ ref: "v1" }, { work_done: "" }), RAJU_WORK, TEAM_CTX);
   assert.ok(blank);
   assert.deepEqual(check(blank, RAJU_WORK, TEAM_CTX), { reject: 19 });
+});
+
+test("a pair follows its field: dropped with it, and the transcript's pair when the transcript becomes the work", () => {
+  const text = "Swift mein pad badle";
+  const u = update({ work_done: "engine khol diya", needs: "Swift" });
+  u.translations = {
+    transcript: { hi: "स्विफ्ट में पैड बदले", en: "Changed the pads on the Swift" },
+    work_done: { hi: "इंजन खोल दिया", en: "Opened the engine" },
+    needs: { hi: "स्विफ्ट", en: "Swift" },
+  };
+  const r = check(u, text, TEAM_CTX);
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.work_done, text);
+  assert.deepEqual(r.u.translations, {
+    transcript: { hi: "स्विफ्ट में पैड बदले", en: "Changed the pads on the Swift" },
+    work_done: { hi: "स्विफ्ट में पैड बदले", en: "Changed the pads on the Swift" },
+    needs: { hi: "स्विफ्ट", en: "Swift" },
+  });
+});
+
+test("hindiOk and englishOk: one script per side, digits and units allowed", () => {
+  assert.ok(hindiOk("नया एमसीबी लगाया, 450 रुपये"));
+  assert.ok(hindiOk("2 kg तार"));
+  assert.ok(!hindiOk("नया MCB लगाया"));
+  assert.ok(!hindiOk("450"));
+  assert.ok(englishOk("Fitted a new MCB, ₹450"));
+  assert.ok(!englishOk("Fitted नया MCB"));
 });

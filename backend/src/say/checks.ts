@@ -2,10 +2,18 @@
 // model's output are at the end of this file (checkModelOutput, used by the model adapter). "Only a manager confirms" (reply 33) arrives
 // with P1 item 3 (plan decision 13), so it is never returned here.
 
+import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
 import { tokenize } from "./numbers.ts";
 import { findAmounts, jobNumberSaid, parse } from "./parser.ts";
-import type { Note, ParseCtx, Understood } from "./types.ts";
+import {
+  type Note,
+  type Pair,
+  type Pairs,
+  type ParseCtx,
+  TEXT_KEYS,
+  type Understood,
+} from "./types.ts";
 
 const TEXT_FIELDS = ["complaint", "diagnosis", "work_done", "needs"] as const;
 
@@ -22,7 +30,7 @@ export function check(
   // A new job saves only its complaint as text; due and assignee are checked where they are applied.
   if (out.intent === "new_job") {
     if (f.complaint !== null && !fromTranscript(f.complaint)) f.complaint = null;
-    return { u: out, notes };
+    return { u: pairsFollow(out), notes };
   }
   // A correction's value must be said: an amount the rules find, or text made of the transcript's words.
   if (out.intent === "correct" && out.correct) {
@@ -64,13 +72,76 @@ export function check(
       invented = true;
     }
   }
-  if (invented && f.work_done === null) f.work_done = text.trim();
+  if (invented && f.work_done === null) {
+    f.work_done = text.trim();
+    if (out.translations?.transcript) out.translations.work_done = out.translations.transcript;
+  }
 
   // something to save: a finding, work, a need, an amount, a payment or a status
   const something = [f.diagnosis, f.work_done, f.needs, f.amount, f.payment, f.status].some(
     (v) => v !== null,
   );
-  return something ? { u: out, notes } : { reject: 19 };
+  return something ? { u: pairsFollow(out), notes } : { reject: 19 };
+}
+
+/** A pair stays only beside the text it translates: a field the checks dropped loses its pair too. */
+function pairsFollow(u: Understood): Understood {
+  const t = u.translations;
+  if (t) for (const k of TEXT_KEYS) if (k !== "transcript" && u.fields[k] === null) delete t[k];
+  return u;
+}
+
+// ---------------------------------------------------------------- translation pairs (gap doc D1)
+
+const DEVANAGARI = /[\u0900-\u097F]/;
+// Latin words a Hindi side may keep: units written after digits ("5 kg", "220V").
+const UNITS = new Set([
+  "kg",
+  "g",
+  "km",
+  "m",
+  "cm",
+  "mm",
+  "ml",
+  "l",
+  "w",
+  "kw",
+  "v",
+  "a",
+  "hp",
+  "cc",
+]);
+
+/** A Hindi side: Devanagari, with no Latin word but a unit. Digits are 0 to 9 in both scripts. */
+export const hindiOk = (s: string): boolean =>
+  DEVANAGARI.test(s) && (s.match(/[A-Za-z]+/g) ?? []).every((w) => UNITS.has(w.toLowerCase()));
+/** An English side: no Devanagari. */
+export const englishOk = (s: string): boolean => !DEVANAGARI.test(s);
+
+function side(v: unknown, ok: (s: string) => boolean): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  return s !== "" && [...s].length <= MAX_TRANSLATION_CHARS && ok(s) ? s : undefined;
+}
+
+/**
+ * The model's translation pairs, checked side by side. A bad side is dropped, never repaired, and the API shows
+ * the raw text in its place. A pair is a translation, so its words are not checked against the transcript.
+ */
+export function checkPairs(raw: unknown): Pairs {
+  const out: Pairs = {};
+  if (!isObj(raw)) return out;
+  for (const k of TEXT_KEYS) {
+    const v = raw[k];
+    if (!isObj(v)) continue;
+    const p: Pair = {};
+    const hi = side(v.hi, hindiOk);
+    const en = side(v.en, englishOk);
+    if (hi !== undefined) p.hi = hi;
+    if (en !== undefined) p.en = en;
+    if (hi !== undefined || en !== undefined) out[k] = p;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- the model's output (design 4.3, first three rows)
@@ -97,9 +168,11 @@ const strArray = (v: unknown): v is string[] =>
 
 /** A strict parse of the fixed shape of design 4.2: known intent, known enums, no extra or missing field. */
 function parseShape(raw: unknown): Understood | null {
-  if (!isObj(raw) || !sameKeys(raw, ["intent", "target", "fields", "correct", "count_type"]))
-    return null;
-  const { intent, target: t, fields: f, correct, count_type } = raw;
+  if (!isObj(raw)) return null;
+  // The pairs are checked apart and never cost the reading: an output without them is still whole.
+  const { translations, ...rest } = raw;
+  if (!sameKeys(rest, ["intent", "target", "fields", "correct", "count_type"])) return null;
+  const { intent, target: t, fields: f, correct, count_type } = rest;
   if (typeof intent !== "string" || !INTENTS.includes(intent)) return null;
   if (
     !isObj(t) ||
@@ -172,7 +245,9 @@ function parseShape(raw: unknown): Understood | null {
     !oneOf(count_type, ["open", "overdue", "waiting_parts", "awaiting_ok", "payment_pending", null])
   )
     return null;
-  const out = structuredClone(raw) as Understood;
+  const out = structuredClone(rest) as Understood;
+  const pairs = checkPairs(translations);
+  if (Object.keys(pairs).length > 0) out.translations = pairs;
   // An empty or blank text was not said.
   const blank = (v: string | null) => (v === null || v.trim() === "" ? null : v);
   const ot = out.target;

@@ -1,8 +1,16 @@
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
+import type { Line } from "@kaamkosh/shared/strings";
 import type { Card, JobStatus, JobSummary, Summary } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
-import type { Entity, HistoryJob, JobFacts, ShopDb } from "../shopdb.ts";
+import {
+  type Entity,
+  type HistoryJob,
+  type JobFacts,
+  lineOf,
+  type ShopDb,
+  whatLine,
+} from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import { sameStrict, toLatin } from "./names.ts";
 import * as reply from "./reply.ts";
@@ -203,6 +211,11 @@ export async function applyNewJob(
       if (!f.complaint) return { ...errorCard(reply.r19()), change: null };
       const add = emptyUnderstood("update_job");
       add.fields.diagnosis = f.complaint;
+      const t = u.translations ?? {};
+      add.translations = {
+        ...(t.transcript && { transcript: t.transcript }),
+        ...(t.complaint && { diagnosis: t.complaint }),
+      };
       return applyUpdate(add, found, req, [], shop, now);
     }
     if (facts && facts.status !== "completed" && !opts.create) {
@@ -235,6 +248,7 @@ export async function applyNewJob(
     customerId: place.customerId,
     machineId: place.machineId,
     complaint: f.complaint,
+    complaintT: u.translations?.complaint ?? null,
     assignedTo: member?.id ?? null,
     createdBy: req.userId,
     at: now,
@@ -249,7 +263,13 @@ export async function applyNewJob(
   if (due) changes.push({ field: "due", value: due });
   return {
     reply: reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
-    card: { kind: "saved", job: summary, changes, can_undo: true },
+    card: {
+      kind: "saved",
+      job: summary,
+      changes,
+      line: lineOf(f.complaint, u.translations?.complaint),
+      can_undo: true,
+    },
     // No update: the undo removes the job, and is refused once anyone has added to it (update id 0).
     change: {
       kind: "naya job",
@@ -398,11 +418,15 @@ export async function applyUpdate(
     chosenBy,
     source: req.source,
     at: now,
+    translations: u.translations ?? {},
   });
   await shop.recompute(jobId);
 
   const summary = await shop.summary(jobId);
   const facts = await shop.jobFacts(jobId);
+  // The reply's {what} takes the Hindi side; the English reply only names the fields.
+  const t = u.translations ?? {};
+  const hi = (raw: string | null, p: (typeof t)["work_done"]) => lineOf(raw, p)?.hi ?? null;
   const saveFacts = {
     customer: facts?.customer ?? null,
     customerSpoken: facts?.customer_spoken ?? null,
@@ -410,9 +434,9 @@ export async function applyUpdate(
     vehicleSpoken: facts?.vehicle_spoken ?? null,
     jobNumber: summary.number,
     newJob: place !== null,
-    diagnosis: f.diagnosis,
-    work: f.work_done,
-    needs: f.needs,
+    diagnosis: hi(f.diagnosis, t.diagnosis),
+    work: hi(f.work_done, t.work_done),
+    needs: hi(f.needs, t.needs),
     amount: f.amount,
     kind,
     payment: f.payment,
@@ -442,7 +466,13 @@ export async function applyUpdate(
   push("payment", f.payment);
   push("status", f.status);
 
-  const card: Card = { kind: "saved", job: summary, changes, can_undo: true };
+  const card: Card = {
+    kind: "saved",
+    job: summary,
+    changes,
+    line: whatLine({ ...f, translations: t }),
+    can_undo: true,
+  };
   return {
     card,
     reply: line,
@@ -458,12 +488,15 @@ export async function applyUpdate(
 
 // ---------------------------------------------------------------- history (design 6.5)
 
-/** `{work}` of a job: its work_done lines, the last two when more; else its finding; else its complaint. */
+/** `{work}` of a job, in Hindi: its work_done lines, the last two when more; else its finding; else its complaint. */
 function workOf(j: HistoryJob): string | null {
-  const works = j.updates.map((x) => x.work_done).filter((x): x is string => !!x);
+  const works = j.updates
+    .filter((x) => x.work_done)
+    .map((x) => lineOf(x.work_done, x.translations.work_done)?.hi);
   if (works.length > 0) return works.slice(-2).join(", ");
-  const finding = [...j.updates].reverse().find((x) => x.diagnosis)?.diagnosis;
-  return finding ?? j.complaint ?? null;
+  const finding = [...j.updates].reverse().find((x) => x.diagnosis);
+  if (finding) return lineOf(finding.diagnosis, finding.translations.diagnosis)?.hi ?? null;
+  return lineOf(j.complaint, j.complaint_t)?.hi ?? null;
 }
 
 function historyRows(jobs: HistoryJob[]): Extract<Card, { kind: "answer" }>["list"] {
@@ -475,6 +508,7 @@ function historyRows(jobs: HistoryJob[]): Extract<Card, { kind: "answer" }>["lis
       amount: x.amount,
       payment: x.payment,
       job_id: j.id as number | null,
+      text: whatLine(x) ?? (lineOf(x.transcript, x.translations.transcript) as Line),
     })),
   );
   return rows.sort((a, b) => b.id - a.id).map(({ id: _id, ...row }) => row);
@@ -591,11 +625,9 @@ async function historyOfJob(
     .reverse()
     .find((x) => x.diagnosis || x.work_done || x.needs);
   if (withText) {
-    const text = [withText.work_done ?? withText.diagnosis, withText.needs]
-      .filter(Boolean)
-      .join(", ");
+    const text = whatLine(withText)?.hi ?? "";
     return answer(
-      reply.r6(withText.author, text, f.status, earlier.length),
+      reply.r6(withText.author, text, f.status, earlier.length, withText.author_hi),
       { ...about, count: earlier.length },
       all,
     );
@@ -687,6 +719,7 @@ async function changed(
       kind: "saved",
       job: await shop.summary(facts.id),
       changes: [{ field, value }],
+      line: null,
       can_undo: true,
     },
     change: {

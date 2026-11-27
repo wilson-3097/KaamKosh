@@ -121,11 +121,17 @@ export const r5 = (first: number): Line => ({
 });
 
 /** Reply 6: history of the active job. `status` may also be "new". `earlier` counts earlier visits. */
-export function r6(author: string, text: string, status: JobStatus, earlier: number): Line {
+export function r6(
+  author: string,
+  text: string,
+  status: JobStatus,
+  earlier: number,
+  authorHi: string = author,
+): Line {
   return {
     hi: join(
       [
-        `${author} ने बताया: ${text}। Status: ${STATUS_HI[status]}।`,
+        `${authorHi} ने बताया: ${text}। Status: ${STATUS_HI[status]}।`,
         earlier > 0 ? `पहले ${earlier} बार आई थी।` : null,
       ],
       " ",

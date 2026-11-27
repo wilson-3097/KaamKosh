@@ -182,3 +182,66 @@ test("how the call went: ok on a 200 whatever its output, payment, auth, else fa
   assert.equal(await why(() => reply(good(), 429)), "failed");
   assert.equal(await why(() => reply(good(), 500)), "failed");
 });
+
+const PAIRS = {
+  transcript: {
+    hi: "शर्मा जी की स्विफ्ट, नए ब्रेक पैड लगा दिए, पंद्रह सौ रुपये, गाड़ी दे दी",
+    en: "Sharma ji's Swift: fitted new brake pads, 1,500 rupees, car handed over.",
+  },
+  complaint: { hi: null, en: null },
+  diagnosis: { hi: null, en: null },
+  work_done: { hi: "नए ब्रेक पैड लगा दिए", en: "Fitted new brake pads" },
+  needs: { hi: null, en: null },
+};
+
+test("the pairs come back from the same call, and the schema and prompt ask for them (D1)", async () => {
+  const { d, calls } = deps(() => reply({ ...good(), translations: PAIRS }));
+  const u = (await understand(TEXT, TEAM_CTX, extra, d)).u;
+  assert.deepEqual(u?.translations, {
+    transcript: PAIRS.transcript,
+    work_done: PAIRS.work_done,
+  });
+  const body = JSON.parse((calls[0] as Call).init.body as string);
+  const schema = body.response_format.json_schema.schema;
+  assert.ok(schema.required.includes("translations"));
+  assert.deepEqual(schema.properties.translations.required, [
+    "transcript",
+    "complaint",
+    "diagnosis",
+    "work_done",
+    "needs",
+  ]);
+  assert.match(body.messages[0].content, /only in Devanagari/);
+});
+
+test("a bad side is dropped and the reading is kept: Latin in Hindi, Devanagari in English, too long, not text", async () => {
+  const t = {
+    ...PAIRS,
+    transcript: { hi: "Sharma ji की Swift", en: "शर्मा जी की स्विफ्ट" },
+    work_done: { hi: "नए ब्रेक पैड लगा दिए", en: "x".repeat(601) },
+    needs: { hi: 7, en: "new pads" },
+    diagnosis: { hi: "5 kg का पैड, 220V", en: " " },
+  };
+  const u = (
+    await understand(TEXT, TEAM_CTX, extra, deps(() => reply({ ...good(), translations: t })).d)
+  ).u;
+  assert.equal(u?.fields.work_done, "naye brake pad laga diye");
+  // needs and diagnosis were not said, so their pairs go with them; the units are fine in Hindi
+  assert.deepEqual(u?.translations, {
+    work_done: { hi: "नए ब्रेक पैड लगा दिए" },
+    needs: { en: "new pads" },
+    diagnosis: { hi: "5 kg का पैड, 220V" },
+  });
+  for (const junk of ["no pairs", [1], null]) {
+    const r = (
+      await understand(
+        TEXT,
+        TEAM_CTX,
+        extra,
+        deps(() => reply({ ...good(), translations: junk })).d,
+      )
+    ).u;
+    assert.equal(r?.fields.work_done, "naye brake pad laga diye");
+    assert.equal(r?.translations, undefined);
+  }
+});

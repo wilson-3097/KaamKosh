@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import { JUDGE_KITS, type Login, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connect, type Db, isEmpty } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
+import type { Pairs } from "./say/types.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
 
 type Role = Login["role"];
@@ -99,6 +100,95 @@ async function insertId(q: Db, sql: string, params: unknown[]): Promise<number> 
   return id;
 }
 
+// Every seeded free text in both scripts (gap doc D1), written by hand: the Hindi in Devanagari only, loan words
+// included; the English plain. Keyed by the raw text, which stays as said. A transcript "<work>, <n> rupaye" is
+// built from its work line.
+const TEXT: Record<string, { hi: string; en: string }> = {
+  // team: work done
+  "oil aur filter badla": { hi: "ऑयल और फ़िल्टर बदला", en: "Changed the oil and filter" },
+  "brake pad badle": { hi: "ब्रेक पैड बदले", en: "Replaced the brake pads" },
+  "battery badli": { hi: "बैटरी बदली", en: "Replaced the battery" },
+  "chain set kasa": { hi: "चेन सेट कसा", en: "Tightened the chain set" },
+  "clutch cable badli": { hi: "क्लच केबल बदली", en: "Replaced the clutch cable" },
+  "tyre badle": { hi: "टायर बदले", en: "Replaced the tyres" },
+  "AC gas bhari": { hi: "एसी की गैस भरी", en: "Refilled the AC gas" },
+  "wheel balancing kiya": { hi: "व्हील बैलेंसिंग की", en: "Balanced the wheels" },
+  "plug badle": { hi: "प्लग बदले", en: "Replaced the spark plugs" },
+  "engine tuning ki": { hi: "इंजन ट्यूनिंग की", en: "Tuned the engine" },
+  "silencer theek kiya": { hi: "साइलेंसर ठीक किया", en: "Fixed the silencer" },
+  "headlight badli": { hi: "हेडलाइट बदली", en: "Replaced the headlight" },
+  "service kiya": { hi: "सर्विस की", en: "Serviced" },
+  "self start theek kiya": { hi: "सेल्फ स्टार्ट ठीक किया", en: "Fixed the self start" },
+  "clutch plate badli": { hi: "क्लच प्लेट बदली", en: "Replaced the clutch plate" },
+  "service aur wash kiya": { hi: "सर्विस और धुलाई की", en: "Serviced and washed" },
+  "brake oil badla": { hi: "ब्रेक ऑयल बदला", en: "Changed the brake oil" },
+  // team: complaints
+  "gaadi bandh ho jaati hai": { hi: "गाड़ी बंद हो जाती है", en: "The vehicle keeps stalling" },
+  "AC thanda nahi karta": { hi: "एसी ठंडा नहीं करता", en: "AC is not cooling" },
+  "chain se awaaz": { hi: "चेन से आवाज़", en: "Noise from the chain" },
+  "start nahi hoti": { hi: "स्टार्ट नहीं होती", en: "Does not start" },
+  "chain dheeli hai": { hi: "चेन ढीली है", en: "The chain is loose" },
+  "service due hai": { hi: "सर्विस का समय हो गया है", en: "Service is due" },
+  "brake se awaaz aa rahi hai": { hi: "ब्रेक से आवाज़ आ रही है", en: "Noise from the brakes" },
+  // team: the open jobs' findings, needs and sentences
+  "gas leak mili": { hi: "गैस लीक मिली", en: "Found a gas leak" },
+  battery: { hi: "बैटरी चाहिए", en: "Needs a battery" },
+  "chain set": { hi: "चेन सेट चाहिए", en: "Needs a chain set" },
+  "kaam chalu hai": { hi: "काम चालू है", en: "Work is in progress" },
+  "gas leak mili, kaam chalu hai": {
+    hi: "गैस लीक मिली, काम चालू है",
+    en: "Found a gas leak, work is in progress",
+  },
+  "parts ka wait hai": { hi: "पार्ट्स का इंतज़ार है", en: "Waiting for parts" },
+  "battery chahiye, saadhe chaar hazaar ka kharcha hai": {
+    hi: "बैटरी चाहिए, साढ़े चार हज़ार का खर्चा है",
+    en: "Needs a battery, it will cost 4,500 rupees",
+  },
+  "chain set chahiye, atharah sau ka kharcha hai": {
+    hi: "चेन सेट चाहिए, अठारह सौ का खर्चा है",
+    en: "Needs a chain set, it will cost 1,800 rupees",
+  },
+  "WagonR ka kaam chalu hai": { hi: "वैगनआर का काम चालू है", en: "Work on the WagonR is in progress" },
+  // Imran
+  "geyser ka element badla": { hi: "गीज़र का एलिमेंट बदला", en: "Replaced the geyser element" },
+  "switch board naya lagaya": { hi: "नया स्विचबोर्ड लगाया", en: "Fitted a new switchboard" },
+  "switch board ki wiring theek ki": {
+    hi: "स्विचबोर्ड की वायरिंग ठीक की",
+    en: "Fixed the switchboard wiring",
+  },
+  "inverter ki battery jodi": { hi: "इन्वर्टर की बैटरी जोड़ी", en: "Connected the inverter battery" },
+  "fan ka capacitor badla": { hi: "पंखे का कैपेसिटर बदला", en: "Replaced the fan capacitor" },
+  "MCB badla": { hi: "एमसीबी बदला", en: "Replaced the MCB" },
+  "kitchen ki wiring badli": { hi: "रसोई की वायरिंग बदली", en: "Rewired the kitchen" },
+  "tube light holder badla": { hi: "ट्यूबलाइट का होल्डर बदला", en: "Replaced the tube light holder" },
+  "dukaan ka meter board theek kiya": {
+    hi: "दुकान का मीटर बोर्ड ठीक किया",
+    en: "Fixed the meter board at the shop",
+  },
+  "do fan lagaye": { hi: "दो पंखे लगाए", en: "Fitted two fans" },
+  "pankhe ka regulator badla": { hi: "पंखे का रेगुलेटर बदला", en: "Replaced the fan regulator" },
+  "socket badla": { hi: "सॉकेट बदला", en: "Replaced the socket" },
+};
+
+/** The pair of a seeded text. Throws on a text with none, so no seeded text goes without. */
+export function seedPair(raw: string): { hi: string; en: string } {
+  const p = TEXT[raw];
+  if (p) return p;
+  const paid = /^(.+), (\d+) rupaye$/.exec(raw);
+  const work = paid ? TEXT[paid[1] as string] : undefined;
+  if (!paid || !work) throw new Error(`no seed pair for "${raw}"`);
+  const n = Number(paid[2]);
+  return { hi: `${work.hi}, ${n} रुपये`, en: `${work.en}, ${n.toLocaleString("en-IN")} rupees` };
+}
+
+function seedPairs(u: UpdateSeed): Pairs {
+  const out: Pairs = { transcript: seedPair(u.transcript) };
+  if (u.diagnosis) out.diagnosis = seedPair(u.diagnosis);
+  if (u.work) out.work_done = seedPair(u.work);
+  if (u.needs) out.needs = seedPair(u.needs);
+  return out;
+}
+
 async function insertUpdates(
   q: Db,
   jobIds: Map<number, number>,
@@ -109,8 +199,8 @@ async function insertUpdates(
   const sorted = [...ups].sort((a, b) => a.at.getTime() - b.at.getTime());
   for (const u of sorted) {
     await q.query(
-      `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind, payment, status, source, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11)`,
+      `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind, payment, status, source, created_at, translations)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12)`,
       [
         jobIds.get(u.job),
         userIds.get(u.by),
@@ -123,6 +213,7 @@ async function insertUpdates(
         u.payment ?? null,
         u.status ?? null,
         iso(u.at),
+        JSON.stringify(seedPairs(u)),
       ],
     );
   }
@@ -523,8 +614,8 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
   for (const j of jobs) {
     const id = await insertId(
       q,
-      `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, due_date, assigned_to, is_repeat, created_by, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, due_date, assigned_to, is_repeat, created_by, created_at, complaint_t)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         shopId,
         j.n,
@@ -536,6 +627,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
         j.repeat,
         meena,
         iso(j.created),
+        j.complaint === null ? null : JSON.stringify(seedPair(j.complaint)),
       ],
     );
     jobIds.set(j.n, id);

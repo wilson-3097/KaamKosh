@@ -2,6 +2,7 @@
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
 // on the `Db` that `db.tx` hands out.
+import type { Line } from "@kaamkosh/shared/strings";
 import type {
   ChangeItem,
   JobDetail,
@@ -12,7 +13,7 @@ import type {
 import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
-import type { RefEntry } from "./say/types.ts";
+import type { Pair, Pairs, RefEntry } from "./say/types.ts";
 import { istDay } from "./time.ts";
 
 export type ShopInfo = { id: number; name: string; kind: "solo" | "team" };
@@ -122,6 +123,7 @@ export type NewJob = {
   customerId: number | null;
   machineId: number | null;
   complaint: string | null;
+  complaintT?: Pair | null;
   assignedTo: number | null;
   createdBy: number;
   at: Date;
@@ -143,6 +145,7 @@ export type NewUpdate = {
   chosenBy: "named" | "page" | "recent" | "choice" | null;
   source: string;
   at: Date;
+  translations?: Pairs;
 };
 
 /** A live job of a vehicle or customer with its live updates, oldest first. */
@@ -151,10 +154,12 @@ export type HistoryJob = {
   number: number;
   status: JobStatus;
   complaint: string | null;
+  complaint_t: Pair | null;
   created_at: string;
   updates: {
     id: number;
     author: string;
+    author_hi: string;
     at: string;
     transcript: string;
     diagnosis: string | null;
@@ -162,8 +167,35 @@ export type HistoryJob = {
     needs: string | null;
     amount: number | null;
     payment: "received" | "pending" | null;
+    translations: Pairs;
   }[];
 };
+
+// ---------------------------------------------------------------- text in both scripts (gap doc D1)
+
+/** A raw text and its checked pair as a Line: a missing side is the raw text as said. */
+export function lineOf(raw: string | null, p: Pair | null | undefined): Line | null {
+  return raw === null ? null : { hi: p?.hi ?? raw, en: p?.en ?? raw };
+}
+const joinLines = (lines: (Line | null)[]): Line | null => {
+  const ls = lines.filter((l): l is Line => l !== null);
+  return ls.length === 0
+    ? null
+    : { hi: ls.map((l) => l.hi).join(", "), en: ls.map((l) => l.en).join(", ") };
+};
+type Texts = {
+  diagnosis: string | null;
+  work_done: string | null;
+  needs: string | null;
+  translations: Pairs;
+};
+/** `{what}` of an update: the work done, else the finding, then the need if one was said. */
+export function whatLine(u: Texts): Line | null {
+  const t = u.translations;
+  const main =
+    u.work_done !== null ? lineOf(u.work_done, t.work_done) : lineOf(u.diagnosis, t.diagnosis);
+  return joinLines([main, lineOf(u.needs, t.needs)]);
+}
 
 type SummaryRow = {
   id: number;
@@ -192,7 +224,7 @@ const SUMMARY_SQL = `
          coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
          (j.confirmed_at IS NOT NULL) AS confirmed, j.completed_at,
-         j.complaint, j.customer_id, j.machine_id, c.place, coalesce(c.place_spoken, c.place) AS place_hi
+         j.complaint, j.complaint_t, j.customer_id, j.machine_id, c.place, coalesce(c.place_spoken, c.place) AS place_hi
     FROM job j
     LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
     LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
@@ -267,7 +299,14 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       )
     )[0];
     if (!old) throw new Error(`${entity} ${id} is not in shop ${shopId}`);
-    await db.query(`UPDATE ${table} SET ${field} = $3 WHERE id = $1 AND ${scope}`, [
+    // The pair of a changed text no longer translates it: drop it, and the API shows the new raw text (D1).
+    const stale =
+      entity === "update" && (field === "work_done" || field === "diagnosis")
+        ? `, translations = translations - '${field}'`
+        : entity === "job" && field === "complaint"
+          ? ", complaint_t = NULL"
+          : "";
+    await db.query(`UPDATE ${table} SET ${field} = $3${stale} WHERE id = $1 AND ${scope}`, [
       id,
       shopId,
       value,
@@ -304,6 +343,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const rows = await db.query<
         SummaryRow & {
           complaint: string | null;
+          complaint_t: Pair | null;
           customer_id: number | null;
           machine_id: number | null;
           place: string | null;
@@ -316,14 +356,26 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       ]);
       const row = rows[0];
       if (!row) return null;
-      const timeline = await db.query<TimelineItem>(
+      const rawTimeline = await db.query<
+        Omit<TimelineItem, "transcript_t" | "diagnosis_t" | "work_done_t" | "needs_t"> & {
+          translations: Pairs;
+        }
+      >(
         `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
                 u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
-                d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at
+                d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at,
+                u.translations
            FROM job_update u JOIN "user" w ON w.id = u.user_id LEFT JOIN "user" d ON d.id = u.deleted_by
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
         [row.id],
       );
+      const timeline: TimelineItem[] = rawTimeline.map(({ translations: t, ...u }) => ({
+        ...u,
+        transcript_t: lineOf(u.transcript, t.transcript),
+        diagnosis_t: lineOf(u.diagnosis, t.diagnosis),
+        work_done_t: lineOf(u.work_done, t.work_done),
+        needs_t: lineOf(u.needs, t.needs),
+      }));
       const changes = await db.query<ChangeItem>(
         `SELECT l.id, CASE WHEN l.entity = 'update' THEN l.entity_id END AS update_id, l.field, l.old_value,
                 l.new_value, w.name AS by, coalesce(w.name_spoken, w.name) AS by_hi, l.changed_at AS at
@@ -339,6 +391,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         job: {
           ...toSummary(row),
           complaint: row.complaint,
+          complaint_t: lineOf(row.complaint, row.complaint_t),
           place: row.place,
           place_hi: row.place_hi,
         },
@@ -430,8 +483,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       // The caller holds the shop's advisory lock, so max + 1 cannot be taken twice.
       const rows = await db.query<{ id: number; number: number }>(
         `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at,
-                          due_date, is_repeat)
-         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7, $8, $9)
+                          due_date, is_repeat, complaint_t)
+         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7, $8, $9,
+                 $10)
          RETURNING id, number`,
         [
           shopId,
@@ -443,6 +497,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           j.at.toISOString(),
           j.due ?? null,
           j.isRepeat ?? false,
+          j.complaint !== null && j.complaintT ? JSON.stringify(j.complaintT) : null,
         ],
       );
       return rows[0] as { id: number; number: number };
@@ -471,8 +526,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       await ownJob(u.jobId);
       const rows = await db.query<{ id: number }>(
         `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind,
-                                 payment, status, chosen_by, source, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+                                 payment, status, chosen_by, source, created_at, translations)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
         [
           u.jobId,
           u.userId,
@@ -487,6 +542,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           u.chosenBy,
           u.source,
           u.at.toISOString(),
+          JSON.stringify(u.translations ?? {}),
         ],
       );
       return (rows[0] as { id: number }).id;
@@ -624,14 +680,15 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           ? ["machine_id", target.machineId]
           : ["customer_id", target.customerId];
       const jobs = await db.query<Omit<HistoryJob, "updates">>(
-        `SELECT id, number, status, complaint, created_at FROM job
+        `SELECT id, number, status, complaint, complaint_t, created_at FROM job
           WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL ORDER BY id`,
         [shopId, id],
       );
       const out: HistoryJob[] = [];
       for (const j of jobs) {
         const updates = await db.query<HistoryJob["updates"][number]>(
-          `SELECT u.id, w.name AS author, u.created_at AS at, u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.payment
+          `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
+                  u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.payment, u.translations
              FROM job_update u JOIN "user" w ON w.id = u.user_id
             WHERE u.job_id = $1 AND u.deleted_at IS NULL ORDER BY u.id`,
           [j.id],

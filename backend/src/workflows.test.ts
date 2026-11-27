@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { SAMPLES } from "@kaamkosh/shared/samples";
 import type { JobDetail, JobSummary, SayResponse, Summary } from "@kaamkosh/shared/types";
+import { shopDb } from "./shopdb.ts";
 import { closeTestDb, IST_0001, IST_2359, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
@@ -426,6 +427,46 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
     assert.equal((await patch(kit, t, id, bad)).statusCode, 400, JSON.stringify(bad));
   const judge = await kit.login("9000020001", "7201");
   assert.equal((await patch(kit, judge, id, { ...body, client_id: "e3" })).statusCode, 404);
+});
+
+test("D1: a complaint fixed by typing loses its old pair and reads as typed in both scripts", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const before = (await pageOf(kit, t, 141)).detail.job;
+  assert.deepEqual(before.complaint_t, { hi: "ब्रेक से आवाज़ आ रही है", en: "Noise from the brakes" });
+  const r = await patch(kit, t, before.id, {
+    client_id: "c1",
+    field: "complaint",
+    value: "brake dheela",
+  });
+  assert.equal(r.statusCode, 200);
+  const { detail } = await pageOf(kit, t, 141);
+  assert.deepEqual(detail.job.complaint_t, { hi: "brake dheela", en: "brake dheela" });
+  assert.deepEqual(
+    detail.changes.map((c) => [c.field, c.by, c.by_hi]),
+    [["complaint", "Raju", "राजू"]],
+  );
+});
+
+test("D1: a corrected work line loses its old pair", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const first = (await jobsOf(kit, t))[0] as JobSummary;
+  const { db } = kit;
+  const [u] = await db.query<{ id: number }>("SELECT id FROM job_update WHERE job_id = $1", [
+    first.id,
+  ]);
+  const shop = (
+    await db.query<{ shop_id: number }>("SELECT shop_id FROM job WHERE id = $1", [first.id])
+  )[0];
+  const s = shopDb(db, shop?.shop_id as number, () => new Date());
+  await s.setField("update", u?.id as number, "work_done", "socket aur plug badla", 1, new Date());
+  const detail = (await s.getJob(first.id)) as JobDetail;
+  assert.deepEqual(detail.timeline[0]?.work_done_t, {
+    hi: "socket aur plug badla",
+    en: "socket aur plug badla",
+  });
+  assert.ok(detail.timeline[0]?.transcript_t?.hi.includes("सॉकेट"), "the transcript keeps its pair");
 });
 
 test("W9: the undo of a typed rename is refused once someone else renamed the same customer", async () => {

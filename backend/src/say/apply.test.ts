@@ -424,7 +424,8 @@ test("history: a vehicle's earlier visits, read from the newest", async () => {
     w.team,
   );
   assert.equal(out.reply.en, "2 earlier visits. The last one is read out.");
-  assert.ok(out.reply.hi.endsWith("clutch plate badli।"), out.reply.hi);
+  // {work} takes the Hindi pair (D1)
+  assert.ok(out.reply.hi.endsWith("क्लच प्लेट बदली।"), out.reply.hi);
   assert.equal(out.card.kind, "answer");
   if (out.card.kind === "answer") {
     assert.deepEqual(out.card.about, {
@@ -436,6 +437,10 @@ test("history: a vehicle's earlier visits, read from the newest", async () => {
       count: 2,
     });
     assert.equal(out.card.list[0]?.title, "clutch plate badli");
+    assert.deepEqual(out.card.list[0]?.text, {
+      hi: "क्लच प्लेट बदली",
+      en: "Replaced the clutch plate",
+    });
     assert.equal(out.card.list.length, 2);
     for (const row of out.card.list) assert.ok("amount" in row && "payment" in row);
   }
@@ -466,7 +471,7 @@ test("history: a solo customer, before and after a save", async () => {
   const found: Found = { kind: "customer", customer_id: await sharmaId(w.solo), new_name: null };
   const a = await applyHistory(emptyUnderstood("ask_history"), found, w.solo);
   assert.equal(a.reply.en, "2 earlier jobs. The last one is read out.");
-  assert.ok(a.reply.hi.endsWith("pankhe ka regulator badla।"));
+  assert.ok(a.reply.hi.endsWith("पंखे का रेगुलेटर बदला।"), a.reply.hi);
   await applyUpdate(said(IMRAN_LINE), found, req(w, "Imran", "x"), [], w.solo, nowOf(w));
   assert.equal(
     (await applyHistory(emptyUnderstood("ask_history"), found, w.solo)).reply.en,

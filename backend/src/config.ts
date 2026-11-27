@@ -4,6 +4,7 @@ import type { Feature } from "@kaamkosh/shared/types";
 export const FEATURES: Feature[] = ["new_job", "correct", "manager", "signup"]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
+export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)
 export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
 export const AUDIO_TYPES = {
   "audio/webm": ".webm",
