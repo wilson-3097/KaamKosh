@@ -2,12 +2,12 @@
 // This is the shop-filtered accessor for these counts: every query starts from `job j WHERE j.shop_id = $1`, leaves
 // out removed jobs and removed updates, and binds every value as a parameter. The only text put into SQL comes
 // from the fixed fragments below, never from a request or the model. Days are India days, both ends included.
-import type { Hisaab } from "@kaamkosh/shared/types";
+import type { Hisaab, Measure } from "@kaamkosh/shared/types";
 import { OTHER_WORK } from "@kaamkosh/shared/workTypes";
 import type { Db } from "../db.ts";
 import { addDays, istDay, istDayStartUtc } from "../time.ts";
 
-export type Measure = "earned" | "spent" | "kept" | "pending" | "jobs" | "average";
+export type { Measure };
 export type Group = "work_type" | "customer" | "technician" | "payment";
 /** India days, both ends included. */
 export type Days = { from: string; to: string };

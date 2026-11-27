@@ -69,10 +69,10 @@ async function pageEntry(shop: ShopDb, jobId: number | null): Promise<string | n
       : null;
 }
 
-const clientIdOk = (v: unknown): v is string =>
+export const clientIdOk = (v: unknown): v is string =>
   typeof v === "string" && v.length >= 1 && v.length <= 64;
 
-async function readForm(req: FastifyRequest): Promise<Parsed> {
+export async function readForm(req: FastifyRequest): Promise<Parsed> {
   if (!req.isMultipart()) throw badRequest();
   const fields: Record<string, string> = {};
   let audio: Audio | null = null;
