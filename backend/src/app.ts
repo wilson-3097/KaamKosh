@@ -3,13 +3,14 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import type { Health } from "@kaamkosh/shared/types";
 import Fastify, { type FastifyInstance } from "fastify";
-import { MAX_AUDIO_BYTES } from "./config.ts";
+import { FEATURES, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
 import { ApiException, type ErrorCode } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAuth } from "./routes/auth.ts";
 import { registerJobs } from "./routes/jobs.ts";
 import { registerSay } from "./routes/say.ts";
+import { registerSignup } from "./routes/signup.ts";
 
 export type Deps = {
   db: Db;
@@ -87,11 +88,16 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
       app.log.error(err);
       return reply.code(503).send(errorBody("server_error"));
     }
-    const health: Health = { mode: await modeFor(deps, null), version: VERSION };
+    const health: Health = {
+      mode: await modeFor(deps, null),
+      version: VERSION,
+      features: FEATURES,
+    };
     return health;
   });
 
   const { authHook } = registerAuth(app, deps);
+  registerSignup(app, deps);
   registerJobs(app, deps, authHook);
   // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
   app.register(multipart, {

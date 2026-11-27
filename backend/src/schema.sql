@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS chat_message (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS shop_team_code ON shop (team_code);
 CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);
 CREATE INDEX IF NOT EXISTS job_shop_completed ON job (shop_id, completed_at);
 CREATE INDEX IF NOT EXISTS job_machine ON job (machine_id);

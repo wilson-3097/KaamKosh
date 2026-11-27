@@ -1,7 +1,7 @@
 // Every value the design marks "a proposal" or "unconfirmed" lives here, so one edit changes it.
 import type { Feature } from "@kaamkosh/shared/types";
 
-export const FEATURES: Feature[] = ["new_job", "correct", "manager"]; // P1 items switched on (design section 8)
+export const FEATURES: Feature[] = ["new_job", "correct", "manager", "signup"]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
@@ -13,6 +13,7 @@ export const AUDIO_TYPES = {
 
 export const LOGIN_TRIES = 5;
 export const LOGIN_WINDOW_MS = 60_000;
+export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
 // Placeholders. Sizing rule (open question 2): daily cap x seconds a sentence x days up <= the key's balance.

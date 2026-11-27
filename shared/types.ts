@@ -1,7 +1,10 @@
 // The request and response types of design section 8. Apps and the API import these and nothing else of each other.
 
+import type { Trade } from "./trades.ts";
+
 export type Mode = { speech: "sarvam" | "none"; nlu: "model" | "rules"; limited: boolean };
-export type Health = { mode: Mode; version: string };
+/** features: the same list as Me.features, so the login screen knows whether to offer sign-up. */
+export type Health = { mode: Mode; version: string; features: Feature[] };
 export type Feature =
   | "new_job"
   | "correct"
@@ -23,12 +26,28 @@ export type UserRef = {
 };
 export type Me = {
   user: UserRef;
-  shop: { id: number; name: string; kind: "solo" | "team" };
+  /** team_code (P1 item 9): the code teammates type to join, for the account sheet. Set only for a team's manager. */
+  shop: { id: number; name: string; kind: "solo" | "team"; team_code: string | null };
   mode: Mode;
   features: Feature[];
 };
 export type LoginRequest = { mobile: string; otp: string };
 export type LoginResponse = Me & { token: string };
+
+/** POST /api/signup (P1 item 9, J3): mobile is read like LoginRequest.mobile. 409 mobile_taken if it has an account. */
+export type SignupRequest = { name: string; mobile: string };
+/** The test OTP, shown on the OTP step (J4) and labelled as pretend. It stays the account's OTP for later logins. */
+export type SignupResponse = { otp: string };
+/** POST /api/signup/verify (J4 and J5). Answers LoginResponse, so the app skips a second login. A wrong or expired
+ * OTP: 401 bad_login. kind "team" joins the shop with that team_code as a technician; no such code: 404
+ * bad_team_code. trade (solo only) defaults to "general". */
+export type SignupVerifyRequest = {
+  mobile: string;
+  otp: string;
+  kind: "solo" | "team";
+  team_code?: string;
+  trade?: Trade;
+};
 
 export type JobSummary = {
   id: number;
@@ -157,5 +176,7 @@ export type ApiError = {
     | "in_progress"
     | "too_large"
     | "slow_down"
-    | "server_error";
+    | "server_error"
+    | "mobile_taken" // 409, sign-up with a number that has an account
+    | "bad_team_code"; // 404, sign-up with a team code no team has
 };
