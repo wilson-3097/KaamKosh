@@ -13,3 +13,4 @@ mobile
 *.log
 .DS_Store
 graphify-out
+canvas
