@@ -92,12 +92,7 @@ test("'nahi' alone undoes a save under 30 seconds old, and is not understood aft
 
 test("a feature that is not built yet is reply 21, for a technician and a manager, and writes nothing", async () => {
   const kit = await makeKit();
-  const lines = [
-    "Naya job, Verma ji ki Activa, self start nahi ho raha",
-    "Sab theek hai",
-    "Kitne job parts ke wait mein hain?",
-    "Nahi, amount barah sau hai",
-  ];
+  const lines = ["Kitna paisa baaki hai?", "Paisa baaki kiska hai"]; // P1 item 5
   const before = await count(kit);
   for (const who of [RAJU, MEENA]) {
     const s = await session(kit, ...who);

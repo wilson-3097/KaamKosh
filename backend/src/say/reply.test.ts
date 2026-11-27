@@ -156,7 +156,9 @@ test("no reply holds undefined, null or two commas, whatever was left out", () =
     { status: "completed" as const },
   ];
   for (let mask = 0; mask < 1 << bits.length; mask++) {
-    const f = bits.reduce((acc, b, i) => (mask & (1 << i) ? { ...acc, ...b } : acc), { ...base });
+    const f = bits.reduce((acc, b, i) => (mask & (1 << i) ? Object.assign(acc, b) : acc), {
+      ...base,
+    });
     for (const make of [r.r1, r.r2]) {
       for (const text of [make(f).hi, make(f).en]) {
         assert.doesNotMatch(text, /undefined|null|,\s*,|:\s*,|,\s*[.।]/, `${mask}: ${text}`);
@@ -166,4 +168,21 @@ test("no reply holds undefined, null or two commas, whatever was left out", () =
       if (f.amount) assert.match(make(f).hi, /1500/);
     }
   }
+});
+
+test("the P1 item 1 lines", () => {
+  assert.equal(r.r24(142, "Verma ji", "वर्मा जी").en, "New job 142 for Verma ji.");
+  assert.match(r.r24(142, "Verma ji", "वर्मा जी").hi, /वर्मा जी.*142/);
+  const verma = { customer: "Verma ji", vehicle: "Activa" };
+  assert.equal(r.r25(verma).en, "No open job for this vehicle. Start a new one?");
+  assert.equal(r.r26("Reddy ji", "Baleno").en, "Not found. Start a new job for Reddy ji?");
+  assert.equal(r.r27(verma).en, "A job is already open for this vehicle. Add to it?");
+  assert.equal(r.r28().en, "Which job?");
+  assert.equal(r.r29().en, "Say the customer or the vehicle.");
+  for (const line of [
+    r.r25(verma),
+    r.r26("Reddy ji", null),
+    r.r27({ customer: null, vehicle: null }),
+  ])
+    assert.doesNotMatch(line.hi, /undefined|null|^ /);
 });

@@ -7,14 +7,19 @@ base="${1:-http://localhost:8080}"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-# 1. The web app answers with HTML, and the first script it names loads.
-page=$(curl -s -w '\n%{http_code}' "$base/")
-[ "$(printf '%s' "$page" | tail -n 1)" = "200" ] || fail "GET / is not 200"
-printf '%s' "$page" | grep -qi '<html' || fail "GET / is not HTML"
-script=$(printf '%s' "$page" | grep -oE '<script[^>]*src="[^"]+"' | head -n 1 | grep -oE 'src="[^"]+"' | cut -d'"' -f2)
-[ -n "$script" ] || fail "no <script src> in the page"
-[ "$(code "$base$script")" = "200" ] || fail "the script $script is not 200"
-echo "ok  the page and its script load"
+# 1. The web app answers with HTML, and the first script it names loads. Checked when the repo has a web app.
+if [ -f "$(dirname "$0")/../frontend/package.json" ]; then
+  page=$(curl -s -w '\n%{http_code}' "$base/")
+  [ "$(printf '%s' "$page" | tail -n 1)" = "200" ] || fail "GET / is not 200"
+  printf '%s' "$page" | grep -qi '<html' || fail "GET / is not HTML"
+  script=$(printf '%s' "$page" | grep -oE '<script[^>]*src="[^"]+"' | head -n 1 | grep -oE 'src="[^"]+"' | cut -d'"' -f2)
+  [ -n "$script" ] || fail "no <script src> in the page"
+  [ "$(code "$base$script")" = "200" ] || fail "the script $script is not 200"
+  echo "ok  the page and its script load"
+else
+  [ "$(code "$base/api/health")" = "200" ] || fail "GET /api/health is not 200"
+  echo "ok  the API is up (no frontend in the repo yet, so no page check)"
+fi
 
 # 2. No token, no data.
 [ "$(code "$base/api/me")" = "401" ] || fail "GET /api/me with no token is not 401"

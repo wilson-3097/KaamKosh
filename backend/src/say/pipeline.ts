@@ -1,15 +1,25 @@
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
-import type { SayResponse } from "@kaamkosh/shared/types";
+import type { Feature, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
-import { NAHI_UNDO_MS, STALE_CLAIM_MS } from "../config.ts";
+import { FEATURES, NAHI_UNDO_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
-import { applyHistory, applyUndo, applyUpdate, type LastChange } from "./apply.ts";
+import {
+  applyConfirm,
+  applyCorrect,
+  applyCount,
+  applyEdit,
+  applyHistory,
+  applyNewJob,
+  applyUndo,
+  applyUpdate,
+  type LastChange,
+} from "./apply.ts";
 import { check } from "./checks.ts";
 import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
@@ -21,14 +31,26 @@ import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood }
 
 export type SayInput = {
   text: string;
-  screen: "jobs" | "job";
+  screen: "jobs" | "job" | "home";
   source: "typed" | "choice" | "voice" | "device_speech";
   jobId: number | null;
   create: boolean; // P1 item 1
   clientId: string;
 };
 
-const P1_INTENTS: Intent[] = ["new_job", "correct", "ask_count", "ask_today", "confirm_jobs"];
+// A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
+const FEATURE_OF: Partial<Record<Intent, Feature>> = {
+  new_job: "new_job",
+  correct: "correct",
+  ask_count: "manager",
+  ask_today: "manager",
+  confirm_jobs: "manager",
+};
+const on = (f: Feature) => FEATURES.includes(f);
+const built = (u: Understood) => {
+  const f = u.count_type === "payment_pending" ? "money" : FEATURE_OF[u.intent]; // "paisa baaki" is P1 item 5
+  return f === undefined || on(f);
+};
 
 const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
   card: { kind: "error", retry: false },
@@ -113,23 +135,50 @@ export async function readLastChange(db: Db, sessionId: string): Promise<LastCha
   return rows[0]?.last ?? null;
 }
 
-export async function writeLastChange(
-  db: Db,
-  sessionId: string,
-  c: LastChange | null,
-): Promise<void> {
-  if (c === null)
-    await db.query("UPDATE session SET context = context - 'last' WHERE id = $1", [sessionId]);
+export function writeLastChange(db: Db, sessionId: string, c: LastChange | null): Promise<void> {
+  return setContext(db, sessionId, "last", c);
+}
+
+async function setContext(db: Db, sessionId: string, key: string, value: unknown): Promise<void> {
+  if (value === null)
+    await db.query("UPDATE session SET context = context - $2::text WHERE id = $1", [
+      sessionId,
+      key,
+    ]);
   else
     await db.query(
-      "UPDATE session SET context = jsonb_set(context, '{last}', $2::jsonb) WHERE id = $1",
-      [sessionId, JSON.stringify(c)],
+      "UPDATE session SET context = jsonb_set(context, ARRAY[$2::text], $3::jsonb) WHERE id = $1",
+      [sessionId, key, JSON.stringify(value)],
     );
+}
+
+type Touched = { job_id: number; at: string };
+
+/** The 2-minute rule: the job this session saved on or asked about, when that was under RECENT_MS ago and it still exists. */
+async function recentJob(
+  q: Db,
+  shop: ShopDb,
+  sessionId: string,
+  now: Date,
+): Promise<number | null> {
+  const rows = await q.query<{ touched: Touched | null }>(
+    "SELECT context -> 'touched' AS touched FROM session WHERE id = $1",
+    [sessionId],
+  );
+  const t = rows[0]?.touched;
+  if (!t || now.getTime() - new Date(t.at).getTime() >= RECENT_MS) return null;
+  return (await shop.jobFacts(t.job_id)) ? t.job_id : null;
 }
 
 // ---------------------------------------------------------------- the loop
 
-type Done = { intent: string; outcome: Outcome; last: LastChange | null | undefined };
+/** `touched`: the job this sentence saved on or answered about, for the 2-minute rule. */
+type Done = {
+  intent: string;
+  outcome: Outcome;
+  last: LastChange | null | undefined;
+  touched?: number;
+};
 
 type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 
@@ -151,6 +200,11 @@ async function execute(
     const shop = shopDb(q, auth.shopId, deps.now);
     const done = await work(shop, q, deps.now());
     if (done.last !== undefined) await writeLastChange(q, auth.sessionId, done.last);
+    if (done.touched !== undefined)
+      await setContext(q, auth.sessionId, "touched", {
+        job_id: done.touched,
+        at: deps.now().toISOString(),
+      });
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
       mode,
@@ -206,6 +260,7 @@ export function runSentence(
         clientId: input.clientId,
         transcript: input.text,
         source: input.source,
+        role: auth.role,
       };
       return decide(input, auth, req, shop, q, understood ?? null, now);
     },
@@ -226,11 +281,69 @@ export function runUndo(clientId: string, auth: Auth, deps: Deps): Promise<SayRe
         clientId,
         transcript: "",
         source: "tap",
+        role: auth.role,
       };
       const out = await applyUndo(await readLastChange(q, auth.sessionId), req, shop, now);
       return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
     },
   );
+}
+
+/** PATCH /api/jobs/:id: a field fixed by typing. The same once-only rule and transaction as a sentence. */
+export function runEdit(
+  jobId: number,
+  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  clientId: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  return execute(
+    deps,
+    auth,
+    { clientId, source: "typed", transcript: null },
+    { stt: 0, nlu: 0 },
+    async (shop, _q, now) => {
+      if ((await shop.jobFacts(jobId)) === null) throw notFound();
+      const req: Req = {
+        sessionId: auth.sessionId,
+        userId: auth.userId,
+        clientId,
+        transcript: "",
+        source: "typed",
+        role: auth.role,
+      };
+      const out = await applyEdit(jobId, edit, req, shop, now);
+      return {
+        intent: "correct",
+        outcome: out,
+        last: out.change ?? undefined,
+        touched: out.change?.job_ids[0],
+      };
+    },
+  );
+}
+
+/** POST /api/jobs/:id/confirm: the manager's OK by tap. */
+export function runConfirm(
+  jobId: number,
+  clientId: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    const req: Req = {
+      sessionId: auth.sessionId,
+      userId: auth.userId,
+      clientId,
+      transcript: "",
+      source: "tap",
+      role: auth.role,
+    };
+    const out = await applyConfirm(null, jobId, req, shop, now);
+    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
+  });
 }
 
 async function decide(
@@ -243,6 +356,7 @@ async function decide(
   now: Date,
 ): Promise<Done> {
   const pageJobId = input.jobId;
+  const choice = input.source === "choice";
   const last = await readLastChange(q, auth.sessionId);
   const undo = async (): Promise<Done> => {
     const out = await applyUndo(last, req, shop, now);
@@ -259,18 +373,22 @@ async function decide(
       : { intent: "unknown", outcome: errorOutcome(reply.r19()), last: undefined };
   }
   const ctx = await buildCtx(shop, pageJobId !== null);
-  if (fast?.kind === "history_unnamed") {
-    const u = emptyUnderstood("ask_history");
-    const found = await resolve(u, ctx, pageJobId, shop);
-    return { intent: "ask_history", outcome: await applyHistory(u, found, shop), last: undefined };
-  }
+  const history = async (u: Understood): Promise<Done> => {
+    const found = await resolve(u, ctx, pageJobId, shop, { choice });
+    return {
+      intent: "ask_history",
+      outcome: await applyHistory(u, found, shop),
+      last: undefined,
+      touched: found.kind === "job" ? found.job_id : undefined,
+    };
+  };
+  if (fast?.kind === "history_unnamed") return history(emptyUnderstood("ask_history"));
 
   // Step 6: understand.
   const u = given ?? parse(input.text, ctx);
 
   // A feature that is not built yet is answered before any check, whoever speaks (plan decision 13).
-  if (P1_INTENTS.includes(u.intent))
-    return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
+  if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
@@ -280,6 +398,12 @@ async function decide(
     };
   }
   if (u.intent === "undo") return undo();
+  if (u.intent === "ask_count" || u.intent === "ask_today")
+    return { intent: u.intent, outcome: await applyCount(u, shop, now), last: undefined };
+  if (u.intent === "confirm_jobs") {
+    const out = await applyConfirm(u, null, req, shop, now);
+    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
+  }
 
   // Step 7: checks.
   const checked = check(u, input.text, ctx);
@@ -287,14 +411,41 @@ async function decide(
     return { intent: u.intent, outcome: errorOutcome(reply.r19()), last: undefined };
 
   // Step 8: find the job. Step 9: apply.
-  const found = await resolve(checked.u, ctx, pageJobId, shop);
-  if (checked.u.intent === "ask_history") {
-    return {
-      intent: "ask_history",
-      outcome: await applyHistory(checked.u, found, shop),
-      last: undefined,
-    };
+  if (checked.u.intent === "ask_history") return history(checked.u);
+  const saved = (intent: string, out: Outcome & { change: LastChange | null }): Done => ({
+    intent,
+    outcome: out,
+    last: out.change ?? undefined,
+    touched: out.change?.job_ids[0],
+  });
+  if (checked.u.intent === "correct") {
+    // Nothing named: the open page's job, else the job of the speaker's last change (design 5.4).
+    // A solo account resolves to a customer, so this is also how a solo correction finds its job.
+    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    const lastJob = last?.kind !== "confirm" ? last?.job_ids[0] : undefined;
+    if (found.kind !== "job" && !checked.u.target.named) {
+      if (pageJobId !== null) found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
+      else if (lastJob !== undefined) found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
+    }
+    return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
-  const out = await applyUpdate(checked.u, found, req, checked.notes, shop, now);
-  return { intent: "update_job", outcome: out, last: out.change ?? undefined };
+  if (checked.u.intent === "new_job") {
+    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    return saved(
+      "new_job",
+      await applyNewJob(checked.u, found, req, shop, now, { create: input.create }),
+    );
+  }
+  // The 2-minute rule: an update in a shop that names nothing, away from a job page (design 5.3).
+  const asks = on("new_job");
+  const recent =
+    asks && ctx.shopKind === "team" && pageJobId === null && !checked.u.target.named
+      ? await recentJob(q, shop, auth.sessionId, now)
+      : null;
+  const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
+  const opts = { asks, create: input.create };
+  return saved(
+    "update_job",
+    await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts),
+  );
 }

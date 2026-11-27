@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { LoginResponse, Me } from "@kaamkosh/shared/types";
-import { JUDGE_KITS, TEAM_LOGINS } from "../config.ts";
+import { FEATURES, JUDGE_KITS, TEAM_LOGINS } from "../config.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 import { normaliseMobile } from "./auth.ts";
 
@@ -142,7 +142,7 @@ test("me answers who is logged in", async () => {
   assert.equal(me.user.name, "Raju");
   assert.equal(me.user.shop_name, "Meena Service Centre");
   assert.deepEqual(me.mode, { speech: "none", nlu: "rules", limited: false });
-  assert.deepEqual(me.features, []);
+  assert.deepEqual(me.features, FEATURES);
 });
 
 test("logout ends this session and only this one", async () => {

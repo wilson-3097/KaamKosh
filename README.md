@@ -8,16 +8,16 @@ Work in progress.
 
 ## Layout
 
-| Folder | What it holds |
-|---|---|
-| `backend/` | The API server (Fastify, Postgres). Imports nothing from an app |
-| `frontend/` | The installable web app (React, Vite) |
-| `mobile/` | The React Native app. Not started |
-| `shared/` | Types, labels and sample lines used by every app |
-| `canvas/` | The screen designs and the screen-to-API checklist |
-| `docs/` | Specs, system design, infra setup, the bug log |
-| `infra/` | The Dockerfile |
-| `scripts/` | `smoke.sh`, the end-to-end check run by CI and before a release |
+| Folder      | What it holds                                                   |
+| ----------- | --------------------------------------------------------------- |
+| `backend/`  | The API server (Fastify, Postgres). Imports nothing from an app |
+| `frontend/` | The installable web app (React, Vite)                           |
+| `mobile/`   | The React Native app. Not started                               |
+| `shared/`   | Types, labels and sample lines used by every app                |
+| `canvas/`   | The screen designs and the screen-to-API checklist              |
+| `docs/`     | Specs, system design, infra setup, the bug log                  |
+| `infra/`    | The Dockerfile                                                  |
+| `scripts/`  | `smoke.sh`, the end-to-end check run by CI and before a release |
 
 `docker-compose.yml` stays at the root so that `docker compose up` works from a fresh clone.
 

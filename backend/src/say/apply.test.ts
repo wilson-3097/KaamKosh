@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { type ShopDb, shopDb } from "../shopdb.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
-import { applyHistory, applyUndo, applyUpdate, isPaymentNote, type LastChange } from "./apply.ts";
+import {
+  applyHistory,
+  applyUndo,
+  applyUpdate,
+  dueDate,
+  isPaymentNote,
+  type LastChange,
+} from "./apply.ts";
 import { emptyUnderstood, type Found, type Note, type Req, type Understood } from "./types.ts";
 
 after(closeTestDb);
@@ -705,4 +712,25 @@ test("undo: the remembered job was removed some other way", async () => {
   const out = await applyUndo(last, req(w, "Imran", "x"), w.solo, nowOf(w));
   assert.equal(out.reply.en, "Nothing to remove.");
   assert.equal(out.cleared, true);
+});
+
+test("a due day from the model is a known word or a real date, else none", () => {
+  const now = new Date("2026-11-28T18:29:00.000Z"); // 23:59 India time
+  assert.equal(dueDate("today", now), "2026-11-28");
+  assert.equal(dueDate("tomorrow", now), "2026-11-29");
+  assert.equal(dueDate("day_after", now), "2026-11-30");
+  assert.equal(dueDate("2026-12-05", now), "2026-12-05");
+  for (const bad of ["2026-02-31", "kal", "2026-12-5", "'; DROP TABLE job; --", null])
+    assert.equal(dueDate(bad, now), null, String(bad));
+});
+
+test("setField writes only listed columns, and only this shop's rows", async () => {
+  const w = await world();
+  const id = await jobId(w.team, 141);
+  const by = w.users.Raju as number;
+  await assert.rejects(w.team.setField("job", id, "total", 5, by, nowOf(w)));
+  await assert.rejects(w.team.setField("job", id, "complaint; DROP TABLE job", "x", by, nowOf(w)));
+  await assert.rejects(w.solo.setField("job", id, "complaint", "x", by, nowOf(w)));
+  const rows = await w.kit.db.query("SELECT 1 FROM change_log");
+  assert.equal(rows.length, 0);
 });
