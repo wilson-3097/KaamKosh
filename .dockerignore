@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/*.test.ts
+.git
+.github
+.env
+.env.*
+!.env.example
+data
+docs
+mobile
+*.db*
+*.log
+.DS_Store
+graphify-out

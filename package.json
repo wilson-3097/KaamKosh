@@ -14,9 +14,18 @@
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "build": "npm run build -w web"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "fsevents": false
   }
 }
