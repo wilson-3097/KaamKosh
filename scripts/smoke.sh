@@ -62,6 +62,29 @@ expect "$(say "$raju" 'Sharma ji ki Swift, naye brake pad laga diye, pandrah sau
 expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
 echo "ok  Raju's lines"
 
+# 3d. The P1 routes, read-only or undone straight away: the manager's summary, a solo worker's money and Hisaab,
+# a chat question, and the tap that marks a payment received.
+getp() { curl -s -w '\n%{http_code}' -H "authorization: Bearer $1" "$base$2"; } # token path -> body, then the status
+meena=$(login_as 9000000002 2222)
+out=$(getp "$meena" /api/summary)
+printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "the manager's summary is not 200"
+printf '%s' "$out" | grep -q '"counts":{' || fail "the manager's summary has no counts"
+out=$(getp "$imran" /api/summary)
+printf '%s' "$out" | grep -q '"money":{"month"' || fail "Imran's summary has no money"
+out=$(getp "$imran" /api/hisaab)
+printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "Imran's Hisaab is not 200"
+[ "$(code -H "authorization: Bearer $raju" "$base/api/hisaab")" = "403" ] || fail "a technician's Hisaab is not 403"
+ask=$(curl -s -X POST -H "authorization: Bearer $imran" -H 'content-type: application/json' -d "{\"client_id\":\"smoke-$$-ask\",\"text\":\"Pichhle mahine kitna kamaya?\"}" "$base/api/ask")
+printf '%s' "$ask" | grep -q '"kind":"figures"' || fail "the chat did not answer a month's earnings: $ask"
+pending=$(getp "$imran" /api/summary | grep -oE '"pending_jobs":\[\{"id":[0-9]+' | grep -oE '[0-9]+$')
+if [ -n "$pending" ]; then
+  tap=$(curl -s -X POST -H "authorization: Bearer $imran" -H 'content-type: application/json' -d "{\"client_id\":\"smoke-$$-pay\"}" "$base/api/jobs/$pending/payment")
+  printf '%s' "$tap" | grep -q '"payment":"received"' || fail "the payment tap did not mark the job received: $tap"
+  undo=$(curl -s -X POST -H "authorization: Bearer $imran" -H 'content-type: application/json' -d "{\"client_id\":\"smoke-$$-undo\"}" "$base/api/undo")
+  printf '%s' "$undo" | grep -q '"intent":"undo"' || fail "the payment tap was not undone: $undo"
+fi
+echo "ok  summary, money, Hisaab, the chat and the payment tap"
+
 # 4. A wrong OTP is refused.
 [ "$(code -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"0000"}' "$base/api/login")" = "401" ] || fail "a wrong OTP is not 401"
 echo "ok  a wrong OTP is 401"
