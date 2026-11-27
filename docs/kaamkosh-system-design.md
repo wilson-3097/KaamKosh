@@ -14,12 +14,12 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Login with a mobile number and a mock OTP | The team's five seeded users, listed in the README and the deck, and four judge kits of three users each, listed in the deck and the submission notes. All have fixed numbers and OTPs, never shown on screen. No SMS. `POST /api/login`, `GET /api/me` with a token, `POST /api/logout` (8, 9). Login is P0 |
 | One shared database | Within one world (the team's, or a judge kit's), everyone logged in as Imran sees the same data. The seed runs once, on an empty database. The team reseeds with `npm run seed:reset`, never from the app (9, 10, 12) |
 | Judge kits (27 Nov night) | Four more copies of the sample world, one per judge kit, each with Imran, Raju and Meena logins. Isolation is by shop, so nothing new is needed beyond the seed (9, 10) |
-| Reloading and limits (27 Nov night) | Reseed once, just before submitting, never during judging. Login tries are counted per number and IP address. A daily voice cap of 100 sentences per user, a proposal; the providers' daily counters guard spending (9) |
+| Reloading and limits (27 Nov night) | Reseed once, just before submitting, never during judging. Login tries are counted per number and IP address. A daily voice cap of 100 sentences per user, a proposal; the providers' daily counters guard spending (9). Nothing limits a judge (Wilson, 27 Nov night): judge-kit users have no voice cap, and the provider counters and key balances are sized so judging cannot reach them |
 | No key, same app | No speech key: the mic is hidden (unless browser speech passed T7) and typed sentences go to the rules parser. Over a user's daily cap of spoken sentences: that user's mic is hidden until the next day. Nothing on screen says why (2, 6.6, 9) |
 | Sign-up stays P1 item 9, built last | Unchanged |
 | First screen | `docker compose up` with no keys shows the login screen. CI logs in as Imran, then finds "Sharma" (12) |
 | Laptop | The same phone-width column, centred, with nothing beside it (8) |
-| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Neon's free Postgres on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs serverless on Google Cloud Run. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
+| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Supabase's free Postgres in Mumbai on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs on Google Cloud Run in Mumbai, one instance kept running. Neon was dropped for Supabase: no Mumbai region, and its free plan sleeps after 5 idle minutes. Providers, costs and setup: `docs/infra-setup.md`. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
 | Hisaab and chat (27 Nov night) | P1 item 10: a Hisaab screen of six insights, a parts cost amount and work types. P1 item 11, after it: a chat for questions about one's own work and money. The model only reads the question into a fixed query; code counts; templates word the answer (6.7) |
 | Kept from earlier today | One language on screen, picked with the हिं · EN switch in the account menu |
 | Screens | The design brief, `kaamkosh-design-review.md`, with its mockups: short words and icons together. The reply sheet shows a badge, a title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone. Typing is behind a Type button beside the mic (6.6, 8) |
@@ -28,7 +28,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 
 | Lane | Friday evening and night |
 |---|---|
-| Core and data | Public repo. Dockerfile and compose (12). Tables (7). Seed (10). The types of section 8. Login and token sessions (9): `POST /api/login`, `POST /api/logout`, `GET /api/me`, `/api/jobs`, `/api/jobs/:id`, `/api/health`. Fresh-clone check in CI. Live link: the image on Cloud Run, the database on Neon |
+| Core and data | Public repo. Dockerfile and compose (12). Tables (7). Seed (10). The types of section 8. Login and token sessions (9): `POST /api/login`, `POST /api/logout`, `GET /api/me`, `/api/jobs`, `/api/jobs/:id`, `/api/health`. Fresh-clone check in CI. Live link: the image on Cloud Run, the database on Supabase, both in Mumbai |
 | Voice and understanding | Keys with spending caps. The spike page: record, send to Sarvam, show the transcript and the time taken, speak one line. A script that runs 20 sentences through each candidate model. Then number words and the rules parser with their tests (4.4), which need no key |
 | Screens and proof | Login and OTP screens. Jobs screen and job page, read-only. The bottom bar: mic, Type button, text box. Reply sheet. The account menu with the हिं · EN switch. Deck draft with the team's logins and the judge kits. Book Sunday's testers |
 
@@ -59,7 +59,7 @@ flowchart LR
 |---|---|
 | Language | TypeScript everywhere |
 | Backend | One API server: Node 24 LTS (pinned in the Dockerfile) with Fastify, one process, port 8080. JSON over HTTP with a bearer token. It holds every rule and words every reply, and has no UI code |
-| Database | Postgres 17 through `pg` (node-postgres) with a small pool. Neon's free Postgres on the live link; a `db` container in `docker compose`; PGlite (Postgres in the test process) in tests. Core fields are relational, so money sums and grouping are plain SQL; trade-specific fields are `jsonb` (7) |
+| Database | Postgres 17 through `pg` (node-postgres) with a small pool. Supabase's free Postgres (Mumbai) on the live link; a `db` container in `docker compose`; PGlite (Postgres in the test process) in tests. Core fields are relational, so money sums and grouping are plain SQL; trade-specific fields are `jsonb` (7) |
 | Web app | React with Vite, installable (a web app manifest and icons). It is built to static files. The API container serves them from `WEB_DIR` so that one command starts everything; they can be hosted anywhere else by setting `VITE_API_URL` in the web build and adding that address to `CORS_ORIGINS`: two settings, no code change |
 | React Native app | Planned. The team decides once the web app works. It calls the same API and needs no backend change (section 8) |
 | Speech to text | Sarvam, with a key |
@@ -139,8 +139,8 @@ With only the speech key, speech goes to the rules parser. With only the model k
 
 | Service | Settings | Limit | If it fails |
 |---|---|---|---|
-| Speech: Sarvam | Model saaras:v4, code-mixed mode, language hint `hi-IN`, key terms (up to 50: the shop's customer names, member names, vehicle models). **From the lead's first draft of the specs, which took it from Sarvam's documentation on 27 Nov; unconfirmed until T1 and T4 pass** | 6 s | Keep the screen as it is, say "Network nahi hai", offer Retry (resends the same recording) and the text box |
-| Model | One adapter that speaks the common chat-completions format: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Strict JSON output, low output limit. Default Groq; Sarvam's chat model is the alternative. T5 picks one | 4 s | The rules parser answers |
+| Speech: Sarvam | Model saaras:v4, mode `codemix` or `translit` (picked by T1), language hint `hi-IN`, key terms (up to 50: the shop's customer names, member names, vehicle models). Clips up to 30 s. **Checked against Sarvam's documentation on 27 Nov; unconfirmed until T1 and T4 pass** | 6 s | Keep the screen as it is, say "Network nahi hai", offer Retry (resends the same recording) and the text box |
+| Model | One adapter that speaks the common chat-completions format: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Strict JSON-schema output (`response_format`), `reasoning_effort` low, temperature 0, no `seed`, a low output limit. Default Groq `openai/gpt-oss-20b`; T5 also tries `openai/gpt-oss-120b` and Sarvam's `sarvam-105b-conversations`, and picks one | 4 s | The rules parser answers |
 | Voice: the device | Hindi voice, one line per reply | none | The reply is on screen |
 
 A rate-limit refusal sends that one sentence to the rules parser (model) or shows Retry (speech). Only a provider's global daily counter (9) or a payment error switches the mode for everyone. After a payment error the server tries the provider again after 10 minutes.
@@ -656,7 +656,7 @@ erDiagram
 | Table | Columns |
 |---|---|
 | `shop` | id, name, kind (solo, team), trade, team_code (P1) |
-| `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9) |
+| `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9), no_voice_cap (true for judge-kit users, set by the seed) |
 | `customer` | id, shop_id, name, name_spoken, place, phone |
 | `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4, details (trade fields, `jsonb`). A vehicle or an appliance |
 | `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
@@ -697,7 +697,7 @@ A P1 route's request and response types go into `shared/types.ts` in the same co
 | `POST /api/undo` | P0 | `{client_id}`. Removes this user's last change. Returns `SayResponse` with intent `undo` and a null transcript |
 | `GET /api/jobs` | P0 | `{ jobs: JobSummary[] }`, deleted jobs left out. Shop: not-completed jobs first, then completed, each by latest activity. Solo: newest first |
 | `GET /api/jobs/:id` | P0 | `JobDetail`, timeline newest first. The change log is added in P1 |
-| `GET /api/health` | P0 | `Health`: modes and version. Needs no token |
+| `GET /api/health` | P0 | `Health`: modes and version. Needs no token. Runs `SELECT 1`, so the uptime check keeps the database active; 503 when the database fails |
 | `PATCH /api/jobs/:id` | P1 | Edit a field by typing |
 | `GET /api/summary` | P1 | The counts, today's line, and the jobs awaiting the OK |
 | `POST /api/jobs/:id/confirm` | P1 | The OK by tap |
@@ -856,10 +856,10 @@ Each judge kit is its own copy of the sample world (10), in shops of its own, wi
 | Logout | `POST /api/logout` deletes this session. A session otherwise lasts until a reseed |
 | Several phones, several users | Each phone logs in on its own. One user may have several sessions; each keeps its own last change and open question (6.3, 6.4). Showing several users means logging in as each in turn, on one phone or several. Open screens refresh every 5 s from P1 item 4 |
 | One shared database | One database holds five worlds: the team's and one per judge kit. Within a world, everyone logged in as Imran sees and changes the same data, as in a real app. Judges each have their own kit, so they never see each other's changes. A world drifts from section 10 only as its own users save |
-| Reseed | `npm run seed:reset`, run by the team: `docker compose exec api npm run seed:reset` locally; for the live link, from a team laptop with Neon's `DATABASE_URL` set in that shell, never in a file. It deletes all data, seeds every world again, and so ends every session. Run once, just before submitting, and never during judging. No route and no button in any app |
+| Reseed | `npm run seed:reset`, run by the team: `docker compose exec api npm run seed:reset` locally; for the live link, from a team laptop with the live `DATABASE_URL` (Supabase's session pooler) set in that shell, never in a file. It deletes all data, seeds every world again, and so ends every session. Run once, just before submitting, and never during judging. No route and no button in any app |
 | Real people's details | None on the public link, Sunday's tests included. Testers use made-up customer names and no phone numbers |
 | Size limits (P0) | Audio over 300 KB is refused with 413, or over 1 MB if T1 falls back to WAV. So is text over 300 characters. 25 seconds stays under 300 KB at up to about 90 kbps, so every recorder is set to mono at 32 kbps or less. A native recorder's default quality is usually far higher (to check), so the React Native app must set it |
-| Counters (before the live link is shared) | A daily cap of 100 spoken sentences per user (a proposal), kept on the `user` row. It is generous on purpose: the providers' daily counters below are the spending guard. Above it, that user's `mode.speech` is `none` until the next day in India time: the mic hides and typing still works. The cap is per user, so every phone logged in as Imran shares it. One global daily counter per provider; when the speech counter is reached the mic hides for everyone, and when the model's is reached the rules parser answers, until the next day. In every case `mode.limited` is true and nothing on screen says so |
+| Counters (before the live link is shared) | A daily cap of 100 spoken sentences per user (a proposal), kept on the `user` row. Judge-kit users have none (`user.no_voice_cap`, set by the seed): nothing limits a judge. It is generous on purpose: the providers' daily counters below are the spending guard. Above it, that user's `mode.speech` is `none` until the next day in India time: the mic hides and typing still works. The cap is per user, so every phone logged in as Imran shares it. One global daily counter per provider, sized from the key's balance. Judge-kit sentences do not count toward it, so other users cannot use it up and hide a judge's mic; the key's balance is the only limit on judges; when the speech counter is reached the mic hides for everyone, and when the model's is reached the rules parser answers, until the next day. In every case `mode.limited` is true and nothing on screen says so |
 | New users and shops | Made by sign-up (P1 item 9). Never deleted, except by a reseed |
 
 ## 10. Sample world
@@ -916,7 +916,7 @@ The time is in the two network calls, not in the database: an in-process file da
 | No model in the reply | Templates, spoken by the phone's own voice: no extra call, no audio download |
 | Connections stay open | Keep-alive to both providers |
 | Small audio | Opus, mono, about 24 kbps: roughly 30 KB for 10 seconds. The upload starts at the stop tap |
-| Server near the providers | Singapore, or India where a host offers it |
+| Server near the providers | Mumbai: Cloud Run `asia-south1` and Supabase `ap-south-1` (Singapore for both if Supabase's free plan cannot pick Mumbai) |
 | Show progress at once | The thinking state within 0.1 s of the tap, then the transcript and card, then the voice |
 | Measure | `request_log` timings. The deck quotes the median for `source = voice` only, labelled as server time, with the count, plus one stopwatch figure from the video |
 
@@ -924,18 +924,18 @@ The time is in the two network calls, not in the database: an in-process file da
 
 | Matter | Rule |
 |---|---|
-| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5433 so a Postgres already on 5432 does not clash), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
-| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on Cloud Run it is Neon's pooled connection string, kept in Cloud Run's secret settings. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
+| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5442, since 5432 and 5433 are often taken by other Postgres servers), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
+| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on Cloud Run it is Supabase's session pooler connection string (IPv4, port 5432), kept in Secret Manager. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
 | Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The database driver is plain JavaScript, so the image needs no compiler |
 | Server | Listens on `0.0.0.0`. The seed needs no manual step: it runs by itself on an empty database (10) |
-| Reseed | Team only: `docker compose exec api npm run seed:reset` locally; for the live link, `npm run seed:reset` from a team laptop with Neon's `DATABASE_URL` in the shell. It wipes all data and ends every session (9) |
+| Reseed | Team only: `docker compose exec api npm run seed:reset` locally; for the live link, `npm run seed:reset` from a team laptop with the live `DATABASE_URL` in the shell. It wipes all data and ends every session (9) |
 | CI | On every push: `docker compose up`; fetch `/` and check that it answers 200 with HTML, and that the first script the page names also answers 200; check that `GET /api/me` with no token answers 401; call `POST /api/login` with Imran's number and OTP, then `/api/jobs` with the token it returned, and find "Sharma". Then the automated tests (14) |
 | Secrets | Never in the repo or in any app. `.env.example` only. Keys live in the host's settings |
 | Spending | A cap at each provider from the day the key is made, the counters in section 9, and a look at the balance every morning |
-| Hosting | Serverless. The image built by CI is pushed to Google Artifact Registry and deployed to Cloud Run with `--max-instances 1`: login tries are counted in memory, and one Node instance serves the hackathon's traffic. Cloud Run gives HTTPS on its own address. It needs a Google billing account; set a budget alert on day one. Neon's free Postgres holds the data: no card, scales to zero after 5 idle minutes (read on 27 Nov). Put Cloud Run and Neon in the same region, the nearest one to India that both offer |
-| Cold start | After a quiet spell Cloud Run starts an instance and Neon wakes its compute, so the first request is slower (to measure on the live link). The app calls `GET /api/me` as it opens, which wakes both before the first sentence |
-| The database | On Neon. Take a `pg_dump` before a risky change; Neon also keeps a short restore history (check the free plan's window). Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
-| Uptime | An outside check calls `/api/health` until results are out. `/api/health` does not touch the database, so the check keeps Cloud Run ready without keeping Neon awake and using up its free compute hours |
+| Hosting | Google Cloud Run in Mumbai (`asia-south1`), deployed from a team laptop with `gcloud run deploy --source .` and `--min-instances 1 --max-instances 1`: one instance always running, so no judge waits for a cold start, and login tries are counted in memory. Cloud Run gives HTTPS on its own address. Google's free-trial credit pays for it (a card starts the trial); set a budget alert on day one. Keys and `DATABASE_URL` live in Secret Manager. Supabase's free Postgres in Mumbai (`ap-south-1`) holds the data: always on, paused only after a week with no activity. If the free plan cannot pick Mumbai, both go to Singapore. Setup: `docs/infra-setup.md` |
+| Cold start | One Cloud Run instance stays running and Supabase does not sleep, so no request waits for a wake-up. Measure the first request on the live link anyway |
+| The database | On Supabase. Take a `pg_dump` before a risky change; a reseed rebuilds the sample data. Every table has row-level security on with no policies: the app's role owns the tables and is unaffected, and Supabase's web API sees nothing. Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
+| Uptime | An outside check (UptimeRobot's free plan) calls `/api/health` every 5 minutes until the finale. `/api/health` runs `SELECT 1`, so the check also keeps Supabase active |
 
 ## 13. Build order
 
@@ -976,7 +976,7 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Seed | The statuses of the table in section 10 and the four counts, in each of the five worlds. A second start on the same database does not seed again |
 | Login | Each seeded number (the team's five and the kits' twelve) with its OTP gets a token and the right `Me`; "90000 00001", "9000000001" and "+91 9000000001" are the same number. A wrong OTP and an unknown number both get 401 `bad_login`. The sixth try in a minute for one number from one address gets 429 `slow_down`; a try from another address is still checked. `GET /api/me` with no token gets 401 and creates no row. After `POST /api/logout` the token gets 401. Two sessions of Imran: an undo on one does not remove the other's change |
 | Rules parser | Every sample line in both scripts; the number table in both scripts; "kaam complete nahi hua"; one "ke liye" sentence; one "de diye" sentence; "job 139, chain set order kar diya"; one sentence with no commas; one sentence with two amounts ("Sharma ji ki Swift, 500 liye, 200 baaki"); "paune do sau rupaye" is 175; "parts nahi mile" sets no payment; "naye brake pad laga diye" said on a job page is an update; "Joshi ji ki Pulsar 150 ki chain tight ki, do sau rupaye liye" keeps 200; "Iyer ji ki i20, brake check kiye, sab theek hai" is an update |
-| Workflows | The specs' sample lines as typed requests against a freshly seeded PGlite database of the test's own (never the Docker volume or Neon), sent straight to the API after `POST /api/login` as the speaker, as a second app would: in order, and the lines that name a customer out of order. They compare the English line and the card |
+| Workflows | The specs' sample lines as typed requests against a freshly seeded PGlite database of the test's own (never the Docker volume or the live database), sent straight to the API after `POST /api/login` as the speaker, as a second app would: in order, and the lines that name a customer out of order. They compare the English line and the card |
 | Money | "1500 ka kharcha hai", then "1500 rupaye, gaadi de di": the total is ₹1,500. Then "1500 rupaye liye": the total is still ₹1,500 and payment is received. On a new job, "1500 rupaye liye" and then "1500 rupaye, gaadi de di": the total is ₹1,500 |
 | Undo | A solo save and then "hata do": the job is gone and the history count is back to 2 |
 | Once only | The same `client_id` twice saves once |
@@ -985,18 +985,18 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Hisaab (P1 item 10) | On a small fixture, each of the six insights equals a hand count. A parts cost never changes a total and never counts as earned. "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye" adds ₹450 to earned and ₹180 to spent. Work types follow Appendix B. A technician gets 403 |
 | Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. Each query shape gets its `kind`. Every number in a reply is in its result. A period wholly before the shop's first record gets reply 49; one that starts before it is labelled from that day; a comparison with an empty side and an average with no jobs get reply 50. No chat template, in either language, contains "is not", "isn't", "nahi hai" or "नहीं है". A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
 | Model limits (4.6) | A fake model returns hostile output: a ref from another shop, a `shop_id` field, SQL text in `work_done`, an amount that was not said, an unknown intent. No row of another shop changes, the amount is dropped with reply 4, and the saved update holds only the transcript's words. The same output on `/api/ask` gets reply 47 and changes no table but `chat_message` and `request_log` |
-| Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic |
+| Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic. A judge-kit user is never capped |
 | Model test set | About 20 real sentences with the expected output, used to pick the model and to catch prompt changes |
 
 ## 15. Test first on a real Android phone
 
 | # | Test | Pass | If it fails |
 |---|---|---|---|
-| T1 | Sarvam accepts the recording as sent: WebM with Opus from the Android browser, and one M4A file (AAC, mono, 16 kHz) made with the same phone's recorder app and uploaded through the spike page, whether or not the React Native app goes ahead | A transcript comes back for each | Record 16 kHz mono WAV in the app whose format failed |
+| T1 | Sarvam accepts the recording as sent: WebM with Opus from the Android browser, and one M4A file (AAC, mono, 16 kHz) made with the same phone's recorder app and uploaded through the spike page, whether or not the React Native app goes ahead | A transcript comes back for each. The same clips in `codemix` and `translit` mode: keep the mode whose lines the rules parser reads right more often | Record 16 kHz mono WAV in the app whose format failed |
 | T2 | Five real sentences: which script, digits or number words, commas or none | Written down | The parser already takes both; with no commas the sentence is one clause |
 | T3 | The phone's Hindi voice reads the Devanagari reply lines | A listener repeats the amount correctly | Voice off by default; consider Sarvam's voice |
 | T4 | The key-terms and language-hint settings exist and help | Names right in 5 of 5 | Drop the setting |
-| T5 | Each candidate model on 20 real, messy sentences. Count how often each check in 4.3 fires | No wrong job saved and every amount right; asking is fine | Try the next larger model |
+| T5 | Each candidate model (Groq's `openai/gpt-oss-20b` and `openai/gpt-oss-120b`, Sarvam's `sarvam-105b-conversations`) on 20 real, messy sentences, timed from the server. Count how often each check in 4.3 fires | No wrong job saved and every amount right; asking is fine | Try the next larger model |
 | T6 | Timings on mobile data | Median within 3 s of the stop tap | Accept slower replies; do not rewrite |
 | T7 | The browser's own speech recognition on `http://localhost` in the Docker build | A Hindi sentence is transcribed | The text box only, which is all the README promises |
 | T8 | Ten sentences beside a running engine | 8 of 10 saved to the right job with the right amount. Count any update saved to the wrong job | Say so in the deck; hold the phone closer |
@@ -1019,9 +1019,9 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Opened by IP address or plain HTTP from another machine | No microphone there: reply 23, and the text box |
 | A reviewer has no microphone or no Hindi | They type the README's sample lines and pick EN with the हिं · EN switch |
 | A provider's quota runs out | Speech: the mic hides for everyone. Model: the rules parser answers. No notice; typing completes the sample flows |
-| A user passes the daily voice cap | That user's mic hides until the next day in India time; typing still works; other users keep theirs |
+| A user passes the daily voice cap | That user's mic hides until the next day in India time; typing still works; other users keep theirs. Judge-kit users have no cap |
 | The phone has no Hindi voice | The reply is on screen |
-| Two people on one login (two judges on one kit, or anyone on the team's logins) | They share that world's data and that user's voice cap, as in a real shop. Each undo removes only that phone's last change; reply 17 if another phone changed the job since (6.3) |
+| Two people on one login (two judges on one kit, or anyone on the team's logins) | They share that world's data, as in a real shop, and on the team's logins that user's voice cap (judge kits have none). Each undo removes only that phone's last change; reply 17 if another phone changed the job since (6.3) |
 | Five wrong logins in a minute for one number | 429 for a minute, for that number from that address only |
 | A token from before a reseed or a logout | 401 `no_session`; the app shows the login screen |
 | Opened on a laptop | The same phone-width column, centred, nothing beside it. The voice is silent on a wide screen, so the reply sheet, with its line, is all a laptop user gets |

@@ -2,13 +2,13 @@ services:
   db:
     image: docker.io/library/postgres:17
     environment:
-      # Local only: the port is bound to this machine. The live database is Neon.
+      # Local only: the port is bound to this machine. The live database is Supabase.
       POSTGRES_USER: kaamkosh
       POSTGRES_PASSWORD: kaamkosh
       POSTGRES_DB: kaamkosh
     ports:
-      # 5433 on this machine, so a Postgres already on 5432 does not clash.
-      - "127.0.0.1:5433:5432"
+      # 5442 on this machine: 5432 and 5433 are often taken by other Postgres servers.
+      - "127.0.0.1:5442:5432"
     volumes:
       - kaamkosh-pg:/var/lib/postgresql/data
     healthcheck:

@@ -191,9 +191,9 @@ This is the product view. The design's section 3 is the full version and decides
 | Step | What happens | Detail |
 | --- | --- | --- |
 | 1. Record | The app records until the speaker taps stop, or for 25 seconds at most | Small mono audio. The upload starts at the stop tap |
-| 2. Transcribe | Sarvam returns the words. The shop's customer names, member names and vehicle models go with the request as key terms | Model saaras:v4, code-mixed mode, a Hindi hint, up to 50 key terms. This is what the first draft took from Sarvam's documentation on 27 Nov. It is unconfirmed until phone tests T1 and T4 pass |
+| 2. Transcribe | Sarvam returns the words. The shop's customer names, member names and vehicle models go with the request as key terms | Model saaras:v4, a Hindi hint, up to 50 key terms; `codemix` mode (Hindi words in Devanagari) or `translit` (all Latin letters), picked by phone test T1. Checked against Sarvam's documentation on 27 Nov (`docs/infra-setup.md`); unconfirmed until phone tests T1 and T4 pass |
 | 3. Fast rules | A whole-sentence command needs no model: "hata do", "nahi", a history question on a job page. In P1 also the counts and "sab theek hai" | No model call |
-| 4. Understand | One model call returns the intent, the fields and which job. With no key, or when the model fails, the rules parser does it | The model sits behind one adapter and is picked by a 20-sentence test (T5). Groq is the default and Sarvam's chat model the alternative |
+| 4. Understand | One model call returns the intent, the fields and which job. With no key, or when the model fails, the rules parser does it | The model sits behind one adapter and is picked by a 20-sentence test (T5). Groq's `openai/gpt-oss-20b` is the default; T5 also tries `openai/gpt-oss-120b` and Sarvam's `sarvam-105b-conversations` |
 | 5. Check | Code checks the result: the job it chose is named in the words said, the amount equals a number in the words said, each text field is made of words that were said | A failed check never saves a guess |
 | 6. Find the job | The open job page, a job number, plate digits, or a name that fits one active job | Section 7.2 |
 | 7. Save and reply | The change is saved, and the reply is built from a fixed template. The model never words a reply | The same request sent twice saves once |
@@ -708,7 +708,7 @@ The first draft had two shapes, a job record and a job card. One shape means one
 | Session | A token from login, the user, that user's last change | Every app |
 | Chat message (P1.11) | The user, the question, what it was read as, the answer, when | Solo and manager |
 
-Inside a shop nothing is deleted: a removed job or update is marked, with who removed it and when. The database is Postgres: Neon's free Postgres on the live link, and a Postgres container in `docker compose`.
+Inside a shop nothing is deleted: a removed job or update is marked, with who removed it and when. The database is Postgres: Supabase's free Postgres in Mumbai on the live link, and a Postgres container in `docker compose`.
 
 ### Intents
 
@@ -952,7 +952,7 @@ Every name is made up. The numbers 117 to 141 and the three waiting for parts co
 - Data survives a reload and a restart.
 - No key is read at start, so a missing key cannot stop the app from starting.
 - The live link is the same app with the keys set on its server. The same sample accounts log in there, and the mic is live.
-- On the live link each provider has a spending cap and each user a daily cap of 100 spoken sentences (a proposal: generous, because the providers' daily caps are the real spending guard). Above it that user's mic is hidden until the next day, and typing still saves. When a provider's daily cap is reached, the mic is hidden for everyone until the next day.
+- On the live link each provider has a spending cap and each user a daily cap of 100 spoken sentences (a proposal: generous, because the providers' daily caps are the real spending guard). Nothing limits a judge: judge-kit users have no voice cap, the keys must be on paid tiers with enough balance (a cost the team approves before the link is shared), and judges' sentences do not count toward the providers' daily caps. Above it that user's mic is hidden until the next day, and typing still saves. When a provider's daily cap is reached, the mic is hidden for everyone until the next day.
 
 ### Acceptance checks
 
@@ -1107,8 +1107,8 @@ The largest risk is time: by rough estimate P0 is about 64 hours of work against
 | A wrong amount | A wrong amount destroys trust | Checked against the number words. Never saved silently |
 | No person has read the app's Hindi | The Devanagari replies and labels are on every screen | One Hindi reader reads the design's two appendices |
 | A provider's limit or quota runs out | The live link is the only place a reviewer can speak | Counters and caps. Over a cap the mic is hidden and typing still works |
-| The live link goes down before results | It must work until results are out | An uptime check. A `pg_dump` before a risky change, and Neon's own restore history |
-| The first sentence after a quiet spell is slow | Cloud Run and Neon both sleep when idle, and waking adds time | The app wakes both as it opens. Measure it on the live link |
+| The live link goes down before results | It must work until results are out | An uptime check every 5 minutes. A `pg_dump` before a risky change; a reseed rebuilds the sample data |
+| The first sentence after a quiet spell is slow | A sleeping server or database adds seconds | Cloud Run keeps one instance running, Supabase's free database does not sleep, and the uptime check keeps both active. Measure it on the live link |
 | The sample dates age | "Due tomorrow" and the late jobs drift during judging | Reload once, just before submitting. The deck and README promise no exact counts on the live link |
 | The chat gives a wrong number | A wrong figure about someone's own money breaks trust at once | Code counts and the AI only reads the question. Every answer names its period and what it counted. Tests check that the chat and Hisaab agree |
 | "Kharcha" means two things | In a shop it is a price quoted to the customer; a person may also say it for what they spent | "Kharcha" stays an estimate, and spending is said with parts words. The reply says which was saved, so a wrong reading is seen and undone |
@@ -1153,9 +1153,9 @@ These settle the main differences between the first draft of this spec and the s
 | Parts cost | Not covered | A new kind of amount, said like "MCB 180 ka aaya": spent, never added to the total | Spend cannot be shown otherwise |
 | Work types | Not covered | One per job, from a fixed list per trade, set by code from the words | Grouping that needs no AI |
 | Judges' logins | Not covered | Four judge kits, each its own copy of the sample data with Imran, Raju and Meena logins, listed in the deck and the submission notes, not the README | Judges never collide or see each other's saves, and the team's data stays clean for the video; Wilson, 27 Nov night |
-| Reloading and limits | Not covered | Reload once, just before submitting, never during judging. Login tries are counted per number and device. A generous daily voice cap per user; the providers' daily caps guard spending | One judge cannot lock out or silence another; Wilson, 27 Nov night |
+| Reloading and limits | Not covered | Reload once, just before submitting, never during judging. Login tries are counted per number and device. A generous daily voice cap per user, none for judge kits; the providers' daily caps guard spending and sit above what judging can reach | One judge cannot lock out or silence another, and nothing limits a judge; Wilson, 27 Nov night |
 | Stack and database | Open | TypeScript. Node with Fastify, Postgres, React with Vite. Shared fields are relational; trade fields are JSON | Wilson's choice, 27 Nov night: Postgres instead of a SQLite file, so the backend can run serverless with its data apart from it, and future professions fit without new tables |
-| Hosting | Open | Serverless: the same Docker image on Google Cloud Run, the database on Neon's free Postgres. Firebase was considered and dropped: its Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys | Free or nearly so, no server to look after, and the organisers' Docker rule still holds; Wilson, 27 Nov night |
+| Hosting | Open | The same Docker image on Google Cloud Run in Mumbai, one instance kept running; the database on Supabase's free Postgres in Mumbai; the AI model on Groq; speech on Sarvam (`docs/infra-setup.md`). Neon was dropped: no Mumbai region, and its free plan sleeps after 5 idle minutes. Firebase was considered and dropped: its Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys | Free or nearly so, no server to look after, and the organisers' Docker rule still holds; Wilson, 27 Nov night |
 | Backend and apps | One installable web app | One backend with no UI code in it. The installable web app uses it now, and a React Native app would use the same calls. Never two backends | Wilson, 27 Nov: both apps must share one backend |
 | How the web app is served | Not covered | The backend's container also hands out the built web app. The alternative is two services in the compose file, which is a change of configuration and not of code | The organisers' check is one command and one address |
 
@@ -1179,7 +1179,7 @@ Only people can close these.
 - [ ] Who pays for the keys, and the caps.
 - [ ] Sunday's testers: who, when, consent to film, made-up customer names. The three questions to answer are in the design, step 7.
 - [ ] One Hindi reader for the app's Devanagari lines and the parser's word lists.
-- [ ] The model (Groq or Sarvam's chat model) by phone test T5, and the region for Cloud Run and Neon, the nearest to India that both offer.
+- [ ] The model by phone test T5 (Groq's `openai/gpt-oss-20b` or `-120b`, or Sarvam's model), and Sarvam's `codemix` or `translit` mode by T1. Whether Supabase's free plan offers Mumbai (if not, Singapore for both the app and the database).
 - [ ] Whether the two taps can go: phone test T10. Whether "nahi" and spoken answers work with no tap: phone test T9.
 - [ ] Was Wispr Flow used? If yes, how, in one line.
 - [ ] Email and Discord: any rubric or Docker template from the organisers.
