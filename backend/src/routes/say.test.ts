@@ -658,3 +658,36 @@ test("solo job page: the page's customer among what the model read is the custom
     assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Gupta ji", text);
   }
 });
+
+// The English place stays "dukaan": the place is matched against what is said, and a seeded "Shop" made the model
+// path start a second Gupta ji (docs/design-decisions.md, 28 Nov).
+test("Gupta ji's place reads dukaan / दुकान, and 'dukaan' said finds him, by rules and by the model", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const customers = async () =>
+    (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM customer"))[0]?.n as number;
+  const before = await customers();
+  const text = "Gupta ji dukaan wale, naye brake pad laga diye, pandrah sau rupaye";
+  kit.respond(() => json({}, 500)); // the rules
+  const a = await kit.say(imran, { text });
+  kit.respond(() =>
+    modelReads(reading({ named: true, customer_said: "Gupta ji", place_said: "dukaan" })),
+  );
+  const b = await kit.say(imran, { text });
+  for (const r of [a, b]) {
+    assert.equal(r.card?.kind, "saved", JSON.stringify(r.reply));
+    if (r.card?.kind !== "saved") continue;
+    assert.equal(r.card.job.customer, "Gupta ji");
+    const page = JSON.parse(
+      (
+        await kit.app.inject({
+          method: "GET",
+          url: `/api/jobs/${r.card.job.id}`,
+          headers: { authorization: `Bearer ${imran}` },
+        })
+      ).body,
+    ) as JobDetail;
+    assert.deepEqual([page.job.place, page.job.place_hi], ["dukaan", "दुकान"]);
+  }
+  assert.equal(await customers(), before);
+});
