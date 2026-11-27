@@ -34,6 +34,29 @@ job=$(curl -s -H "authorization: Bearer $token" "$base/api/jobs" | grep -oE '"id
 [ "$(code -H "authorization: Bearer $token" "$base/api/me")" = "401" ] || fail "the token still works after logout"
 echo "ok  a job page opens, and logout ends the session"
 
+# 3c. Typed sentences are understood and saved, with no key. Each line is undone, so a second run sees the same data.
+say() { # token text -> the JSON answer
+  curl -s -H "authorization: Bearer $1" -F "client_id=smoke-$$-$RANDOM$RANDOM" -F screen=jobs -F source=typed -F "text=$2" "$base/api/say"
+}
+expect() { # answer line -> fails unless the answer holds the English line
+  printf '%s' "$1" | grep -qF "\"en\":\"$2\"" || fail "expected \"$2\", got: $1"
+}
+login_as() { curl -s -X POST -H 'content-type: application/json' -d "{\"mobile\":\"$1\",\"otp\":\"$2\"}" "$base/api/login" | grep -oE '"token":"[^"]+"' | cut -d'"' -f4; }
+
+imran=$(login_as 9000000001 1111)
+expect "$(say "$imran" 'Sharma ji ke yahan pehle kya kiya tha?')" "2 earlier jobs. The last one is read out."
+expect "$(say "$imran" 'Sharma ji ke ghar MCB baar baar trip ho raha tha, naya MCB lagaya, saadhe char sau rupaye liye.')" "Saved for Sharma ji: finding, work done, ₹450 charged, received."
+expect "$(say "$imran" 'Hata do.')" "Removed the last change on Sharma ji."
+echo "ok  Imran's three lines"
+
+raju=$(login_as 9000000003 3333)
+expect "$(say "$raju" 'Sharma ji ki Swift mein pehle kya hua tha?')" "2 earlier visits. The last one is read out."
+expect "$(say "$raju" 'Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.')" "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1500 estimate."
+expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
+expect "$(say "$raju" 'Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.')" "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed."
+expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
+echo "ok  Raju's lines"
+
 # 4. A wrong OTP is refused.
 [ "$(code -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"0000"}' "$base/api/login")" = "401" ] || fail "a wrong OTP is not 401"
 echo "ok  a wrong OTP is 401"
