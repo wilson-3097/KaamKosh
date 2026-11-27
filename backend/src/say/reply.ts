@@ -232,6 +232,47 @@ export const r27 = (f: Named): Line => ({
   en: "A job is already open for this vehicle. Add to it?",
 });
 export const r28 = (): Line => ({ hi: "कौन सा job?", en: "Which job?" });
+// ---------------------------------------------------------------- P1 item 2: correction
+
+const FIELD_HI: Record<string, string> = {
+  amount: "amount",
+  status: "status",
+  work_done: "काम",
+  diagnosis: "खराबी",
+  customer: "नाम",
+  vehicle: "गाड़ी",
+  complaint: "शिकायत",
+};
+const FIELD_EN: Record<string, string> = { work_done: "work done", diagnosis: "finding" };
+const shown = (field: string, v: string | null, en: boolean): string => {
+  if (v === null || v === "") return "-";
+  if (field === "status" && v in STATUS_EN) return (en ? STATUS_EN : STATUS_HI)[v as JobStatus];
+  return field === "amount" && en ? `₹${v}` : v;
+};
+
+/** Reply 31: a field changed, by voice or by typing. Reply 31's template is the amount's; other fields read alike. */
+export function r31(
+  f: Named & { jobNumber: number },
+  field: string,
+  old: string | null,
+  now: string,
+): Line {
+  const whoHi = join([
+    spokenOr(f.customer, f.customerSpoken),
+    spokenOr(f.vehicle, f.vehicleSpoken),
+  ]);
+  const whoEn = join([f.customer, f.vehicle]);
+  return {
+    hi: `${whoHi ? `${whoHi}: ` : ""}${FIELD_HI[field] ?? field} ${shown(field, old, false)} से ${shown(field, now, false)} कर दिया।`,
+    en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: ${FIELD_EN[field] ?? field} changed from ${shown(field, old, true)} to ${shown(field, now, true)}.`,
+  };
+}
+export const r32 = (): Line => ({ hi: "बदलने को कुछ नहीं है।", en: "Nothing to change." });
+export const r33 = (): Line => ({
+  hi: "यह सिर्फ़ manager कर सकते हैं।",
+  en: "Only the manager can do this.",
+});
+
 export const r29 = (): Line => ({
   hi: "Customer या गाड़ी का नाम बोलिए।",
   en: "Say the customer or the vehicle.",

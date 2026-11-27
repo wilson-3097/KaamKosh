@@ -45,6 +45,8 @@ export type Req = {
   clientId: string;
   transcript: string;
   source: string;
+  /** Absent is treated as not a manager. */
+  role?: "manager" | "technician" | "solo";
 };
 
 export type Outcome = { card: Card; reply: { hi: string; en: string } };

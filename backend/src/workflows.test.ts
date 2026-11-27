@@ -296,6 +296,112 @@ test("W8: a new job with nothing named asks for the name; undo removes a new job
   );
 });
 
+// ---------------------------------------------------------------- W9: correction (P1 item 2)
+
+const SALIM = ["9000000004", "4444"] as const;
+const patch = (kit: Kit, token: string, id: number, body: Record<string, unknown>) =>
+  kit.app.inject({
+    method: "PATCH",
+    url: `/api/jobs/${id}`,
+    headers: { authorization: `Bearer ${token}` },
+    payload: body,
+  });
+
+for (const deva of [false, true]) {
+  test(`W9: 'Nahi, amount barah sau hai' changes 1500 to 1200, shown with who; undo puts it back, ${deva ? "Devanagari" : "Latin"}`, async () => {
+    const kit = await makeKit();
+    const t = await kit.login(...RAJU);
+    await kit.say(t, { text: script(S(5), deva) });
+    const r = await kit.say(t, { text: script(S(8), deva) });
+    assert.equal(r.reply?.en, S(8).en);
+    assert.equal(r.intent, "correct");
+    assert.equal(r.card?.kind === "saved" && r.card.job.total, 1200);
+    const { detail } = await pageOf(kit, t, 141);
+    assert.equal(detail.timeline[0]?.amount, 1200);
+    assert.deepEqual(
+      detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by, c.update_id]),
+      [["amount", "1500", "1200", "Raju", detail.timeline[0]?.id]],
+    );
+    const undone = await kit.say(t, { text: "hata do" });
+    assert.equal(undone.reply?.en, "Removed the last change on Sharma ji.");
+    const back = (await pageOf(kit, t, 141)).detail;
+    assert.deepEqual([back.job.total, back.timeline[0]?.amount], [1500, 1500]);
+  });
+}
+
+test("W9: only the speaker's own update, or a manager's; nothing to change", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const salim = await kit.login(...SALIM);
+  const meena = await kit.login(...MEENA);
+  assert.equal((await kit.say(raju, { text: S(8).latin })).reply?.en, "Nothing to change.");
+  await kit.say(raju, { text: S(5).latin });
+  const line = "Nahi, job 141 ka amount 1300 hai";
+  const r = await kit.say(salim, { text: line });
+  assert.equal(r.reply?.en, "Only the manager can do this.");
+  assert.deepEqual(r.card, { kind: "error", retry: false });
+  const m = await kit.say(meena, { text: line });
+  assert.equal(m.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1500 to ₹1300.");
+  assert.equal((await kit.say(meena, { text: line })).reply?.en, "Nothing to change.");
+});
+
+test("W9: the undo of a correction is refused once someone else changed the job", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const salim = await kit.login(...SALIM);
+  await kit.say(raju, { text: S(5).latin });
+  await kit.say(raju, { text: S(8).latin });
+  await kit.say(salim, { text: "Sharma ji ki Swift, 1200 rupaye liye" });
+  assert.equal(
+    (await kit.say(raju, { text: "hata do" })).reply?.en,
+    "That job changed since. Say a new update.",
+  );
+});
+
+test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const t = await kit.login(...RAJU);
+  const { id } = await pageOf(kit, t, 141);
+  const body = { client_id: "e1", field: "vehicle", value: "Swift Dzire" };
+  const r = await patch(kit, t, id, body);
+  assert.equal(r.statusCode, 200);
+  const res = JSON.parse(r.body) as SayResponse;
+  assert.equal(
+    res.reply?.en,
+    "Job 141 (Sharma ji, Swift): vehicle changed from Swift to Swift Dzire.",
+  );
+  assert.equal((await patch(kit, t, id, body)).body, r.body, "once only per client_id");
+  const { detail } = await pageOf(kit, t, 141);
+  assert.equal(detail.job.vehicle, "Swift Dzire");
+  assert.deepEqual(
+    detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by]),
+    [
+      ["label_spoken", "स्विफ्ट", null, "Raju"],
+      ["label", "Swift", "Swift Dzire", "Raju"],
+    ],
+  );
+  const undo = await kit.app.inject({
+    method: "POST",
+    url: "/api/undo",
+    headers: { authorization: `Bearer ${t}` },
+    payload: { client_id: "u1" },
+  });
+  assert.equal(
+    (JSON.parse(undo.body) as SayResponse).reply?.en,
+    "Removed the last change on Sharma ji.",
+  );
+  assert.equal((await pageOf(kit, t, 141)).detail.job.vehicle, "Swift");
+
+  for (const bad of [
+    { client_id: "e2", field: "amount", value: "5" },
+    { client_id: "e2", field: "vehicle", value: "  " },
+    { field: "vehicle", value: "x" },
+  ])
+    assert.equal((await patch(kit, t, id, bad)).statusCode, 400, JSON.stringify(bad));
+  const judge = await kit.login("9000020001", "7201");
+  assert.equal((await patch(kit, judge, id, { ...body, client_id: "e3" })).statusCode, 404);
+});
+
 test("a different amount: 'saat sau' saves 700", async () => {
   const kit = await makeKit();
   const t = await kit.login(...IMRAN);
@@ -344,5 +450,4 @@ test("Meena sees the same shop and a manager's P1 lines say 'not available yet'"
   assert.equal((await jobsOf(kit, t)).length, 25);
   assert.equal((await kit.say(t, { text: S(10).latin })).reply?.en, "Not available yet.");
   assert.equal((await kit.say(t, { text: S(9).latin })).reply?.en, "Not available yet.");
-  assert.equal((await kit.say(t, { text: S(8).latin })).reply?.en, "Not available yet.");
 });

@@ -2,7 +2,13 @@
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
 // on the `Db` that `db.tx` hands out.
-import type { JobDetail, JobStatus, JobSummary, TimelineItem } from "@kaamkosh/shared/types";
+import type {
+  ChangeItem,
+  JobDetail,
+  JobStatus,
+  JobSummary,
+  TimelineItem,
+} from "@kaamkosh/shared/types";
 import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
@@ -53,8 +59,39 @@ export type ShopDb = {
   /** Any update, live or removed, on the job with an id above `updateId`. */
   hasUpdatesAfter(jobId: number, updateId: number): Promise<boolean>;
 
+  // Correction (P1 item 2). Every field write goes through setField, which logs the old value.
+  /** The newest live update of the job with `field` set; by `userId` when given. */
+  updateWith(
+    jobId: number,
+    field: UpdateField,
+    userId: number | null,
+  ): Promise<{ id: number; value: string } | null>;
+  setField(
+    entity: Entity,
+    id: number,
+    field: string,
+    value: string | number | null,
+    byUserId: number,
+    at: Date,
+  ): Promise<{ logId: number; old: string | null }>;
+  /** Puts back the old value of a change_log row of this shop, logging that too. */
+  revertChange(logId: number, byUserId: number, at: Date): Promise<void>;
+  /** Any change_log row on the job or its updates with an id above `logId`. */
+  changedAfter(jobId: number, logId: number): Promise<boolean>;
+  maxUpdateId(jobId: number): Promise<number>;
+
   // History (Task C4)
   historyJobs(target: { machineId: number } | { customerId: number }): Promise<HistoryJob[]>;
+};
+
+export type UpdateField = "amount" | "status" | "work_done" | "diagnosis";
+export type Entity = "update" | "job" | "customer" | "machine";
+// The only columns a correction may write, per entity. Nothing else is ever interpolated into SQL.
+const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
+  update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
+  job: { table: "job", fields: ["complaint"] },
+  customer: { table: "customer", fields: ["name", "name_spoken"] },
+  machine: { table: "machine", fields: ["label", "label_spoken"] },
 };
 
 export type JobFacts = {
@@ -141,7 +178,7 @@ const SUMMARY_SQL = `
          j.due_date AS due, j.is_repeat, a.name AS assignee,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
          (j.confirmed_at IS NOT NULL) AS confirmed, j.completed_at,
-         j.complaint
+         j.complaint, j.customer_id, j.machine_id
     FROM job j
     LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
     LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
@@ -200,6 +237,31 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     return rows[0] ?? null;
   }
 
+  const setField: ShopDb["setField"] = async (entity, id, field, value, byUserId, at) => {
+    const { table, fields } = EDITABLE[entity];
+    if (!fields.includes(field)) throw new Error(`not an editable field: ${entity}.${field}`);
+    const scope =
+      entity === "update" ? "job_id IN (SELECT id FROM job WHERE shop_id = $2)" : "shop_id = $2";
+    const old = (
+      await db.query<{ v: string | null }>(
+        `SELECT ${field}::text AS v FROM ${table} WHERE id = $1 AND ${scope}`,
+        [id, shopId],
+      )
+    )[0];
+    if (!old) throw new Error(`${entity} ${id} is not in shop ${shopId}`);
+    await db.query(`UPDATE ${table} SET ${field} = $3 WHERE id = $1 AND ${scope}`, [
+      id,
+      shopId,
+      value,
+    ]);
+    const log = await db.query<{ id: number }>(
+      `INSERT INTO change_log (entity, entity_id, field, old_value, new_value, changed_by, changed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [entity, id, field, old.v, value === null ? null : String(value), byUserId, at.toISOString()],
+    );
+    return { logId: (log[0] as { id: number }).id, old: old.v };
+  };
+
   return {
     shop,
 
@@ -221,10 +283,17 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     },
 
     async getJob(id) {
-      const rows = await db.query<SummaryRow & { complaint: string | null }>(
-        `${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`,
-        [shopId, today(), id],
-      );
+      const rows = await db.query<
+        SummaryRow & {
+          complaint: string | null;
+          customer_id: number | null;
+          machine_id: number | null;
+        }
+      >(`${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`, [
+        shopId,
+        today(),
+        id,
+      ]);
       const row = rows[0];
       if (!row) return null;
       const timeline = await db.query<TimelineItem>(
@@ -234,7 +303,18 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
         [row.id],
       );
-      return { job: { ...toSummary(row), complaint: row.complaint }, timeline };
+      const changes = await db.query<ChangeItem>(
+        `SELECT l.id, CASE WHEN l.entity = 'update' THEN l.entity_id END AS update_id, l.field, l.old_value,
+                l.new_value, w.name AS by, l.changed_at AS at
+           FROM change_log l JOIN "user" w ON w.id = l.changed_by
+          WHERE (l.entity = 'job' AND l.entity_id = $1)
+             OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = $1))
+             OR (l.entity = 'customer' AND l.entity_id = $2)
+             OR (l.entity = 'machine' AND l.entity_id = $3)
+          ORDER BY l.id DESC`,
+        [row.id, row.customer_id, row.machine_id],
+      );
+      return { job: { ...toSummary(row), complaint: row.complaint }, timeline, changes };
     },
 
     async entries() {
@@ -428,6 +508,54 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [jobId, shopId, updateId],
       );
       return (rows[0]?.n ?? 0) > 0;
+    },
+
+    async updateWith(jobId, field, userId) {
+      if (!EDITABLE.update.fields.includes(field)) throw new Error(`not a field: ${field}`);
+      const rows = await db.query<{ id: number; value: string }>(
+        `SELECT u.id, u.${field}::text AS value FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.${field} IS NOT NULL
+            AND ($3::integer IS NULL OR u.user_id = $3)
+          ORDER BY u.id DESC LIMIT 1`,
+        [jobId, shopId, userId],
+      );
+      return rows[0] ?? null;
+    },
+
+    setField,
+
+    async revertChange(logId, byUserId, at) {
+      const row = (
+        await db.query<{
+          entity: Entity;
+          entity_id: number;
+          field: string;
+          old_value: string | null;
+        }>("SELECT entity, entity_id, field, old_value FROM change_log WHERE id = $1", [logId])
+      )[0];
+      if (!row) throw new Error(`no change ${logId}`);
+      // setField checks that the row is this shop's before writing.
+      await setField(row.entity, row.entity_id, row.field, row.old_value, byUserId, at);
+    },
+
+    async changedAfter(jobId, logId) {
+      const rows = await db.query(
+        `SELECT 1 FROM change_log l JOIN job j ON j.id = $1 AND j.shop_id = $2
+          WHERE l.id > $3
+            AND ((l.entity = 'job' AND l.entity_id = j.id)
+              OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = j.id)))
+          LIMIT 1`,
+        [jobId, shopId, logId],
+      );
+      return rows.length > 0;
+    },
+
+    async maxUpdateId(jobId) {
+      const rows = await db.query<{ n: number | null }>(
+        `SELECT max(u.id) AS n FROM job_update u JOIN job j ON j.id = u.job_id WHERE u.job_id = $1 AND j.shop_id = $2`,
+        [jobId, shopId],
+      );
+      return rows[0]?.n ?? 0;
     },
 
     async historyJobs(target) {

@@ -723,3 +723,14 @@ test("a due day from the model is a known word or a real date, else none", () =>
   for (const bad of ["2026-02-31", "kal", "2026-12-5", "'; DROP TABLE job; --", null])
     assert.equal(dueDate(bad, now), null, String(bad));
 });
+
+test("setField writes only listed columns, and only this shop's rows", async () => {
+  const w = await world();
+  const id = await jobId(w.team, 141);
+  const by = w.users.Raju as number;
+  await assert.rejects(w.team.setField("job", id, "total", 5, by, nowOf(w)));
+  await assert.rejects(w.team.setField("job", id, "complaint; DROP TABLE job", "x", by, nowOf(w)));
+  await assert.rejects(w.solo.setField("job", id, "complaint", "x", by, nowOf(w)));
+  const rows = await w.kit.db.query("SELECT 1 FROM change_log");
+  assert.equal(rows.length, 0);
+});

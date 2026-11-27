@@ -1,7 +1,7 @@
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Card, JobStatus, JobSummary } from "@kaamkosh/shared/types";
-import type { HistoryJob, JobFacts, ShopDb } from "../shopdb.ts";
+import type { Entity, HistoryJob, JobFacts, ShopDb } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import { sameStrict, toLatin } from "./names.ts";
 import * as reply from "./reply.ts";
@@ -20,6 +20,8 @@ export type LastChange = {
   update_id: number;
   at: string;
   made_job: boolean;
+  /** A correction (badlav): its change_log rows, put back in reverse by an undo. */
+  log_ids?: number[];
 };
 
 /** An amount said with a payment word and with no finding, work or need (design 6.1). */
@@ -593,8 +595,23 @@ export async function applyUndo(
   // The job is already gone (removed some other way): there is nothing left to remove.
   if (!facts) return { ...errorCard(reply.r16()), cleared: true };
 
-  if (await shop.hasUpdatesAfter(jobId, last.update_id)) {
+  // "Changed since": a later update (decision 7), or for a correction also a later change_log row.
+  const logIds = last.log_ids ?? [];
+  if (
+    (await shop.hasUpdatesAfter(jobId, last.update_id)) ||
+    (logIds.length > 0 && (await shop.changedAfter(jobId, Math.max(...logIds))))
+  ) {
     return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), cleared: false };
+  }
+  if (logIds.length > 0) {
+    // A correction puts the old values back.
+    for (const id of [...logIds].reverse()) await shop.revertChange(id, req.userId, now);
+    await shop.recompute(jobId);
+    return {
+      card: { kind: "done" },
+      reply: reply.r15(facts.customer, facts.customer_spoken, "badlav"),
+      cleared: true,
+    };
   }
   await shop.markUpdateDeleted(last.update_id, req.userId, now);
   if (last.made_job) await shop.markJobDeleted(jobId, req.userId, now);
@@ -604,4 +621,124 @@ export async function applyUndo(
     reply: reply.r15(facts.customer, facts.customer_spoken, last.kind),
     cleared: true,
   };
+}
+
+// ---------------------------------------------------------------- correction (P1 item 2, design 6.2)
+
+const STATUSES = ["in_progress", "waiting_parts", "completed"];
+
+/** A saved card for the job, and the last change that an undo puts back. */
+async function changed(
+  shop: ShopDb,
+  facts: JobFacts,
+  field: string,
+  old: string | null,
+  value: string,
+  logIds: number[],
+  now: Date,
+): Promise<Outcome & { change: LastChange }> {
+  await shop.recompute(facts.id);
+  return {
+    reply: reply.r31(
+      {
+        jobNumber: facts.number,
+        customer: facts.customer,
+        customerSpoken: facts.customer_spoken,
+        vehicle: facts.vehicle,
+        vehicleSpoken: facts.vehicle_spoken,
+      },
+      field,
+      old,
+      value,
+    ),
+    card: {
+      kind: "saved",
+      job: await shop.summary(facts.id),
+      changes: [{ field, value }],
+      can_undo: true,
+    },
+    change: {
+      kind: "badlav",
+      job_ids: [facts.id],
+      update_id: await shop.maxUpdateId(facts.id), // later updates block the undo
+      at: now.toISOString(),
+      made_job: false,
+      log_ids: logIds,
+    },
+  };
+}
+
+/**
+ * `correct`: one field of the speaker's own newest live update of the job that has it. A manager with none
+ * changes the newest one; anyone else with none gets reply 33. The old value goes to change_log.
+ */
+export async function applyCorrect(
+  u: Understood,
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const none = { ...errorCard(reply.r32()), change: null };
+  const c = u.correct;
+  if (!c || found.kind !== "job") return none;
+  const facts = await shop.jobFacts(found.job_id);
+  if (!facts) return none;
+  const value = String(c.value).trim();
+  // The database's checks would refuse these with an error: refuse them here with a reply.
+  if (c.field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) return none;
+  if (c.field === "status" && !STATUSES.includes(value)) return none;
+  if (value === "") return none;
+
+  const target =
+    (await shop.updateWith(facts.id, c.field, req.userId)) ??
+    (req.role === "manager" ? await shop.updateWith(facts.id, c.field, null) : null);
+  if (!target) {
+    const anyone = await shop.updateWith(facts.id, c.field, null);
+    return anyone ? { ...errorCard(reply.r33()), change: null } : none;
+  }
+  if (target.value === value) return none;
+  const { logId, old } = await shop.setField("update", target.id, c.field, value, req.userId, now);
+  return changed(shop, facts, c.field, old, value, [logId], now);
+}
+
+/** PATCH /api/jobs/:id: a field fixed by typing, logged like a correction (design 6.2). */
+export async function applyEdit(
+  jobId: number,
+  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const facts = await shop.jobFacts(jobId);
+  if (!facts) return { ...errorCard(reply.r32()), change: null };
+  const value = edit.value.trim();
+  const old =
+    edit.field === "customer"
+      ? facts.customer
+      : edit.field === "vehicle"
+        ? facts.vehicle
+        : facts.complaint;
+  const id =
+    edit.field === "customer"
+      ? facts.customer_id
+      : edit.field === "vehicle"
+        ? facts.machine_id
+        : jobId;
+  if (id === null || value === old) return { ...errorCard(reply.r32()), change: null };
+
+  const logIds: number[] = [];
+  const set = async (entity: Entity, field: string, v: string | null) =>
+    logIds.push((await shop.setField(entity, id, field, v, req.userId, now)).logId);
+  if (edit.field === "complaint") await set("job", "complaint", value);
+  else {
+    // A name typed in Latin letters drops the old spoken form, which was the misheard one.
+    const n = customerName(value);
+    const entity = edit.field === "customer" ? "customer" : "machine";
+    const [name, spoken] =
+      entity === "customer" ? ["name", "name_spoken"] : ["label", "label_spoken"];
+    await set(entity, name, n.name);
+    await set(entity, spoken, n.spoken);
+  }
+  return changed(shop, facts, edit.field, old, value, logIds, now);
 }

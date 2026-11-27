@@ -24,6 +24,16 @@ export function check(
     if (f.complaint !== null && !fromTranscript(f.complaint)) f.complaint = null;
     return { u: out, notes };
   }
+  // A correction's value must be said: an amount the rules find, or text made of the transcript's words.
+  if (out.intent === "correct" && out.correct) {
+    const v = out.correct.value;
+    const ok =
+      out.correct.field === "amount"
+        ? findAmounts(text, ctx).includes(Number(v))
+        : out.correct.field === "status" || fromTranscript(String(v));
+    if (!ok) out.correct = null;
+    return { u: out, notes };
+  }
   // Other intents are the pipeline's business; only a record to save is checked here.
   if (out.intent !== "update_job") return { u: out, notes };
 

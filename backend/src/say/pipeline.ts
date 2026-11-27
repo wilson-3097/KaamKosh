@@ -9,7 +9,15 @@ import { notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
-import { applyHistory, applyNewJob, applyUndo, applyUpdate, type LastChange } from "./apply.ts";
+import {
+  applyCorrect,
+  applyEdit,
+  applyHistory,
+  applyNewJob,
+  applyUndo,
+  applyUpdate,
+  type LastChange,
+} from "./apply.ts";
 import { check } from "./checks.ts";
 import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
@@ -250,6 +258,7 @@ export function runSentence(
         clientId: input.clientId,
         transcript: input.text,
         source: input.source,
+        role: auth.role,
       };
       return decide(input, auth, req, shop, q, understood ?? null, now);
     },
@@ -270,9 +279,44 @@ export function runUndo(clientId: string, auth: Auth, deps: Deps): Promise<SayRe
         clientId,
         transcript: "",
         source: "tap",
+        role: auth.role,
       };
       const out = await applyUndo(await readLastChange(q, auth.sessionId), req, shop, now);
       return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
+    },
+  );
+}
+
+/** PATCH /api/jobs/:id: a field fixed by typing. The same once-only rule and transaction as a sentence. */
+export function runEdit(
+  jobId: number,
+  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  clientId: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  return execute(
+    deps,
+    auth,
+    { clientId, source: "typed", transcript: null },
+    { stt: 0, nlu: 0 },
+    async (shop, _q, now) => {
+      if ((await shop.jobFacts(jobId)) === null) throw notFound();
+      const req: Req = {
+        sessionId: auth.sessionId,
+        userId: auth.userId,
+        clientId,
+        transcript: "",
+        source: "typed",
+        role: auth.role,
+      };
+      const out = await applyEdit(jobId, edit, req, shop, now);
+      return {
+        intent: "correct",
+        outcome: out,
+        last: out.change ?? undefined,
+        touched: out.change?.job_ids[0],
+      };
     },
   );
 }
@@ -343,6 +387,14 @@ async function decide(
     last: out.change ?? undefined,
     touched: out.change?.job_ids[0],
   });
+  if (checked.u.intent === "correct") {
+    // Nothing named and no job page: the job of the speaker's last change (design 5.4).
+    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    const lastJob = last?.job_ids[0];
+    if (found.kind === "none_named" && lastJob !== undefined && last?.kind !== "confirm")
+      found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
+    return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
+  }
   if (checked.u.intent === "new_job") {
     const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
     return saved(

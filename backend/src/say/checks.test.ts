@@ -214,3 +214,17 @@ test("a new job keeps a complaint made of the transcript's words and drops an in
   const bad = check(u, text, TEAM_CTX);
   assert.ok("u" in bad && bad.u.fields.complaint === null);
 });
+
+test("a correction keeps only a value that was said", () => {
+  const text = "Nahi, amount barah sau hai";
+  const u = emptyUnderstood("correct");
+  u.correct = { field: "amount", value: 1200 };
+  const ok = check(u, text, TEAM_CTX);
+  assert.ok("u" in ok && ok.u.correct?.value === 1200);
+  u.correct = { field: "amount", value: 9000 };
+  const bad = check(u, text, TEAM_CTX);
+  assert.ok("u" in bad && bad.u.correct === null);
+  u.correct = { field: "work_done", value: "replaced the engine" };
+  const text2 = check(u, text, TEAM_CTX);
+  assert.ok("u" in text2 && text2.u.correct === null);
+});

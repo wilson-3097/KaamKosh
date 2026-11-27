@@ -61,9 +61,27 @@ export type TimelineItem = {
   deleted_by: string | null;
   deleted_at: string | null;
 };
+/** One row of the change log (P1 item 2): a field changed by voice or by typing. `update_id` is set when the
+ * field belongs to an update. Old and new values are text, as stored. */
+export type ChangeItem = {
+  id: number;
+  update_id: number | null;
+  field: string;
+  old_value: string | null;
+  new_value: string | null;
+  by: string;
+  at: string;
+};
 export type JobDetail = {
   job: JobSummary & { complaint: string | null };
   timeline: TimelineItem[];
+  changes: ChangeItem[]; // P1 item 2, newest first
+};
+/** PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name. Answers SayResponse. */
+export type JobEdit = {
+  client_id: string;
+  field: "customer" | "vehicle" | "complaint";
+  value: string;
 };
 
 export type Card =
