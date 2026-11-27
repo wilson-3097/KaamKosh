@@ -56,8 +56,8 @@ That also ends every session, so log in again.
 
 | Who | Mobile | OTP | Role | Sees |
 |---|---|---|---|---|
-| Imran | 9000000001 | 1111 | solo | His own 12 jobs (a solo list) |
-| Meena | 9000000002 | 2222 | manager | The shop's jobs 117 to 141, the summary |
+| Imran | 9000000001 | 1111 | solo | His own 83 jobs (a solo list; 7 recent ones in the last weeks, the older ones are six months of history, all completed) |
+| Meena | 9000000002 | 2222 | manager | The shop's 81 jobs, numbers 61 to 141, and the summary |
 | Raju | 9000000003 | 3333 | technician | The same shop |
 | Salim | 9000000004 | 4444 | technician | The same shop |
 | Deepak | 9000000005 | 5555 | technician | The same shop |
@@ -69,7 +69,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 ## 2. Conventions
 
 - **Base URL.** Same origin as the app in production. JSON in and out, except `POST /api/say`, which is `multipart/form-data`.
-- **Auth.** After login, send `Authorization: Bearer <token>` on every call except `GET /api/health` and `POST /api/login`. Keep the token on the device. A `401 no_session` means log in again.
+- **Auth.** After login, send `Authorization: Bearer <token>` on every call except `GET /api/health`, `POST /api/login`, `POST /api/signup` and `POST /api/signup/verify`. Keep the token on the device. A `401 no_session` means log in again.
 - **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server. **One script per screen** (design system rule 2): a Hindi screen shows only Devanagari, an English screen only English. See "Two scripts" below for which field to read.
 - **Money** is a whole number of rupees (`1500`). Show it as `₹1,500`.
 - **Dates.** `at`, `completed_at`, `deleted_at` are ISO timestamps in UTC (`2026-11-27T18:16:50.371Z`). `due` is an India calendar day (`2026-11-28`). Show times in India time (UTC+5:30, no daylight saving).
@@ -105,7 +105,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 - The `_t` fields are **translations**: the sentence rewritten in Devanagari for Hindi and in English for English. They are written by the AI model in the same call that understood the sentence. The raw words as the person said or typed them stay in `complaint`, `work_done`, `transcript` and so on (use those for "as said", for example under a quote mark).
 - **When the model is off** (no key), failed or its answer was rejected, both sides of a `_t` pair hold the raw words, exactly as said (usually Latin letters). That is expected for a typed Hinglish sentence in the no-key build. It is not an error.
 - The seeded sample data has proper Hindi and English for every line.
-- `reply.hi` is Devanagari only (digits and rupee amounts excepted). Names inside it are in Devanagari when the name has a Devanagari form.
+- `reply.hi` is Devanagari for everything the server words (digits and rupee amounts excepted). Names inside it are in Devanagari when the name has a Devanagari form. **The words the speaker said** are not translated by the server when the model is off, failed or was rejected: they appear as said (usually Latin) inside `reply.hi` (for example "शर्मा जी, स्विफ्ट: naye brake pad laga diye, 1500 रुपये, पूरा। सेव हो गया।"), in `timeout_reply.hi`, and in a typed-fix reply. With the model on, they are Devanagari. Plan for Latin letters inside Hindi lines when no model key is set.
 
 ---
 
@@ -114,7 +114,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 No token. Use it to check the server is up.
 
 ```json
-{ "mode": { "speech": "none", "nlu": "rules", "limited": false }, "version": "0.0.0" }
+{ "mode": { "speech": "none", "nlu": "rules", "limited": false }, "version": "0.0.0", "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"] }
 ```
 
 `mode` is explained under `GET /api/me`.
@@ -219,7 +219,7 @@ Returns `{ "jobs": JobSummary[] }`.
 | `at` | The latest activity on the job (its newest update, or its creation). Use it for day groups such as "Today" and "Yesterday" |
 | `work` | The one line a row shows under the title: the latest work or finding, or the complaint when there is no update yet. A `{hi, en}` pair, or null |
 
-Poll this every 5 seconds to keep a second phone in sync. It is one query.
+Poll this every 5 seconds to keep a second phone in sync. The list itself is one database statement (a poll is two queries with the token check).
 
 ## 8. `GET /api/jobs/:id`
 
@@ -268,7 +268,7 @@ Poll this every 5 seconds to keep a second phone in sync. It is one query.
 }
 ```
 
-- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (see "Cost requests"): `decision` is `null` for ordinary updates, `"pending"` on a need with an estimate that the manager has not answered, then `"approved"` or `"sent_back"`. The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | null`. Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
+- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (see "Cost requests"): `decision` is `null` for ordinary updates, `"pending"` on a need with an estimate that the manager has not answered, then `"approved"` or `"sent_back"`. The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | cost | null` (`cost` is a parts cost row). Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
 - `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `customer`, `vehicle`, `complaint`, and so on; the values are text.
 
 ---
@@ -282,7 +282,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | Field | Required | Value |
 |---|---|---|
 | `client_id` | yes | A fresh random string per action (see "Once only") |
-| `screen` | yes | `jobs` (the list) or `job` (a job page is open) |
+| `screen` | yes | `jobs` (the list) or `job` (a job page is open). `home` (the manager's summary screen) is accepted too |
 | `source` | yes | `typed` (the text box), `voice` (you send `audio`), `device_speech` (text from the phone's own speech recognition), `choice` (the user tapped a choice card) |
 | `text` | one of | The sentence. Up to 300 characters |
 | `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
@@ -313,12 +313,18 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
     "hi": "शर्मा जी, स्विफ्ट: नए ब्रेक पैड लगाए, 1500 रुपये, पूरा। सेव हो गया।",
     "en": "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed."
   },
-  "reply_parts": null,
   "card": {
     "kind": "saved",
     "job": { "...JobSummary": "" },
-    "changes": [ { "field": "work_done", "value": "naye brake pad laga diye" } ],
+    "changes": [
+      { "field": "work_done", "value": "naye brake pad laga diye" },
+      { "field": "amount", "value": 1500 },
+      { "field": "amount_kind", "value": "charged" },
+      { "field": "status", "value": "completed" }
+    ],
     "line": { "hi": "नए ब्रेक पैड लगाए", "en": "Fitted new brake pads" },
+    "note": null,
+    "old_amount": null,
     "can_undo": true
   },
   "ms": { "stt": 0, "nlu": 0, "total": 18 }
@@ -331,7 +337,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
 | `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
 | `reply` | The line to show and speak (both languages), or null |
 | `card` | What to draw (below), or null |
-| `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ title, line }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. Null otherwise. `reply` is always filled too |
+| `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ "title": {hi, en}, "line": {hi, en} }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. **The key is absent** (not null) in every other response: test `res.reply_parts` for truthiness. `reply` is always filled too |
 | `ms` | Timing in milliseconds, for debugging |
 | `mode` | The current mode, so the mic can hide itself at once |
 
@@ -346,7 +352,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 
 ```json
 { "kind": "answer",
-  "about": { "customer": "Sharma ji", "customer_hi": "शर्मा जी", "vehicle": null, "vehicle_hi": null, "place": "Sector 12", "count": 2 },
+  "about": { "customer": "Sharma ji", "customer_hi": "शर्मा जी", "vehicle": null, "vehicle_hi": null, "place": "Sector 12", "count": 2, "kind": "history", "total": null },
   "list": [ { "title": "pankhe ka regulator badla", "subtitle": "Imran · 22 Nov", "amount": 300, "payment": "received", "job_id": 11,
               "text": { "hi": "पंखे का रेगुलेटर बदला", "en": "Replaced the fan regulator" } } ] }
 ```
@@ -356,9 +362,11 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ```json
 { "kind": "question",
   "choices": [
-    { "title": "142 · Sharma ji · Activa 5678", "subtitle": "in progress", "text": "Sharma ji brake pad laga diye, 500 rupaye", "job_id": 187 },
-    { "title": "141 · Sharma ji · Swift 1234", "subtitle": "new · Raju", "text": "Sharma ji brake pad laga diye, 500 rupaye", "job_id": 37 }
-  ] }
+    { "title": "140 · Sharma ji · WagonR 4321", "subtitle": "in progress · Salim", "text": "Sharma ji brake pad laga diye, 500 rupaye", "job_id": 36, "job": { "...JobSummary": "" } },
+    { "title": "141 · Sharma ji · Swift 1234", "subtitle": "new · Raju", "text": "Sharma ji brake pad laga diye, 500 rupaye", "job_id": 37, "job": { "...JobSummary": "" } }
+  ],
+  "expires_at": "2026-11-28T06:31:00.000Z",
+  "timeout_reply": { "hi": "सेव नहीं हुआ: ...", "en": "Not saved." } }
 ```
 
 **`done`**: an action finished and there is nothing to draw (for example an undo). Show the `reply`.
@@ -374,7 +382,7 @@ The server decides the wording, so just show `reply`. A few cases worth knowing:
 - A sentence it cannot read: `intent: "unknown"`, reply "Not understood. Nothing was saved.", an `error` card.
 - A feature that is not switched on yet answers "Not available yet." with an `error` card.
 - `audio` sent when `mode.speech` is `"none"`: reply "No microphone here. Type instead." with an `error` card. Hide the mic when `mode.speech` is `"none"` so this does not happen.
-- Speech service failed: reply "No network. Retry, or type." with `error.retry: true`.
+- Speech service failed: reply "No network." with `error.retry: true` (show a Retry button).
 - A technician saying a manager-only thing ("Sab theek hai"): reply "Only the manager can do this."
 
 ### Hands-free (P1 item 7)
@@ -409,8 +417,8 @@ From [`shared/samples.ts`](../shared/samples.ts), as Imran (solo) and Raju (shop
 | Raju | Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai. | `saved`, ₹1500 estimate |
 | Raju | Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di. | `saved`, completed |
 | Raju | Naya job, Verma ji ki Activa, self start nahi ho raha | `saved`, new job 142 |
-| Raju | Nahi, amount barah sau hai | `saved`, amount corrected |
-| Raju | Sharma ji brake pad laga diye, 500 rupaye | `question` card (three Sharma jobs) |
+| Raju | Nahi, amount barah sau hai | `saved`, amount corrected (only straight after a priced save, such as the line above it; otherwise "Nothing to change.") |
+| Raju | Sharma ji brake pad laga diye, 500 rupaye | `question` card (two open Sharma jobs: 140 and 141) |
 | Imran | Sharma ji ke ghar MCB badla, saadhe char sau rupaye liye, saamaan 180 ka aaya | `saved`, ₹450 charged, ₹180 parts cost (`parts_cost: 180`) |
 | Anyone | Hata do | undo (a parts cost goes with its save) |
 | Meena | Sab theek hai | the OK for the jobs waiting for it |
@@ -427,13 +435,13 @@ The Undo button on a saved sheet.
 { "client_id": "<fresh uuid>" }
 ```
 
-Returns a `SayResponse` with `intent: "undo"`, `transcript: null`, a reply such as "Removed the last change on Sharma ji." and a `done` card. Undo works once, on this session's last change, and only while nothing was added to that job after it (otherwise: "Cannot remove: something was added since.").
+Returns a `SayResponse` with `intent: "undo"`, `transcript: null`, a reply such as "Removed the last change on Sharma ji." and a `done` card. Undo works once, on this session's last change, and only while nothing was added to that job after it (otherwise the reply is "That job changed since. Say a new update.").
 
 ---
 
 ## 11. `GET /api/summary`
 
-For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, W15). Show the tab when `features` contains `manager` or `money` **and** the user is a manager or solo worker. The numbers are the shop's.
+For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, W15). Show the tab when `features` contains `manager` or `money` **and** the user is a manager or solo worker (`user.role`). The numbers are the shop's. The server does not refuse a technician (it answers 200 with the shop's summary), so hiding the tab for technicians is the app's job.
 
 ```json
 {
@@ -483,7 +491,7 @@ The manager's OK. `POST /api/jobs/:id/confirm` is the OK on one job; `POST /api/
 
 Returns a `SayResponse`: `intent: "confirm_jobs"`, a reply such as "2 jobs confirmed." (screen H2) and an `answer` card listing the confirmed jobs (each row has `job`, now `confirmed: true`, with `confirmed_by` and `confirmed_at` for H3) and `can_undo: true`. An `error` card with a reason when it cannot: "Nothing is waiting.", "Only the manager can do this." (a technician gets HTTP 200 with that error card, not an HTTP error). Undo with `POST /api/undo`.
 
-After the OK, a technician cannot add to the job (reply "This job is confirmed and locked.") except a payment note.
+After the OK, a technician cannot add to the job (reply "This job is closed. Ask the manager.") except a payment note.
 
 ## 13. `PATCH /api/jobs/:id`
 
@@ -499,7 +507,7 @@ Fix a name that was misheard, by typing (screen G7).
 
 ## 14. Sign-up (screens J3, J4, J5)
 
-No SMS is sent. The app shows the test OTP itself (that is the pretend part of this prototype). Both calls need **no token**, and both are rate-limited like login (`429 slow_down`).
+No SMS is sent. The app shows the test OTP itself (that is the pretend part of this prototype). Both calls need **no token** and are rate-limited (`429 slow_down`, with a `Retry-After` header in seconds). `POST /api/signup` counts **every** call (each one makes a new OTP: about five an interval per number); `verify` counts wrong tries, like login.
 
 ### `POST /api/signup`: step 1 (J3)
 
@@ -507,7 +515,7 @@ No SMS is sent. The app shows the test OTP itself (that is the pretend part of t
 { "name": "Sonu", "mobile": "9111111111" }
 ```
 
-- `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice.
+- `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice. It is stored as typed: `user.name` (the "English" field) comes back in Devanagari for such a user, and `user.name_hi` is the same name.
 - `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
 
 Response: `{ "otp": "7085" }`. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
@@ -596,7 +604,7 @@ The manager answers it: `POST /api/updates/:id/decision` where `:id` is the **ti
 ```
 
 - `decision`: `approved` or `sent_back`.
-- `reason`: required with `sent_back`, not allowed with `approved`: `customer_refused`, `wrong_amount` or `not_needed`. The three labels, in both languages, are in `shared/strings.ts` as `REASONS`; the stamps are in `STAMPS` and `WHY_NOT`.
+- `reason`: required with `sent_back`, not allowed with `approved`: `customer_refused`, `wrong_amount` or `not_needed`. The three reason labels, in both languages, are in `shared/strings.ts` as `REASONS`, and the lines for a refused answer are in `WHY_NOT`. (`STAMPS` there is the work passport's two stamps, not for cost requests.)
 - Manager only (a technician gets HTTP 200 and an `error` card "Only the manager can do this."). Answered once: a second answer is refused.
 
 Returns a `SayResponse`: `intent: "cost_decision"`, reply "Job 139 (Khan sahab, Splendor): estimate sent back, customer refused." and a `saved` card. The job's timeline item then carries:
@@ -618,7 +626,7 @@ Work never waits for the answer: the technician can keep saving updates on the j
   "month": "2026-11",
   "earned":  { "value": 6700, "jobs": 7, "average": 957, "last_month": 5250 },
   "spent":   { "value": 1330, "kept": 5370 },
-  "pending": { "value": 1400, "jobs": 1 },
+  "pending": { "value": 3800, "jobs": 2 },
   "months": [ { "month": "2026-06", "earned": 9550, "spent": 970 }, "... six months, oldest first" ],
   "work_types": [ { "type": "wiring", "jobs": 1, "value": 2400 }, "... top four, then \"other\"" ],
   "people": { "kind": "customers", "rows": [ { "id": 34, "name": "Tiwari ji", "jobs": 10, "value": 3900 } ] }
@@ -661,7 +669,7 @@ Same form as `/api/say` (`multipart/form-data` with `client_id` and either `text
 
 ### `GET /api/ask`
 
-`{ "messages": [ { "id": 1, "role": "user", "text": "...", "reply": null, "result": null, "at": "..." }, { "id": 2, "role": "app", "text": "...", "reply": { "hi": "...", "en": "..." }, "result": { }, "at": "..." } ] }`: the last 50 messages, oldest first.
+`{ "messages": [ { "id": 1, "role": "user", "text": "...", "reply": null, "result": null, "at": "..." }, { "id": 2, "role": "app", "text": "...", "reply": { "hi": "...", "en": "..." }, "result": { }, "at": "..." } ] }`: the last 50 messages, oldest first. An app message's `text` is the **English** reply: draw `reply.hi` or `reply.en` for the user's language, not `text`.
 
 ### From the Jobs mic
 
