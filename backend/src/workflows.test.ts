@@ -428,6 +428,37 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
   assert.equal((await patch(kit, judge, id, { ...body, client_id: "e3" })).statusCode, 404);
 });
 
+test("W9: the undo of a typed rename is refused once someone else renamed the same customer", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const salim = await kit.login(...SALIM);
+  const j141 = (await pageOf(kit, raju, 141)).id;
+  const j140 = (await pageOf(kit, raju, 140)).id; // Sharma ji's WagonR: the same customer
+  const r = await patch(kit, raju, j141, {
+    client_id: "e1",
+    field: "customer",
+    value: "Sharma Uncle",
+  });
+  assert.equal(r.statusCode, 200);
+  const s = await patch(kit, salim, j140, {
+    client_id: "e2",
+    field: "customer",
+    value: "Sharmaji",
+  });
+  assert.equal(s.statusCode, 200);
+  const undo = await kit.app.inject({
+    method: "POST",
+    url: "/api/undo",
+    headers: { authorization: `Bearer ${raju}` },
+    payload: { client_id: "u1" },
+  });
+  assert.equal(
+    (JSON.parse(undo.body) as SayResponse).reply?.en,
+    "That job changed since. Say a new update.",
+  );
+  assert.equal((await pageOf(kit, raju, 141)).detail.job.customer, "Sharmaji");
+});
+
 test("a different amount: 'saat sau' saves 700", async () => {
   const kit = await makeKit();
   const t = await kit.login(...IMRAN);
@@ -571,7 +602,7 @@ test("W10: the manager can undo the OK; a name narrows it; a tap confirms one jo
 
   assert.equal(
     (await kit.say(meena, { text: "Dubey ji wala theek hai" })).reply?.en,
-    "1 jobs confirmed.",
+    "1 job confirmed.",
   );
   const left = (await summaryOf(kit, meena)).tiles.awaiting_ok;
   assert.deepEqual(
@@ -585,7 +616,7 @@ test("W10: the manager can undo the OK; a name narrows it; a tap confirms one jo
       (await MANAGE(kit, token, "POST", `/api/jobs/${job}/confirm`, { client_id })).body,
     ) as SayResponse;
   assert.equal((await tap(raju, "k1")).reply?.en, "Only the manager can do this.");
-  assert.equal((await tap(meena, "k1")).reply?.en, "1 jobs confirmed.");
+  assert.equal((await tap(meena, "k1")).reply?.en, "1 job confirmed.");
   assert.equal((await tap(meena, "k2")).reply?.en, "Nothing is waiting.");
   const missing = await MANAGE(kit, meena, "POST", "/api/jobs/999999/confirm", { client_id: "k3" });
   assert.equal(missing.statusCode, 404);

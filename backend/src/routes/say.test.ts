@@ -450,3 +450,158 @@ test("data that changes during the speech call is what the answer reflects", asy
   const r = await kit.sayRaw(raju, { source: "voice", screen: "job", job_id: String(id) }, AUDIO);
   assert.match(body(r).reply?.en ?? "", /^Salim reported this\./);
 });
+
+// ---------------------------------------------------------------- the review of phases B to D
+
+const updates = async (kit: Kit) =>
+  (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job_update"))[0]?.n as number;
+const refOf = async (kit: Kit, label: string) =>
+  (
+    await kit.db.query<{ ref: string }>("SELECT 'v' || id AS ref FROM machine WHERE label = $1", [
+      label,
+    ])
+  )[0]?.ref as string;
+const LINE = "naye brake pad laga diye, pandrah sau rupaye";
+const modelReads = (u: unknown) => modelSays(u);
+function reading(target: Record<string, unknown>, intent = "update_job") {
+  const u = understood();
+  return {
+    ...u,
+    intent,
+    target: { ...u.target, customer_said: null, ...target },
+    fields: {
+      ...u.fields,
+      diagnosis: null,
+      work_done: "naye brake pad laga diye",
+      amount: 1500,
+      payment: null,
+    },
+  };
+}
+
+test("finding 1: a job the model picked but nobody named is asked about, never saved to", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  const splendor = await refOf(kit, "Splendor"); // Khan sahab's, job 139: nothing of it is said
+  const activa = await refOf(kit, "Activa"); // Verma ji's: no open job
+  const before = await updates(kit);
+  for (const target of [
+    { named: true, ref: splendor },
+    { named: true, ref: null, alternatives: [splendor, activa] },
+  ]) {
+    kit.respond(() => modelReads(reading(target)));
+    const r = await kit.say(raju, { text: LINE });
+    assert.notEqual(r.card?.kind, "saved", JSON.stringify(target));
+  }
+  assert.equal(await updates(kit), before);
+});
+
+test("finding 1: the manager's OK never goes to a job the model picked but nobody named", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const meena = await kit.login("9000000002", "2222");
+  const dzire = await refOf(kit, "Dzire"); // Dubey ji's job 133 awaits the OK
+  kit.respond(() => modelReads(reading({ named: true, ref: dzire }, "confirm_jobs")));
+  await kit.say(meena, { text: "Thomas ji wala theek hai" });
+  const j133 = (
+    await kit.db.query<{ confirmed_at: string | null }>(
+      "SELECT confirmed_at FROM job WHERE number = 133 AND shop_id = (SELECT id FROM shop WHERE kind = 'team' LIMIT 1)",
+    )
+  )[0];
+  assert.equal(j133?.confirmed_at, null);
+});
+
+const usage = async (kit: Kit) =>
+  (await kit.db.query<{ count: number }>("SELECT count FROM usage WHERE provider = 'model'"))[0]
+    ?.count ?? 0;
+const me = async (kit: Kit, token: string) =>
+  (
+    JSON.parse(
+      (
+        await kit.app.inject({
+          method: "GET",
+          url: "/api/me",
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).body,
+    ) as { mode: { nlu: string; speech: string } }
+  ).mode;
+
+test("finding 6: a 402 or 401 from the model switches it off for ten minutes; a failed call is not counted", async () => {
+  for (const status of [402, 401]) {
+    const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+    const raju = await kit.login("9000000003", "3333");
+    kit.respond(() => json({}, 500));
+    await kit.say(raju, { text: LINE });
+    assert.equal(await usage(kit), 0, "a 500 is not counted");
+    kit.respond(() => json({}, status));
+    const r = await kit.say(raju, { text: LINE });
+    assert.equal(r.mode.nlu, "rules", String(status));
+    assert.equal(await usage(kit), 0, `a ${status} is not counted`);
+    kit.calls.length = 0;
+    await kit.say(raju, { text: LINE });
+    assert.equal(kit.calls.length, 0, "no call while it is off");
+    kit.clock.advance(9 * 60_000 + 59_000);
+    assert.equal((await me(kit, raju)).nlu, "rules");
+    kit.clock.advance(2_000);
+    assert.equal((await me(kit, raju)).nlu, "model");
+    kit.respond(() => modelReads(understood()));
+    await kit.say(raju, { text: IMRAN_LINE });
+    assert.equal(await usage(kit), 1, "an answered call is counted");
+  }
+});
+
+test("finding 7: a voice retry at the cap returns the stored response, not reply 23", async () => {
+  const kit = await makeKit({ env: { SARVAM_API_KEY: "s" } });
+  const imran = await kit.login("9000000001", "1111");
+  kit.respond(() => json({ transcript: IMRAN_LINE }));
+  const first = await kit.sayRaw(imran, { client_id: "v1", source: "voice" }, AUDIO);
+  assert.equal(body(first).card?.kind, "saved");
+  await kit.db.query(`UPDATE "user" SET voice_count = 1000 WHERE phone = '9000000001'`);
+  assert.equal((await me(kit, imran)).speech, "none", "the user is at the cap");
+  const again = await kit.sayRaw(imran, { client_id: "v1", source: "voice" }, AUDIO);
+  assert.deepEqual(again.body, first.body);
+  const fresh = await kit.sayRaw(imran, { client_id: "v2", source: "voice" }, AUDIO);
+  assert.equal(body(fresh).reply?.en, "No microphone here. Type instead.");
+  assert.equal(
+    (await kit.db.query("SELECT 1 FROM request_log WHERE client_id = 'v2'")).length,
+    0,
+    "reply 23 is not stored: the same id runs once the mic is back",
+  );
+});
+
+test("finding 8: two customers fit on a solo account: reply 12 with the matches, nothing saved", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const refs = await kit.db.query<{ ref: string }>(
+    "SELECT 'c' || id AS ref FROM customer WHERE name IN ('Sharma ji', 'Gupta ji') ORDER BY name",
+  );
+  const before = await updates(kit);
+  kit.respond(() =>
+    modelReads(reading({ named: true, ref: null, alternatives: refs.map((r) => r.ref) })),
+  );
+  const r = await kit.say(imran, { text: `Sharma ji ya Gupta ji, ${LINE}` });
+  assert.equal(r.reply?.en, "2 jobs match. Open one and say it again.");
+  assert.equal(r.card?.kind === "answer" && r.card.list.length, 2);
+  assert.equal(await updates(kit), before);
+});
+
+test("solo job page: the page's customer among what the model read is the customer saved under", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const refs = await kit.db.query<{ ref: string; job: number }>(
+    `SELECT 'c' || c.id AS ref, max(j.id)::int AS job FROM customer c JOIN job j ON j.customer_id = c.id
+      WHERE c.name IN ('Gupta ji', 'Sharma ji') GROUP BY c.id, c.name ORDER BY c.name`,
+  );
+  const [gupta, sharma] = refs as [{ ref: string; job: number }, { ref: string }];
+  for (const [text, target] of [
+    [LINE, { named: false, ref: gupta.ref }],
+    [
+      `Sharma ji ya Gupta ji, ${LINE}`,
+      { named: true, ref: null, alternatives: [sharma.ref, gupta.ref] },
+    ],
+  ] as const) {
+    kit.respond(() => modelReads(reading(target)));
+    const r = await kit.say(imran, { text, screen: "job", job_id: String(gupta.job) });
+    assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Gupta ji", text);
+  }
+});

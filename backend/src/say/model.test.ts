@@ -58,7 +58,7 @@ function good(): Understood {
 
 test("a valid answer comes back as the Understood", async () => {
   const { d } = deps(() => reply(good()));
-  assert.deepEqual(await understand(TEXT, TEAM_CTX, extra, d), good());
+  assert.deepEqual((await understand(TEXT, TEAM_CTX, extra, d)).u, good());
 });
 
 test("the call: base URL, model, strict schema, low effort, no key in the body", async () => {
@@ -94,21 +94,25 @@ test("bad output: not JSON, a missing field, an unknown intent, an extra field",
   ];
   for (const b of bad) {
     const { d } = deps(() => reply(b));
-    assert.equal(await understand(TEXT, TEAM_CTX, extra, d), null, JSON.stringify(b).slice(0, 60));
+    assert.equal(
+      (await understand(TEXT, TEAM_CTX, extra, d)).u,
+      null,
+      JSON.stringify(b).slice(0, 60),
+    );
   }
 });
 
 test("a ref that was not in the list is treated as not found", async () => {
   const u = good();
   u.target.ref = "v777";
-  const r = await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d);
+  const r = (await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d)).u;
   assert.equal(r?.target.ref, null);
 });
 
 test("a ref whose names are not in the transcript becomes an alternative", async () => {
   const u = good();
   u.target.ref = "v3"; // Khan sahab's Splendor: nothing of it was said
-  const r = await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d);
+  const r = (await understand(TEXT, TEAM_CTX, extra, deps(() => reply(u)).d)).u;
   assert.equal(r?.target.ref, null);
   assert.deepEqual(r?.target.alternatives, ["v3"]);
 });
@@ -116,7 +120,7 @@ test("a ref whose names are not in the transcript becomes an alternative", async
 test("failures are null: 429, 500, a timeout, a throw, no 200 body, no key", async () => {
   for (const status of [429, 500])
     assert.equal(
-      await understand(TEXT, TEAM_CTX, extra, deps(() => reply(good(), status)).d),
+      (await understand(TEXT, TEAM_CTX, extra, deps(() => reply(good(), status)).d)).u,
       null,
     );
   const hang = deps(
@@ -127,17 +131,17 @@ test("failures are null: 429, 500, a timeout, a throw, no 200 body, no key", asy
         ),
       ),
   );
-  assert.equal(await understand(TEXT, TEAM_CTX, extra, hang.d, 20), null);
+  assert.equal((await understand(TEXT, TEAM_CTX, extra, hang.d, 20)).u, null);
   const thrower: Deps = {
     ...deps(() => reply(good())).d,
     fetch: (async () => {
       throw new Error("offline");
     }) as typeof fetch,
   };
-  assert.equal(await understand(TEXT, TEAM_CTX, extra, thrower), null);
-  assert.equal(await understand(TEXT, TEAM_CTX, extra, deps(() => new Response("{}")).d), null);
+  assert.equal((await understand(TEXT, TEAM_CTX, extra, thrower)).u, null);
+  assert.equal((await understand(TEXT, TEAM_CTX, extra, deps(() => new Response("{}")).d)).u, null);
   const none = deps(() => reply(good()), {});
-  assert.equal(await understand(TEXT, TEAM_CTX, extra, none.d), null);
+  assert.equal((await understand(TEXT, TEAM_CTX, extra, none.d)).u, null);
   assert.equal(none.calls.length, 0);
 });
 
@@ -166,4 +170,15 @@ test("the model's default base URL and model apply when only the key is set", as
   await understand(TEXT, TEAM_CTX, extra, d);
   assert.equal((calls[0] as Call).url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(JSON.parse((calls[0] as Call).init.body as string).model, "openai/gpt-oss-20b");
+});
+
+test("how the call went: ok on a 200 whatever its output, payment, auth, else failed", async () => {
+  const why = async (r: () => Response) => (await understand(TEXT, TEAM_CTX, extra, deps(r).d)).why;
+  assert.equal(await why(() => reply(good())), "ok");
+  assert.equal(await why(() => reply("not json")), "ok");
+  assert.equal(await why(() => reply(good(), 402)), "payment");
+  assert.equal(await why(() => reply(good(), 401)), "auth");
+  assert.equal(await why(() => reply(good(), 403)), "auth");
+  assert.equal(await why(() => reply(good(), 429)), "failed");
+  assert.equal(await why(() => reply(good(), 500)), "failed");
 });

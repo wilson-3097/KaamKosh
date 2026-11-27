@@ -1,5 +1,5 @@
 // The model adapter (design 4.2, 4.6): one chat-completions call that only READS the sentence into the fixed JSON
-// shape. It never writes, never words a reply, and its output is checked before use. Any failure returns null,
+// shape. It never writes, never words a reply, and its output is checked before use. Any failure gives u: null,
 // and the rules parser answers instead. The key is read from `deps.env` at call time and never logged.
 import type { Deps } from "../app.ts";
 import {
@@ -90,17 +90,24 @@ function sentList(ctx: ParseCtx): ParseCtx["entries"] {
   return ctx.entries.slice(0, MODEL_MAX_ENTRIES);
 }
 
+/**
+ * `why` says how the call went: "ok" when the provider answered 200 (the call counts toward the daily cap, even
+ * when its output is refused), "payment" or "auth" when it refused us (the caller switches the model off),
+ * "failed" for anything else.
+ */
+export type ModelResult = { u: Understood | null; why: "ok" | "payment" | "auth" | "failed" };
+
 export async function understand(
   text: string,
   ctx: ParseCtx,
   extra: { screen: string; role: Role; today: string; pageEntry: string | null },
   deps: Deps,
   timeoutMs: number = MODEL_TIMEOUT_MS,
-): Promise<Understood | null> {
+): Promise<ModelResult> {
   const key = deps.env.LLM_API_KEY;
   const base = (deps.env.LLM_BASE_URL?.trim() || LLM_DEFAULT_BASE_URL).replace(/\/+$/, "");
   const model = deps.env.LLM_MODEL?.trim() || LLM_DEFAULT_MODEL;
-  if (!key || !base || !model) return null;
+  if (!key || !base || !model) return { u: null, why: "failed" };
 
   const sent = { ...ctx, entries: sentList(ctx) };
   const user = JSON.stringify({
@@ -141,12 +148,18 @@ export async function understand(
         ],
       }),
     });
-    if (res.status !== 200) return null;
-    const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== "string") return null;
-    return checkModelOutput(JSON.parse(content), text, sent);
+    if (res.status === 402) return { u: null, why: "payment" };
+    if (res.status === 401 || res.status === 403) return { u: null, why: "auth" };
+    if (res.status !== 200) return { u: null, why: "failed" };
+    try {
+      const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const content = data.choices?.[0]?.message?.content;
+      if (typeof content !== "string") return { u: null, why: "ok" };
+      return { u: checkModelOutput(JSON.parse(content), text, sent), why: "ok" };
+    } catch {
+      return { u: null, why: "ok" };
+    }
   } catch {
-    return null;
+    return { u: null, why: "failed" };
   }
 }

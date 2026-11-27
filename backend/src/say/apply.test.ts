@@ -512,7 +512,7 @@ test("history: a vehicle with one earlier job and none active", async () => {
     { kind: "no_active", ref: activa },
     w.team,
   );
-  assert.equal(out.reply.en, "1 earlier visits. The last one is read out.");
+  assert.equal(out.reply.en, "1 earlier visit. The last one is read out.");
 });
 
 test("history: several fit lists the jobs", async () => {
@@ -566,7 +566,7 @@ test("history: {work} is the last two work lines, else the finding; a removed up
         w.solo,
       )
     ).reply.en,
-    "1 earlier jobs. The last one is read out.",
+    "1 earlier job. The last one is read out.",
   );
   const noWork = (await w.solo.historyJobs({ customerId: gupta }))[0];
   assert.equal(noWork?.updates.length, 0);

@@ -114,13 +114,12 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       if (text === "") throw badRequest();
       if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     }
-    const mode = await modeFor(deps, { id: auth.userId });
-    if (audio) {
-      if (!(audio.type in AUDIO_TYPES)) throw badRequest();
-      // With no speech key, a cap or a switched-off provider: reply 23, and the app hides the mic.
-      if (mode.speech === "none") return plain(mode, REPLY_23, false, null);
-    }
+    if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
 
+    // Once only comes first: a retry of a stored request gets its response, even at the cap.
+    const c = await claim(deps.db, auth.sessionId, fields.client_id, auth.userId, deps.now());
+    if (c.state === "done") return c.response;
+    if (c.state === "busy") throw new ApiException(409, "in_progress");
     const input: SayInput = {
       text,
       screen,
@@ -128,11 +127,17 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       jobId,
       create: fields.create === "true",
       clientId: fields.client_id,
+      claimedAt: c.token,
     };
-    const c = await claim(deps.db, auth.sessionId, input.clientId, auth.userId, deps.now());
-    if (c.state === "done") return c.response;
-    if (c.state === "busy") throw new ApiException(409, "in_progress");
+    const claimed = { sessionId: auth.sessionId, clientId: input.clientId, token: c.token };
     try {
+      const mode = await modeFor(deps, { id: auth.userId });
+      // With no speech key, a cap or a switched-off provider: reply 23, and the app hides the mic. Not stored,
+      // so the same id runs once the mic is back.
+      if (audio && mode.speech === "none") {
+        await release(deps.db, auth.sessionId, input.clientId, c.token);
+        return plain(mode, REPLY_23, false, null);
+      }
       // The order is fixed: claim, speech, fast rule, model, then ONE transaction. No transaction is open
       // while speech or the model is awaited.
       const timing = { stt: 0, nlu: 0 };
@@ -141,7 +146,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const stt = await transcribe(audio, await keyTerms(shop), deps);
         timing.stt = stt.ms;
         if (!stt.ok) {
-          await release(deps.db, auth.sessionId, input.clientId);
+          await release(deps.db, auth.sessionId, input.clientId, c.token);
           if (stt.why === "payment" || stt.why === "auth") {
             switchOff(deps, "sarvam");
             return plain(await modeFor(deps, { id: auth.userId }), REPLY_23, false, null, timing);
@@ -152,7 +157,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         input.text = stt.text;
         if (stt.text === "") {
           const res = plain(mode, r20(), false, "", timing);
-          await storeResponse(deps.db, auth.sessionId, input.clientId, res, input.source);
+          await storeResponse(deps.db, claimed, res, input.source);
           return res;
         }
       }
@@ -164,7 +169,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       ) {
         const started = performance.now();
         const ctx = await buildCtx(shop, jobId !== null);
-        understood = await understand(
+        const m = await understand(
           input.text,
           ctx,
           {
@@ -176,11 +181,14 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           deps,
         );
         timing.nlu = Math.round(performance.now() - started);
-        await countModel(deps.db, auth.userId, deps.now());
+        understood = m.u;
+        // Like speech: a refusal switches the model off for everyone for ten minutes. Only an answered call counts.
+        if (m.why === "payment" || m.why === "auth") switchOff(deps, "model");
+        if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
       }
       return await runSentence(input, auth, deps, understood, timing);
     } catch (err) {
-      await release(deps.db, auth.sessionId, input.clientId).catch(() => {});
+      await release(deps.db, auth.sessionId, input.clientId, c.token).catch(() => {});
       throw err;
     }
   });
@@ -193,9 +201,9 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     if (c.state === "done") return c.response;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     try {
-      return await runUndo(body.client_id, auth, deps);
+      return await runUndo(body.client_id, c.token, auth, deps);
     } catch (err) {
-      await release(deps.db, auth.sessionId, body.client_id).catch(() => {});
+      await release(deps.db, auth.sessionId, body.client_id, c.token).catch(() => {});
       throw err;
     }
   });

@@ -69,8 +69,8 @@ const jobTitle = (j: JobSummary) =>
 const jobSubtitle = (j: JobSummary) =>
   [STATUS_EN[j.status], j.assignee].filter(Boolean).join(" · ");
 
-function severalOutcome(jobs: JobSummary[], solo: boolean): Outcome {
-  if (solo || jobs.length === 0) return errorCard(reply.r14());
+function severalOutcome(jobs: JobSummary[]): Outcome {
+  if (jobs.length === 0) return errorCard(reply.r14());
   return {
     reply: reply.r12(jobs.length),
     card: {
@@ -289,7 +289,7 @@ export async function applyUpdate(
         ),
         change: null,
       };
-    return { ...severalOutcome(jobs, solo), change: null };
+    return { ...severalOutcome(jobs), change: null };
   }
   // "Naya job banaoon?" answered by a tap: the job is made with this update.
   let place: Place | null = null;
@@ -530,7 +530,7 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
     case "none_fit":
       return answer(reply.r10(), null, []);
     case "several":
-      return severalOutcome(await severalJobs(shop, found.job_ids), solo);
+      return severalOutcome(await severalJobs(shop, found.job_ids));
     case "customer": {
       if (found.customer_id === null) {
         return found.new_name ? answer(reply.r10(), null, []) : errorCard(reply.r11());
@@ -835,9 +835,9 @@ export async function applyConfirm(
   let awaiting = (await summaryOf(shop, now)).tiles.awaiting_ok;
   if (jobId !== null) awaiting = awaiting.filter((j) => j.id === jobId);
   else if (u && (u.target.named || u.target.ref !== null || u.target.alternatives.length > 0)) {
-    const refs = new Set(
-      [u.target.ref, ...u.target.alternatives].filter((r): r is string => r !== null),
-    );
+    // A lone alternative is an entry the model picked that nobody named; the OK never asks, so it goes nowhere.
+    const alts = u.target.alternatives.length > 1 ? u.target.alternatives : [];
+    const refs = new Set([u.target.ref, ...alts].filter((r): r is string => r !== null));
     const entries = (await shop.entries()).filter((e) => refs.has(e.ref));
     const names = new Set(entries.map((e) => e.customer));
     const keep: JobSummary[] = [];

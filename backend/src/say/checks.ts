@@ -2,9 +2,9 @@
 // model's output are at the end of this file (checkModelOutput, used by the model adapter). "Only a manager confirms" (reply 33) arrives
 // with P1 item 3 (plan decision 13), so it is never returned here.
 
-import { sameLoose, sameStrict } from "./names.ts";
+import { nameKey, sameLoose, sameStrict } from "./names.ts";
 import { tokenize } from "./numbers.ts";
-import { findAmounts, parse } from "./parser.ts";
+import { findAmounts, jobNumberSaid, parse } from "./parser.ts";
 import type { Note, ParseCtx, Understood } from "./types.ts";
 
 const TEXT_FIELDS = ["complaint", "diagnosis", "work_done", "needs"] as const;
@@ -45,9 +45,11 @@ export function check(
       f.amount_kind = null;
       notes.push("amount_dropped");
     } else if (new Set(found).size > 1) {
-      // two different amounts: keep the first, with the payment of its clause
+      // two different amounts: keep the first, with the payment and the kind of its clause
+      const rules = parse(text, ctx).fields;
       f.amount = found[0] ?? f.amount;
-      f.payment = parse(text, ctx).fields.payment;
+      f.payment = rules.payment;
+      f.amount_kind = rules.amount_kind ?? f.amount_kind;
       notes.push("two_amounts");
     }
   }
@@ -170,7 +172,15 @@ function parseShape(raw: unknown): Understood | null {
     !oneOf(count_type, ["open", "overdue", "waiting_parts", "awaiting_ok", "payment_pending", null])
   )
     return null;
-  return structuredClone(raw) as Understood;
+  const out = structuredClone(raw) as Understood;
+  // An empty or blank text was not said.
+  const blank = (v: string | null) => (v === null || v.trim() === "" ? null : v);
+  const ot = out.target;
+  for (const k of ["ref", "customer_said", "place_said", "vehicle_said", "plate_last4"] as const)
+    ot[k] = blank(ot[k]);
+  for (const k of ["complaint", "diagnosis", "work_done", "needs", "due", "assignee_said"] as const)
+    out.fields[k] = blank(out.fields[k]);
+  return out;
 }
 
 /** Was something of this entry (its customer, its vehicle or its plate) said? A loose compare over one or two words. */
@@ -202,24 +212,54 @@ function entryMentioned(e: ParseCtx["entries"][number], text: string): boolean {
 }
 
 /**
- * The model's raw output, checked. null means "use the rules parser". A ref that was not in the list sent is
- * treated as not found; a ref whose customer, vehicle and plate are all absent from the transcript becomes an
- * alternative (so the speaker is asked, never guessed for).
+ * The model's raw output, checked. null means "use the rules parser". The model never decides where a write goes
+ * unless the transcript backs it: a ref or an alternative must be listed and named in the transcript, a job
+ * number said, a name, place or plate made of the transcript's words. A ref nobody named becomes the one
+ * alternative, so the speaker is asked, never guessed for. An undo is left to the fast rules and the parser.
  */
 export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Understood | null {
   const u = parseShape(raw);
-  if (!u) return null;
-  const listed = new Set(ctx.entries.map((e) => e.ref));
+  if (!u || u.intent === "undo") return null;
   const t = u.target;
-  t.alternatives = [...new Set(t.alternatives.filter((r) => listed.has(r)))].slice(0, 3);
-  if (t.ref !== null) {
-    const entry = ctx.entries.find((e) => e.ref === t.ref);
-    if (!entry) {
-      t.ref = null;
-    } else if (!entryMentioned(entry, text)) {
-      t.alternatives = [...new Set([entry.ref, ...t.alternatives])].slice(0, 3);
-      t.ref = null;
-    }
+  const toks = tokenize(text).tokens;
+  const norms = new Set(toks.map((w) => w.norm));
+  const keys = new Set(toks.map((w) => nameKey(w.text)));
+  // a word is said as it is, or as the same name in the other script ("Sharma" for "शर्मा"); "ji" always is
+  const saidName = (v: string) =>
+    tokenize(v).tokens.every((w) => {
+      const k = nameKey(w.text);
+      return norms.has(w.norm) || k === "" || keys.has(k);
+    });
+  for (const k of ["customer_said", "vehicle_said", "place_said"] as const) {
+    const v = t[k];
+    if (v !== null && !saidName(v)) t[k] = null;
   }
+  if (t.plate_last4 !== null && !norms.has(t.plate_last4)) t.plate_last4 = null;
+  if (t.job_number !== null && t.job_number !== jobNumberSaid(text)) t.job_number = null;
+
+  const named = (ref: string) => {
+    const e = ctx.entries.find((x) => x.ref === ref);
+    return e !== undefined && entryMentioned(e, text);
+  };
+  t.alternatives = [...new Set(t.alternatives.filter(named))].slice(0, 3);
+  if (t.ref !== null && !named(t.ref)) {
+    const listed = ctx.entries.some((e) => e.ref === t.ref);
+    if (listed && t.alternatives.length === 0) t.alternatives = [t.ref];
+    t.ref = null;
+  }
+  // Solo: a name with no ref is an existing customer when it matches one strictly (design 5.5).
+  const said = t.customer_said;
+  if (ctx.shopKind === "solo" && said && t.ref === null && t.alternatives.length === 0) {
+    const place = t.place_said;
+    const fits = ctx.entries.filter(
+      (e) =>
+        e.customer !== null &&
+        sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) &&
+        (!place || !e.place || sameStrict(place, { name: e.place, spoken: null })),
+    );
+    if (fits.length === 1) t.ref = fits[0]?.ref ?? null;
+    else t.alternatives = fits.slice(0, 3).map((e) => e.ref);
+  }
+  t.named ||= t.ref !== null || t.alternatives.length > 0 || t.job_number !== null;
   return u;
 }

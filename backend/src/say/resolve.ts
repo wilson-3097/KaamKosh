@@ -42,8 +42,21 @@ async function resolveSolo(
   if (known?.ref.startsWith("c")) {
     return { kind: "customer", customer_id: Number(known.ref.slice(1)), new_name: null };
   }
-  // Two customers fit: asking which, by place, is P1. For now the speaker says it again.
-  if (t.ref === null && t.alternatives.length > 1) return { kind: "several", job_ids: [] };
+  // Customers fit, or one the model picked that nobody named: never guessed. Asking which, by place, is P1;
+  // for now each one's newest job is listed and the speaker says it again (reply 12).
+  if (t.ref === null && t.alternatives.length > 0) {
+    // The open page's customer among them: that customer, as on a shop's job page (design 5.3).
+    const page = pageJobId !== null ? await shop.jobFacts(pageJobId) : null;
+    if (page?.customer_id != null && t.alternatives.includes(`c${page.customer_id}`))
+      return { kind: "customer", customer_id: page.customer_id, new_name: null };
+    const jobIds: number[] = [];
+    for (const ref of t.alternatives) {
+      if (!ref.startsWith("c") || !ctx.entries.some((e) => e.ref === ref)) continue;
+      const newest = (await shop.historyJobs({ customerId: Number(ref.slice(1)) })).at(-1);
+      if (newest) jobIds.push(newest.id);
+    }
+    return { kind: "several", job_ids: jobIds };
+  }
   if (t.customer_said) return { kind: "customer", customer_id: null, new_name: t.customer_said };
   if (pageJobId !== null && !t.named) {
     const f = await shop.jobFacts(pageJobId);
@@ -97,7 +110,8 @@ export async function resolve(
       const first = (await shop.activeJobsOf(ref))[0];
       if (first) jobIds.push(first.id);
     }
-    if (jobIds.length > 1) return { kind: "several", job_ids: jobIds };
+    // A lone alternative is an entry the model picked that nobody named: asked about, never saved to.
+    if (jobIds.length > 1 || alts.length === 1) return { kind: "several", job_ids: jobIds };
     const only = jobIds[0];
     if (only !== undefined) return { kind: "job", job_id: only, chosen_by: "named" };
     return { kind: "no_active", ref: alts[0] as string };

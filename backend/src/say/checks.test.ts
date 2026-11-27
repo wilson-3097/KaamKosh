@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { check } from "./checks.ts";
-import { TEAM_CTX } from "./fixtures.ts";
+import { check, checkModelOutput } from "./checks.ts";
+import { SOLO_CTX, TEAM_CTX } from "./fixtures.ts";
 import { emptyUnderstood, type Intent, type Understood } from "./types.ts";
 
 function update(fields: Partial<Understood["fields"]>, intent: Intent = "update_job"): Understood {
@@ -227,4 +227,144 @@ test("a correction keeps only a value that was said", () => {
   u.correct = { field: "work_done", value: "replaced the engine" };
   const text2 = check(u, text, TEAM_CTX);
   assert.ok("u" in text2 && text2.u.correct === null);
+});
+
+test("two amounts: the kind comes from the rules, as the payment does, never from the model", () => {
+  const text = "Sharma ji ki Swift, 500 liye, 200 baaki";
+  const r = check(update({ amount: 500, amount_kind: "estimate" }), text, TEAM_CTX);
+  assert.ok("u" in r && r.u.fields.amount_kind === "charged");
+});
+
+// ---------------------------------------------------------------- the model's output (review findings 1 to 3, 5)
+
+/** The model's raw answer: a reading of RAJU_WORK by default, with the target and fields given. */
+function raw(
+  target: Partial<Understood["target"]> = {},
+  fields: Partial<Understood["fields"]> = {},
+  intent: Understood["intent"] = "update_job",
+): Understood {
+  const u = emptyUnderstood(intent);
+  Object.assign(u.target, { named: true }, target);
+  Object.assign(u.fields, { work_done: "naye brake pad laga diye" }, fields);
+  return u;
+}
+const target = (u: Understood | null) => u?.target;
+
+test("model: alternatives count only when the transcript names them; an unnamed pick stays alone", () => {
+  // Khan sahab's Splendor and Verma ji's Activa: nothing of either was said
+  assert.deepEqual(
+    target(checkModelOutput(raw({ alternatives: ["v3", "v10"] }), RAJU_WORK, TEAM_CTX))
+      ?.alternatives,
+    [],
+  );
+  assert.deepEqual(
+    target(checkModelOutput(raw({ alternatives: ["v1", "v2"] }), RAJU_WORK, TEAM_CTX))
+      ?.alternatives,
+    ["v1", "v2"],
+  );
+  // an unnamed pick next to named alternatives is dropped: alone, it is the one the speaker is asked about
+  const t = target(
+    checkModelOutput(raw({ ref: "v3", alternatives: ["v1", "v2"] }), RAJU_WORK, TEAM_CTX),
+  );
+  assert.deepEqual([t?.ref, t?.alternatives], [null, ["v1", "v2"]]);
+  const alone = target(checkModelOutput(raw({ ref: "v3" }), RAJU_WORK, TEAM_CTX));
+  assert.deepEqual([alone?.ref, alone?.alternatives], [null, ["v3"]]);
+});
+
+test("model: a job number counts only when it was said", () => {
+  const text = "naye brake pad laga diye";
+  assert.equal(
+    target(checkModelOutput(raw({ job_number: 141 }), text, TEAM_CTX))?.job_number,
+    null,
+  );
+  const said = target(
+    checkModelOutput(raw({ job_number: 141, named: false }), `job 141, ${text}`, TEAM_CTX),
+  );
+  assert.deepEqual([said?.job_number, said?.named], [141, true]);
+  assert.equal(
+    target(checkModelOutput(raw({ job_number: 140 }), `job 141, ${text}`, TEAM_CTX))?.job_number,
+    null,
+  );
+});
+
+test("model: a named entry is named, whatever the model says", () => {
+  const t = target(checkModelOutput(raw({ ref: "v1", named: false }), RAJU_WORK, TEAM_CTX));
+  assert.deepEqual([t?.ref, t?.named], ["v1", true]);
+});
+
+test("model: an undo is left to the rules", () => {
+  assert.equal(checkModelOutput(raw({}, {}, "undo"), "MCB badla", TEAM_CTX), null);
+});
+
+test("model: names, place and plate count only when they were said", () => {
+  const t = target(
+    checkModelOutput(
+      raw({
+        customer_said: "Verma ji",
+        vehicle_said: "Activa",
+        place_said: "Sector 12",
+        plate_last4: "5678",
+      }),
+      RAJU_WORK,
+      TEAM_CTX,
+    ),
+  );
+  assert.deepEqual(
+    [t?.customer_said, t?.vehicle_said, t?.place_said, t?.plate_last4],
+    [null, null, null, null],
+  );
+  const ok = target(
+    checkModelOutput(
+      raw({ ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift", plate_last4: "1234" }),
+      "Sharma ji ki 1234 wali Swift, naye brake pad laga diye",
+      TEAM_CTX,
+    ),
+  );
+  assert.deepEqual(
+    [ok?.customer_said, ok?.vehicle_said, ok?.plate_last4],
+    ["Sharma ji", "Swift", "1234"],
+  );
+  // the model writes names in Latin letters; a Devanagari transcript still says them
+  const deva = target(
+    checkModelOutput(
+      raw({ ref: "v1", customer_said: "Sharma ji", vehicle_said: "Swift" }, { work_done: null }),
+      "शर्मा जी की स्विफ्ट, नए ब्रेक पैड लगा दिए",
+      TEAM_CTX,
+    ),
+  );
+  assert.deepEqual([deva?.customer_said, deva?.vehicle_said], ["Sharma ji", "Swift"]);
+});
+
+test("model: on a solo account a name said with no ref is matched strictly against the customers first", () => {
+  const solo = target(
+    checkModelOutput(
+      raw({ customer_said: "Sharma ji" }, { work_done: "MCB badla" }),
+      "Sharma ji ke ghar MCB badla",
+      SOLO_CTX,
+    ),
+  );
+  assert.deepEqual([solo?.ref, solo?.alternatives], ["c1", []]);
+  const fresh = target(
+    checkModelOutput(
+      raw({ customer_said: "Reddy ji" }, { work_done: "MCB badla" }),
+      "Reddy ji ke ghar MCB badla",
+      SOLO_CTX,
+    ),
+  );
+  assert.deepEqual([fresh?.ref, fresh?.customer_said], [null, "Reddy ji"]);
+});
+
+test("model: an empty or blank text is not said", () => {
+  const u = checkModelOutput(
+    raw({ ref: "v1", customer_said: "  " }, { work_done: "", diagnosis: " ", status: "completed" }),
+    RAJU_WORK,
+    TEAM_CTX,
+  );
+  assert.deepEqual(
+    [u?.target.customer_said, u?.fields.work_done, u?.fields.diagnosis],
+    [null, null, null],
+  );
+  const blank = checkModelOutput(raw({ ref: "v1" }, { work_done: "" }), RAJU_WORK, TEAM_CTX);
+  assert.ok(blank);
+  assert.deepEqual(check(blank, RAJU_WORK, TEAM_CTX), { reject: 19 });
 });

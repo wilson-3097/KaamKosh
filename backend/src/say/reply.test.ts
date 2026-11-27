@@ -186,3 +186,23 @@ test("the P1 item 1 lines", () => {
   ])
     assert.doesNotMatch(line.hi, /undefined|null|^ /);
 });
+
+test("English count lines take the singular for one", () => {
+  assert.equal(
+    r.r6("Raju", "x", "in_progress", 1).en,
+    "Raju reported this. Status: in progress. 1 earlier visit.",
+  );
+  assert.equal(r.r7(1, "x").en, "1 earlier visit. The last one is read out.");
+  assert.equal(r.r8(1, "x").en, "1 earlier job. The last one is read out.");
+  assert.equal(r.r12(1).en, "1 job matches. Open one and say it again.");
+  assert.equal(r.r34("open", 1).en, "1 job is open.");
+  assert.equal(r.r34("open", 2).en, "2 jobs are open.");
+  assert.equal(r.r34("waiting_parts", 1).en, "1 job is waiting for parts.");
+  assert.equal(r.r34("overdue", 1).en, "1 job is overdue.");
+  assert.equal(r.r34("awaiting_ok", 1).en, "1 job awaits the OK.");
+  assert.equal(r.r34("awaiting_ok", 3).en, "3 jobs await the OK.");
+  assert.equal(r.r37(1).en, "1 job confirmed.");
+  assert.equal(r.r37(2).en, "2 jobs confirmed.");
+  assert.equal(r.r38(1).en, "Withdrew the OK on 1 job.");
+  assert.equal(r.r38(2).en, "Withdrew the OK on 2 jobs.");
+});

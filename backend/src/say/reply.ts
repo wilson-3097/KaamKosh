@@ -39,6 +39,8 @@ export type SaveFacts = {
 const join = (parts: (string | null | false | undefined)[], sep = ", "): string =>
   parts.filter((p): p is string => typeof p === "string" && p !== "").join(sep);
 
+/** "1 job", "2 jobs": an English count line. */
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const spokenOr = (name: string | null | undefined, spoken: string | null | undefined) =>
   spoken ?? name ?? null;
 
@@ -131,7 +133,7 @@ export function r6(author: string, text: string, status: JobStatus, earlier: num
     en: join(
       [
         `${author} reported this. Status: ${STATUS_EN[status]}.`,
-        earlier > 0 ? `${earlier} earlier visits.` : null,
+        earlier > 0 ? `${count(earlier, "earlier visit")}.` : null,
       ],
       " ",
     ),
@@ -140,11 +142,11 @@ export function r6(author: string, text: string, status: JobStatus, earlier: num
 
 export const r7 = (k: number, work: string | null): Line => ({
   hi: work ? `${k} बार आई थी, पिछली बार ${work}।` : `${k} बार आई थी।`,
-  en: `${k} earlier visits. The last one is read out.`,
+  en: `${count(k, "earlier visit")}. The last one is read out.`,
 });
 export const r8 = (k: number, work: string | null): Line => ({
   hi: work ? `${k} बार गए थे, पिछली बार ${work}।` : `${k} बार गए थे।`,
-  en: `${k} earlier jobs. The last one is read out.`,
+  en: `${count(k, "earlier job")}. The last one is read out.`,
 });
 export const r9 = (): Line => ({
   hi: "पहली बार है, कोई पुराना काम नहीं मिला।",
@@ -157,7 +159,7 @@ export const r10 = (): Line => ({
 export const r11 = (): Line => ({ hi: "किसका? नाम बोलिए।", en: "Whose? Say the name." });
 export const r12 = (n: number): Line => ({
   hi: `${n} job मिले। Job खोलकर बोलिए।`,
-  en: `${n} jobs match. Open one and say it again.`,
+  en: `${count(n, "job")} ${n === 1 ? "matches" : "match"}. Open one and say it again.`,
 });
 export const r13 = (): Line => ({
   hi: "इस नाम का खुला job नहीं मिला।",
@@ -287,16 +289,16 @@ const COUNT_HI: Record<CountType, [string, string]> = {
   overdue: ["late हैं", "late है"],
   awaiting_ok: ["OK के लिए बाकी हैं", "OK के लिए बाकी है"],
 };
-const COUNT_EN: Record<CountType, string> = {
-  waiting_parts: "are waiting for parts",
-  open: "are open",
-  overdue: "are overdue",
-  awaiting_ok: "await the OK",
+const COUNT_EN: Record<CountType, [string, string]> = {
+  waiting_parts: ["are waiting for parts", "is waiting for parts"],
+  open: ["are open", "is open"],
+  overdue: ["are overdue", "is overdue"],
+  awaiting_ok: ["await the OK", "awaits the OK"],
 };
-/** Reply 34. The English line follows the template as written, "1 jobs" included. */
+/** Reply 34. One job is singular in both languages. */
 export const r34 = (type: CountType, n: number): Line => ({
   hi: n === 0 ? "कोई job नहीं है।" : `${n} job ${COUNT_HI[type][n === 1 ? 1 : 0]}।`,
-  en: `${n} jobs ${COUNT_EN[type]}.`,
+  en: `${count(n, "job")} ${COUNT_EN[type][n === 1 ? 1 : 0]}.`,
 });
 export const r36 = (open: number, waiting: number, done: number): Line => ({
   hi: `${open} job open, ${waiting} parts के wait में, ${done} आज complete।`,
@@ -307,11 +309,11 @@ export const r37 = (n: number): Line =>
     ? { hi: "कोई job बाकी नहीं है।", en: "Nothing is waiting." }
     : {
         hi: n === 1 ? "1 job confirm हो गया।" : `${n} job confirm हो गए।`,
-        en: `${n} jobs confirmed.`,
+        en: `${count(n, "job")} confirmed.`,
       };
 export const r38 = (n: number): Line => ({
   hi: `${n} job का confirm हटा दिया।`,
-  en: `Withdrew the OK on ${n} jobs.`,
+  en: `Withdrew the OK on ${count(n, "job")}.`,
 });
 
 export const r29 = (): Line => ({

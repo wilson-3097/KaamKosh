@@ -35,11 +35,12 @@ async function say(s: Session, text: string, extra: Partial<SayInput> = {}): Pro
     jobId: null,
     create: false,
     clientId: `c${++seq}`,
+    claimedAt: "",
     ...extra,
   };
   const c = await claim(s.deps.db, s.auth.sessionId, input.clientId, s.auth.userId, s.deps.now());
   assert.equal(c.state, "run");
-  return runSentence(input, s.auth, s.deps);
+  return runSentence({ ...input, claimedAt: c.token }, s.auth, s.deps);
 }
 
 type Cred = readonly [string, string];
@@ -174,6 +175,7 @@ test("a failure after the first write rolls everything back", async () => {
     jobId: null,
     create: false,
     clientId: "x1",
+    claimedAt: s.deps.now().toISOString(),
   };
   await claim(kit.db, s.auth.sessionId, "x1", s.auth.userId, s.deps.now());
   await assert.rejects(runSentence(input, s.auth, flaky), /boom/);
@@ -191,7 +193,10 @@ test("claim: new, busy, then done once a response is stored", async () => {
   const kit = await makeKit();
   const s = await session(kit, ...RAJU);
   const now = s.deps.now();
-  assert.deepEqual(await claim(kit.db, s.token, "k", s.auth.userId, now), { state: "run" });
+  assert.deepEqual(await claim(kit.db, s.token, "k", s.auth.userId, now), {
+    state: "run",
+    token: now.toISOString(),
+  });
   assert.deepEqual(await claim(kit.db, s.token, "k", s.auth.userId, now), { state: "busy" });
   await kit.db.query("UPDATE request_log SET response = $1 WHERE client_id = 'k'", [
     JSON.stringify({ hello: 1 }),
@@ -216,11 +221,12 @@ test("claim, release, claim runs both times; release leaves a stored response al
   const kit = await makeKit();
   const s = await session(kit, ...RAJU);
   const c = () => claim(kit.db, s.token, "k", s.auth.userId, s.deps.now());
+  const token = s.deps.now().toISOString();
   assert.equal((await c()).state, "run");
-  await release(kit.db, s.token, "k");
+  await release(kit.db, s.token, "k", token);
   assert.equal((await c()).state, "run");
   await kit.db.query("UPDATE request_log SET response = '{}' WHERE client_id = 'k'");
-  await release(kit.db, s.token, "k");
+  await release(kit.db, s.token, "k", token);
   assert.equal((await c()).state, "done");
 });
 
@@ -237,9 +243,40 @@ test("runUndo is the Undo button: the same rules, a null transcript", async () =
   const s = await session(kit, ...RAJU);
   await say(s, WORK);
   await claim(kit.db, s.token, "u1", s.auth.userId, s.deps.now());
-  const r = await runUndo("u1", s.auth, s.deps);
+  const r = await runUndo("u1", s.deps.now().toISOString(), s.auth, s.deps);
   assert.equal(r.intent, "undo");
   assert.equal(r.transcript, null);
   assert.equal(r.reply?.en, "Removed the last change on Sharma ji.");
   assert.deepEqual(r.card, { kind: "done" });
+});
+
+test("finding 4: a run whose claim was taken over saves nothing, and its release keeps the new run's row", async () => {
+  const kit = await makeKit();
+  const s = await session(kit, ...RAJU);
+  const before = await count(kit);
+  const a = await claim(kit.db, s.token, "k", s.auth.userId, s.deps.now());
+  kit.clock.advance(16_000);
+  const b = await claim(kit.db, s.token, "k", s.auth.userId, s.deps.now());
+  assert.ok(a.state === "run" && b.state === "run");
+  const input = (claimedAt: string): SayInput => ({
+    text: WORK,
+    screen: "jobs",
+    source: "typed",
+    jobId: null,
+    create: false,
+    clientId: "k",
+    claimedAt,
+  });
+  // the slow first run finishes after the takeover: refused, and its save rolled back
+  await assert.rejects(runSentence(input(a.token), s.auth, s.deps), { status: 409 });
+  assert.deepEqual(await count(kit), before);
+  await release(kit.db, s.token, "k", a.token);
+  assert.equal((await kit.db.query("SELECT 1 FROM request_log WHERE client_id = 'k'")).length, 1);
+  const r = await runSentence(input(b.token), s.auth, s.deps);
+  assert.equal(r.card?.kind, "saved");
+  // the same claim never stores twice
+  await assert.rejects(runSentence(input(b.token), s.auth, s.deps), { status: 409 });
+  assert.equal(((await count(kit))?.u as number) - (before?.u as number), 1);
+  await release(kit.db, s.token, "k", b.token);
+  assert.equal((await claim(kit.db, s.token, "k", s.auth.userId, s.deps.now())).state, "done");
 });

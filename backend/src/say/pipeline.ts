@@ -5,7 +5,7 @@ import type { Feature, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
-import { notFound } from "../errors.ts";
+import { ApiException, notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
@@ -36,6 +36,8 @@ export type SayInput = {
   jobId: number | null;
   create: boolean; // P1 item 1
   clientId: string;
+  /** The claim's created_at, from `claim`: the token that lets this run store its response. */
+  claimedAt: string;
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -59,7 +61,11 @@ const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
 
 // ---------------------------------------------------------------- once only (design 3, step 2)
 
-export type Claim = { state: "run" } | { state: "done"; response: SayResponse } | { state: "busy" };
+/** `token` is the row's created_at: a run stores or releases only the row it claimed, never one taken over since. */
+export type Claim =
+  | { state: "run"; token: string }
+  | { state: "done"; response: SayResponse }
+  | { state: "busy" };
 
 /** Inserts the request_log row for (session, client id), or reports what is already there. */
 export async function claim(
@@ -70,15 +76,16 @@ export async function claim(
   now: Date,
 ): Promise<Claim> {
   const stale = new Date(now.getTime() - STALE_CLAIM_MS).toISOString();
+  const token = now.toISOString();
   // One statement: a new row, or the takeover of a row with no response that is old enough, is ours to run.
   const mine = await db.query(
     `INSERT INTO request_log (session_id, client_id, user_id, created_at) VALUES ($1, $2, $3, $4)
      ON CONFLICT (session_id, client_id) DO UPDATE SET created_at = EXCLUDED.created_at, user_id = EXCLUDED.user_id
        WHERE request_log.response IS NULL AND request_log.created_at <= $5
      RETURNING 1`,
-    [sessionId, clientId, userId, now.toISOString(), stale],
+    [sessionId, clientId, userId, token, stale],
   );
-  if (mine.length > 0) return { state: "run" };
+  if (mine.length > 0) return { state: "run", token };
   // The response is stored as text, not jsonb: jsonb reorders keys, and a replay must be byte for byte the same.
   const row = (
     await db.query<{ response: string | null }>(
@@ -90,39 +97,72 @@ export async function claim(
   return { state: "busy" };
 }
 
-/** Deletes the row after a failure before saving, so Retry runs again. */
-export async function release(db: Db, sessionId: string, clientId: string): Promise<void> {
-  await db.query(
-    "DELETE FROM request_log WHERE session_id = $1 AND client_id = $2 AND response IS NULL",
-    [sessionId, clientId],
-  );
-}
-
-/** Stores a response that came from no sentence (nothing heard), so a replay of the same id returns it. */
-export async function storeResponse(
+/** Deletes this run's row after a failure before saving, so Retry runs again. A row taken over since is left. */
+export async function release(
   db: Db,
   sessionId: string,
   clientId: string,
-  res: SayResponse,
-  source: string,
+  token: string,
 ): Promise<void> {
   await db.query(
-    `UPDATE request_log SET response = $3, mode = $4, source = $5, transcript = $6, intent = $7, outcome = $8,
-            ms_stt = $9, ms_nlu = $10, ms_total = $11 WHERE session_id = $1 AND client_id = $2`,
+    "DELETE FROM request_log WHERE session_id = $1 AND client_id = $2 AND created_at = $3 AND response IS NULL",
+    [sessionId, clientId, token],
+  );
+}
+
+/**
+ * Stores the response on this run's claimed row. Zero rows means the claim was taken over or already answered:
+ * a 409, thrown inside the transaction so the work is rolled back and the phone asks again for the stored one.
+ */
+async function storeOn(
+  q: Db,
+  claimed: { sessionId: string; clientId: string; token: string },
+  res: SayResponse,
+  log: {
+    mode: string;
+    source: string;
+    transcript: string | null;
+    intent: string;
+    outcome: string | null;
+  },
+): Promise<void> {
+  const rows = await q.query(
+    `UPDATE request_log SET response = $4, mode = $5, source = $6, transcript = $7, intent = $8, outcome = $9,
+            ms_stt = $10, ms_nlu = $11, ms_total = $12
+      WHERE session_id = $1 AND client_id = $2 AND created_at = $3 AND response IS NULL
+      RETURNING 1`,
     [
-      sessionId,
-      clientId,
+      claimed.sessionId,
+      claimed.clientId,
+      claimed.token,
       JSON.stringify(res),
-      `${res.mode.speech}/${res.mode.nlu}`,
-      source,
-      res.transcript,
-      res.intent,
-      res.card?.kind ?? null,
+      log.mode,
+      log.source,
+      log.transcript,
+      log.intent,
+      log.outcome,
       res.ms.stt,
       res.ms.nlu,
       res.ms.total,
     ],
   );
+  if (rows.length === 0) throw new ApiException(409, "in_progress");
+}
+
+/** Stores a response that came from no sentence (nothing heard), so a replay of the same id returns it. */
+export function storeResponse(
+  db: Db,
+  claimed: { sessionId: string; clientId: string; token: string },
+  res: SayResponse,
+  source: string,
+): Promise<void> {
+  return storeOn(db, claimed, res, {
+    mode: `${res.mode.speech}/${res.mode.nlu}`,
+    source,
+    transcript: res.transcript,
+    intent: res.intent,
+    outcome: res.card?.kind ?? null,
+  });
 }
 
 // ---------------------------------------------------------------- the session's last change (design 6.3)
@@ -190,7 +230,7 @@ type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 async function execute(
   deps: Deps,
   auth: Auth,
-  meta: { clientId: string; source: string; transcript: string | null },
+  meta: { clientId: string; token: string; source: string; transcript: string | null },
   timing: { stt: number; nlu: number },
   work: Work,
 ): Promise<SayResponse> {
@@ -214,23 +254,17 @@ async function execute(
       card: done.outcome.card,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
-    await q.query(
-      `UPDATE request_log SET response = $3, mode = $4, source = $5, transcript = $6, intent = $7, outcome = $8,
-              ms_stt = $9, ms_nlu = $10, ms_total = $11
-        WHERE session_id = $1 AND client_id = $2`,
-      [
-        auth.sessionId,
-        meta.clientId,
-        JSON.stringify(res),
-        `${mode.speech}/${mode.nlu}`,
-        meta.source,
-        meta.transcript,
-        done.intent,
-        done.outcome.card.kind,
-        res.ms.stt,
-        res.ms.nlu,
-        res.ms.total,
-      ],
+    await storeOn(
+      q,
+      { sessionId: auth.sessionId, clientId: meta.clientId, token: meta.token },
+      res,
+      {
+        mode: `${mode.speech}/${mode.nlu}`,
+        source: meta.source,
+        transcript: meta.transcript,
+        intent: done.intent,
+        outcome: done.outcome.card.kind,
+      },
     );
     return res;
   });
@@ -250,7 +284,12 @@ export function runSentence(
   return execute(
     deps,
     auth,
-    { clientId: input.clientId, source: input.source, transcript: input.text },
+    {
+      clientId: input.clientId,
+      token: input.claimedAt,
+      source: input.source,
+      transcript: input.text,
+    },
     timing,
     async (shop, q, now) => {
       if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
@@ -268,11 +307,16 @@ export function runSentence(
 }
 
 /** POST /api/undo: the Undo button. The same once-only rule and transaction as a sentence. */
-export function runUndo(clientId: string, auth: Auth, deps: Deps): Promise<SayResponse> {
+export function runUndo(
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
   return execute(
     deps,
     auth,
-    { clientId, source: "tap", transcript: null },
+    { clientId, token, source: "tap", transcript: null },
     { stt: 0, nlu: 0 },
     async (shop, q, now) => {
       const req: Req = {
@@ -294,13 +338,14 @@ export function runEdit(
   jobId: number,
   edit: { field: "customer" | "vehicle" | "complaint"; value: string },
   clientId: string,
+  token: string,
   auth: Auth,
   deps: Deps,
 ): Promise<SayResponse> {
   return execute(
     deps,
     auth,
-    { clientId, source: "typed", transcript: null },
+    { clientId, token, source: "typed", transcript: null },
     { stt: 0, nlu: 0 },
     async (shop, _q, now) => {
       if ((await shop.jobFacts(jobId)) === null) throw notFound();
@@ -327,10 +372,11 @@ export function runEdit(
 export function runConfirm(
   jobId: number,
   clientId: string,
+  token: string,
   auth: Auth,
   deps: Deps,
 ): Promise<SayResponse> {
-  const meta = { clientId, source: "tap", transcript: null };
+  const meta = { clientId, token, source: "tap", transcript: null };
   return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
     if ((await shop.jobFacts(jobId)) === null) throw notFound();
     const req: Req = {

@@ -76,7 +76,7 @@ export type ShopDb = {
   ): Promise<{ logId: number; old: string | null }>;
   /** Puts back the old value of a change_log row of this shop, logging that too. */
   revertChange(logId: number, byUserId: number, at: Date): Promise<void>;
-  /** Any change_log row on the job or its updates with an id above `logId`. */
+  /** Any change_log row on the job, its updates, its customer or its machine with an id above `logId`. */
   changedAfter(jobId: number, logId: number): Promise<boolean>;
   /** The update has been corrected since it was saved (any change_log row on it). */
   updateCorrected(updateId: number): Promise<boolean>;
@@ -553,7 +553,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         `SELECT 1 FROM change_log l JOIN job j ON j.id = $1 AND j.shop_id = $2
           WHERE l.id > $3
             AND ((l.entity = 'job' AND l.entity_id = j.id)
-              OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = j.id)))
+              OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = j.id))
+              OR (l.entity = 'customer' AND l.entity_id = j.customer_id)
+              OR (l.entity = 'machine' AND l.entity_id = j.machine_id))
           LIMIT 1`,
         [jobId, shopId, logId],
       );

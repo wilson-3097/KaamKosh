@@ -638,3 +638,8 @@ export function parse(text: string, ctx: ParseCtx): Understood {
 export function findAmounts(text: string, ctx: ParseCtx): number[] {
   return read(text, ctx).amounts.map((n) => n.value);
 }
+
+/** The job number said ("job 141"), or null. The checks hold the model's job number to it. */
+export function jobNumberSaid(text: string): number | null {
+  return findJob(tokenize(text).tokens)?.number ?? null;
+}

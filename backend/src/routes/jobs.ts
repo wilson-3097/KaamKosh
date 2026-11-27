@@ -26,15 +26,15 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   async function once(
     auth: Auth,
     clientId: string,
-    run: () => Promise<SayResponse>,
+    run: (token: string) => Promise<SayResponse>,
   ): Promise<SayResponse> {
     const c = await claim(deps.db, auth.sessionId, clientId, auth.userId, deps.now());
     if (c.state === "done") return c.response;
     if (c.state === "busy") throw new ApiException(409, "in_progress");
     try {
-      return await run();
+      return await run(c.token);
     } catch (err) {
-      await release(deps.db, auth.sessionId, clientId).catch(() => {});
+      await release(deps.db, auth.sessionId, clientId, c.token).catch(() => {});
       throw err;
     }
   }
@@ -62,7 +62,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     if (typeof clientId !== "string" || clientId.length < 1 || clientId.length > 64)
       throw badRequest();
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, () => runConfirm(id, clientId, req.auth, deps));
+    return once(req.auth, clientId, (token) => runConfirm(id, clientId, token, req.auth, deps));
   });
 
   // P1 item 2: a field fixed by typing. JobEdit in, SayResponse out, once only per client_id like /api/undo.
@@ -82,6 +82,8 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     if (id > MAX_ID) throw notFound();
-    return once(req.auth, clientId, () => runEdit(id, { field, value }, clientId, req.auth, deps));
+    return once(req.auth, clientId, (token) =>
+      runEdit(id, { field, value }, clientId, token, req.auth, deps),
+    );
   });
 }
