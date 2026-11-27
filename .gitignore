@@ -1,0 +1,28 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# secrets: keys never go in the repo
+.env
+.env.*
+!.env.example
+
+# local data
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# logs and OS files
+*.log
+.DS_Store
+
+# tools
+graphify-out/
+.claude/settings.local.json
