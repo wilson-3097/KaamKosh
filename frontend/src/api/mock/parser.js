@@ -834,7 +834,14 @@ export function parse(raw, world = {}, opts = {}) {
         if (known.length > 0) {
           // The same model may belong to two customers: prefer the named customer's.
           const mine = known.find((v) => out.customer && v.customer_id === out.customer.id);
-          if (!out.vehicle) out.vehicle = mine ?? known[0];
+          const named = out.customer || out.customerSaid;
+          if (mine || !named) {
+            if (!out.vehicle) out.vehicle = mine ?? known[0];
+          } else if (!out.vehicle && !out.vehicleSaid) {
+            // Somebody else's vehicle of the same model is not this customer's.
+            const like = known[0];
+            out.vehicleSaid = { label: like.label, label_hi: like.label_hi ?? like.label };
+          }
         } else if (!out.vehicle && !out.vehicleSaid) {
           out.vehicleSaid = { label: model.en, label_hi: model.hi };
         }

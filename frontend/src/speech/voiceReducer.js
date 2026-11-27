@@ -141,8 +141,10 @@ export function voiceReducer(state, action) {
     case "blocked":
       return rest({ ...state, micBlocked: true, typing: true });
     case "cancel":
-    case "dismiss":
       return rest(state);
+    // The reply is closed: the Type and Speak pills come back, unless the mic is blocked.
+    case "dismiss":
+      return rest({ ...state, typing: state.micBlocked });
     case "typing":
       if (state.typing === Boolean(action.open)) return state;
       return { ...state, typing: Boolean(action.open) };

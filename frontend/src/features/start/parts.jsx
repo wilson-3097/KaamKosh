@@ -1,5 +1,4 @@
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { BackButton, OtpBoxes } from "@/components/kk";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import { cn } from "@/lib/utils.js";
@@ -108,36 +107,9 @@ export function ErrorLine({ className, children }) {
  * `error` is the line under the boxes; the parent clears it in `onChange`.
  */
 export function OtpEntry({ value, onChange, onComplete, error, className }) {
-  const wrap = useRef(null);
-  const restarted = useRef(false);
-  const [jump, setJump] = useState(0);
-
-  useEffect(() => {
-    if (jump) wrap.current?.querySelectorAll("input")[1]?.focus();
-  }, [jump]);
-
-  const change = (next) => {
-    restarted.current = false;
-    if (error && value.length === 4 && next.length === 4) {
-      const changed = [...next].flatMap((digit, index) => (digit === value[index] ? [] : [index]));
-      if (changed.length <= 1) {
-        restarted.current = true;
-        onChange(next[changed[0] ?? 3]);
-        setJump((n) => n + 1);
-        return;
-      }
-    }
-    onChange(next);
-  };
-
-  const complete = (digits) => {
-    if (restarted.current) return;
-    onComplete?.(digits);
-  };
-
   return (
-    <div ref={wrap} className={className}>
-      <OtpBoxes value={value} onChange={change} onComplete={complete} error={error} autoFocus />
+    <div className={className}>
+      <OtpBoxes value={value} onChange={onChange} onComplete={onComplete} error={error} autoFocus />
     </div>
   );
 }

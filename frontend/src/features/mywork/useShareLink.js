@@ -34,7 +34,8 @@ export function passportAddress(token) {
 }
 
 /**
- * Share the public page: the phone's share sheet when there is one, else copy the address.
+ * Share the public page: the phone's share sheet when there is one, else copy the address,
+ * and when that is refused too, open the page.
  * Returns `{ share(), copied }`; `copied` is true for 2 seconds after a copy.
  */
 export function useShareLink(token, title) {
@@ -55,7 +56,11 @@ export function useShareLink(token, title) {
         if (error?.name === "AbortError") return;
       }
     }
-    if (!(await copyText(url))) return;
+    if (!(await copyText(url))) {
+      // Neither sharing nor copying works here: open the public page itself.
+      window.location.assign(url);
+      return;
+    }
     setCopied(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), SHOWN_MS);

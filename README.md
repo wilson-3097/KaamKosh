@@ -37,3 +37,12 @@ npm run dev:backend
 ```
 
 The whole app, as judges will run it: `docker compose up`, then open http://localhost:8080. Keys are optional and go only in `.env`, never in a commit. Providers, keys and the live link: [docs/infra-setup.md](docs/infra-setup.md).
+
+## The web app
+
+```bash
+npm install
+npm run dev:frontend
+```
+
+Then open http://localhost:5173. For now every call goes to a mock API that lives in the browser (`frontend/src/api/mock`), so no backend is needed and the sample logins above work. The seam is `frontend/src/api/index.js`: the live API replaces the mock there. `window.kkMockReset()` in the browser console puts the sample data back. The app installs on a phone (manifest, icons and a service worker that caches the app shell only). Design and decisions: [docs/superpowers/specs/2026-11-28-frontend-design.md](docs/superpowers/specs/2026-11-28-frontend-design.md).

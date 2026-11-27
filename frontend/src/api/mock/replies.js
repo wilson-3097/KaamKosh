@@ -2,6 +2,8 @@
 // Wording: docs/kaamkosh_design_system.md "Lines the app says", then the backend's reply templates
 // after the Devanagari pass of docs/screens-vs-api-gap.md.
 
+import { money } from "@/lib/format.js";
+
 const L = (hi, en) => ({ hi, en });
 
 export const TITLE = {
@@ -78,7 +80,7 @@ export function saved({ team, job, what, fields, amount, kind, payment, status }
 export const amountUnclear = () =>
   L("रकम समझ नहीं आई, दोबारा बोलिए।", "Amount not understood. Say it again.");
 export const twoAmounts = (first) =>
-  L(`दो रकम सुनीं, ${first} रखी।`, `Two amounts heard. Kept ₹${first}.`);
+  L(`दो रकम सुनीं, ${first} रखी।`, `Two amounts heard. Kept ${money(first)}.`);
 
 /** Join a reply and a note into one spoken line. */
 export const withNote = (reply, note) =>
@@ -258,5 +260,5 @@ export const paid = (job, amount) =>
 /** The manager answered a cost request. */
 export const decided = (decision, amount) =>
   decision === "yes"
-    ? L(`खर्चा ठीक है: ${amount ?? 0} रुपये।`, `Cost approved: ₹${amount ?? 0}.`)
+    ? L(`खर्चा ठीक है: ${amount ?? 0} रुपये।`, `Cost approved: ${money(amount ?? 0)}.`)
     : L("खर्चा मना कर दिया।", "Cost refused.");

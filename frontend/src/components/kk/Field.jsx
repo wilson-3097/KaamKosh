@@ -124,24 +124,33 @@ export function OtpBoxes({
 
   const onInput = (index, event) => {
     const typed = event.target.value.replace(/\D/g, "");
-    const at = Math.min(index, value.length);
-    if (typed === "") {
-      commit(value.slice(0, at));
+    // Read the newest digits, not the drawn ones: fast typing outruns the next draw.
+    const current = latest.current;
+    // After a wrong code the next digit starts a new entry, so the old digits are not sent again.
+    if (error && current.length === length && typed !== "") {
+      // The box still holds its old digit in front of what was just typed or pasted.
+      const fresh = typed.length > 1 && current[index] === typed[0] ? typed.slice(1) : typed;
+      focusBox(commit(fresh).length);
       return;
     }
-    const filled = at < value.length;
+    const at = Math.min(index, current.length);
+    if (typed === "") {
+      commit(current.slice(0, at));
+      return;
+    }
+    const filled = at < current.length;
     const next =
       typed.length === 1 || filled
-        ? value.slice(0, at) + typed.slice(-1) + value.slice(at + 1)
-        : value.slice(0, at) + typed;
+        ? current.slice(0, at) + typed.slice(-1) + current.slice(at + 1)
+        : current.slice(0, at) + typed;
     const clean = commit(next);
     focusBox(typed.length === 1 || filled ? at + 1 : clean.length);
   };
 
   const onKeyDown = (index, event) => {
-    if (event.key === "Backspace" && !value[index] && index > 0) {
+    if (event.key === "Backspace" && !latest.current[index] && index > 0) {
       event.preventDefault();
-      commit(value.slice(0, index - 1));
+      commit(latest.current.slice(0, index - 1));
       focusBox(index - 1);
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();

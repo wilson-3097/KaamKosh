@@ -136,6 +136,17 @@ describe("voiceReducer", () => {
     expect(inputModeOf(state, false)).toBe("text");
   });
 
+  it("closing a reply brings the Type and Speak pills back", () => {
+    const state = run([
+      { type: "typing", open: true },
+      { type: "think", heard: "typed" },
+      { type: "reply", response: saved },
+      { type: "dismiss" },
+    ]);
+    expect(state.typing).toBe(false);
+    expect(inputModeOf(state, true)).toBe("voice");
+  });
+
   it("a blocked mic opens the text box with its banner and no sheet", () => {
     let state = run([{ type: "permission" }, { type: "blocked" }]);
     expect(state.phase).toBe("idle");
@@ -155,6 +166,7 @@ describe("voiceReducer", () => {
     expect(state.phase).toBe("idle");
     expect(state.micBlocked).toBe(true);
     expect(state.localError).toBe("mic_blocked");
+    expect(inputModeOf(state, true)).toBe("text");
   });
 
   it("keeps the context, and the same context is the same state", () => {

@@ -430,7 +430,7 @@ describe("tap actions", () => {
       decided_by_hi: "मीना",
     });
     const yes = await api.decide(request.id, { decision: "yes" });
-    expect(yes.reply.en).toBe("Cost approved: ₹1800.");
+    expect(yes.reply.en).toBe("Cost approved: ₹1,800.");
     expect((await api.job(139)).timeline[0]).toMatchObject({ decision: "yes", reason: null });
 
     expect((await failure(api.decide(request.id, { decision: "maybe" }))).code).toBe("bad_request");
