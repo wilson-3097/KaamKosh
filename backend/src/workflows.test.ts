@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { SAMPLES } from "@kaamkosh/shared/samples";
-import type { JobDetail, JobSummary } from "@kaamkosh/shared/types";
+import type { JobDetail, JobSummary, SayResponse } from "@kaamkosh/shared/types";
 import { closeTestDb, IST_0001, IST_2359, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
@@ -140,16 +140,17 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
   const before = (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM job_update"))[0]?.n;
+  // From P1 item 1 these ask, by a tap, instead of asking the speaker to say it again.
   const several = await kit.say(t, { text: "Sharma ji ki gaadi, kaam ho gaya" });
-  assert.equal(several.reply?.en, "2 jobs match. Open one and say it again.");
-  assert.equal(several.card?.kind === "answer" && several.card.list.length, 2);
+  assert.equal(several.reply?.en, "Which job?");
+  assert.equal(several.card?.kind === "question" && several.card.choices.length, 2);
   assert.equal(
     (await kit.say(t, { text: "Reddy ji ki Baleno, kaam ho gaya" })).reply?.en,
-    "No open job by that name.",
+    "Not found. Start a new job for Reddy ji?",
   );
   assert.equal(
     (await kit.say(t, { text: "Verma ji ki Activa, kaam ho gaya" })).reply?.en,
-    "No open job by that name.",
+    "No open job for this vehicle. Start a new one?",
   );
   assert.equal(
     (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM job_update"))[0]?.n,
@@ -161,6 +162,137 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   assert.deepEqual(
     [j?.total, j?.payment],
     [0, "received"].map((x, i) => (i === 0 ? 500 : x)),
+  );
+});
+
+// ---------------------------------------------------------------- W8: new job by voice (P1 item 1)
+
+type Choices = Extract<NonNullable<SayResponse["card"]>, { kind: "question" }>["choices"];
+const choicesOf = (r: SayResponse): Choices => {
+  assert.equal(r.card?.kind, "question", r.reply?.en);
+  return r.card?.kind === "question" ? r.card.choices : [];
+};
+/** A tap on a choice: the same sentence again, with its job or `create`, as a new request. */
+const tap = (kit: Kit, token: string, c: Choices[number]) =>
+  kit.say(token, {
+    text: c.text,
+    source: "choice",
+    ...(c.job_id !== undefined ? { job_id: String(c.job_id) } : {}),
+    ...(c.create ? { create: "true" } : {}),
+  });
+
+for (const deva of [false, true]) {
+  test(`W8: Meena's new-job line makes job 142, ${deva ? "Devanagari" : "Latin"}`, async () => {
+    const kit = await makeKit();
+    const t = await kit.login(...MEENA);
+    const r = await kit.say(t, { text: script(S(7), deva) });
+    assert.equal(r.reply?.en, S(7).en);
+    assert.equal(r.intent, "new_job");
+    assert.equal(r.card?.kind, "saved");
+    const { detail } = await pageOf(kit, t, 142);
+    const j = detail.job;
+    assert.deepEqual(
+      [j.customer, j.vehicle, j.status, j.assignee, j.due, j.is_repeat],
+      ["Verma ji", "Activa", "new", "Raju", "2026-11-29", true],
+    );
+    assert.equal(j.complaint, deva ? "self start नहीं हो रहा" : "self start nahi ho raha");
+    assert.equal(detail.timeline.length, 0);
+  });
+}
+
+test("W8: a second new job for an open vehicle asks before a duplicate; both taps work", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...MEENA);
+  await kit.say(t, { text: S(7).latin });
+  const again = await kit.say(t, { text: "Naya job, Verma ji ki Activa, brake dheela hai" });
+  assert.equal(again.reply?.en, "A job is already open for this vehicle. Add to it?");
+  const [add, make] = choicesOf(again);
+  assert.ok(add?.job_id && make?.create);
+  const jobCount = (await jobsOf(kit, t)).length;
+
+  const added = await tap(kit, t, add);
+  assert.equal(added.reply?.en, "Saved on job 142 (Verma ji, Activa): finding.");
+  assert.equal((await jobsOf(kit, t)).length, jobCount, "no duplicate");
+  const { detail } = await pageOf(kit, t, 142);
+  assert.equal(detail.timeline[0]?.diagnosis, "brake dheela hai");
+
+  const made = await tap(kit, t, make);
+  assert.equal(made.reply?.en, "New job 143 for Verma ji.");
+  assert.equal((await jobsOf(kit, t)).length, jobCount + 1);
+});
+
+test("W8: an update that fits no job asks 'Naya job banaoon?', answered by a tap", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const q = await kit.say(t, { text: "Reddy ji ki Baleno, oil leak hai, kaam ho gaya" });
+  assert.equal(q.reply?.en, "Not found. Start a new job for Reddy ji?");
+  const [make] = choicesOf(q);
+  assert.ok(make?.create);
+  const made = await tap(kit, t, make);
+  assert.equal(
+    made.reply?.en,
+    "New job 142. Saved on job 142 (Reddy ji, Baleno): finding, completed.",
+  );
+  const j = (await jobsOf(kit, t)).find((x) => x.number === 142);
+  assert.deepEqual(
+    [j?.customer, j?.vehicle, j?.status, j?.assignee, j?.is_repeat],
+    ["Reddy ji", "Baleno", "completed", "Raju", false],
+  );
+  // Known, no open job: the same tap makes a Repeat job for the Activa.
+  const q2 = await kit.say(t, { text: "Verma ji ki Activa, kaam chalu" });
+  const [make2] = choicesOf(q2);
+  assert.ok(make2);
+  const made2 = await tap(kit, t, make2);
+  assert.match(made2.reply?.en ?? "", /^New job 143\. Saved on job 143 \(Verma ji, Activa\)/);
+  assert.equal((await jobsOf(kit, t)).find((x) => x.number === 143)?.is_repeat, true);
+  // Undo removes the job made with the update.
+  assert.equal(
+    (await kit.say(t, { text: "hata do" })).reply?.en,
+    "Removed the last change on Verma ji.",
+  );
+  assert.equal(
+    (await jobsOf(kit, t)).find((x) => x.number === 143),
+    undefined,
+  );
+});
+
+test("W8: several fit, a tap picks the job", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const q = await kit.say(t, { text: "Sharma ji ki gaadi, kaam chalu" });
+  const pick = choicesOf(q).find((c) => c.title.startsWith("140 "));
+  assert.ok(pick);
+  const r = await tap(kit, t, pick);
+  assert.equal(r.reply?.en, "Saved on job 140 (Sharma ji, WagonR): in progress.");
+});
+
+test("W8: the 2-minute rule sends an update that names nothing to the job just touched", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  await kit.say(t, { text: S(4).latin });
+  kit.clock.advance(60_000);
+  const r = await kit.say(t, { text: "1500 rupaye liye" });
+  assert.equal(r.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
+  kit.clock.advance(121_000);
+  const late = await kit.say(t, { text: "1500 rupaye liye" });
+  assert.equal(late.reply?.en, "Which job?");
+  assert.equal(choicesOf(late).length, 3);
+});
+
+test("W8: a new job with nothing named asks for the name; undo removes a new job", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...MEENA);
+  const r = await kit.say(t, { text: "Naya job, brake kharab hai" });
+  assert.equal(r.reply?.en, "Say the customer or the vehicle.");
+  assert.deepEqual(r.card, { kind: "error", retry: false });
+  await kit.say(t, { text: S(7).latin });
+  assert.equal(
+    (await kit.say(t, { text: "hata do" })).reply?.en,
+    "Removed the last change on Verma ji.",
+  );
+  assert.equal(
+    (await jobsOf(kit, t)).find((x) => x.number === 142),
+    undefined,
   );
 });
 
@@ -212,4 +344,5 @@ test("Meena sees the same shop and a manager's P1 lines say 'not available yet'"
   assert.equal((await jobsOf(kit, t)).length, 25);
   assert.equal((await kit.say(t, { text: S(10).latin })).reply?.en, "Not available yet.");
   assert.equal((await kit.say(t, { text: S(9).latin })).reply?.en, "Not available yet.");
+  assert.equal((await kit.say(t, { text: S(8).latin })).reply?.en, "Not available yet.");
 });

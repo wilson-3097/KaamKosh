@@ -1,7 +1,7 @@
 // Every value the design marks "a proposal" or "unconfirmed" lives here, so one edit changes it.
 import type { Feature } from "@kaamkosh/shared/types";
 
-export const FEATURES: Feature[] = []; // P1 items switched on (design section 8)
+export const FEATURES: Feature[] = ["new_job"]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
@@ -22,6 +22,7 @@ export const STT_TIMEOUT_MS = 6000;
 export const MODEL_TIMEOUT_MS = 4000;
 export const ACTIVE_HOURS = 48;
 export const NAHI_UNDO_MS = 30_000;
+export const RECENT_MS = 2 * 60_000; // the 2-minute rule (design 5.3, P1 item 1)
 export const STALE_CLAIM_MS = 15_000;
 export const PROVIDER_OFF_MS = 10 * 60_000; // after a payment or auth refusal, try the provider again
 export const MODEL_MAX_ENTRIES = 40;

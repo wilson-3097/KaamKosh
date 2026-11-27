@@ -198,4 +198,42 @@ export const r20 = (): Line => ({
   en: "Nothing heard. Hold the phone closer.",
 });
 export const r21 = (): Line => ({ hi: "यह अभी नहीं आता।", en: "Not available yet." });
+
+// ---------------------------------------------------------------- P1 item 1: new job and the questions
+
+export const r24 = (n: number, customer: string | null, spoken: string | null): Line => {
+  const who = spokenOr(customer, spoken);
+  return {
+    hi: who ? `${who} का नया job बन गया, number ${n}।` : `नया job बन गया, number ${n}।`,
+    en: `New job ${n}${customer ? ` for ${customer}` : ""}.`,
+  };
+};
+
+type Named = {
+  customer: string | null;
+  customerSpoken?: string | null;
+  vehicle: string | null;
+  vehicleSpoken?: string | null;
+};
+/** "{customer} की {vehicle}", or the one that is known. */
+const whoseHi = (f: Named) =>
+  join([spokenOr(f.customer, f.customerSpoken), spokenOr(f.vehicle, f.vehicleSpoken)], " की ");
+
+export const r25 = (f: Named): Line => ({
+  hi: `${whoseHi(f) || "इस"} का खुला job नहीं है। नया job बनाऊँ?`,
+  en: "No open job for this vehicle. Start a new one?",
+});
+export const r26 = (customerSaid: string, vehicleSaid: string | null): Line => ({
+  hi: `${join([customerSaid, vehicleSaid], " की ")} नहीं मिली। नया job बनाऊँ?`,
+  en: `Not found. Start a new job for ${customerSaid}?`,
+});
+export const r27 = (f: Named): Line => ({
+  hi: `${whoseHi(f) || "इस"} का job पहले से खुला है। उसी में जोड़ूँ?`,
+  en: "A job is already open for this vehicle. Add to it?",
+});
+export const r28 = (): Line => ({ hi: "कौन सा job?", en: "Which job?" });
+export const r29 = (): Line => ({
+  hi: "Customer या गाड़ी का नाम बोलिए।",
+  en: "Say the customer or the vehicle.",
+});
 export const r39 = (): Line => ({ hi: "इसका जवाब अभी नहीं है।", en: "No answer for that yet." });

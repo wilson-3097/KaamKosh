@@ -2,10 +2,17 @@
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Card, JobStatus, JobSummary } from "@kaamkosh/shared/types";
 import type { HistoryJob, JobFacts, ShopDb } from "../shopdb.ts";
-import { istDay } from "../time.ts";
-import { toLatin } from "./names.ts";
+import { addDays, istDay } from "../time.ts";
+import { sameStrict, toLatin } from "./names.ts";
 import * as reply from "./reply.ts";
-import type { Found, Note, Outcome, Req, Understood } from "./types.ts";
+import {
+  emptyUnderstood,
+  type Found,
+  type Note,
+  type Outcome,
+  type Req,
+  type Understood,
+} from "./types.ts";
 
 export type LastChange = {
   kind: "update" | "naya job" | "badlav" | "confirm";
@@ -49,6 +56,11 @@ function customerName(said: string): { name: string; spoken: string | null } {
   return { name: latin, spoken: text };
 }
 
+const jobTitle = (j: JobSummary) =>
+  `${j.number} · ${j.customer ?? "?"} · ${[j.vehicle, j.plate_last4].filter(Boolean).join(" ")}`.trim();
+const jobSubtitle = (j: JobSummary) =>
+  [STATUS_EN[j.status], j.assignee].filter(Boolean).join(" · ");
+
 function severalOutcome(jobs: JobSummary[], solo: boolean): Outcome {
   if (solo || jobs.length === 0) return errorCard(reply.r14());
   return {
@@ -57,9 +69,8 @@ function severalOutcome(jobs: JobSummary[], solo: boolean): Outcome {
       kind: "answer",
       about: null,
       list: jobs.map((j) => ({
-        title:
-          `${j.number} · ${j.customer ?? "?"} · ${[j.vehicle, j.plate_last4].filter(Boolean).join(" ")}`.trim(),
-        subtitle: [STATUS_EN[j.status], j.assignee].filter(Boolean).join(" · "),
+        title: jobTitle(j),
+        subtitle: jobSubtitle(j),
         amount: null,
         payment: null,
         job_id: j.id,
@@ -68,9 +79,186 @@ function severalOutcome(jobs: JobSummary[], solo: boolean): Outcome {
   };
 }
 
+// ---------------------------------------------------------------- questions (P1 item 1, design 5.4)
+// A tap answers a question: the app sends the same sentence again with `job_id` and source "choice", or `create`.
+
+type Choice = Extract<Card, { kind: "question" }>["choices"][number];
+const question = (line: { hi: string; en: string }, choices: Choice[]): Outcome => ({
+  reply: line,
+  card: { kind: "question", choices },
+});
+const pickJob = (j: JobSummary, text: string): Choice => ({
+  title: jobTitle(j),
+  subtitle: jobSubtitle(j),
+  text,
+  job_id: j.id,
+});
+const makeNew = (who: (string | null)[], text: string): Choice => ({
+  title: "New job",
+  subtitle: who.filter(Boolean).join(" · "),
+  text,
+  create: true,
+});
+
+/** Where a new job goes: the entry's vehicle or customer, the found job's, or records made from the names said. */
+type Place = { customerId: number | null; machineId: number | null };
+async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Place | null> {
+  switch (found.kind) {
+    case "no_active": {
+      const id = Number(found.ref.slice(1));
+      return found.ref.startsWith("v")
+        ? { machineId: id, customerId: await shop.machineCustomer(id) }
+        : { customerId: id, machineId: null };
+    }
+    case "job": {
+      const f = await shop.jobFacts(found.job_id);
+      return f && { customerId: f.customer_id, machineId: f.machine_id };
+    }
+    case "customer": {
+      const customerId =
+        found.customer_id ??
+        (found.new_name ? await shop.insertCustomer(customerName(found.new_name)) : null);
+      return { customerId, machineId: null };
+    }
+    case "none_fit": {
+      const t = u.target;
+      if (!t.customer_said) return null;
+      const customerId = await shop.insertCustomer(customerName(t.customer_said));
+      const v = t.vehicle_said ? customerName(t.vehicle_said) : null;
+      const machineId = v
+        ? await shop.insertMachine({
+            customerId,
+            label: v.name,
+            spoken: v.spoken,
+            plateLast4: t.plate_last4,
+          })
+        : null;
+      return { customerId, machineId };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
+async function repeatFor(p: Place, shop: ShopDb): Promise<boolean> {
+  const target =
+    p.machineId !== null
+      ? { machineId: p.machineId }
+      : p.customerId !== null
+        ? { customerId: p.customerId }
+        : null;
+  if (!target) return false;
+  const jobs = await shop.historyJobs(target);
+  return jobs.length > 0 && jobs.every((j) => j.status === "completed");
+}
+
+const DUE_DAYS: Record<string, number> = { today: 0, tomorrow: 1, day_after: 2 };
+/** today, tomorrow, day_after or a real YYYY-MM-DD, in India time; anything else is no due day. */
+export function dueDate(due: string | null, now: Date): string | null {
+  if (due === null) return null;
+  const n = DUE_DAYS[due];
+  if (n !== undefined) return addDays(istDay(now), n);
+  const d = new Date(`${due}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(due) &&
+    !Number.isNaN(d.getTime()) &&
+    d.toISOString().startsWith(due)
+    ? due
+    : null;
+}
+
+/** new_job (P1 item 1, design 5.4). Opens a job card with no update, so the job stays `new`. */
+export async function applyNewJob(
+  u: Understood,
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+  opts: { create: boolean },
+): Promise<Outcome & { change: LastChange | null }> {
+  const f = u.fields;
+  if (found.kind === "several") {
+    const jobs = await severalJobs(shop, found.job_ids.slice(0, 3));
+    if (jobs.length === 0) return { ...errorCard(reply.r29()), change: null };
+    return {
+      ...question(
+        reply.r28(),
+        jobs.map((j) => pickJob(j, req.transcript)),
+      ),
+      change: null,
+    };
+  }
+  if (found.kind === "job") {
+    const facts = await shop.jobFacts(found.job_id);
+    // "Usi mein jodoon?" answered yes, or a job picked: the complaint goes on it as a finding.
+    if (facts && found.chosen_by === "choice") {
+      if (!f.complaint) return { ...errorCard(reply.r19()), change: null };
+      const add = emptyUnderstood("update_job");
+      add.fields.diagnosis = f.complaint;
+      return applyUpdate(add, found, req, [], shop, now);
+    }
+    if (facts && facts.status !== "completed" && !opts.create) {
+      const j = await shop.summary(found.job_id);
+      const line = reply.r27({
+        customer: facts.customer,
+        customerSpoken: facts.customer_spoken,
+        vehicle: facts.vehicle,
+        vehicleSpoken: facts.vehicle_spoken,
+      });
+      return {
+        ...question(line, [
+          pickJob(j, req.transcript),
+          makeNew([facts.customer, facts.vehicle], req.transcript),
+        ]),
+        change: null,
+      };
+    }
+  }
+  const place = await placeFor(found, u, shop);
+  if (!place) return { ...errorCard(reply.r29()), change: null };
+
+  const member = f.assignee_said
+    ? (await shop.members()).find((m) =>
+        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
+      )
+    : undefined;
+  const due = dueDate(f.due, now);
+  const job = await shop.insertJob({
+    customerId: place.customerId,
+    machineId: place.machineId,
+    complaint: f.complaint,
+    assignedTo: member?.id ?? null,
+    createdBy: req.userId,
+    at: now,
+    due,
+    isRepeat: await repeatFor(place, shop),
+  });
+  const summary = await shop.summary(job.id);
+  const facts = await shop.jobFacts(job.id);
+  const changes: { field: string; value: string | number }[] = [];
+  if (f.complaint) changes.push({ field: "complaint", value: f.complaint });
+  if (member) changes.push({ field: "assignee", value: member.name });
+  if (due) changes.push({ field: "due", value: due });
+  return {
+    reply: reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
+    card: { kind: "saved", job: summary, changes, can_undo: true },
+    // No update: the undo removes the job, and is refused once anyone has added to it (update id 0).
+    change: {
+      kind: "naya job",
+      job_ids: [job.id],
+      update_id: 0,
+      at: now.toISOString(),
+      made_job: true,
+    },
+  };
+}
+
 async function severalJobs(shop: ShopDb, ids: number[]): Promise<JobSummary[]> {
   return Promise.all(ids.map((id) => shop.summary(id)));
 }
+
+/** `asks`: P1 item 1 is on, so a shop asks questions 25, 26 and 28 where P0 says the sentence again. */
+export type ApplyOpts = { asks: boolean; create: boolean };
 
 export async function applyUpdate(
   u: Understood,
@@ -79,13 +267,61 @@ export async function applyUpdate(
   notes: Note[],
   shop: ShopDb,
   now: Date,
+  opts: ApplyOpts = { asks: false, create: false },
 ): Promise<Outcome & { change: LastChange | null }> {
   const solo = (await shop.shop()).kind === "solo";
-  if (found.kind === "several")
-    return { ...severalOutcome(await severalJobs(shop, found.job_ids), solo), change: null };
-  if (found.kind === "no_active" || found.kind === "none_fit")
-    return { ...errorCard(reply.r13()), change: null };
-  if (found.kind === "none_named") return { ...errorCard(reply.r14()), change: null };
+  const asks = opts.asks && !solo;
+  if (found.kind === "several") {
+    const jobs = await severalJobs(shop, found.job_ids);
+    if (asks && jobs.length > 0)
+      return {
+        ...question(
+          reply.r28(),
+          jobs.slice(0, 3).map((j) => pickJob(j, req.transcript)),
+        ),
+        change: null,
+      };
+    return { ...severalOutcome(jobs, solo), change: null };
+  }
+  // "Naya job banaoon?" answered by a tap: the job is made with this update.
+  let place: Place | null = null;
+  if (found.kind === "no_active" || found.kind === "none_fit") {
+    if (opts.create && !solo) place = await placeFor(found, u, shop);
+    if (!place && asks && found.kind === "no_active") {
+      const e = (await shop.entries()).find((x) => x.ref === found.ref);
+      const line = reply.r25({
+        customer: e?.customer ?? null,
+        customerSpoken: e?.customer_spoken,
+        vehicle: e?.vehicle ?? null,
+        vehicleSpoken: e?.vehicle_spoken,
+      });
+      return {
+        ...question(line, [makeNew([e?.customer ?? null, e?.vehicle ?? null], req.transcript)]),
+        change: null,
+      };
+    }
+    const said = u.target.customer_said;
+    if (!place && asks && said) {
+      const line = reply.r26(said, u.target.vehicle_said);
+      return {
+        ...question(line, [makeNew([said, u.target.vehicle_said], req.transcript)]),
+        change: null,
+      };
+    }
+    if (!place) return { ...errorCard(reply.r13()), change: null };
+  }
+  if (found.kind === "none_named") {
+    const recent = asks ? (await shop.listJobs()).slice(0, 3) : [];
+    if (recent.length > 0)
+      return {
+        ...question(
+          reply.r28(),
+          recent.map((j) => pickJob(j, req.transcript)),
+        ),
+        change: null,
+      };
+    return { ...errorCard(reply.r14()), change: null };
+  }
 
   const f = u.fields;
   const paymentNote = isPaymentNote(u);
@@ -97,7 +333,23 @@ export async function applyUpdate(
   if (found.kind === "job") {
     jobId = found.job_id;
     chosenBy = found.chosen_by;
+  } else if (place) {
+    // A job made by `create: true` from an update: no complaint, with the speaker, Repeat by the usual rule.
+    jobId = (
+      await shop.insertJob({
+        customerId: place.customerId,
+        machineId: place.machineId,
+        complaint: null,
+        assignedTo: req.userId,
+        createdBy: req.userId,
+        at: now,
+        isRepeat: await repeatFor(place, shop),
+      })
+    ).id;
+    madeJob = true;
+    chosenBy = "choice";
   } else {
+    if (found.kind !== "customer") throw new Error(`no job for ${found.kind}`); // answered above
     // The solo rule: always a new job with one update, under the customer when one is named.
     let customerId = found.customer_id;
     if (customerId === null && found.new_name) {
@@ -145,6 +397,7 @@ export async function applyUpdate(
     vehicle: facts?.vehicle ?? null,
     vehicleSpoken: facts?.vehicle_spoken ?? null,
     jobNumber: summary.number,
+    newJob: place !== null,
     diagnosis: f.diagnosis,
     work: f.work_done,
     needs: f.needs,
@@ -182,7 +435,7 @@ export async function applyUpdate(
     card,
     reply: line,
     change: {
-      kind: "update",
+      kind: place !== null ? "naya job" : "update",
       job_ids: [jobId],
       update_id: updateId,
       at: now.toISOString(),

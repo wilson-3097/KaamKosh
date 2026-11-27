@@ -203,3 +203,14 @@ test("reply 33 is never returned in P0", () => {
     assert.ok(!("reject" in r && r.reject === 33));
   }
 });
+
+test("a new job keeps a complaint made of the transcript's words and drops an invented one", () => {
+  const text = "Naya job, Verma ji ki Activa, self start nahi ho raha";
+  const u = emptyUnderstood("new_job");
+  u.fields.complaint = "self start nahi ho raha";
+  const ok = check(u, text, TEAM_CTX);
+  assert.ok("u" in ok && ok.u.fields.complaint === "self start nahi ho raha");
+  u.fields.complaint = "engine replaced for free";
+  const bad = check(u, text, TEAM_CTX);
+  assert.ok("u" in bad && bad.u.fields.complaint === null);
+});

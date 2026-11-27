@@ -32,6 +32,14 @@ export type ShopDb = {
   insertCustomer(c: { name: string; spoken: string | null }): Promise<number>;
   /** Takes the next job number of the shop. */
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
+  insertMachine(m: {
+    customerId: number;
+    label: string;
+    spoken: string | null;
+    plateLast4: string | null;
+  }): Promise<number>;
+  /** The customer of this shop's machine, or null. */
+  machineCustomer(machineId: number): Promise<number | null>;
   insertUpdate(u: NewUpdate): Promise<number>;
   /** True when the job already has a live charged or total amount (reply 3 is added for the next one). */
   hasPricedUpdate(jobId: number): Promise<boolean>;
@@ -71,6 +79,8 @@ export type NewJob = {
   assignedTo: number | null;
   createdBy: number;
   at: Date;
+  due?: string | null; // YYYY-MM-DD
+  isRepeat?: boolean;
 };
 
 export type NewUpdate = {
@@ -309,8 +319,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     async insertJob(j) {
       // The caller holds the shop's advisory lock, so max + 1 cannot be taken twice.
       const rows = await db.query<{ id: number; number: number }>(
-        `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at)
-         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7)
+        `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at,
+                          due_date, is_repeat)
+         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING id, number`,
         [
           shopId,
@@ -320,9 +331,30 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           j.assignedTo,
           j.createdBy,
           j.at.toISOString(),
+          j.due ?? null,
+          j.isRepeat ?? false,
         ],
       );
       return rows[0] as { id: number; number: number };
+    },
+
+    async insertMachine(m) {
+      const rows = await db.query<{ id: number }>(
+        `INSERT INTO machine (shop_id, customer_id, label, label_spoken, plate_last4)
+         SELECT $1, id, $3, $4, $5 FROM customer WHERE id = $2 AND shop_id = $1 RETURNING id`,
+        [shopId, m.customerId, m.label, m.spoken, m.plateLast4],
+      );
+      const row = rows[0];
+      if (!row) throw new Error(`customer ${m.customerId} is not in shop ${shopId}`);
+      return row.id;
+    },
+
+    async machineCustomer(machineId) {
+      const rows = await db.query<{ customer_id: number }>(
+        "SELECT customer_id FROM machine WHERE id = $1 AND shop_id = $2",
+        [machineId, shopId],
+      );
+      return rows[0]?.customer_id ?? null;
     },
 
     async insertUpdate(u) {

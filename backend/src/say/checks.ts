@@ -16,9 +16,16 @@ export function check(
 ): { u: Understood; notes: Note[] } | { reject: 19 | 33 } {
   const out = structuredClone(u);
   const notes: Note[] = [];
+  const f = out.fields;
+  const said = new Set(tokenize(text).tokens.map((t) => t.norm));
+  const fromTranscript = (value: string) => tokenize(value).tokens.every((t) => said.has(t.norm));
+  // A new job saves only its complaint as text; due and assignee are checked where they are applied.
+  if (out.intent === "new_job") {
+    if (f.complaint !== null && !fromTranscript(f.complaint)) f.complaint = null;
+    return { u: out, notes };
+  }
   // Other intents are the pipeline's business; only a record to save is checked here.
   if (out.intent !== "update_job") return { u: out, notes };
-  const f = out.fields;
 
   if (f.amount !== null) {
     const found = findAmounts(text, ctx);
@@ -37,11 +44,10 @@ export function check(
 
   // Each text field is made of words from the transcript. One that is not is dropped, and the
   // transcript is stored as the work done (the words are never lost, nothing is invented).
-  const said = new Set(tokenize(text).tokens.map((t) => t.norm));
   let invented = false;
   for (const key of TEXT_FIELDS) {
     const value = f[key];
-    if (value !== null && !tokenize(value).tokens.every((t) => said.has(t.norm))) {
+    if (value !== null && !fromTranscript(value)) {
       f[key] = null;
       invented = true;
     }

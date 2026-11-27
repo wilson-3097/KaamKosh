@@ -1,5 +1,6 @@
 // Finding the job (design 5.3). A spoken name beats the open page, unless it names the page's own customer or vehicle.
-// P0 asks no questions and skips the 2-minute rule (design 5.4): several fit, or nothing fits, and the speaker says it again.
+// A tapped choice fixes the job whatever the sentence names. The 2-minute rule (P1 item 1) is the caller's `recent`:
+// the job this session touched in the last 2 minutes, passed only where the rule applies.
 import type { ShopDb } from "../shopdb.ts";
 import type { Found, ParseCtx, Understood } from "./types.ts";
 
@@ -56,7 +57,10 @@ export async function resolve(
   ctx: ParseCtx,
   pageJobId: number | null,
   shop: ShopDb,
+  opts: { choice?: boolean; recent?: number | null } = {},
 ): Promise<Found> {
+  if (opts.choice && pageJobId !== null)
+    return { kind: "job", job_id: pageJobId, chosen_by: "choice" };
   if (ctx.shopKind === "solo") return resolveSolo(u, ctx, pageJobId, shop);
   const t = u.target;
 
@@ -99,5 +103,7 @@ export async function resolve(
     return { kind: "no_active", ref: alts[0] as string };
   }
 
-  return t.named ? { kind: "none_fit" } : { kind: "none_named" };
+  if (t.named) return { kind: "none_fit" };
+  if (opts.recent != null) return { kind: "job", job_id: opts.recent, chosen_by: "recent" };
+  return { kind: "none_named" };
 }
