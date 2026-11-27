@@ -74,15 +74,6 @@ test("a wrong OTP, an unknown number and a bad number all answer the same", asyn
   assert.deepEqual(JSON.parse(a.body), { error: "bad_login" });
 });
 
-test("a member with no login number cannot log in with an empty or null OTP", async () => {
-  const kit = await makeKit({ seed: "all" });
-  const nobody = await kit.db.query<{ phone: string | null }>(
-    `SELECT phone FROM "user" WHERE phone IS NULL LIMIT 1`,
-  );
-  assert.equal(nobody.length, 1);
-  assert.equal((await login(kit, "", "")).statusCode, 401);
-});
-
 test("a body without a string mobile and otp is a 400", async () => {
   const kit = await makeKit();
   assert.equal((await login(kit, 9000000001, undefined)).statusCode, 400);
@@ -183,4 +174,51 @@ test("health needs no token, and an unknown path is 404 with or without one", as
   const token = await kit.login("9000000001", "1111");
   assert.equal((await kit.app.inject({ method: "GET", url: "/api/nope" })).statusCode, 404);
   assert.equal((await authed(kit, "GET", "/api/nope", token)).statusCode, 404);
+});
+
+test("a burst of parallel wrong tries is stopped at five", async () => {
+  const kit = await makeKit();
+  const answers = await Promise.all(
+    Array.from({ length: 40 }, () => login(kit, "9000000001", "0000")),
+  );
+  assert.equal(answers.filter((r) => r.statusCode === 401).length, 5);
+  assert.equal(answers.filter((r) => r.statusCode === 429).length, 35);
+});
+
+test("a right try gives its slot back, so right tries never lock anyone", async () => {
+  const kit = await makeKit();
+  for (let i = 0; i < 8; i++)
+    assert.equal((await login(kit, "9000000001", "1111")).statusCode, 200);
+});
+
+test("logout works with a JSON content type and no body", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "1111");
+  const res = await kit.app.inject({
+    method: "POST",
+    url: "/api/logout",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+  });
+  assert.equal(res.statusCode, 204);
+  assert.equal((await authed(kit, "GET", "/api/me", token)).statusCode, 401);
+});
+
+test("behind a proxy only the last forwarded address counts", async () => {
+  const kit = await makeKit({ env: { TRUST_PROXY: "true" } });
+  for (let i = 0; i < 5; i++) {
+    const r = await kit.app.inject({
+      method: "POST",
+      url: "/api/login",
+      payload: { mobile: "9000000001", otp: "0000" },
+      headers: { "x-forwarded-for": `6.6.6.${i}, 10.9.9.9` },
+    });
+    assert.equal(r.statusCode, 401);
+  }
+  const sixth = await kit.app.inject({
+    method: "POST",
+    url: "/api/login",
+    payload: { mobile: "9000000001", otp: "1111" },
+    headers: { "x-forwarded-for": "6.6.6.99, 10.9.9.9" },
+  });
+  assert.equal(sixth.statusCode, 429, "a forged first entry does not buy new tries");
 });

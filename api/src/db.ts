@@ -46,7 +46,18 @@ export async function connect(url: string): Promise<Db> {
   pg.types.setTypeParser(PG_INT8, parseInt8);
   pg.types.setTypeParser(PG_DATE, parseDate);
   pg.types.setTypeParser(PG_TIMESTAMPTZ, parseTimestamptz);
-  const pool = new pg.Pool({ connectionString: url, max: 5 });
+  // libpq's sslmode=require means "encrypt, do not verify the certificate". node-postgres reads it as
+  // verify-full, which fails against Supabase's own CA. uselibpqcompat restores the libpq meaning.
+  const compat =
+    /sslmode=require/.test(url) && !/uselibpqcompat/.test(url)
+      ? `${url}${url.includes("?") ? "&" : "?"}uselibpqcompat=true`
+      : url;
+  const pool = new pg.Pool({
+    connectionString: compat,
+    max: 5,
+    connectionTimeoutMillis: 5000, // a paused database fails health with 503 instead of hanging
+    statement_timeout: 15_000,
+  });
   // An idle client can be dropped by the server; that must not crash the process.
   pool.on("error", (err) => console.error("database pool error:", err.message));
   await pool.query(schema);

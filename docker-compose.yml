@@ -34,6 +34,8 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # true only behind Cloud Run (one proxy hop).
+      TRUST_PROXY: ${TRUST_PROXY:-}
       # Not a secret. Set to the live link's address once it exists.
       LIVE_URL: ""
     healthcheck:

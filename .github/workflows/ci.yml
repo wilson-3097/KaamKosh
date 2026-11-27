@@ -7,6 +7,20 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kaamkosh
+          POSTGRES_PASSWORD: kaamkosh
+          POSTGRES_DB: kaamkosh
+        ports:
+          - 5442:5432
+        options: >-
+          --health-cmd "pg_isready -U kaamkosh -d kaamkosh" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      # Lets the database tests that need a real Postgres run (the advisory lock, the type parsers).
+      DATABASE_URL: postgres://kaamkosh:kaamkosh@localhost:5442/kaamkosh
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

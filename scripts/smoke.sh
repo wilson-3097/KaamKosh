@@ -27,6 +27,13 @@ token=$(printf '%s' "$login" | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
 curl -s -H "authorization: Bearer $token" "$base/api/jobs" | grep -q 'Sharma' || fail "Imran's jobs do not mention Sharma"
 echo "ok  Imran logs in and sees Sharma ji"
 
+# 3b. A job page opens, and logout ends the session.
+job=$(curl -s -H "authorization: Bearer $token" "$base/api/jobs" | grep -oE '"id":[0-9]+' | head -n 1 | cut -d: -f2)
+[ "$(code -H "authorization: Bearer $token" "$base/api/jobs/$job")" = "200" ] || fail "a job page does not open"
+[ "$(code -X POST -H "authorization: Bearer $token" -H 'content-type: application/json' "$base/api/logout")" = "204" ] || fail "logout is not 204"
+[ "$(code -H "authorization: Bearer $token" "$base/api/me")" = "401" ] || fail "the token still works after logout"
+echo "ok  a job page opens, and logout ends the session"
+
 # 4. A wrong OTP is refused.
 [ "$(code -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"0000"}' "$base/api/login")" = "401" ] || fail "a wrong OTP is not 401"
 echo "ok  a wrong OTP is 401"

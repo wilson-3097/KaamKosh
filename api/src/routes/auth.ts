@@ -95,22 +95,27 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     const mobile = normaliseMobile(body.mobile);
     const key = `${mobile ?? body.mobile.slice(0, 32)}|${req.ip}`;
     live();
-    if ((tries.get(key)?.count ?? 0) >= LOGIN_TRIES) {
+    let entry = tries.get(key);
+    if (entry && entry.count >= LOGIN_TRIES) {
       void reply.header("Retry-After", String(LOGIN_WINDOW_MS / 1000));
       throw new ApiException(429, "slow_down");
     }
+    if (!entry) {
+      // Full: forget the oldest key rather than stop counting new ones.
+      if (tries.size >= MAX_TRACKED_TRIES) tries.delete(tries.keys().next().value as string);
+      entry = { start: now().getTime(), count: 0 };
+      tries.set(key, entry);
+    }
+    // The slot is taken before any await, so a burst of parallel tries cannot all see a count of zero.
+    entry.count++;
     const user = mobile
       ? (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]
       : undefined;
-    if (!user || user.otp === null || user.otp !== body.otp) {
-      if (tries.size < MAX_TRACKED_TRIES) {
-        const entry = tries.get(key) ?? { start: now().getTime(), count: 0 };
-        entry.count++;
-        tries.set(key, entry);
-      }
+    if (!user || user.otp === null || user.otp !== body.otp)
       throw new ApiException(401, "bad_login");
-    }
-    tries.delete(key);
+    // A right try gives its slot back: only wrong tries count (plan decision 4).
+    entry.count--;
+    if (entry.count <= 0 && tries.get(key) === entry) tries.delete(key);
     const token = randomBytes(32).toString("base64url");
     const at = now().toISOString();
     // shortcut: the token is stored as it is, as design 9 says; hash it before real customer data.
