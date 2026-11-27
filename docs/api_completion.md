@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added sign-up (P1 item 9) and the review-bug fixes.
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added the two-script fields (Hindi and English) for the v2 screens.
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -64,7 +64,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 
 - **Base URL.** Same origin as the app in production. JSON in and out, except `POST /api/say`, which is `multipart/form-data`.
 - **Auth.** After login, send `Authorization: Bearer <token>` on every call except `GET /api/health` and `POST /api/login`. Keep the token on the device. A `401 no_session` means log in again.
-- **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server.
+- **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server. **One script per screen** (design system rule 2): a Hindi screen shows only Devanagari, an English screen only English. See "Two scripts" below for which field to read.
 - **Money** is a whole number of rupees (`1500`). Show it as `₹1,500`.
 - **Dates.** `at`, `completed_at`, `deleted_at` are ISO timestamps in UTC (`2026-11-27T18:16:50.371Z`). `due` is an India calendar day (`2026-11-28`). Show times in India time (UTC+5:30, no daylight saving).
 - **Job status** is `new | in_progress | waiting_parts | completed`. **Payment** is `received | pending | null` (null: not said).
@@ -84,6 +84,21 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 500, 503 | `server_error` | Anything unexpected |
 
 - **Once only.** `POST /api/say`, `/api/undo`, `PATCH /api/jobs/:id` and `POST /api/jobs/:id/confirm` take a `client_id`: make a fresh random string (a UUID) for each user action, 1 to 64 characters. Sending the **same** `client_id` again returns the **same** answer and saves nothing twice. So when a request fails because the network dropped, resend with the same `client_id`. For a new action, make a new one.
+
+### Two scripts: which field to read
+
+| What | English screen | Hindi screen |
+|---|---|---|
+| A name (customer, vehicle, technician, the user) | `customer`, `vehicle`, `assignee`, `author`, `name` | `customer_hi`, `vehicle_hi`, `assignee_hi`, `author_hi`, `name_hi` |
+| A line the server words (`reply`, a summary line) | `.en` | `.hi` |
+| Free text the speaker said (complaint, finding, work done, need, the sentence) | `complaint_t.en`, `work_done_t.en`, `diagnosis_t.en`, `needs_t.en`, `transcript_t.en`, `work.en`, `line.en`, `text.en` | the same with `.hi` |
+| A place | `place` | `place_hi` |
+
+- A `_hi` name is filled whenever the name exists (null only when the name itself is null). When a name has no Devanagari form, `_hi` holds the Latin name, so you can render it without a check.
+- The `_t` fields are **translations**: the sentence rewritten in Devanagari for Hindi and in English for English. They are written by the AI model in the same call that understood the sentence. The raw words as the person said or typed them stay in `complaint`, `work_done`, `transcript` and so on (use those for "as said", for example under a quote mark).
+- **When the model is off** (no key), failed or its answer was rejected, both sides of a `_t` pair hold the raw words, exactly as said (usually Latin letters). That is expected for a typed Hinglish sentence in the no-key build. It is not an error.
+- The seeded sample data has proper Hindi and English for every line.
+- `reply.hi` is Devanagari only (digits and rupee amounts excepted). Names inside it are in Devanagari when the name has a Devanagari form.
 
 ---
 
@@ -111,7 +126,7 @@ Response (`LoginResponse`):
 
 ```json
 {
-  "user": { "id": 3, "name": "Raju", "role": "technician", "shop_name": "Meena Service Centre" },
+  "user": { "id": 3, "name": "Raju", "name_hi": "राजू", "role": "technician", "shop_name": "Meena Service Centre" },
   "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
   "features": ["new_job", "correct", "manager", "signup"],
@@ -157,17 +172,25 @@ Returns `{ "jobs": JobSummary[] }`.
   "id": 37,
   "number": 141,
   "customer": "Sharma ji",
+  "customer_hi": "शर्मा जी",
   "vehicle": "Swift",
+  "vehicle_hi": "स्विफ्ट",
   "plate_last4": "1234",
   "status": "new",
   "total": 0,
   "payment": null,
-  "due": "2026-11-28",
+  "due": "2026-11-29",
   "is_repeat": true,
   "assignee": "Raju",
+  "assignee_hi": "राजू",
   "overdue": false,
   "confirmed": false,
-  "completed_at": null
+  "confirmed_by": null,
+  "confirmed_by_hi": null,
+  "confirmed_at": null,
+  "completed_at": null,
+  "at": "2026-11-27T17:03:29.813Z",
+  "work": { "hi": "ब्रेक से आवाज़ आ रही है", "en": "Noise from the brakes" }
 }
 ```
 
@@ -184,6 +207,10 @@ Returns `{ "jobs": JobSummary[] }`.
 | `overdue` | Due day passed and not completed (computed by the server: do not compare dates on the device) |
 | `confirmed` | The manager has given the OK |
 | `completed_at` | When it was completed, or null |
+| `customer_hi`, `vehicle_hi`, `assignee_hi` | The Hindi-screen forms of the names (see "Two scripts") |
+| `confirmed_by`, `confirmed_by_hi`, `confirmed_at` | Who gave the manager's OK and when (screen H3). Null until confirmed |
+| `at` | The latest activity on the job (its newest update, or its creation). Use it for day groups such as "Today" and "Yesterday" |
+| `work` | The one line a row shows under the title: the latest work or finding, or the complaint when there is no update yet. A `{hi, en}` pair, or null |
 
 Poll this every 5 seconds to keep a second phone in sync. It is one query.
 
@@ -193,31 +220,48 @@ Poll this every 5 seconds to keep a second phone in sync. It is one query.
 
 ```json
 {
-  "job": { "...JobSummary fields": "", "complaint": "brake se awaaz aa rahi hai" },
+  "job": {
+    "...all JobSummary fields": "",
+    "complaint": "brake se awaaz aa rahi hai",
+    "complaint_t": { "hi": "ब्रेक से आवाज़ आ रही है", "en": "Noise from the brakes" },
+    "place": "Sector 12",
+    "place_hi": "सेक्टर 12"
+  },
   "timeline": [
     {
       "id": 183,
       "author": "Raju",
+      "author_hi": "राजू",
       "at": "2026-11-27T18:16:50.371Z",
       "transcript": "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.",
+      "transcript_t": { "hi": "शर्मा जी की स्विफ्ट, नए ब्रेक पैड लगा दिए, पंद्रह सौ रुपये, गाड़ी दे दी।", "en": "Sharma ji's Swift: fitted new brake pads, 1,500 rupees, car handed over." },
       "diagnosis": null,
       "work_done": "naye brake pad laga diye",
+      "work_done_t": { "hi": "नए ब्रेक पैड लगाए", "en": "Fitted new brake pads" },
+      "diagnosis_t": null,
       "needs": null,
+      "needs_t": null,
       "amount": 1500,
       "amount_kind": "charged",
       "payment": null,
       "status": "completed",
       "deleted_by": "Raju",
-      "deleted_at": "2026-11-27T18:16:50.393Z"
+      "deleted_by_hi": "राजू",
+      "deleted_at": "2026-11-27T18:16:50.393Z",
+      "decision": null,
+      "reason": null,
+      "decided_by": null,
+      "decided_by_hi": null,
+      "decided_at": null
     }
   ],
   "changes": [
-    { "id": 5, "update_id": null, "field": "amount", "old_value": "1500", "new_value": "1200", "by": "Raju", "at": "2026-11-27T18:20:00.000Z" }
+    { "id": 5, "update_id": null, "field": "amount", "old_value": "1500", "new_value": "1200", "by": "Raju", "by_hi": "राजू", "at": "2026-11-27T18:20:00.000Z" }
   ]
 }
 ```
 
-- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`". `amount_kind` is `charged | estimate | total | payment | null`. Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
+- `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (not built yet, always null for now). The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | null`. Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
 - `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `customer`, `vehicle`, `complaint`, and so on; the values are text.
 
 ---
@@ -258,10 +302,17 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
   "transcript": "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.",
   "intent": "update_job",
   "reply": {
-    "hi": "शर्मा जी, स्विफ्ट: naye brake pad laga diye, 1500 रुपये, complete। Save हो गया।",
+    "hi": "शर्मा जी, स्विफ्ट: नए ब्रेक पैड लगाए, 1500 रुपये, पूरा। सेव हो गया।",
     "en": "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed."
   },
-  "card": { "kind": "saved", "job": { "...JobSummary": "" }, "changes": [ { "field": "work_done", "value": "naye brake pad laga diye" } ], "can_undo": true },
+  "reply_parts": null,
+  "card": {
+    "kind": "saved",
+    "job": { "...JobSummary": "" },
+    "changes": [ { "field": "work_done", "value": "naye brake pad laga diye" } ],
+    "line": { "hi": "नए ब्रेक पैड लगाए", "en": "Fitted new brake pads" },
+    "can_undo": true
+  },
   "ms": { "stt": 0, "nlu": 0, "total": 18 }
 }
 ```
@@ -272,6 +323,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
 | `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `ask_count`, `ask_today`, `unknown` |
 | `reply` | The line to show and speak (both languages), or null |
 | `card` | What to draw (below), or null |
+| `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ title, line }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. Null otherwise. `reply` is always filled too |
 | `ms` | Timing in milliseconds, for debugging |
 | `mode` | The current mode, so the mic can hide itself at once |
 
@@ -280,14 +332,15 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ### The cards (`card.kind`)
 
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
-`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `can_undo` says whether to show the Undo button.
+`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button.
 
-**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`), or null. `list` is the rows: `title`, `subtitle`, `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
+**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
 ```json
 { "kind": "answer",
-  "about": { "customer": "Sharma ji", "vehicle": null, "place": "Sector 12", "count": 2 },
-  "list": [ { "title": "pankhe ka regulator badla", "subtitle": "Imran · 21 Nov", "amount": 300, "payment": "received", "job_id": 11 } ] }
+  "about": { "customer": "Sharma ji", "customer_hi": "शर्मा जी", "vehicle": null, "vehicle_hi": null, "place": "Sector 12", "count": 2 },
+  "list": [ { "title": "pankhe ka regulator badla", "subtitle": "Imran · 22 Nov", "amount": 300, "payment": "received", "job_id": 11,
+              "text": { "hi": "पंखे का रेगुलेटर बदला", "en": "Replaced the fan regulator" } } ] }
 ```
 
 **`question`**: the server needs one short answer before it can save (screens D1, D3, G2 to G4: "Which job?", "Start a new one?"). `choices` are buttons: show `title` and `subtitle`. When the user taps one, send **another** `/api/say` with `source: "choice"`, `text` set to that choice's `text`, `job_id` set to the choice's `job_id` if it has one, and `create: "true"` if the choice has `create: true`. Use a new `client_id`. The server then saves to the job that was tapped.
@@ -436,7 +489,7 @@ Response: the same `LoginResponse` as `POST /api/login`, including `token`. **Th
 
 ```json
 {
-  "user": { "id": 26, "name": "Sonu", "role": "solo", "shop_name": "Sonu" },
+  "user": { "id": 26, "name": "Sonu", "name_hi": "Sonu", "role": "solo", "shop_name": "Sonu" },
   "shop": { "id": 11, "name": "Sonu", "kind": "solo", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
   "features": ["new_job", "correct", "manager", "signup"],
@@ -469,3 +522,15 @@ Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP
 6. **Open a job.** `GET /api/jobs/:id`. While it is open, send `screen: "job"` and `job_id` with `/api/say`.
 7. **Undo.** `POST /api/undo` from the sheet's button.
 8. **Logout.** `POST /api/logout`, then forget the token.
+
+---
+
+## 16. After you pull: reset your local database
+
+Some pushes add database columns and sample data (sign-up's team codes, the Hindi and English pairs). A local database made before that push will not have them. After pulling, run:
+
+```bash
+docker compose down -v && docker compose up -d --build
+```
+
+That deletes the local sample data and recreates it (there is nothing else in it). A fresh clone needs nothing.
