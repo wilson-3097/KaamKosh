@@ -19,6 +19,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Sign-up stays P1 item 9, built last | Unchanged |
 | First screen | `docker compose up` with no keys shows the login screen. CI logs in as Imran, then finds "Sharma" (12) |
 | Laptop | The same phone-width column, centred, with nothing beside it (8) |
+| Hisaab and chat (27 Nov night) | P1 item 10: a Hisaab screen of six insights, a parts cost amount and work types. P1 item 11, after it: a chat for questions about one's own work and money. The model only reads the question into a fixed query; code counts; templates word the answer (6.7) |
 | Kept from earlier today | One language on screen, picked with the हिं · EN switch in the account menu |
 | Screens | The design brief, `kaamkosh-design-review.md`, with its mockups: short words and icons together. The reply sheet shows a badge, a title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone. Typing is behind a Type button beside the mic (6.6, 8) |
 
@@ -74,7 +75,9 @@ One repo. `api/` imports nothing from an app. An app imports only `shared/` and 
 | `shared/types.ts` | The request and response types of section 8 | Core |
 | `shared/samples.ts` | The sample lines with their English lines and the feature each needs, used by the tests and copied into the README. No app shows them | Screens |
 | `api/src/db.ts`, `schema.sql`, `seed.ts` | Tables, the shop filter, the sample world | Core |
-| `api/src/routes/` | One file per route group: login and me, jobs, say | Core |
+| `api/src/routes/` | One file per route group: login and me, jobs, say; from P1 items 10 and 11, hisaab and ask | Core |
+| `api/src/insights/metrics.ts`, `ask.ts`, `askRules.ts` | Every measure of 6.7, the chat's steps, and the no-key question rules (P1 items 10 and 11) | Core |
+| `shared/workTypes.ts` | The work types per trade and their keywords (Appendix B), used by `recomputeJob` and by the chat | Core |
 | `api/src/say/types.ts` | The types below | Core |
 | `api/src/say/pipeline.ts` | The ten steps of section 3 | Core |
 | `api/src/say/resolve.ts`, `apply.ts`, `reply.ts`, `names.ts` | Finding the job; saving, history, undo and the lock; the reply templates; the name helper of 5.5 | Core |
@@ -178,6 +181,7 @@ At most one model call per sentence. The model never writes to the database and 
 | `ask_count` | P1 item 3 | "Kitne job parts ke wait mein hain?" | Query. "Paisa baaki" is P1 item 5 |
 | `ask_today` | P1 item 3 | "Aaj kya hua?" | Query |
 | `confirm_jobs` | P1 item 3 | "Sab theek hai" / "Sharma ji wala theek hai" | The manager's OK on every job awaiting it; with a name, on every awaiting job of that customer |
+| `ask_hisaab` | P1 item 11 | "Pichhle mahine kitna kamaya?" | Opens the chat with the question (6.7). Before item 11, reply 39 |
 
 - A sentence that starts with "nahi" and carries a value is a correction, never an undo.
 - An intent whose feature is not built yet gets reply 21 and saves nothing.
@@ -199,7 +203,7 @@ At most one model call per sentence. The model never writes to the database and 
   "target": { "named": true, "job_number": null, "ref": "v31", "alternatives": [],
               "customer_said": "Sharma ji", "place_said": null, "vehicle_said": "Swift", "plate_last4": null },
   "fields": { "complaint": null, "diagnosis": null, "work_done": "naye brake pad laga diye", "parts": ["brake pad"],
-              "needs": null, "amount": 1500, "amount_kind": "charged", "payment": null,
+              "needs": null, "amount": 1500, "amount_kind": "charged", "payment": null, "parts_cost": null,
               "status": "completed", "due": null, "assignee_said": null },
   "correct": null, "count_type": null
 }
@@ -214,6 +218,7 @@ At most one model call per sentence. The model never writes to the database and 
 | `complaint` | The problem, in a new job |
 | `needs` | A part or work being asked for ("lagane padenge", "chahiye") |
 | `amount_kind` | `charged`, `estimate` (said with a need or with "kharcha"), or `total` (said with total, kul, bill) |
+| `parts_cost` | P1 item 10: what the technician paid, said with the parts words of Appendix B ("MCB 180 ka aaya"), or null. Checked against the numbers said like `amount`. Never a price, never "kharcha" |
 | `payment` | `received` (liye, mile), `pending` (baaki, udhaar), or null |
 | `status` | `in_progress`, `waiting_parts`, `completed`, or null. A negated completion ("complete nahi hua") is `in_progress` |
 | `due` | `today`, `tomorrow`, `day_after`, a date, or null |
@@ -251,7 +256,7 @@ It returns the same shape as the model. It is the no-key path, the fallback when
 | 4 | has the word history, or a question word with pehle, pahle or pichhli | history |
 | 5 | has "aaj kya hua" | today |
 | 6 | has kitne, kitni or kitna | count. The pairs are tried in this order: parts or wait → waiting for parts; OK or confirm → awaiting the OK; late or overdue → overdue; kitna with baaki → payment pending; open or baaki → open |
-| 7 | has any other question word | unknown, answered with reply 39 |
+| 7 | has any other question word | unknown, answered with reply 39. From P1 item 11, a question with a measure word of Appendix B ("Hisaab questions") is `ask_hisaab` |
 | 8 | has "paisa baaki" or "kiska baaki", no amount and no known name | count of payment pending |
 | 9 | is "sab theek hai", or a name and "wala theek hai", and nothing else | confirm |
 | 10 | has a status word, an amount, a need word, a finding word, or a known customer, vehicle, plate or job number; or is said on a job page | update |
@@ -279,7 +284,7 @@ It returns the same shape as the model. It is the no-key path, the fallback when
 Every reply has a Hindi line and an English line. The app shows the one for the language picked, never both, and speaks it on a phone. The English line names what was saved and the numbers. The speaker's own words are never translated.
 
 - `{what}` is the work done, else the finding. A need, if one was said, follows it.
-- `{money}` is "{amount} rupaye" when charged, "kharcha {amount} rupaye" for an estimate, "total {amount} rupaye" for a total, with "mile" or "baaki" when said. With a payment and no amount it is "paise mile" or "paise baaki".
+- `{money}` is "{amount} rupaye" when charged, "kharcha {amount} rupaye" for an estimate, "total {amount} rupaye" for a total, with "mile" or "baaki" when said. A parts cost (P1 item 10) adds "saamaan {cost} rupaye" after it. With a payment and no amount it is "paise mile" or "paise baaki".
 - `{status}` is "kaam chalu", "parts ka wait" or "complete", only when one was said. In a history reply it is the job's status, which may also be "naya".
 - In the English line, `{fields}` lists what was saved, in this order: finding, work done, need. `{kind}` is charged, estimate or total, and a payment that was said follows it: "₹450 charged, received". A payment note reads "payment note, ₹1500 received". `{status}` is in progress, waiting for parts or completed.
 - Parts that were not said are left out. In the Hindi line a name is written in its spoken form when it has one.
@@ -325,6 +330,16 @@ Every reply has a Hindi line and an English line. The app shows the one for the 
 | 37 | The OK (P1) | "{n} job confirm ho gaye." (for one: "1 job confirm ho gaya.") / "Koi job baaki nahi hai." | "{n} jobs confirmed." / "Nothing is waiting." |
 | 38 | Undo of an OK (P1) | "{n} job ka confirm hata diya." | "Withdrew the OK on {n} jobs." |
 | 39 | Cannot answer | "Iska jawab abhi nahi hai." | "No answer for that yet." |
+| 40 | Chat: earned (P1 item 11) | "{period} mein ₹{earned} ki kamaai, {n} job." With spending: "Saamaan par ₹{spent} kharch, ₹{kept} bache." | "{period}: earned ₹{earned} from {n} jobs." With spending: "Spent ₹{spent} on parts, kept ₹{kept}." |
+| 41 | Chat: spent | "{period} mein saamaan par ₹{spent} kharch, {n} job mein." | "{period}: spent ₹{spent} on parts, across {n} jobs." |
+| 42 | Chat: pending | "₹{pending} baaki hai, {n} job ka." | "₹{pending} pending, on {n} jobs." |
+| 43 | Chat: a table | "{period} mein {top} se sabse zyada: ₹{value}, {n} job." | "{period}: most from {top}, ₹{value} from {n} jobs." |
+| 44 | Chat: month by month | "Pichhle {k} mahine ka hisaab." | "The last {k} months." |
+| 45 | Chat: a comparison | "{period} mein ₹{now}, {before_period} mein ₹{before}. ₹{diff} {zyada / kam}." | "{period}: ₹{now}. {before_period}: ₹{before}. ₹{diff} {more / less}." |
+| 46 | Chat: jobs or average | "{period} mein {n} job." / "{period} mein ek job ka ausat ₹{avg}." | "{period}: {n} jobs." / "{period}: ₹{avg} a job on average." |
+| 47 | Chat: cannot answer | "Iska jawab abhi nahi de sakta. Aise poochhiye: pichhle mahine kitna kamaya?" | "I can't answer that yet. Try: how much did I earn last month?" |
+| 48 | Chat: a work sentence | "Yahan hisaab poochhiye. Kaam likhne ke liye Jobs par boliye." | "Ask about your accounts here. To log work, speak on Jobs." |
+| 49 | Chat: nothing in the period | "{period} mein koi kaam nahi mila." | "No work found for {period}." |
 
 - `{change}` is "update", "naya job" or "badlav". Undo of an OK uses reply 38.
 - `{text}` is `{what}`, with any need, of the active job's newest live update that has a finding, work or need. `{author}` is that update's author.
@@ -518,6 +533,76 @@ P1 polish: a vibration on save (twice for a question or an error), keeping the s
 
 **Script.** The app writes its own Hindi (labels, replies) in Devanagari, with English words such as job, brake pad and complete in Latin letters. Appendix A has every line. In `reply.hi` a name is written in its spoken form when it has one, so that the voice reads it well. Lists, cards and API types carry the Latin name. The speaker's words are stored and shown as they arrived: as the speech service returned them, or as typed. Reply templates live in `api/src/say/reply.ts`, except replies 22 and 23, which live once in `shared/strings.ts`, in Hindi and English, because an app must show them with no answer from the API; `reply.ts` imports them from there. Labels are in `shared/strings.ts`; the sample lines in `shared/samples.ts`. Tests compare the English line and the card, never the Hindi wording. If the Devanagari sample lines are not passing the parser tests by Saturday midday, the README gives them in Latin letters instead, and only the replies stay in Devanagari.
 
+### 6.7 Hisaab and chat (P1 items 10 and 11)
+
+The specs' section 9 says what each shows. Both are for the solo owner and the manager; a technician gets 403 `not_allowed`. Code counts every number. The AI only reads a chat question.
+
+**Numbers.** One module, `api/src/insights/metrics.ts`, holds every definition, and both Hisaab and the chat call it. Every query goes through the shop filter, leaves out removed jobs and updates, and binds every value as a parameter. Months and days are India time.
+
+| Measure | SQL, in words |
+|---|---|
+| `earned` | Sum of `job.total` for jobs with `completed_at` in the period |
+| `spent` | Sum of `update.amount` where `amount_kind = 'cost'`, by `update.created_at` in the period |
+| `kept` | `earned` minus `spent` |
+| `pending` | Sum of `job.total` where `payment = 'pending'`, any date unless a period is asked |
+| `jobs` | Count of jobs completed in the period |
+| `average` | `earned` divided by `jobs`, rounded to the rupee; null with no jobs |
+
+**Parts cost.** A new `amount_kind`, `cost`: what the technician paid for parts or material. It is stored as its own update row beside the priced update, so one sentence can carry a price and a cost. `recomputeJob` never adds it to the total. Said alone ("MCB 180 ka aaya") it is saved on the job the sentence finds, like a payment note.
+
+**Work type.** `job.work_type` is set by `recomputeJob` from the job's complaint and its updates' finding, work and parts, using the keyword lists of `shared/workTypes.ts` (Appendix B): the first type in list order whose word appears, else `other`. No model is involved, so the no-key build groups the same way.
+
+**Hisaab.** `GET /api/hisaab` returns the six insights in one response, with a fixed `now` in tests:
+
+```ts
+type Hisaab = {
+  month: string;                                   // "2026-11"
+  earned: { value: number; jobs: number; average: number | null; last_month: number };
+  spent: { value: number; kept: number };
+  pending: { value: number; jobs: number };
+  months: { month: string; earned: number; spent: number }[];          // the last six, oldest first
+  work_types: { type: string; jobs: number; value: number }[];         // this month: the top four, then "other"
+  people: { kind: "customers" | "technicians"; rows: { id: number; name: string; jobs: number; value: number }[] };
+};
+```
+
+**The chat.** `POST /api/ask` takes `{ client_id, text }` or audio, like `/api/say`, and returns `AskResponse`. `GET /api/ask` returns the user's last 50 messages. The chat never writes anything except its own `chat_message` rows.
+
+```ts
+type Measure = "earned" | "spent" | "kept" | "pending" | "jobs" | "average";
+type GroupBy = "none" | "month" | "week" | "work_type" | "customer" | "technician" | "payment";
+type PeriodAsked =
+  | { kind: "named"; name: "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | "this_year" }
+  | { kind: "last_n"; unit: "days" | "weeks" | "months"; n: number }
+  | { kind: "month"; month: number; year: number | null }
+  | { kind: "range"; from: string; to: string };
+type InsightQuery = { measures: Measure[]; group_by: GroupBy; period: PeriodAsked; compare_to: PeriodAsked | null;
+  filter: { customer_ref?: string; work_type?: string; technician_ref?: string; payment?: "received" | "pending" };
+  limit: number | null };
+type Period = { from: string; to: string; label_hi: string; label_en: string };   // dates, India time, both ends included
+type InsightResult =
+  | { kind: "figures"; period: Period; figures: { measure: Measure; value: number | null }[]; jobs: number }
+  | { kind: "table"; period: Period; measure: Measure; rows: { label: string; jobs: number; value: number }[] }
+  | { kind: "months"; rows: { month: string; earned: number; spent: number }[] }
+  | { kind: "compare"; measure: Measure; now: { period: Period; value: number }; before: { period: Period; value: number } };
+type AskResponse = { mode: Mode; transcript: string | null; reply: { hi: string; en: string };
+  result: InsightResult | null; ms: { stt: number; nlu: number; total: number } };
+```
+
+| Step | What happens |
+|---|---|
+| 1. Read the question | With the model key: one model call. It gets the question, today's date in India time, the trade's work types, up to 200 of the shop's customer names with refs, the technicians with refs (manager only), and the last three queries for follow-ups. It returns `{ "kind": "insight" | "work_sentence" | "other", "query": InsightQuery | null }`. With no key: the rules of Appendix B ("Hisaab questions") |
+| 2. Check | Every enum is known. Refs exist in this shop. A month is 1 to 12; a range is at most 24 months and ends no later than today. `limit` is at most 10. `technician` grouping only for a manager. Anything that fails gets reply 47 |
+| 3. Resolve the period | Code turns `PeriodAsked` into dates and labels. "Is mahine" runs to today |
+| 4. Count | `metrics.ts`, as above. No text from the model reaches SQL |
+| 5. Reply | Replies 40 to 49 of 4.5, from templates. Numbers come from step 4 only |
+| 6. Keep | A `chat_message` row each for the question and the answer, and a `request_log` row with `source = ask` |
+
+- A follow-up ("aur usse pehle wale mahine?") is read by the model with the last query; the rules parser does not read follow-ups and answers reply 47.
+- `kind: "work_sentence"` gets reply 48 and saves nothing.
+- On the Jobs mic, the intent `ask_hisaab` (P1 item 11) returns a card `{ kind: "open_chat"; text }`; the app opens the chat and sends that text to `/api/ask`. Before item 11 it stays reply 39.
+- Speed: one model call and a few indexed queries; the target is the same 3 s with keys.
+
 ## 7. Data model
 
 ```mermaid
@@ -538,14 +623,15 @@ erDiagram
 | `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9) |
 | `customer` | id, shop_id, name, name_spoken, place, phone |
 | `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4. A vehicle or an appliance |
-| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
-| `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
+| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, work_type (P1 item 10, set by `recomputeJob`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
+| `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment, cost from P1 item 10), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
 | `change_log` | id, entity (job, update, customer, machine), entity_id, field, old_value, new_value, changed_by, changed_at |
 | `session` | id (random, the token), user_id, context (last change, last job touched and when, open question), created_at, last_seen_at |
 | `request_log` | session_id + client_id (unique), user_id, mode, source, transcript, intent, outcome, response, ms_stt, ms_nlu, ms_total, created_at |
 | `usage` | day, provider, count |
+| `chat_message` | id, user_id, role (user, app), text, query (JSON), result (JSON), created_at. P1 item 11. The 50 newest per user are kept |
 
-- Indexes: `job(shop_id, status)`, `job(machine_id)`, `job(customer_id)`, `update(job_id, created_at)`, `machine(shop_id)`.
+- Indexes: `job(shop_id, completed_at)` and `update(amount_kind, created_at)` for Hisaab, `job(shop_id, status)`, `job(machine_id)`, `job(customer_id)`, `update(job_id, created_at)`, `machine(shop_id)`.
 - Times are stored in UTC. Today, kal, overdue and "completed today" use Asia/Kolkata.
 - `decision` (pending, approved, sent_back) is used only by cost requests (P1).
 - Every query goes through one layer that filters by shop. Ids from the model must pass it too.
@@ -579,6 +665,8 @@ A P1 route's request and response types go into `shared/types.ts` in the same co
 | `POST /api/jobs/:id/payment` | P1 | Marks a job's payment received |
 | `POST /api/updates/:id/decision` | P1 | The manager's answer to a cost request: `decision` is `approved` or `sent_back`; with `sent_back`, `reason` is `customer_refused`, `wrong_amount` or `not_needed`. The three reason labels and the two passport stamps live in `shared/strings.ts` |
 | `GET /api/me/work`, `GET /api/passport/:token` | P1 | Mera kaam, with `passport_url`, the full web address of the public page; and the public passport as JSON, which needs no token. The web app shows it as a page at `/p/:token` |
+| `GET /api/hisaab` | P1 item 10 | `Hisaab` (6.7). Solo and manager; a technician gets 403 `not_allowed` |
+| `POST /api/ask`, `GET /api/ask` | P1 item 11 | A chat question, as text or audio, returning `AskResponse`; and the user's last 50 messages (6.7). Solo and manager only |
 | `POST /api/signup`, `/api/signup/verify` | P1 item 9 | Sign-up, built last. It makes a user with a mobile number and an OTP, who then logs in with `POST /api/login` |
 
 `POST /api/say` is always `multipart/form-data`. Fields: `client_id`; `screen` (`jobs` or `job`; from P1 item 3 also `home`); `source` (`voice`, `device_speech`, `typed`, `choice`); and either `text` or the file field `audio` (WebM with Opus from most browsers; MP4 or M4A with AAC from an iPhone's browser or a React Native app; or WAV). The server passes the file to the speech service as it is. It also takes `job_id` (on a job page, or from a tapped choice), `create` (from a tapped "naya job" choice) and, in P1, `in_cancel_window`. Every field except `audio` is text: `job_id` as digits, `create` and `in_cancel_window` as `true`. The `audio` part carries a file name with the right ending and its type: `.webm` with `audio/webm`, `.m4a` or `.mp4` with `audio/mp4`, `.wav` with `audio/wav` (to confirm in T1). Only the part before any semicolon is compared, because a browser may send `audio/webm;codecs=opus`. A type outside these three is refused with 400. `device_speech` means the words were recognised on the device, by the browser or by the phone.
@@ -589,7 +677,7 @@ type Mode = { speech: "sarvam" | "none"; nlu: "model" | "rules"; limited: boolea
 // For this user. speech is "none" with no key and also while the user is over the daily cap, so an app
 // decides the mic from speech alone. limited says the cause (a cap, not a missing key) for logs and tests; no app shows it
 type Health = { mode: Mode; version: string };
-type Feature = "new_job" | "correct" | "manager" | "refresh" | "money" | "cost_request" | "hands_free" | "my_work" | "signup";
+type Feature = "new_job" | "correct" | "manager" | "refresh" | "money" | "cost_request" | "hands_free" | "my_work" | "signup" | "hisaab" | "chat";
 // refresh is P1 item 4: open screens refresh every 5 s, so a second phone sees changes
 type JobStatus = "new" | "in_progress" | "waiting_parts" | "completed";
 type UserRef = { id: number; name: string; role: "manager" | "technician" | "solo"; shop_name: string };   // the header and the account menu
@@ -615,7 +703,8 @@ type Card =
       list: { title: string; subtitle: string; amount: number | null; payment: "received" | "pending" | null; job_id: number | null }[] }
   | { kind: "question"; choices: { title: string; subtitle: string; text: string; job_id?: number; create?: boolean }[] }
   | { kind: "done" }
-  | { kind: "error"; retry: boolean };
+  | { kind: "error"; retry: boolean }
+  | { kind: "open_chat"; text: string };   // P1 item 11: the app opens the chat and sends text to /api/ask
 type SayResponse = { mode: Mode; transcript: string | null; intent: string;
   reply: { hi: string; en: string } | null; card: Card | null;
   ms: { stt: number; nlu: number; total: number } };
@@ -738,7 +827,7 @@ Each judge kit is its own copy of the sample world (10), in shops of its own, wi
 
 The seed runs once, by itself, when the server starts on an empty database, and again only through `npm run seed:reset` (9). Dates are relative to the day the seed runs, so "today", "tomorrow", the overdue jobs and the 48 hours of 5.2 drift as days pass. The team reseeds just before submitting. A reseed during judging would wipe what judges did and log them out. Every name is made up. Each customer, vehicle and member is seeded in Latin and Devanagari spellings. `seed.ts` builds the world below with one function and runs it five times, each time in shops of its own: once for the team and once per judge kit. The users get the mobile numbers and OTPs of section 9; in a judge kit, Salim and Deepak have no login.
 
-**Imran, electrician (solo).** Twelve finished jobs over eight weeks, two of them with payment pending. Sharma ji (Sector 12) has two, the last "pankhe ka regulator badla". Gupta ji (dukaan) has one. The other nine belong to Mehta ji, Yadav ji, Bose ji, Nair ji and Rao ji. His customers have no machines, and no two share a name.
+**Imran, electrician (solo).** About 90 finished jobs over six months, so Hisaab has six months to show (P1 item 10). The newest twelve, over eight weeks, are the ones the sample lines use, two of them with payment pending. The older ones come from a fixed list in `seed.ts` with a fixed random seed: made-up customers and Gupta ji (never Sharma or Verma), every work type, three to five jobs a week, and a parts cost on about half, at 10 to 35% of the price. Sharma ji (Sector 12) has two, the last "pankhe ka regulator badla". Gupta ji (dukaan) has one. The other nine belong to Mehta ji, Yadav ji, Bose ji, Nair ji and Rao ji. His customers have no machines, and no two share a name.
 
 **Meena Service Centre, vehicles (team).** Meena is the manager; Raju, Salim and Deepak are technicians. Job cards 117 to 141:
 
@@ -763,6 +852,8 @@ Seed rules:
 3. Sharma appears only on jobs 140 and 141, the two earlier Swift jobs, and once among Imran's customers. Within a world, no customer name is shared between the two shops except Sharma ji. Every world holds the same names.
 4. The seed runs `recomputeJob` on every job. A seed test asserts the statuses in the table and the four counts in every world.
 5. The seed never runs on a database that has data. A restart keeps everything.
+6. The shop also gets jobs 61 to 116, completed and confirmed two to six months before the seed, spread over the three technicians, with parts costs on most, from the same fixed list (never Sharma or Verma, never the Swift). So Hisaab and the chat have months to count, and the four counts and the history replies stay as above.
+7. The Hisaab test runs the seed with a fixed `now` and pins every figure of `GET /api/hisaab` for Imran and Meena.
 
 The sample lines that run on this data are in the specs, section 12.
 
@@ -821,7 +912,7 @@ P0 and the P1 order are defined in the specs, section 13. This is how P0 is reac
 | 5b | The model: the adapter, the reference list, the checks of 4.3, the fallbacks | Sat evening | The same, with the model understanding. The 20 sentences pass T5 | 8 |
 | 5c | Gate work: the workflow tests of section 14, a backup video take, the deck's four topics as text | Sat evening | | 3 |
 | | **Gate, Saturday 9 pm:** P0 passes both ways | | | |
-| 6 | Counters (9). Then P1 items in the specs' order, each behind its check | Sunday | | |
+| 6 | Counters (9). Then P1 items in the specs' order, each behind its check. Item 10, Hisaab, comes after item 3 and is about 5 hours: parts cost in the parser and the model, work types, `metrics.ts`, `/api/hisaab`, the screen. Item 11, the chat, comes after item 6 and is about 10 hours: the ask model call and its checks, the no-key rules, `/api/ask`, the chat screen | Sunday | | |
 | 7 | Technician test with whatever works; film it | Sunday midday | Notes on three questions: which labels they could not read, any save filed under the wrong job, and recognition beside a running engine (T8). Testers work unaided | |
 | | **Freeze, Sunday 9 pm:** anything not working is hidden | | | |
 | 8 | No new features. Final video, deck, README, every link opened signed out. Submit by 6 pm and confirm the dashboard shows the right commit | Monday | | |
@@ -849,7 +940,9 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Money | "1500 ka kharcha hai", then "1500 rupaye, gaadi de di": the total is ₹1,500. Then "1500 rupaye liye": the total is still ₹1,500 and payment is received. On a new job, "1500 rupaye liye" and then "1500 rupaye, gaadi de di": the total is ₹1,500 |
 | Undo | A solo save and then "hata do": the job is gone and the history count is back to 2 |
 | Once only | The same `client_id` twice saves once |
-| Isolation | A user of one shop cannot read or change another shop's job, including across judge kits and the team's world |
+| Isolation | A user of one shop cannot read or change another shop's job, including across judge kits and the team's world. Hisaab and the chat count only the caller's shop |
+| Hisaab (P1 item 10) | On a small fixture, each of the six insights equals a hand count. A parts cost never changes a total and never counts as earned. "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye" adds ₹450 to earned and ₹180 to spent. Work types follow Appendix B. A technician gets 403 |
+| Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
 | Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic |
 | Model test set | About 20 real sentences with the expected output, used to pick the model and to catch prompt changes |
 
@@ -942,6 +1035,17 @@ Written and proofread by language models only, not yet by a person. One Hindi re
 | 37 | "{n} job confirm हो गए।" (for one: "1 job confirm हो गया।") / "कोई job बाकी नहीं है।" |
 | 38 | "{n} job का confirm हटा दिया।" |
 | 39 | "इसका जवाब अभी नहीं है।" |
+| 1, 2 (P1 item 10) | A parts cost adds "सामान {cost} रुपये" after `{money}` |
+| 40 | "{period} में ₹{earned} की कमाई, {n} job।" With spending: "सामान पर ₹{spent} खर्च, ₹{kept} बचे।" |
+| 41 | "{period} में सामान पर ₹{spent} खर्च, {n} job में।" |
+| 42 | "₹{pending} बाकी है, {n} job का।" |
+| 43 | "{period} में {top} से सबसे ज़्यादा: ₹{value}, {n} job।" |
+| 44 | "पिछले {k} महीने का हिसाब।" |
+| 45 | "{period} में ₹{now}, {before_period} में ₹{before}। ₹{diff} {ज़्यादा / कम}।" |
+| 46 | "{period} में {n} job।" / "{period} में एक job का औसत ₹{avg}।" |
+| 47 | "इसका जवाब अभी नहीं दे सकता। ऐसे पूछिए: पिछले महीने कितना कमाया?" |
+| 48 | "यहाँ हिसाब पूछिए। काम लिखने के लिए Jobs पर बोलिए।" |
+| 49 | "{period} में कोई काम नहीं मिला।" |
 
 ### Sample lines
 
@@ -982,6 +1086,9 @@ Used by the tests and listed in the README. No app shows them.
 | Sheets (draft) | Save हो गया · ठीक है · पिछला काम · "{k} बार" · "बोल रहा है… टैप करके रोकें". In English: Saved · OK · Past work · "{k} times" · "Speaking… tap to stop" |
 | Lists and job page (draft) | आज · कल · खुले job · शिकायत · अपडेट · हटाया · कल तक · आज तक · "अभी कोई job नहीं।". In English: Today · Yesterday · Open jobs · Complaint · Updates · Removed · Due tomorrow · Due today · "No jobs yet." |
 | Mic button (draft) | Mic चालू करें. In English: Allow mic |
+| Hisaab (draft, P1 item 10) | हिसाब · इस महीने की कमाई · पिछला महीना · औसतन ₹{avg} एक job · सामान पर खर्च · बचा · बाकी पैसा · महीने के हिसाब से · कमाई · काम के प्रकार · इस महीने · पक्के customer · 6 महीने · किसने कितना काम किया · बाकी काम · "अभी कोई हिसाब नहीं। काम बोलिए, यहाँ दिखेगा।". In English: Accounts · Earned this month · Last month · ₹{avg} a job on average · Spent on parts · Kept · Money pending · Month by month · Earned · Work by type · This month · Regular customers · 6 months · Jobs by technician · Other work · "No accounts yet. Log work and it shows here." |
+| Chat (draft, P1 item 11) | पूछिए · आपके काम का हिसाब · "पूछिए: कमाई, खर्च, बाकी, किस काम से…" · "जैसे: पिछले महीने कितना कमाया?". In English: Ask · About your work · "Ask: earned, spent, pending, which work…" · "For example: how much did I earn last month?" |
+| Work types (draft, P1 item 10) | Wiring · MCB, fuse · पंखा · Geyser · Switch, socket · Inverter, battery · Light; Brake · Clutch · Battery · Chain, tyre · Engine, oil · Body · बाकी काम. In English: Wiring · MCB and fuse · Fan · Geyser and appliances · Switch and socket · Inverter and battery · Lights; Brakes · Clutch and gears · Battery and electrical · Chain and tyres · Engine and oil · Body · Other work |
 
 ## Appendix B: the parser's word lists
 
@@ -1006,6 +1113,10 @@ Every Latin entry is matched in text of either script; the Devanagari column add
 | Received | liye (not after ke), mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid | लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये |
 | Pending | baaki, baki, udhaar, pending | बाकी, उधार |
 | Payment context | paise, paisa, payment | पैसे, पैसा |
+| Parts cost (P1 item 10) | after an amount: ka aaya, ki aayi, ke aaye, ka laga, ki lagi, ke lage, mein laga, mein lage, ka liya, kharida, kharidi, kharide; or saamaan, maal or parts before an amount | का आया, की आई, के आए, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे; सामान, माल |
+| Work types, electrician (P1 item 10) | Wiring: wiring, taar, wire, fitting · MCB and fuse: mcb, fuse, trip, db · Fan: pankha, pankhe, fan, regulator · Geyser and appliances: geyser, heater, iron, mixer, cooler, motor · Switch and socket: switch, socket, board · Inverter and battery: inverter, battery · Lights: light, tubelight, bulb, led | तार, पंखा, पंखे, गीज़र, बत्ती |
+| Work types, vehicles (P1 item 10) | Brakes: brake, pad, disc · Clutch and gears: clutch, gear · Battery and electrical: battery, self, start, light, wiring · Chain and tyres: chain, sprocket, tyre, tire, puncture · Engine and oil: engine, oil, service, tuning, filter · Body: dent, paint, body, glass | ब्रेक, क्लच, चेन, टायर, इंजन |
+| Hisaab questions (P1 item 11) | Measures: kamaya, kamaai, kamai, kitna mila (earned); kharcha hua, saamaan pe, kitna laga (spent); bacha, bache (kept); baaki, udhaar (pending); kitne job (jobs); ausat, average (average). Periods: aaj, kal, is hafte, pichhle hafte, is mahine, pichhle mahine, a month's name, is saal. Groupings: har mahine, mahine ke hisaab se (month); kis kaam, kaam ke hisaab se (work type); kis customer, kiska (customer); kisne (technician) | कमाया, कमाई, खर्चा हुआ, बचा, बाकी, कितने job, औसत; आज, कल, इस हफ्ते, पिछले हफ्ते, इस महीने, पिछले महीने, इस साल; हर महीने, किस काम, किस customer, किसने |
 | Completed | complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai. Also de di or de diya, straight after gaadi or the vehicle's label | काम हो गया, काम खत्म, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, दे दी, दे दिया, कंप्लीट |
 | Waiting for parts | order kiya, order kiye, order kar diya, order kar diye, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi | order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर |
 | In progress | kaam chalu, kaam chal raha hai, dekh raha hoon, khol diya | काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया |

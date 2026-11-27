@@ -11,7 +11,7 @@ KaamKosh Round 2 is one backend and one installable web app, with two kinds of a
 | 1. Sign-up and sign-in | Log in with a mobile number and a mock OTP. Sign-up: name, mobile number, a pretend OTP | The same, for the manager and each technician. A team is joined with a code | Login for the sample users is P0. Live refresh across phones is P1.4. Sign-up is P1.9 |
 | 2. Job management | Say a finished job. Ask what was done for a customer before | Say an update from any screen. Ask what was done on a vehicle before. Open a job card by voice | P0. Opening a job card is P1.1. Correction is P1.2 |
 | 3. Approvals | Not applicable | Nothing waits. The manager gives one OK per finished job and answers cost requests | P1.3 and P1.6 |
-| 4. Analytics and Work Passport | Money pending. "Mera kaam", the worker's own finished jobs | Four counts by tile and by voice, today's line, money pending. "Mera kaam" for each technician | P1.3, P1.5 and P1.8 |
+| 4. Analytics, Hisaab, chat and Work Passport | Hisaab: six insights on money and work. A chat that answers any question about his own work and money. Money pending. "Mera kaam", the worker's own finished jobs | Four counts by tile and by voice, today's line, money pending. Hisaab and the chat for the manager. "Mera kaam" for each technician | P1.3, P1.5, P1.8, P1.10 (Hisaab) and P1.11 (chat) |
 
 Ten decisions shape everything else. Wilson settled them on 27 Nov, and section 14 records each with what it replaces.
 
@@ -345,7 +345,7 @@ Imran taps the mic after a job and says what was done, for whom and for how much
 | Customer | Sharma ji, Sector 12 | Matched to a saved customer by name, and by place when one is said. A new name creates the customer. Optional |
 | Finding | MCB baar baar trip ho raha tha | Optional. Kept in the speaker's words |
 | Work done | Naya MCB lagaya | Kept in the speaker's words |
-| Amount | ₹450 | Checked against the number words said. Charged, unless the sentence says estimate or total |
+| Amount | ₹450 | Checked against the number words said. Charged, unless the sentence says estimate or total. A parts cost, as in "MCB 180 ka aaya", is saved beside it (P1.10) |
 | Payment | Received | Received when the money was taken, as in "liye" or "mile". Pending when it is owed, as in "baaki" or "udhaar". Otherwise not set |
 | Status | Completed | Completed, unless the sentence says otherwise |
 
@@ -393,7 +393,7 @@ Raju says an update at the vehicle, from any screen, and the app files it under 
 | Finding | Aage ke brake pad ghis gaye hain | What was found |
 | Work done | Naye brake pad laga diye | What was done |
 | Need | Naye lagane padenge | A part or extra work that is needed. It never blocks. In P1.6 a need with an estimate also shows to the manager as a cost request |
-| Amount | ₹1,500 | Charged, estimate or total. An estimate, as in "ka kharcha", is shown and never added to the total |
+| Amount | ₹1,500 | Charged, estimate or total. An estimate, as in "ka kharcha", is shown and never added to the total. A parts cost, as in "battery 3200 ki aayi", is saved beside it (P1.10) |
 | Payment | Received | As said. An amount said with a payment word and with no finding, work or need is a payment note: it sets the payment and never adds to the total |
 | Status | Completed | As said: in progress, waiting for parts or completed. A first update that says none makes the job In progress. "Gaadi de di" means completed |
 
@@ -458,6 +458,7 @@ A job's status is the status of its newest update that carries one. A job that h
 - So "1500 ka kharcha", then "1500 rupaye, gaadi de di", gives a total of ₹1,500, not ₹3,000.
 - **A payment note** such as "1500 rupaye liye" sets the payment and never adds. Said before any price, its amount stands as the total until a price is said.
 - **Payment** is received or pending, as last said.
+- **A parts cost** (P1.10), as in "MCB 180 ka aaya" or "saamaan 300 ka laga", is what the technician paid. It never adds to the total and is never earned; it is the "spent" of Hisaab. One sentence may carry both: "naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye" saves ₹450 charged and received, and ₹180 parts cost.
 - Part payments are not read in this round. "500 liye, 200 baaki" keeps the first amount and says so.
 
 **Screens**
@@ -552,17 +553,60 @@ Nothing in P0 needs an approval, so nothing here can delay the gate. The OK, the
 
 ## 9. Workflow 4: Analytics and Work Passport
 
-The numbers are counts, not charts: four tiles for the manager, the same counts by voice, and money pending. A worker's finished jobs are their own record, "Mera kaam".
+Code counts every number: four tiles for the manager and the same counts by voice (P1.3), money pending (P1.5), the Hisaab screen of six insights (P1.10), and a chat that answers any question about one's own work and money (P1.11). A worker's finished jobs are their own record, "Mera kaam".
 
 ### What each role sees
 
 | Screen | Who | Private numbers | Passport |
 | --- | --- | --- | --- |
-| Jobs | Imran, solo | Finished jobs by date, with customer and amount. P1.5: "paisa baaki" lists the jobs with payment pending and their sum | P1.8: Mera kaam. Every entry is "Self recorded" |
-| Jobs | Raju, technician | The shop's job cards | P1.8: Mera kaam. Raju's completed jobs, "Employer attested" once Meena has given the OK and "Self recorded" until then |
-| Manager home | Meena, manager | P1.3: four counts (open, overdue, waiting for parts, awaiting the OK) and today's line. P1.5: money pending | None in Round 2 |
+| Jobs | Imran, solo | Finished jobs by date, with customer and amount. P1.5: "paisa baaki" lists the jobs with payment pending and their sum. P1.10: Hisaab. P1.11: the chat | P1.8: Mera kaam. Every entry is "Self recorded" |
+| Jobs | Raju, technician | The shop's job cards. No Hisaab or chat: the shop's money is the manager's | P1.8: Mera kaam. Raju's completed jobs, "Employer attested" once Meena has given the OK and "Self recorded" until then |
+| Manager home | Meena, manager | P1.3: four counts (open, overdue, waiting for parts, awaiting the OK) and today's line. P1.5: money pending. P1.10: Hisaab for the shop. P1.11: the chat | None in Round 2 |
 
-Tapping a tile lists the jobs behind it. The spoken questions are fixed in kind: a count for each of the four tiles, such as "Kitne job parts ke wait mein hain?", then "Aaj kya hua?", and in P1.5 "Paisa baaki". Any other question about the numbers gets "Iska jawab abhi nahi hai."
+Tapping a tile lists the jobs behind it. The spoken questions are fixed in kind: a count for each of the four tiles, such as "Kitne job parts ke wait mein hain?", then "Aaj kya hua?", and in P1.5 "Paisa baaki". Any other question about the numbers gets "Iska jawab abhi nahi hai.", and from P1.11 it opens the chat.
+
+### Hisaab: the basic dashboard (P1.10)
+
+Hisaab ("the accounts") is one screen of six insights about money and work. Imran sees his own. Meena sees her shop's. Technicians do not see the shop's money; they have "Mera kaam" (P1.8). It opens from a Hisaab button in the header. Code counts everything on it from saved data, with no AI.
+
+| # | Insight | Imran (solo) | Meena (shop) | Why it is there |
+| --- | --- | --- | --- | --- |
+| 1 | Earned this month | The total of jobs completed this month, the number of jobs and the average per job. Last month's total under it | The same, for the shop | The first question an owner asks |
+| 2 | Spent on parts this month, and kept | Parts costs said this month, and earned minus spent | The same, for the shop | What is really left |
+| 3 | Money pending | The sum and the number of jobs with payment pending, from any month. A tap opens those jobs (the P1.5 list once it is built) | The same | Money to collect |
+| 4 | Month by month | Earned and spent for the last six months: two plain bars per month, with the earned figure beside them | The same | A good month, a bad month, a trend |
+| 5 | Work by type, this month | Jobs and money per type (Wiring, MCB and fuse, Fan, Geyser…), largest first: the top four, then "other work" | By vehicle job type (Brakes, Clutch, Battery…) | Which work pays |
+| 6 | People | Regular customers: the three with the most jobs in six months, with jobs and money | Jobs completed per technician this month, with money | Who to look after; who did what |
+
+- Months are calendar months in India time. "This month" runs to today.
+- The bars are plain boxes, not a chart library, and each has its figure beside it.
+- At the bottom, a Poochhiye ("Ask") button opens the chat and starts listening (P1.11). Once the chat is in, a tap on a month, a type, a customer or a technician opens the chat with that question asked.
+- With no jobs yet: "Abhi koi hisaab nahi. Kaam boliye, yahan dikhega."
+
+### Chat: ask about your own work (P1.11)
+
+Poochhiye is a chat for any question about one's own work and money, asked by voice or by typing. Each answer is one line, spoken on a phone in the language picked, with a figure, a small table or month bars, and the period it covers. It is lower priority than Hisaab.
+
+| Kind of question | Example | Answer |
+| --- | --- | --- |
+| A total for a period | "Pichhle mahine kitna kamaya?" | "October mein ₹16,900 ki kamaai, 26 job. Saamaan par ₹3,800 kharch, ₹13,100 bache." |
+| Spent | "Is mahine saamaan pe kitna laga?" | The parts cost and the jobs it was on |
+| Grouped | "Kis kaam se sabse zyada kamaai hui?" | Jobs and money per work type, largest first |
+| Month by month | "Har mahine kitna kamaya?" | Month bars |
+| One customer or type | "Gupta ji se is saal kitna mila?", "Pankhe ke kitne job kiye?" | The figure, with the jobs counted |
+| Money pending | "Kiska paisa baaki hai?" | Pending money by customer |
+| A comparison | "Is mahine pichhle mahine se zyada kamaya?" | Both figures and the difference |
+| The manager | "Is mahine kisne kitne job kiye?" | Jobs and money per technician |
+
+- **Only the user's own data.** Imran's jobs; for Meena, the shop's. Technicians do not get the chat, as with Hisaab.
+- **It never saves or changes anything.** A work sentence said in the chat gets "Yahan hisaab poochhiye. Kaam likhne ke liye Jobs par boliye."
+- **Code counts every number.** The AI only works out what is asked: the measure, the period, the grouping, and any customer, type or technician named. Code checks each of those against fixed lists and the shop's own names, counts, and words the line from a template. So the chat and Hisaab always agree on the same question.
+- **Follow-ups work.** "Aur usse pehle wale mahine?" reuses the last question with a new period.
+- **Every answer names its period** ("1–31 Oct") and what it counted.
+- **Out of scope:** advice, forecasts, market prices, anyone else's data. The reply: "Iska jawab abhi nahi de sakta. Aise poochhiye: pichhle mahine kitna kamaya?"
+- **With no key** the rules parser reads the plain forms: a measure word (kamaya, kamaai, kharcha or saamaan, bacha, baaki, kitne job, ausat) with a period word (aaj, kal, is hafte, pichhle hafte, is mahine, pichhle mahine, a month's name, is saal) and an optional grouping (har mahine, kis kaam, kis customer, kisne). Anything else gets the out-of-scope reply.
+- **From the Jobs screen.** A hisaab question said on the Jobs mic opens the chat with it asked. Before the chat is built, it keeps "Iska jawab abhi nahi hai."
+- The chat keeps each user's last 50 messages.
 
 ### The Work Passport
 
@@ -583,12 +627,19 @@ Tapping a tile lists the jobs behind it. The spoken questions are fixed in kind:
 | Payment pending | The job's payment is pending |
 | A job's total | The newest total amount, if any, plus the charged amounts after it. Otherwise the sum of the charged amounts. With no total and no charged amount, the newest payment note's amount stands as the total. An estimate never adds |
 | Earlier visits | The vehicle's or the customer's other jobs, not the active one |
+| Earned (P1.10) | The totals of jobs completed in the period, by completed date, paid or not. Money pending is shown apart |
+| Spent (P1.10) | The parts costs said in the period, by the date of the update |
+| Kept (P1.10) | Earned minus spent |
+| Average per job (P1.10) | Earned divided by the jobs completed |
+| Work type (P1.10) | One per job, set by code from the words of its complaint and updates, from a fixed list per trade. "Other work" when nothing matches |
+| Regular customers (P1.10) | The most jobs completed in the last six months; ties go to more money |
+| A month (P1.10) | A calendar month in India time. "This month" runs to today. Removed jobs and updates never count |
 
 Days use India time. On fresh sample data the counts are 7 open, 3 waiting for parts, 2 overdue and 2 awaiting the OK.
 
 ### Not in this round
 
-Charts. Questions beyond the fixed ones. Part payments. Customer-confirmed passport entries. The first draft's monthly numbers (money earned, repeat customers) and its load per technician.
+Charts from a chart library. Forecasts and advice. Part payments. Customer-confirmed passport entries. Hisaab and the chat for technicians.
 
 ### Acceptance checks
 
@@ -596,10 +647,12 @@ Charts. Questions beyond the fixed ones. Part payments. Customer-confirmed passp
 - [ ] **W12, P1.5.** "Paisa baaki" lists the jobs with payment pending and their sum. One tap or one sentence marks a job received. A payment said for an old or a confirmed job still lands on it.
 - [ ] **W15, P1.8.** A worker's completed jobs, each stamped "Self recorded" or "Employer attested". Then a public page with no customer details or prices, if hours remain.
 - [ ] The public page, if built, opens in a signed-out browser and shows no customer name, place, phone number or amount.
+- [ ] **W17, P1.10.** Hisaab shows the six insights for Imran and for Meena, and each figure equals a count made by hand from the sample data. "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye" adds ₹450 to earned and ₹180 to spent. Raju has no Hisaab button.
+- [ ] **W18, P1.11.** "Pichhle mahine kitna kamaya?", "Kis kaam se sabse zyada kamaai hui?", then "Aur usse pehle wale mahine?", and Meena's "Is mahine kisne kitne job kiye?" answer with the same numbers as Hisaab, name their period and save nothing. With no key the first two work by typing. A question about anything else gets the out-of-scope reply.
 
 ### Tier
 
-Nothing here is P0. The tiles, the spoken counts and today's line are P1 item 3. Money is P1 item 5. "Mera kaam", and then the public page, are P1 item 8.
+Nothing here is P0. The tiles, the spoken counts and today's line are P1 item 3. Money is P1 item 5. "Mera kaam", and then the public page, are P1 item 8. Hisaab, with parts costs and work types, is P1 item 10. The chat is P1 item 11, after Hisaab.
 
 ## 10. Data model
 
@@ -643,10 +696,11 @@ The first draft had two shapes, a job record and a job card. One shape means one
 | User | Name, name as spoken, role (manager, technician, solo), mobile number, mock OTP | Both |
 | Customer | Name in Latin letters, name as spoken, place | Both. Belongs to one shop |
 | Machine | Label, label as spoken, plate, its last four digits | Mostly teams |
-| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment, completed, confirmed by and when | Both |
-| Update | Job, speaker, words as said, finding, work done, parts, need, amount and its kind (charged, estimate, total, payment), payment, status, how the job was chosen, the decision on a cost request | Both |
+| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment, work type (P1.10), completed, confirmed by and when | Both |
+| Update | Job, speaker, words as said, finding, work done, parts, need, amount and its kind (charged, estimate, total, payment, parts cost from P1.10), payment, status, how the job was chosen, the decision on a cost request | Both |
 | Change log | What was changed, the old and the new value, who and when | Both (P1.2) |
 | Session | A token from login, the user, that user's last change | Every app |
+| Chat message (P1.11) | The user, the question, what it was read as, the answer, when | Solo and manager |
 
 Inside a shop nothing is deleted: a removed job or update is marked, with who removed it and when. The database is one SQLite file inside the backend.
 
@@ -665,6 +719,7 @@ These are the intents a sentence can have, from the model or from the rules pars
 | Ask a count | Anyone | "Kitne job parts ke wait mein hain?" | Answers a count. "Paisa baaki" is P1.5 | P1.3 |
 | Ask today | Anyone | "Aaj kya hua?" | Answers today's line | P1.3 |
 | Confirm jobs | Manager | "Sab theek hai" | The OK | P1.3 |
+| Ask hisaab | Solo, manager | "Pichhle mahine kitna kamaya?" | Opens the chat with the question asked | P1.11 |
 
 An intent whose feature is not built yet gets "Ye abhi nahi aata." and saves nothing. A sentence that starts with "nahi" and carries a value is a correction, never an undo.
 
@@ -678,6 +733,8 @@ An intent whose feature is not built yet gets "Ye abhi nahi aata." and saves not
 | Number words: "pandrah sau", "saadhe char sau", "paune do sau" | 1500, 450, 175 | The amount must equal a number the rules parser finds in the words said. If not, the amount is left out, the rest is saved, and the reply says so |
 | Two amounts in one sentence | The first | The reply says "Do amount sune, … rakha." |
 | Cost words: "ka kharcha" | An estimate | Never added to the total |
+| Parts words after an amount: "ka aaya", "ki aayi", "ka laga", "mein lage", "kharida" (P1.10) | A parts cost | Never added to the total, never earned; counted as spent. "Kharcha" alone stays an estimate |
+| A hisaab question (P1.11) | A measure, a period, a grouping, and any customer, type or technician named | Code checks each against fixed lists and the shop's own names, then counts. The model never sees an amount |
 | Money words: "liye", "mile", "baaki" | Payment received or pending | A payment word counts only after an amount, or with paise, paisa or payment. "Nahi" just before it cancels it |
 | Status words: "parts ka wait", "gaadi de di" | Waiting for parts, Completed | Only the three statuses that can be said are accepted: in progress, waiting for parts, completed. "Kaam complete nahi hua" sets In progress |
 | A day: "aaj", "kal tak" (P1.1) | A due day | Only with tak, deni hai or dena hai. India time |
@@ -688,7 +745,7 @@ The model never writes to the database and never words a reply. The design's sec
 
 ### What stays private
 
-- Customer names, places and amounts stay inside the shop.
+- Customer names, places and amounts stay inside the shop. A chat question goes to the model with the shop's customer, member and work-type names, as an update does; no amount ever does.
 - Data never crosses shops. Every query passes one filter by shop, and ids from the model pass it too.
 - Every request needs a login token, except login itself and the public passport page.
 - The public passport page, if built, shows no customer details and no prices.
@@ -708,6 +765,8 @@ KaamKosh is one backend and, for now, one app: an installable web app in a singl
 | Reply sheet | Everyone | No mic. Badge, title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone | P0 |
 | Mic states and permission | Everyone | Why the mic is needed, before the browser asks. Ready, listening with a countdown, thinking, speaking, error with Retry | P0 |
 | Manager home | Manager | Counts and the OK by voice | P1.3 |
+| Hisaab | Solo, manager | The Poochhiye button opens the chat, listening | P1.10 |
+| Chat (Poochhiye) | Solo, manager | Asks a hisaab question; never saves | P1.11 |
 | Login | Everyone | No mic. Mobile number, then OTP | P0 |
 | Mera kaam, passport | Workers | No mic. Completed jobs with their stamps | P1.8 |
 | Sign-up | New users | No mic. Four short steps by touch | P1.9 |
@@ -736,13 +795,13 @@ Where there is a mic it is the centre of the bottom bar, with the Type button be
 
 ### Navigation
 
-There are no tabs in P0. There is the Jobs list, a job page behind each row, and the reply sheet over either. Questions are asked from any screen, so they need no tab of their own. The header holds the user's name, their trade or shop with its icon, and a round account button with their initial. It opens the account menu: name, shop, the हिं · EN switch, Logout.
+There are no tabs in P0. There is the Jobs list, a job page behind each row, and the reply sheet over either. Questions are asked from any screen, so they need no tab of their own. The header holds the user's name, their trade or shop with its icon, and a round account button with their initial. It opens the account menu: name, shop, the हिं · EN switch, Logout. From P1.10, the solo and manager headers also hold a Hisaab button.
 
 | Role | Screens |
 | --- | --- |
-| Solo | Jobs, job page. P1.8: Mera kaam |
+| Solo | Jobs, job page. P1.8: Mera kaam. P1.10: Hisaab. P1.11: chat |
 | Technician | Jobs, job page. P1.8: Mera kaam |
-| Manager | Jobs, job page. P1.3: Manager home |
+| Manager | Jobs, job page. P1.3: Manager home. P1.10: Hisaab. P1.11: chat |
 
 ### Phone and laptop
 
@@ -848,7 +907,7 @@ The first draft played recorded runs of the real pipeline. This build reads the 
 
 ### Sample lines
 
-These ten lines are the test set. Each must pass with no key by typing, and with keys by voice on the live link. They are also the README's lines to try, the video script and Sunday's tasks. They are not shown in the app.
+These lines are the test set. Each must pass with no key by typing, and with keys by voice on the live link. They are also the README's lines to try, the video script and Sunday's tasks. They are not shown in the app.
 
 | Who | Line | In English | Reply, on fresh sample data unless it says otherwise | Tier |
 | --- | --- | --- | --- | --- |
@@ -862,6 +921,9 @@ These ten lines are the test set. Each must pass with no key by typing, and with
 | Raju | "Nahi, amount barah sau hai." | No, the amount is ₹1,200. | After Raju's work line: "Sharma ji, Swift: amount 1500 se 1200 kar diya." | P1.2 |
 | Meena | "Kitne job parts ke wait mein hain?" | How many jobs are waiting for parts? | "3 job parts ke wait mein hain." | P1.3 |
 | Meena | "Sab theek hai." | All good: confirm the finished jobs. | "2 job confirm ho gaye." | P1.3 |
+| Imran | "Gupta ji ke yahan tubelight lagayi, tubelight 250 ki aayi, chaar sau rupaye liye." | Fitted a tubelight at Gupta ji's; the tubelight cost 250; took 400. | "Gupta ji: tubelight lagayi, 400 rupaye mile, saamaan 250 rupaye. Save ho gaya." | P1.10 |
+| Imran | "Pichhle mahine kitna kamaya?" | How much did I earn last month? | "{month} mein ₹{earned} ki kamaai, {n} job. Saamaan par ₹{spent} kharch, ₹{kept} bache." Figures as on Hisaab | P1.11 |
+| Meena | "Is mahine kisne kitne job kiye?" | Who did how many jobs this month? | Jobs and money per technician, as on Hisaab | P1.11 |
 
 - Every line except "Hata do" and "Nahi, amount barah sau hai" names its own customer or vehicle, so they work in any order. Those two act on the speaker's last change.
 - Because the data in a copy is shared, a reply depends on what was saved before in that copy. On fresh sample data the replies are as in the table. History replies change once a work line is saved: Raju's then leads with "Raju ne bataya: …", and Imran's counts 3.
@@ -870,8 +932,8 @@ These ten lines are the test set. Each must pass with no key by typing, and with
 
 | Account | Contents |
 | --- | --- |
-| Imran, electrician (solo) | About a dozen finished jobs over eight weeks, two of them with payment pending. Sharma ji (Sector 12) has two, the last "pankhe ka regulator badla" |
-| Meena Service Centre (team) | Meena as manager, and Raju, Salim and Deepak as technicians. Job cards 117 to 141 |
+| Imran, electrician (solo) | About 90 finished jobs over six months, about half with a parts cost, so Hisaab has six months to show. The newest twelve, over eight weeks, are the ones the lines use: two with payment pending; Sharma ji (Sector 12) has two, the last "pankhe ka regulator badla" |
+| Meena Service Centre (team) | Meena as manager, and Raju, Salim and Deepak as technicians. Job cards 117 to 141, and 61 to 116 completed and confirmed two to six months back, with parts costs |
 | Its job cards | 141 is Sharma ji's Swift: new, with Raju, no updates yet. 140 is Sharma ji's WagonR, so "Sharma ji ki gaadi" fits two. Three are waiting for parts, two are overdue, and two were completed today and await the OK. The Swift has two earlier visits, the last "clutch plate badli" |
 | Its saved customers | Verma ji's Activa is saved with no open job, so the new-job line makes job 142 |
 | Judge kits | Four more copies of all of the above, one per judge kit, each with its own logins (section 6). A judge's saves never show in another kit or in the team's data |
@@ -924,9 +986,9 @@ The P0 gate on Saturday night decides whether any P1 work starts.
 | Tier | What is in it | Done when |
 | --- | --- | --- |
 | P0 | The nine items below: one sentence in, saved, one line back, for Imran and for Raju, with history, Undo and doubt | It passes both ways: with no keys by typing, and with keys by voice on a phone |
-| P1, in this order | The nine items below, from a new job by voice to sign-up | Each item is hidden until it passes its check. Cut from the bottom |
+| P1, in this order | The eleven items below, from a new job by voice to sign-up | Each item is hidden until it passes its check. Cut from the bottom |
 | After the gate, if the team says yes | The React Native app, on the same backend | The P0 sample lines pass from it against the live link, with no change to the backend |
-| Not in this round | Other languages. A custom wake word or a voice device. Real OTP by SMS. Photos and bills. Charts. Working offline. Part payments. Customer-confirmed passport entries. A key pasted into the browser | In the deck only, as what is next |
+| Not in this round | Other languages. A custom wake word or a voice device. Real OTP by SMS. Photos and bills. Charts from a chart library. Working offline. Part payments. Customer-confirmed passport entries. A key pasted into the browser | In the deck only, as what is next |
 
 **P0: must pass both ways by Saturday 9 pm**
 
@@ -949,15 +1011,19 @@ The P0 gate on Saturday night decides whether any P1 work starts.
 | 1 | New job by voice in a shop: the three questions with tap answers, the duplicate guard, the Repeat flag, the assignee, the 2-minute last-job rule | W8 |
 | 2 | Correction by voice; tap a field and type | W9 |
 | 3 | Manager: tiles, spoken counts, today, the OK, the lock | W10 |
+| 10 | Hisaab: the six insights, parts costs, work types | W17 |
 | 4 | Second phone: an update on one phone shows on another within 5 seconds | W11 |
 |  | Sunday midday: the technician test, filmed; then fixes |  |
 | 5 | Money: the baaki list, mark received, payments on old jobs | W12 |
 | 6 | Cost requests | W13 |
+| 11 | Chat: hisaab questions by voice and typing | W18 |
 | 7 | Hands-free: shortcut, "nahi" window, spoken answers, auto-stop | W14 |
 | 8 | Mera kaam, then the public passport page | W15 |
 | 9 | Sign-up | W16 |
 
 The W numbers are the acceptance checks in sections 5 to 9 and 12.
+
+Items 10 and 11 were added on 27 Nov night, so the rows are in build order, not number order. By rough estimate Hisaab is about 5 hours and the chat about 10. The chat is cut before Hisaab.
 
 ### Rules for cutting
 
@@ -994,6 +1060,7 @@ The video follows one path. It may run 3 minutes at most; aim for 2:45.
 - Film during Sunday's test, with the tester's consent.
 - One stopwatch figure appears on screen.
 - If the React Native app is built, it gets one short shot of a sentence saved from it, inside the Imran or Raju rows.
+- If Hisaab is in, Imran's segment ends on two seconds of it. If the chat is in, one spoken question replaces those two seconds.
 
 ### The deck and the README
 
@@ -1036,6 +1103,8 @@ The largest risk is time: by rough estimate P0 is about 64 hours of work against
 | A provider's limit or quota runs out | The live link is the only place a reviewer can speak | Counters and caps. Over a cap the mic is hidden and typing still works |
 | The live link goes down before results | It must work until results are out | An uptime check. The database is copied before each deploy |
 | The sample dates age | "Due tomorrow" and the late jobs drift during judging | Reload once, just before submitting. The deck and README promise no exact counts on the live link |
+| The chat gives a wrong number | A wrong figure about someone's own money breaks trust at once | Code counts and the AI only reads the question. Every answer names its period and what it counted. Tests check that the chat and Hisaab agree |
+| "Kharcha" means two things | In a shop it is a price quoted to the customer; a person may also say it for what they spent | "Kharcha" stays an estimate, and spending is said with parts words. The reply says which was saved, so a wrong reading is seen and undone |
 | No real users by Sunday | The organisers and the masterclass both ask for tests with real users | Book tonight. If none, say so in the deck and show the team's own test |
 | Listening after the app speaks misfires | A bystander's word could cancel a save | Off unless T9 passes |
 | A reviewer has no Hindi | They cannot follow a Hindi reply | The हिं · EN switch, English replies, and the README |
@@ -1072,6 +1141,10 @@ These settle the main differences between the first draft of this spec and the s
 | Text on screen | Forms and full lines on screen | Voice first, balanced: short words and clear icons together, never a paragraph and never an icon alone. Rows show customer, a few words of work, amount and a status mark (icon and word: Mile, Baaki, Naya, Kaam chalu…). The reply sheet shows the reply line, what was saved, Undo and OK; the line is also spoken | The people who use it read little, and icons alone were not clear; Wilson, 27 Nov evening |
 | Typing | A text box always on screen | With a mic, the Type button (Likhein) beside it opens the text box. With no mic, the text box shows. No sample chips on screen | A clean screen with the mic at its centre; Wilson, 27 Nov evening |
 | Demo mode | Recorded runs with no key | No demo mode, no user switch, no Reset, no private copies. A full app: login with a mobile number and a mock OTP per user, one shared database. With no key the mic is hidden and typing works | Wilson, 27 Nov evening: the demo shows each user by logging in as them |
+| Hisaab | My Work and Insights screens, with charts | One Hisaab screen of six insights for the solo owner and the manager, counted by code, with plain bars | Earnings and spend at a glance; Wilson, 27 Nov night |
+| Chat | No spoken questions about the numbers beyond fixed counts | A chat that answers any question about one's own work and money. The AI reads the question; code counts; a template words the answer. Rules answer the plain forms with no key. Lower priority than Hisaab | A wrong number about someone's own money breaks trust; Wilson, 27 Nov night |
+| Parts cost | Not covered | A new kind of amount, said like "MCB 180 ka aaya": spent, never added to the total | Spend cannot be shown otherwise |
+| Work types | Not covered | One per job, from a fixed list per trade, set by code from the words | Grouping that needs no AI |
 | Judges' logins | Not covered | Four judge kits, each its own copy of the sample data with Imran, Raju and Meena logins, listed in the deck and the submission notes, not the README | Judges never collide or see each other's saves, and the team's data stays clean for the video; Wilson, 27 Nov night |
 | Reloading and limits | Not covered | Reload once, just before submitting, never during judging. Login tries are counted per number and device. A generous daily voice cap per user; the providers' daily caps guard spending | One judge cannot lock out or silence another; Wilson, 27 Nov night |
 | Stack and database | Open | TypeScript. Node with Fastify, a SQLite file inside the same process, React with Vite | Wilson's choice: a file database in a single container, with fast saves and fast answers |
@@ -1134,7 +1207,7 @@ The product, its three pillars and its people are unchanged, so the build is sti
 | Tags | Fields tagged Heard, Needs confirmation or Not said on a confirm card | No tags. The reply says what was saved, and an unclear amount is said out loud | There is no confirm card to carry them |
 | Approval | A technician's update is a draft the manager approves | No drafts. One OK per finished job | The manager mostly watches |
 | Trades in the examples | Sharma ji's Samsung washing machine | Sharma ji's Swift at a vehicle service centre, and an electrician. The same people and job numbers | The sample world matches the impact numbers |
-| An individual's jobs | Imran had jobs 1 to 3, one completed | About a dozen finished jobs. Every work sentence saves a finished job | An independent logs work after doing it |
+| An individual's jobs | Imran had jobs 1 to 3, one completed | About 90 finished jobs over six months, the newest twelve used by the sample lines. Every work sentence saves a finished job | An independent logs work after doing it |
 | Tabs | Tabs: Jobs, Ask, Passport, Approvals | Jobs and the job page. Questions are asked from any screen | Fewer screens to learn |
 | Counts | Four counts answered by voice on the Ask tab (waiting for parts, open, overdue, pending drafts), with a bar chart by technician | The same kind of counts, as four tiles and by voice, with "awaiting the OK" in place of "pending drafts". No chart | Readable at a glance |
 | Sharing the passport | A share link to the Passport | "Mera kaam" list. The public page if hours remain | Hours |

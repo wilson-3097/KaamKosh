@@ -20,6 +20,9 @@ This is what to design. Sections 1 to 7 are the brief. Section 8 has the message
 | `08-job-141` | Job 141's page, after Raju's update (board 8b) |
 | `09-manager-home-P1` | Manager home (P1) |
 | `10-laptop` | The same app on a laptop |
+| `03d-jobs-imran-hisaab-button-P1` | Imran's jobs with the हिसाब button in the header (P1.10) |
+| `11-hisaab-imran-P1` | Hisaab, the basic dashboard, full scroll (P1.10) |
+| `12-chat-imran-P1` | The chat, with two answers (P1.11) |
 
 ---
 
@@ -35,6 +38,7 @@ This is what to design. Sections 1 to 7 are the brief. Section 8 has the message
 | **Saved at once, with Undo** | No confirm step. After speaking, a small sheet says what was saved, with हटाओ (Undo) |
 | **With no API key** | The same app. The mic is hidden and the text bar shows. Nothing says a key is missing |
 | **Nothing waits for the manager** | No approvals, no sign-off flow. The manager's one OK per finished job is P1 |
+| **Hisaab and chat (P1)** | Hisaab (P1.10) is one screen of six insights on money and work, for the solo owner and the manager. The chat (P1.11, after Hisaab) answers any question about one's own work and money. Code counts every number; the AI only reads the chat question. Technicians get neither |
 
 ## 2. What the design must make easy
 
@@ -70,6 +74,7 @@ Flat colour only: no gradients, glass or glow. One soft shadow, on sheets. Contr
 | `ok` / `ok-tint` | `#176B3D` / `#E1F1E6` | Paid, completed, saved | 5.6 on its tint |
 | `wait` / `wait-tint` | `#8A4B00` / `#FDEDC8` | Pending, waiting for parts, estimate | 5.9 on its tint |
 | `late` / `late-tint` | `#B3261E` / `#FAE6E3` | Late, removed, errors | 5.4 on its tint |
+| `wait-bar` | `#B7791F` | Spending bars on Hisaab and in the chat (P1.10) | 3.6 on white |
 
 ### 3.2 Type
 
@@ -121,6 +126,13 @@ One icon per meaning, used the same way everywhere.
 | Lightning | Electrician (Imran's trade) |
 | Car | Vehicle service centre |
 | Lock | Login |
+| Bar chart | Hisaab, month by month (P1.10) |
+| Wallet | Earned |
+| Bag | Spent on parts |
+| Tag | Work type |
+| Two people | Customers, technicians |
+| Speech bubble with a question mark | Ask, the chat (P1.11) |
+| Chevron right | Opens a list |
 
 ## 4. Components
 
@@ -138,6 +150,11 @@ One icon per meaning, used the same way everywhere.
 | **Buttons** | 56 px, fully round. Filled black for the main action, outlined for Undo and Back, filled blue only for mic actions, filled green only for "सब ठीक है" (P1) |
 | **Update in a timeline** | A 36 px avatar with the initial, "Raju · 11:40" (16 `ink-2`), the words as said (18), then amount and its kind mark. A removed update stays, struck through, with "हटाया" in `late` |
 | **Tile (P1)** | White card: a large count, a small icon top right, and the status mark below |
+| **Hisaab button (P1.10)** | In the header of the solo owner and the manager, left of the account button: a 48 px outlined pill with the bar-chart icon and the word हिसाब |
+| **Insight card (P1.10)** | White card. A 16 px label in `ink-2` with its icon, then the figure (32, or 28 in a half-width card), then one short line or mark under it. One meaning per card |
+| **Month bars (P1.10)** | Six rows, oldest first: the month, a 10 px `ink` bar for earned with a 6 px `wait-bar` bar under it for spent, and the earned figure on the right. A legend under them. Plain boxes, no axis, no chart library |
+| **Type row (P1.10)** | Name (semibold), a 6 px bar on `sunken` showing its share, the job count in `ink-2`, and the money on the right |
+| **Chat bubbles (P1.11)** | The question: right-aligned, `sunken`, with a small mic icon when it was spoken. The answer: full width, white card with a border: the reply line (18), then figures in three small boxes, type rows, or month bars, then a calendar icon with the period it covers ("1–31 Oct"). The speaker line under the newest answer while it is read out |
 
 ### Status marks
 
@@ -195,6 +212,8 @@ Draw 3, 6 and 8 in English as well. Also draw screen 3 at 360 × 640, with the k
 | Mera kaam | A worker's finished jobs with a stamp each: "Employer attested" or "Self recorded" | P1.8 |
 | Public passport | Name, trade, number of jobs, each job with date, work and stamp. Never a customer name, place or amount | P1.8 |
 | Sign-up | Name and number ("कोई भी 10 अंक डालिए, असली number नहीं"); pretend OTP shown on screen; अकेले or team (team code); empty Jobs screen | P1.9 |
+| Hisaab | Back, "हिसाब", "Imran · नवंबर 2026". Six cards: इस महीने की कमाई (₹, jobs, average, last month); सामान पर खर्च with बचा; बाकी पैसा with its job count and a chevron to the list; महीने के हिसाब से (six months of bars); काम के प्रकार · इस महीने (top four and बाकी काम); पक्के customer · 6 महीने (Meena: किसने कितना काम किया). At the bottom a wide blue पूछिए button with the mic and "जैसे: पिछले महीने कितना कमाया?" Empty: "अभी कोई हिसाब नहीं। काम बोलिए, यहाँ दिखेगा।" | P1.10 (mockups 03d, 11) |
+| Chat | Back, "पूछिए", "आपके काम का हिसाब". Bubbles as in section 4. Bottom: hint "पूछिए: कमाई, खर्च, बाकी, किस काम से…", then लिखें and a blue mic labelled पूछिए. Empty: the hint and "जैसे: पिछले महीने कितना कमाया?" in the middle. A work sentence: "यहाँ हिसाब पूछिए। काम लिखने के लिए Jobs पर बोलिए।" | P1.11 (mockup 12) |
 
 ## 6. Words
 
@@ -234,6 +253,16 @@ Labels, in both languages. The app shows one. Reply lines come from Appendix A a
 | Mic permission | बोलकर काम लिखने के लिए mic चालू कीजिए · Mic चालू करें | Allow the mic to log work by speaking · Allow mic |
 | Logout | Logout | Log out |
 | All good (P1) | सब ठीक है | All good |
+| Accounts (P1.10) | हिसाब | Accounts |
+| Earned this month | इस महीने की कमाई | Earned this month |
+| Spent on parts · Kept | सामान पर खर्च · बचा | Spent on parts · Kept |
+| Money pending | बाकी पैसा | Money pending |
+| Month by month | महीने के हिसाब से | Month by month |
+| Work by type | काम के प्रकार | Work by type |
+| Regular customers | पक्के customer | Regular customers |
+| Jobs by technician | किसने कितना काम किया | Jobs by technician |
+| Ask (P1.11) | पूछिए | Ask |
+| Chat hint | पूछिए: कमाई, खर्च, बाकी, किस काम से… | Ask: earned, spent, pending, which work… |
 
 Statuses, due words, payment words, Undo, Send and the mic states come from Appendix A of the system design. The other Hindi words above are new: one Hindi reader should check them, and they go into Appendix A and `shared/strings.ts` before building.
 
@@ -249,7 +278,7 @@ Use the real seed so the design matches the app (system design, section 10).
 | Salim, technician | 90000 00004 | 4444 | Meena Service Centre |
 | Deepak, technician | 90000 00005 | 5555 | Meena Service Centre |
 
-The numbers and OTPs are a proposal. **Imran's customers:** Sharma ji (Sector 12) twice before, the last "पंखे का regulator बदला"; Gupta ji once; Mehta, Yadav, Bose, Nair and Rao ji; two jobs बाकी. **Job cards:** 141 Sharma ji, Swift (1234), नया, Raju, due कल, complaint "brake से आवाज़ आ रही है", no updates; 140 Sharma ji, WagonR (4321), काम चालू, Salim, आज; 139 Khan sahab, Splendor (2468), parts का wait, Deepak, late, needs chain set, ₹1,800 खर्चा; 138 Iyer ji, i20 (7788), parts का wait, Raju, कल, battery ₹4,500 खर्चा; 137 Joshi ji, Pulsar (9090), parts का wait, Salim; 136 Patel ji, Alto (3141), काम चालू, Deepak, late; 135 Singh ji, Bolero (5566), काम चालू, Raju, आज; 133 and 134 completed today.
+The numbers and OTPs are a proposal. Hisaab's numbers in mockup 11 are samples; the seed decides the real ones: about 90 jobs for Imran over six months and older job cards 61 to 116 for the shop, with parts costs. **Imran's customers:** Sharma ji (Sector 12) twice before, the last "पंखे का regulator बदला"; Gupta ji once; Mehta, Yadav, Bose, Nair and Rao ji; two jobs बाकी. **Job cards:** 141 Sharma ji, Swift (1234), नया, Raju, due कल, complaint "brake से आवाज़ आ रही है", no updates; 140 Sharma ji, WagonR (4321), काम चालू, Salim, आज; 139 Khan sahab, Splendor (2468), parts का wait, Deepak, late, needs chain set, ₹1,800 खर्चा; 138 Iyer ji, i20 (7788), parts का wait, Raju, कल, battery ₹4,500 खर्चा; 137 Joshi ji, Pulsar (9090), parts का wait, Salim; 136 Patel ji, Alto (3141), काम चालू, Deepak, late; 135 Singh ji, Bolero (5566), काम चालू, Raju, आज; 133 and 134 completed today.
 
 ---
 
@@ -327,6 +356,9 @@ On a new page "Final · P1", using exactly the rules, colours, type, icons and c
 5. Money pending (P1.5): a list of the jobs marked बाकी with their total at the top ("2 job का पैसा बाकी है, कुल 650 रुपये।"), each row with a "मिले" button.
 6. Cost request (P1.6): on job 139's page, the need "chain set" with ₹1,800 खर्चा. For Meena, two buttons: OK and नहीं; नहीं opens three choices: Customer ने मना किया · Amount गलत है · ज़रूरत नहीं. Work never waits for this.
 Draw 1 and 3 in English as well.
+7. Hisaab (P1.10), Imran: follow mockup 11. Header with back, "हिसाब", "Imran · नवंबर 2026". Insight cards: इस महीने की कमाई ₹14,350, "21 job · औसतन ₹680 एक job", "पिछला महीना ₹16,900"; two half cards: सामान पर खर्च ₹3,120 with a green "बचा ₹11,230", and बाकी पैसा ₹650 with "2 job" and a chevron; महीने के हिसाब से, Jun to Nov, earned bars in ink and spending bars in #B7791F; काम के प्रकार · इस महीने with Wiring, MCB fuse, Geyser, पंखा, बाकी काम; पक्के customer · 6 महीने. A wide blue "पूछिए" button at the bottom. New icons in the same style: bar chart = हिसाब; wallet = earned; bag = spent on parts; tag = work type; two people = customers or technicians; chevron = opens a list; speech bubble with a question mark = पूछिए. Also Meena's version, with किसने कितना काम किया (Raju, Salim, Deepak) in place of the customers, and Imran's Jobs header with the हिसाब pill (mockup 03d).
+8. Chat (P1.11), Imran: follow mockup 12. Header "पूछिए". A spoken question "पिछले महीने कितना कमाया?" and its answer "अक्टूबर में ₹16,900 की कमाई, 26 job। सामान पर ₹3,800 खर्च, ₹13,100 बचे।" with three figure boxes and "1–31 Oct"; then "किस काम से सबसे ज़्यादा कमाई हुई?" with type rows. Bottom: the hint, लिखें, and a blue mic labelled पूछिए. Also the empty chat, and the reply to a work sentence.
+Draw 7 and 8 in English as well.
 ```
 
 ### Message 3: the work record and sign-up
@@ -387,7 +419,7 @@ Severity: **A** = contradicts the final specs or would stop a user. **B** = shou
 | P14 | A | A demo sheet to open as three people, with "Sign up" | F2 | Login with a mobile number and a mock OTP per user; no user switch | Replace with the login and OTP screens and a small account menu (language, Logout) |
 | P15 | A | Add a member by name and mobile number. "Technicians see only the job cards given to them" | C6, C7, E6 | A team is joined with a code, never by a mobile number. Anyone in the shop can add to any job | Delete Team and Add member. Joining with a code is part of sign-up, P1.9 |
 | P16 | B | A hero card "Received this week ₹950", week dots, "₹400 pending" | 27 screens, Main among them | Not in the specs. Money pending is P1.5. Earned totals are "not in this round" | Remove. The top of the screen belongs to the last reply and the list |
-| P17 | B | Insights with a table per technician and a bar chart | C5, L4 | "Counts, not charts." Four counts: open, late, waiting for parts, awaiting the OK | Four tiles and today's line (P1.3) |
+| P17 | B | Insights with a table per technician and a bar chart | C5, L4 | "Counts, not charts." Four counts: open, late, waiting for parts, awaiting the OK | Four tiles and today's line (P1.3). Hisaab's six insights with plain bars come in P1.10 |
 | P18 | B | My Work with money totals, a chart and a mic (D1); Raju's version with shop counts (D5) | D1, D5 | "Mera kaam": completed jobs, each stamped "Self recorded" or "Employer attested". No mic (P1.8) | A plain list of finished jobs with their stamps |
 | P19 | B | Sign-up over six screens, asking trade, business and language | E1 to E6 | Four short steps: name and number, a pretend code shown on screen, alone or team, home. Built last (P1.9) | Four screens, and the note "use any ten digits, not a real number" |
 | P20 | B | Statuses and due dates in English: "In progress", "Waiting for parts", "Due today, 6 pm" | every job card | नया · काम चालू · parts का wait · complete. Due: आज · कल · late | Appendix A words, in colour and in words |
@@ -431,7 +463,7 @@ Severity: **A** = contradicts the final specs or would stop a user. **B** = shou
 | T5 | B | Many layers | Slips, sheets and toasts over dimmed screens | One kind of overlay: the sheet |
 | T6 | B | Only one phone size is drawn, and only the happy case | 390 × 844 everywhere. No small phone, no open keyboard, no long name, no long sentence, no empty list, no loading | Draw the main screen at 360 × 640, with the keyboard open, with a three-line sentence, and empty |
 | T7 | B | Some tap targets are under 48 px | The laptop menu items are 44 px high. Phone tabs and many icons show a visible part of 30 to 44 px | 48 px at least, 56 px for buttons that matter, 88 px for the mic |
-| T8 | B | Charts need a chart component | C5, D1, L4 | No charts in this round |
+| T8 | B | Charts need a chart component | C5, D1, L4 | No chart library. Hisaab's bars (P1.10) are plain boxes with their figures |
 | T9 | C | Motion is implied but not described | A waveform, a glowing orb, a countdown | Three simple motions: the mic ring follows the voice, the countdown ring empties, the sheet slides up |
 | T10 | C | Screens are marked as English | `lang="en"` on screens whose main text is Hindi | `lang="hi"`, so screen readers and fonts pick the right script |
 
