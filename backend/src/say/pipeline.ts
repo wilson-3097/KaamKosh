@@ -55,7 +55,7 @@ const built = (u: Understood) => {
 };
 
 const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
-  card: { kind: "error", retry: false },
+  card: { kind: "error", retry: false, doubt: false },
   reply: line,
 });
 

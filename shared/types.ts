@@ -148,6 +148,10 @@ export type Card =
       /** The box's text in both scripts: the work (else the finding), then the need; a new job's complaint. */
       line: Line | null;
       can_undo: boolean;
+      /** Replies 3, 4 and 5 ("दो रकम सुनीं, 500 रखी।"), drawn apart from the box (D4, D5); also inside `reply`. */
+      note: Line | null;
+      /** A corrected amount's old value, drawn struck through (G5); null for anything else. */
+      old_amount: number | null;
     }
   | {
       kind: "answer";
@@ -158,6 +162,9 @@ export type Card =
         vehicle_hi: string | null;
         place: string | null;
         count: number;
+        /** "history": whose past work it is. "pending": money pending (H5), with `total` the sum of the rows. */
+        kind: "history" | "pending";
+        total: number | null;
       } | null;
       list: {
         title: string;
@@ -165,9 +172,19 @@ export type Card =
         amount: number | null;
         payment: "received" | "pending" | null;
         job_id: number | null;
+        /** A row that is a job (D1, counts, the OK, money pending): the job as on the list, for its row and marks. */
+        job?: JobSummary;
         /** History rows only: the row's text in both scripts (the title is the raw text). */
         text?: Line;
+        /** History rows only (C5, C6): when, who, and the update's own amount kind and status for the marks. */
+        at?: string;
+        author?: string;
+        author_hi?: string;
+        amount_kind?: "charged" | "estimate" | "total" | "payment" | null;
+        status?: JobStatus | null;
       }[];
+      /** The OK (H2): true when the Undo button undoes it. */
+      can_undo?: boolean;
     }
   | {
       kind: "question";
@@ -177,10 +194,15 @@ export type Card =
         text: string;
         job_id?: number;
         create?: boolean;
+        /** A choice that is a job (G2): the job as on the list. */
+        job?: JobSummary;
+        /** A choice that is not a job ("New job"): its title in both scripts. */
+        title_t?: Line;
       }[];
     }
   | { kind: "done" }
-  | { kind: "error"; retry: boolean }
+  /** doubt: true for "which job?" and "no job by that name" (D2, D3: an amber badge), false for errors (E1, E2: red). */
+  | { kind: "error"; retry: boolean; doubt: boolean }
   | { kind: "open_chat"; text: string };
 export type SayResponse = {
   mode: Mode;

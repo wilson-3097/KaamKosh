@@ -394,7 +394,7 @@ test("no job found: replies 13 and 14, nothing written", async () => {
       nowOf(w),
     );
     assert.equal(out.reply.en, line);
-    assert.deepEqual(out.card, { kind: "error", retry: false });
+    assert.deepEqual(out.card, { kind: "error", retry: false, doubt: true });
   }
   assert.deepEqual(await counts(w), before);
 });
@@ -435,6 +435,8 @@ test("history: a vehicle's earlier visits, read from the newest", async () => {
       vehicle_hi: "स्विफ्ट",
       place: null,
       count: 2,
+      kind: "history",
+      total: null,
     });
     assert.equal(out.card.list[0]?.title, "clutch plate badli");
     assert.deepEqual(out.card.list[0]?.text, {
@@ -495,7 +497,7 @@ test("history: first visit, nothing fits, nothing named", async () => {
   assert.equal((await h({ kind: "none_fit" })).reply.en, "No work found under that name.");
   const unnamed = await h({ kind: "none_named" });
   assert.equal(unnamed.reply.en, "Whose? Say the name.");
-  assert.deepEqual(unnamed.card, { kind: "error", retry: false });
+  assert.deepEqual(unnamed.card, { kind: "error", retry: false, doubt: true });
 });
 
 test("history: solo customers with no id", async () => {
@@ -608,7 +610,7 @@ test("undo: the update is marked removed, the job goes back, the timeline shows 
   assert.equal(detail?.timeline[0]?.deleted_by, "Raju");
   const again = await applyUndo(null, req(w, "Raju", "hata do"), w.team, nowOf(w));
   assert.equal(again.reply.en, "Nothing to remove.");
-  assert.deepEqual(again.card, { kind: "error", retry: false });
+  assert.deepEqual(again.card, { kind: "error", retry: false, doubt: false });
 });
 
 test("undo: a solo save removes its job, the customer stays, the history count drops", async () => {
@@ -660,7 +662,7 @@ test("undo refuses when anyone has added to the job since", async () => {
   await saved(w, "Salim", w.team, found, { work_done: "b" }, "s2");
   const out = await applyUndo(raju, req(w, "Raju", "hata do"), w.team, nowOf(w));
   assert.equal(out.reply.en, "That job changed since. Say a new update.");
-  assert.deepEqual(out.card, { kind: "error", retry: false });
+  assert.deepEqual(out.card, { kind: "error", retry: false, doubt: false });
   assert.equal(out.cleared, false);
   assert.equal(
     (

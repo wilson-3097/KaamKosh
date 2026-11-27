@@ -45,7 +45,7 @@ function plain(
     transcript,
     intent: "unknown",
     reply: line,
-    card: { kind: "error", retry },
+    card: { kind: "error", retry, doubt: false },
     ms: { ...timing, total: timing.stt + timing.nlu },
   };
 }

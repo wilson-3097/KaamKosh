@@ -139,7 +139,7 @@ test("audio with no speech key is reply 23, whatever the codec parameters", asyn
     const r = await kit.sayRaw(token, {}, { bytes, type, name: "a.webm" });
     assert.equal(r.status, 200, type);
     assert.equal(body(r).reply?.en, "No microphone here. Type instead.");
-    assert.deepEqual(body(r).card, { kind: "error", retry: false });
+    assert.deepEqual(body(r).card, { kind: "error", retry: false, doubt: false });
     assert.equal(body(r).mode.speech, "none");
   }
   assert.equal(
@@ -371,7 +371,7 @@ test("a failed speech call is reply 22 with Retry, and the same id runs again", 
   kit.respond(() => json({}, 500));
   const a = await kit.sayRaw(token, { client_id: "same", source: "voice" }, AUDIO);
   assert.equal(body(a).reply?.en, "No network.");
-  assert.deepEqual(body(a).card, { kind: "error", retry: true });
+  assert.deepEqual(body(a).card, { kind: "error", retry: true, doubt: false });
   kit.respond((url) =>
     isSpeech(url) ? json({ transcript: "Sharma ji ke yahan pehle kya kiya tha?" }) : json({}, 500),
   );
@@ -467,7 +467,7 @@ test("a 402 from speech is reply 23 with no Retry, and the mic is gone for ten m
   kit.respond(() => json({}, 402));
   const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
   assert.equal(body(r).reply?.en, "No microphone here. Type instead.");
-  assert.deepEqual(body(r).card, { kind: "error", retry: false });
+  assert.deepEqual(body(r).card, { kind: "error", retry: false, doubt: false });
   const speech = async () =>
     (
       JSON.parse(

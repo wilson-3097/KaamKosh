@@ -166,7 +166,9 @@ export type HistoryJob = {
     work_done: string | null;
     needs: string | null;
     amount: number | null;
+    amount_kind: "charged" | "estimate" | "total" | "payment" | null;
     payment: "received" | "pending" | null;
+    status: JobStatus | null;
     translations: Pairs;
   }[];
 };
@@ -722,7 +724,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       for (const j of jobs) {
         const updates = await db.query<HistoryJob["updates"][number]>(
           `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
-                  u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.payment, u.translations
+                  u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
+                  u.translations
              FROM job_update u JOIN "user" w ON w.id = u.user_id
             WHERE u.job_id = $1 AND u.deleted_at IS NULL ORDER BY u.id`,
           [j.id],

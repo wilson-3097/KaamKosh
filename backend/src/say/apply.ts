@@ -39,8 +39,9 @@ export function isPaymentNote(u: Understood): boolean {
   return f.amount !== null && f.payment !== null && !f.diagnosis && !f.work_done && !f.needs;
 }
 
-const errorCard = (line: { hi: string; en: string }): Outcome => ({
-  card: { kind: "error", retry: false },
+/** `doubt`: the speaker should name or open the job (replies 11, 13, 14, 29), drawn amber, not red. */
+const errorCard = (line: { hi: string; en: string }, doubt = false): Outcome => ({
+  card: { kind: "error", retry: false, doubt },
   reply: line,
 });
 
@@ -78,7 +79,7 @@ const jobSubtitle = (j: JobSummary) =>
   [STATUS_EN[j.status], j.assignee].filter(Boolean).join(" · ");
 
 function severalOutcome(jobs: JobSummary[]): Outcome {
-  if (jobs.length === 0) return errorCard(reply.r14());
+  if (jobs.length === 0) return errorCard(reply.r14(), true);
   return {
     reply: reply.r12(jobs.length),
     parts: reply.r12Parts(jobs.length),
@@ -91,6 +92,7 @@ function severalOutcome(jobs: JobSummary[]): Outcome {
         amount: null,
         payment: null,
         job_id: j.id,
+        job: j,
       })),
     },
   };
@@ -109,9 +111,11 @@ const pickJob = (j: JobSummary, text: string): Choice => ({
   subtitle: jobSubtitle(j),
   text,
   job_id: j.id,
+  job: j,
 });
 const makeNew = (who: (string | null)[], text: string): Choice => ({
   title: "New job",
+  title_t: { hi: "नया जॉब", en: "New job" },
   subtitle: who.filter(Boolean).join(" · "),
   text,
   create: true,
@@ -196,7 +200,7 @@ export async function applyNewJob(
   const f = u.fields;
   if (found.kind === "several") {
     const jobs = await severalJobs(shop, found.job_ids.slice(0, 3));
-    if (jobs.length === 0) return { ...errorCard(reply.r29()), change: null };
+    if (jobs.length === 0) return { ...errorCard(reply.r29(), true), change: null };
     return {
       ...question(
         reply.r28(),
@@ -237,7 +241,7 @@ export async function applyNewJob(
     }
   }
   const place = await placeFor(found, u, shop);
-  if (!place) return { ...errorCard(reply.r29()), change: null };
+  if (!place) return { ...errorCard(reply.r29(), true), change: null };
 
   const member = f.assignee_said
     ? (await shop.members()).find((m) =>
@@ -270,6 +274,8 @@ export async function applyNewJob(
       changes,
       line: lineOf(f.complaint, u.translations?.complaint),
       can_undo: true,
+      note: null,
+      old_amount: null,
     },
     // No update: the undo removes the job, and is refused once anyone has added to it (update id 0).
     change: {
@@ -337,7 +343,7 @@ export async function applyUpdate(
         change: null,
       };
     }
-    if (!place) return { ...errorCard(reply.r13()), change: null };
+    if (!place) return { ...errorCard(reply.r13(), true), change: null };
   }
   if (found.kind === "none_named") {
     const recent = asks ? (await shop.listJobs()).slice(0, 3) : [];
@@ -349,7 +355,7 @@ export async function applyUpdate(
         ),
         change: null,
       };
-    return { ...errorCard(reply.r14()), change: null };
+    return { ...errorCard(reply.r14(), true), change: null };
   }
 
   const f = u.fields;
@@ -450,10 +456,11 @@ export async function applyUpdate(
     extra.push(reply.r3(summary.total));
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
-  line = {
-    hi: [line.hi, ...extra.map((e) => e.hi)].join(" "),
-    en: [line.en, ...extra.map((e) => e.en)].join(" "),
-  };
+  const note =
+    extra.length === 0
+      ? null
+      : { hi: extra.map((e) => e.hi).join(" "), en: extra.map((e) => e.en).join(" ") };
+  if (note) line = { hi: `${line.hi} ${note.hi}`, en: `${line.en} ${note.en}` };
 
   const changes: { field: string; value: string | number }[] = [];
   const push = (field: string, value: string | number | null) => {
@@ -473,6 +480,8 @@ export async function applyUpdate(
     changes,
     line: whatLine({ ...f, translations: t }),
     can_undo: true,
+    note,
+    old_amount: null,
   };
   return {
     card,
@@ -510,6 +519,11 @@ function historyRows(jobs: HistoryJob[]): Extract<Card, { kind: "answer" }>["lis
       payment: x.payment,
       job_id: j.id as number | null,
       text: whatLine(x) ?? (lineOf(x.transcript, x.translations.transcript) as Line),
+      at: x.at,
+      author: x.author,
+      author_hi: x.author_hi,
+      amount_kind: x.amount_kind,
+      status: x.status,
     })),
   );
   return rows.sort((a, b) => b.id - a.id).map(({ id: _id, ...row }) => row);
@@ -546,6 +560,8 @@ const aboutOf = (f: {
   vehicle_hi: f.vehicle ? (f.vehicle_spoken ?? f.vehicle) : null,
   place: f.place,
   count: 0,
+  kind: "history",
+  total: null,
 });
 
 async function refTarget(
@@ -565,14 +581,14 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
   const solo = (await shop.shop()).kind === "solo";
   switch (found.kind) {
     case "none_named":
-      return errorCard(reply.r11());
+      return errorCard(reply.r11(), true);
     case "none_fit":
       return answer(reply.r10(), null, []);
     case "several":
       return severalOutcome(await severalJobs(shop, found.job_ids));
     case "customer": {
       if (found.customer_id === null) {
-        return found.new_name ? answer(reply.r10(), null, []) : errorCard(reply.r11());
+        return found.new_name ? answer(reply.r10(), null, []) : errorCard(reply.r11(), true);
       }
       const customerId = found.customer_id;
       const entry = (await shop.entries()).find((e) => e.ref === `c${customerId}`);
@@ -722,6 +738,8 @@ async function changed(
       changes: [{ field, value }],
       line: null,
       can_undo: true,
+      note: null,
+      old_amount: field === "amount" && old !== null ? Number(old) : null,
     },
     change: {
       kind: "badlav",
@@ -853,6 +871,7 @@ const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] 
     amount: j.total || null,
     payment: j.payment,
     job_id: j.id,
+    job: j,
   }));
 
 /** ask_count (reply 34) and ask_today (reply 36): the same lists as GET /api/summary. */
@@ -905,7 +924,7 @@ export async function applyConfirm(
   if (done.length === 0) return { ...errorCard(reply.r37(0)), change: null };
   return {
     reply: reply.r37(done.length),
-    card: { kind: "answer", about: null, list: jobRows(done) },
+    card: { kind: "answer", about: null, list: jobRows(done), can_undo: true },
     change: {
       kind: "confirm",
       job_ids: done.map((j) => j.id),

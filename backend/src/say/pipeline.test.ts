@@ -100,7 +100,7 @@ test("a feature that is not built yet is reply 21, for a technician and a manage
     for (const line of lines) {
       const r = await say(s, line);
       assert.equal(r.reply?.en, "Not available yet.", line);
-      assert.deepEqual(r.card, { kind: "error", retry: false });
+      assert.deepEqual(r.card, { kind: "error", retry: false, doubt: false });
     }
   }
   assert.deepEqual(await count(kit), before);
@@ -114,7 +114,7 @@ test("what cannot be read: reply 19, or 39 for a question", async () => {
   assert.equal((await say(s, "kahan hai gaadi?")).reply?.en, "No answer for that yet.");
   const junk = await say(s, "asdf qwer");
   assert.equal(junk.reply?.en, "Not understood. Nothing was saved.");
-  assert.deepEqual(junk.card, { kind: "error", retry: false });
+  assert.deepEqual(junk.card, { kind: "error", retry: false, doubt: false });
 });
 
 test("'pehle kya hua tha?' needs a job page", async () => {

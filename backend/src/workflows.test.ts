@@ -149,6 +149,65 @@ test("D1: reply 12 comes whole and in its two parts", async () => {
   });
 });
 
+test("Cards carry what the v2 screens draw: notes, old amounts, job rows, history marks, doubt", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const salim = await kit.login(...SALIM);
+  const meena = await kit.login(...MEENA);
+
+  // D1: the matching jobs, with the full job for their rows.
+  const d1 = await kit.say(raju, { text: "Sharma ji ki gaadi mein pehle kya kiya tha?" });
+  assert.equal(d1.card?.kind, "answer");
+  if (d1.card?.kind === "answer")
+    assert.deepEqual(
+      d1.card.list.map((r) => [r.job_id, r.job?.id, r.job?.customer_hi]),
+      d1.card.list.map((r) => [r.job_id, r.job_id, "शर्मा जी"]),
+    );
+  // G2: a choice that is a job carries it; "New job" (G3) carries its title in both scripts.
+  const g2 = await kit.say(raju, { text: "Sharma ji ki gaadi, kaam ho gaya" });
+  assert.ok(choicesOf(g2).every((c) => c.job?.id === c.job_id && c.job?.vehicle_hi));
+  const g3 = await kit.say(raju, { text: "Verma ji ki Activa, kaam ho gaya" });
+  assert.deepEqual(
+    choicesOf(g3).map((c) => [c.job, c.title_t]),
+    [[undefined, { hi: "नया जॉब", en: "New job" }]],
+  );
+  // D2, D3: a doubt is drawn amber; E1: an error is red.
+  const d3 = await kit.say(raju, { text: "Naya job, brake kharab hai" });
+  assert.equal(d3.card?.kind === "error" && d3.card.doubt, true);
+  const e1 = await kit.say(raju, { text: "asdf qwer" });
+  assert.equal(e1.card?.kind === "error" && e1.card.doubt, false);
+
+  // C6: history rows carry when, who, and the update's marks.
+  await kit.say(raju, { text: S(4).latin });
+  const c6 = await kit.say(salim, { text: S(3).latin });
+  assert.equal(c6.card?.kind, "answer");
+  if (c6.card?.kind === "answer") {
+    assert.equal(c6.card.about?.kind, "history");
+    assert.equal(c6.card.about?.total, null);
+    const top = c6.card.list[0];
+    assert.deepEqual(
+      [top?.author, top?.author_hi, top?.amount_kind, top?.status, top?.at],
+      ["Raju", "राजू", "estimate", null, kit.clock.get()],
+    );
+  }
+
+  // D5: replies 3 to 5 come apart from the box as well as in the reply.
+  const d5 = await kit.say(raju, { text: "Sharma ji ki Swift, 500 liye, 200 baaki" });
+  assert.equal(d5.card?.kind === "saved" && d5.card.note?.en, "Two amounts heard. Kept ₹500.");
+  assert.equal(d5.card?.kind === "saved" && d5.card.old_amount, null);
+  const plain = await kit.say(raju, { text: "Sharma ji ki Swift, kaam chalu hai" });
+  assert.equal(plain.card?.kind === "saved" && plain.card.note, null);
+
+  // G5: a corrected amount keeps the old one for the struck-through figure.
+  const g5 = await kit.say(meena, { text: "Nahi, job 141 ka amount 1300 hai" });
+  assert.equal(g5.card?.kind === "saved" && g5.card.old_amount, 500);
+
+  // H2: the OK is an answer card with Undo, its rows the confirmed jobs.
+  const h2 = await kit.say(meena, { text: S(10).latin });
+  assert.equal(h2.card?.kind === "answer" && h2.card.can_undo, true);
+  assert.ok(h2.card?.kind === "answer" && h2.card.list.every((r) => r.job?.confirmed));
+});
+
 test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
@@ -297,7 +356,7 @@ test("W8: a new job with nothing named asks for the name; undo removes a new job
   const t = await kit.login(...MEENA);
   const r = await kit.say(t, { text: "Naya job, brake kharab hai" });
   assert.equal(r.reply?.en, "Say the customer or the vehicle.");
-  assert.deepEqual(r.card, { kind: "error", retry: false });
+  assert.deepEqual(r.card, { kind: "error", retry: false, doubt: true });
   await kit.say(t, { text: S(7).latin });
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
@@ -352,7 +411,7 @@ test("W9: only the speaker's own update, or a manager's; nothing to change", asy
   const line = "Nahi, job 141 ka amount 1300 hai";
   const r = await kit.say(salim, { text: line });
   assert.equal(r.reply?.en, "Only the manager can do this.");
-  assert.deepEqual(r.card, { kind: "error", retry: false });
+  assert.deepEqual(r.card, { kind: "error", retry: false, doubt: false });
   const m = await kit.say(meena, { text: line });
   assert.equal(m.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1500 to ₹1300.");
   assert.equal((await kit.say(meena, { text: line })).reply?.en, "Nothing to change.");
@@ -608,7 +667,7 @@ for (const deva of [false, true]) {
     const meena = await kit.login(...MEENA);
     const no = await kit.say(raju, { text: script(S(10), deva) });
     assert.equal(no.reply?.en, "Only the manager can do this.");
-    assert.deepEqual(no.card, { kind: "error", retry: false });
+    assert.deepEqual(no.card, { kind: "error", retry: false, doubt: false });
     const r = await kit.say(meena, { text: script(S(10), deva) });
     assert.equal(r.reply?.en, S(10).en);
     assert.equal((await summaryOf(kit, meena)).tiles.awaiting_ok.length, 0);
