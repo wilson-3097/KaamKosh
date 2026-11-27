@@ -22,3 +22,16 @@ export const LOGIN_WAIT: Line = {
   hi: "एक मिनट रुककर फिर कोशिश कीजिए।",
   en: "Wait a minute and try again.",
 };
+
+// Cost requests (P1 item 6, I3): the manager's "नहीं" asks why, with three reasons.
+export const WHY_NOT: Line = { hi: "क्यों नहीं?", en: "Why not?" };
+export const REASONS: Record<"customer_refused" | "wrong_amount" | "not_needed", Line> = {
+  customer_refused: { hi: "ग्राहक ने मना किया", en: "Customer refused" },
+  wrong_amount: { hi: "रकम गलत है", en: "Wrong amount" },
+  not_needed: { hi: "ज़रूरत नहीं", en: "Not needed" },
+};
+// The Work Passport's two stamps (P1 item 8): self recorded, and attested by the manager's OK.
+export const STAMPS: Record<"self" | "employer", Line> = {
+  self: { hi: "खुद दर्ज किया", en: "Self recorded" },
+  employer: { hi: "मालिक ने पक्का किया", en: "Employer attested" },
+};

@@ -1,7 +1,7 @@
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
-import type { Feature, SayResponse } from "@kaamkosh/shared/types";
+import type { CostReason, Feature, SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
@@ -13,6 +13,7 @@ import {
   applyConfirm,
   applyCorrect,
   applyCount,
+  applyDecision,
   applyEdit,
   applyHistory,
   applyNewJob,
@@ -394,6 +395,38 @@ const tapReq = (auth: Auth, clientId: string): Req => ({
   source: "tap",
   role: auth.role,
 });
+
+/** POST /api/updates/:id/decision: the manager's answer to a cost request (P1 item 6). Not undone, so it also
+ * clears the session's last change: "hata do" right after it must not reach back to an older change. */
+export function runDecision(
+  updateId: number,
+  decision: "approved" | "sent_back",
+  reason: CostReason | null,
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.costRequest(updateId)) === null) throw notFound();
+    if (!on("cost_request"))
+      return { intent: "cost_decision", outcome: errorOutcome(reply.r21()), last: undefined };
+    const outcome = await applyDecision(
+      updateId,
+      decision,
+      reason,
+      tapReq(auth, clientId),
+      shop,
+      now,
+    );
+    return {
+      intent: "cost_decision",
+      outcome,
+      last: outcome.card.kind === "saved" ? null : undefined,
+    };
+  });
+}
 
 /** POST /api/jobs/:id/payment: the मिले button (P1 item 5). Undone like any update. */
 export function runPayment(

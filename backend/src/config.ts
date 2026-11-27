@@ -1,7 +1,15 @@
 // Every value the design marks "a proposal" or "unconfirmed" lives here, so one edit changes it.
 import type { Feature } from "@kaamkosh/shared/types";
 
-export const FEATURES: Feature[] = ["new_job", "correct", "manager", "refresh", "money", "signup"]; // P1 items switched on (design section 8)
+export const FEATURES: Feature[] = [
+  "new_job",
+  "correct",
+  "manager",
+  "refresh",
+  "money",
+  "cost_request",
+  "signup",
+]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)

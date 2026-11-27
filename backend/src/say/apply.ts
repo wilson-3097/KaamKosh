@@ -1,7 +1,14 @@
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Line } from "@kaamkosh/shared/strings";
-import type { Card, JobStatus, JobSummary, Money, Summary } from "@kaamkosh/shared/types";
+import type {
+  Card,
+  CostReason,
+  JobStatus,
+  JobSummary,
+  Money,
+  Summary,
+} from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
 import {
   type Entity,
@@ -868,6 +875,58 @@ export async function applyPayment(
         : { hi: "पैसे मिले", en: "Payment received" },
   };
   return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);
+}
+
+// ---------------------------------------------------------------- cost requests (P1 item 6)
+
+/**
+ * POST /api/updates/:id/decision: the manager's answer to a cost request (I2, I3). Work never waits for it, and it
+ * is not undone (design 6.3 lists no such change). `updateId` must be this shop's (the caller checks).
+ */
+export async function applyDecision(
+  updateId: number,
+  decision: "approved" | "sent_back",
+  reason: CostReason | null,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome> {
+  if (req.role !== "manager") return errorCard(reply.r33());
+  const r = await shop.costRequest(updateId);
+  if (!r || r.decision === null) return errorCard(reply.costNone());
+  if (!(await shop.decide(updateId, decision, reason, req.userId, now)))
+    return errorCard(reply.costAnswered());
+  const [facts, job, page] = await Promise.all([
+    shop.jobFacts(r.job_id),
+    shop.summary(r.job_id),
+    shop.getJob(r.job_id),
+  ]);
+  const item = page?.timeline.find((t) => t.id === updateId);
+  return {
+    reply: reply.costDecided(
+      {
+        jobNumber: job.number,
+        customer: facts?.customer ?? null,
+        customerSpoken: facts?.customer_spoken,
+        vehicle: facts?.vehicle ?? null,
+        vehicleSpoken: facts?.vehicle_spoken,
+      },
+      item?.amount ?? null,
+      reason,
+    ),
+    card: {
+      kind: "saved",
+      job,
+      changes: [
+        { field: "decision", value: decision },
+        ...(reason ? [{ field: "reason", value: reason }] : []),
+      ],
+      line: item?.needs_t ?? null,
+      can_undo: false,
+      note: null,
+      old_amount: null,
+    },
+  };
 }
 
 // ---------------------------------------------------------------- manager (P1 item 3)

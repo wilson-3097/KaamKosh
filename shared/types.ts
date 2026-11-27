@@ -103,7 +103,8 @@ export type TimelineItem = {
   deleted_by: string | null;
   deleted_by_hi: string | null;
   deleted_at: string | null;
-  /** A cost request's answer (I1, I2): null until the manager answers. */
+  /** A cost request (P1 item 6, I1, I2): an update with a need and an estimate, in a team shop. "pending" until
+   * the manager answers; null for any other update. reason: a CostReason when sent back, labels in REASONS. */
   decision: "pending" | "approved" | "sent_back" | null;
   reason: string | null;
   decided_by: string | null;
@@ -254,6 +255,14 @@ export type Money = {
 /** POST /api/jobs/:id/confirm (P1 item 3): the manager's OK by tap. Answers SayResponse. POST /api/jobs/confirm
  * with the same body is "All good" (H1): the OK on every job awaiting it. */
 export type ConfirmRequest = { client_id: string };
+export type CostReason = "customer_refused" | "wrong_amount" | "not_needed";
+/** POST /api/updates/:id/decision (P1 item 6, I2, I3): the manager's answer to a cost request. reason is
+ * required with sent_back and not allowed with approved. Answers SayResponse; it is not undone. */
+export type DecisionRequest = {
+  client_id: string;
+  decision: "approved" | "sent_back";
+  reason?: CostReason;
+};
 /** POST /api/jobs/:id/payment (P1 item 5, the मिले button of H4 and H5): the pending payment received. Answers
  * SayResponse with a saved card (H6), undone by /api/undo. */
 export type PaymentRequest = { client_id: string };

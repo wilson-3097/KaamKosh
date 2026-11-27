@@ -4,11 +4,13 @@ import type { Deps } from "../app.ts";
 import { MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
-import { claim, release, runConfirm, runEdit, runPayment } from "../say/pipeline.ts";
+import { claim, release, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 
 const EDIT_FIELDS = ["customer", "vehicle", "complaint"] as const;
+const DECISIONS = ["approved", "sent_back"] as const;
+const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
 
 /** The job id of the path: digits that fit a Postgres integer, else 400. */
 function pathId(req: { params: unknown }): number {
@@ -75,6 +77,22 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.post("/api/jobs/confirm", { onRequest: authHook }, async (req) => {
     const clientId = clientIdOf(req);
     return once(req.auth, clientId, (token) => runConfirm(null, clientId, token, req.auth, deps));
+  });
+
+  // P1 item 6: the manager's answer to a cost request. DecisionRequest in, SayResponse out, once per client_id.
+  app.post("/api/updates/:id/decision", { onRequest: authHook }, async (req) => {
+    const id = pathId(req);
+    const clientId = clientIdOf(req);
+    const body = req.body as Partial<Record<string, unknown>>;
+    const decision = DECISIONS.find((d) => d === body.decision);
+    const reason = REASONS.find((r) => r === body.reason) ?? null;
+    // A reason with sent_back and only then.
+    if (!decision || (decision === "sent_back") !== (reason !== null)) throw badRequest();
+    if (body.reason != null && reason === null) throw badRequest();
+    if (id > MAX_ID) throw notFound();
+    return once(req.auth, clientId, (token) =>
+      runDecision(id, decision, reason, clientId, token, req.auth, deps),
+    );
   });
 
   // P1 item 5: the मिले button. PaymentRequest in, SayResponse out, once only per client_id.

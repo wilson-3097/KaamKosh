@@ -249,7 +249,7 @@ test("a cost request's answer reads on its timeline item (I1, I2)", async () => 
   const t = await page();
   assert.deepEqual(
     [t?.decision, t?.reason, t?.decided_by, t?.decided_by_hi, t?.decided_at],
-    [null, null, null, null, null],
+    ["pending", null, null, null, null],
   );
   await kit.db.query(
     `UPDATE job_update SET decision = 'sent_back', reason = 'wrong_amount', decided_at = now(),

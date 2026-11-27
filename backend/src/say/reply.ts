@@ -2,7 +2,7 @@
 // Hindi is in Devanagari only, loan words included (जॉब, अपडेट, सेव), as the v2 screens are: no Latin letter
 // but the digits and a name that has no Devanagari form. Free text ({what}, {work}, {text}) comes in as its
 // Hindi side. Tests compare the English line. Parts that were not said are left out, with their commas.
-import { type Line, REPLY_22, REPLY_23 } from "@kaamkosh/shared/strings";
+import { type Line, REASONS, REPLY_22, REPLY_23 } from "@kaamkosh/shared/strings";
 import type { JobStatus } from "@kaamkosh/shared/types";
 
 export { REPLY_22, REPLY_23 };
@@ -350,6 +350,40 @@ export const r35 = (n: number, sum: number): Line =>
 export const nothingPending = (): Line => ({
   hi: "इस जॉब का कोई पैसा बाकी नहीं है।",
   en: "Nothing is pending on this job.",
+});
+
+// ---------------------------------------------------------------- P1 item 6: cost requests (no design number)
+
+/** The manager's answer to a cost request (I2, I3). */
+export function costDecided(
+  f: Named & { jobNumber: number },
+  amount: number | null,
+  reason: keyof typeof REASONS | null,
+): Line {
+  const whoHi = join([
+    spokenOr(f.customer, f.customerSpoken),
+    spokenOr(f.vehicle, f.vehicleSpoken),
+  ]);
+  const whoEn = join([f.customer, f.vehicle]);
+  const head = `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: `;
+  const money = amount === null ? "" : `${amount} रुपये का `;
+  return reason === null
+    ? {
+        hi: `${whoHi ? `${whoHi}: ` : ""}${money}खर्चा ठीक है।`,
+        en: `${head}${amount === null ? "estimate" : `₹${amount} estimate`} approved.`,
+      }
+    : {
+        hi: `${whoHi ? `${whoHi}: ` : ""}खर्चा वापस भेजा, ${REASONS[reason].hi}।`,
+        en: `${head}estimate sent back, ${REASONS[reason].en.toLowerCase()}.`,
+      };
+}
+export const costNone = (): Line => ({
+  hi: "इस पर फ़ैसला करने को कुछ नहीं है।",
+  en: "Nothing to decide here.",
+});
+export const costAnswered = (): Line => ({
+  hi: "इस खर्चे का जवाब पहले ही दिया जा चुका है।",
+  en: "This cost request is already answered.",
 });
 
 export const r29 = (): Line => ({

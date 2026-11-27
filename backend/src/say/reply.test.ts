@@ -315,6 +315,26 @@ const CALLS: Record<string, unknown[][]> = {
     [2, 3800],
   ],
   nothingPending: [[]],
+  costDecided: [
+    [
+      {
+        customer: "Khan sahab",
+        customerSpoken: "खान साहब",
+        vehicle: "Splendor",
+        vehicleSpoken: "स्प्लेंडर",
+        jobNumber: 139,
+      },
+      1800,
+      null,
+    ],
+    [
+      { customer: "Khan sahab", customerSpoken: "खान साहब", vehicle: null, jobNumber: 139 },
+      null,
+      "not_needed",
+    ],
+  ],
+  costNone: [[]],
+  costAnswered: [[]],
 };
 
 test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 rule 2)", () => {
@@ -337,7 +357,14 @@ test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 r
   }
   for (const [name, line] of [
     ...lines,
-    ...Object.entries(strings).filter((e): e is [string, Line] => typeof e[1] === "object"),
+    // A Line, or a record of Lines (REASONS, STAMPS).
+    ...Object.entries(strings).flatMap(([k, v]): [string, Line][] =>
+      typeof v !== "object"
+        ? []
+        : "hi" in v
+          ? [[k, v as Line]]
+          : Object.entries(v as Record<string, Line>),
+    ),
   ]) {
     assert.match(line.hi, /[\u0900-\u097F]/, `${name}: ${line.hi}`);
     assert.doesNotMatch(line.hi, /[A-Za-z]/, `${name}: ${line.hi}`);

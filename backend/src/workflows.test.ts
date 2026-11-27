@@ -903,3 +903,104 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
   assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.confirmed, true);
   assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.payment, "received");
 });
+
+// ---------------------------------------------------------------- W13: cost requests (P1 item 6)
+
+const DEEPAK = ["9000000005", "5555"] as const;
+
+test("W13: a need with an estimate is a request; only the manager answers it, once, and work never waits", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const raju = await kit.login(...RAJU);
+  const deepak = await kit.login(...DEEPAK);
+  const imran = await kit.login(...IMRAN);
+  // I1: Deepak's chain set on job 139, as seeded.
+  const { id, detail } = await pageOf(kit, deepak, 139);
+  const ask = detail.timeline[0];
+  assert.deepEqual(
+    [ask?.decision, ask?.needs_t?.en, ask?.amount, ask?.amount_kind],
+    ["pending", "Needs a chain set", 1800, "estimate"],
+  );
+  const url = `/api/updates/${ask?.id}/decision`;
+  const decide = async (token: string, payload: object) => {
+    const r = await MANAGE(kit, token, "POST", url, payload);
+    return { status: r.statusCode, body: r.body ? (JSON.parse(r.body) as SayResponse) : null };
+  };
+
+  // Roles and bodies.
+  const tech = await decide(raju, { client_id: "d0", decision: "approved" });
+  assert.equal(tech.body?.reply?.en, "Only the manager can do this.");
+  for (const bad of [
+    { client_id: "d1", decision: "sent_back" },
+    { client_id: "d1", decision: "sent_back", reason: "too_dear" },
+    { client_id: "d1", decision: "approved", reason: "not_needed" },
+    { client_id: "d1", decision: "maybe" },
+    { decision: "approved" },
+  ])
+    assert.equal((await decide(meena, bad)).status, 400, JSON.stringify(bad));
+  // Shop-scoped: another shop's manager-less solo worker, and an id that does not exist.
+  assert.equal((await decide(imran, { client_id: "d2", decision: "approved" })).status, 404);
+  const missing = await MANAGE(kit, meena, "POST", "/api/updates/999999/decision", {
+    client_id: "d3",
+    decision: "approved",
+  });
+  assert.equal(missing.statusCode, 404);
+
+  // I3: sent back with a reason, once only per client_id.
+  const no = await decide(meena, {
+    client_id: "d4",
+    decision: "sent_back",
+    reason: "wrong_amount",
+  });
+  assert.equal(
+    no.body?.reply?.en,
+    "Job 139 (Khan sahab, Splendor): estimate sent back, wrong amount.",
+  );
+  assert.equal(no.body?.card?.kind, "saved");
+  if (no.body?.card?.kind === "saved") {
+    assert.deepEqual(no.body.card.changes, [
+      { field: "decision", value: "sent_back" },
+      { field: "reason", value: "wrong_amount" },
+    ]);
+    assert.deepEqual(no.body.card.line, { hi: "चेन सेट चाहिए", en: "Needs a chain set" });
+    assert.equal(no.body.card.can_undo, false);
+  }
+  assert.deepEqual(
+    (await decide(meena, { client_id: "d4", decision: "sent_back", reason: "wrong_amount" })).body,
+    no.body,
+  );
+  const shown = (await pageOf(kit, deepak, 139)).detail.timeline[0];
+  assert.deepEqual(
+    [shown?.decision, shown?.reason, shown?.decided_by, shown?.decided_by_hi, shown?.decided_at],
+    ["sent_back", "wrong_amount", "Meena", "मीना", kit.clock.get()],
+  );
+  const again = await decide(meena, { client_id: "d5", decision: "approved" });
+  assert.equal(again.body?.reply?.en, "This cost request is already answered.");
+  // Not undone, and "hata do" does not reach back past it.
+  assert.equal((await kit.say(meena, { text: "hata do" })).reply?.en, "Nothing to remove.");
+
+  // Work never waits: Deepak goes on with job 139.
+  const on = await kit.say(deepak, { text: "kaam chalu hai", screen: "job", job_id: String(id) });
+  assert.equal(on.card?.kind, "saved");
+
+  // A plain update is no request; Raju's finding with an estimate is one (I2), and OK approves it.
+  const plain = (await pageOf(kit, meena, 140)).detail.timeline[0];
+  assert.equal(plain?.decision, null);
+  const notOne = await MANAGE(kit, meena, "POST", `/api/updates/${plain?.id}/decision`, {
+    client_id: "d6",
+    decision: "approved",
+  });
+  assert.equal((JSON.parse(notOne.body) as SayResponse).reply?.en, "Nothing to decide here.");
+  await kit.say(raju, { text: S(4).latin });
+  const finding = (await pageOf(kit, meena, 141)).detail.timeline[0];
+  assert.equal(finding?.decision, "pending");
+  const ok = await MANAGE(kit, meena, "POST", `/api/updates/${finding?.id}/decision`, {
+    client_id: "d7",
+    decision: "approved",
+  });
+  assert.equal(
+    (JSON.parse(ok.body) as SayResponse).reply?.en,
+    "Job 141 (Sharma ji, Swift): ₹1500 estimate approved.",
+  );
+  assert.equal((await pageOf(kit, raju, 141)).detail.timeline[0]?.decision, "approved");
+});

@@ -95,6 +95,22 @@ export type ShopDb = {
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
   byTechnician(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
 
+  // Cost requests (P1 item 6)
+  /** An update of this shop's live job, with its decision ("pending": an unanswered request), or null. */
+  costRequest(updateId: number): Promise<{
+    id: number;
+    job_id: number;
+    decision: "pending" | "approved" | "sent_back" | null;
+  } | null>;
+  /** Answers a pending request; false when it was not one. */
+  decide(
+    updateId: number,
+    decision: "approved" | "sent_back",
+    reason: string | null,
+    byUserId: number,
+    at: Date,
+  ): Promise<boolean>;
+
   // History (Task C4)
   historyJobs(target: { machineId: number } | { customerId: number }): Promise<HistoryJob[]>;
 };
@@ -234,6 +250,11 @@ type SummaryRow = {
   w_needs: string | null;
   w_t: Pairs | null;
 };
+
+/** A cost request (P1 item 6) is an update with a need and an estimate in a team shop: its decision
+ * column stays null ("pending") until the manager answers. Needs `u` (job_update) and `s` (its shop). */
+const DECISION_SQL = `coalesce(u.decision, CASE WHEN u.needs IS NOT NULL AND u.amount_kind = 'estimate'
+  AND s.kind = 'team' AND u.deleted_at IS NULL THEN 'pending' END)`;
 
 const SUMMARY_SQL = `
   SELECT j.id, j.number, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
@@ -404,12 +425,12 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
                 u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
                 d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at,
-                u.decision, u.reason, dd.name AS decided_by, coalesce(dd.name_spoken, dd.name) AS decided_by_hi,
-                u.decided_at, u.translations
+                ${DECISION_SQL} AS decision, u.reason, dd.name AS decided_by,
+                coalesce(dd.name_spoken, dd.name) AS decided_by_hi, u.decided_at, u.translations
            FROM job_update u JOIN "user" w ON w.id = u.user_id LEFT JOIN "user" d ON d.id = u.deleted_by
-                LEFT JOIN "user" dd ON dd.id = u.decided_by
+                LEFT JOIN "user" dd ON dd.id = u.decided_by JOIN shop s ON s.id = $2
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
-        [row.id],
+        [row.id, shopId],
       );
       const timeline: TimelineItem[] = rawTimeline.map(({ translations: t, ...u }) => ({
         ...u,
@@ -740,6 +761,32 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           GROUP BY u.id ORDER BY open DESC, u.id`,
         [shopId],
       );
+    },
+
+    async costRequest(updateId) {
+      const rows = await db.query<{
+        id: number;
+        job_id: number;
+        decision: "pending" | "approved" | "sent_back" | null;
+      }>(
+        `SELECT u.id, u.job_id, ${DECISION_SQL} AS decision
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+          WHERE u.id = $1 AND j.shop_id = $2 AND j.deleted_at IS NULL`,
+        [updateId, shopId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async decide(updateId, decision, reason, byUserId, at) {
+      const rows = await db.query(
+        `UPDATE job_update u SET decision = $3, reason = $4, decided_by = $5, decided_at = $6
+           FROM job j JOIN shop s ON s.id = j.shop_id
+          WHERE u.id = $1 AND j.id = u.job_id AND j.shop_id = $2 AND u.deleted_at IS NULL
+            AND ${DECISION_SQL} = 'pending'
+          RETURNING u.id`,
+        [updateId, shopId, decision, reason, byUserId, at.toISOString()],
+      );
+      return rows.length > 0;
     },
 
     async historyJobs(target) {
