@@ -10,7 +10,9 @@ import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
 import {
+  applyConfirm,
   applyCorrect,
+  applyCount,
   applyEdit,
   applyHistory,
   applyNewJob,
@@ -29,7 +31,7 @@ import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood }
 
 export type SayInput = {
   text: string;
-  screen: "jobs" | "job";
+  screen: "jobs" | "job" | "home";
   source: "typed" | "choice" | "voice" | "device_speech";
   jobId: number | null;
   create: boolean; // P1 item 1
@@ -46,7 +48,7 @@ const FEATURE_OF: Partial<Record<Intent, Feature>> = {
 };
 const on = (f: Feature) => FEATURES.includes(f);
 const built = (u: Understood) => {
-  const f = FEATURE_OF[u.intent];
+  const f = u.count_type === "payment_pending" ? "money" : FEATURE_OF[u.intent]; // "paisa baaki" is P1 item 5
   return f === undefined || on(f);
 };
 
@@ -321,6 +323,29 @@ export function runEdit(
   );
 }
 
+/** POST /api/jobs/:id/confirm: the manager's OK by tap. */
+export function runConfirm(
+  jobId: number,
+  clientId: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    const req: Req = {
+      sessionId: auth.sessionId,
+      userId: auth.userId,
+      clientId,
+      transcript: "",
+      source: "tap",
+      role: auth.role,
+    };
+    const out = await applyConfirm(null, jobId, req, shop, now);
+    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
+  });
+}
+
 async function decide(
   input: SayInput,
   auth: Auth,
@@ -373,6 +398,12 @@ async function decide(
     };
   }
   if (u.intent === "undo") return undo();
+  if (u.intent === "ask_count" || u.intent === "ask_today")
+    return { intent: u.intent, outcome: await applyCount(u, shop, now), last: undefined };
+  if (u.intent === "confirm_jobs") {
+    const out = await applyConfirm(u, null, req, shop, now);
+    return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
+  }
 
   // Step 7: checks.
   const checked = check(u, input.text, ctx);

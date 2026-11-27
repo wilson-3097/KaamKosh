@@ -273,6 +273,47 @@ export const r33 = (): Line => ({
   en: "Only the manager can do this.",
 });
 
+// ---------------------------------------------------------------- P1 item 3: manager
+
+export const r18 = (): Line => ({
+  hi: "यह job बंद है, manager से कहिए।",
+  en: "This job is closed. Ask the manager.",
+});
+
+export type CountType = "open" | "overdue" | "waiting_parts" | "awaiting_ok";
+const COUNT_HI: Record<CountType, [string, string]> = {
+  waiting_parts: ["parts के wait में हैं", "parts के wait में है"],
+  open: ["open हैं", "open है"],
+  overdue: ["late हैं", "late है"],
+  awaiting_ok: ["OK के लिए बाकी हैं", "OK के लिए बाकी है"],
+};
+const COUNT_EN: Record<CountType, string> = {
+  waiting_parts: "are waiting for parts",
+  open: "are open",
+  overdue: "are overdue",
+  awaiting_ok: "await the OK",
+};
+/** Reply 34. The English line follows the template as written, "1 jobs" included. */
+export const r34 = (type: CountType, n: number): Line => ({
+  hi: n === 0 ? "कोई job नहीं है।" : `${n} job ${COUNT_HI[type][n === 1 ? 1 : 0]}।`,
+  en: `${n} jobs ${COUNT_EN[type]}.`,
+});
+export const r36 = (open: number, waiting: number, done: number): Line => ({
+  hi: `${open} job open, ${waiting} parts के wait में, ${done} आज complete।`,
+  en: `${open} open, ${waiting} waiting for parts, ${done} completed today.`,
+});
+export const r37 = (n: number): Line =>
+  n === 0
+    ? { hi: "कोई job बाकी नहीं है।", en: "Nothing is waiting." }
+    : {
+        hi: n === 1 ? "1 job confirm हो गया।" : `${n} job confirm हो गए।`,
+        en: `${n} jobs confirmed.`,
+      };
+export const r38 = (n: number): Line => ({
+  hi: `${n} job का confirm हटा दिया।`,
+  en: `Withdrew the OK on ${n} jobs.`,
+});
+
 export const r29 = (): Line => ({
   hi: "Customer या गाड़ी का नाम बोलिए।",
   en: "Say the customer or the vehicle.",

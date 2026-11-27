@@ -93,7 +93,7 @@ test("a malformed request is a 400", async () => {
     ["a client_id over 64", { client_id: "x".repeat(65), text: "hello" }, undefined],
     ["no text and no audio", {}, undefined],
     ["both text and audio", { text: "hello" }, audio],
-    ["screen home", { screen: "home", text: "hello" }, undefined],
+    ["screen settings", { screen: "settings", text: "hello" }, undefined],
     ["a bad source", { source: "carrier-pigeon", text: "hello" }, undefined],
     ["job_id 12a", { job_id: "12a", text: "hello" }, undefined],
     ["screen job with no job_id", { screen: "job", text: "hello" }, undefined],

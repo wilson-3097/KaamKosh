@@ -80,6 +80,12 @@ export type ShopDb = {
   changedAfter(jobId: number, logId: number): Promise<boolean>;
   maxUpdateId(jobId: number): Promise<number>;
 
+  // The manager's OK (P1 item 3)
+  /** Marks a completed, unconfirmed job confirmed; false when it was not one. */
+  confirm(jobId: number, byUserId: number, at: Date): Promise<boolean>;
+  /** Withdraws this user's OK from the jobs; returns how many lost it. */
+  unconfirm(jobIds: number[], byUserId: number): Promise<number>;
+
   // History (Task C4)
   historyJobs(target: { machineId: number } | { customerId: number }): Promise<HistoryJob[]>;
 };
@@ -107,6 +113,7 @@ export type JobFacts = {
   plate_last4: string | null;
   place: string | null;
   complaint: string | null;
+  confirmed: boolean;
 };
 
 export type NewJob = {
@@ -227,7 +234,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   async function jobFacts(jobId: number): Promise<JobFacts | null> {
     const rows = await db.query<JobFacts>(
       `SELECT j.id, j.number, j.status, j.customer_id, c.name AS customer, c.name_spoken AS customer_spoken,
-              j.machine_id, m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4, c.place, j.complaint
+              j.machine_id, m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4, c.place, j.complaint,
+              (j.confirmed_at IS NOT NULL) AS confirmed
          FROM job j
          LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
          LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
@@ -548,6 +556,25 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [jobId, shopId, logId],
       );
       return rows.length > 0;
+    },
+
+    async confirm(jobId, byUserId, at) {
+      const rows = await db.query(
+        `UPDATE job SET confirmed_by = $3, confirmed_at = $4
+          WHERE id = $1 AND shop_id = $2 AND status = 'completed' AND confirmed_at IS NULL AND deleted_at IS NULL
+          RETURNING id`,
+        [jobId, shopId, byUserId, at.toISOString()],
+      );
+      return rows.length > 0;
+    },
+
+    async unconfirm(jobIds, byUserId) {
+      const rows = await db.query(
+        `UPDATE job SET confirmed_by = NULL, confirmed_at = NULL
+          WHERE id = ANY($1::int[]) AND shop_id = $2 AND confirmed_by = $3 RETURNING id`,
+        [jobIds, shopId, byUserId],
+      );
+      return rows.length;
     },
 
     async maxUpdateId(jobId) {

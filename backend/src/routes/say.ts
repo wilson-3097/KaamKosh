@@ -26,7 +26,7 @@ import { istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
 
 const MAX_ID = 2_147_483_647;
-const SCREENS = ["jobs", "job"] as const;
+const SCREENS = ["jobs", "job", "home"] as const; // home: the manager home, from P1 item 3
 const SOURCES = ["typed", "choice", "voice", "device_speech"] as const;
 
 type Audio = { bytes: Uint8Array; type: string; name: string };

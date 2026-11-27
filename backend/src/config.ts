@@ -1,7 +1,7 @@
 // Every value the design marks "a proposal" or "unconfirmed" lives here, so one edit changes it.
 import type { Feature } from "@kaamkosh/shared/types";
 
-export const FEATURES: Feature[] = ["new_job", "correct"]; // P1 items switched on (design section 8)
+export const FEATURES: Feature[] = ["new_job", "correct", "manager"]; // P1 items switched on (design section 8)
 
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV

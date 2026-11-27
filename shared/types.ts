@@ -129,6 +129,25 @@ export type SayResponse = {
   ms: { stt: number; nlu: number; total: number };
 };
 
+/** GET /api/summary (P1 item 3): the manager's four tiles, each with the jobs behind it, and today's line.
+ * The spoken counts (reply 34) are the lengths of these lists. */
+export type Summary = {
+  tiles: {
+    open: JobSummary[];
+    overdue: JobSummary[];
+    waiting_parts: JobSummary[];
+    awaiting_ok: JobSummary[];
+  };
+  today: {
+    open: number;
+    waiting_parts: number;
+    completed_today: number;
+    line: { hi: string; en: string };
+  };
+};
+/** POST /api/jobs/:id/confirm (P1 item 3): the manager's OK by tap. Answers SayResponse. */
+export type ConfirmRequest = { client_id: string };
+
 export type ApiError = {
   error:
     | "bad_request"

@@ -1,6 +1,7 @@
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
-import type { Card, JobStatus, JobSummary } from "@kaamkosh/shared/types";
+import type { Card, JobStatus, JobSummary, Summary } from "@kaamkosh/shared/types";
+import { FEATURES } from "../config.ts";
 import type { Entity, HistoryJob, JobFacts, ShopDb } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import { sameStrict, toLatin } from "./names.ts";
@@ -34,6 +35,11 @@ const errorCard = (line: { hi: string; en: string }): Outcome => ({
   card: { kind: "error", retry: false },
   reply: line,
 });
+
+/** The lock (design 6.1, from P1 item 3): once a job is confirmed, only the manager changes it. */
+const locked = (facts: JobFacts | null, req: Req) =>
+  FEATURES.includes("manager") && !!facts?.confirmed && req.role !== "manager";
+const closed = () => ({ ...errorCard(reply.r18()), change: null });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function dateLabel(iso: string): string {
@@ -329,6 +335,10 @@ export async function applyUpdate(
   const paymentNote = isPaymentNote(u);
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 
+  // Anyone may still add a payment note to a confirmed job.
+  if (found.kind === "job" && !paymentNote && locked(await shop.jobFacts(found.job_id), req))
+    return closed();
+
   let jobId: number;
   let madeJob = false;
   let chosenBy: "named" | "page" | "recent" | "choice" | null = null;
@@ -591,9 +601,16 @@ export async function applyUndo(
 ): Promise<Outcome & { cleared: boolean }> {
   const jobId = last?.job_ids[0];
   if (!last || jobId === undefined) return { ...errorCard(reply.r16()), cleared: false };
+  if (last.kind === "confirm") {
+    // An OK is withdrawn from every job that sentence confirmed (reply 38).
+    const n = await shop.unconfirm(last.job_ids, req.userId);
+    return { card: { kind: "done" }, reply: reply.r38(n), cleared: true };
+  }
   const facts = await shop.jobFacts(jobId);
   // The job is already gone (removed some other way): there is nothing left to remove.
   if (!facts) return { ...errorCard(reply.r16()), cleared: true };
+  // Confirmed since: only the manager may still take a change back (reply 18).
+  if (locked(facts, req)) return { ...errorCard(reply.r18()), cleared: false };
 
   // "Changed since": a later update (decision 7), or for a correction also a later change_log row.
   const logIds = last.log_ids ?? [];
@@ -684,6 +701,7 @@ export async function applyCorrect(
   if (!c || found.kind !== "job") return none;
   const facts = await shop.jobFacts(found.job_id);
   if (!facts) return none;
+  if (locked(facts, req)) return closed();
   const value = String(c.value).trim();
   // The database's checks would refuse these with an error: refuse them here with a reply.
   if (c.field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) return none;
@@ -712,6 +730,7 @@ export async function applyEdit(
 ): Promise<Outcome & { change: LastChange | null }> {
   const facts = await shop.jobFacts(jobId);
   if (!facts) return { ...errorCard(reply.r32()), change: null };
+  if (locked(facts, req)) return closed();
   const value = edit.value.trim();
   const old =
     edit.field === "customer"
@@ -741,4 +760,109 @@ export async function applyEdit(
     await set(entity, spoken, n.spoken);
   }
   return changed(shop, facts, edit.field, old, value, logIds, now);
+}
+
+// ---------------------------------------------------------------- manager (P1 item 3)
+
+type Tiles = Summary["tiles"];
+
+/** The four tiles, by the counts of design 6.1. The spoken counts are their lengths, so the two always agree. */
+export function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
+  return {
+    open: jobs.filter((j) => j.status !== "completed"),
+    overdue: jobs.filter((j) => j.overdue),
+    waiting_parts: jobs.filter((j) => j.status === "waiting_parts"),
+    awaiting_ok: team ? jobs.filter((j) => j.status === "completed" && !j.confirmed) : [],
+  };
+}
+
+export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
+  const [info, jobs] = await Promise.all([shop.shop(), shop.listJobs()]);
+  const tiles = tilesOf(jobs, info.kind === "team");
+  const today = istDay(now);
+  const done = jobs.filter(
+    (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
+  );
+  const counts = {
+    open: tiles.open.length,
+    waiting_parts: tiles.waiting_parts.length,
+    completed_today: done.length,
+  };
+  return {
+    tiles,
+    today: {
+      ...counts,
+      line: reply.r36(counts.open, counts.waiting_parts, counts.completed_today),
+    },
+  };
+}
+
+const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] =>
+  jobs.map((j) => ({
+    title: jobTitle(j),
+    subtitle: jobSubtitle(j),
+    amount: j.total || null,
+    payment: j.payment,
+    job_id: j.id,
+  }));
+
+/** ask_count (reply 34) and ask_today (reply 36): the same lists as GET /api/summary. */
+export async function applyCount(u: Understood, shop: ShopDb, now: Date): Promise<Outcome> {
+  const s = await summaryOf(shop, now);
+  const type = u.count_type;
+  if (u.intent === "ask_today" || type === null || type === "payment_pending")
+    return { reply: s.today.line, card: { kind: "answer", about: null, list: [] } };
+  const jobs = s.tiles[type];
+  return {
+    reply: reply.r34(type, jobs.length),
+    card: { kind: "answer", about: null, list: jobRows(jobs) },
+  };
+}
+
+/**
+ * confirm_jobs: the manager's OK on every job awaiting it, or with a name, on those of that customer or vehicle.
+ * It never asks which. `jobId` is the tapped job of POST /api/jobs/:id/confirm.
+ */
+export async function applyConfirm(
+  u: Understood | null,
+  jobId: number | null,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  if (req.role !== "manager") return { ...errorCard(reply.r33()), change: null };
+  let awaiting = (await summaryOf(shop, now)).tiles.awaiting_ok;
+  if (jobId !== null) awaiting = awaiting.filter((j) => j.id === jobId);
+  else if (u?.target.named) {
+    const refs = new Set(
+      [u.target.ref, ...u.target.alternatives].filter((r): r is string => r !== null),
+    );
+    const entries = (await shop.entries()).filter((e) => refs.has(e.ref));
+    const names = new Set(entries.map((e) => e.customer));
+    const keep: JobSummary[] = [];
+    for (const j of awaiting) {
+      const f = await shop.jobFacts(j.id);
+      if (
+        f &&
+        (refs.has(`v${f.machine_id}`) || refs.has(`c${f.customer_id}`) || names.has(f.customer))
+      )
+        keep.push(j);
+    }
+    awaiting = keep;
+  }
+  const done: JobSummary[] = [];
+  for (const j of awaiting)
+    if (await shop.confirm(j.id, req.userId, now)) done.push(await shop.summary(j.id));
+  if (done.length === 0) return { ...errorCard(reply.r37(0)), change: null };
+  return {
+    reply: reply.r37(done.length),
+    card: { kind: "answer", about: null, list: jobRows(done) },
+    change: {
+      kind: "confirm",
+      job_ids: done.map((j) => j.id),
+      update_id: 0,
+      at: now.toISOString(),
+      made_job: false,
+    },
+  };
 }
