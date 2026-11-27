@@ -7,19 +7,19 @@
   },
   "workspaces": [
     "shared",
-    "api",
-    "web"
+    "backend",
+    "frontend"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w api",
-    "dev:web": "npm run dev -w web",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "npm run lint && npm run typecheck && npm test",
-    "build": "npm run build -w web",
-    "seed:reset": "npm run seed:reset -w api"
+    "build": "npm run build -w frontend",
+    "seed:reset": "npm run seed:reset -w backend"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

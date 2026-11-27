@@ -1,7 +1,7 @@
 **/node_modules
 **/dist
 **/*.test.ts
-api/src/testkit.ts
+backend/src/testkit.ts
 .git
 .github
 .env

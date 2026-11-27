@@ -840,7 +840,7 @@ flowchart LR
 | Returns the reply as text | Speaks it with the device's own voice |
 | Keeps logins and all data | Keeps one token and sends it with every call |
 
-- **One repository, four folders, plus a throwaway `spike/`.** `api/` is the backend, and it imports nothing from an app. `web/` is the installable web app. `mobile/` would be the React Native app. `shared/` holds what every app uses: the types, the labels, and the sample lines for the tests and the README.
+- **One repository, four folders, plus a throwaway `spike/`.** `backend/` is the backend, and it imports nothing from an app. `frontend/` is the installable web app. `mobile/` would be the React Native app. `shared/` holds what every app uses: the types, the labels, and the sample lines for the tests and the README.
 - **The same calls for every app.** JSON over HTTP with a token (HTTPS on the live link, plain HTTP on a laptop running Docker), and audio as a file. No call depends on a browser cookie.
 - **The backend says what is switched on.** Each app asks the backend which mode and which features are on, and shows only the screens that work. So a feature hidden at the freeze is hidden in every app.
 - **Audio in the form each recorder makes.** WebM with Opus from most browsers, MP4 with AAC from an iPhone or a React Native app, or WAV. Phone test T1 checks WebM and M4A against Sarvam, and T11 an iPhone's recording. WAV is the fallback if one fails.

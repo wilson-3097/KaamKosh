@@ -69,29 +69,29 @@ flowchart LR
 
 ### Code layout
 
-One repo. `api/` imports nothing from an app. An app imports only `shared/` and talks to the API over HTTP. So a second app is a new folder, not a backend change.
+One repo. `backend/` imports nothing from an app. An app imports only `shared/` and talks to the API over HTTP. So a second app is a new folder, not a backend change.
 
 | Path | Holds | Saturday lane |
 |---|---|---|
 | `shared/types.ts` | The request and response types of section 8 | Core |
 | `shared/samples.ts` | The sample lines with their English lines and the feature each needs, used by the tests and copied into the README. No app shows them | Screens |
-| `api/src/db.ts`, `schema.sql`, `seed.ts` | Tables, the shop filter, the sample world | Core |
-| `api/src/routes/` | One file per route group: login and me, jobs, say; from P1 items 10 and 11, hisaab and ask | Core |
-| `api/src/insights/metrics.ts`, `ask.ts`, `askRules.ts` | Every measure of 6.7, the chat's steps, and the no-key question rules (P1 items 10 and 11) | Core |
+| `backend/src/db.ts`, `schema.sql`, `seed.ts` | Tables, the shop filter, the sample world | Core |
+| `backend/src/routes/` | One file per route group: login and me, jobs, say; from P1 items 10 and 11, hisaab and ask | Core |
+| `backend/src/insights/metrics.ts`, `ask.ts`, `askRules.ts` | Every measure of 6.7, the chat's steps, and the no-key question rules (P1 items 10 and 11) | Core |
 | `shared/trades.ts` | Each trade's machine word and its extra job and machine fields, checked before they are stored in `details` (7) | Core |
 | `shared/workTypes.ts` | The work types per trade and their keywords (Appendix B), used by `recomputeJob` and by the chat | Core |
-| `api/src/say/types.ts` | The types below | Core |
-| `api/src/say/pipeline.ts` | The ten steps of section 3 | Core |
-| `api/src/say/resolve.ts`, `apply.ts`, `reply.ts`, `names.ts` | Finding the job; saving, history, undo and the lock; the reply templates; the name helper of 5.5 | Core |
-| `api/src/say/numbers.ts`, `parser.ts`, `fastRules.ts` | Number words, the rules parser, fast rules | Voice |
-| `api/src/stt.ts`, `say/model.ts`, `say/checks.ts` | The speech call, the model adapter, the checks of 4.3 | Voice |
-| `shared/strings.ts` | Labels, the login screen's lines, and replies 22 and 23, used by every app and by `api/` | Screens |
-| `web/src/screens/`, `recorder.ts`, `speak.ts` | The web app: screens, the text box, recording, the voice | Screens |
+| `backend/src/say/types.ts` | The types below | Core |
+| `backend/src/say/pipeline.ts` | The ten steps of section 3 | Core |
+| `backend/src/say/resolve.ts`, `apply.ts`, `reply.ts`, `names.ts` | Finding the job; saving, history, undo and the lock; the reply templates; the name helper of 5.5 | Core |
+| `backend/src/say/numbers.ts`, `parser.ts`, `fastRules.ts` | Number words, the rules parser, fast rules | Voice |
+| `backend/src/stt.ts`, `say/model.ts`, `say/checks.ts` | The speech call, the model adapter, the checks of 4.3 | Voice |
+| `shared/strings.ts` | Labels, the login screen's lines, and replies 22 and 23, used by every app and by `backend/` | Screens |
+| `frontend/src/screens/`, `recorder.ts`, `speak.ts` | The web app: screens, the text box, recording, the voice | Screens |
 | `mobile/` | The React Native app, if the team goes ahead. It reuses `shared/` | later |
 | `spike/` | The throwaway voice test page and the 20-sentence script | Voice |
 
 ```ts
-// api/src/say/types.ts
+// backend/src/say/types.ts
 type RefEntry = { ref: string; customer: string | null; customer_spoken: string | null; place: string | null;
                   vehicle: string | null; vehicle_spoken: string | null; plate_last4: string | null;
                   job_number: number | null; status: JobStatus | null };
@@ -548,13 +548,13 @@ Always, from P0:
 
 P1 polish: a vibration on save (twice for a question or an error), keeping the screen awake, and a switch for the voice.
 
-**Script.** The app writes its own Hindi (labels, replies) in Devanagari, with English words such as job, brake pad and complete in Latin letters. Appendix A has every line. In `reply.hi` a name is written in its spoken form when it has one, so that the voice reads it well. Lists, cards and API types carry the Latin name. The speaker's words are stored and shown as they arrived: as the speech service returned them, or as typed. Reply templates live in `api/src/say/reply.ts`, except replies 22 and 23, which live once in `shared/strings.ts`, in Hindi and English, because an app must show them with no answer from the API; `reply.ts` imports them from there. Labels are in `shared/strings.ts`; the sample lines in `shared/samples.ts`. Tests compare the English line and the card, never the Hindi wording. If the Devanagari sample lines are not passing the parser tests by Saturday midday, the README gives them in Latin letters instead, and only the replies stay in Devanagari.
+**Script.** The app writes its own Hindi (labels, replies) in Devanagari, with English words such as job, brake pad and complete in Latin letters. Appendix A has every line. In `reply.hi` a name is written in its spoken form when it has one, so that the voice reads it well. Lists, cards and API types carry the Latin name. The speaker's words are stored and shown as they arrived: as the speech service returned them, or as typed. Reply templates live in `backend/src/say/reply.ts`, except replies 22 and 23, which live once in `shared/strings.ts`, in Hindi and English, because an app must show them with no answer from the API; `reply.ts` imports them from there. Labels are in `shared/strings.ts`; the sample lines in `shared/samples.ts`. Tests compare the English line and the card, never the Hindi wording. If the Devanagari sample lines are not passing the parser tests by Saturday midday, the README gives them in Latin letters instead, and only the replies stay in Devanagari.
 
 ### 6.7 Hisaab and chat (P1 items 10 and 11)
 
 The specs' section 9 says what each shows. Both are for the solo owner and the manager; a technician gets 403 `not_allowed`. Code counts every number. The AI only reads a chat question.
 
-**Numbers.** One module, `api/src/insights/metrics.ts`, holds every definition, and both Hisaab and the chat call it. Every query goes through the shop filter, leaves out removed jobs and updates, and binds every value as a parameter. Months and days are India time.
+**Numbers.** One module, `backend/src/insights/metrics.ts`, holds every definition, and both Hisaab and the chat call it. Every query goes through the shop filter, leaves out removed jobs and updates, and binds every value as a parameter. Months and days are India time.
 
 | Measure | SQL, in words |
 |---|---|
@@ -753,7 +753,7 @@ type SayResponse = { mode: Mode; transcript: string | null; intent: string;
 
 `due` is a calendar date, `YYYY-MM-DD`, in India time. `at` and `completed_at` are ISO 8601 in UTC, ending in `Z`. An app shows times in India time (UTC+5:30 all year) whatever the device's zone, and finds aaj and kal by comparing `due` with today's date in India time. Late comes from `overdue`, never from the app's own comparison.
 
-`features` comes from one constant in `api/`. Hiding a P1 item at the freeze is one edit there, and it reaches every app.
+`features` comes from one constant in `backend/`. Hiding a P1 item at the freeze is one edit there, and it reaches every app.
 
 | `card.kind` | Used for |
 |---|---|
