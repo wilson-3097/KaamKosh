@@ -11,12 +11,13 @@
     "test:coverage": "node --test --experimental-test-coverage"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
+    "@kaamkosh/shared": "*",
     "fastify": "^5.12.8",
-    "@kaamkosh/shared": "*"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^24.19.4"
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1"
   }
 }

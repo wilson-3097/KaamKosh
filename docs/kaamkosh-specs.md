@@ -199,6 +199,8 @@ This is the product view. The design's section 3 is the full version and decides
 | 7. Save and reply | The change is saved, and the reply is built from a fixed template. The model never words a reply | The same request sent twice saves once |
 | 8. Speak | The device's own Hindi voice reads the line. The text is always on screen | No extra call and no audio download |
 
+**What the AI may do.** It only reads: a sentence into the fixed shape of a job update, or a question into a fixed query. It never writes to the database, never writes a query and never words a reply. Code checks its output against fixed lists and the words said before anything is saved; the shop and user come from the login, never from the AI; the database refuses any value outside its fixed lists; and every save can be undone. The chat only reads. Details: system design 4.6.
+
 The first draft's source is Sarvam's [speech-to-text](https://docs.sarvam.ai/api/getting-started/models/saaras.md) documentation. The link was not reopened for this version.
 
 ### Languages
@@ -585,14 +587,14 @@ Hisaab ("the accounts") is one screen of six insights about money and work. Imra
 
 ### Chat: ask about your own work (P1.11)
 
-Poochhiye is a chat for any question about one's own work and money, asked by voice or by typing. Each answer is one line, spoken on a phone in the language picked, with a figure, a small table or month bars, and the period it covers. It is lower priority than Hisaab.
+Poochhiye is a chat for any question about one's own work and money, asked by voice or by typing. Each answer is one line, spoken on a phone in the language picked, with a view that code draws from the count: totals as number tiles, a table with a bar per row, a bar chart by month or week, or two figures compared. It always names the period it covers. It is lower priority than Hisaab.
 
 | Kind of question | Example | Answer |
 | --- | --- | --- |
 | A total for a period | "Pichhle mahine kitna kamaya?" | "October mein ₹16,900 ki kamaai, 26 job. Saamaan par ₹3,800 kharch, ₹13,100 bache." |
 | Spent | "Is mahine saamaan pe kitna laga?" | The parts cost and the jobs it was on |
 | Grouped | "Kis kaam se sabse zyada kamaai hui?" | Jobs and money per work type, largest first |
-| Month by month | "Har mahine kitna kamaya?" | Month bars |
+| Month by month | "Har mahine kitna kamaya?" | A bar chart, earned and spent |
 | One customer or type | "Gupta ji se is saal kitna mila?", "Pankhe ke kitne job kiye?" | The figure, with the jobs counted |
 | Money pending | "Kiska paisa baaki hai?" | Pending money by customer |
 | A comparison | "Is mahine pichhle mahine se zyada kamaya?" | Both figures and the difference |
@@ -601,9 +603,11 @@ Poochhiye is a chat for any question about one's own work and money, asked by vo
 - **Only the user's own data.** Imran's jobs; for Meena, the shop's. Technicians do not get the chat, as with Hisaab.
 - **It never saves or changes anything.** A work sentence said in the chat gets "Yahan hisaab poochhiye. Kaam likhne ke liye Jobs par boliye."
 - **Code counts every number.** The AI only works out what is asked: the measure, the period, the grouping, and any customer, type or technician named. Code checks each of those against fixed lists and the shop's own names, counts, and words the line from a template. So the chat and Hisaab always agree on the same question.
+- **Simple questions only.** Totals, counts, averages and comparisons over a period, grouped at most one way. Anything harder gets the "unavailable" reply below.
+- **Never a made-up number.** Every number shown or spoken comes from the count, and code checks this before sending. When data is missing the answer says so plainly, never as "X is not Y": the information is unavailable (outside what is counted), absent ("No records for October"), or insufficient ("Too few records for a comparison"). A month before the user's first record is never shown as ₹0.
 - **Follow-ups work.** "Aur usse pehle wale mahine?" reuses the last question with a new period.
 - **Every answer names its period** ("1–31 Oct") and what it counted.
-- **Out of scope:** advice, forecasts, market prices, anyone else's data. The reply: "Iska jawab abhi nahi de sakta. Aise poochhiye: pichhle mahine kitna kamaya?"
+- **Out of scope:** advice, forecasts, market prices, anyone else's data. The reply: "Yeh jaankari abhi anuplabdh hai. Aise poochhiye: pichhle mahine kitna kamaya?"
 - **With no key** the rules parser reads the plain forms: a measure word (kamaya, kamaai, kharcha or saamaan, bacha, baaki, kitne job, ausat) with a period word (aaj, kal, is hafte, pichhle hafte, is mahine, pichhle mahine, a month's name, is saal) and an optional grouping (har mahine, kis kaam, kis customer, kisne). Anything else gets the out-of-scope reply.
 - **From the Jobs screen.** A hisaab question said on the Jobs mic opens the chat with it asked. Before the chat is built, it keeps "Iska jawab abhi nahi hai."
 - The chat keeps each user's last 50 messages.
@@ -688,6 +692,8 @@ A machine is a vehicle or an appliance.
 
 The first draft had two shapes, a job record and a job card. One shape means one code path for saving, history, undo and money.
 
+**Future professions.** Each trade has an entry in one list: its word for a machine (vehicle, appliance, or none), the extra fields of its job cards and machines (an AC's brand and tonnage, a vehicle's odometer), and its work types. Those extra fields are stored as trade fields beside the shared ones. A new profession is a new entry in that list, not a new table, and money, status, history, Hisaab and the chat work for it unchanged.
+
 ### Entities
 
 | Entity | Key fields | Used by |
@@ -695,14 +701,14 @@ The first draft had two shapes, a job record and a job card. One shape means one
 | Shop | Name, kind (solo or team), trade, team code (P1) | Both. A solo account is a shop of one |
 | User | Name, name as spoken, role (manager, technician, solo), mobile number, mock OTP | Both |
 | Customer | Name in Latin letters, name as spoken, place | Both. Belongs to one shop |
-| Machine | Label, label as spoken, plate, its last four digits | Mostly teams |
-| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment, work type (P1.10), completed, confirmed by and when | Both |
+| Machine | Label, label as spoken, plate, its last four digits, trade fields | Mostly teams |
+| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment, work type (P1.10), trade fields, completed, confirmed by and when | Both |
 | Update | Job, speaker, words as said, finding, work done, parts, need, amount and its kind (charged, estimate, total, payment, parts cost from P1.10), payment, status, how the job was chosen, the decision on a cost request | Both |
 | Change log | What was changed, the old and the new value, who and when | Both (P1.2) |
 | Session | A token from login, the user, that user's last change | Every app |
 | Chat message (P1.11) | The user, the question, what it was read as, the answer, when | Solo and manager |
 
-Inside a shop nothing is deleted: a removed job or update is marked, with who removed it and when. The database is one SQLite file inside the backend.
+Inside a shop nothing is deleted: a removed job or update is marked, with who removed it and when. The database is Postgres: Neon's free Postgres on the live link, and a Postgres container in `docker compose`.
 
 ### Intents
 
@@ -1101,7 +1107,8 @@ The largest risk is time: by rough estimate P0 is about 64 hours of work against
 | A wrong amount | A wrong amount destroys trust | Checked against the number words. Never saved silently |
 | No person has read the app's Hindi | The Devanagari replies and labels are on every screen | One Hindi reader reads the design's two appendices |
 | A provider's limit or quota runs out | The live link is the only place a reviewer can speak | Counters and caps. Over a cap the mic is hidden and typing still works |
-| The live link goes down before results | It must work until results are out | An uptime check. The database is copied before each deploy |
+| The live link goes down before results | It must work until results are out | An uptime check. A `pg_dump` before a risky change, and Neon's own restore history |
+| The first sentence after a quiet spell is slow | Cloud Run and Neon both sleep when idle, and waking adds time | The app wakes both as it opens. Measure it on the live link |
 | The sample dates age | "Due tomorrow" and the late jobs drift during judging | Reload once, just before submitting. The deck and README promise no exact counts on the live link |
 | The chat gives a wrong number | A wrong figure about someone's own money breaks trust at once | Code counts and the AI only reads the question. Every answer names its period and what it counted. Tests check that the chat and Hisaab agree |
 | "Kharcha" means two things | In a shop it is a price quoted to the customer; a person may also say it for what they spent | "Kharcha" stays an estimate, and spending is said with parts words. The reply says which was saved, so a wrong reading is seen and undone |
@@ -1147,8 +1154,8 @@ These settle the main differences between the first draft of this spec and the s
 | Work types | Not covered | One per job, from a fixed list per trade, set by code from the words | Grouping that needs no AI |
 | Judges' logins | Not covered | Four judge kits, each its own copy of the sample data with Imran, Raju and Meena logins, listed in the deck and the submission notes, not the README | Judges never collide or see each other's saves, and the team's data stays clean for the video; Wilson, 27 Nov night |
 | Reloading and limits | Not covered | Reload once, just before submitting, never during judging. Login tries are counted per number and device. A generous daily voice cap per user; the providers' daily caps guard spending | One judge cannot lock out or silence another; Wilson, 27 Nov night |
-| Stack and database | Open | TypeScript. Node with Fastify, a SQLite file inside the same process, React with Vite | Wilson's choice: a file database in a single container, with fast saves and fast answers |
-| Hosting | Open | One always-on container with a disk and HTTPS. Railway or Render in Singapore, as read on 27 Nov | The least set-up |
+| Stack and database | Open | TypeScript. Node with Fastify, Postgres, React with Vite. Shared fields are relational; trade fields are JSON | Wilson's choice, 27 Nov night: Postgres instead of a SQLite file, so the backend can run serverless with its data apart from it, and future professions fit without new tables |
+| Hosting | Open | Serverless: the same Docker image on Google Cloud Run, the database on Neon's free Postgres. Firebase was considered and dropped: its Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys | Free or nearly so, no server to look after, and the organisers' Docker rule still holds; Wilson, 27 Nov night |
 | Backend and apps | One installable web app | One backend with no UI code in it. The installable web app uses it now, and a React Native app would use the same calls. Never two backends | Wilson, 27 Nov: both apps must share one backend |
 | How the web app is served | Not covered | The backend's container also hands out the built web app. The alternative is two services in the compose file, which is a change of configuration and not of code | The organisers' check is one command and one address |
 
@@ -1172,7 +1179,7 @@ Only people can close these.
 - [ ] Who pays for the keys, and the caps.
 - [ ] Sunday's testers: who, when, consent to film, made-up customer names. The three questions to answer are in the design, step 7.
 - [ ] One Hindi reader for the app's Devanagari lines and the parser's word lists.
-- [ ] The model (Groq or Sarvam's chat model) by phone test T5, and the host (Railway or Render).
+- [ ] The model (Groq or Sarvam's chat model) by phone test T5, and the region for Cloud Run and Neon, the nearest to India that both offer.
 - [ ] Whether the two taps can go: phone test T10. Whether "nahi" and spoken answers work with no tap: phone test T9.
 - [ ] Was Wispr Flow used? If yes, how, in one line.
 - [ ] Email and Discord: any rubric or Docker template from the organisers.

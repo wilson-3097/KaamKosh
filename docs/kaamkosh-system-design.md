@@ -19,6 +19,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Sign-up stays P1 item 9, built last | Unchanged |
 | First screen | `docker compose up` with no keys shows the login screen. CI logs in as Imran, then finds "Sharma" (12) |
 | Laptop | The same phone-width column, centred, with nothing beside it (8) |
+| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Neon's free Postgres on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs serverless on Google Cloud Run. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
 | Hisaab and chat (27 Nov night) | P1 item 10: a Hisaab screen of six insights, a parts cost amount and work types. P1 item 11, after it: a chat for questions about one's own work and money. The model only reads the question into a fixed query; code counts; templates word the answer (6.7) |
 | Kept from earlier today | One language on screen, picked with the हिं · EN switch in the account menu |
 | Screens | The design brief, `kaamkosh-design-review.md`, with its mockups: short words and icons together. The reply sheet shows a badge, a title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone. Typing is behind a Type button beside the mic (6.6, 8) |
@@ -27,7 +28,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 
 | Lane | Friday evening and night |
 |---|---|
-| Core and data | Public repo. Dockerfile and compose (12). Tables (7). Seed (10). The types of section 8. Login and token sessions (9): `POST /api/login`, `POST /api/logout`, `GET /api/me`, `/api/jobs`, `/api/jobs/:id`, `/api/health`. Fresh-clone check in CI. Live link on HTTPS |
+| Core and data | Public repo. Dockerfile and compose (12). Tables (7). Seed (10). The types of section 8. Login and token sessions (9): `POST /api/login`, `POST /api/logout`, `GET /api/me`, `/api/jobs`, `/api/jobs/:id`, `/api/health`. Fresh-clone check in CI. Live link: the image on Cloud Run, the database on Neon |
 | Voice and understanding | Keys with spending caps. The spike page: record, send to Sarvam, show the transcript and the time taken, speak one line. A script that runs 20 sentences through each candidate model. Then number words and the rules parser with their tests (4.4), which need no key |
 | Screens and proof | Login and OTP screens. Jobs screen and job page, read-only. The bottom bar: mic, Type button, text box. Reply sheet. The account menu with the हिं · EN switch. Deck draft with the team's logins and the judge kits. Book Sunday's testers |
 
@@ -49,7 +50,7 @@ flowchart LR
     NLU -- no or failed --> RULES[Rules parser]
     LLM --> CORE[Check, find the job, apply, reply from a template]
     RULES --> CORE
-    CORE --> DB[(SQLite file)]
+    CORE --> DB[(Postgres)]
   end
   API -. audio .-> STT[Speech to text]
 ```
@@ -58,13 +59,13 @@ flowchart LR
 |---|---|
 | Language | TypeScript everywhere |
 | Backend | One API server: Node 24 LTS (pinned in the Dockerfile) with Fastify, one process, port 8080. JSON over HTTP with a bearer token. It holds every rule and words every reply, and has no UI code |
-| Database | SQLite through better-sqlite3, inside the server process. WAL mode, prepared statements, file on a named volume |
+| Database | Postgres 17 through `pg` (node-postgres) with a small pool. Neon's free Postgres on the live link; a `db` container in `docker compose`; PGlite (Postgres in the test process) in tests. Core fields are relational, so money sums and grouping are plain SQL; trade-specific fields are `jsonb` (7) |
 | Web app | React with Vite, installable (a web app manifest and icons). It is built to static files. The API container serves them from `WEB_DIR` so that one command starts everything; they can be hosted anywhere else by setting `VITE_API_URL` in the web build and adding that address to `CORS_ORIGINS`: two settings, no code change |
 | React Native app | Planned. The team decides once the web app works. It calls the same API and needs no backend change (section 8) |
 | Speech to text | Sarvam, with a key |
 | Understanding | One model behind one adapter, with a key. The rules parser without one |
 | Voice | The device's own voice: `speechSynthesis` in the browser, the phone's text-to-speech in a React Native app. The text is always on screen |
-| Hosting | One always-on container with a disk and HTTPS (12) |
+| Hosting | Serverless: the same Docker image on Google Cloud Run, one instance at most, HTTPS on Cloud Run's address (12) |
 
 ### Code layout
 
@@ -77,6 +78,7 @@ One repo. `api/` imports nothing from an app. An app imports only `shared/` and 
 | `api/src/db.ts`, `schema.sql`, `seed.ts` | Tables, the shop filter, the sample world | Core |
 | `api/src/routes/` | One file per route group: login and me, jobs, say; from P1 items 10 and 11, hisaab and ask | Core |
 | `api/src/insights/metrics.ts`, `ask.ts`, `askRules.ts` | Every measure of 6.7, the chat's steps, and the no-key question rules (P1 items 10 and 11) | Core |
+| `shared/trades.ts` | Each trade's machine word and its extra job and machine fields, checked before they are stored in `details` (7) | Core |
 | `shared/workTypes.ts` | The work types per trade and their keywords (Appendix B), used by `recomputeJob` and by the chat | Core |
 | `api/src/say/types.ts` | The types below | Core |
 | `api/src/say/pipeline.ts` | The ten steps of section 3 | Core |
@@ -334,12 +336,13 @@ Every reply has a Hindi line and an English line. The app shows the one for the 
 | 41 | Chat: spent | "{period} mein saamaan par ₹{spent} kharch, {n} job mein." | "{period}: spent ₹{spent} on parts, across {n} jobs." |
 | 42 | Chat: pending | "₹{pending} baaki hai, {n} job ka." | "₹{pending} pending, on {n} jobs." |
 | 43 | Chat: a table | "{period} mein {top} se sabse zyada: ₹{value}, {n} job." | "{period}: most from {top}, ₹{value} from {n} jobs." |
-| 44 | Chat: month by month | "Pichhle {k} mahine ka hisaab." | "The last {k} months." |
+| 44 | Chat: over time | "Pichhle {k} {mahine / hafte} ka hisaab." | "The last {k} {months / weeks}." |
 | 45 | Chat: a comparison | "{period} mein ₹{now}, {before_period} mein ₹{before}. ₹{diff} {zyada / kam}." | "{period}: ₹{now}. {before_period}: ₹{before}. ₹{diff} {more / less}." |
 | 46 | Chat: jobs or average | "{period} mein {n} job." / "{period} mein ek job ka ausat ₹{avg}." | "{period}: {n} jobs." / "{period}: ₹{avg} a job on average." |
-| 47 | Chat: cannot answer | "Iska jawab abhi nahi de sakta. Aise poochhiye: pichhle mahine kitna kamaya?" | "I can't answer that yet. Try: how much did I earn last month?" |
+| 47 | Chat: unavailable | "Yeh jaankari abhi anuplabdh hai. Aise poochhiye: pichhle mahine kitna kamaya?" | "That information is unavailable here. Try: how much did I earn last month?" |
 | 48 | Chat: a work sentence | "Yahan hisaab poochhiye. Kaam likhne ke liye Jobs par boliye." | "Ask about your accounts here. To log work, speak on Jobs." |
-| 49 | Chat: nothing in the period | "{period} mein koi kaam nahi mila." | "No work found for {period}." |
+| 49 | Chat: absent | "{period} mein record khaali hai." | "No records for {period}." |
+| 50 | Chat: insufficient | "{period} mein {tulna / ausat} ke liye record kam hain." | "{period}: too few records for {a comparison / an average}." |
 
 - `{change}` is "update", "naya job" or "badlav". Undo of an OK uses reply 38.
 - `{text}` is `{what}`, with any need, of the active job's newest live update that has a finding, work or need. `{author}` is that update's author.
@@ -357,6 +360,20 @@ The English lines the workflow tests compare:
 | Raju's work line | "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed." |
 | "Hata do" after it | "Removed the last change on Sharma ji." |
 | "1500 rupaye liye" after the work line | "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received." |
+
+### 4.6 Limits on the model
+
+The model reads; code decides and writes. This holds for the voice path and the chat.
+
+| Rule | How it is held |
+|---|---|
+| The model never touches the database, never writes SQL and never words a reply | It returns only the fixed JSON of 4.2 or 6.7. `apply.ts` and `metrics.ts` hold every query, with every value bound as a parameter. Replies come from the templates of 4.5 |
+| Its output is checked before use | A strict parse of the fixed shape: a known intent, known enums, no extra fields. Anything else goes to the rules parser (voice) or gets reply 47 (chat) |
+| It cannot pick the shop, the user or another shop's record | The shop and the user come from the session token, never from model output. A ref must be one sent in this call's list (4.3) |
+| It cannot invent an amount or a text | An amount is kept only when the rules parser finds the same number in the transcript; a text field only when it is made of the transcript's words (4.3) |
+| The database checks every write again, and every save can be taken back | Foreign keys and `CHECK` constraints on every closed set; one transaction per sentence under the shop's lock; a removed update is kept and shown, never deleted; Undo and "nahi" take a save back (6.3) |
+| The chat only reads | Its counts run in a `READ ONLY` transaction with a 2-second statement timeout. Its only writes are its own `chat_message` and `request_log` rows, made by code |
+| Words said cannot change these rules | The transcript and the names go to the model as data inside a JSON field. A sentence that tells the model to do something else still yields only the fixed shape, and every check above still applies |
 
 ## 5. Finding the job
 
@@ -583,7 +600,7 @@ type Period = { from: string; to: string; label_hi: string; label_en: string }; 
 type InsightResult =
   | { kind: "figures"; period: Period; figures: { measure: Measure; value: number | null }[]; jobs: number }
   | { kind: "table"; period: Period; measure: Measure; rows: { label: string; jobs: number; value: number }[] }
-  | { kind: "months"; rows: { month: string; earned: number; spent: number }[] }
+  | { kind: "series"; period: Period; unit: "month" | "week"; measures: Measure[]; rows: { label: string; values: number[] }[] }   // one or two measures, at most 12 rows
   | { kind: "compare"; measure: Measure; now: { period: Period; value: number }; before: { period: Period; value: number } };
 type AskResponse = { mode: Mode; transcript: string | null; reply: { hi: string; en: string };
   result: InsightResult | null; ms: { stt: number; nlu: number; total: number } };
@@ -594,9 +611,28 @@ type AskResponse = { mode: Mode; transcript: string | null; reply: { hi: string;
 | 1. Read the question | With the model key: one model call. It gets the question, today's date in India time, the trade's work types, up to 200 of the shop's customer names with refs, the technicians with refs (manager only), and the last three queries for follow-ups. It returns `{ "kind": "insight" | "work_sentence" | "other", "query": InsightQuery | null }`. With no key: the rules of Appendix B ("Hisaab questions") |
 | 2. Check | Every enum is known. Refs exist in this shop. A month is 1 to 12; a range is at most 24 months and ends no later than today. `limit` is at most 10. `technician` grouping only for a manager. Anything that fails gets reply 47 |
 | 3. Resolve the period | Code turns `PeriodAsked` into dates and labels. "Is mahine" runs to today |
-| 4. Count | `metrics.ts`, as above. No text from the model reaches SQL |
-| 5. Reply | Replies 40 to 49 of 4.5, from templates. Numbers come from step 4 only |
+| 4. Count | `metrics.ts`, as above, in a `READ ONLY` transaction (4.6). No text from the model reaches SQL |
+| 5. Reply | Replies 40 to 50 of 4.5, from templates. Numbers come from step 4 only. Before sending, code checks that every number in the line is in the result; if one is not, the answer is reply 47 and the miss is logged |
 | 6. Keep | A `chat_message` row each for the question and the answer, and a `request_log` row with `source = ask` |
+
+**What the app draws.** Code picks `kind` from the query's shape; the model never picks a chart or writes a word the user sees. Every view shows the reply line above it and the period below it.
+
+| Query | `kind` | The app draws |
+|---|---|---|
+| No grouping | `figures` | One to three number tiles (totals, counts, an average) |
+| Grouped by work type, customer, technician or payment | `table` | Rows, largest first, each with a plain bar; `limit` rows, five by default |
+| Grouped by month or week | `series` | A bar chart; two bars a row when two measures are asked, such as earned and spent |
+| With `compare_to` | `compare` | Two tiles and the difference, up or down |
+
+**Accuracy.** The chat answers simple questions only: totals, counts, averages and comparisons over a period, grouped at most one way. It never makes up a number, and it never says that something "is not" so. When data is missing it says so in one of three replies:
+
+| Case | Reply |
+|---|---|
+| Unavailable: the question asks for something outside the measures, or fails a check | 47 |
+| Absent: no records in the period, or a period wholly before the shop's first record | 49 |
+| Insufficient: an average with no completed jobs, or a comparison with no records on one side | 50 |
+
+A period that starts before the shop's first record starts on that record's day, and its label says so ("3 Sep se"), so an untracked month never shows as ₹0.
 
 - A follow-up ("aur usse pehle wale mahine?") is read by the model with the last query; the rules parser does not read follow-ups and answers reply 47.
 - `kind: "work_sentence"` gets reply 48 and saves nothing.
@@ -622,8 +658,8 @@ erDiagram
 | `shop` | id, name, kind (solo, team), trade, team_code (P1) |
 | `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9) |
 | `customer` | id, shop_id, name, name_spoken, place, phone |
-| `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4. A vehicle or an appliance |
-| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, work_type (P1 item 10, set by `recomputeJob`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
+| `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4, details (trade fields, `jsonb`). A vehicle or an appliance |
+| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
 | `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment, cost from P1 item 10), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
 | `change_log` | id, entity (job, update, customer, machine), entity_id, field, old_value, new_value, changed_by, changed_at |
 | `session` | id (random, the token), user_id, context (last change, last job touched and when, open question), created_at, last_seen_at |
@@ -635,6 +671,9 @@ erDiagram
 - Times are stored in UTC. Today, kal, overdue and "completed today" use Asia/Kolkata.
 - `decision` (pending, approved, sent_back) is used only by cost requests (P1).
 - Every query goes through one layer that filters by shop. Ids from the model must pass it too.
+- Types: ids are identity integers, money is `integer`, times are `timestamptz`, `due_date` is `date`, JSON is `jsonb`. The driver returns a sum as a number, a date as `YYYY-MM-DD` and a time as ISO text ending in `Z`.
+- Writes: each write runs in one transaction whose first statement is `pg_advisory_xact_lock(shop_id)`, so writes in one shop run one at a time. No transaction stays open while speech or the model is awaited.
+- Future professions: a trade's extra fields (an AC's brand and tonnage, a vehicle's odometer) go in `job.details` and `machine.details`, checked against `shared/trades.ts`. A new profession is a new entry there and in `workTypes.ts`, not a table change. Money, status and history use only the shared columns, so Hisaab and the chat work for every trade.
 
 ## 8. API
 
@@ -817,7 +856,7 @@ Each judge kit is its own copy of the sample world (10), in shops of its own, wi
 | Logout | `POST /api/logout` deletes this session. A session otherwise lasts until a reseed |
 | Several phones, several users | Each phone logs in on its own. One user may have several sessions; each keeps its own last change and open question (6.3, 6.4). Showing several users means logging in as each in turn, on one phone or several. Open screens refresh every 5 s from P1 item 4 |
 | One shared database | One database holds five worlds: the team's and one per judge kit. Within a world, everyone logged in as Imran sees and changes the same data, as in a real app. Judges each have their own kit, so they never see each other's changes. A world drifts from section 10 only as its own users save |
-| Reseed | `npm run seed:reset`, run by the team inside the container (`docker compose exec api npm run seed:reset`, or the host's shell). It deletes all data, seeds every world again, and so ends every session. Run once, just before submitting, and never during judging. No route and no button in any app |
+| Reseed | `npm run seed:reset`, run by the team: `docker compose exec api npm run seed:reset` locally; for the live link, from a team laptop with Neon's `DATABASE_URL` set in that shell, never in a file. It deletes all data, seeds every world again, and so ends every session. Run once, just before submitting, and never during judging. No route and no button in any app |
 | Real people's details | None on the public link, Sunday's tests included. Testers use made-up customer names and no phone numbers |
 | Size limits (P0) | Audio over 300 KB is refused with 413, or over 1 MB if T1 falls back to WAV. So is text over 300 characters. 25 seconds stays under 300 KB at up to about 90 kbps, so every recorder is set to mono at 32 kbps or less. A native recorder's default quality is usually far higher (to check), so the React Native app must set it |
 | Counters (before the live link is shared) | A daily cap of 100 spoken sentences per user (a proposal), kept on the `user` row. It is generous on purpose: the providers' daily counters below are the spending guard. Above it, that user's `mode.speech` is `none` until the next day in India time: the mic hides and typing still works. The cap is per user, so every phone logged in as Imran shares it. One global daily counter per provider; when the speech counter is reached the mic hides for everyone, and when the model's is reached the rules parser answers, until the next day. In every case `mode.limited` is true and nothing on screen says so |
@@ -885,17 +924,18 @@ The time is in the two network calls, not in the database: an in-process file da
 
 | Matter | Rule |
 |---|---|
-| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
-| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
-| Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The build stage has python3, make and g++ in case the database driver ships no ready binary |
+| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
+| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on Cloud Run it is Neon's pooled connection string, kept in Cloud Run's secret settings. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
+| Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The database driver is plain JavaScript, so the image needs no compiler |
 | Server | Listens on `0.0.0.0`. The seed needs no manual step: it runs by itself on an empty database (10) |
-| Reseed | Team only: `docker compose exec api npm run seed:reset` locally, or the same command in the host's shell. It wipes all data and ends every session (9) |
+| Reseed | Team only: `docker compose exec api npm run seed:reset` locally; for the live link, `npm run seed:reset` from a team laptop with Neon's `DATABASE_URL` in the shell. It wipes all data and ends every session (9) |
 | CI | On every push: `docker compose up`; fetch `/` and check that it answers 200 with HTML, and that the first script the page names also answers 200; check that `GET /api/me` with no token answers 401; call `POST /api/login` with Imran's number and OTP, then `/api/jobs` with the token it returned, and find "Sharma". Then the automated tests (14) |
 | Secrets | Never in the repo or in any app. `.env.example` only. Keys live in the host's settings |
 | Spending | A cap at each provider from the day the key is made, the counters in section 9, and a look at the balance every morning |
-| Hosting | One always-on container with a disk and HTTPS on the host's own address. **As read on 27 Nov, partly confirmed:** Railway from about $5 a month and Render from about $7 a month plus disk, both in Singapore; no managed host with an India region was found. A DigitalOcean server in Bengaluru is about $6 a month but needs manual set-up and its own address for HTTPS |
-| The database file | Lives on the disk. Copy it before each deploy. Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
-| Uptime | An outside check calls `/api/health` until results are out |
+| Hosting | Serverless. The image built by CI is pushed to Google Artifact Registry and deployed to Cloud Run with `--max-instances 1`: login tries are counted in memory, and one Node instance serves the hackathon's traffic. Cloud Run gives HTTPS on its own address. It needs a Google billing account; set a budget alert on day one. Neon's free Postgres holds the data: no card, scales to zero after 5 idle minutes (read on 27 Nov). Put Cloud Run and Neon in the same region, the nearest one to India that both offer |
+| Cold start | After a quiet spell Cloud Run starts an instance and Neon wakes its compute, so the first request is slower (to measure on the live link). The app calls `GET /api/me` as it opens, which wakes both before the first sentence |
+| The database | On Neon. Take a `pg_dump` before a risky change; Neon also keeps a short restore history (check the free plan's window). Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
+| Uptime | An outside check calls `/api/health` until results are out. `/api/health` does not touch the database, so the check keeps Cloud Run ready without keeping Neon awake and using up its free compute hours |
 
 ## 13. Build order
 
@@ -933,16 +973,18 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Kind | What |
 |---|---|
 | Fresh clone | Section 12 |
-| Seed | The statuses of the table in section 10 and the four counts, in each of the five worlds. A second start on the same database file does not seed again |
+| Seed | The statuses of the table in section 10 and the four counts, in each of the five worlds. A second start on the same database does not seed again |
 | Login | Each seeded number (the team's five and the kits' twelve) with its OTP gets a token and the right `Me`; "90000 00001", "9000000001" and "+91 9000000001" are the same number. A wrong OTP and an unknown number both get 401 `bad_login`. The sixth try in a minute for one number from one address gets 429 `slow_down`; a try from another address is still checked. `GET /api/me` with no token gets 401 and creates no row. After `POST /api/logout` the token gets 401. Two sessions of Imran: an undo on one does not remove the other's change |
 | Rules parser | Every sample line in both scripts; the number table in both scripts; "kaam complete nahi hua"; one "ke liye" sentence; one "de diye" sentence; "job 139, chain set order kar diya"; one sentence with no commas; one sentence with two amounts ("Sharma ji ki Swift, 500 liye, 200 baaki"); "paune do sau rupaye" is 175; "parts nahi mile" sets no payment; "naye brake pad laga diye" said on a job page is an update; "Joshi ji ki Pulsar 150 ki chain tight ki, do sau rupaye liye" keeps 200; "Iyer ji ki i20, brake check kiye, sab theek hai" is an update |
-| Workflows | The specs' sample lines as typed requests against a freshly seeded database file of the test's own (never the Docker volume), sent straight to the API after `POST /api/login` as the speaker, as a second app would: in order, and the lines that name a customer out of order. They compare the English line and the card |
+| Workflows | The specs' sample lines as typed requests against a freshly seeded PGlite database of the test's own (never the Docker volume or Neon), sent straight to the API after `POST /api/login` as the speaker, as a second app would: in order, and the lines that name a customer out of order. They compare the English line and the card |
 | Money | "1500 ka kharcha hai", then "1500 rupaye, gaadi de di": the total is ₹1,500. Then "1500 rupaye liye": the total is still ₹1,500 and payment is received. On a new job, "1500 rupaye liye" and then "1500 rupaye, gaadi de di": the total is ₹1,500 |
 | Undo | A solo save and then "hata do": the job is gone and the history count is back to 2 |
 | Once only | The same `client_id` twice saves once |
 | Isolation | A user of one shop cannot read or change another shop's job, including across judge kits and the team's world. Hisaab and the chat count only the caller's shop |
+| Postgres types and writes | A sum comes back as a number, a due date as `YYYY-MM-DD`, a time as ISO text ending in `Z`. Two sentences for one shop sent at once both save, one after the other, and each job's total is right. A trade field outside `shared/trades.ts` is refused |
 | Hisaab (P1 item 10) | On a small fixture, each of the six insights equals a hand count. A parts cost never changes a total and never counts as earned. "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye" adds ₹450 to earned and ₹180 to spent. Work types follow Appendix B. A technician gets 403 |
-| Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
+| Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. Each query shape gets its `kind`. Every number in a reply is in its result. A period wholly before the shop's first record gets reply 49; one that starts before it is labelled from that day; a comparison with an empty side and an average with no jobs get reply 50. No chat template, in either language, contains "is not", "isn't", "nahi hai" or "नहीं है". A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
+| Model limits (4.6) | A fake model returns hostile output: a ref from another shop, a `shop_id` field, SQL text in `work_done`, an amount that was not said, an unknown intent. No row of another shop changes, the amount is dropped with reply 4, and the saved update holds only the transcript's words. The same output on `/api/ask` gets reply 47 and changes no table but `chat_message` and `request_log` |
 | Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic |
 | Model test set | About 20 real sentences with the expected output, used to pick the model and to catch prompt changes |
 
@@ -1040,12 +1082,13 @@ Written and proofread by language models only, not yet by a person. One Hindi re
 | 41 | "{period} में सामान पर ₹{spent} खर्च, {n} job में।" |
 | 42 | "₹{pending} बाकी है, {n} job का।" |
 | 43 | "{period} में {top} से सबसे ज़्यादा: ₹{value}, {n} job।" |
-| 44 | "पिछले {k} महीने का हिसाब।" |
+| 44 | "पिछले {k} {महीने / हफ़्ते} का हिसाब।" |
 | 45 | "{period} में ₹{now}, {before_period} में ₹{before}। ₹{diff} {ज़्यादा / कम}।" |
 | 46 | "{period} में {n} job।" / "{period} में एक job का औसत ₹{avg}।" |
-| 47 | "इसका जवाब अभी नहीं दे सकता। ऐसे पूछिए: पिछले महीने कितना कमाया?" |
+| 47 | "यह जानकारी अभी अनुपलब्ध है। ऐसे पूछिए: पिछले महीने कितना कमाया?" |
 | 48 | "यहाँ हिसाब पूछिए। काम लिखने के लिए Jobs पर बोलिए।" |
-| 49 | "{period} में कोई काम नहीं मिला।" |
+| 49 | "{period} में रिकॉर्ड खाली है।" |
+| 50 | "{period} में {तुलना / औसत} के लिए रिकॉर्ड कम हैं।" |
 
 ### Sample lines
 

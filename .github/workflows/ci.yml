@@ -24,7 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker compose build
-      - name: The database driver loads in the image
-        run: docker compose run --rm --no-deps api node -e "new (require('better-sqlite3'))(':memory:')"
+      - name: The database starts and the image reaches it
+        run: |
+          docker compose up -d --wait db
+          docker compose run --rm api node -e "const c = new (require('pg').Client)({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query('select 1')).then(() => c.end())"
       - name: The web build is in the image
         run: docker compose run --rm --no-deps api test -f /app/web/dist/index.html

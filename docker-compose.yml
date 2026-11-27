@@ -1,9 +1,32 @@
 services:
+  db:
+    image: docker.io/library/postgres:17
+    environment:
+      # Local only: the port is bound to this machine. The live database is Neon.
+      POSTGRES_USER: kaamkosh
+      POSTGRES_PASSWORD: kaamkosh
+      POSTGRES_DB: kaamkosh
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - kaamkosh-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaamkosh -d kaamkosh"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
   api:
     build: .
     ports:
       - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
+      # Fixed here, not read from .env, whose DATABASE_URL points at localhost for `npm run dev`.
+      DATABASE_URL: postgres://kaamkosh:kaamkosh@db:5432/kaamkosh
       # Every key is optional: the app starts and shows its main screen with none set.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -12,9 +35,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Not a secret. Set to the live link's address once it exists.
       LIVE_URL: ""
-    volumes:
-      - kaamkosh-data:/data
     restart: unless-stopped
 
 volumes:
-  kaamkosh-data:
+  kaamkosh-pg:

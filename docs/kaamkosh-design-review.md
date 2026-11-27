@@ -154,7 +154,7 @@ One icon per meaning, used the same way everywhere.
 | **Insight card (P1.10)** | White card. A 16 px label in `ink-2` with its icon, then the figure (32, or 28 in a half-width card), then one short line or mark under it. One meaning per card |
 | **Month bars (P1.10)** | Six rows, oldest first: the month, a 10 px `ink` bar for earned with a 6 px `wait-bar` bar under it for spent, and the earned figure on the right. A legend under them. Plain boxes, no axis, no chart library |
 | **Type row (P1.10)** | Name (semibold), a 6 px bar on `sunken` showing its share, the job count in `ink-2`, and the money on the right |
-| **Chat bubbles (P1.11)** | The question: right-aligned, `sunken`, with a small mic icon when it was spoken. The answer: full width, white card with a border: the reply line (18), then figures in three small boxes, type rows, or month bars, then a calendar icon with the period it covers ("1–31 Oct"). The speaker line under the newest answer while it is read out |
+| **Chat bubbles (P1.11)** | The question: right-aligned, `sunken`, with a small mic icon when it was spoken. The answer: full width, white card with a border: the reply line (18), then one of four views drawn from the count: up to three number tiles; a table, largest first, with a plain bar per row; a bar chart by month or week (two bars a row for earned and spent); or two tiles compared, with the difference up or down. Missing data shows only the reply line (unavailable, absent or too few records), never a ₹0 tile. Then a calendar icon with the period it covers ("1–31 Oct"). The speaker line under the newest answer while it is read out |
 
 ### Status marks
 

@@ -1,4 +1,4 @@
-# Node 24 on Debian slim, not Alpine: the database driver ships glibc binaries.
+# Node 24 on Debian slim. The database driver (pg) is plain JavaScript, so no compiler is needed.
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -10,7 +10,7 @@ COPY . .
 RUN npm run build
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production PORT=8080 WEB_DIR=/app/web/dist DB_PATH=/data/kaamkosh.db
+ENV NODE_ENV=production PORT=8080 WEB_DIR=/app/web/dist
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -20,7 +20,6 @@ RUN npm ci --omit=dev --workspace api --no-audit --no-fund && npm cache clean --
 COPY shared shared
 COPY api api
 COPY --from=build /app/web/dist web/dist
-RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 8080
 CMD ["node", "api/src/server.ts"]
