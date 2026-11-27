@@ -156,7 +156,9 @@ test("no reply holds undefined, null or two commas, whatever was left out", () =
     { status: "completed" as const },
   ];
   for (let mask = 0; mask < 1 << bits.length; mask++) {
-    const f = bits.reduce((acc, b, i) => (mask & (1 << i) ? Object.assign(acc, b) : acc), { ...base });
+    const f = bits.reduce((acc, b, i) => (mask & (1 << i) ? Object.assign(acc, b) : acc), {
+      ...base,
+    });
     for (const make of [r.r1, r.r2]) {
       for (const text of [make(f).hi, make(f).en]) {
         assert.doesNotMatch(text, /undefined|null|,\s*,|:\s*,|,\s*[.।]/, `${mask}: ${text}`);
