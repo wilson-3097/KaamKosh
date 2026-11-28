@@ -253,7 +253,7 @@ Poll this every 5 seconds to keep a second phone in sync (an unchanged list answ
       "diagnosis_t": null,
       "needs": null,
       "needs_t": null,
-      "amount": 1500,
+      "amount": 1200,
       "amount_kind": "charged",
       "payment": null,
       "status": "completed",
