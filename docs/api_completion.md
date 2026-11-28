@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added parts cost in sentences and hands-free.
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added My work and the passport, and the fixes from the final review.
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -29,8 +29,10 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/ask` | The chat history, last 50 messages | Ready (no v2 screen yet) |
 | `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
+| `GET /api/me/work` | My work: your own finished jobs, and the link to your Work Passport | Ready |
+| `GET /api/passport/:token` | The public Work Passport page, no login | Ready |
 
-Coming next (not on this page until pushed): My work and the passport (screens J1, J2). The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
+Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
@@ -78,7 +80,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 
 | Status | `error` | When |
 |---|---|---|
-| 400 | `bad_request` | A field is missing or malformed |
+| 400 | `bad_request` | A field is missing or malformed, a text holds a NUL byte, or a `client_id` was already used on another route |
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
 | 403 | `not_allowed` | A technician calls Hisaab or the chat |
@@ -87,10 +89,12 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
 | 409 | `mobile_taken` | Sign-up: this number already has an account. Send the person to the login |
 | 413 | `too_large` | Text over 300 characters, or audio over 300,000 bytes |
-| 429 | `slow_down` | Five wrong logins in a minute. The `Retry-After` header says how many seconds |
+| 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
 | 500, 503 | `server_error` | Anything unexpected |
 
-- **Once only.** `POST /api/say`, `/api/undo`, `PATCH /api/jobs/:id` and `POST /api/jobs/:id/confirm` take a `client_id`: make a fresh random string (a UUID) for each user action, 1 to 64 characters. Sending the **same** `client_id` again returns the **same** answer and saves nothing twice. So when a request fails because the network dropped, resend with the same `client_id`. For a new action, make a new one.
+- **Once only.** Every call that saves takes a `client_id`: `POST /api/say`, `/api/undo`, `PATCH /api/jobs/:id`, `POST /api/jobs/:id/confirm`, `POST /api/jobs/confirm`, `POST /api/jobs/:id/payment`, `POST /api/updates/:id/decision` and `POST /api/ask`. Make a fresh random string (a UUID) for each user action, 1 to 64 characters. Sending the **same** `client_id` again to the **same** route returns the **same** answer and saves nothing twice. So when a request fails because the network dropped, resend with the same `client_id`. For a new action, make a new one. A `client_id` belongs to one route: the same string sent to another route is a `400 bad_request`.
+- **Polling.** `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/summary` and `GET /api/hisaab` answer with an `ETag`. Send it back as `If-None-Match` on the next poll: when nothing changed the server answers `304` with no body, so keep what you have. A browser's `fetch` may do this by itself and hand you the stored body; a native client sends the header itself.
+- **Sessions.** A token that has not been used for 30 days stops working (`401 no_session`: show the login).
 
 ### Two scripts: which field to read
 
@@ -114,7 +118,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 No token. Use it to check the server is up.
 
 ```json
-{ "mode": { "speech": "none", "nlu": "rules", "limited": false }, "version": "0.0.0", "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"] }
+{ "mode": { "speech": "none", "nlu": "rules", "limited": false }, "version": "0.0.0", "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "my_work", "signup", "hisaab", "chat"] }
 ```
 
 `mode` is explained under `GET /api/me`.
@@ -136,15 +140,16 @@ Response (`LoginResponse`):
   "user": { "id": 3, "name": "Raju", "name_hi": "राजू", "role": "technician", "shop_name": "Meena Service Centre" },
   "shop": { "id": 2, "name": "Meena Service Centre", "kind": "team", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "my_work", "signup", "hisaab", "chat"],
   "token": "9qIWMLRfNEEHi6T5_A_rZ-wqyJ-LbUmFJVWa06TSGQk"
 }
 ```
 
 - `user.role`: `solo`, `manager` or `technician`. `shop.kind`: `solo` (Imran's layout: a simple list) or `team` (job cards with who does what).
-- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `hands_free`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
+- `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `hands_free`, `my_work`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
 - `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
+- Wrong OTPs are limited: 5 a minute per number and address, 20 an hour per number (from any address) and 30 an hour per address. A number that has had 20 wrong tries answers `429 slow_down` for up to an hour, even for the right OTP; `Retry-After` says how long. Limits live in the server's memory: while testing, `docker compose restart api` clears them.
 
 ## 5. `GET /api/me`
 
@@ -219,7 +224,7 @@ Returns `{ "jobs": JobSummary[] }`.
 | `at` | The latest activity on the job (its newest update, or its creation). Use it for day groups such as "Today" and "Yesterday" |
 | `work` | The one line a row shows under the title: the latest work or finding, or the complaint when there is no update yet. A `{hi, en}` pair, or null |
 
-Poll this every 5 seconds to keep a second phone in sync. The list itself is one database statement (a poll is two queries with the token check).
+Poll this every 5 seconds to keep a second phone in sync (an unchanged list answers `304`: see "Polling" above). The list itself is one database statement (a poll is two queries with the token check).
 
 ## 8. `GET /api/jobs/:id`
 
@@ -269,7 +274,7 @@ Poll this every 5 seconds to keep a second phone in sync. The list itself is one
 ```
 
 - `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (see "Cost requests"): `decision` is `null` for ordinary updates, `"pending"` on a need with an estimate that the manager has not answered, then `"approved"` or `"sent_back"`. The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | cost | null` (`cost` is a parts cost row). Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
-- `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `customer`, `vehicle`, `complaint`, and so on; the values are text.
+- `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `status`, `payment`, `customer`, `vehicle` or `complaint`; the values are text. A typed rename is listed as `customer` or `vehicle` (the API's names, once each), never as database column names.
 
 ---
 
@@ -346,7 +351,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ### The cards (`card.kind`)
 
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
-`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`) and feeds Hisaab's "spent".
+`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). In `changes`, the `value` of `amount` is always a number (a correction too), the other fields are text. `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`) and feeds Hisaab's "spent".
 
 **`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `can_undo` is set on the OK's answer. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
@@ -384,6 +389,7 @@ The server decides the wording, so just show `reply`. A few cases worth knowing:
 - `audio` sent when `mode.speech` is `"none"`: reply "No microphone here. Type instead." with an `error` card. Hide the mic when `mode.speech` is `"none"` so this does not happen.
 - Speech service failed: reply "No network." with `error.retry: true` (show a Retry button).
 - A technician saying a manager-only thing ("Sab theek hai"): reply "Only the manager can do this."
+- A payment note whose amount is not the job's total ("800 rupaye baaki" on a job whose total is 750, a part payment): the amount is kept as the payment note and **the total does not change**. The reply ends with "Job total ₹750." (`{ "hi": "कुल 750 रुपये।", "en": "Job total ₹750." }`), and `card.note` holds the same line.
 
 ### Hands-free (P1 item 7)
 
@@ -507,7 +513,7 @@ Fix a name that was misheard, by typing (screen G7).
 
 ## 14. Sign-up (screens J3, J4, J5)
 
-No SMS is sent. The app shows the test OTP itself (that is the pretend part of this prototype). Both calls need **no token** and are rate-limited (`429 slow_down`, with a `Retry-After` header in seconds). `POST /api/signup` counts **every** call (each one makes a new OTP: about five an interval per number); `verify` counts wrong tries, like login.
+No SMS is sent. The app shows the test OTP itself (that is the pretend part of this prototype). Both calls need **no token** and are rate-limited (`429 slow_down`, with a `Retry-After` header in seconds). `POST /api/signup` counts **every** call (each one makes a new OTP), also for a number that already has an account: 5 a minute per number and address, 10 an hour per address, 200 an hour in all. `verify` counts wrong tries (a wrong OTP, or a wrong team code): 5 a minute per number and address, and 30 an hour per address (wrong login OTPs count in the same 30); wrong team codes also count 10 an hour per address and 50 an hour in all.
 
 ### `POST /api/signup`: step 1 (J3)
 
@@ -518,7 +524,7 @@ No SMS is sent. The app shows the test OTP itself (that is the pretend part of t
 - `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice. It is stored as typed: `user.name` (the "English" field) comes back in Devanagari for such a user, and `user.name_hi` is the same name.
 - `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
 
-Response: `{ "otp": "7085" }`. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
+Response: `{ "otp": "708512" }`, six digits (the seeded sample logins keep their four). **Show this OTP on the next screen (J4)**, for example as "Your OTP is 708512", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
 
 Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_taken` (this number already has an account: show the login), `429 slow_down`.
 
@@ -527,13 +533,13 @@ Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_ta
 For a solo worker:
 
 ```json
-{ "mobile": "9111111111", "otp": "7085", "kind": "solo", "trade": "electrician" }
+{ "mobile": "9111111111", "otp": "708512", "kind": "solo", "trade": "electrician" }
 ```
 
 For someone joining a team (J5):
 
 ```json
-{ "mobile": "9111111111", "otp": "7085", "kind": "team", "team_code": "2ZGLRB" }
+{ "mobile": "9111111111", "otp": "708512", "kind": "team", "team_code": "2ZGLRB" }
 ```
 
 - `kind`: `solo` makes a new one-person shop named after the person. `team` makes the person a **technician** of the team whose code was typed. There is no way to start a new team from sign-up.
@@ -555,7 +561,7 @@ Response: the same `LoginResponse` as `POST /api/login`, including `token`. **Th
   "user": { "id": 26, "name": "Sonu", "name_hi": "Sonu", "role": "solo", "shop_name": "Sonu" },
   "shop": { "id": 11, "name": "Sonu", "kind": "solo", "team_code": null },
   "mode": { "speech": "none", "nlu": "rules", "limited": false },
-  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "signup", "hisaab", "chat"],
+  "features": ["new_job", "correct", "manager", "refresh", "money", "cost_request", "hands_free", "my_work", "signup", "hisaab", "chat"],
   "token": "ElBRYk0O..."
 }
 ```
@@ -677,7 +683,51 @@ If a user on the Jobs screen says an accounts question, `POST /api/say` answers 
 
 ---
 
-## 19. A typical flow
+## 19. My work and the Work Passport (screens J1, J2, W17)
+
+Show the My work entry when `features` contains `my_work` (every role has it).
+
+### `GET /api/me/work`
+
+Needs the token. The person's own finished jobs, newest first, and the link they can share.
+
+```json
+{
+  "count": 29,
+  "rows": [
+    { "job_id": 28, "at": "2026-11-24T05:30:00.000Z",
+      "customer": "Qureshi ji", "customer_hi": "कुरैशी जी", "vehicle": "Thar", "vehicle_hi": "थार",
+      "work": { "hi": "सर्विस की", "en": "Serviced" }, "stamp": "employer" }
+  ],
+  "passport_url": "/p/Y-XVS4JTv3LcZ1VigQ4__6pc",
+  "passport_token": "Y-XVS4JTv3LcZ1VigQ4__6pc"
+}
+```
+
+- `rows`: the completed jobs that are the person's: assigned to them, or not assigned and finished by their own update (a solo worker: all their completed jobs). `count` is the number of rows. A new account has `count: 0` and `rows: []`.
+- `at` is when the job was completed. `work` is the newest work done, else the finding (never the complaint or the need), as a `{hi, en}` pair, or null when none was said. `job_id` opens the job (`GET /api/jobs/:id`).
+- `stamp`: `self` while only the worker said so, `employer` once the manager's OK is on that team job. The two labels, in both languages, are `STAMPS` in [`shared/strings.ts`](../shared/strings.ts).
+- `passport_url` is the share link: the server's `LIVE_URL` plus `/p/<token>`, or only `/p/<token>` when the server has no `LIVE_URL` (local). `passport_token` is the token alone, for an app that builds the link on its own origin (`${location.origin}/p/${passport_token}`). The token is made the first time the person opens My work and is the same every time after.
+
+### `GET /api/passport/:token`
+
+**No token needed**: this is the page behind the shared link (the page itself, `/p/<token>`, is the frontend's; it calls this with the token from its address).
+
+```json
+{
+  "name": "Raju", "name_hi": "राजू",
+  "trade": { "hi": "गाड़ी मैकेनिक", "en": "Vehicle technician" },
+  "count": 29,
+  "rows": [ { "at": "2026-11-24T05:30:00.000Z", "work": { "hi": "सर्विस की", "en": "Serviced" }, "stamp": "employer" } ]
+}
+```
+
+- Public on purpose, so it holds only the name, the trade and the dated work lines with their stamp. **Never a customer, vehicle, plate, price or phone number.** The work lines are what the worker said: if they spoke a customer's name inside a work line, it shows here too.
+- Errors: `404 not_found` for a token that does not exist, was removed or is malformed (the same answer for all three, so nobody can tell which). `429 slow_down` (with `Retry-After`) after six unknown tokens in a minute from one address; a known link opens as often as you like.
+
+---
+
+## 20. A typical flow
 
 1. **Start.** Read the saved token. If there is one, `GET /api/me`; on 401 show the login.
 2. **Login.** `POST /api/login`. Keep `token`, `user.role`, `shop.kind`, `features`, `mode`.
@@ -690,7 +740,7 @@ If a user on the Jobs screen says an accounts question, `POST /api/say` answers 
 
 ---
 
-## 20. After you pull: reset your local database
+## 21. After you pull: reset your local database
 
 Some pushes add database columns and sample data (sign-up's team codes, the Hindi and English pairs). A local database made before that push will not have them. After pulling, run:
 

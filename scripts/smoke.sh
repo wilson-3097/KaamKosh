@@ -85,6 +85,18 @@ if [ -n "$pending" ]; then
 fi
 echo "ok  summary, money, Hisaab, the chat and the payment tap"
 
+# 3e. My work, and the public passport behind its link (no token on the passport).
+work=$(getp "$raju" /api/me/work)
+printf '%s' "$work" | tail -n 1 | grep -q '^200$' || fail "Raju's My work is not 200"
+ptoken=$(printf '%s' "$work" | grep -oE '"passport_token":"[^"]+"' | cut -d'"' -f4)
+[ -n "$ptoken" ] || fail "My work gave no passport token"
+page=$(curl -s -w '\n%{http_code}' "$base/api/passport/$ptoken")
+printf '%s' "$page" | tail -n 1 | grep -q '^200$' || fail "the passport does not open without a token"
+printf '%s' "$page" | grep -q '"stamp":"employer"' || fail "the passport has no stamped work"
+if printf '%s' "$page" | grep -qE '"(customer|vehicle)"'; then fail "the public passport shows a customer or vehicle"; fi
+[ "$(code "$base/api/passport/AAAAAAAAAAAAAAAAAAAAAAAA")" = "404" ] || fail "an unknown passport link is not 404"
+echo "ok  My work and the public passport"
+
 # 4. A wrong OTP is refused.
 [ "$(code -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"0000"}' "$base/api/login")" = "401" ] || fail "a wrong OTP is not 401"
 echo "ok  a wrong OTP is 401"
