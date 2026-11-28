@@ -381,7 +381,19 @@ async function execute(
     };
     const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
     const receipt = receiptOf(res, jobId === null ? [] : await shop.items(jobId));
-    if (receipt) res.receipt = receipt;
+    if (receipt) {
+      res.receipt = receipt;
+      // A bill far from the shop's usual for that kind of work (a slipped zero, a misheard number) is flagged, not blocked.
+      const amountSaid = receipt.changes.some((c) => c.field === "amount");
+      if (jobId !== null && amountSaid && receipt.saved) {
+        const t = await shop.typicalTotal(jobId);
+        if (t && (t.total > 5 * t.usual || t.total * 5 < t.usual))
+          receipt.warnings.push({
+            code: "amount_unusual",
+            text: reply.amountUnusual(t.total, t.usual),
+          });
+      }
+    }
     const heard = heardOf(meta.transcript, res.card);
     if (heard) res.heard = heard;
     const lang = replyLangOf(meta.transcript);

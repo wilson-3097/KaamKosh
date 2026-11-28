@@ -136,6 +136,8 @@ export type ShopDb = {
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
   /** The jobs of a vehicle ("v" ref) or a customer ("c" ref or id) with money still due, oldest first. */
   pendingJobsOf(by: "machine" | "customer", id: number): Promise<{ id: number; due: number }[]>;
+  /** The job's total against the shop's usual total for the same kind of work (at least five other jobs), or null. */
+  typicalTotal(jobId: number): Promise<{ total: number; usual: number } | null>;
   /** Whether this amount was saved as a payment on the job after `since` (a payment said twice). */
   recentPayment(
     by: "job" | "customer",
@@ -1026,6 +1028,24 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           ORDER BY id`,
         [shopId, id],
       );
+    },
+
+    async typicalTotal(jobId) {
+      const rows = await db.query<{ total: number; usual: number | null; n: number }>(
+        `SELECT j.total,
+                (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.total) FROM job o
+                  WHERE o.shop_id = j.shop_id AND o.id <> j.id AND o.deleted_at IS NULL AND o.total > 0
+                    AND o.work_type IS NOT DISTINCT FROM j.work_type) AS usual,
+                (SELECT count(*) FROM job o
+                  WHERE o.shop_id = j.shop_id AND o.id <> j.id AND o.deleted_at IS NULL AND o.total > 0
+                    AND o.work_type IS NOT DISTINCT FROM j.work_type) AS n
+           FROM job j WHERE j.id = $1 AND j.shop_id = $2 AND j.work_type IS NOT NULL AND j.work_type <> 'other'`,
+        [jobId, shopId],
+      );
+      const r = rows[0];
+      return r && r.usual !== null && Number(r.n) >= 5 && r.total > 0
+        ? { total: Number(r.total), usual: Math.round(Number(r.usual)) }
+        : null;
     },
 
     async recentPayment(by, id, amount, since) {

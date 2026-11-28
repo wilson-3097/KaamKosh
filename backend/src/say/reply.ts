@@ -477,3 +477,9 @@ export const samePayment = (amount: number): Line => ({
   hi: `₹${grouped(amount)} अभी-अभी लिखा जा चुका है। दोबारा जोड़ना हो तो "फिर से" बोलिए।`,
   en: `₹${grouped(amount)} was just saved. To add it again, say "phir se".`,
 });
+
+/** A bill far above or below what the shop usually charges for that work: saved, and the speaker is told. */
+export const amountUnusual = (total: number, usual: number): Line => ({
+  hi: `₹${grouped(total)} इस तरह के काम के आम ₹${grouped(usual)} से बहुत अलग है। गलत हो तो "हटा दो" बोलिए।`,
+  en: `₹${grouped(total)} is far from the usual ₹${grouped(usual)} for this kind of work. If it is wrong, say "hata do".`,
+});

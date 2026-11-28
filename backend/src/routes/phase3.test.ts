@@ -238,3 +238,30 @@ test("a payment for a customer with several unpaid jobs lands on the one it matc
   const two = await kit.say(t, { text: "Sharma ji ki Swift ka 1000 rupaye mile" });
   assert.equal(two.card?.kind, "question", two.reply?.en);
 });
+
+test("a bill far from the shop's usual for that work is saved and flagged on the receipt", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 800" });
+  const job = first.card?.kind === "saved" ? first.card.job.id : null;
+  assert.ok(job, first.reply?.en);
+  const type = (
+    await kit.db.query<{ work_type: string }>("SELECT work_type FROM job WHERE id = $1", [job])
+  )[0]?.work_type;
+  assert.ok(type, "the sentence gave the job a kind of work");
+  await kit.db.query(
+    "UPDATE job SET work_type = $2, total = 1000 WHERE id IN (SELECT id FROM job WHERE id <> $1 AND deleted_at IS NULL ORDER BY id LIMIT 6)",
+    [job, type],
+  );
+  await kit.db.query("UPDATE job SET total = 1000 WHERE work_type = $2 AND id <> $1", [job, type]);
+  const wild = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 80000" });
+  assert.equal(wild.receipt?.status, "saved", wild.reply?.en);
+  assert.deepEqual(
+    wild.receipt?.warnings.map((w) => w.code),
+    ["amount_unusual"],
+  );
+  // charges add up, so the wild one is taken back before an ordinary one is said
+  await kit.say(t, { text: "undo" });
+  const fine = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 900" });
+  assert.deepEqual(fine.receipt?.warnings, []);
+});
