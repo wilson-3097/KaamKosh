@@ -1,0 +1,36 @@
+// Words of the start screens: language, login, OTP and sign-up. Taken from the canvas
+// (A1, A2, A3, J3, J4, J5 and their English twins) and the design brief.
+export default {
+  hi: {
+    "start.mobile": "मोबाइल नंबर",
+    "start.sentTo": "{number} पर भेजा गया",
+    "start.wrongOtp": "ओटीपी गलत है",
+    "start.slowDown": "एक मिनट रुककर फिर कोशिश कीजिए।",
+    "start.tryAgain": "फिर कोशिश कीजिए।",
+    "start.newAccount": "नया खाता",
+    "start.name": "नाम",
+    "start.anyDigits": "कोई भी 10 अंक डालिए, असली नंबर नहीं",
+    "start.badNumber": "यह नंबर नहीं चलेगा, दूसरा डालिए।",
+    "start.testOtp": "नकली ओटीपी:",
+    "start.alone": "अकेले",
+    "start.team": "टीम के साथ",
+    "start.teamCode": "टीम कोड",
+    "start.wrongTeamCode": "टीम कोड गलत है",
+  },
+  en: {
+    "start.mobile": "Mobile number",
+    "start.sentTo": "Sent to {number}",
+    "start.wrongOtp": "Wrong OTP",
+    "start.slowDown": "Wait a minute and try again.",
+    "start.tryAgain": "Try again.",
+    "start.newAccount": "New account",
+    "start.name": "Name",
+    "start.anyDigits": "Use any 10 digits, not a real number",
+    "start.badNumber": "This number will not work. Use another.",
+    "start.testOtp": "Test OTP:",
+    "start.alone": "I work alone",
+    "start.team": "I have a team",
+    "start.teamCode": "Team code",
+    "start.wrongTeamCode": "Wrong team code",
+  },
+};

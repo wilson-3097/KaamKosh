@@ -1,0 +1,353 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const apiMock = vi.hoisted(() => ({ say: vi.fn(), undo: vi.fn() }));
+const setMode = vi.hoisted(() => vi.fn());
+const logout = vi.hoisted(() => vi.fn());
+vi.mock("@/api", () => ({ api: apiMock }));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({ me: { mode: { speech: "none" } }, setMode, logout }),
+}));
+
+import { useVoice, VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
+import { LanguageProvider } from "@/i18n/index.jsx";
+
+function fakeEngine() {
+  const calls = [];
+  return {
+    calls,
+    start(opts) {
+      let resolve, reject;
+      const result = new Promise((a, b) => {
+        resolve = a;
+        reject = b;
+      });
+      result.catch(() => {});
+      const h = {
+        opts,
+        resolve,
+        reject,
+        result,
+        stop: vi.fn(() => result),
+        cancel: vi.fn(() => reject({ code: "cancelled" })),
+      };
+      calls.push(h);
+      return h;
+    },
+  };
+}
+const saved = {
+  mode: { speech: "none" },
+  intent: "add_update",
+  reply: { hi: "हो गया", en: "Saved" },
+  card: { kind: "saved", job: { id: 7 } },
+};
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function setup(permission = "granted") {
+  const engine = fakeEngine();
+  const speech = {
+    speak: vi.fn(),
+    stopSpeaking: vi.fn(),
+    isSpeaking: () => false,
+    onSpeakingChange: () => () => {},
+  };
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const caps = {
+    pickEngine: () => "recognition",
+    micPermission: async () => (typeof permission === "function" ? permission() : permission),
+  };
+  const wrapper = ({ children }) => (
+    <QueryClientProvider client={client}>
+      <LanguageProvider initial="en">
+        <VoiceProvider engines={{ recognition: engine }} capabilities={caps} speech={speech}>
+          {children}
+        </VoiceProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  );
+  const hook = renderHook(() => useVoice(), { wrapper });
+  return { hook, engine, speech, invalidate };
+}
+
+describe("VoiceProvider", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it("speaks a sentence end to end", async () => {
+    const { hook, engine, speech, invalidate } = setup();
+    act(() => hook.result.current.setContext({ screen: "job", jobId: 3 }));
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    expect(engine.calls).toHaveLength(1);
+    expect(engine.calls[0].opts.lang).toBe("en-IN");
+    act(() => engine.calls[0].opts.onStart());
+    expect(hook.result.current.phase).toBe("listening");
+    apiMock.say.mockResolvedValue(saved);
+    act(() => hook.result.current.stopListening());
+    expect(hook.result.current.phase).toBe("thinking");
+    await act(async () => {
+      engine.calls[0].resolve({ text: " sharma ji " });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(apiMock.say).toHaveBeenCalledWith(
+      expect.objectContaining({
+        screen: "job",
+        job_id: 3,
+        source: "device_speech",
+        text: "sharma ji",
+      }),
+    );
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.highlightJobId).toBe(7);
+    expect(setMode).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledTimes(4);
+    expect(speech.speak).toHaveBeenCalledWith("Saved", "en");
+    act(() => hook.result.current.dismiss());
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("explains the mic first, then blocks on denial", async () => {
+    const { hook, engine } = setup("prompt");
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    expect(hook.result.current.phase).toBe("permission");
+    expect(engine.calls).toHaveLength(0);
+    act(() => hook.result.current.allowMic());
+    expect(engine.calls).toHaveLength(1);
+    await act(async () => {
+      engine.calls[0].reject({ code: "denied" });
+      await Promise.resolve();
+    });
+    expect(hook.result.current.phase).toBe("idle");
+    expect(hook.result.current.micBlocked).toBe(true);
+    expect(hook.result.current.inputMode).toBe("text");
+    expect(hook.result.current.localError).toBe("mic_blocked");
+  });
+
+  it("retries the same payload after a network failure; empty speech is not sent", async () => {
+    const { hook, engine } = setup();
+    apiMock.say.mockRejectedValueOnce({ code: "network" });
+    await act(async () => {
+      hook.result.current.submitText("  hello ");
+    });
+    await act(async () => {});
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.localError).toBe("network");
+    apiMock.say.mockResolvedValueOnce(saved);
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
+    expect(hook.result.current.response).toBe(saved);
+    act(() => hook.result.current.dismiss());
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    await act(async () => {
+      engine.calls[0].reject({ code: "not_heard" });
+      await Promise.resolve();
+    });
+    expect(hook.result.current.localError).toBe("not_heard");
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[1].opts.onStart());
+    act(() => hook.result.current.cancel());
+    expect(engine.calls[1].cancel).toHaveBeenCalled();
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("keeps the action when the server asks for it again (retry: true) and resends it", async () => {
+    const { hook, engine } = setup();
+    const again = { reply: { hi: "फिर", en: "Again" }, card: { kind: "error", retry: true } };
+    apiMock.say.mockResolvedValueOnce(again).mockResolvedValueOnce(saved);
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.response).toBe(again);
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(engine.calls).toHaveLength(0);
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
+    expect(hook.result.current.response).toBe(saved);
+  });
+
+  it("ends the loop when the last dock leaves the screen, not on a dock-to-dock swap", async () => {
+    const { hook, engine } = setup();
+    let detach;
+    act(() => {
+      detach = hook.result.current.attachDock();
+    });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    // /jobs -> /jobs/:id: one dock leaves and another arrives in the same commit.
+    await act(async () => {
+      detach();
+      detach = hook.result.current.attachDock();
+      await tick();
+    });
+    expect(hook.result.current.phase).toBe("listening");
+    expect(engine.calls[0].cancel).not.toHaveBeenCalled();
+    // A page without a dock.
+    await act(async () => {
+      detach();
+      await tick();
+    });
+    expect(engine.calls[0].cancel).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.phase).toBe("idle");
+    expect(apiMock.say).not.toHaveBeenCalled();
+  });
+
+  it("does not show a reply that lands after the last dock left, but still refreshes", async () => {
+    const { hook, invalidate } = setup();
+    let detach;
+    act(() => {
+      detach = hook.result.current.attachDock();
+    });
+    let answer;
+    apiMock.say.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {
+      detach();
+      await tick();
+    });
+    expect(hook.result.current.phase).toBe("idle");
+    await act(async () => {
+      answer(saved);
+      await tick();
+    });
+    expect(hook.result.current.phase).toBe("idle");
+    expect(invalidate).toHaveBeenCalledTimes(4);
+  });
+
+  it("present() closes an open mic so a new sentence can start after it", async () => {
+    const { hook, engine } = setup();
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    act(() => hook.result.current.present(saved));
+    expect(engine.calls[0].cancel).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.response).toBe(saved);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    expect(engine.calls).toHaveLength(2);
+  });
+
+  it("present(response, { show: false }) refreshes the lists and opens nothing", () => {
+    const { hook, invalidate, speech } = setup();
+    act(() => hook.result.current.present(saved, { show: false }));
+    expect(hook.result.current.phase).toBe("idle");
+    expect(invalidate).toHaveBeenCalledTimes(4);
+    expect(speech.speak).not.toHaveBeenCalled();
+  });
+
+  it("signs out when say or undo finds the session gone, instead of 'no network'", async () => {
+    const { hook } = setup();
+    apiMock.say.mockRejectedValueOnce({ code: "no_session", status: 401 });
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.localError).toBeNull();
+    apiMock.undo.mockRejectedValueOnce({ code: "no_session", status: 401 });
+    await act(async () => {
+      hook.result.current.undo();
+    });
+    await act(async () => {});
+    expect(logout).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.localError).toBeNull();
+  });
+
+  it("a failure before the mic opens is not a refusal: Speak stays", async () => {
+    const { hook, engine } = setup();
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    await act(async () => {
+      engine.calls[0].reject({ code: "failed" });
+      await Promise.resolve();
+    });
+    expect(hook.result.current.micBlocked).toBe(false);
+    expect(hook.result.current.localError).toBe("not_heard");
+    expect(hook.result.current.inputMode).toBe("voice");
+  });
+
+  it("a blocked mic comes back when the browser allows it again", async () => {
+    let permission = "denied";
+    const { hook } = setup(() => permission);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    expect(hook.result.current.micBlocked).toBe(true);
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await tick();
+    });
+    expect(hook.result.current.micBlocked).toBe(true);
+    permission = "prompt";
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await tick();
+    });
+    expect(hook.result.current.micBlocked).toBe(false);
+    expect(hook.result.current.localError).toBeNull();
+    expect(hook.result.current.inputMode).toBe("voice");
+  });
+
+  it("a reply that comes after the 15 s wait still refreshes the lists", async () => {
+    vi.useFakeTimers();
+    try {
+      const { hook, invalidate } = setup();
+      let answer;
+      apiMock.say.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      await act(async () => {
+        hook.result.current.submitText("hello");
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(hook.result.current.localError).toBe("network");
+      act(() => hook.result.current.dismiss());
+      await act(async () => {
+        answer(saved);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(hook.result.current.phase).toBe("idle");
+      expect(invalidate).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
