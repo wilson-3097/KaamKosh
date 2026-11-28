@@ -10,7 +10,12 @@ vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ me: { mode: { speech: "none" } }, setMode, logout }),
 }));
 
-import { useVoice, VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
+import {
+  isFinalFailure,
+  slowDownWords,
+  useVoice,
+  VoiceProvider,
+} from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 
 function fakeEngine() {
@@ -286,6 +291,113 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.localError).toBeNull();
   });
 
+  it("says the API's own refusals instead of 'no network'", async () => {
+    const { hook } = setup();
+    apiMock.say.mockRejectedValueOnce({ code: "slow_down", status: 429 });
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("slow_down");
+    // Wait and send the same thing again.
+    apiMock.say.mockRejectedValueOnce({ code: "too_large", status: 413 });
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
+    expect(hook.result.current.localError).toBe("too_large");
+    // Too long is not sent again.
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["bad_request", 400],
+    ["not_allowed", 403],
+    ["not_found", 404],
+  ])("a %s is final: not saved, nothing kept for Retry", async (code, status) => {
+    const { hook, speech, invalidate } = setup();
+    apiMock.say.mockRejectedValueOnce({ code, status });
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.localError).toBe("not_saved");
+    expect(speech.speak).toHaveBeenCalledWith("This was not saved.", "en");
+    // Only a job that is gone makes the lists stale: the list and every open job page.
+    const keys = invalidate.mock.calls.map(([filter]) => filter.queryKey);
+    expect(keys).toEqual(code === "not_found" ? [["jobs"], ["job"]] : []);
+    // Nothing was kept: the same sentence is never sent again.
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["network", 0],
+    ["server_error", 500],
+    ["server_error", 502],
+  ])("a %s (%i) keeps the action: Retry sends the same thing", async (code, status) => {
+    const { hook } = setup();
+    apiMock.say.mockRejectedValueOnce({ code, status }).mockResolvedValueOnce(saved);
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("network");
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
+    expect(hook.result.current.response).toBe(saved);
+  });
+
+  it("knows which failures are final", () => {
+    for (const code of ["bad_request", "not_found", "not_allowed"]) {
+      expect(isFinalFailure({ code })).toBe(true);
+    }
+    expect(isFinalFailure({ code: "in_progress", status: 409 })).toBe(false);
+    expect(isFinalFailure({ code: "slow_down", status: 429 })).toBe(false);
+    expect(isFinalFailure({ code: "network", status: 0 })).toBe(false);
+    expect(isFinalFailure({ code: "server_error", status: 500 })).toBe(false);
+    expect(isFinalFailure(undefined)).toBe(false);
+  });
+
+  it("says how many minutes to wait when the server says more than one", async () => {
+    expect(slowDownWords(null)).toEqual({ key: "voice.slowDown" });
+    expect(slowDownWords(60)).toEqual({ key: "voice.slowDown" });
+    expect(slowDownWords(61)).toEqual({ key: "voice.slowDownMinutes", vars: { n: 2 } });
+    expect(slowDownWords(3600)).toEqual({ key: "voice.slowDownMinutes", vars: { n: 60 } });
+
+    const { hook, speech } = setup();
+    apiMock.say.mockRejectedValueOnce({ code: "slow_down", status: 429, retryAfter: 600 });
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("slow_down");
+    expect(hook.result.current.waitMinutes).toBe(10);
+    expect(speech.speak).toHaveBeenCalledWith("Wait 10 minutes and try again.", "en");
+    // Under a minute, or not said: "a minute", and Retry still sends the same thing.
+    apiMock.say.mockRejectedValueOnce({ code: "slow_down", status: 429, retryAfter: 30 });
+    await act(async () => {
+      hook.result.current.retry();
+    });
+    await act(async () => {});
+    expect(hook.result.current.waitMinutes).toBeNull();
+    expect(speech.speak).toHaveBeenLastCalledWith("Wait a minute and try again.", "en");
+    expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
+  });
+
   it("a failure before the mic opens is not a refusal: Speak stays", async () => {
     const { hook, engine } = setup();
     await act(async () => {
@@ -322,7 +434,7 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.inputMode).toBe("voice");
   });
 
-  it("a reply that comes after the 15 s wait still refreshes the lists", async () => {
+  it("a reply that comes after the 30 s wait still refreshes the lists", async () => {
     vi.useFakeTimers();
     try {
       const { hook, invalidate } = setup();
@@ -336,7 +448,7 @@ describe("VoiceProvider", () => {
         hook.result.current.submitText("hello");
       });
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15000);
+        await vi.advanceTimersByTimeAsync(30000);
       });
       expect(hook.result.current.localError).toBe("network");
       act(() => hook.result.current.dismiss());

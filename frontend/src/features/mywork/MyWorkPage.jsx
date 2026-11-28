@@ -49,7 +49,7 @@ function Work({ query, beside }) {
   return <WorkList rows={rows} beside={beside} />;
 }
 
-/** My work (J1, W17): the technician's finished work with its stamps, and Share. */
+/** My work (J1, W17): a person's finished work with its stamps, and Share. */
 export default function MyWorkPage() {
   const wide = useIsWide();
   const query = useQuery({ queryKey: ["mywork"], queryFn: api.myWork });

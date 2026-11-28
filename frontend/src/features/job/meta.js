@@ -35,3 +35,11 @@ export function amountMark(item) {
   if (item.payment === "pending") return "pending";
   return null;
 }
+
+/**
+ * A parts cost: what the worker paid for parts, saved as its own row beside the update that
+ * holds the sentence. It is not a charge to the customer and is never part of a total.
+ */
+export function isPartsCost(item) {
+  return item?.amount_kind === "cost";
+}

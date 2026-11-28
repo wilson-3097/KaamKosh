@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, setAdapter, setMockDelay } from "@/api";
+import { ApiError, announceMock, api, apiKindOf, setAdapter, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 
 describe("the seam's client_id", () => {
@@ -78,14 +78,113 @@ describe("the client_id the seam keeps for a retry", () => {
     expect(sent[2][1]).not.toBe(sent[0][1]);
   });
 
-  it("makes a new id when the failure is older than the retry window", async () => {
+  it("makes a new id when the failure is older than the retry window (2 minutes)", async () => {
     vi.useFakeTimers();
     await failed(() => api.confirmAll());
-    vi.advanceTimersByTime(29 * 1000);
+    // Well past the voice loop's 30 s wait: a Retry tapped now is still the same action.
+    vi.advanceTimersByTime(119 * 1000);
     await failed(() => api.confirmAll());
     expect(sent[1][1]).toBe(sent[0][1]);
-    vi.advanceTimersByTime(31 * 1000);
+    vi.advanceTimersByTime(121 * 1000);
     await api.confirmAll();
     expect(sent[2][1]).not.toBe(sent[0][1]);
+  });
+
+  describe("while the call is still on its way", () => {
+    let settle;
+    beforeEach(() => {
+      settle = [];
+      setAdapter((name, { clientId }) => {
+        sent.push([name, clientId]);
+        return new Promise((resolve, reject) => settle.push({ resolve, reject }));
+      });
+    });
+
+    it("keeps the id however long the call takes: the window opens when it fails", async () => {
+      vi.useFakeTimers();
+      const first = api.undo();
+      // The voice loop gave up long ago, the request is still out.
+      vi.advanceTimersByTime(5 * 60 * 1000);
+      const second = api.undo();
+      expect(sent[1][1]).toBe(sent[0][1]);
+
+      // It fails only now: the two minutes are counted from here.
+      settle[0].reject(new ApiError(0, "network"));
+      settle[1].reject(new ApiError(0, "network"));
+      await expect(first).rejects.toMatchObject({ code: "network" });
+      await expect(second).rejects.toMatchObject({ code: "network" });
+      vi.advanceTimersByTime(119 * 1000);
+      const third = api.undo();
+      expect(sent[2][1]).toBe(sent[0][1]);
+      settle[2].resolve({ ok: true });
+      await third;
+    });
+
+    it("does not bring an id back when an older try fails after the action went through", async () => {
+      const first = api.undo();
+      const second = api.undo();
+      expect(sent[1][1]).toBe(sent[0][1]);
+      settle[1].resolve({ ok: true });
+      await second;
+      settle[0].reject(new ApiError(0, "network"));
+      await expect(first).rejects.toMatchObject({ code: "network" });
+      // The undo went through: the next one is a new action, not a replay of the old answer.
+      const next = api.undo();
+      expect(sent[2][1]).not.toBe(sent[0][1]);
+      settle[2].resolve({ ok: true });
+      await next;
+    });
+  });
+});
+
+describe("which adapter answers", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is the mock in the tests, whatever else is set", () => {
+    expect(apiKindOf({ MODE: "test" })).toBe("mock");
+    expect(apiKindOf({ MODE: "test", VITE_API: "live" })).toBe("mock");
+  });
+
+  it("is the mock in a dev server that asks for it", () => {
+    expect(apiKindOf({ MODE: "development", DEV: true, VITE_API: "mock" })).toBe("mock");
+    expect(apiKindOf({ MODE: "development", DEV: true })).toBe("live");
+  });
+
+  it("is never the mock in a build that only says VITE_API=mock", () => {
+    const build = { MODE: "production", DEV: false, PROD: true, VITE_API: "mock" };
+    expect(apiKindOf(build)).toBe("live");
+    expect(apiKindOf({ ...build, VITE_ALLOW_MOCK_BUILD: "true" })).toBe("mock");
+    expect(apiKindOf({ ...build, VITE_ALLOW_MOCK_BUILD: "1" })).toBe("live");
+    // Allowing the mock does not ask for it.
+    expect(apiKindOf({ MODE: "production", VITE_ALLOW_MOCK_BUILD: "true" })).toBe("live");
+    expect(apiKindOf()).toBe("live");
+  });
+
+  it("says in the console when the mock answers outside the tests, and only then", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    announceMock("mock", { MODE: "test" });
+    announceMock("live", { MODE: "production" });
+    expect(info).not.toHaveBeenCalled();
+    announceMock("mock", { MODE: "development", DEV: true });
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0][0]).toMatch(/mock/i);
+  });
+});
+
+describe("api.me", () => {
+  afterEach(() => setAdapter(null));
+
+  it("passes a shorter wait on to the adapter when one is asked for", async () => {
+    const seen = [];
+    setAdapter(async (name, request) => {
+      seen.push([name, request.timeoutMs]);
+      return {};
+    });
+    await api.me({ timeoutMs: 10000 });
+    await api.me();
+    expect(seen).toEqual([
+      ["me", 10000],
+      ["me", undefined],
+    ]);
   });
 });

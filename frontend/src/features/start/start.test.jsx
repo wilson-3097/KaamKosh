@@ -64,6 +64,10 @@ function typeOtp(digits) {
 
 const [IMRAN, IMRAN_OTP] = PEOPLE.imran;
 
+/** A refusal as the seam throws it. */
+const failure = (code, status = 500, extra = {}) =>
+  Object.assign(new Error(code), { code, status, retryAfter: null, ...extra });
+
 beforeEach(() => {
   localStorage.clear();
   freshWorld();
@@ -221,6 +225,13 @@ describe("OtpPage", () => {
     login.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "network" }));
     fireEvent.click(button("Start"));
     await waitFor(() => has("No network."));
+    // The real server says how long (up to an hour), and refuses a number that is no number.
+    login.mockRejectedValueOnce(failure("slow_down", 429, { retryAfter: 3600 }));
+    fireEvent.click(button("Start"));
+    await waitFor(() => has("Wait 60 minutes and try again."));
+    login.mockRejectedValueOnce(failure("bad_request", 400));
+    fireEvent.click(button("Start"));
+    await waitFor(() => has("This number will not work. Use another."));
     login.mockRestore();
   });
 });
@@ -245,7 +256,8 @@ describe("sign-up", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Javed" } });
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: IMRAN } });
     fireEvent.click(button("Next"));
-    await waitFor(() => has("This number will not work. Use another."));
+    await waitFor(() => has("This number already has an account. Log in."));
+    expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
     expect(where()).toMatch(/^\/signup\|/);
   });
 
@@ -258,7 +270,9 @@ describe("sign-up", () => {
     const shown = screen.getByText(/^\d{4}$/).textContent;
     expect(screen.getByText(/Test OTP:/)).toBeTruthy();
 
-    typeOtp(shown === "1234" ? "4321" : "1234");
+    // A wrong OTP whose last box differs from the first right digit, so typing that digit over
+    // it is a change whatever the OTP is.
+    typeOtp(`${shown[0] === "9" ? "8" : "9"}00${shown[0] === "4" ? "5" : "4"}`);
     has("Wrong OTP");
     fireEvent.change(boxes()[3], { target: { value: shown[0] } });
     expect(screen.queryByText("Wrong OTP")).toBeNull();
@@ -270,8 +284,25 @@ describe("sign-up", () => {
     expect(button("I work alone").getAttribute("aria-pressed")).toBe("true");
     expect(button("I have a team").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByLabelText("Team code")).toBeNull();
+
+    // The trade is the person's to pick: nothing is chosen for them, and Next waits for it.
+    const trades = ["Vehicle technician", "Electrician", "Other work"];
+    expect(screen.getByRole("group", { name: "What work do you do?" })).toBeTruthy();
+    for (const name of trades) expect(button(name).getAttribute("aria-pressed")).toBe("false");
+    expect(button("Next").disabled).toBe(true);
+    const verify = vi.spyOn(api, "signupVerify");
+    fireEvent.click(button("Electrician"));
+    expect(button("Electrician").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button("Next"));
     await waitFor(() => expect(where()).toBe("/jobs|en|in|solo"));
+    expect(verify).toHaveBeenCalledWith({
+      mobile: "9876543210",
+      otp: shown,
+      kind: "solo",
+      team_code: undefined,
+      trade: "electrician",
+    });
+    verify.mockRestore();
   });
 
   it("step 2 shows the test OTP in Hindi and needs the earlier steps", () => {
@@ -294,12 +325,191 @@ describe("sign-up", () => {
     fireEvent.change(field, { target: { value: "nope99" } });
     expect(field.value).toBe("NOPE99");
     fireEvent.click(button("आगे"));
-    await waitFor(() => has("टीम कोड गलत है"));
+    await waitFor(() => has("यह टीम कोड नहीं मिला, दोबारा देखिए।"));
+    expect(field.getAttribute("aria-invalid")).toBe("true");
 
+    const verify = vi.spyOn(api, "signupVerify");
     fireEvent.change(field, { target: { value: MEENA_TEAM_CODE } });
-    expect(screen.queryByText("टीम कोड गलत है")).toBeNull();
+    expect(screen.queryByText("यह टीम कोड नहीं मिला, दोबारा देखिए।")).toBeNull();
+    // Joining a team: the shop has its trade already, so none is asked or sent.
+    expect(screen.queryByText("आप क्या काम करते हैं?")).toBeNull();
     fireEvent.click(button("आगे"));
     await waitFor(() => expect(where()).toBe("/jobs|hi|in|technician"));
+    expect(verify.mock.calls[0][0]).toMatchObject({
+      kind: "team",
+      team_code: MEENA_TEAM_CODE,
+      trade: undefined,
+    });
+    verify.mockRestore();
+  });
+
+  it("step 3 asks a new team for its trade and sends it without a code", async () => {
+    open("/signup/team", { state: { name: "जावेद", mobile: "9876500000", otp: "4821" } });
+    fireEvent.click(button("टीम के साथ"));
+    expect(screen.getByLabelText("टीम कोड").value).toBe("");
+    for (const name of ["गाड़ी मैकेनिक", "इलेक्ट्रीशियन", "दूसरा काम"]) {
+      expect(button(name).getAttribute("aria-pressed")).toBe("false");
+    }
+    expect(button("आगे").disabled).toBe(true);
+    const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("server_error"));
+    fireEvent.click(button("गाड़ी मैकेनिक"));
+    fireEvent.click(button("आगे"));
+    await waitFor(() => has("फिर कोशिश कीजिए।"));
+    expect(verify).toHaveBeenCalledWith({
+      mobile: "9876500000",
+      otp: "4821",
+      kind: "team",
+      team_code: undefined,
+      trade: "vehicle",
+    });
+    verify.mockRestore();
+  });
+
+  it("step 3 names the server's refusals: the code, a taken number, too many tries", async () => {
+    open("/signup/team", {
+      lang: "en",
+      state: { name: "Javed", mobile: "9876500000", otp: "4821" },
+    });
+    const verify = vi.spyOn(api, "signupVerify");
+    fireEvent.click(button("I have a team"));
+    fireEvent.change(screen.getByLabelText("Team code"), { target: { value: "ZZZZ99" } });
+
+    verify.mockRejectedValueOnce(failure("bad_team_code", 404));
+    fireEvent.click(button("Next"));
+    await waitFor(() => has("No team has this code. Check it again."));
+    expect(screen.getByLabelText("Team code").getAttribute("aria-invalid")).toBe("true");
+
+    verify.mockRejectedValueOnce(failure("slow_down", 429, { retryAfter: 1800 }));
+    fireEvent.click(button("Next"));
+    await waitFor(() => has("Wait 30 minutes and try again."));
+
+    verify.mockRejectedValueOnce(failure("mobile_taken", 409));
+    fireEvent.click(button("Next"));
+    await waitFor(() => has("This number already has an account. Log in."));
+    fireEvent.click(screen.getByRole("link", { name: "Log in" }));
+    expect(where()).toMatch(/^\/login\|/);
+    expect(screen.getByLabelText("Mobile number").value).toBe("98765 00000");
+    verify.mockRestore();
+  });
+
+  it.each([
+    ["hi", "यह OTP पुराना हो गया। दोबारा शुरू कीजिए।", "दोबारा शुरू करें", "आगे", "नाम", "मोबाइल नंबर"],
+    ["en", "This OTP has expired. Start again.", "Start again", "Next", "Name", "Mobile number"],
+  ])(
+    "%s: step 3 says an old OTP has expired and starts again with the name and number",
+    async (lang, line, again, next, nameLabel, mobileLabel) => {
+      open("/signup/team", { lang, state: { name: "Javed", mobile: "9876500000", otp: "4821" } });
+      const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("bad_login", 401));
+      const login = vi.spyOn(api, "login").mockRejectedValue(failure("bad_login", 401));
+      // Alone is chosen; the first trade (the second unpressed choice) makes Next ready.
+      fireEvent.click(screen.getAllByRole("button", { pressed: false })[1]);
+      fireEvent.click(button(next));
+      await waitFor(() => has(line));
+      // The digits were checked on the step before: this is never "Wrong OTP".
+      expect(screen.queryByText(/Wrong OTP|ओटीपी गलत है/)).toBeNull();
+      expect(login).toHaveBeenCalledWith({ mobile: "9876500000", otp: "4821" });
+      expect(where()).toMatch(/^\/signup\/team\|..\|out\|/);
+      fireEvent.click(screen.getByRole("link", { name: again }));
+      expect(where()).toMatch(/^\/signup\|/);
+      expect(screen.getByLabelText(nameLabel).value).toBe("Javed");
+      expect(screen.getByLabelText(mobileLabel).value).toBe("98765 00000");
+      verify.mockRestore();
+      login.mockRestore();
+    },
+  );
+
+  it("step 3 opens the account an earlier try already made, when its answer was lost", async () => {
+    // The first Next did go through on the server; the app never saw the answer and tries again.
+    const { otp } = await api.signup({ mobile: "9876500000", name: "Javed" });
+    await api.signupVerify({ mobile: "9876500000", otp, kind: "solo", trade: "electrician" });
+    open("/signup/team", { lang: "en", state: { name: "Javed", mobile: "9876500000", otp } });
+    const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("bad_login", 401));
+    fireEvent.click(button("Electrician"));
+    fireEvent.click(button("Next"));
+    await waitFor(() => expect(where()).toBe("/jobs|en|in|solo"));
+    expect(JSON.parse(localStorage.getItem("kk.token"))).toEqual(expect.any(String));
+    expect(screen.queryByText("This OTP has expired. Start again.")).toBeNull();
+    verify.mockRestore();
+  });
+
+  it("step 3 names a lost network when the login after an old OTP cannot be made", async () => {
+    open("/signup/team", {
+      lang: "en",
+      state: { name: "Javed", mobile: "9876500000", otp: "4821" },
+    });
+    const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("bad_login", 401));
+    const login = vi.spyOn(api, "login").mockRejectedValueOnce(failure("network", 0));
+    fireEvent.click(button("Electrician"));
+    fireEvent.click(button("Next"));
+    await waitFor(() => has("No network."));
+    expect(screen.queryByText("This OTP has expired. Start again.")).toBeNull();
+    // Next is there to try again.
+    expect(button("Next").disabled).toBe(false);
+    verify.mockRestore();
+    login.mockRestore();
+  });
+
+  it.each([
+    [" ab-12 cd ", "AB12CD"],
+    ["a b-c", "ABC"],
+  ])("step 3 sends the team code %j as the server reads it", async (typed, sent) => {
+    open("/signup/team", { state: { name: "जावेद", mobile: "9876500000", otp: "4821" } });
+    const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("bad_team_code", 404));
+    fireEvent.click(button("टीम के साथ"));
+    fireEvent.change(screen.getByLabelText("टीम कोड"), { target: { value: typed } });
+    // A code is there: joining a team, so no trade is asked.
+    expect(screen.queryByText("आप क्या काम करते हैं?")).toBeNull();
+    fireEvent.click(button("आगे"));
+    await waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
+    expect(verify.mock.calls[0][0]).toMatchObject({ kind: "team", team_code: sent });
+    expect(verify.mock.calls[0][0].trade).toBeUndefined();
+    verify.mockRestore();
+  });
+
+  it.each(["   ", " - ", "--"])(
+    "step 3 reads a team code of %j as no code: a new team, with its trade",
+    async (typed) => {
+      open("/signup/team", { state: { name: "जावेद", mobile: "9876500000", otp: "4821" } });
+      const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(failure("server_error"));
+      fireEvent.click(button("टीम के साथ"));
+      fireEvent.change(screen.getByLabelText("टीम कोड"), { target: { value: typed } });
+      has("आप क्या काम करते हैं?");
+      expect(button("आगे").disabled).toBe(true);
+      fireEvent.click(button("गाड़ी मैकेनिक"));
+      fireEvent.click(button("आगे"));
+      await waitFor(() => expect(verify).toHaveBeenCalledTimes(1));
+      expect(verify).toHaveBeenCalledWith({
+        mobile: "9876500000",
+        otp: "4821",
+        kind: "team",
+        team_code: undefined,
+        trade: "vehicle",
+      });
+      verify.mockRestore();
+    },
+  );
+
+  it("step 1 sends a taken number to the login, and keeps a name to 40 letters", async () => {
+    open("/signup");
+    expect(screen.getByLabelText("नाम").maxLength).toBe(40);
+    const signup = vi.spyOn(api, "signup").mockRejectedValueOnce(failure("mobile_taken", 409));
+    fireEvent.change(screen.getByLabelText("नाम"), { target: { value: "जावेद" } });
+    fireEvent.change(screen.getByLabelText("मोबाइल नंबर"), { target: { value: IMRAN } });
+    fireEvent.click(button("आगे"));
+    await waitFor(() => has("इस नंबर का खाता पहले से है, लॉग इन कीजिए।"));
+    // Changing the number clears the line.
+    signup.mockRejectedValueOnce(failure("slow_down", 429, { retryAfter: 60 }));
+    fireEvent.change(screen.getByLabelText("मोबाइल नंबर"), { target: { value: "9876512345" } });
+    expect(screen.queryByText("इस नंबर का खाता पहले से है, लॉग इन कीजिए।")).toBeNull();
+    fireEvent.click(button("आगे"));
+    await waitFor(() => has("एक मिनट रुककर फिर कोशिश कीजिए।"));
+    signup.mockRejectedValueOnce(failure("mobile_taken", 409));
+    fireEvent.change(screen.getByLabelText("मोबाइल नंबर"), { target: { value: IMRAN } });
+    fireEvent.click(button("आगे"));
+    fireEvent.click(await screen.findByRole("link", { name: "लॉग इन" }));
+    expect(where()).toMatch(/^\/login\|/);
+    expect(screen.getByLabelText("मोबाइल नंबर").value).toBe("90000 00001");
+    signup.mockRestore();
   });
 
   it("step 3 has the canvas words in English", () => {

@@ -1,13 +1,51 @@
 // The API seam. Every screen imports from here and nothing else of the API.
-// Today every call goes to the mock in the browser; the live integration swaps the adapter.
+// The calls go to the real API over HTTP (./live). The in-browser mock answers instead in the
+// tests, and in a dev server started with VITE_API=mock (no backend needed). A build takes the
+// mock only when it also says VITE_ALLOW_MOCK_BUILD=true, so a stray VITE_API=mock never ships it.
 
 import { newId } from "@/lib/ids.js";
 import { ApiError, toApiError } from "./errors.js";
-import { mockAdapter, setMockDelay } from "./mock/index.js";
+import { liveAdapter } from "./live/index.js";
+import { installMockReset, mockAdapter, setMockDelay } from "./mock/index.js";
 
 export { ApiError, setMockDelay };
 
-let adapter = mockAdapter;
+/**
+ * Which adapter an environment asks for. The tests always get the mock. Anything else gets it
+ * only when asked (VITE_API=mock) and allowed: a dev server, or a build that says
+ * VITE_ALLOW_MOCK_BUILD=true.
+ * @param {Record<string, unknown>} [env] import.meta.env
+ * @returns {"live" | "mock"}
+ */
+export function apiKindOf(env = {}) {
+  if (env.MODE === "test") return "mock";
+  const allowed = env.DEV === true || env.VITE_ALLOW_MOCK_BUILD === "true";
+  return env.VITE_API === "mock" && allowed ? "mock" : "live";
+}
+
+/** Say so, once, when the mock answers outside the tests: nobody should take it for the real API. */
+export function announceMock(kind, env = {}) {
+  if (kind !== "mock" || env.MODE === "test") return;
+  console.info("KaamKosh: the in-browser mock API is answering, nothing is sent to a server.");
+}
+
+/**
+ * What answers the calls, picked once when the app loads: "live" or "mock". The same rule as
+ * apiKindOf, spelled out on import.meta.env so the bundler knows the answer while it builds
+ * and leaves the whole mock out of a live build.
+ */
+export const API_KIND =
+  import.meta.env.MODE === "test" ||
+  (import.meta.env.VITE_API === "mock" &&
+    (import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK_BUILD === "true"))
+    ? "mock"
+    : "live";
+
+const defaultAdapter = API_KIND === "mock" ? mockAdapter : liveAdapter;
+if (API_KIND === "mock") installMockReset();
+announceMock(API_KIND, import.meta.env);
+
+let adapter = defaultAdapter;
 let token = null;
 
 /** Tell the seam which session to use. Null logs it out. */
@@ -15,22 +53,31 @@ export function setToken(next) {
   token = next || null;
 }
 
-/** Swap what answers the calls: `(name, { token, args, clientId }) => Promise`. */
+/**
+ * Swap what answers the calls: `(name, { token, args, clientId, timeoutMs }) => Promise`.
+ * Null puts the default back.
+ */
 export function setAdapter(next) {
-  adapter = next ?? mockAdapter;
+  adapter = next ?? defaultAdapter;
 }
 
 // A failure of these kinds may be sent again as the same action, so it keeps its client_id:
-// for a short while, and only until some other action goes through. After that the same call
+// for a while after it failed, and only until some other action goes through. After that the same call
 // is a new action and gets a new id (a kept id would replay the old answer and save nothing).
+// The key holds the call's name, so an id is only ever sent again to the route it was made for
+// (the API refuses a client_id it has seen on another route).
 const RETRYABLE = new Set(["network", "in_progress", "server_error", "slow_down"]);
-const RETRY_WINDOW_MS = 30 * 1000;
-/** @type {Map<string, { id: string, at: number }>} */
+// The window opens when the call fails, not when it starts: a call still on its way (the voice
+// loop gives up after 30 s, the request itself after 60 s) never loses its id, and a Retry
+// tapped a while after the failure is still the same action.
+const RETRY_WINDOW_MS = 2 * 60 * 1000;
+/** `at`: when the call failed; null while it is still on its way. */
+/** @type {Map<string, { id: string, at: number | null }>} */
 const pendingIds = new Map();
 
 function keptId(key) {
   const kept = pendingIds.get(key);
-  if (kept && Date.now() - kept.at < RETRY_WINDOW_MS) return kept.id;
+  if (kept && (kept.at === null || Date.now() - kept.at < RETRY_WINDOW_MS)) return kept.id;
   pendingIds.delete(key);
   return null;
 }
@@ -48,7 +95,7 @@ function actionKey(name, args) {
  * action and used again when that same action is retried after a failure. A caller that
  * passes its own id (`client_id` on `say`) is taken at its word instead.
  */
-async function call(name, args, once = false, givenId = null) {
+async function call(name, args, once = false, givenId = null, options = {}) {
   let key = null;
   let clientId;
   if (once && givenId) {
@@ -57,21 +104,32 @@ async function call(name, args, once = false, givenId = null) {
   } else if (once) {
     key = actionKey(name, args);
     clientId = keptId(key) ?? newId();
-    pendingIds.set(key, { id: clientId, at: Date.now() });
+    pendingIds.set(key, { id: clientId, at: null });
   }
   try {
-    const result = await adapter(name, { token, args, clientId });
+    const result = await adapter(name, { token, args, clientId, ...options });
     // An action went through: every failed one before it is over, a later one is new.
     if (once) pendingIds.clear();
     return result;
   } catch (thrown) {
     const error = toApiError(thrown);
-    if (key) {
+    // Only while the id is still this action's: an action that went through meanwhile cleared it,
+    // and a late failure of an older try must not bring it back.
+    if (key && pendingIds.get(key)?.id === clientId) {
       if (RETRYABLE.has(error.code)) pendingIds.set(key, { id: clientId, at: Date.now() });
       else pendingIds.delete(key);
     }
     throw error;
   }
+}
+
+/** Leave out what was not given: a blank team code is no team code, not an empty field. */
+function given(fields) {
+  const out = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null && value !== "") out[key] = value;
+  }
+  return out;
 }
 
 /** Shapes: see ./types.js. Every call rejects with ApiError. */
@@ -80,8 +138,11 @@ export const api = {
   health: () => call("health", []),
   /** @returns {Promise<import("./types.js").LoginResponse>} */
   login: ({ mobile, otp }) => call("login", [{ mobile, otp }]),
-  /** @returns {Promise<import("./types.js").Me>} */
-  me: () => call("me", []),
+  /**
+   * @param {{ timeoutMs?: number }} [options] how long to wait for the answer (the live API only)
+   * @returns {Promise<import("./types.js").Me>}
+   */
+  me: ({ timeoutMs } = {}) => call("me", [], false, null, given({ timeoutMs })),
   /** @returns {Promise<null>} */
   logout: () => call("logout", []),
   /** @returns {Promise<{ jobs: import("./types.js").JobSummary[] }>} */
@@ -116,6 +177,10 @@ export const api = {
   /** @returns {Promise<{ otp: string }>} */
   signup: ({ mobile, name }) => call("signup", [{ mobile, name }]),
   /** @returns {Promise<import("./types.js").LoginResponse>} */
-  signupVerify: ({ mobile, otp, kind, team_code }) =>
-    call("signupVerify", [{ mobile, otp, kind, team_code }]),
+  /**
+   * @param {import("./types.js").SignupVerifyRequest} request
+   * @returns {Promise<import("./types.js").LoginResponse>}
+   */
+  signupVerify: ({ mobile, otp, kind, team_code, trade }) =>
+    call("signupVerify", [given({ mobile, otp, kind, team_code, trade })]),
 };

@@ -10,7 +10,7 @@ import { dayLabel, money } from "@/lib/format.js";
 import { cn } from "@/lib/utils.js";
 import { useSession } from "@/session/index.jsx";
 import CostRequest from "./CostRequest.jsx";
-import { stamp, whoWhen } from "./meta.js";
+import { isPartsCost, stamp, whoWhen } from "./meta.js";
 import NameEditor from "./NameEditor.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -53,19 +53,44 @@ function MoneyRow({ job, oldAmount }) {
 
 /** A solo worker's job (canvas B7, web W4): the customer, where and when, the sentence, the money. */
 function SoloJob({ detail, onEdit }) {
+  const t = useT();
   const pick = usePick();
   const { lang } = useLang();
   const wide = useIsWide();
   const { job, timeline } = detail;
   const name = pick.field(job, "customer");
   const live = timeline.filter((item) => !item.deleted_at);
-  const sentences = live.map((item) => ({ id: item.id, text: pick.line(item.text) }));
-  const corrected = live.find((item) => item.old_amount !== null && item.old_amount !== undefined);
+  // A parts cost is a quiet line of its own, with the sentence under it when it was said by
+  // itself (as the shop's timeline has it); a row with no sentence (a Paid tap) adds nothing
+  // here, the money row under the sentences already says Paid.
+  const sentences = live
+    .map((item) => {
+      const cost = isPartsCost(item) && item.amount !== null && item.amount !== undefined;
+      const text = cost
+        ? t("job.partsCost", { amount: money(item.amount) })
+        : pick.line(item.text) || pick.line(item.work);
+      return { id: item.id, text, quiet: cost, said: cost ? pick.line(item.said) : "" };
+    })
+    .filter((sentence) => sentence.text);
+  const words = (sentence) =>
+    sentence.said ? (
+      <>
+        <span className="tabular">{sentence.text}</span>
+        <span data-said="">{sentence.said}</span>
+      </>
+    ) : (
+      sentence.text
+    );
+  const corrected = live.find(
+    (item) => !isPartsCost(item) && item.old_amount !== null && item.old_amount !== undefined,
+  );
   const moneyRow = <MoneyRow job={job} oldAmount={corrected ? corrected.old_amount : null} />;
 
   const head = (
     <>
-      <Name onEdit={name ? onEdit : undefined}>{name || pick.line(job.work)}</Name>
+      <Name onEdit={name ? onEdit : undefined}>
+        {name || pick.line(job.work) || t("job.number", { n: job.number })}
+      </Name>
       <div className="tabular mt-1 text-small text-ink-2">
         {join([pick.field(job, "place"), dayLabel(lang, job.at)])}
       </div>
@@ -77,8 +102,16 @@ function SoloJob({ detail, onEdit }) {
       <>
         {head}
         {sentences.map((sentence) => (
-          <p key={sentence.id} className="m-0 mt-5 text-body">
-            {sentence.text}
+          <p
+            key={sentence.id}
+            className={cn(
+              "m-0",
+              sentence.quiet
+                ? "tabular mt-2 flex flex-col gap-1 text-small text-ink-2"
+                : "mt-5 text-body",
+            )}
+          >
+            {words(sentence)}
           </p>
         ))}
         <div aria-hidden="true" className="my-5 h-px bg-line" />
@@ -91,8 +124,14 @@ function SoloJob({ detail, onEdit }) {
       {head}
       <Card className="mt-5">
         {sentences.map((sentence) => (
-          <CardRow key={sentence.id} className="p-4 text-body">
-            {sentence.text}
+          <CardRow
+            key={sentence.id}
+            className={cn(
+              "p-4",
+              sentence.quiet ? "tabular flex-col gap-1 text-small text-ink-2" : "text-body",
+            )}
+          >
+            {words(sentence)}
           </CardRow>
         ))}
         <CardRow className="items-center gap-3">{moneyRow}</CardRow>
@@ -197,7 +236,8 @@ export default function JobPanel({ jobId, popupHost }) {
   });
 
   const detail = query.data;
-  const gone = query.error?.code === "not_found";
+  // Not this shop's job (403) reads the same as no such job (404).
+  const gone = query.error?.code === "not_found" || query.error?.code === "not_allowed";
   if (gone && !wide) return <Navigate to="/jobs" replace />;
 
   let body = null;

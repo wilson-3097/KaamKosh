@@ -45,7 +45,11 @@ function MoneyPending({ jobs }) {
               className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 text-ink no-underline"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-strong font-semibold">{pick.field(job, "customer")}</span>
+                <span className="text-strong font-semibold">
+                  {pick.field(job, "customer") ||
+                    pick.line(job.work) ||
+                    t("job.number", { n: job.number })}
+                </span>
                 <span className="text-small text-ink-2">
                   {dueLabel(lang, job.completed_at ?? job.at)}
                 </span>

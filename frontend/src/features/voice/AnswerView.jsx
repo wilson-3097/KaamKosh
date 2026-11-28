@@ -14,6 +14,7 @@ import {
 } from "@/components/kk";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dueLabel, money } from "@/lib/format.js";
+import { reportIfSessionLost } from "@/session/queryClient.js";
 import { JobChoiceRow } from "./JobChoiceRow.jsx";
 import { moneyMark, TITLE_ID, useHeadVoice, useIsTeam } from "./shared.js";
 import { useVoice } from "./VoiceProvider.jsx";
@@ -22,6 +23,7 @@ const has = (amount) => amount !== null && amount !== undefined;
 
 /** Earlier work (B6, C5, C6; W12): the day (and who, in a service centre), the work, the amount, a mark. */
 function HistoryRows({ rows }) {
+  const t = useT();
   const pick = usePick();
   const { lang } = useLang();
   const team = useIsTeam();
@@ -30,15 +32,27 @@ function HistoryRows({ rows }) {
       {rows.map((row, index) => {
         const author = team ? pick.field(row, "author") : "";
         const when = [row.at ? dueLabel(lang, row.at) : "", author].filter(Boolean).join(" · ");
+        // What the parts cost the worker: a quiet line, not a second charge.
+        if (row.amount_kind === "cost" && has(row.amount)) {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
+            <div key={index} className="tabular py-[12px] text-small text-ink-2">
+              {[when, t("job.partsCost", { amount: money(row.amount) })]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          );
+        }
         const paid = moneyMark(row);
         const mark =
           row.amount_kind === "estimate" ? "estimate" : team ? (row.status ?? paid) : paid;
+        const text = pick.line(row.text);
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
           <div key={index} className="flex items-start gap-[12px] py-[12px]">
             <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
               <div className="text-small text-ink-2">{when}</div>
-              <div className="text-strong font-semibold">{pick.line(row.text)}</div>
+              {text ? <div className="text-strong font-semibold">{text}</div> : null}
             </div>
             <div className="flex flex-none flex-col items-end gap-[6px]">
               {has(row.amount) ? (
@@ -127,7 +141,9 @@ export function AnswerView({ response }) {
       const done = await api.markPaid(id);
       // Closed while the call ran: refresh the lists, but do not open a sheet on its own.
       present(done, { show: shown.current });
-    } catch {
+    } catch (error) {
+      // A refused token signs out (the page goes to the login); anything else is the red line.
+      if (reportIfSessionLost(error)) return;
       if (shown.current) setFailed(true);
     } finally {
       if (shown.current) setBusyId(null);

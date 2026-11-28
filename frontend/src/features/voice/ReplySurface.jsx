@@ -16,7 +16,7 @@ import { useVoice } from "./VoiceProvider.jsx";
 export function surfaceKind({ phase, response, localError }) {
   if (phase === "permission" || phase === "listening" || phase === "thinking") return phase;
   if (phase !== "reply") return null;
-  if (localError === "network" || localError === "not_heard") return "message";
+  if (localError && localError !== "mic_blocked") return "message";
   if (!response) return null;
   const kind = response.card?.kind;
   if (kind === "saved" || kind === "answer" || kind === "question") return kind;

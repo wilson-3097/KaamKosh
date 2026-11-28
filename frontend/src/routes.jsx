@@ -1,5 +1,7 @@
+import { RotateCw, WifiOff } from "lucide-react";
 import { Fragment } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Button } from "@/components/kk";
 import JobPage from "@/features/job/JobPage.jsx";
 import JobsPage from "@/features/jobs/JobsPage.jsx";
 import MyWorkPage from "@/features/mywork/MyWorkPage.jsx";
@@ -12,7 +14,7 @@ import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
-import { useLang } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import { useSession } from "@/session/index.jsx";
 import { sectionsFor, useSections } from "@/session/sections.js";
@@ -24,11 +26,38 @@ function Quiet() {
   return <div aria-busy="true" className="h-dvh bg-paper" />;
 }
 
+/**
+ * The kept session could not be checked (no network, the server is restarting). The person is
+ * still signed in, so this is not the login: one line, and Retry. The check also goes on by itself.
+ */
+function Unreachable() {
+  const { retry, checking } = useSession();
+  const t = useT();
+  return (
+    <div className="flex h-dvh flex-col items-center justify-center gap-[20px] bg-paper px-[20px] pt-safe text-body text-ink">
+      <p role="alert" className="m-0 flex items-center gap-2 text-center text-body">
+        <WifiOff aria-hidden="true" size={22} className="flex-none text-late" />
+        {t("shell.unreachable")}
+      </p>
+      <Button
+        variant="outline"
+        icon={RotateCw}
+        onClick={retry}
+        disabled={checking}
+        aria-busy={checking ? true : undefined}
+      >
+        {t("action.retry")}
+      </Button>
+    </div>
+  );
+}
+
 /** "/" and unknown paths. */
 function Home() {
   const { status } = useSession();
   const { chosen } = useLang();
   if (status === "loading") return <Quiet />;
+  if (status === "unreachable") return <Unreachable />;
   if (!chosen) return <Navigate to="/language" replace />;
   return <Navigate to={status === "in" ? "/jobs" : "/login"} replace />;
 }
@@ -39,6 +68,7 @@ function StartOnly({ needsLang = false }) {
   const { chosen } = useLang();
   const location = useLocation();
   if (status === "loading") return <Quiet />;
+  if (status === "unreachable") return <Unreachable />;
   if (status === "in" && chosen) return <Navigate to={afterLogin(location.state)} replace />;
   if (needsLang && !chosen) return <Navigate to="/language" replace />;
   return <Outlet />;
@@ -50,6 +80,7 @@ function SignedIn({ wrap: Wrap }) {
   const { chosen } = useLang();
   const location = useLocation();
   if (status === "loading") return <Quiet />;
+  if (status === "unreachable") return <Unreachable />;
   if (!chosen) return <Navigate to="/language" replace />;
   // The address is kept, so the login ends where the person was going.
   if (status !== "in") return <Navigate to="/login" replace state={{ from: location.pathname }} />;

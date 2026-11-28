@@ -1,4 +1,6 @@
-// The mock adapter: the seam calls this where it will later call the real API over HTTP.
+// The mock adapter: answers the seam's calls in the browser, for tests and for a dev server
+// started with VITE_API=mock (a build also needs VITE_ALLOW_MOCK_BUILD=true: see ../index.js).
+// The real API is behind ../live/index.js.
 
 import { apiError } from "../errors.js";
 import { handle } from "./handlers.js";
@@ -37,8 +39,13 @@ export async function mockAdapter(name, request) {
   return result === null || result === undefined ? null : JSON.parse(JSON.stringify(result));
 }
 
-if (typeof window !== "undefined") {
-  // No reset button on any screen (rule 6): from the console, then reload the page.
+/**
+ * `window.kkMockReset()`: no reset button on any screen (rule 6), so from the console, then
+ * reload the page. The seam calls this only when the mock is what answers: on the live API
+ * there is no mock data to seed.
+ */
+export function installMockReset() {
+  if (typeof window === "undefined") return;
   window.kkMockReset = () => {
     resetMock({ keepSessions: true });
     return "KaamKosh mock data was seeded again. Reload the page.";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setToken } from "@/api";
@@ -141,14 +141,22 @@ describe("route guards", () => {
     await waitFor(() => expect(path()).toBe("/jobs"));
   });
 
-  it("lets a technician open /my-work, and a solo worker and a manager open /summary", async () => {
-    open("/my-work", { me: person("technician") });
-    await waitFor(() => expect(screen.getByText("MyWorkPage")).toBeTruthy());
-    cleanup();
+  it("lets a solo worker and a manager open /summary", async () => {
     open("/summary", { me: person("solo") });
     await waitFor(() => expect(screen.getByText("SummaryPage")).toBeTruthy());
     cleanup();
-    open("/my-work", { me: person("manager") });
+    open("/summary", { me: person("manager") });
+    await waitFor(() => expect(screen.getByText("SummaryPage")).toBeTruthy());
+  });
+
+  it.each(["technician", "solo", "manager"])("lets a %s open /my-work", async (role) => {
+    open("/my-work", { me: person(role) });
+    await waitFor(() => expect(screen.getByText("MyWorkPage")).toBeTruthy());
+    expect(path()).toBe("/my-work");
+  });
+
+  it("keeps /my-work closed when the server does not offer it", async () => {
+    open("/my-work", { me: { ...person("solo"), features: ["money"] } });
     await waitFor(() => expect(path()).toBe("/jobs"));
   });
 
@@ -161,6 +169,29 @@ describe("route guards", () => {
     expect(localStorage.getItem("kk.token")).toBeNull();
     expect(setToken).toHaveBeenLastCalledWith(null);
   });
+
+  it.each([
+    ["/jobs", "hi", "सर्वर से बात नहीं हो पा रही।", "दोबारा"],
+    ["/", "en", "Cannot reach the server.", "Retry"],
+    ["/login", "en", "Cannot reach the server.", "Retry"],
+  ])(
+    "keeps %s off the login while the kept session cannot be checked (%s)",
+    async (at, lang, line, retry) => {
+      localStorage.setItem("kk.token", JSON.stringify("kept"));
+      api.me
+        .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 0, code: "network" }))
+        .mockResolvedValue(person("solo"));
+      open(at, { lang });
+      expect((await screen.findByRole("alert")).textContent).toBe(line);
+      expect(path()).toBe(at);
+      expect(screen.queryByText("LoginPage")).toBeNull();
+      expect(localStorage.getItem("kk.token")).toBe(JSON.stringify("kept"));
+      // Retry reaches the server: the person is where they were going, still signed in.
+      fireEvent.click(screen.getByRole("button", { name: retry }));
+      await waitFor(() => expect(screen.getByText("JobsPage")).toBeTruthy());
+      expect(path()).toBe("/jobs");
+    },
+  );
 
   it("shows the public passport page with no session", async () => {
     open("/p/abc", { lang: null });
@@ -203,9 +234,12 @@ describe("route guards", () => {
 describe("sectionsFor", () => {
   it("gives each role its tabs", () => {
     const keys = (me) => sectionsFor(me).map((item) => item.key);
-    expect(keys(person("solo"))).toEqual(["jobs", "summary"]);
-    expect(keys(person("manager"))).toEqual(["jobs", "summary"]);
+    expect(keys(person("solo"))).toEqual(["jobs", "summary", "mywork"]);
+    expect(keys(person("manager"))).toEqual(["jobs", "summary", "mywork"]);
     expect(keys(person("technician"))).toEqual(["jobs", "mywork"]);
     expect(keys({ ...person("solo"), features: [] })).toEqual(["jobs"]);
+    // My work goes by the feature alone, whatever the role.
+    expect(keys({ ...person("solo"), features: ["money"] })).toEqual(["jobs", "summary"]);
+    expect(keys({ ...person("manager"), features: ["my_work"] })).toEqual(["jobs", "mywork"]);
   });
 });

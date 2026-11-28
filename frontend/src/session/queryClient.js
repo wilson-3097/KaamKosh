@@ -8,10 +8,19 @@ export function onSessionLost(fn) {
   return () => listeners.delete(fn);
 }
 
-function watch(error) {
-  if (error?.code !== "no_session") return;
-  for (const fn of listeners) fn();
+/**
+ * Every query and every useMutation of the app's client passes its failure here. A call made
+ * outside react-query passes its own, so a refused token signs out the same way from anywhere.
+ * Returns true when the failure was a lost session.
+ */
+export function reportIfSessionLost(error) {
+  if (error?.code !== "no_session") return false;
+  for (const fn of [...listeners]) fn();
+  return true;
 }
+const watch = (error) => {
+  reportIfSessionLost(error);
+};
 
 /** A 4xx answer will not change on a second try; a network or server failure gets one more. */
 function retry(failureCount, error) {
