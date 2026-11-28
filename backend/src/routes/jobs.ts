@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { SayResponse } from "@kaamkosh/shared/types";
+import type { CustomerPage, SayResponse } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
-import { ApiException, badRequest, notFound } from "../errors.ts";
+import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
 import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
@@ -56,10 +56,91 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     return { jobs: await scoped(req.auth.shopId).listJobs() };
   });
 
+  // The web Jobs table's "Export": the shop's jobs as a CSV a spreadsheet opens.
+  app.get("/api/jobs/export.csv", { onRequest: authHook }, async (req, reply) => {
+    const jobs = await scoped(req.auth.shopId).listJobs();
+    const cell = (v: string | number | null) => {
+      const s = v === null ? "" : String(v);
+      // a formula-looking cell is made text, so a spreadsheet never runs what a customer's name says
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+    };
+    const head = [
+      "Job",
+      "Date",
+      "Customer",
+      "Vehicle",
+      "Work",
+      "Status",
+      "Total",
+      "Paid",
+      "Due",
+      "Payment",
+    ];
+    const rows = jobs.map((j) =>
+      [
+        j.number,
+        j.at.slice(0, 10),
+        j.customer,
+        j.vehicle,
+        j.work?.en ?? "",
+        j.status,
+        j.total,
+        j.paid,
+        j.due_amount,
+        j.payment ?? "",
+      ]
+        .map(cell)
+        .join(","),
+    );
+    return reply
+      .header("content-type", "text/csv; charset=utf-8")
+      .header("content-disposition", 'attachment; filename="kaamkosh-jobs.csv"')
+      .send(`${[head.join(","), ...rows].join("\n")}\n`);
+  });
+
   app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {
     const job = await scoped(req.auth.shopId).getJob(pathId(req));
     if (!job) throw notFound();
     return job;
+  });
+
+  // The web customer page: every job here, the totals, the newest job in full.
+  app.get(
+    "/api/customers/:id",
+    { onRequest: authHook, onSend: etag },
+    async (req): Promise<CustomerPage> => {
+      const shop = scoped(req.auth.shopId);
+      const id = pathId(req);
+      const customer = await shop.customer(id);
+      if (!customer) throw notFound();
+      const jobs = (await shop.listJobs()).filter((j) => j.customer_id === id);
+      const done = jobs.filter((j) => j.status === "completed");
+      const first = jobs[0];
+      return {
+        customer,
+        jobs,
+        stats: {
+          jobs: jobs.length,
+          earned: done.reduce((n, j) => n + j.total, 0),
+          paid: jobs.reduce((n, j) => n + j.paid, 0),
+          pending: jobs.reduce((n, j) => n + j.due_amount, 0),
+        },
+        latest: first ? await shop.getJob(first.id) : null,
+      };
+    },
+  );
+
+  // Merge customer: the second Sharma ji is the first. Not for a technician.
+  app.post("/api/customers/:id/merge", { onRequest: authHook }, async (req) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const from = pathId(req);
+    const into = (req.body as { into?: unknown } | null)?.into;
+    if (typeof into !== "number" || !Number.isInteger(into) || into < 1 || into > MAX_ID)
+      throw badRequest();
+    const shop = scoped(req.auth.shopId);
+    if (!(await shop.mergeCustomers(from, into))) throw notFound();
+    return { merged: true, into };
   });
 
   // P1 item 3: the manager's tiles and today's line.

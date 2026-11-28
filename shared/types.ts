@@ -57,6 +57,8 @@ export type SignupVerifyRequest = {
 export type JobSummary = {
   id: number;
   number: number;
+  /** The customer record, for the customer page; null for a job with no customer. */
+  customer_id: number | null;
   customer: string | null;
   customer_hi: string | null;
   vehicle: string | null;
@@ -150,7 +152,11 @@ export type JobDetail = {
     complaint_t: Line | null;
     place: string | null;
     place_hi: string | null;
+    /** "3rd visit": which visit of this vehicle the job is (1 for the first); null for a job with no vehicle. */
+    visit_number: number | null;
   };
+  /** The shop's jobs just before and after this one by number, for Previous and Next on the web job page. */
+  neighbors: { prev_id: number | null; next_id: number | null };
   timeline: TimelineItem[];
   changes: ChangeItem[]; // P1 item 2, newest first
   /** The job's priced tasks ("TV repair", 1000): the line items of its bill. Their sum is the job's total when the
@@ -327,12 +333,31 @@ type SummaryBase = {
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
 };
+/** GET /api/customers/:id, the web customer page ("All jobs here"): the customer, every job newest first, the
+ * totals, and the newest job in full. 404 for a customer of another shop. */
+export type CustomerPage = {
+  customer: {
+    id: number;
+    name: string;
+    name_hi: string;
+    place: string | null;
+    place_hi: string | null;
+    phone: string | null;
+    /** The day of the first job ("Customer since Aug 2026"). */
+    since: string | null;
+  };
+  jobs: JobSummary[];
+  /** earned: the bills of completed jobs. pending: what is still due on them. */
+  stats: { jobs: number; earned: number; paid: number; pending: number };
+  latest: JobDetail | null;
+};
+
 export type ManagerSummary = SummaryBase & {
   kind: "manager";
   /** H1: the jobs awaiting the OK, the same list as tiles.awaiting_ok. */
   to_confirm: JobSummary[];
   /** H1 "By technician": each technician, and anyone else with open jobs, by open jobs. */
-  by_technician: { id: number; name: string; name_hi: string; open: number }[];
+  by_technician: { id: number; name: string; name_hi: string; open: number; done_today: number }[];
 };
 /** A solo worker's summary (H4, W15, gap doc D3): the money fields sit at the top level, beside the tiles. */
 export type SoloSummary = SummaryBase & { kind: "solo" } & Money;
@@ -494,6 +519,8 @@ export type Stamp = "self" | "employer";
  * token, or the relative "/p/<token>" when LIVE_URL is empty; the web app reads the token from it. */
 export type MyWork = {
   count: number;
+  /** The stamps counted, and the day of the first job ("since Jun 2026"). */
+  counts: { employer: number; self: number; since: string | null };
   rows: {
     job_id: number;
     at: string;

@@ -88,6 +88,20 @@ Fields and routes were only added. Nothing changes for an app that does not send
 
 Every voice state drawn in the web "voice panel, every state" screen has a receipt: saved, new job, no job for the name (`no_open_job` with a say hint to start one), several jobs fit, which job (`needs_input`), amount not clear (`warnings`), two amounts, correction (from and to), undo, nothing heard, no network, no mic, not understood, job closed, only the manager, not available yet, sab theek hai.
 
+## Changed on 28 Nov, late night (web screens: customer page, export, team today) — CONTRACT CHANGE for the frontend
+
+Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only added.
+
+- **`GET /api/customers/:id` → `CustomerPage`** (Customer page, "All jobs here"): `customer { id, name, name_hi, place, place_hi, phone, since }` ("Customer since Aug 2026"), `jobs[]` (every `JobSummary`, newest first: date, work, amount, payment), `stats { jobs, earned, paid, pending }` ("From Sharma ji: Jobs 3, Earned, Pending") and `latest` (the newest job in full, the selected job panel). 404 for another shop's customer.
+- **`POST /api/customers/:id/merge` `{ into }`** ("Merge customer"): moves every job and vehicle to `into`, removes the customer. 403 for a technician, 404 when either is not in the shop or they are the same, 400 for a bad body.
+- **`JobSummary.customer_id`** (new; null for a job with no customer) links a row to the customer page.
+- **`GET /api/jobs/export.csv`** ("Export"): the shop's jobs as CSV (`Job, Date, Customer, Vehicle, Work, Status, Total, Paid, Due, Payment`); a cell that starts with `= + - @` is made text.
+- **`GET /api/jobs/:id`** adds `neighbors { prev_id, next_id }` (Previous and Next on the web job page, by job number) and `job.visit_number` ("3rd visit" of this vehicle; null with no vehicle).
+- **`GET /api/summary` (manager) `by_technician[]`** adds `done_today` ("Team today: 2 open · 0 done today").
+- **`GET /api/me/work`** adds `counts { employer, self, since }` ("Employer attested 31", "Self recorded 7", "since Jun 2026").
+- **`DELETE /api/ask`** ("Clear" on the Ask page): deletes the caller's chat history, 204; 403 for a technician.
+- **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the Hisaab month picker (`GET /api/hisaab` shows this month; a month parameter is not built), the right-column voice panel (every state has a `receipt`).
+
 ## Coming next, by phase (contract notes for the frontend)
 
 Shapes are final when the phase ships; each will move into the sections below in its push.

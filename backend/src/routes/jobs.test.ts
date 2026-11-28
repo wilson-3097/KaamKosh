@@ -39,9 +39,10 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
   assert.ok(list.slice(7).every((j) => j.status === "completed"));
   const j141 = list.find((j) => j.number === 141);
   assert.deepEqual(
-    { ...j141, id: 0 },
+    { ...j141, id: 0, customer_id: 0 },
     {
       id: 0,
+      customer_id: 0,
       number: 141,
       customer: "Sharma ji",
       customer_hi: "शर्मा जी",
