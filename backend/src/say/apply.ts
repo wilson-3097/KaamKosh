@@ -1055,7 +1055,7 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
     waiting_parts: tiles.waiting_parts.length,
     completed_today: done.length,
   };
-  return {
+  const base = {
     tiles,
     today: {
       ...counts,
@@ -1067,10 +1067,15 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
       waiting_parts: tiles.waiting_parts.length,
       to_confirm: tiles.awaiting_ok.length,
     },
-    to_confirm: team ? tiles.awaiting_ok : null,
-    by_technician: team ? await shop.byTechnician() : null,
-    money: team ? null : moneyOf(jobs, now),
   };
+  return team
+    ? {
+        kind: "manager",
+        ...base,
+        to_confirm: tiles.awaiting_ok,
+        by_technician: await shop.byTechnician(),
+      }
+    : { kind: "solo", ...base, ...moneyOf(jobs, now) };
 }
 
 const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] =>

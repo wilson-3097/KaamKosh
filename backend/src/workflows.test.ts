@@ -2,7 +2,14 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { SAMPLES } from "@kaamkosh/shared/samples";
-import type { JobDetail, JobSummary, SayResponse, Summary } from "@kaamkosh/shared/types";
+import type {
+  JobDetail,
+  JobSummary,
+  ManagerSummary,
+  SayResponse,
+  SoloSummary,
+  Summary,
+} from "@kaamkosh/shared/types";
 import { shopDb } from "./shopdb.ts";
 import { closeTestDb, IST_0001, IST_2359, type Kit, makeKit } from "./testkit.ts";
 
@@ -627,6 +634,18 @@ const MANAGE = (kit: Kit, token: string, method: "GET" | "POST", url: string, pa
   kit.app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, payload });
 const summaryOf = async (kit: Kit, token: string) =>
   JSON.parse((await MANAGE(kit, token, "GET", "/api/summary")).body) as Summary;
+/** A team shop's summary, or a failed test. */
+const teamSummary = async (kit: Kit, token: string): Promise<ManagerSummary> => {
+  const s = await summaryOf(kit, token);
+  assert.equal(s.kind, "manager");
+  return s as ManagerSummary;
+};
+/** A solo worker's summary, or a failed test. */
+const soloSummary = async (kit: Kit, token: string): Promise<SoloSummary> => {
+  const s = await summaryOf(kit, token);
+  assert.equal(s.kind, "solo");
+  return s as SoloSummary;
+};
 const ids = (jobs: JobSummary[]) => jobs.map((j) => j.id).sort((a, b) => a - b);
 
 test("W10: the four tiles match the lists behind them, and the spoken counts match the tiles", async () => {
@@ -757,18 +776,18 @@ test("H1, W14: the manager's counts, the jobs to confirm, the open jobs by techn
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
   const raju = await kit.login(...RAJU);
-  const s = await summaryOf(kit, meena);
+  const s = await teamSummary(kit, meena);
   assert.deepEqual(s.counts, { open: 7, overdue: 2, waiting_parts: 3, to_confirm: 2 });
-  assert.deepEqual(ids(s.to_confirm ?? []), ids(s.tiles.awaiting_ok));
+  assert.deepEqual(ids(s.to_confirm), ids(s.tiles.awaiting_ok));
   assert.deepEqual(
-    s.by_technician?.map((t) => [t.name, t.name_hi, t.open]),
+    s.by_technician.map((t) => [t.name, t.name_hi, t.open]),
     [
       ["Raju", "राजू", 3],
       ["Salim", "सलीम", 2],
       ["Deepak", "दीपक", 2],
     ],
   );
-  assert.equal(s.money, null);
+  assert.equal("money" in s || "received" in s, false); // a team has no money part
 
   const no = await tapJob(kit, raju, "/api/jobs/confirm", "a1");
   assert.equal(no.body?.reply?.en, "Only the manager can do this.");
@@ -784,9 +803,11 @@ test("H1, W14: the manager's counts, the jobs to confirm, the open jobs by techn
 test("H4, W15: a solo worker's month, money pending and the last four weeks, in India time", async () => {
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
-  const s = await summaryOf(kit, imran);
-  assert.deepEqual([s.to_confirm, s.by_technician], [null, null]);
-  const { pending_jobs, ...money } = s.money ?? ({} as NonNullable<Summary["money"]>);
+  const s = await soloSummary(kit, imran);
+  assert.equal("to_confirm" in s || "by_technician" in s || "money" in s, false); // the money sits at the top
+  const { kind, tiles, today, counts, pending_jobs, ...money } = s;
+  assert.equal(kind, "solo");
+  assert.deepEqual([counts.open, today.open], [tiles.open.length, tiles.open.length]); // the common part is there
   // November (seeded 28 Nov): seven jobs done, ₹2,900 paid; Mehta ji's ₹2,400 and Bose ji's ₹1,400 pending.
   assert.deepEqual(money, {
     month: "2026-11",
@@ -809,15 +830,15 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   );
   const at = async (iso: string) => {
     kit.clock.set(iso);
-    return (await summaryOf(kit, imran)).money;
+    return soloSummary(kit, imran);
   };
-  assert.equal((await at("2026-11-29T18:29:00.000Z"))?.weeks[3]?.from, "2026-11-23"); // Sunday 23:59
+  assert.equal((await at("2026-11-29T18:29:00.000Z")).weeks[3]?.from, "2026-11-23"); // Sunday 23:59
   const monday = await at("2026-11-29T18:31:00.000Z"); // Monday 00:01: a new week, the same month
-  assert.deepEqual(monday?.weeks[3], { from: "2026-11-30", to: "2026-12-06", earned: 0 });
-  assert.equal(monday?.month, "2026-11");
+  assert.deepEqual(monday.weeks[3], { from: "2026-11-30", to: "2026-12-06", earned: 0 });
+  assert.equal(monday.month, "2026-11");
   const december = await at("2026-11-30T18:31:00.000Z"); // 1 Dec 00:01
   assert.deepEqual(
-    [december?.month, december?.received, december?.jobs, december?.pending],
+    [december.month, december.received, december.jobs, december.pending],
     ["2026-12", 0, 0, 3800],
   );
 });
@@ -833,7 +854,7 @@ test("W12, H5: 'paisa baaki' lists the jobs with payment pending and their sum",
       [r.card.about?.kind, r.card.about?.total, r.card.about?.count],
       ["pending", 3800, 2],
     );
-    const pending = (await summaryOf(kit, imran)).money?.pending_jobs ?? [];
+    const pending = (await soloSummary(kit, imran)).pending_jobs;
     assert.deepEqual(
       r.card.list.map((x) => [x.job_id, x.amount, x.payment, x.job?.customer_hi]),
       pending.map((j) => [j.id, j.total, "pending", j.customer_hi]),
@@ -862,8 +883,8 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
     paid.body,
   );
   assert.equal(await updates(kit), (before ?? 0) + 1);
-  const money = (await summaryOf(kit, imran)).money;
-  assert.deepEqual([money?.received, money?.pending], [5300, 1400]);
+  const money = await soloSummary(kit, imran);
+  assert.deepEqual([money.received, money.pending], [5300, 1400]);
   const page = (await pageOf(kit, imran, mehta.number)).detail.timeline[0];
   assert.deepEqual(
     [page?.transcript, page?.transcript_t?.en, page?.amount_kind],

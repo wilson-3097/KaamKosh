@@ -224,9 +224,10 @@ export type SayResponse = {
   ms: { stt: number; nlu: number; total: number };
 };
 
-/** GET /api/summary (P1 item 3): the manager's four tiles, each with the jobs behind it, and today's line.
- * The spoken counts (reply 34) are the lengths of these lists. */
-export type Summary = {
+/** GET /api/summary (P1 item 3): the four tiles, each with the jobs behind it, and today's line. The spoken counts
+ * (reply 34) are the lengths of these lists. `kind` says which screen it is: "manager" for a team shop (any role;
+ * the Summary tab is for the manager), "solo" for a one-person shop (H4, W15). */
+type SummaryBase = {
   tiles: {
     open: JobSummary[];
     overdue: JobSummary[];
@@ -241,13 +242,17 @@ export type Summary = {
   };
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
-  /** Team shops (H1): the jobs awaiting the OK, the same list as tiles.awaiting_ok. Null for a solo worker. */
-  to_confirm: JobSummary[] | null;
-  /** Team shops (H1 "By technician"): each technician, and anyone else with open jobs, by open jobs. Null solo. */
-  by_technician: { id: number; name: string; name_hi: string; open: number }[] | null;
-  /** Solo workers (H4, W15, gap doc D3). Null for a team shop. */
-  money: Money | null;
 };
+export type ManagerSummary = SummaryBase & {
+  kind: "manager";
+  /** H1: the jobs awaiting the OK, the same list as tiles.awaiting_ok. */
+  to_confirm: JobSummary[];
+  /** H1 "By technician": each technician, and anyone else with open jobs, by open jobs. */
+  by_technician: { id: number; name: string; name_hi: string; open: number }[];
+};
+/** A solo worker's summary (H4, W15, gap doc D3): the money fields sit at the top level, beside the tiles. */
+export type SoloSummary = SummaryBase & { kind: "solo" } & Money;
+export type Summary = ManagerSummary | SoloSummary;
 /** All in rupees. `month` is this India month ("2026-11"). received: jobs completed this month and paid. jobs: jobs
  * completed this month. pending and pending_jobs: every job with payment pending, of any month, newest first.
  * weeks: the last four Monday-to-Sunday weeks, oldest first, the current one last; earned is the total of the jobs

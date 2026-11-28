@@ -68,9 +68,11 @@ getp() { curl -s -w '\n%{http_code}' -H "authorization: Bearer $1" "$base$2"; } 
 meena=$(login_as 9000000002 2222)
 out=$(getp "$meena" /api/summary)
 printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "the manager's summary is not 200"
+printf '%s' "$out" | grep -q '"kind":"manager"' || fail "the manager's summary is not kind manager"
 printf '%s' "$out" | grep -q '"counts":{' || fail "the manager's summary has no counts"
 out=$(getp "$imran" /api/summary)
-printf '%s' "$out" | grep -q '"money":{"month"' || fail "Imran's summary has no money"
+printf '%s' "$out" | grep -q '"kind":"solo"' || fail "Imran's summary is not kind solo"
+printf '%s' "$out" | grep -q '"received":' || fail "Imran's summary has no money fields"
 out=$(getp "$imran" /api/hisaab)
 printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "Imran's Hisaab is not 200"
 [ "$(code -H "authorization: Bearer $raju" "$base/api/hisaab")" = "403" ] || fail "a technician's Hisaab is not 403"

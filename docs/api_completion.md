@@ -449,8 +449,11 @@ Returns a `SayResponse` with `intent: "undo"`, `transcript: null`, a reply such 
 
 For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, W15). Show the tab when `features` contains `manager` or `money` **and** the user is a manager or solo worker (`user.role`). The numbers are the shop's. The server does not refuse a technician (it answers 200 with the shop's summary), so hiding the tab for technicians is the app's job.
 
+**Switch on `kind`.** A team shop gets `"manager"`, a one-person shop gets `"solo"`. Both carry `tiles`, `today` and `counts`.
+
 ```json
 {
+  "kind": "manager",
   "tiles": {
     "open": [ "JobSummary", "..." ],
     "overdue": [ "JobSummary" ],
@@ -465,16 +468,17 @@ For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, 
   },
   "counts": { "open": 7, "overdue": 2, "waiting_parts": 3, "to_confirm": 2 },
   "to_confirm": [ "JobSummary" ],
-  "by_technician": [ { "id": 3, "name": "Raju", "name_hi": "राजू", "open": 3 } ],
-  "money": null
+  "by_technician": [ { "id": 3, "name": "Raju", "name_hi": "राजू", "open": 3 } ]
 }
 ```
 
-- **Team shop (manager, H1 and W14).** `counts` are the four tile numbers. Each tile's full list is in `tiles`. `to_confirm` is the list of jobs awaiting the OK (the same as `tiles.awaiting_ok`). `by_technician` is open jobs per technician. `money` is `null`.
-- **Solo worker (H4 and W15).** `by_technician` and `to_confirm` are `null`; `money` is filled:
+- **Team shop, `kind: "manager"` (H1 and W14).** `counts` are the four tile numbers. Each tile's full list is in `tiles`. `to_confirm` is the list of jobs awaiting the OK (the same as `tiles.awaiting_ok`). `by_technician` is open jobs per technician. There are no money fields.
+- **Solo worker, `kind: "solo"` (H4 and W15).** There is no `to_confirm` and no `by_technician`; the money fields sit at the top level, beside `tiles`, `today` and `counts`:
 
 ```json
-"money": {
+{
+  "kind": "solo",
+  "tiles": { "...": "as above" }, "today": { "...": "as above" }, "counts": { "...": "as above" },
   "month": "2026-11",
   "received": 2900,
   "pending": 3800,
@@ -490,6 +494,8 @@ For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, 
 ```
 
 `received` is jobs completed this month **and paid**, `jobs` is jobs completed this month, `pending` and `pending_jobs` are every job still waiting for payment (any month, newest first), and `weeks` are the last four Monday-to-Sunday weeks (India time), oldest first with the current week last. `earned` in a week is the total of jobs completed that week, paid or not. For the bars, scale to the biggest week.
+
+> Changed on 28 Nov, before any integration: the solo worker's money fields used to sit under a `money` object and there was no `kind`. They are now at the top level, as the screens read them.
 
 ## 12. `POST /api/jobs/:id/confirm` and `POST /api/jobs/confirm`
 
@@ -595,7 +601,7 @@ Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP
 
 **The "मिले" button:** `POST /api/jobs/:id/payment`, body `{ "client_id": "<fresh uuid>" }`. It marks the job's pending payment as received. Returns a `SayResponse` with a `saved` card (screen H6) and the reply "Saved for Mehta ji: payment note, ₹2400 received."; `card.job.payment` is now `"received"`. Anyone in the shop may tap it, also on a confirmed job. Undo takes it back (`POST /api/undo`). A job with nothing pending answers "Nothing is pending on this job." (an `error` card).
 
-The money summary for a solo worker is in `GET /api/summary` (`money`).
+The money summary for a solo worker is in `GET /api/summary` (`kind: "solo"`: `received`, `pending`, `pending_jobs`, `weeks`).
 
 ---
 
