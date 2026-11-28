@@ -181,3 +181,14 @@ test("no chat template says that something is not so, in either language", () =>
     for (const s of [l.hi, l.en]) assert.doesNotMatch(s, /is not|isn't|nahi hai|नहीं है/i, s);
   assert.equal(replies.rupees(1234567), "₹12,34,567");
 });
+
+test("'sabse zyada paisa kisne diya' asks what each customer paid, and the Jobs mic hands it to the chat", () => {
+  const q = readByRules("sabse zyada paisa kisne diya?", {
+    trade: "electrician",
+    shopKind: "solo",
+    customers: [],
+  });
+  assert.equal(q.kind, "insight");
+  assert.deepEqual([q.query?.measures, q.query?.group_by], [["earned"], "customer"]);
+  assert.ok(hasMeasure("sabse zyada paisa kisne diya?"));
+});

@@ -61,6 +61,9 @@ function saysCommand(model: Understood, rules: Understood, text: string): boolea
 export function withRulesFill(model: Understood, rules: Understood, text = ""): Understood | null {
   if (model.intent === "unknown" && rules.intent !== "unknown") return null;
   if (COMMANDS.includes(rules.intent)) return null;
+  // A count the rules do not read ("kal ka plan kya hai") is no count: a model's guess would answer today's numbers.
+  if ((model.intent === "ask_today" || model.intent === "ask_count") && rules.intent === "unknown")
+    return null;
   if (COMMANDS.includes(model.intent) && !saysCommand(model, rules, text)) return null;
   if (!WORK.includes(model.intent) || !WORK.includes(rules.intent)) return model;
   const m = model.fields;

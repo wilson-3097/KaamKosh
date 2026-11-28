@@ -58,6 +58,7 @@ Fields were only added; `payment` gained a value.
 - **"advance diye / mila" counts as money received.**
 - **Summary questions:** "last week" / "pichhle hafte" answers `figures`; ask day by day ("din ke hisaab se", "day wise") for `series` (chart) and a list of jobs for `table`.
 - **Main mic:** "total kitna aaya", "aaj kitna aaya" and "<known customer> ka kitna baaki hai" now open the accounts chat (`open_chat`, answered by `/api/ask`) instead of answering a count of today's jobs or the whole shop's pending money.
+- **Also:** "sabse zyada paisa kisne diya?" opens the chat (earned, per customer); a count the model invents for a sentence the rules do not read ("kal ka plan kya hai") is refused and answers "not understood".
 - **Not done yet:** per-item minutes are not parsed; a visit sentence that names a new customer without "naya job" ("Michael ke ghar kal 10 baje jaana hai") is not understood; the reply to a per-customer question does not name the customer.
 
 ## Changed on 28 Nov, late night (read back, then save; earlier jobs) — CONTRACT CHANGE for the frontend
