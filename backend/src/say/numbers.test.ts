@@ -11,7 +11,7 @@ test("digits, Devanagari digits, thousands comma, currency marks", () => {
     ["1,500", 1500],
     ["१,५००", 1500],
     ["1,500,000", 1500000],
-    ["₹1500", 1500],
+    ["₹1,500", 1500],
     ["₹ 1500", 1500],
     ["Rs 1500", 1500],
     ["Rs.1500", 1500],
@@ -23,7 +23,7 @@ test("digits, Devanagari digits, thousands comma, currency marks", () => {
 });
 
 test("currency marks are dropped from the tokens and set hasCurrencyMark", () => {
-  for (const text of ["₹1500", "Rs 1500", "Rs.1500", "1500/-", "₹ 1500 /-"]) {
+  for (const text of ["₹1,500", "Rs 1500", "Rs.1500", "1500/-", "₹ 1500 /-"]) {
     const { tokens } = tokenize(text);
     assert.equal(tokens.length, 1, text);
     const [n] = findNumbers(tokens);

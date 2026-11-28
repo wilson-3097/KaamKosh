@@ -4,6 +4,7 @@
 // Hindi side. Tests compare the English line. Parts that were not said are left out, with their commas.
 import { type Line, REASONS, REPLY_22, REPLY_23 } from "@kaamkosh/shared/strings";
 import type { JobStatus } from "@kaamkosh/shared/types";
+import { grouped } from "../display.ts";
 
 export { REPLY_22, REPLY_23 };
 
@@ -48,7 +49,7 @@ const spokenOr = (name: string | null | undefined, spoken: string | null | undef
   spoken ?? name ?? null;
 
 function moneyHi(f: SaveFacts): string | null {
-  const cost = f.cost != null ? `सामान ${f.cost} रुपये` : null;
+  const cost = f.cost != null ? `सामान ${grouped(f.cost)} रुपये` : null;
   return join([priceHi(f), cost]) || null;
 }
 
@@ -57,21 +58,22 @@ function priceHi(f: SaveFacts): string | null {
   if (f.amount === null) return pay ? `पैसे ${pay}` : null;
   const base =
     f.kind === "estimate"
-      ? `खर्चा ${f.amount} रुपये`
+      ? `खर्चा ${grouped(f.amount)} रुपये`
       : f.kind === "total"
-        ? `कुल ${f.amount} रुपये`
-        : `${f.amount} रुपये`;
+        ? `कुल ${grouped(f.amount)} रुपये`
+        : `${grouped(f.amount)} रुपये`;
   return join([base, pay], " ");
 }
 
 function moneyEn(f: SaveFacts): string[] {
-  return [...priceEn(f), ...(f.cost != null ? [`₹${f.cost} parts cost`] : [])];
+  return [...priceEn(f), ...(f.cost != null ? [`₹${grouped(f.cost)} parts cost`] : [])];
 }
 
 function priceEn(f: SaveFacts): string[] {
   if (f.amount === null) return f.payment ? [`payment ${f.payment}`] : [];
-  if (f.kind === "payment") return ["payment note", join([`₹${f.amount}`, f.payment], " ")];
-  return [join([`₹${f.amount}`, f.kind], " "), ...(f.payment ? [f.payment] : [])];
+  if (f.kind === "payment")
+    return ["payment note", join([`₹${grouped(f.amount)}`, f.payment], " ")];
+  return [join([`₹${grouped(f.amount)}`, f.kind], " "), ...(f.payment ? [f.payment] : [])];
 }
 
 function fieldsEn(f: SaveFacts): string[] {
@@ -120,8 +122,8 @@ export function r2(f: SaveFacts): Line {
 }
 
 export const r3 = (total: number): Line => ({
-  hi: `कुल ${total} रुपये।`,
-  en: `Job total ₹${total}.`,
+  hi: `कुल ${grouped(total)} रुपये।`,
+  en: `Job total ₹${grouped(total)}.`,
 });
 export const r4 = (): Line => ({
   hi: "रकम समझ नहीं आई, दोबारा बोलिए।",
@@ -129,7 +131,7 @@ export const r4 = (): Line => ({
 });
 export const r5 = (first: number): Line => ({
   hi: `दो रकम सुनीं, ${first} रखी।`,
-  en: `Two amounts heard. Kept ₹${first}.`,
+  en: `Two amounts heard. Kept ₹${grouped(first)}.`,
 });
 
 /** Reply 6: history of the active job. `status` may also be "new". `earlier` counts earlier visits. */
@@ -285,7 +287,7 @@ const FIELD_EN: Record<string, string> = { work_done: "work done", diagnosis: "f
 const shown = (field: string, v: string | null, en: boolean): string => {
   if (v === null || v === "") return "-";
   if (field === "status" && v in STATUS_EN) return (en ? STATUS_EN : STATUS_HI)[v as JobStatus];
-  return field === "amount" && en ? `₹${v}` : v;
+  return field === "amount" && en ? `₹${grouped(Number(v))}` : v;
 };
 
 /** Reply 31: a field changed, by voice or by typing. Reply 31's template is the amount's; other fields read alike. */
@@ -359,8 +361,8 @@ export const r35 = (n: number, sum: number): Line =>
   n === 0
     ? { hi: "कोई पैसा बाकी नहीं है।", en: "No money pending." }
     : {
-        hi: `${n} जॉब का पैसा बाकी है, कुल ${sum} रुपये।`,
-        en: `${count(n, "job")} unpaid, ₹${sum} in all.`,
+        hi: `${n} जॉब का पैसा बाकी है, कुल ${grouped(sum)} रुपये।`,
+        en: `${count(n, "job")} unpaid, ₹${grouped(sum)} in all.`,
       };
 /** The मिले button on a job whose payment is not pending (no design number). */
 export const nothingPending = (): Line => ({
@@ -382,11 +384,11 @@ export function costDecided(
   ]);
   const whoEn = join([f.customer, f.vehicle]);
   const head = `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: `;
-  const money = amount === null ? "" : `${amount} रुपये का `;
+  const money = amount === null ? "" : `${grouped(amount)} रुपये का `;
   return reason === null
     ? {
         hi: `${whoHi ? `${whoHi}: ` : ""}${money}खर्चा ठीक है।`,
-        en: `${head}${amount === null ? "estimate" : `₹${amount} estimate`} approved.`,
+        en: `${head}${amount === null ? "estimate" : `₹${grouped(amount)} estimate`} approved.`,
       }
     : {
         hi: `${whoHi ? `${whoHi}: ` : ""}खर्चा वापस भेजा, ${REASONS[reason].hi}।`,
@@ -399,8 +401,8 @@ export const costNone = (): Line => ({
 });
 /** A spoken approval whose amount is not the one asked: nothing is approved. */
 export const costOtherAmount = (amount: number): Line => ({
-  hi: `माँग ${amount} रुपये की है। कुछ मंज़ूर नहीं हुआ।`,
-  en: `The request is for ₹${amount}. Nothing approved.`,
+  hi: `माँग ${grouped(amount)} रुपये की है। कुछ मंज़ूर नहीं हुआ।`,
+  en: `The request is for ₹${grouped(amount)}. Nothing approved.`,
 });
 /** "manzoor nahi" with no reason: a send-back needs one of the three reasons. */
 export const costWhy = (): Line => ({

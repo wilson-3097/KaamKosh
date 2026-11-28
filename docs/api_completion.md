@@ -103,6 +103,14 @@ Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only add
 - **`GET /api/hisaab?month=2026-10`** (the Hisaab month picker): the same six insights for that month (a past month runs the whole month; the six-month chart ends at it). A later or malformed month is a 400.
 - **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the right-column voice panel (every state has a `receipt`).
 
+## Changed on 28 Nov, late night (display-ready data: the frontend only displays) — CONTRACT CHANGE for the frontend
+
+Decision: all processing happens in the backend. The audit is `docs/design-vs-api-audit-2026-11-28.md`; this is its first slice.
+
+- **Money in every reply uses Indian grouping:** "₹1,500", "₹1,42,600", Hindi "1,500 रुपये" (it was "₹1500"). The frontend's own `money()` must not regroup it.
+- **Every `JobSummary` carries `labels`** (list rows, job page, cards, answer rows): `total`, `paid`, `due_amount` ("₹1,200"), `day` ("Today · Sat, Nov 28" / "आज · शनि, 28 नवं"), `time` ("11:40", 24 hour, India time), `due` ("Today", "Tomorrow", "Mon", "Nov 26"; null with none), `status` (`{hi,en}`), `payment` ("Paid", "Pending", "Part paid"; null before any), `late` ("Late" when overdue), `title` ("141 Sharma ji · Swift"). Display them as they are; no formatting, no mapping of `status` or `payment` to words in the frontend.
+- **Still to come from the audit:** the same for the timeline, Hisaab, chat results, passport, and the manager home (cost requests, pending money); the jobs list with tab counts and day groups; the full plate number.
+
 ## Coming next, by phase (contract notes for the frontend)
 
 Shapes are final when the phase ships; each will move into the sections below in its push.

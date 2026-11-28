@@ -12,6 +12,7 @@ import type {
 } from "@kaamkosh/shared/types";
 import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
+import { clock, dayHeader, dayKey, dueLine, inr, PAYMENT_LINE, STATUS_LINE } from "./display.ts";
 import { recomputeJob } from "./recompute.ts";
 import type { Pair, Pairs, RefEntry } from "./say/types.ts";
 import { istDay } from "./time.ts";
@@ -306,22 +307,42 @@ const SUMMARY_SQL = `
          AND (u.work_done IS NOT NULL OR u.diagnosis IS NOT NULL OR u.needs IS NOT NULL)
        ORDER BY u.id DESC LIMIT 1) lw ON true`;
 
-function toSummary({
-  last_at,
-  complaint,
-  complaint_t,
-  w_work,
-  w_diagnosis,
-  w_needs,
-  w_t,
-  machine_id: _m,
-  place: _p,
-  place_hi: _ph,
-  ...row
-}: SummaryRow): JobSummary {
+function toSummary(
+  {
+    last_at,
+    complaint,
+    complaint_t,
+    w_work,
+    w_diagnosis,
+    w_needs,
+    w_t,
+    machine_id: _m,
+    place: _p,
+    place_hi: _ph,
+    ...row
+  }: SummaryRow,
+  today: string,
+): JobSummary {
+  const title = (en: boolean) => {
+    const who = en ? row.customer : row.customer_hi;
+    const what = en ? row.vehicle : row.vehicle_hi;
+    return `${row.number} ${[who, what].filter(Boolean).join(" · ")}`.trim();
+  };
   return {
     ...row,
     at: last_at,
+    labels: {
+      total: inr(row.total),
+      paid: inr(row.paid),
+      due_amount: inr(row.due_amount),
+      day: dayHeader(dayKey(last_at), today),
+      time: clock(last_at),
+      due: dueLine(row.due, today),
+      status: STATUS_LINE[row.status],
+      payment: row.payment ? PAYMENT_LINE[row.payment] : null,
+      late: row.overdue ? { en: "Late", hi: "लेट" } : null,
+      title: { en: title(true), hi: title(false) },
+    },
     // The newest live update's {what}; a job with none shows its complaint (G1).
     work:
       w_t !== null
@@ -462,7 +483,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
                    j.id DESC`,
         [shopId, today()],
       );
-      return rows.map(toSummary);
+      return rows.map((r) => toSummary(r, today()));
     },
 
     async getJob(id) {
@@ -548,7 +569,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       });
       return {
         job: {
-          ...toSummary(row),
+          ...toSummary(row, today()),
           complaint: row.complaint,
           complaint_t: lineOf(row.complaint, row.complaint_t),
           place: row.place,
@@ -791,7 +812,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         jobId,
       ]);
       if (!rows[0]) throw new Error(`job ${jobId} is not in shop ${shopId}`);
-      return toSummary(rows[0]);
+      return toSummary(rows[0], today());
     },
 
     async recompute(jobId) {

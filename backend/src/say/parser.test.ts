@@ -316,11 +316,11 @@ test("an amount: a number with a money word, in any spelling of money", () => {
     null,
   ]);
   assert.deepEqual(money("1,500 rupaye"), [1500, "charged", null, null]);
-  assert.deepEqual(money("₹1500 liye"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("₹1,500 liye"), [1500, "charged", "received", null]);
   assert.deepEqual(money("1500/- mile"), [1500, "charged", "received", null]);
   assert.deepEqual(money("Rs 1500"), [1500, "charged", null, null]);
   assert.deepEqual(money("Rs.450 mile"), [450, "charged", "received", null]);
-  assert.deepEqual(money("₹१५०० लिए"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("₹1,500 लिए"), [1500, "charged", "received", null]);
   assert.deepEqual(money("१,५०० रुपये"), [1500, "charged", null, null]);
   assert.deepEqual(money("1500 rs"), [1500, "charged", null, null]);
 });
@@ -390,7 +390,7 @@ test("amount kind: estimate, total, charged", () => {
   assert.equal(p("Sharma ji ki Swift, total 3000").fields.amount_kind, "total");
   assert.equal(p("Sharma ji ki Swift, 3000 rupaye").fields.amount_kind, "charged");
   assert.equal(p("Sharma ji ki Swift, 3000 ka kharch").fields.amount_kind, "estimate");
-  assert.equal(p("Sharma ji ki Swift, कुल 3000 रुपये").fields.amount_kind, "total");
+  assert.equal(p("Sharma ji ki Swift, कुल 3,000 रुपये").fields.amount_kind, "total");
   assert.equal(p("Sharma ji ki Swift, tyre badla").fields.amount_kind, null, "no amount, no kind");
 });
 

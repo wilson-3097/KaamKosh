@@ -553,7 +553,7 @@ test("a correction of the amount changes the price, never the job's parts cost",
     )
   )[0]?.id as number;
   const r = await kit.say(t, { text: "nahi, amount 2500 hai", screen: "job", job_id: String(job) });
-  assert.match(r.reply?.en ?? "", /from ₹2400 to ₹2500/);
+  assert.match(r.reply?.en ?? "", /from ₹2,400 to ₹2,500/);
   const rows = await kit.db.query<{ amount: number; amount_kind: string }>(
     "SELECT amount, amount_kind FROM job_update WHERE job_id = $1 ORDER BY id",
     [job],

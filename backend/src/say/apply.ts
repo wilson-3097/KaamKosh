@@ -10,6 +10,7 @@ import type {
   Summary,
 } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
+import { grouped } from "../display.ts";
 import {
   type Entity,
   type HistoryJob,
@@ -575,8 +576,8 @@ export async function applyUpdate(
           status: null,
           translations: {
             transcript: {
-              hi: `₹${u.paid_now} मिले`,
-              en: `₹${u.paid_now.toLocaleString("en-IN")} received`,
+              hi: `₹${grouped(u.paid_now)} मिले`,
+              en: `₹${grouped(u.paid_now)} received`,
             },
           },
         })
@@ -629,8 +630,8 @@ export async function applyUpdate(
     extra.push(reply.r3(summary.total));
   if (u.paid_now !== undefined && f.amount !== null)
     extra.push({
-      hi: `₹${u.paid_now} मिले, ₹${f.amount - u.paid_now} बाकी।`,
-      en: `₹${u.paid_now.toLocaleString("en-IN")} received, ₹${(f.amount - u.paid_now).toLocaleString("en-IN")} due.`,
+      hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(f.amount - u.paid_now)} बाकी।`,
+      en: `₹${grouped(u.paid_now)} received, ₹${grouped(f.amount - u.paid_now)} due.`,
     });
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
@@ -1056,7 +1057,7 @@ export async function applyPayment(
   u.translations = {
     transcript:
       j.total > 0
-        ? { hi: `${j.total} रुपये मिले`, en: `₹${j.total} received` }
+        ? { hi: `${grouped(j.total)} रुपये मिले`, en: `₹${grouped(j.total)} received` }
         : { hi: "पैसे मिले", en: "Payment received" },
   };
   return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);

@@ -93,7 +93,7 @@ for (const deva of [false, true]) {
     });
     assert.equal(
       pay.reply?.en,
-      "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.",
+      "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.",
     );
     const afterPay = (await jobsOf(kit, t)).find((j) => j.number === 141);
     assert.deepEqual([afterPay?.total, afterPay?.payment], [1500, "received"]);
@@ -404,7 +404,7 @@ test("W8: the 2-minute rule sends an update that names nothing to the job just t
   await kit.say(t, { text: S(4).latin });
   kit.clock.advance(60_000);
   const r = await kit.say(t, { text: "1500 rupaye liye" });
-  assert.equal(r.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
+  assert.equal(r.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.");
   kit.clock.advance(121_000);
   const late = await kit.say(t, { text: "1500 rupaye liye" });
   assert.equal(late.reply?.en, "Which job?");
@@ -506,7 +506,7 @@ test("W9: only the speaker's own update, or a manager's; nothing to change", asy
   assert.equal(r.reply?.en, "Only the manager can do this.");
   assert.deepEqual(r.card, { kind: "error", retry: false, doubt: false });
   const m = await kit.say(meena, { text: line });
-  assert.equal(m.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1500 to ₹1300.");
+  assert.equal(m.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1,500 to ₹1,300.");
   assert.equal((await kit.say(meena, { text: line })).reply?.en, "Nothing to change.");
 });
 
@@ -614,7 +614,7 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
   const card = (await res(first)).card;
   assert.equal(
     (await res(first)).reply?.en,
-    "Job 141 (Sharma ji, Swift): amount changed from ₹1500 to ₹1200.",
+    "Job 141 (Sharma ji, Swift): amount changed from ₹1,500 to ₹1,200.",
   );
   assert.deepEqual(
     card?.kind === "saved" && [card.old_amount, card.changes, card.can_undo, card.job.total],
@@ -652,7 +652,7 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
   const boss = await res(
     await patch(kit, meena, id, { client_id: "a5", field: "amount", value: 1100 }),
   );
-  assert.equal(boss.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1200 to ₹1100.");
+  assert.equal(boss.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1,200 to ₹1,100.");
 
   // not an amount: a 400, and nothing changes
   for (const bad of [
@@ -668,7 +668,7 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
     "1,200",
     "",
     "  ",
-    "₹1200",
+    "₹1,200",
     1234567890,
     null,
     {},
@@ -1046,7 +1046,7 @@ test("W12: 'paise mil gaye' with no amount settles the customer's pending job, a
   ) as JobSummary;
   for (const text of ["Bose ji ke paise mil gaye", "Bose ji ne paise de diye"]) {
     const r = await kit.say(imran, { text });
-    assert.equal(r.reply?.en, "Saved for Bose ji: payment note, ₹1400 received.", text);
+    assert.equal(r.reply?.en, "Saved for Bose ji: payment note, ₹1,400 received.", text);
     assert.equal(r.card?.kind === "saved" && r.card.job.id, bose.id, text);
     assert.equal((await jobsOf(kit, imran)).length, before.length, `${text}: no new job`);
     assert.equal((await kit.say(imran, { text: "hata do" })).intent, "undo");
@@ -1058,7 +1058,7 @@ test("W12, H5: 'paisa baaki' lists the jobs with payment pending and their sum",
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
   const r = await kit.say(imran, { text: "Paisa baaki kiska hai" });
-  assert.equal(r.reply?.en, "2 jobs unpaid, ₹3800 in all.");
+  assert.equal(r.reply?.en, "2 jobs unpaid, ₹3,800 in all.");
   assert.equal(r.card?.kind, "answer");
   if (r.card?.kind === "answer") {
     assert.deepEqual(
@@ -1082,7 +1082,7 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
   ) as JobSummary;
   const before = await updates(kit);
   const paid = await tapJob(kit, imran, `/api/jobs/${mehta.id}/payment`, "p1");
-  assert.equal(paid.body?.reply?.en, "Saved for Mehta ji: payment note, ₹2400 received.");
+  assert.equal(paid.body?.reply?.en, "Saved for Mehta ji: payment note, ₹2,400 received.");
   assert.equal(paid.body?.card?.kind, "saved");
   if (paid.body?.card?.kind === "saved") {
     assert.deepEqual([paid.body.card.job.payment, paid.body.card.job.total], ["received", 2400]);
@@ -1099,7 +1099,7 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
   const page = (await pageOf(kit, imran, mehta.number)).detail.timeline[0];
   assert.deepEqual(
     [page?.transcript, page?.transcript_t?.en, page?.amount_kind],
-    ["", "₹2400 received", "payment"],
+    ["", "₹2,400 received", "payment"],
   );
 
   const again = await tapJob(kit, imran, `/api/jobs/${mehta.id}/payment`, "p2");
@@ -1129,7 +1129,7 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
   const pending = before.find((j) => j.customer === "Mehta ji" && j.payment === "pending");
   assert.ok(pending, "Mehta ji has a job with a payment pending");
   const solo = await kit.say(imran, { text: "Mehta ji, 2400 rupaye mile" });
-  assert.equal(solo.reply?.en, "Saved for Mehta ji: payment note, ₹2400 received.");
+  assert.equal(solo.reply?.en, "Saved for Mehta ji: payment note, ₹2,400 received.");
   assert.equal((await jobsOf(kit, imran)).length, before.length, "no new job");
   assert.equal(solo.card?.kind === "saved" && solo.card.job.number, pending.number);
 
@@ -1242,7 +1242,7 @@ test("W13: a need with an estimate is a request; only the manager answers it, on
   });
   assert.equal(
     (JSON.parse(ok.body) as SayResponse).reply?.en,
-    "Job 141 (Sharma ji, Swift): ₹1500 estimate approved.",
+    "Job 141 (Sharma ji, Swift): ₹1,500 estimate approved.",
   );
   assert.equal((await pageOf(kit, raju, 141)).detail.timeline[0]?.decision, "approved");
 });

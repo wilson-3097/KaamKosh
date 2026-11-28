@@ -1282,7 +1282,7 @@ test("the manager's 'manzoor' answers the cost request, never adds a charge; 'na
   const total = (await jobRow(kit, splendor))?.total;
   // a different amount from the one asked approves nothing
   const wrong = await kit.say(meena, { text: "Khan sahab ka 3000 manzoor hai" });
-  assert.equal(wrong.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.equal(wrong.reply?.en, "The request is for ₹1,800. Nothing approved.");
   assert.deepEqual(await decisions(), [[1800, null, null]]);
   const yes = await kit.say(meena, { text: "Khan sahab ka 1800 manzoor hai, kar do" });
   assert.equal(yes.intent, "decide");
@@ -1385,7 +1385,7 @@ test("review: a manager's 'nahi manzoor hai' approves nothing, and 'Khan sahab k
     assert.deepEqual(await requests(kit, splendor), [[1800, null]], text);
   }
   const big = await kit.say(meena, { text: "Khan sahab ka 15000 manzoor hai" });
-  assert.equal(big.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.equal(big.reply?.en, "The request is for ₹1,800. Nothing approved.");
   assert.deepEqual(await requests(kit, splendor), [[1800, null]]);
 });
 

@@ -54,6 +54,26 @@ export type SignupVerifyRequest = {
   trade?: Trade;
 };
 
+/** What a job row shows, made by the backend in both scripts: the frontend only displays it. */
+export type JobLabels = {
+  /** "₹1,200" (Indian grouping): the total, what is paid, and what is due. */
+  total: string;
+  paid: string;
+  due_amount: string;
+  /** The day of the latest activity ("Today · Sat, Nov 28", "Yesterday · …", "Wed, Nov 25") and its time "11:40". */
+  day: Line;
+  time: string;
+  /** "Today", "Tomorrow", "Mon", "Nov 26"; null with no due day. */
+  due: Line | null;
+  status: Line;
+  /** "Paid", "Pending", "Part paid"; null before any payment word. */
+  payment: Line | null;
+  /** "Late" when overdue. */
+  late: Line | null;
+  /** "141 Sharma ji · Swift" (the customer or the vehicle alone when only one is known). */
+  title: Line;
+};
+
 export type JobSummary = {
   id: number;
   number: number;
@@ -88,6 +108,8 @@ export type JobSummary = {
   completed_at: string | null;
   /** Latest activity: the newest live update, else the job's creation. For day groups. */
   at: string;
+  /** The display strings of this row, ready to show (money, dates, status, payment). */
+  labels: JobLabels;
   /** The newest live update's work (else finding), then its need, in both scripts; a job with no such update
    * shows its complaint; else null. B1 and J1 rows, the G1 box. */
   work: Line | null;

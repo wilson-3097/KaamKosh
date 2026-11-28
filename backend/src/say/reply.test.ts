@@ -39,7 +39,7 @@ test("reply 1: a finding with a need and an estimate", () => {
     amount: 1500,
     kind: "estimate" as const,
   };
-  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1500 estimate.");
+  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1,500 estimate.");
 });
 
 test("reply 1: work done, charged, completed", () => {
@@ -52,14 +52,14 @@ test("reply 1: work done, charged, completed", () => {
   };
   assert.equal(
     r.r1(f).en,
-    "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed.",
+    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, completed.",
   );
 });
 
 test("reply 1: a payment note", () => {
   const f = { ...base, amount: 1500, kind: "payment" as const, payment: "received" as const };
-  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
-  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1500 रुपये मिले। सेव हो गया।");
+  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.");
+  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1,500 रुपये मिले। सेव हो गया।");
 });
 
 test("reply 1: a status only", () => {
@@ -113,7 +113,7 @@ test("the plain English lines of the other replies", () => {
   assert.equal(r.r8(2, "x").en, "2 earlier jobs. The last one is read out.");
   assert.equal(r.r15("Sharma ji", null, "update").en, "Removed the last change on Sharma ji.");
   assert.equal(r.r12(2).en, "2 jobs match. Open one and say it again.");
-  assert.equal(r.r3(2300).en, "Job total ₹2300.");
+  assert.equal(r.r3(2300).en, "Job total ₹2,300.");
   assert.equal(r.r4().en, "Amount not understood. Say it again.");
   assert.equal(r.r5(500).en, "Two amounts heard. Kept ₹500.");
   assert.equal(
@@ -167,7 +167,7 @@ test("no reply holds undefined, null or two commas, whatever was left out", () =
         assert.ok(text.length > 0);
       }
       assert.match(make(f).hi, /[।?]$/);
-      if (f.amount) assert.match(make(f).hi, /1500/);
+      if (f.amount) assert.match(make(f).hi, /1,500/);
     }
   }
 });
@@ -432,7 +432,7 @@ test("the screens' Hindi lines, word for word", () => {
   assert.equal(r.r5(500).hi, "दो रकम सुनीं, 500 रखी।"); // D5
   assert.equal(r.r13().hi, "इस नाम का खुला जॉब नहीं मिला।"); // D2
   assert.equal(r.r14().hi, "कौन सा जॉब? जॉब खोलकर बोलिए, या नाम बोलिए।"); // D3
-  assert.equal(r.r35(2, 3800).en, "2 jobs unpaid, ₹3800 in all."); // reply 35
+  assert.equal(r.r35(2, 3800).en, "2 jobs unpaid, ₹3,800 in all."); // reply 35
   assert.equal(r.r35(1, 400).en, "1 job unpaid, ₹400 in all.");
   assert.equal(r.r15("Sharma ji", "शर्मा जी", "update").hi, "शर्मा जी: अपडेट हटा दिया।"); // B5
   assert.equal(r.r20().hi, "आवाज़ नहीं आई, फ़ोन मुँह के पास लाकर बोलिए।"); // E2

@@ -30,6 +30,18 @@ async function idOf(kit: Kit, token: string, number: number): Promise<number> {
   return j.id;
 }
 
+test("every job row carries its display strings, made by the backend", async () => {
+  const kit = await makeKit();
+  const token = await kit.login(...RAJU);
+  const j141 = (await jobs(kit, token)).find((j) => j.number === 141) as JobSummary;
+  assert.equal(j141.labels.title.en, "141 Sharma ji · Swift");
+  assert.equal(j141.labels.total, "₹0");
+  assert.equal(j141.labels.status.en, "New");
+  assert.deepEqual(j141.labels.due?.en, "Tomorrow");
+  assert.match(j141.labels.time, /^\d\d:\d\d$/);
+  assert.ok(j141.labels.day.en.length > 0);
+});
+
 test("a technician sees the whole shop, open jobs first, and job 141 as seeded", async () => {
   const kit = await makeKit();
   const token = await kit.login(...RAJU);
@@ -39,10 +51,11 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
   assert.ok(list.slice(7).every((j) => j.status === "completed"));
   const j141 = list.find((j) => j.number === 141);
   assert.deepEqual(
-    { ...j141, id: 0, customer_id: 0 },
+    { ...j141, id: 0, customer_id: 0, labels: null },
     {
       id: 0,
       customer_id: 0,
+      labels: null,
       number: 141,
       customer: "Sharma ji",
       customer_hi: "शर्मा जी",
