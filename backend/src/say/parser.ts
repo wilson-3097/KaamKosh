@@ -220,6 +220,22 @@ function leadingJob(tokens: Tok[], ctx: ParseCtx): { number: number; span: Span 
 
 /** "{name} (ji, sahab, bhai) ki, ka or ke" at a position: a customer the shop has not seen. */
 function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: boolean } | null {
+  // "Michael ke ghar ...": a capitalised name with no honorific, said with a home phrase, is a new customer too.
+  const first = tokens[start];
+  const homeConn = matchAt(tokens, start + 1, CONNECTORS);
+  if (
+    first &&
+    /^\p{Lu}\p{L}+$/u.test(first.text) &&
+    homeConn > 1 &&
+    KI_KA_KE.has(tokens[start + 1]?.norm ?? "") &&
+    !isKnownWord(tokens, start) &&
+    matchAt(tokens, start, HONORIFICS) === 0
+  )
+    return {
+      name: { start, end: start + 1 },
+      conn: { start: start + 1, end: start + 1 + homeConn },
+      home: true,
+    };
   for (const k of [1, 2]) {
     const hon = start + k;
     const conn = matchAt(tokens, hon + 1, CONNECTORS);

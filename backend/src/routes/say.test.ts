@@ -1657,3 +1657,12 @@ test("the same bill said again at hand-over adds nothing, and a discount lowers 
   assert.equal(over.card?.kind, "error");
   assert.equal(await total(), 1350);
 });
+
+test("'Michael ke ghar ...' (a capitalised name, no ji) makes Michael the customer", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
+  });
+  assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Michael");
+});
