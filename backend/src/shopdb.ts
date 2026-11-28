@@ -176,8 +176,11 @@ const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
   update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
   // assigned_to and due_date: set by voice, "Raju ko do" and "kal tak" (voice-first plan, Phase 1a)
   job: { table: "job", fields: ["complaint", "assigned_to", "due_date"] },
-  customer: { table: "customer", fields: ["name", "name_spoken"] },
-  machine: { table: "machine", fields: ["label", "label_spoken"] },
+  customer: {
+    table: "customer",
+    fields: ["name", "name_spoken", "phone", "place", "place_spoken"],
+  },
+  machine: { table: "machine", fields: ["label", "label_spoken", "plate_last4"] },
 };
 
 export type JobFacts = {

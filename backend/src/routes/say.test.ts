@@ -1203,7 +1203,8 @@ test("a spoken phone number is never rupees: nothing fails, and no amount is sav
   const before = await updateCount(kit);
   const r = await kit.sayRaw(meena, { text: "Khan sahab ka phone number 9876543210 hai" });
   assert.equal(r.status, 200);
-  assert.equal(body(r).reply?.en, "Nothing saved. This change can't be made by voice yet.");
+  // Phase 3: a phone said for the customer is saved on the customer; it is never an amount or an update
+  assert.match(body(r).reply?.en ?? "", /phone number changed/);
   assert.equal(await updateCount(kit), before);
   // with the model on, a model that read the number as rupees is overruled by the check
   const keyed = await makeKit({ env: { LLM_API_KEY: "l" } });
@@ -1314,17 +1315,14 @@ test("the manager's 'manzoor' answers the cost request, never adds a charge; 'na
   assert.equal((await jobRow(kit, splendor))?.total, total);
 });
 
-test("removing a job or changing a place by voice saves nothing, and says so", async () => {
+test("removing a job by voice saves nothing, and says so; a place said is saved on the customer (Phase 3)", async () => {
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
   const [jobs, updates] = [await jobCount(kit), await updateCount(kit)];
-  for (const text of [
-    "Sharma ji ki Swift wala job galti se bana, hata do",
-    "Sharma ji ki jagah Sector 9 hai",
-  ]) {
-    const r = await kit.say(meena, { text });
-    assert.equal(r.reply?.en, "Nothing saved. This change can't be made by voice yet.", text);
-  }
+  const gone = await kit.say(meena, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
+  assert.equal(gone.reply?.en, "Nothing saved. This change can't be made by voice yet.");
+  const placed = await kit.say(meena, { text: "Sharma ji ki jagah Sector 9 hai" });
+  assert.match(placed.reply?.en ?? "", /place changed/);
   assert.deepEqual([await jobCount(kit), await updateCount(kit)], [jobs, updates]);
 });
 

@@ -15,6 +15,7 @@ import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { hasMeasure } from "../insights/askRules.ts";
+import { insightAnswer } from "../insights/sayAnswer.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
@@ -29,9 +30,11 @@ import {
   applyNewJob,
   applyPayment,
   applySchedule,
+  applyStatus,
   applyUndo,
   applyUpdate,
   applyVoiceDecision,
+  jobOfFound,
   type LastChange,
 } from "./apply.ts";
 import { check } from "./checks.ts";
@@ -335,6 +338,7 @@ async function execute(
       intent: done.intent,
       reply: done.outcome?.reply ?? null,
       ...(done.outcome?.parts && { reply_parts: done.outcome.parts }),
+      ...(done.outcome?.insight && { insight: done.outcome.insight }),
       card: done.outcome?.card ?? null,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
@@ -795,12 +799,19 @@ async function decide(
   if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
     // P1 item 11: a Hisaab question on the Jobs mic opens the chat with it asked (design 6.7). Not for a technician.
-    if (on("chat") && auth.role !== "technician" && hasMeasure(input.text))
+    if (on("chat") && auth.role !== "technician" && hasMeasure(input.text)) {
+      // Answered here, with the same chart-ready result the chat gets; the open_chat card stays for older apps.
+      const a = await insightAnswer(q, auth.shopId, auth.role, input.text, now);
       return {
         intent: "ask_hisaab",
-        outcome: { card: { kind: "open_chat", text: input.text }, reply: openChatLine() },
+        outcome: {
+          card: { kind: "open_chat", text: input.text },
+          reply: a?.reply ?? openChatLine(),
+          ...(a && { insight: a }),
+        },
         last: undefined,
       };
+    }
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
       intent: "unknown",
@@ -817,8 +828,31 @@ async function decide(
   }
   // Voice-first plan, Phase 1a: removing a job and changing a place, phone or plate are not done by voice yet, and
   // their words are never saved as work.
-  if (u.intent === "remove_job" || u.intent === "edit_field")
+  if (u.intent === "remove_job")
     return { intent: u.intent, outcome: errorOutcome(reply.notByVoice()), last: undefined };
+  // Phase 3: a phone, a place or a plate said for the customer's or the vehicle's job is saved like a typed edit.
+  if (u.intent === "edit_field") {
+    const edit = u.edit;
+    const value = u.edit_value;
+    const found = await resolve(u, ctx, pageJobId, shop, { choice });
+    // Several jobs of ONE customer are no doubt for a phone or a place, which belong to the customer.
+    let jobId: number | null = null;
+    if (found.kind === "several") {
+      const facts = await Promise.all(found.job_ids.map((id) => shop.jobFacts(id)));
+      const one = new Set(facts.map((f) => f?.customer_id ?? null));
+      if ((edit === "phone" || edit === "place") && one.size === 1 && !one.has(null))
+        jobId = found.job_ids[0] ?? null;
+      else return { intent: u.intent, outcome: errorOutcome(reply.r14()), last: undefined };
+    } else jobId = await jobOfFound(found, shop);
+    if (!edit || !value || jobId === null)
+      return {
+        intent: u.intent,
+        outcome: errorOutcome(jobId === null ? reply.r29() : reply.r19()),
+        last: undefined,
+      };
+    const out = await applyEdit(jobId, { field: edit, value }, req, shop, now);
+    return { intent: "edit_field", outcome: out, last: out.change ?? undefined, touched: jobId };
+  }
   // An answer to a cost request is the manager's; anyone else's "manzoor" stays the update it always was.
   if (u.intent === "decide" && auth.role !== "manager") u = { ...u, intent: "update_job" };
 
@@ -829,6 +863,15 @@ async function decide(
 
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);
+  if (checked.u.intent === "ask_status") {
+    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    return {
+      intent: "ask_status",
+      outcome: await applyStatus(found, shop),
+      last: undefined,
+      touched: found.kind === "job" ? found.job_id : undefined,
+    };
+  }
   const saved = (intent: string, out: Outcome & { change: LastChange | null }): Done => {
     const done: Done = {
       intent,

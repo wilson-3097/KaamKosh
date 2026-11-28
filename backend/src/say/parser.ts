@@ -59,6 +59,7 @@ import {
   RECEIVED,
   RECEIVED_NE,
   REMOVE_JOB,
+  STATUS_Q,
   TODAY_Q,
   TOTAL_WORDS,
   UNDO,
@@ -929,6 +930,36 @@ function read(text: string, ctx: ParseCtx) {
   );
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
   const edit = readEdit(tokens, phones, plates, tg.remove);
+  // the new value of a voice edit: ten digits, the last four of the plate, or the place's words
+  const editValue = ((): string | undefined => {
+    if (edit === "phone" && phones[0])
+      return tokens
+        .slice(phones[0].start, phones[0].end)
+        .map((t) => t.norm)
+        .join("")
+        .slice(-10);
+    if (edit === "plate" && plates[0])
+      return tokens
+        .slice(plates[0].start, plates[0].end)
+        .map((t) => t.norm)
+        .join("")
+        .slice(-4);
+    if (edit === "place") {
+      if (tg.target.place_said) return tg.target.place_said;
+      // "jagah Rohini hai": the words after the place word, up to "hai"
+      const at = tokens.findIndex((_, i) => matchAt(tokens, i, PLACE_WORDS) > 0);
+      if (at >= 0) {
+        const words: string[] = [];
+        for (let i = at + matchAt(tokens, at, PLACE_WORDS); i < tokens.length; i++) {
+          const w = tokens[i]?.norm ?? "";
+          if (["hai", "hain", "है", "हैं", "ho", "kar", "do"].includes(w)) break;
+          words.push(tokens[i]?.text ?? "");
+        }
+        return words.join(" ").trim() || undefined;
+      }
+    }
+    return undefined;
+  })();
   const st = readStatus(tokens, tg.labelEnds);
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
@@ -1130,6 +1161,7 @@ function read(text: string, ctx: ParseCtx) {
     due,
     visit,
     split,
+    editValue,
     advance: advAt?.value ?? null,
     discount,
     who,
@@ -1157,6 +1189,7 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (r.newJob) return pick("new_job"); // 3
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
   if (has(TODAY_Q)) return pick("ask_today"); // 5
+  if (has(STATUS_Q) && r.tg.known && r.amounts.length === 0) return pick("ask_status");
   // A money question about a named customer, or "kitna aaya": the accounts chat answers it, not a count of jobs.
   if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))
     return pick("unknown");
@@ -1208,6 +1241,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
   u.count_type = count;
   const targeted: Intent[] = [
     "ask_history",
+    "ask_status",
     "confirm_jobs",
     "correct",
     "update_job",
@@ -1222,7 +1256,10 @@ export function parse(text: string, ctx: ParseCtx): Understood {
     u.fields.due = r.due?.due ?? null;
     u.fields.assignee_said = r.who?.name ?? null;
   }
-  if (resolved === "edit_field") u.edit = r.edit ?? undefined;
+  if (resolved === "edit_field") {
+    u.edit = r.edit ?? undefined;
+    u.edit_value = r.editValue;
+  }
   // A decision keeps the update's reading too: from anyone but the manager it is an update (pipeline).
   if (resolved === "decide") u.decision = readDecision(r.tokens);
   if (

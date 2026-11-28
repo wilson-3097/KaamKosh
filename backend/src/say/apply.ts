@@ -813,6 +813,46 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
   }
 }
 
+/** "Sharma ji ki gaadi ka kya hua?": the newest job's status, work, bill, what was paid and what is due, read back
+ * and opened (the answer's list holds the job). */
+/** The job a sentence is about: the one found, or the newest of the customer or vehicle found. Null when none. */
+export async function jobOfFound(found: Found, shop: ShopDb): Promise<number | null> {
+  if (found.kind === "job") return found.job_id;
+  if (found.kind === "customer" && found.customer_id !== null) {
+    const jobs = await shop.historyJobs({ customerId: found.customer_id });
+    return jobs[jobs.length - 1]?.id ?? null;
+  }
+  if (found.kind === "no_active") {
+    const t = await refTarget(shop, found.ref);
+    const jobs = t ? await shop.historyJobs(t.target) : [];
+    return jobs[jobs.length - 1]?.id ?? null;
+  }
+  return null;
+}
+
+export async function applyStatus(found: Found, shop: ShopDb): Promise<Outcome> {
+  if (found.kind === "several") return severalOutcome(await severalJobs(shop, found.job_ids));
+  const jobId = await jobOfFound(found, shop);
+  if (jobId === null)
+    return errorCard(found.kind === "none_named" ? reply.r11() : reply.r10(), true);
+  const j = await shop.summary(jobId);
+  const l = j.labels;
+  const work = j.work;
+  const who = j.customer ?? "";
+  const money =
+    j.total > 0
+      ? {
+          en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
+          hi: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "कुछ बाकी नहीं"}।`,
+        }
+      : { en: " No amount yet.", hi: " अभी रकम नहीं है।" };
+  const line = {
+    en: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.en}.${work ? ` ${work.en}.` : ""}${money.en}`,
+    hi: `जॉब ${j.number}${j.customer_hi ? ` (${j.customer_hi})` : ""}: ${l.status.hi}।${work ? ` ${work.hi}।` : ""}${money.hi}`,
+  };
+  return { reply: line, card: { kind: "answer", about: null, list: jobRows([j]) } };
+}
+
 async function historyOfJob(
   f: JobFacts | null,
   jobId: number,
@@ -1013,7 +1053,10 @@ export async function applyCorrect(
 /** PATCH /api/jobs/:id: a field fixed by typing, logged like a correction (design 6.2). */
 export async function applyEdit(
   jobId: number,
-  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  edit: {
+    field: "customer" | "vehicle" | "complaint" | "phone" | "place" | "plate";
+    value: string;
+  },
   req: Req,
   shop: ShopDb,
   now: Date,
@@ -1022,16 +1065,28 @@ export async function applyEdit(
   if (!facts) return { ...errorCard(reply.r32()), change: null };
   if (locked(facts, req)) return closed();
   const value = edit.value.trim();
+  // a phone is ten digits starting 6 to 9, a plate is its last four digits: anything else is not saved
+  if (edit.field === "phone" && !/^[6-9]\d{9}$/.test(value))
+    return { ...errorCard(reply.r32()), change: null };
+  if (edit.field === "plate" && !/^\d{4}$/.test(value))
+    return { ...errorCard(reply.r32()), change: null };
+  if (value === "") return { ...errorCard(reply.r32()), change: null };
   const old =
     edit.field === "customer"
       ? facts.customer
       : edit.field === "vehicle"
         ? facts.vehicle
-        : facts.complaint;
+        : edit.field === "phone"
+          ? ((await shop.customer(facts.customer_id ?? 0))?.phone ?? null)
+          : edit.field === "place"
+            ? facts.place
+            : edit.field === "plate"
+              ? facts.plate_last4
+              : facts.complaint;
   const id =
-    edit.field === "customer"
+    edit.field === "customer" || edit.field === "phone" || edit.field === "place"
       ? facts.customer_id
-      : edit.field === "vehicle"
+      : edit.field === "vehicle" || edit.field === "plate"
         ? facts.machine_id
         : jobId;
   if (id === null || value === old) return { ...errorCard(reply.r32()), change: null };
@@ -1040,7 +1095,12 @@ export async function applyEdit(
   const set = async (entity: Entity, field: string, v: string | null) =>
     logIds.push((await shop.setField(entity, id, field, v, req.userId, now)).logId);
   if (edit.field === "complaint") await set("job", "complaint", value);
-  else {
+  else if (edit.field === "phone") await set("customer", "phone", value);
+  else if (edit.field === "plate") await set("machine", "plate_last4", value);
+  else if (edit.field === "place") {
+    await set("customer", "place", value);
+    await set("customer", "place_spoken", null);
+  } else {
     // A name typed in Latin letters drops the old spoken form, which was the misheard one.
     const n = customerName(value);
     const entity = edit.field === "customer" ? "customer" : "machine";

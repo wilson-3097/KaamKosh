@@ -282,8 +282,17 @@ const FIELD_HI: Record<string, string> = {
   customer: "नाम",
   vehicle: "गाड़ी",
   complaint: "शिकायत",
+  phone: "फ़ोन नंबर",
+  place: "जगह",
+  plate: "नंबर प्लेट",
 };
-const FIELD_EN: Record<string, string> = { work_done: "work done", diagnosis: "finding" };
+const FIELD_EN: Record<string, string> = {
+  work_done: "work done",
+  diagnosis: "finding",
+  plate: "number plate",
+  phone: "phone number",
+  place: "place",
+};
 const shown = (field: string, v: string | null, en: boolean): string => {
   if (v === null || v === "") return "-";
   if (field === "status" && v in STATUS_EN) return (en ? STATUS_EN : STATUS_HI)[v as JobStatus];

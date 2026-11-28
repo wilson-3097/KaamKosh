@@ -49,6 +49,11 @@ export const NEW_JOB = phrases(
 );
 
 export const HISTORY = phrases("history");
+/** "Sharma ji ki gaadi ka kya hua?": where a named job stands. */
+export const STATUS_Q = phrases(
+  "kya hua, kya hua tha, kya haal, kahan tak, kahan pahuncha, status, kab tak hogi, kab tak hoga, kab milegi, kab milega, ready hui, ready hua, tayyar hui, tayyar hua",
+  "क्या हुआ, क्या हाल, कहाँ तक, कहां तक, स्टेटस, कब तक होगी, कब तक होगा, कब मिलेगी, कब मिलेगा, तैयार हुई, तैयार हुआ",
+);
 export const PAST_WORDS = phrases("pehle, pahle, pichhli", "पहले, पिछली");
 export const QUESTION_WORDS = phrases(
   "kya, kaun, kab, kahan, kyun, kitna, kitne, kitni",

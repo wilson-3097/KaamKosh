@@ -339,6 +339,10 @@ export type SayResponse = {
   receipt?: Receipt;
   /** The sentence with its amounts, phone numbers and customer name marked, so a wrong one is caught at a glance. */
   heard?: Heard | null;
+  /** A Hisaab question said on the main mic, answered in this reply with the same chart-ready result the chat
+   * draws (`reply` is its spoken line too). Absent for anything else. The `open_chat` card still comes with it
+   * for older apps; an app that reads `insight` need not call /api/ask. */
+  insight?: { reply: Line; result: InsightResult };
   /** "hi" or "en": the script the speaker used, so the reply can be shown in it. Absent when nothing was said. */
   reply_lang?: "hi" | "en";
 };

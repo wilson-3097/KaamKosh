@@ -1,5 +1,5 @@
 // The types of the sentence loop (design section 1, 4.2). Pure types, plus one constructor.
-import type { Card, CostReason, JobStatus } from "@kaamkosh/shared/types";
+import type { Card, CostReason, InsightResult, JobStatus } from "@kaamkosh/shared/types";
 
 /** One vehicle or machine, or one customer who has none. ref is "v" + machine id, or "c" + customer id. */
 export type RefEntry = {
@@ -54,11 +54,14 @@ export type Outcome = {
   card: Card;
   reply: { hi: string; en: string };
   parts?: { title: { hi: string; en: string }; line: { hi: string; en: string } };
+  /** A Hisaab question answered in this reply: the chart-ready result the chat would have drawn. */
+  insight?: { reply: { hi: string; en: string }; result: InsightResult };
 };
 
 export type Intent =
   | "update_job"
   | "ask_history"
+  | "ask_status"
   | "undo"
   | "unknown"
   | "new_job"
@@ -123,6 +126,8 @@ export type Understood = {
   decision?: { value: "approved" | "sent_back"; reason: CostReason | null };
   /** `edit_field`: the field the sentence changes. */
   edit?: "place" | "phone" | "plate";
+  /** `edit_field`: the new value as said: ten digits, the last four of a plate, or the place's words. */
+  edit_value?: string;
   /** The model's Hindi and English for the transcript and each text field. Absent on the rules path. */
   translations?: Pairs;
 };

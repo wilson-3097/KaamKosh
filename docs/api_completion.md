@@ -942,3 +942,15 @@ Additive. The raw numbers are unchanged; each now has its display twin, so the a
 **`GET /api/passport/:token`** gains `counts {employer, self}`, `since_label`, and per row `date_label`. A passport still never carries a customer, vehicle, price or phone.
 
 Not yet: the passport's work-by-type bars and the shop's employer count need a work-type pass over completed jobs; the passport link is `/p/<token>` (the design draws `/w/`; the app reads the token from `passport_url`, so either path works once routed).
+
+---
+
+## 25. One mic for every action (Phase 3, 29 Nov)
+
+**A Hisaab question is answered in the same reply.** `POST /api/say` with "is mahine kitna kamaya?" now returns `intent: "ask_hisaab"`, `reply` (the answer's own line, both scripts) and a new field `insight: {reply, result}`. `result` is the same chart-ready `InsightResult` the chat screen draws (`GET /api/ask` messages). The `open_chat` card still comes with it for older apps; an app that reads `insight` need not call `/api/ask`. A technician never gets `insight` (the shop's money is not theirs).
+
+**Where a job stands.** "Sharma ji ki gaadi ka kya hua?" → `intent: "ask_status"`: the newest job of that customer or vehicle, read back as `Job 141 (Sharma ji): In progress. <work>. Bill ₹1,500, ₹300 received, ₹1,200 due.`, with an `answer` card whose `list` holds that job (open it from there). Several matching customers ask which, as before.
+
+**Phone, place and plate by voice.** "Sharma ji ka number 98765 43210 hai", "Sharma ji ki jagah Rohini hai", "Swift ka number DL 3C AB 1234 hai" → `intent: "edit_field"`, saved on the customer (phone, place) or the vehicle (the last four digits of the plate), logged in the change log, and undone with "undo" or `POST /api/undo`. A phone must be a ten-digit mobile; the plate keeps its last four digits. Several jobs of one customer are not a doubt for a phone or a place. A manager's locked (confirmed) job stays closed to a technician as before.
+
+Still by tap only: removing a job by voice answers "Nothing saved. This change can't be made by voice yet." until its undo is built.
