@@ -126,3 +126,17 @@ test("my work counts the stamps, and Ask can be cleared", async () => {
     403,
   );
 });
+
+test("Hisaab takes a month, and refuses a later or malformed one", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const now = await get(kit, t, "/api/hisaab");
+  const cur = JSON.parse(now.body).month as string;
+  const [y, m] = cur.split("-").map(Number) as [number, number];
+  const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  const r = await get(kit, t, `/api/hisaab?month=${prev}`);
+  assert.equal(r.statusCode, 200);
+  assert.equal(JSON.parse(r.body).month, prev);
+  assert.equal((await get(kit, t, `/api/hisaab?month=${y + 1}-01`)).statusCode, 400);
+  assert.equal((await get(kit, t, "/api/hisaab?month=nope")).statusCode, 400);
+});

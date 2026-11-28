@@ -100,7 +100,8 @@ Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only add
 - **`GET /api/summary` (manager) `by_technician[]`** adds `done_today` ("Team today: 2 open · 0 done today").
 - **`GET /api/me/work`** adds `counts { employer, self, since }` ("Employer attested 31", "Self recorded 7", "since Jun 2026").
 - **`DELETE /api/ask`** ("Clear" on the Ask page): deletes the caller's chat history, 204; 403 for a technician.
-- **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the Hisaab month picker (`GET /api/hisaab` shows this month; a month parameter is not built), the right-column voice panel (every state has a `receipt`).
+- **`GET /api/hisaab?month=2026-10`** (the Hisaab month picker): the same six insights for that month (a past month runs the whole month; the six-month chart ends at it). A later or malformed month is a 400.
+- **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the right-column voice panel (every state has a `receipt`).
 
 ## Coming next, by phase (contract notes for the frontend)
 

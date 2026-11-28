@@ -189,13 +189,13 @@ const TOP_TYPES = 4;
 const TOP_CUSTOMERS = 3;
 
 /** The six insights of GET /api/hisaab (design 6.7, specs 9), counted at `now`. */
-export async function hisaab(db: Db, shopId: number, now: Date): Promise<Hisaab> {
+export async function hisaab(db: Db, shopId: number, now: Date, asked?: string): Promise<Hisaab> {
   const m = metrics(db, shopId);
   const today = istDay(now);
-  const month = today.slice(0, 7);
+  const month = asked ?? today.slice(0, 7);
   const thisMonth = monthDays(month, today);
   const lastMonth = monthDays(addMonths(month, -1), today);
-  const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: today };
+  const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: thisMonth.to };
 
   // Two at a time at most, here and below: one Hisaab must not hold the whole pool of five while phones poll.
   const [[earned, spent], [pending, last]] = [
