@@ -331,6 +331,15 @@ export type SayResponse = {
   held?: { id: string; commit_after_ms: number };
   /** The detailed answer: what happened, what changed, success or failure, why, and what to do next. */
   receipt?: Receipt;
+  /** The sentence with its amounts, phone numbers and customer name marked, so a wrong one is caught at a glance. */
+  heard?: Heard | null;
+  /** "hi" or "en": the script the speaker used, so the reply can be shown in it. Absent when nothing was said. */
+  reply_lang?: "hi" | "en";
+};
+
+export type Heard = {
+  text: string;
+  spans: { start: number; end: number; kind: "money" | "phone" | "name"; value?: number }[];
 };
 
 /** POST /api/held/:id/commit and /cancel. Safe to repeat: a second call answers what the first did. */
@@ -565,4 +574,42 @@ export type Passport = {
   trade: Line;
   count: number;
   rows: { at: string; work: Line | null; stamp: Stamp }[];
+};
+
+/** GET /api/hints?screen=jobs|job|hisaab|ask|first_run: sentences worth saying on this screen, for the role. The
+ * app draws them as "Try saying" chips; tapping one sends `say` as typed text. */
+export type Hints = { screen: string; hints: { say: Line; why: Line }[] };
+
+/** GET /api/brief: the morning line the app says first ("3 jobs due today, ₹1,450 pending"). `line` is null when
+ * there is nothing to say. `say` are follow-up sentences ("yaad dila do") for chips. */
+export type Brief = {
+  line: Line | null;
+  due_today: number;
+  late: number;
+  pending_total: number | null;
+  pending_jobs: { job_id: number; title: Line; due_amount: string }[];
+  say: { say: Line; why: Line }[];
+};
+
+/** GET /api/today: the value strip ("12 sentences, 5 jobs saved, ₹4,300 noted, about 48 taps saved"). `taps_saved`
+ * is an estimate (four taps a sentence). `money` is null for a technician. */
+export type TodayStrip = {
+  sentences: number;
+  jobs_saved: number;
+  money: number | null;
+  taps_saved: number;
+  line: Line;
+  month: { sentences: number; jobs: number; money: number | null; line: Line };
+};
+
+/** GET /api/jobs/:id/bill?kind=bill|remind: the message to send the customer, ready for WhatsApp. `wa_url` needs the
+ * customer's phone and `upi_url` needs UPI_ID in the server's environment and money still due; each is null
+ * otherwise. Not for a technician. */
+export type BillMessage = {
+  kind: "bill" | "remind";
+  text: Line;
+  phone: string | null;
+  wa_url: string | null;
+  upi_url: string | null;
+  due: number;
 };

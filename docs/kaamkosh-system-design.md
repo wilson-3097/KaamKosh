@@ -647,6 +647,12 @@ A period that starts before the shop's first record starts on that record's day,
 - On the Jobs mic, the intent `ask_hisaab` (P1 item 11) returns a card `{ kind: "open_chat"; text }`; the app opens the chat and sends that text to `/api/ask`. Before item 11 it stays reply 39.
 - Speed: one model call and a few indexed queries; the target is the same 3 s with keys.
 
+### 6.8 Around the mic (29 Nov)
+
+A voice-first screen needs more than the reply. `backend/src/routes/assist.ts` makes four small reads from data the server already has: `/api/hints` (sentences worth saying, by screen and role), `/api/brief` (the morning line: due today, late, money pending), `/api/today` (sentences saved, jobs saved, money received, taps saved as an estimate of four a sentence, for today and the month) and `/api/jobs/:id/bill` (the bill or reminder text in both scripts, a `wa.me` link when the customer has a phone, a `upi://` link when `UPI_ID` is set and money is due). The server sends nothing to the customer; the app opens the link.
+
+Every say reply also carries `heard` (the sentence with amounts, phone numbers and the customer's name marked as spans; built by the same number reader the rules use, in `say/receipt.ts`) and `reply_lang` (the script the speaker used). Both are computed after the sentence is understood and never change what is saved.
+
 ## 7. Data model
 
 ```mermaid

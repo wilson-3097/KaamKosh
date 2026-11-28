@@ -108,3 +108,7 @@ The held reply is built by running the real save inside a transaction that is ro
 ## 28 Nov, late night: the receipt is derived from the response
 
 `say/receipt.ts` builds the receipt from the finished `SayResponse` (card, reply, intent), inside the same transaction so the job's items are current, and the reason code from the closed set of failure replies. No reply path can skip it: `execute`, the plain failures of the route, the spoken cancel and the held reply all pass through it. A held reply's receipt is the same facts with `commit` and `cancel` as the first next actions.
+
+## 29 Nov: backend follows the design critique
+
+Wilson accepted the product-designer critique (docs/design-critique-2026-11-28.md); the design will be redrawn later, so the backend supports it first. Added: hints, brief, today strip, bill/remind message, `heard` spans, `reply_lang`. Decisions: taps saved is an estimate (four a sentence), labelled as such; the server never sends a WhatsApp message, it returns a link for the app to open; the UPI id is server config (`UPI_ID`), not stored per shop; reply language follows the script of the sentence (Devanagari means hi, otherwise en). Already built before the critique: held read-back, receipt with next actions, line items, advance and part payment, Indian grouping, idempotent retry for offline.

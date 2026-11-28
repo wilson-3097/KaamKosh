@@ -876,3 +876,24 @@ docker compose down -v && docker compose up -d --build
 ```
 
 That deletes the local sample data and recreates it (there is nothing else in it). A fresh clone needs nothing.
+
+---
+
+## 22. Around the mic: hints, the morning line, the value strip, the bill (29 Nov)
+
+All of this is made by the server; the app only draws it. All need a login. Types are in `shared/types.ts`.
+
+**`GET /api/hints?screen=first_run|jobs|job|hisaab|ask`** → `Hints`: `{screen, hints: [{say: Line, why: Line}]}`. "Try saying" chips. Tapping one sends `say` as a typed sentence. The list depends on the role (a technician is not offered "assign"). Any other `screen` is 400.
+
+**`GET /api/brief`** → `Brief`: `line` ("2 jobs due today, 1 late, ₹1,450 pending", or null when there is nothing to say), `due_today`, `late`, `pending_total` (null for a technician), `pending_jobs` (up to three, with `title` and `due_amount` ready to show), `say` (follow-up chips). Show it on Jobs when the app opens; speak it if the user taps it.
+
+**`GET /api/today`** → `TodayStrip`: `sentences` saved today, `jobs_saved`, `money` received (null for a technician), `taps_saved` (an estimate: four a sentence), `line` for today and `month` for the month, both with a ready `line`. For the "value" strip and Hisaab.
+
+**`GET /api/jobs/:id/bill?kind=bill|remind`** → `BillMessage`: `text` (both scripts: items, total, received, due), `phone`, `wa_url` (a `wa.me` link with the English text, null without the customer's phone), `upi_url` (null unless `UPI_ID` is set in the server's `.env` and money is due) and `due`. Not for a technician (403). The app opens `wa_url`; the server sends nothing itself.
+
+**On every `/api/say` reply (new fields, additive):**
+- `heard`: `{text, spans: [{start, end, kind: "money"|"phone"|"name", value?}]}`. The sentence with each amount, phone number and the customer's name marked, so the app can highlight them and let the user fix a wrong one. Offsets are into `text`.
+- `reply_lang`: `"hi"` or `"en"`, the script the speaker used. Show that half of each `Line` in the reply, whatever the app's toggle says.
+- `receipt` and `held` as in section 21 of the earlier notes (unchanged).
+
+Offline: send the same `client_id` again when the network is back; the server saves once (`request_log`), so a queued sentence can be retried safely.

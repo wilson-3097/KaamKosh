@@ -1,0 +1,218 @@
+// What a voice-first screen needs around the mic: sentences to try, the morning line, the value strip, and the
+// bill or reminder to send a customer. All of it is made here; the app only draws it.
+import type { Line } from "@kaamkosh/shared/strings";
+import type { BillMessage, Brief, Hints, TodayStrip } from "@kaamkosh/shared/types";
+import type { FastifyInstance } from "fastify";
+import type { Deps } from "../app.ts";
+import { inr } from "../display.ts";
+import { badRequest, notAllowed, notFound } from "../errors.ts";
+import { shopDb } from "../shopdb.ts";
+import { istDay, istDayStartUtc } from "../time.ts";
+import type { AuthHook } from "./auth.ts";
+import { etag } from "./jobs.ts";
+
+type Role = "solo" | "manager" | "technician";
+type Hint = { say: Line; why: Line };
+const h = (hi: string, en: string, whyHi: string, whyEn: string): Hint => ({
+  say: { hi, en },
+  why: { hi: whyHi, en: whyEn },
+});
+
+const HINTS: Record<string, (role: Role) => Hint[]> = {
+  first_run: (role) => [
+    h(
+      "शर्मा जी की गाड़ी आई, ब्रेक पैड बदले, पंद्रह सौ",
+      "Sharma ji's car came, changed brake pads, 1500",
+      "पूरा काम एक वाक्य में",
+      "A whole job in one sentence",
+    ),
+    h("पाँच सौ मिले", "Got 500", "पैसा मिलने पर", "When money comes in"),
+    role === "technician"
+      ? h("मेरा आज का काम", "My work today", "अपना काम देखें", "See your own work")
+      : h(
+          "शर्मा जी का कितना बाकी है?",
+          "How much does Sharma ji owe?",
+          "बाकी पैसा पूछें",
+          "Ask what is pending",
+        ),
+  ],
+  jobs: (role) => [
+    h(
+      "नया जॉब, गुप्ता जी की स्कूटी, चेन बदली, आठ सौ",
+      "New job, Gupta ji's scooter, chain changed, 800",
+      "नया जॉब बनाएँ",
+      "Start a job",
+    ),
+    ...(role === "technician"
+      ? [h("मेरा आज का काम", "My work today", "अपना काम", "Your own work")]
+      : [h("किसका पैसा बाकी है?", "Whose money is pending?", "बाकी की सूची", "The pending list")]),
+    h("आज कितने जॉब बाकी हैं?", "How many jobs are open today?", "गिनती सुनें", "Hear the counts"),
+  ],
+  job: (role) => [
+    h("पंद्रह सौ मिले", "Got 1500", "इसी जॉब का पैसा", "Money for this job"),
+    h("कल शाम तक देना है", "Due by tomorrow evening", "दिन तय करें", "Set the due day"),
+    ...(role === "technician"
+      ? []
+      : [h("ये जॉब राजू को दो", "Give this job to Raju", "काम सौंपें", "Assign it")]),
+    h("नहीं, बारह सौ", "No, 1200", "रकम सुधारें", "Fix the amount"),
+  ],
+  hisaab: () => [
+    h("पिछले हफ़्ते कितना कमाया?", "How much did I earn last week?", "कमाई", "Earnings"),
+    h("इस महीने कितना बाकी है?", "How much is pending this month?", "बाकी", "Pending"),
+    h("सबसे ज़्यादा किसने दिया?", "Who paid the most?", "बड़ा ग्राहक", "Top customer"),
+  ],
+  ask: () => [
+    h("इस महीने कितने जॉब हुए?", "How many jobs this month?", "गिनती", "Count"),
+    h("किसका पैसा बाकी है?", "Whose money is pending?", "बाकी", "Pending"),
+  ],
+};
+
+const SCREENS = Object.keys(HINTS);
+
+const plural = (n: number, en: [string, string]): string => `${n} ${n === 1 ? en[0] : en[1]}`;
+
+export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
+  const { db } = deps;
+  const scoped = (shopId: number) => shopDb(db, shopId, deps.now);
+
+  app.get("/api/hints", { onRequest: authHook, onSend: etag }, async (req): Promise<Hints> => {
+    const screen = (req.query as { screen?: string }).screen ?? "jobs";
+    const make = HINTS[screen];
+    if (!make || !SCREENS.includes(screen)) throw badRequest();
+    return { screen, hints: make(req.auth.role) };
+  });
+
+  app.get("/api/brief", { onRequest: authHook }, async (req): Promise<Brief> => {
+    const { role, shopId } = req.auth;
+    const today = istDay(deps.now());
+    const jobs = (await scoped(shopId).listJobs()).filter((j) => j.status !== "completed");
+    const dueToday = jobs.filter((j) => j.due === today).length;
+    const late = jobs.filter((j) => j.overdue).length;
+    const money = role !== "technician";
+    const owing = money
+      ? (await scoped(shopId).listJobs())
+          .filter((j) => j.due_amount > 0)
+          .sort((a, b) => b.due_amount - a.due_amount)
+      : [];
+    const pendingTotal = money ? owing.reduce((n, j) => n + j.due_amount, 0) : null;
+    const parts: Line[] = [];
+    if (dueToday)
+      parts.push({
+        hi: `आज ${dueToday} जॉब देने हैं`,
+        en: `${plural(dueToday, ["job", "jobs"])} due today`,
+      });
+    if (late) parts.push({ hi: `${late} देर से हैं`, en: `${late} late` });
+    if (pendingTotal)
+      parts.push({
+        hi: `${inr(pendingTotal)} बाकी है`,
+        en: `${inr(pendingTotal)} pending`,
+      });
+    const line = parts.length
+      ? { hi: parts.map((p) => p.hi).join(", "), en: parts.map((p) => p.en).join(", ") }
+      : null;
+    return {
+      line,
+      due_today: dueToday,
+      late,
+      pending_total: pendingTotal,
+      pending_jobs: owing.slice(0, 3).map((j) => ({
+        job_id: j.id,
+        title: j.labels.title,
+        due_amount: j.labels.due_amount,
+      })),
+      say: pendingTotal
+        ? [
+            h("सबका बाकी बताओ", "Tell me who owes", "सूची सुनें", "Hear the list"),
+            h("आज का काम बताओ", "What is due today?", "आज का काम", "Today's work"),
+          ]
+        : [h("आज का काम बताओ", "What is due today?", "आज का काम", "Today's work")],
+    };
+  });
+
+  app.get("/api/today", { onRequest: authHook }, async (req): Promise<TodayStrip> => {
+    const { userId, shopId, role } = req.auth;
+    const today = istDay(deps.now());
+    const start = istDayStartUtc(today);
+    const monthStart = istDayStartUtc(`${today.slice(0, 7)}-01`);
+    const count = async (from: Date) => {
+      const r = (
+        await db.query<{ sentences: string; jobs: string; money: string | null }>(
+          `SELECT (SELECT count(*) FROM request_log r JOIN "user" u ON u.id = r.user_id
+                    WHERE u.shop_id = $1 AND r.created_at >= $2 AND r.outcome = 'saved'
+                      AND ($3::boolean OR r.user_id = $4)) AS sentences,
+                  (SELECT count(*) FROM job WHERE shop_id = $1 AND created_at >= $2 AND deleted_at IS NULL) AS jobs,
+                  (SELECT sum(u.amount) FROM job_update u JOIN job j ON j.id = u.job_id
+                    WHERE j.shop_id = $1 AND u.created_at >= $2 AND u.deleted_at IS NULL
+                      AND u.amount_kind = 'payment') AS money`,
+          [shopId, from, role !== "technician", userId],
+        )
+      )[0];
+      return {
+        sentences: Number(r?.sentences ?? 0),
+        jobs: Number(r?.jobs ?? 0),
+        money: role === "technician" ? null : Number(r?.money ?? 0),
+      };
+    };
+    const d = await count(start);
+    const m = await count(monthStart);
+    const say = (x: { sentences: number; jobs: number; money: number | null }): Line => ({
+      hi: `${x.sentences} वाक्य, ${x.jobs} जॉब${x.money ? `, ${inr(x.money)} मिले` : ""}`,
+      en: `${plural(x.sentences, ["sentence", "sentences"])}, ${plural(x.jobs, ["job", "jobs"])}${x.money ? `, ${inr(x.money)} received` : ""}`,
+    });
+    return {
+      sentences: d.sentences,
+      jobs_saved: d.jobs,
+      money: d.money,
+      taps_saved: d.sentences * 4,
+      line: say(d),
+      month: { ...m, line: say(m) },
+    };
+  });
+
+  app.get("/api/jobs/:id/bill", { onRequest: authHook }, async (req): Promise<BillMessage> => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const id = Number((req.params as { id: string }).id);
+    if (!Number.isInteger(id) || id < 1) throw notFound();
+    const kind = (req.query as { kind?: string }).kind === "remind" ? "remind" : "bill";
+    const shop = scoped(req.auth.shopId);
+    const d = await shop.getJob(id);
+    if (!d) throw notFound();
+    const j = d.job;
+    const info = await shop.shop();
+    const cust = j.customer_id ? await shop.customer(j.customer_id) : null;
+    const lines = d.items.map((i) => `• ${i.description}: ${inr(i.amount)}`);
+    const name = j.customer ?? "";
+    const en = [
+      kind === "remind"
+        ? `Hello${name ? ` ${name}` : ""}, a gentle reminder from ${info.name}.`
+        : `Hello${name ? ` ${name}` : ""}, your bill from ${info.name}.`,
+      ...lines,
+      `Total: ${inr(j.total)}`,
+      ...(j.paid > 0 ? [`Received: ${inr(j.paid)}`] : []),
+      `Due: ${inr(j.due_amount)}`,
+    ].join("\n");
+    const hi = [
+      kind === "remind"
+        ? `नमस्ते${j.customer_hi ? ` ${j.customer_hi}` : ""}, ${info.name} की ओर से एक याद दिलाना।`
+        : `नमस्ते${j.customer_hi ? ` ${j.customer_hi}` : ""}, ${info.name} का बिल।`,
+      ...lines,
+      `कुल: ${inr(j.total)}`,
+      ...(j.paid > 0 ? [`मिले: ${inr(j.paid)}`] : []),
+      `बाकी: ${inr(j.due_amount)}`,
+    ].join("\n");
+    const digits = (cust?.phone ?? "").replace(/\D/g, "").slice(-10);
+    const phone = digits.length === 10 ? digits : null;
+    const upi = (deps.env.UPI_ID ?? "").trim();
+    const upiOk = /^[\w.-]{2,}@[A-Za-z][\w.-]{1,}$/.test(upi) && j.due_amount > 0;
+    return {
+      kind,
+      text: { hi, en },
+      phone,
+      wa_url: phone ? `https://wa.me/91${phone}?text=${encodeURIComponent(en)}` : null,
+      upi_url: upiOk
+        ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(info.name)}&am=${j.due_amount}&cu=INR&tn=${encodeURIComponent(`Job ${j.number}`)}`
+        : null,
+      due: j.due_amount,
+    };
+  });
+}

@@ -2,9 +2,17 @@
 
 Manage Work. Remember Work. Prove Work.
 
-A voice-first job log for repair technicians and small service shops: say what you did, and the job is saved.
+A voice-first job register for Indian trade shops (garage, electrician, plumber, AC and appliance repair). Say one sentence in Hindi, Hinglish or English ("Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila") and the job, the priced tasks, the bill, the advance and the balance exist. No form, no typing.
 
-Work in progress.
+**What the backend does, so the app only has to draw it**
+- Reads speech (Sarvam) and text with rules first and a model (Claude, Groq or Gemini) second; the rules are the ceiling, so a wrong model answer cannot save a wrong rupee.
+- Read-back, then save: a sentence can be held for 4 seconds ("haan" / "nahi" / tap) before it is written.
+- Every reply carries a receipt: what happened, what changed (before and after), success or failure and why, and the next actions.
+- Priced tasks, advance, part payment and due, in Indian rupee grouping; all labels and dates in both scripts.
+- Around the mic: "try saying" hints, a morning line, a value strip, and a ready WhatsApp bill or reminder.
+- Roles: solo owner, manager, technician (Work Passport). Hisaab, the Ask chat, customers and CSV export.
+
+Status: backend feature-complete for the designed screens; the web app is being connected to it. Due Mon 30 Nov 2026.
 
 ## Layout
 

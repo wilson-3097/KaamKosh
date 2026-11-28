@@ -1,7 +1,8 @@
 // The receipt of every reply (voice-first plan, Phase 4): what happened, what was updated, whether it worked, why
 // not, and what to do next. Built from the response itself, so no reply can lack one.
 import type { Line } from "@kaamkosh/shared/strings";
-import type { JobSummary, NextAction, Receipt, SayResponse } from "@kaamkosh/shared/types";
+import type { Heard, JobSummary, NextAction, Receipt, SayResponse } from "@kaamkosh/shared/types";
+import { findNumbers, phoneSpans, tokenize } from "./numbers.ts";
 
 const L = (en: string, hi: string): Line => ({ en, hi });
 const FIELD_LABEL: Record<string, Line> = {
@@ -404,4 +405,45 @@ export function heldReceipt(r: Receipt, heldId: string): Receipt {
       ...r.next.filter((n) => n.action === "say"),
     ],
   };
+}
+
+/** The sentence as heard, with the parts the app should mark so a wrong amount or name is caught at a glance: each
+ * amount (with its value), each phone number, and the customer's name when it was said. Null without a transcript. */
+export function heardOf(transcript: string | null, card: SayResponse["card"]): Heard | null {
+  if (!transcript) return null;
+  const { tokens } = tokenize(transcript);
+  const spans: Heard["spans"] = [];
+  const phones = phoneSpans(
+    tokens,
+    transcript,
+    /(phone|number|नंबर|नम्बर|mobile|मोबाइल)/i.test(transcript),
+  );
+  const inPhone = (i: number) => phones.some((p) => i >= p.start && i < p.end);
+  for (const p of phones) {
+    const a = tokens[p.start];
+    const b = tokens[p.end - 1];
+    if (a && b) spans.push({ start: a.start, end: b.end, kind: "phone" });
+  }
+  for (const n of findNumbers(tokens)) {
+    if (inPhone(n.start)) continue;
+    const a = tokens[n.start];
+    const b = tokens[n.end - 1];
+    if (a && b) spans.push({ start: a.start, end: b.end, kind: "money", value: n.value });
+  }
+  const name = card?.kind === "saved" ? card.job.customer : null;
+  if (name) {
+    const at = transcript.toLowerCase().indexOf(name.toLowerCase().replace(/ ji$/, ""));
+    if (at >= 0)
+      spans.push({ start: at, end: at + name.replace(/ ji$/i, "").length, kind: "name" });
+  }
+  return { text: transcript, spans: spans.sort((x, y) => x.start - y.start) };
+}
+
+/** Which half of a two-script reply suits the speaker: Devanagari in the sentence is "hi", anything else "en"; null
+ * when nothing was said (the app keeps its own setting). */
+export function replyLangOf(transcript: string | null): "hi" | "en" | null {
+  if (!transcript?.trim()) return null;
+  const deva = (transcript.match(/[ऀ-ॿ]/g) ?? []).length;
+  const latin = (transcript.match(/[A-Za-z]/g) ?? []).length;
+  return deva >= latin ? "hi" : "en";
 }

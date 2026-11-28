@@ -8,6 +8,7 @@ import type { Db } from "./db.ts";
 import { ApiException, textOk } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAsk } from "./routes/ask.ts";
+import { registerAssist } from "./routes/assist.ts";
 import { registerAuth } from "./routes/auth.ts";
 import { registerHisaab } from "./routes/hisaab.ts";
 import { registerJobs } from "./routes/jobs.ts";
@@ -139,6 +140,7 @@ export function buildApp(
   registerJobs(app, deps, authHook);
   registerHisaab(app, deps, authHook);
   registerWork(app, deps, authHook);
+  registerAssist(app, deps, authHook);
   // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
   app.register(multipart, {
     limits: { fileSize: MAX_AUDIO_BYTES, files: 1, fields: 12, fieldSize: 8 * 1024 },

@@ -39,7 +39,7 @@ import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
-import { heldReceipt, receiptOf } from "./receipt.ts";
+import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
@@ -341,6 +341,10 @@ async function execute(
     const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
     const receipt = receiptOf(res, jobId === null ? [] : await shop.items(jobId));
     if (receipt) res.receipt = receipt;
+    const heard = heardOf(meta.transcript, res.card);
+    if (heard) res.heard = heard;
+    const lang = replyLangOf(meta.transcript);
+    if (lang) res.reply_lang = lang;
     // A preview builds the reply and the card, then rolls everything back: nothing is kept.
     if (preview) throw new Preview(res);
     await storeOn(
