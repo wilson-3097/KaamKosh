@@ -1,6 +1,10 @@
 #!/bin/sh
 # The fresh-clone check of design section 12. Usage: scripts/smoke.sh [base-url]   (default http://localhost:8080)
 # Needs only curl and grep. Exits non-zero on the first failure.
+# Each line it saves is undone straight away, so a run that passes leaves the data as it found it. A run that fails
+# part-way leaves its last saved line in place, and the next run stops at "2 earlier jobs": reset the local database
+# with `docker compose down -v` and start again. With model keys set, the model reads the typed lines, so a failure
+# can also be the model's; the same lines pass with no key.
 set -eu
 base="${1:-http://localhost:8080}"
 
