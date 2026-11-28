@@ -40,8 +40,9 @@ test("health with every key set", async () => {
 });
 
 test("one key turns the model on, with Groq's base URL and model as the defaults", async () => {
+  // The same Groq key also turns speech on, through Whisper (Phase 6).
   assert.deepEqual((await health({ LLM_API_KEY: "y" })).mode, {
-    speech: "none",
+    speech: "sarvam",
     nlu: "model",
     limited: false,
   });

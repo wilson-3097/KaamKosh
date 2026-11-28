@@ -276,3 +276,7 @@ ALTER TABLE say_trace ENABLE ROW LEVEL SECURITY;
 -- for "Sharma ji"). They live on the row, so they go with it. At most five each, oldest first out.
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
 ALTER TABLE machine ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
+
+-- Phase 6: the words exactly as heard (never cut) and the engine that heard them.
+ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS heard_raw text;
+ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS engine text;

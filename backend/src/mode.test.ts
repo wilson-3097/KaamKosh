@@ -8,7 +8,7 @@ import { closeTestDb, IST_0001, type Kit, makeKit } from "./testkit.ts";
 after(closeTestDb);
 
 const KEYS = { SARVAM_API_KEY: "s", LLM_API_KEY: "l" };
-const AUDIO = { bytes: new Uint8Array(500), type: "audio/webm", name: "a.webm" };
+const AUDIO = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
 const ok = () =>
   new Response(JSON.stringify({ transcript: "Sharma ji ke yahan pehle kya kiya tha?" }));
 const mode = async (kit: Kit, token: string) =>

@@ -60,6 +60,12 @@ export const STT_MODEL = "saaras:v4";
 export const STT_MODE = "codemix"; // T1 may switch it to "translit"
 export const STT_LANGUAGE = "hi-IN";
 export const STT_MAX_KEYTERMS = 50;
+// Phase 6: Groq's Whisper hears the audio when Sarvam fails, times out or is rate limited. The model name is
+// unconfirmed until it is run with a real key; set WHISPER_MODEL to change it without a code change.
+export const WHISPER_DEFAULT_MODEL = "whisper-large-v3-turbo";
+export const WHISPER_TIMEOUT_MS = 6000;
+/** A recording shorter than this has no speech in it; it is refused before any call (a few hundred ms of audio). */
+export const MIN_AUDIO_BYTES = 1500;
 
 // The model. One key turns it on; the base URL and model can come from the environment.
 export const LLM_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";

@@ -141,7 +141,7 @@ export function sentenceOf(fields: Record<string, string>, audio: Audio | null):
 }
 
 export type Heard =
-  | { ok: true; text: string }
+  | { ok: true; text: string; raw: string; engine: "sarvam" | "whisper" }
   | { ok: false; mode: Mode; line: Line; retry: boolean };
 
 /**
@@ -167,13 +167,13 @@ export async function hear(
   timing.stt = stt.ms;
   if (!stt.ok) {
     if (stt.why === "payment" || stt.why === "auth") {
-      switchOff(deps, "sarvam");
+      switchOff(deps, stt.engine);
       return fail(await modeFor(deps, { id: auth.userId }), REPLY_23, false);
     }
     return fail(mode, REPLY_22, true);
   }
   await countSpeech(deps.db, auth.userId, deps.now());
-  return { ok: true, text: stt.text };
+  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine };
 }
 
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
@@ -233,6 +233,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
         counted = true;
         input.text = heard.text;
+        input.raw = heard.raw;
+        input.engine = heard.engine;
         if (heard.text === "") {
           // Silence in the hands-free window is the usual case: nothing to say back.
           const res = inWindow

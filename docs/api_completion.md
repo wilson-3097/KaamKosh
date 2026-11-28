@@ -984,3 +984,8 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 - A place said with other work in the sentence ("address Rohini hai, brake pad badle") is no longer saved as a place edit that loses the work; a place stops before "mein", "par", "side", "ke paas".
 - Digits that make 8 to 12 digits but no valid mobile number, after "number", are never read as a bill. Roman spellings of Hindi numbers 29 to 98 ("unnaas", "tirasi", "athattar") are read, so "unnaas sau" is 4900, not 100.
 - More phrases: remove ("is job ko hata do", "remove this job"), take ("main lunga"), own work ("mere kaam", "what are my jobs today").
+
+**Hearing: a backup and the exact words (Phase 6).**
+- Speech is heard by Sarvam first and by Groq's Whisper (`whisper-large-v3-turbo`, set `WHISPER_MODEL` to change it) when Sarvam has no key, is switched off, fails, times out or is rate limited. It uses the same Groq key as the model (`LLM_API_KEY`) and only on Groq's own endpoint. `mode.speech` keeps its two values: `"sarvam"` means a mic works through either engine, `"none"` that neither does. The shop's names go to Whisper as its prompt. The model name is unconfirmed until it is run once with a real key.
+- A recording under 1,500 bytes is no speech and is refused without a call (`transcript: ""`, the usual "Nothing heard" reply). A text Whisper makes up on silence ("Thank you for watching", "धन्यवाद", subtitle credits), or a clip it judges silent, is treated the same.
+- `say_trace` keeps the full text as heard (`heard_raw`, never cut at 300 characters) and the engine (`sarvam` or `whisper`). No audio is kept.

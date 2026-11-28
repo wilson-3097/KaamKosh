@@ -66,6 +66,9 @@ export type SayInput = {
   jobId: number | null;
   create: boolean; // P1 item 1
   clientId: string;
+  /** Phase 6: for a spoken sentence, the words exactly as heard (not cut) and the engine that heard them. */
+  raw?: string;
+  engine?: string;
   /** The claim's created_at, from `claim`: the token that lets this run store its response. */
   claimedAt: string;
   /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
@@ -335,7 +338,14 @@ class Preview extends Error {
 async function execute(
   deps: Deps,
   auth: Auth,
-  meta: { clientId: string; token: string; source: string; transcript: string | null },
+  meta: {
+    clientId: string;
+    token: string;
+    source: string;
+    transcript: string | null;
+    raw?: string;
+    engine?: string;
+  },
   timing: { stt: number; nlu: number },
   work: Work,
   known?: Mode,
@@ -381,7 +391,7 @@ async function execute(
     if (done.trace && done.outcome !== null) {
       const t = done.trace;
       await q.query(
-        "INSERT INTO say_trace (shop_id, user_id, client_id, source, heard, intent, outcome, model, read, checked, notes, bank) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+        "INSERT INTO say_trace (shop_id, user_id, client_id, source, heard, intent, outcome, model, read, checked, notes, bank, heard_raw, engine) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
         [
           auth.shopId,
           auth.userId,
@@ -395,6 +405,8 @@ async function execute(
           JSON.stringify(t.checked ?? null),
           JSON.stringify(t.notes ?? []),
           JSON.stringify(done.bank ?? t.bank ?? null),
+          meta.raw ?? meta.transcript,
+          meta.engine ?? null,
         ],
       );
     }
@@ -432,6 +444,8 @@ export async function runSentence(
     token: input.claimedAt,
     source: input.source,
     transcript: input.text,
+    raw: input.raw,
+    engine: input.engine,
   };
   const work: Work = async (shop, q, now) => {
     if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();

@@ -4,7 +4,7 @@ import type { Deps } from "./app.ts";
 import { STT_URL } from "./config.ts";
 import { transcribe } from "./stt.ts";
 
-const audio = { bytes: new Uint8Array([1, 2, 3]), type: "audio/webm", name: "a.webm" };
+const audio = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
 type Call = { url: string; init: RequestInit };
 
 function deps(
@@ -151,4 +151,79 @@ test("a transcript over 300 code points is cut between words, and never inside a
   // a short one is unchanged, and a Devanagari one is counted in code points
   assert.equal(await heard("do hazaar paanch sau rupaye liye"), "do hazaar paanch sau rupaye liye");
   assert.ok(Array.from(await heard("अ ".repeat(200))).length <= 300);
+});
+
+// ---------------------------------------------------------------- Phase 6: Groq's Whisper as the backup
+
+const BOTH = { SARVAM_API_KEY: "s", LLM_API_KEY: "g" };
+const whisperJson = (text: string, noSpeech = 0.01) =>
+  json({ text, segments: [{ no_speech_prob: noSpeech }] });
+
+test("Sarvam failing, Whisper hears the audio, with the shop's names as its prompt", async () => {
+  const { d, calls } = deps(
+    (c) => (c.url === STT_URL ? json({}, 500) : whisperJson("शर्मा जी की Swift")),
+    BOTH,
+  );
+  const r = await transcribe(audio, ["Sharma ji", "Swift"], d);
+  assert.ok(r.ok && r.engine === "whisper" && r.text === "शर्मा जी की Swift");
+  assert.equal(calls.length, 2);
+  assert.match((calls[1] as Call).url, /\/audio\/transcriptions$/);
+  const form = (calls[1] as Call).init.body as FormData;
+  assert.equal(form.get("language"), "hi");
+  assert.equal(form.get("prompt"), "Sharma ji, Swift");
+});
+
+test("with no Sarvam key, Whisper alone hears; with neither key nothing is called", async () => {
+  const only = deps(() => whisperJson("brake pad badla"), { LLM_API_KEY: "g" });
+  const r = await transcribe(audio, [], only.d);
+  assert.ok(r.ok && r.engine === "whisper");
+  const none = deps(() => json({}), {});
+  assert.deepEqual(await transcribe(audio, [], none.d), {
+    ok: false,
+    why: "auth",
+    engine: "sarvam",
+    ms: 1,
+  });
+  assert.equal(none.calls.length, 0);
+});
+
+test("a line Whisper makes up on silence, or a clip it judges silent, is no speech", async () => {
+  for (const said of [
+    "Thank you for watching.",
+    "धन्यवाद",
+    "Subtitles by the Amara.org community",
+  ]) {
+    const { d } = deps(() => whisperJson(said), { LLM_API_KEY: "g" });
+    const r = await transcribe(audio, [], d);
+    assert.ok(r.ok && r.text === "" && r.raw === "", said);
+  }
+  const quiet = deps(() => whisperJson("kuch bhi", 0.9), { LLM_API_KEY: "g" });
+  const q = await transcribe(audio, [], quiet.d);
+  assert.ok(q.ok && q.text === "");
+  const real = deps(() => whisperJson("Thank you, Sharma ji ki Swift ka kaam hua"), {
+    LLM_API_KEY: "g",
+  });
+  const ok = await transcribe(audio, [], real.d);
+  assert.ok(ok.ok && ok.text.startsWith("Thank you"));
+});
+
+test("a recording too short to hold speech is empty, with no call; both engines failing keeps the first failure", async () => {
+  const short = deps(() => json({ transcript: "x" }), BOTH);
+  const r = await transcribe({ ...audio, bytes: new Uint8Array(100) }, [], short.d);
+  assert.ok(r.ok && r.text === "");
+  assert.equal(short.calls.length, 0);
+  const down = deps(() => json({}, 429), BOTH);
+  const f = await transcribe(audio, [], down.d);
+  assert.deepEqual(f.ok, false);
+  assert.ok(!f.ok && f.why === "rate_limit" && f.engine === "sarvam");
+});
+
+test("Whisper is not called on another model host, which has no such model", async () => {
+  const { d, calls } = deps(() => json({}, 500), {
+    LLM_API_KEY: "g",
+    LLM_BASE_URL: "https://example.test/v1",
+  });
+  const r = await transcribe(audio, [], d);
+  assert.equal(r.ok, false);
+  assert.equal(calls.length, 0);
 });

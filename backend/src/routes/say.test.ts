@@ -89,7 +89,7 @@ test("a row with no response is 409 while young, and the request runs once it is
 test("a malformed request is a 400", async () => {
   const kit = await makeKit();
   const token = await kit.login("9000000001", "1111");
-  const audio = { bytes: new Uint8Array([1, 2, 3]), type: "audio/webm", name: "a.webm" };
+  const audio = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
   const cases: [string, Record<string, string>, typeof audio | undefined][] = [
     ["no client_id", { client_id: "" }, undefined],
     ["a client_id over 64", { client_id: "x".repeat(65), text: "hello" }, undefined],
@@ -145,7 +145,7 @@ test("a JSON body is a 400", async () => {
 test("audio with no speech key is reply 23, whatever the codec parameters", async () => {
   const kit = await makeKit();
   const token = await kit.login("9000000001", "1111");
-  const bytes = new Uint8Array(1000);
+  const bytes = new Uint8Array(2000);
   for (const type of ["audio/webm", "audio/webm;codecs=opus", "audio/mp4", "audio/wav"]) {
     const r = await kit.sayRaw(token, {}, { bytes, type, name: "a.webm" });
     assert.equal(r.status, 200, type);
@@ -445,7 +445,7 @@ test("only the speech key: no model call", async () => {
 });
 
 test("only the model key: audio is reply 23, typed text goes to the model", async () => {
-  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const kit = await makeKit({ env: { GEMINI_API_KEY: "l" } });
   const token = await kit.login("9000000001", "1111");
   assert.equal(
     body(await kit.sayRaw(token, {}, AUDIO)).reply?.en,
@@ -1695,4 +1695,24 @@ test("'TV repair 1000, fan 500, advance 300' is a bill of 1500 with 300 received
       ["fan", 500],
     ],
   );
+});
+
+test("a spoken sentence leaves its exact words and the engine that heard them in the trace; Whisper hears when Sarvam fails", async () => {
+  const kit = await makeKit({ env: KEYS });
+  const token = await kit.login("9000000001", "1111");
+  kit.respond(() => json({ transcript: IMRAN_LINE }));
+  await kit.sayRaw(token, { source: "voice" }, AUDIO);
+  kit.respond((url) =>
+    url.includes("/audio/transcriptions") ? json({ text: IMRAN_LINE }) : json({}, 500),
+  );
+  const r = await kit.sayRaw(token, { source: "voice", client_id: "w2" }, AUDIO);
+  assert.equal(body(r).transcript, IMRAN_LINE);
+  const rows = await kit.db.query<{ engine: string; heard_raw: string }>(
+    "SELECT engine, heard_raw FROM say_trace ORDER BY id",
+  );
+  assert.deepEqual(
+    rows.map((x) => x.engine),
+    ["sarvam", "whisper"],
+  );
+  assert.ok(rows.every((x) => x.heard_raw === IMRAN_LINE));
 });
