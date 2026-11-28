@@ -150,3 +150,11 @@ Keys go into `.env` straight from each console; the deploy script then copies th
 - Deepgram:
   - https://deepgram.com/pricing
   - https://developers.deepgram.com/docs/pre-recorded-audio
+
+## Before the demo: what the checks do not prove
+
+- `GET /api/health` and `scripts/smoke.sh` use typed text, so the rules parser answers; a wrong Groq, Gemini or Sarvam key, or an empty balance, still shows green. Before judges arrive, say one sentence by voice and read the `engine` in the sent reply, and check the Sarvam and Groq balances.
+- Run `scripts/smoke.sh` only against a freshly seeded database and not with a login someone is using: it taps Undo on the last change of the user it logs in as.
+- One user may send 40 sentences a minute (`LIMITS.sayPerUser`); more answers 429 with `Retry-After`. The provider daily caps are in `config.ts`.
+- Do not deploy during judging: the login limits and provider switches live in memory and reset with the task.
+

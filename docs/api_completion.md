@@ -206,7 +206,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
 | 409 | `mobile_taken` | Sign-up: this number already has an account. Send the person to the login |
-| 413 | `too_large` | Text over 300 characters, or audio over 300,000 bytes |
+| 413 | `too_large` | Text over 300 characters, or audio over 800,000 bytes |
 | 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
 | 500, 503 | `server_error` | Anything unexpected |
 
@@ -415,7 +415,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | `screen` | yes | The screen the mic is on: `jobs` (the list), `job` (a job page is open), `home` (the manager's home), `summary` (the Summary tab) or `mywork` (My work). Only `job` changes what the server does: it needs `job_id`, unless `create` is `"true"` |
 | `source` | yes | `typed` (the text box), `voice` (you send `audio`), `device_speech` (text from the phone's own speech recognition), `choice` (the user tapped a choice card) |
 | `text` | one of | The sentence. Up to 300 characters |
-| `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
+| `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 800,000 bytes. Record at most 25 seconds |
 | `job_id` | when `screen=job` (not when `create` is `"true"`) | The open job's `id`. Also send it when answering a choice card that carries a `job_id`. Ignored when `create` is `"true"` |
 | `create` | only for a choice | `"true"` when the tapped choice has `create: true`, and on the job page's "New job" tap. It wins over `job_id`: the page's job is not used to find the sentence's job, so the tap never saves onto it |
 | `in_cancel_window` | hands-free only | `"true"` when this audio was heard in the few seconds after a reply was spoken (see "Hands-free" below) |

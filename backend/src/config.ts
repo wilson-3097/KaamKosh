@@ -18,7 +18,7 @@ export const FEATURES: Feature[] = [
 export const MAX_ID = 2_147_483_647; // a Postgres integer: a bigger id is no row
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)
-export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
+export const MAX_AUDIO_BYTES = 800_000; // a 25 s clip from Safari (audio/mp4) can pass 300 KB; nginx allows 1m
 export const AUDIO_TYPES = {
   "audio/webm": ".webm",
   "audio/mp4": ".m4a",
@@ -36,6 +36,7 @@ export const LIMITS = {
   signupAll: [200, HOUR], // sign-up OTPs asked in all
   teamCodeAddress: [10, HOUR], // wrong team codes per address
   teamCodeAll: [50, HOUR], // wrong team codes in all
+  sayPerUser: [40, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
 } as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later

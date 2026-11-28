@@ -350,3 +350,11 @@ test("'500 liye, 200 baaki' on a job that already has a bill is a payment on it,
   assert.equal(after_?.total, before?.total, "the bill is unchanged");
   assert.equal(after_?.paid, (before?.paid ?? 0) + 500, JSON.stringify([r.reply, before, after_]));
 });
+
+test("more than 40 sentences a minute from one user answers 429 with a wait", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000001", "1111");
+  let last = 200;
+  for (let i = 0; i < 41; i++) last = (await kit.sayRaw(t, { text: "aaj kitna kamaya" })).status;
+  assert.equal(last, 429);
+});

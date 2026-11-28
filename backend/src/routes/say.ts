@@ -5,7 +5,7 @@ import type { Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { AUDIO_TYPES, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
+import { AUDIO_TYPES, LIMITS, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
@@ -35,7 +35,7 @@ import { type ShopDb, shopDb } from "../shopdb.ts";
 import { type Audio, transcribe } from "../stt.ts";
 import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
-import type { Auth, AuthHook } from "./auth.ts";
+import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
 
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
@@ -179,7 +179,10 @@ export async function hear(
 }
 
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
-  app.post("/api/say", { onRequest: authHook }, async (req) => {
+  const takeSay = limiterOf(deps.now, LIMITS.sayPerUser);
+  app.post("/api/say", { onRequest: authHook }, async (req, reply) => {
+    // one slot per sentence, never given back: more than 40 a minute from one user answers 429 with Retry-After
+    takeSay(`u${req.auth.userId}`, reply);
     const { fields, audio } = await readForm(req);
     const auth = req.auth;
 
