@@ -82,3 +82,58 @@ export const PAYMENT_LINE = {
   pending: { en: "Pending", hi: "बाकी" },
   partial: { en: "Part paid", hi: "कुछ मिले" },
 } as const satisfies Record<string, Line>;
+
+const MONTH_FULL_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const MONTH_FULL_HI = [
+  "जनवरी",
+  "फ़रवरी",
+  "मार्च",
+  "अप्रैल",
+  "मई",
+  "जून",
+  "जुलाई",
+  "अगस्त",
+  "सितंबर",
+  "अक्टूबर",
+  "नवंबर",
+  "दिसंबर",
+];
+const monthIndex = (ym: string) => Number(ym.slice(5, 7)) - 1;
+/** "2026-10" as "October 2026" / "अक्टूबर 2026". */
+export const monthLabel = (ym: string): Line => ({
+  en: `${MONTH_FULL_EN[monthIndex(ym)]} ${ym.slice(0, 4)}`,
+  hi: `${MONTH_FULL_HI[monthIndex(ym)]} ${ym.slice(0, 4)}`,
+});
+/** "2026-10" as "Oct" / "अक्टू" for a chart's axis. */
+export const monthShort = (ym: string): Line => ({
+  en: MON_EN[monthIndex(ym)] as string,
+  hi: MON_HI[monthIndex(ym)] as string,
+});
+/** "Nov 1 – 28, 2026" for the days of a month so far (from and to are "YYYY-MM-DD"). */
+export function rangeLine(from: string, to: string): Line {
+  const a = dayParts(from);
+  const b = dayParts(to);
+  const y = to.slice(0, 4);
+  return {
+    en: `${MON_EN[a.m]} ${a.d} – ${a.m === b.m ? "" : `${MON_EN[b.m]} `}${b.d}, ${y}`,
+    hi: `${a.d} ${MON_HI[a.m]} – ${b.d} ${MON_HI[b.m]} ${y}`,
+  };
+}
+/** "21 jobs" / "1 job" and its Hindi. */
+export const jobsLine = (n: number): Line => ({
+  en: `${n} ${n === 1 ? "job" : "jobs"}`,
+  hi: `${n} जॉब`,
+});

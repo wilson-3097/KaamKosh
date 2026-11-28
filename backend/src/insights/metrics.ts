@@ -2,9 +2,12 @@
 // This is the shop-filtered accessor for these counts: every query starts from `job j WHERE j.shop_id = $1`, leaves
 // out removed jobs and removed updates, and binds every value as a parameter. The only text put into SQL comes
 // from the fixed fragments below, never from a request or the model. Days are India days, both ends included.
+
+import type { Trade } from "@kaamkosh/shared/trades";
 import type { Hisaab, Measure } from "@kaamkosh/shared/types";
-import { OTHER_WORK } from "@kaamkosh/shared/workTypes";
+import { OTHER_WORK, OTHER_WORK_LABEL, WORK_TYPES } from "@kaamkosh/shared/workTypes";
 import type { Db } from "../db.ts";
+import { inr, jobsLine, monthLabel, monthShort, rangeLine } from "../display.ts";
 import { addDays, istDay, istDayStartUtc } from "../time.ts";
 
 export type { Measure };
@@ -205,7 +208,7 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
   const first = await m.firstDay();
 
   // The last six months, oldest first. A month that ended before the shop's first record is left out, never ₹0.
-  const months: Hisaab["months"] = [];
+  const months: { month: string; earned: number; spent: number }[] = [];
   for (let k = 5; k >= 0; k--) {
     const mm = addMonths(month, -k);
     const days = monthDays(mm, today);
@@ -218,7 +221,7 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
   const types = await m.table("earned", thisMonth, "work_type");
   const top = types.filter((r) => r.key !== OTHER_WORK).slice(0, TOP_TYPES);
   const rest = types.filter((r) => !top.includes(r));
-  const work_types: Hisaab["work_types"] = top.map((r) => ({
+  const work_types: { type: string; jobs: number; value: number }[] = top.map((r) => ({
     type: r.key,
     jobs: r.jobs,
     value: r.value ?? 0,
@@ -238,7 +241,10 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
   const byJobs = (a: Row, b: Row) => b.jobs - a.jobs || (b.value ?? 0) - (a.value ?? 0);
   const peopleRows = (rows: Row[]) =>
     rows.map((r) => ({ id: Number(r.key), name: r.label, jobs: r.jobs, value: r.value ?? 0 }));
-  const people: Hisaab["people"] =
+  const people: {
+    kind: "customers" | "technicians";
+    rows: { id: number; name: string; jobs: number; value: number }[];
+  } =
     kind === "team"
       ? {
           kind: "technicians",
@@ -253,18 +259,87 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
 
   const earnedValue = earned.value ?? 0;
   const spentValue = spent.value ?? 0;
+  const average = earned.jobs === 0 ? null : Math.round(earnedValue / earned.jobs);
+  const pct = (v: number, max: number) => (max <= 0 ? 0 : Math.round((v / max) * 100));
+  const maxMonth = Math.max(0, ...months.flatMap((x) => [x.earned, x.spent]));
+  const maxType = Math.max(0, ...work_types.map((x) => x.value));
+  const maxPerson = Math.max(0, ...people.rows.map((x) => x.value));
+  const trade =
+    (await db.query<{ trade: string }>("SELECT trade FROM shop WHERE id = $1", [shopId]))[0]
+      ?.trade ?? "general";
+  const typeLabel = (id: string) =>
+    id === OTHER_WORK
+      ? OTHER_WORK_LABEL
+      : (WORK_TYPES[trade as Trade]?.find((t) => t.id === id)?.label ?? OTHER_WORK_LABEL);
+  const spoken = await db.query<{ id: number; hi: string }>(
+    kind === "team"
+      ? `SELECT id, coalesce(name_spoken, name) AS hi FROM "user" WHERE shop_id = $1`
+      : `SELECT id, coalesce(name_spoken, name) AS hi FROM customer WHERE shop_id = $1`,
+    [shopId],
+  );
+  const hiOf = new Map(spoken.map((r) => [r.id, r.hi]));
+  const lastMonthName = monthLabel(addMonths(month, -1));
+  const lastValue = last.value ?? 0;
+  const monthsAvailable: Hisaab["available_months"] = [];
+  if (first !== null)
+    for (let ym = today.slice(0, 7); ym >= first.slice(0, 7); ym = addMonths(ym, -1))
+      monthsAvailable.push({ month: ym, label: monthLabel(ym) });
   return {
     month,
     earned: {
       value: earnedValue,
       jobs: earned.jobs,
-      average: earned.jobs === 0 ? null : Math.round(earnedValue / earned.jobs),
-      last_month: last.value ?? 0,
+      average,
+      last_month: lastValue,
+      value_label: inr(earnedValue),
+      summary: {
+        en: `${jobsLine(earned.jobs).en}${average === null ? "" : ` · ${inr(average)} per job`}`,
+        hi: `${jobsLine(earned.jobs).hi}${average === null ? "" : ` · ${inr(average)} प्रति जॉब`}`,
+      },
+      last_month_line: {
+        en: `${lastMonthName.en.split(" ")[0]} ${inr(lastValue)}`,
+        hi: `${lastMonthName.hi.split(" ")[0]} ${inr(lastValue)}`,
+      },
     },
-    spent: { value: spentValue, kept: earnedValue - spentValue },
-    pending: { value: pending.value ?? 0, jobs: pending.jobs },
-    months,
-    work_types,
-    people,
+    spent: {
+      value: spentValue,
+      kept: earnedValue - spentValue,
+      value_label: inr(spentValue),
+      kept_label: inr(earnedValue - spentValue),
+    },
+    pending: {
+      value: pending.value ?? 0,
+      jobs: pending.jobs,
+      value_label: inr(pending.value ?? 0),
+      jobs_label: jobsLine(pending.jobs),
+    },
+    months: months.map((x) => ({
+      ...x,
+      label: monthShort(x.month),
+      earned_label: inr(x.earned),
+      spent_label: inr(x.spent),
+      earned_pct: pct(x.earned, maxMonth),
+      spent_pct: pct(x.spent, maxMonth),
+    })),
+    work_types: work_types.map((x) => ({
+      ...x,
+      label: typeLabel(x.type),
+      jobs_label: jobsLine(x.jobs),
+      value_label: inr(x.value),
+      pct: pct(x.value, maxType),
+    })),
+    people: {
+      kind: people.kind,
+      rows: people.rows.map((x) => ({
+        ...x,
+        name_hi: hiOf.get(x.id) ?? x.name,
+        jobs_label: jobsLine(x.jobs),
+        value_label: inr(x.value),
+        pct: pct(x.value, maxPerson),
+      })),
+    },
+    range: rangeLine(thisMonth.from, thisMonth.to),
+    month_label: monthLabel(month),
+    available_months: monthsAvailable,
   };
 }

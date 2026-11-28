@@ -6,6 +6,7 @@ import type { MyWork, Passport, Stamp } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
 import type { Db } from "../db.ts";
+import { dayKey, monthLabel } from "../display.ts";
 import { notFound } from "../errors.ts";
 import type { Pairs } from "../say/types.ts";
 import { lineOf } from "../shopdb.ts";
@@ -13,6 +14,7 @@ import { type AuthHook, triesLimiter } from "./auth.ts";
 
 type WorkRow = {
   job_id: number;
+  number: number;
   at: string;
   customer: string | null;
   customer_hi: string | null;
@@ -28,7 +30,7 @@ type WorkRow = {
  * team job "employer" unless the worker confirmed it themself. */
 async function workRows(db: Db, userId: number, shopId: number): Promise<WorkRow[]> {
   return db.query<WorkRow>(
-    `SELECT j.id AS job_id, j.completed_at AS at, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
+    `SELECT j.id AS job_id, j.number, j.completed_at AS at, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
             m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi,
             (j.confirmed_at IS NOT NULL AND s.kind = 'team' AND j.confirmed_by IS DISTINCT FROM $1) AS attested,
             lw.work_done, lw.diagnosis, lw.translations AS t
@@ -54,6 +56,22 @@ async function workRows(db: Db, userId: number, shopId: number): Promise<WorkRow
 // Work done, else the finding; never the complaint or the need, which are more likely to name a customer.
 const workOf = (r: WorkRow): Line | null =>
   r.work_done !== null ? lineOf(r.work_done, r.t?.work_done) : lineOf(r.diagnosis, r.t?.diagnosis);
+/** "Today" or "Nov 28" for a row's completion day. */
+const dateLabel = (at: string, now: Date): Line => {
+  const day = dayKey(at);
+  return day === dayKey(now.toISOString()) ? { en: "Today", hi: "आज" } : shortLabel(day);
+};
+const shortLabel = (ymd: string): Line => {
+  const m = monthLabel(ymd.slice(0, 7));
+  const d = Number(ymd.slice(8, 10));
+  return { en: `${m.en.slice(0, 3)} ${d}`, hi: `${d} ${m.hi.split(" ")[0]}` };
+};
+const sinceLabel = (rows: WorkRow[]): Line | null => {
+  const first = rows[rows.length - 1];
+  if (!first) return null;
+  const m = monthLabel(dayKey(first.at).slice(0, 7));
+  return { en: `since ${m.en.replace(/^(\w{3})\w*/, "$1")}`, hi: `${m.hi} से` };
+};
 const stampOf = (r: WorkRow): Stamp => (r.attested ? "employer" : "self");
 
 export function registerWork(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
@@ -78,8 +96,11 @@ export function registerWork(app: FastifyInstance, deps: Deps, authHook: AuthHoo
         self: rows.filter((r) => !r.attested).length,
         since: rows.length === 0 ? null : (rows[rows.length - 1] as WorkRow).at,
       },
+      since_label: sinceLabel(rows),
       rows: rows.map((r) => ({
         job_id: r.job_id,
+        number: r.number,
+        date_label: dateLabel(r.at, deps.now()),
         at: r.at,
         customer: r.customer,
         customer_hi: r.customer_hi,
@@ -122,7 +143,17 @@ export function registerWork(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       name_hi: user.name_hi,
       trade: trade.label,
       count: rows.length,
-      rows: rows.map((r) => ({ at: r.at, work: workOf(r), stamp: stampOf(r) })),
+      counts: {
+        employer: rows.filter((r) => r.attested).length,
+        self: rows.filter((r) => !r.attested).length,
+      },
+      since_label: sinceLabel(rows),
+      rows: rows.map((r) => ({
+        at: r.at,
+        date_label: dateLabel(r.at, deps.now()),
+        work: workOf(r),
+        stamp: stampOf(r),
+      })),
     };
   });
 }

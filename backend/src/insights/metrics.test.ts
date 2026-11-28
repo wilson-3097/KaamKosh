@@ -185,11 +185,42 @@ async function fixture(db: Db) {
   return { shop, other, user, x, y, a };
 }
 
+/** The figures of a Hisaab without the labels the server adds for display: what the hand counts below equal. */
+type RawHisaab = {
+  month: string;
+  earned: Pick<Hisaab["earned"], "value" | "jobs" | "average" | "last_month">;
+  spent: Pick<Hisaab["spent"], "value" | "kept">;
+  pending: Pick<Hisaab["pending"], "value" | "jobs">;
+  months: Pick<Hisaab["months"][number], "month" | "earned" | "spent">[];
+  work_types: Pick<Hisaab["work_types"][number], "type" | "jobs" | "value">[];
+  people: {
+    kind: Hisaab["people"]["kind"];
+    rows: Pick<Hisaab["people"]["rows"][number], "id" | "name" | "jobs" | "value">[];
+  };
+};
+const raw = (h: Hisaab): RawHisaab => ({
+  month: h.month,
+  earned: {
+    value: h.earned.value,
+    jobs: h.earned.jobs,
+    average: h.earned.average,
+    last_month: h.earned.last_month,
+  },
+  spent: { value: h.spent.value, kept: h.spent.kept },
+  pending: { value: h.pending.value, jobs: h.pending.jobs },
+  months: h.months.map((m) => ({ month: m.month, earned: m.earned, spent: m.spent })),
+  work_types: h.work_types.map((w) => ({ type: w.type, jobs: w.jobs, value: w.value })),
+  people: {
+    kind: h.people.kind,
+    rows: h.people.rows.map((r) => ({ id: r.id, name: r.name, jobs: r.jobs, value: r.value })),
+  },
+});
+
 test("Hisaab on a small fixture equals the hand count", async () => {
   const kit = await makeKit({ seed: false });
   const f = await fixture(kit.db);
-  const h = await hisaab(kit.db, f.shop, NOW);
-  const expected: Hisaab = {
+  const h = raw(await hisaab(kit.db, f.shop, NOW));
+  const expected: RawHisaab = {
     month: "2026-11",
     // A 1000 + C 500; B is October's; D is removed; E is open
     earned: { value: 1500, jobs: 2, average: 750, last_month: 500 },
@@ -380,7 +411,7 @@ const SHOP_RECENT: Rec[] = [
 ];
 
 /** Hisaab computed in plain JS from the records: the hand count the endpoint must equal. */
-function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): Hisaab {
+function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): RawHisaab {
   const today = istDay(NOW);
   const month = today.slice(0, 7);
   const inDays = (at: string, d: { from: string; to: string }) => {
@@ -455,7 +486,8 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   const kit = await makeKit({ at: IST_NOON });
   const res = await get(kit, await kit.login(...IMRAN));
   assert.equal(res.statusCode, 200);
-  const h = JSON.parse(res.body) as Hisaab;
+  const full = JSON.parse(res.body) as Hisaab;
+  const h = raw(full);
   const old = imranOldJobs();
   const recs = [
     ...IMRAN_RECENT,
@@ -507,7 +539,8 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
   const kit = await makeKit({ at: IST_NOON });
   const res = await get(kit, await kit.login(...MEENA));
   assert.equal(res.statusCode, 200);
-  const h = JSON.parse(res.body) as Hisaab;
+  const full = JSON.parse(res.body) as Hisaab;
+  const h = raw(full);
   const recs = [...SHOP_RECENT, ...fromOld(shopOldJobs(), (j) => j.tech as string, "vehicle")];
   const ids = await idsOf(
     kit,

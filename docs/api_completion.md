@@ -922,3 +922,23 @@ All additive. Nothing the app already reads has changed shape, except that money
 **Money pending changed.** A job part-paid (`payment: "partial"`) now counts in "money pending" (solo summary, the spoken count, Hisaab's list), and the sum is what is **due**, not the bill. Before, only fully unpaid jobs counted and the sum was their bills.
 
 **Still not stored, so not sent:** the full number plate (only the last four digits are kept), the job's `estimate` in a row, and an available-months list for Hisaab's picker. These are listed in the audit.
+
+---
+
+## 24. Hisaab and passport: every label made by the server (29 Nov)
+
+Additive. The raw numbers are unchanged; each now has its display twin, so the app does no money formatting, month naming or bar maths.
+
+**`GET /api/hisaab?month=`** gains:
+- `earned.value_label` ("₹14,250"), `earned.summary` ("21 jobs · ₹679 per job"), `earned.last_month_line` ("October ₹16,900"). Each is a `{hi, en}` Line except `value_label`.
+- `spent.value_label`, `spent.kept_label`, `pending.value_label`, `pending.jobs_label` ("2 jobs").
+- `months[]`: `label` (axis "Jun" / "जून"), `earned_label`, `spent_label`, `earned_pct` and `spent_pct` (bar lengths 0 to 100, against the largest value in the six).
+- `work_types[]`: `label` (Line, from the shop's trade), `jobs_label`, `value_label`, `pct`.
+- `people.rows[]`: `name_hi`, `jobs_label`, `value_label`, `pct`.
+- `range` ("Nov 1 – 28, 2026"), `month_label` ("November 2026"), and `available_months[]` (`{month, label}`, newest first, from the first record to now) for the web picker.
+- Money is always Indian grouping (`₹1,42,600`).
+
+**`GET /api/me/work`** gains `since_label` ("since Jun 2026" / "जून 2026 से") and per row `number` (the job number) and `date_label` ("Today" or "Nov 28").
+**`GET /api/passport/:token`** gains `counts {employer, self}`, `since_label`, and per row `date_label`. A passport still never carries a customer, vehicle, price or phone.
+
+Not yet: the passport's work-by-type bars and the shop's employer count need a work-type pass over completed jobs; the passport link is `/p/<token>` (the design draws `/w/`; the app reads the token from `passport_url`, so either path works once routed).

@@ -49,3 +49,34 @@ test("me: the phone, the trade and the menu line are ready to show", async () =>
   assert.ok(me.user.trade.label.en.length > 0);
   assert.match(me.user.subtitle.en, /works alone/);
 });
+
+test("hisaab: every figure has its label, bars are percentages, people have a Hindi name, the picker has months", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const h = JSON.parse(
+    (await get(kit, t, "/api/hisaab")).body,
+  ) as import("@kaamkosh/shared/types").Hisaab;
+  assert.match(h.earned.value_label, /^₹[\d,]+$/);
+  assert.match(h.earned.summary.en, /jobs?( · ₹[\d,]+ per job)?$/);
+  assert.match(h.range.en, /^[A-Z][a-z]{2} 1 – \d+, \d{4}$/);
+  assert.ok(h.month_label.hi.length > 0 && h.available_months[0]?.month === h.month);
+  assert.ok(h.months.every((m) => m.label.en && m.earned_pct >= 0 && m.earned_pct <= 100));
+  assert.ok(h.months.some((m) => m.earned_pct === 100 || m.spent_pct === 100));
+  assert.ok(h.work_types.every((w) => w.label.en && w.label.hi && w.value_label.startsWith("₹")));
+  assert.ok(h.people.rows.every((r) => r.name_hi.length > 0 && r.pct <= 100));
+});
+
+test("my work and the passport carry ready labels, counts and the job number", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "3333");
+  const w = JSON.parse(
+    (await get(kit, raju, "/api/me/work")).body,
+  ) as import("@kaamkosh/shared/types").MyWork;
+  assert.ok(w.count > 0 && w.since_label?.en.startsWith("since "));
+  assert.ok(w.rows.every((r) => r.number > 0 && r.date_label.en && r.date_label.hi));
+  const p = JSON.parse(
+    (await get(kit, "", `/api/passport/${w.passport_token}`)).body,
+  ) as import("@kaamkosh/shared/types").Passport;
+  assert.equal(p.counts.employer + p.counts.self, p.count);
+  assert.ok(p.rows.every((r) => r.date_label.en));
+});

@@ -139,10 +139,19 @@ test("the passport needs no session and leaks nothing private", async () => {
   const res = await get(kit, `/api/passport/${tokenOf(raju)}`);
   assert.equal(res.statusCode, 200, res.body);
   const p = JSON.parse(res.body) as Passport;
-  assert.deepEqual(Object.keys(p).sort(), ["count", "name", "name_hi", "rows", "trade"]);
+  assert.deepEqual(Object.keys(p).sort(), [
+    "count",
+    "counts",
+    "name",
+    "name_hi",
+    "rows",
+    "since_label",
+    "trade",
+  ]);
   assert.deepEqual([p.name, p.name_hi, p.count], ["Raju", "राजू", raju.count]);
   assert.deepEqual(p.trade, { hi: "गाड़ी मैकेनिक", en: "Vehicle technician" });
-  for (const r of p.rows) assert.deepEqual(Object.keys(r).sort(), ["at", "stamp", "work"]);
+  for (const r of p.rows)
+    assert.deepEqual(Object.keys(r).sort(), ["at", "date_label", "stamp", "work"]);
   assert.deepEqual(
     p.rows.map((r) => [r.at, r.work, r.stamp]),
     raju.rows.map((r) => [r.at, r.work, r.stamp]),
@@ -235,6 +244,8 @@ test("a new sign-up with no work gets an empty list and a valid, empty passport"
     name_hi: "Javed",
     trade: { hi: "दूसरा काम", en: "Other work" },
     count: 0,
+    counts: { employer: 0, self: 0 },
+    since_label: null,
     rows: [],
   });
 });

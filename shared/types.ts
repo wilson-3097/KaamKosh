@@ -463,15 +463,59 @@ export type ApiError = {
  * three regular customers of the last six months (solo), or this month's jobs per technician (team). */
 export type Hisaab = {
   month: string; // "2026-11"
-  earned: { value: number; jobs: number; average: number | null; last_month: number };
-  spent: { value: number; kept: number };
-  pending: { value: number; jobs: number };
-  months: { month: string; earned: number; spent: number }[]; // the last six, oldest first
-  work_types: { type: string; jobs: number; value: number }[]; // this month: the top four, then "other"
+  earned: {
+    value: number;
+    jobs: number;
+    average: number | null;
+    last_month: number;
+    /** Ready to show: "₹14,250", "21 jobs · ₹679 per job", "October ₹16,900". */
+    value_label: string;
+    summary: Line;
+    last_month_line: Line;
+  };
+  spent: { value: number; kept: number; value_label: string; kept_label: string };
+  pending: { value: number; jobs: number; value_label: string; jobs_label: Line };
+  /** The last six, oldest first. `label` is the axis name ("Jun" / "जून"); `earned_pct` and `spent_pct` are bar
+   * lengths, 0 to 100, against the largest value shown. */
+  months: {
+    month: string;
+    earned: number;
+    spent: number;
+    label: Line;
+    earned_label: string;
+    spent_label: string;
+    earned_pct: number;
+    spent_pct: number;
+  }[];
+  /** This month: the top four, then "other". `pct` is the bar against the largest. */
+  work_types: {
+    type: string;
+    jobs: number;
+    value: number;
+    label: Line;
+    jobs_label: Line;
+    value_label: string;
+    pct: number;
+  }[];
   people: {
     kind: "customers" | "technicians";
-    rows: { id: number; name: string; jobs: number; value: number }[];
+    rows: {
+      id: number;
+      name: string;
+      name_hi: string;
+      jobs: number;
+      value: number;
+      jobs_label: Line;
+      value_label: string;
+      pct: number;
+    }[];
   };
+  /** "Nov 1 – 28, 2026": the days this Hisaab covers. */
+  range: Line;
+  /** "November 2026": the month shown, for the web picker's button. */
+  month_label: Line;
+  /** Every month from the first record to now, newest first, for the picker. */
+  available_months: { month: string; label: Line }[];
 };
 
 // The chat (P1 item 11, design 6.7). The model, or the no-key rules, only read a question into an InsightQuery;
@@ -575,8 +619,13 @@ export type MyWork = {
   count: number;
   /** The stamps counted, and the day of the first job ("since Jun 2026"). */
   counts: { employer: number; self: number; since: string | null };
+  /** "since Jun 2026" / "जून 2026 से"; null with no jobs. */
+  since_label: Line | null;
   rows: {
     job_id: number;
+    /** The job number ("141"), and the completion day ready to show ("Today", "Nov 28"). */
+    number: number;
+    date_label: Line;
     at: string;
     customer: string | null;
     customer_hi: string | null;
@@ -596,7 +645,10 @@ export type Passport = {
   name_hi: string;
   trade: Line;
   count: number;
-  rows: { at: string; work: Line | null; stamp: Stamp }[];
+  /** The stamps counted, as on MyWork; no customer, price or phone is ever in a passport. */
+  counts: { employer: number; self: number };
+  since_label: Line | null;
+  rows: { at: string; date_label: Line; work: Line | null; stamp: Stamp }[];
 };
 
 /** GET /api/hints?screen=jobs|job|hisaab|ask|first_run: sentences worth saying on this screen, for the role. The
