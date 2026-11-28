@@ -254,7 +254,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               deps,
             );
             timing.nlu = Math.round(performance.now() - started);
-            understood = m.u === null ? null : withRulesFill(m.u, rules);
+            understood = m.u === null ? null : withRulesFill(m.u, rules, input.text);
             // Only an answered call counts. A provider that refused us is switched off inside llm.ts.
             if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
             counted = true;

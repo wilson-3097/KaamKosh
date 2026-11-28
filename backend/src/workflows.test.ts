@@ -334,6 +334,25 @@ test("W8: 'New job' tapped on a job's page makes a new job, whether or not the p
   }
 });
 
+// H4: "nahi" to a "Which job?" question closes it. It is not "undo" for the save made a few seconds before.
+test("W8: 'nahi' to 'Which job?' closes the question and leaves the save before it alone", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const saved = await kit.say(t, { text: "Sharma ji ki Swift, kaam chalu" });
+  assert.equal(saved.card?.kind, "saved");
+  kit.clock.advance(5_000);
+  const q = await kit.say(t, { text: "Sharma jee ki gaadi service kar di" });
+  assert.equal(q.reply?.en, "Which job?");
+  kit.clock.advance(5_000);
+  const no = await kit.say(t, { text: "nahi" });
+  assert.notEqual(no.intent, "undo");
+  assert.match(no.reply?.en ?? "", /^Not saved/);
+  const live = await kit.db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM job_update WHERE deleted_at IS NOT NULL",
+  );
+  assert.equal(live[0]?.n, 0, "nothing was removed");
+});
+
 test("W8: an update that fits no job asks 'Naya job banaoon?', answered by a tap", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);

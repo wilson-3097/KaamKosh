@@ -154,7 +154,8 @@ test("3, 10: a speech transcript loses NUL bytes and is cut to 300 characters", 
   const long = `job 141 ${"कार्बोरेटर साफ किया ".repeat(30)}`;
   kit.respond(() => heard(long));
   const l = (await kit.sayRaw(raju, { source: "voice" }, AUDIO)).body as SayResponse;
-  assert.equal(Array.from(l.transcript ?? "").length, 300);
+  const count = Array.from(l.transcript ?? "").length;
+  assert.ok(count > 280 && count <= 300, `cut between words at or under 300, not ${count}`);
 });
 
 // A number that signed up: its OTP was handed to one person, so wrong tries on it count. (The seeded numbers' OTPs

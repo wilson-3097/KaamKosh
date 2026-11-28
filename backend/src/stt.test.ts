@@ -126,3 +126,29 @@ test("with no key it does not call out", async () => {
   assert.equal(r.ok, false);
   assert.equal(calls.length, 0);
 });
+
+// R1 #8 (28 Nov review): a heard sentence over 300 code points was cut at 300, anywhere. "do hazaar paanch sau" cut
+// after "paanch" read as ₹2,005. The cut falls between words, and a number that touches it goes whole.
+test("a transcript over 300 code points is cut between words, and never inside a number", async () => {
+  const heard = async (text: string) => {
+    const { d } = deps(() => json({ transcript: text }));
+    const r = await transcribe(audio, [], d);
+    assert.ok(r.ok);
+    return r.ok ? r.text : "";
+  };
+  const pre = "ok ".repeat(94); // 282 characters
+  const ok94 = pre.trim();
+  // the cut falls inside "sau": the word's start goes, and the number before it is half of one
+  assert.equal(await heard(`${pre}do hazaar paanch sau rupaye liye`), ok94);
+  // the cut falls on the space after "paanch"
+  assert.equal(await heard(`${pre} do hazaar paanch sau rupaye liye`), ok94);
+  // a number that does not touch the cut is kept
+  const mid = `${"ok ".repeat(20)}do hazaar paanch sau ${"ok ".repeat(80)}`.trim();
+  assert.ok(mid.length > 300);
+  const cut = await heard(mid);
+  assert.ok(cut.length <= 300);
+  assert.ok(cut.includes("do hazaar paanch sau"));
+  // a short one is unchanged, and a Devanagari one is counted in code points
+  assert.equal(await heard("do hazaar paanch sau rupaye liye"), "do hazaar paanch sau rupaye liye");
+  assert.ok(Array.from(await heard("अ ".repeat(200))).length <= 300);
+});

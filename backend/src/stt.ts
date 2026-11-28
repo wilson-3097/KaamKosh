@@ -10,6 +10,7 @@ import {
   STT_TIMEOUT_MS,
   STT_URL,
 } from "./config.ts";
+import { findNumbers, tokenize } from "./say/numbers.ts";
 
 /** A recording as the routes read it from the form. */
 export type Audio = { bytes: Uint8Array; type: string; name: string };
@@ -35,6 +36,25 @@ function form(audio: Audio, keyterms: string[]): FormData {
   f.append("language_code", STT_LANGUAGE);
   if (keyterms.length > 0) f.append("keyterms", JSON.stringify(keyterms));
   return f;
+}
+
+/**
+ * Heard text is held to what typed text may be: no NUL byte (Postgres refuses it), at most 300 code points. The cut
+ * falls between words, and a number that touches it goes whole: half of one reads as another ("do hazaar paanch" for
+ * "do hazaar paanch sau" is 2,005, not 2,500).
+ */
+export function limitHeard(heard: string): string {
+  const all = Array.from(heard.replaceAll("\u0000", "").trim());
+  if (all.length <= MAX_TEXT_CHARS) return all.join("");
+  const head = all.slice(0, MAX_TEXT_CHARS);
+  if (!/\s/.test(all[MAX_TEXT_CHARS] ?? "")) {
+    while (head.length > 0 && !/\s/.test(head[head.length - 1] ?? "")) head.pop(); // the cut is inside a word
+  }
+  let text = head.join("").trimEnd();
+  const { tokens } = tokenize(text);
+  const last = findNumbers(tokens).at(-1);
+  if (last && last.end === tokens.length) text = text.slice(0, tokens[last.start]?.start).trimEnd();
+  return text;
 }
 
 /** Never throws. The timeout runs on real time, not on the test clock, which is why it is a parameter. */
@@ -69,12 +89,7 @@ export async function transcribe(
     if (!res.ok) return { ok: false, why: whyOf(res.status), ms: ms() };
     const data = (await res.json()) as { transcript?: unknown };
     if (typeof data.transcript !== "string") return { ok: false, why: "failed", ms: ms() };
-    // Heard text is held to what typed text may be: no NUL byte (Postgres refuses it), at most 300 code points.
-    const text = Array.from(data.transcript.replaceAll("\u0000", "").trim())
-      .slice(0, MAX_TEXT_CHARS)
-      .join("")
-      .trim();
-    return { ok: true, text, ms: ms() };
+    return { ok: true, text: limitHeard(data.transcript), ms: ms() };
   } catch (err) {
     const aborted =
       err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");

@@ -119,6 +119,8 @@ export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी
 export const ASSIGNEE = phrases("ko do, ko de do", "को दो, को दे दो");
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
 export const NO = phrases("nahi, no", "नहीं");
+/** The words that turn a clause around. "na" is left out: "kar do na" is a "please". */
+export const NEGATIONS = phrases("nahi, nahin, nhi, mat, bina", "नहीं, नही, मत, बिना");
 export const POSITION = phrases(
   "pehla, pehli, doosra, doosri, teesra, teesri",
   "पहला, पहली, दूसरा, दूसरी, तीसरा, तीसरी",

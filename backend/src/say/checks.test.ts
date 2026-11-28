@@ -593,3 +593,85 @@ test("a new job keeps its complaint as the complaint", () => {
   assert.equal(r.u.fields.complaint, "chain se awaaz aa rahi hai");
   assert.equal(r.u.fields.diagnosis, null);
 });
+
+// R1 #6 (28 Nov review): a model dropped the "nahi" out of the middle of the work: "brake pad nahi badla" was saved as
+// "brake pad badla", the opposite of what was said.
+test("a text field that leaves out a 'nahi' from between its own words gets the transcript's words back", () => {
+  const said = "Sharma ji ki Swift, brake pad nahi badla";
+  const u = update({ work_done: "brake pad badla" });
+  u.translations = { work_done: { hi: "ब्रेक पैड बदला", en: "Brake pad changed" } };
+  const r = check(u, said, TEAM_CTX);
+  assert.ok("u" in r);
+  if (!("u" in r)) return;
+  assert.equal(r.u.fields.work_done, "brake pad nahi badla");
+  assert.equal(r.u.translations?.work_done, undefined, "the pair translated the other meaning");
+
+  // a "nahi" that belongs to another clause is not this field's business
+  const other = check(
+    update({ work_done: "brake pad badla", needs: "clutch nahi mila" }),
+    "Sharma ji ki Swift, brake pad badla, clutch nahi mila",
+    TEAM_CTX,
+  );
+  assert.ok("u" in other);
+  if ("u" in other) assert.equal(other.u.fields.work_done, "brake pad badla");
+
+  // in Devanagari too
+  const deva = check(
+    update({ work_done: "ब्रेक पैड बदला" }),
+    "शर्मा जी की स्विफ्ट, ब्रेक पैड नहीं बदला",
+    TEAM_CTX,
+  );
+  assert.ok("u" in deva);
+  if ("u" in deva) assert.equal(deva.u.fields.work_done, "ब्रेक पैड नहीं बदला");
+});
+
+// R1 #7: a field made of the transcript's words was never checked for length, so one word repeated 50,000 times passed
+// the words check and was saved: 320 KB in a job's work.
+test("a text field longer than the sentence is invented: it is dropped and the transcript is the work", () => {
+  const said = "Sharma ji ki Swift, brake pad badla";
+  const huge = "brake pad badla ".repeat(20_000).trim();
+  const r = check(update({ work_done: huge, diagnosis: huge, needs: huge }), said, TEAM_CTX);
+  assert.ok("u" in r);
+  if (!("u" in r)) return;
+  assert.equal(r.u.fields.work_done, said);
+  assert.equal(r.u.fields.diagnosis, null);
+  assert.equal(r.u.fields.needs, null);
+  // a word said once is used once
+  const twice = check(update({ work_done: "brake brake pad badla" }), said, TEAM_CTX);
+  assert.ok("u" in twice);
+  if ("u" in twice) assert.equal(twice.u.fields.work_done, said);
+  // but a word said twice may be used twice
+  const ok = check(
+    update({ work_done: "pad badla, pad bhi" }),
+    "brake pad badla, pad bhi",
+    TEAM_CTX,
+  );
+  assert.ok("u" in ok);
+  if ("u" in ok) assert.equal(ok.u.fields.work_done, "pad badla, pad bhi");
+});
+
+test("a translation of a sentence with a 'nahi' must be negative on each side, or that side is dropped", () => {
+  const said = "Sharma ji ki Swift, brake pad nahi badla";
+  const u = update({ work_done: "brake pad nahi badla" });
+  u.translations = {
+    transcript: {
+      hi: "शर्मा जी की स्विफ्ट, ब्रेक पैड बदला",
+      en: "Sharma ji's Swift, brake pad was not changed",
+    },
+    work_done: { hi: "ब्रेक पैड नहीं बदला", en: "Brake pad replaced" },
+  };
+  const r = check(u, said, TEAM_CTX);
+  assert.ok("u" in r);
+  if (!("u" in r)) return;
+  assert.deepEqual(r.u.translations?.transcript, {
+    en: "Sharma ji's Swift, brake pad was not changed",
+  });
+  assert.deepEqual(r.u.translations?.work_done, { hi: "ब्रेक पैड नहीं बदला" });
+  // a sentence with no "nahi" keeps its pair as it is
+  const plain = update({ work_done: "brake pad badla" });
+  plain.translations = { work_done: { hi: "ब्रेक पैड बदला", en: "Brake pad replaced" } };
+  const p = check(plain, "Sharma ji ki Swift, brake pad badla", TEAM_CTX);
+  assert.ok("u" in p);
+  if ("u" in p)
+    assert.deepEqual(p.u.translations?.work_done, { hi: "ब्रेक पैड बदला", en: "Brake pad replaced" });
+});

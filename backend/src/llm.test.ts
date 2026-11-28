@@ -465,3 +465,45 @@ test("a hung Groq is cut at the timeout and Gemini still gets its turn", async (
   assert.ok(performance.now() - t0 < 1000);
   assert.equal(calls.length, 2);
 });
+
+// R1 #10a (28 Nov review): a provider whose model was retired answers 404 on every call, and rested only 15 s, so
+// every fourth sentence or so spent 4 of its 6 seconds on it.
+test("a 404 (a retired model) switches the provider off for ten minutes, as a refusal does; Gemini answers meanwhile", async () => {
+  for (const status of [404, 410]) {
+    const { d, calls, advance } = rig((c) => (groq(c) ? bare(status) : says({ n: 3 })));
+    assert.equal((await chat(d, job)).value, 3);
+    advance(9 * 60_000 + 59_000);
+    calls.length = 0;
+    await chat(d, job);
+    assert.equal(calls.filter(groq).length, 0, `${status}: still off`);
+    advance(2_000);
+    calls.length = 0;
+    await chat(d, job);
+    assert.equal(calls.filter(groq).length, 1, `${status}: tried again`);
+  }
+  // what is not about the provider stays a short rest: a 500 or a 400
+  for (const status of [400, 500]) {
+    const { d, calls, advance } = rig((c) => (groq(c) ? bare(status) : says({ n: 3 })));
+    await chat(d, job);
+    advance(MODEL_COOL_MS + 1_000);
+    calls.length = 0;
+    await chat(d, job);
+    assert.equal(calls.filter(groq).length, 1, `${status}: tried again after 15 s`);
+  }
+});
+
+// R1 #10b: from the first "{" to the last "}" takes in any braces the model wrote around its JSON.
+test("Claude's JSON is the first object that parses, not everything between the first brace and the last", async () => {
+  const json = JSON.stringify({ n: 5 });
+  for (const text of [
+    `Note {sic}: ${json}`,
+    `${json}\nIf {x} is unclear, ask.`,
+    `{not json} then ${json} and {more words}`,
+    `\`\`\`json\n${json}\n\`\`\`\nUsed {braces} too.`,
+  ]) {
+    const { d } = rig(() => claudeSays(text), ALL);
+    assert.equal((await chat(d, job)).value, 5, text);
+  }
+  const braces = JSON.stringify({ n: 6, s: "a } and { inside a string" });
+  assert.equal((await chat(rig(() => claudeSays(`Here: ${braces} ok`), ALL).d, job)).value, 6);
+});

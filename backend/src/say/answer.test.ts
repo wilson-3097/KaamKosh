@@ -38,6 +38,13 @@ test("which: two fit, nothing fits, or a longer sentence is not an answer", () =
     assert.equal(answerOf(which, text), null, text);
 });
 
+// H4 (28 Nov review): "nahi" said to "Which job?" went on as a fresh sentence and undid the save before it.
+test("which: nahi, as the whole sentence, declines the question", () => {
+  for (const text of ["nahi", "नहीं", "nahin", "no", "galat hai"])
+    assert.equal(answerOf(which, text), "no", text);
+  assert.equal(answerOf(which, "nahi, Swift wali"), null, "a longer sentence still goes on");
+});
+
 test("yes or no, as the whole sentence", () => {
   assert.deepEqual(answerOf(yesNo, "haan ji"), { create: true });
   assert.deepEqual(answerOf(yesNo, "हाँ"), { create: true });

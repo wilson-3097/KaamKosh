@@ -87,10 +87,10 @@ export function answerOf(q: OpenQuestion, text: string): Answer | null {
   const toks = tokenize(text).tokens;
   if (toks.length === 0) return null;
   const whole = (list: Phrase[]) => matchAt(toks, 0, list) === toks.length;
-  if (q.yes_no) {
-    if (whole(YES)) return pick(q.choices[0]);
-    return whole(NO) || whole(NAHI_ALONE) ? "no" : null;
-  }
+  // "Nahi" as the whole sentence declines either kind of question. Said to "which job?" it must not go on as an undo
+  // of the save made just before it.
+  if (whole(NO) || whole(NAHI_ALONE)) return "no";
+  if (q.yes_no) return whole(YES) ? pick(q.choices[0]) : null;
   // The words that are not filler: a position alone, or words that all describe exactly one choice.
   const said: Tok[] = [];
   for (let i = 0; i < toks.length; ) {

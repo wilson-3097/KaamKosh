@@ -3,6 +3,7 @@
 // with P1 item 3 (plan decision 13), so it is never returned here.
 
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
+import { NEGATIONS } from "./lexicon.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
 import { tokenize } from "./numbers.ts";
 import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
@@ -25,16 +26,28 @@ export function check(
   const out = structuredClone(u);
   const notes: Note[] = [];
   const f = out.fields;
-  const said = new Set(tokenize(text).tokens.map((t) => t.norm));
-  const fromTranscript = (value: string) => tokenize(value).tokens.every((t) => said.has(t.norm));
+  const said = new Map<string, number>();
+  for (const t of tokenize(text).tokens) said.set(t.norm, (said.get(t.norm) ?? 0) + 1);
+  // A word is used as often as it was said, no more: a field of repeated words is not the sentence's, and was once
+  // saved 320 KB long.
+  const fromTranscript = (value: string) => {
+    const left = new Map(said);
+    for (const t of tokenize(value).tokens) {
+      const n = left.get(t.norm) ?? 0;
+      if (n === 0) return false;
+      left.set(t.norm, n - 1);
+    }
+    return true;
+  };
   // A value that is not text (a status, a payment, a kind, a due day) is kept only where the rules read the same.
   const agree = <T>(v: T, rules: T): T | null => (v === rules ? v : null);
   // A new job saves its complaint as text, and its due day; the assignee is checked against the names said
   // (checkModelOutput) and against the shop's members where it is applied.
   if (out.intent === "new_job") {
     if (f.complaint !== null && !fromTranscript(f.complaint)) f.complaint = null;
+    if (f.complaint !== null) keepNegation(out, "complaint", text);
     f.due = agree(f.due, saidFacts(text, ctx).due);
-    return { u: pairsFollow(out), notes };
+    return { u: pairsFollow(negativePairs(out, text)), notes };
   }
   // A correction's value must be said: an amount the rules find, a status the rules read, or text made of the
   // transcript's words.
@@ -87,6 +100,8 @@ export function check(
       f[key] = null;
       delete out.translations?.[key];
       invented = true;
+    } else if (value !== null) {
+      keepNegation(out, key, text);
     }
   }
   if (invented && f.work_done === null) {
@@ -104,7 +119,58 @@ export function check(
     f.payment,
     f.status,
   ].some((v) => v !== null);
-  return something ? { u: pairsFollow(out), notes } : { reject: 19 };
+  return something ? { u: pairsFollow(negativePairs(out, text)), notes } : { reject: 19 };
+}
+
+const NEGATION = new Set(NEGATIONS.map((p) => p.join(" ")));
+
+/**
+ * A text field made of the sentence's words that leaves out a "nahi" from between them says the opposite: "brake pad
+ * nahi badla" read back as "brake pad badla". The field is then the sentence's own words from its first to its last,
+ * and the pair that translated the other meaning is dropped.
+ */
+function keepNegation(u: Understood, key: (typeof TEXT_FIELDS)[number], text: string): void {
+  const value = u.fields[key];
+  if (value === null) return;
+  const said = tokenize(text).tokens;
+  const mine = tokenize(value).tokens.map((t) => t.norm);
+  let next = 0;
+  let first = -1;
+  let last = -1;
+  for (let p = 0; p < said.length && next < mine.length; p++) {
+    if (said[p]?.norm !== mine[next]) continue;
+    if (first < 0) first = p;
+    last = p;
+    next++;
+  }
+  if (next < mine.length) return; // reordered: nothing to place a "nahi" against
+  for (let p = first; p <= last; p++) {
+    const w = said[p]?.norm ?? "";
+    if (!NEGATION.has(w) || mine.includes(w)) continue;
+    u.fields[key] = text.slice(said[first]?.start, said[last]?.end);
+    delete u.translations?.[key];
+    return;
+  }
+}
+
+const HINDI_NOT = /नहीं|नही|मत|बिना|(^|\s)न(\s|$)/;
+const ENGLISH_NOT = /\b(no|not|never|without|none|nor|cannot)\b|n['’]t\b/i;
+const hasNegation = (raw: string) => tokenize(raw).tokens.some((t) => NEGATION.has(t.norm));
+
+/** A translation of a sentence with a "nahi" in it is a negative one. A side that is not is dropped, as any bad side
+ * is, and the API shows the raw text in its place. */
+function negativePairs(u: Understood, text: string): Understood {
+  const t = u.translations;
+  if (!t) return u;
+  for (const k of TEXT_KEYS) {
+    const pair = t[k];
+    const raw = k === "transcript" ? text : u.fields[k];
+    if (!pair || raw === null || !hasNegation(raw)) continue;
+    if (pair.hi !== undefined && !HINDI_NOT.test(pair.hi)) delete pair.hi;
+    if (pair.en !== undefined && !ENGLISH_NOT.test(pair.en)) delete pair.en;
+    if (pair.hi === undefined && pair.en === undefined) delete t[k];
+  }
+  return u;
 }
 
 const wordsOf = (s: string) =>

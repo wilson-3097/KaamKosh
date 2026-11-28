@@ -3,9 +3,10 @@
 // Gemini (GEMINI_*); LLM_ORDER narrows or reorders it, and the deployed link sets `groq,gemini`. A provider that
 // refuses us, is rate limited or fails is skipped for a while (switches.ts), so the next sentence does not wait on
 // it. Groq and Gemini speak OpenAI's chat-completions shape and enforce the JSON schema themselves; Claude has its
-// own: the schema goes in the prompt and the JSON comes back as text, which `check` then holds to the same shape
-// (no forced tool call, no sampling settings: the Claude 5 models refuse both). Keys are read from `deps.env` at
-// call time and never logged.
+// own: the schema goes in the prompt and the JSON comes back as text, which `check` then holds to the same shape.
+// No sampling settings (Sonnet 5.5, Haiku 5.5 and the Opus models after 4.6 refuse a set temperature) and no forced
+// tool call (Opus 5.5 and Sonnet 5.5 answer it with a 400; Haiku 5.5, the default, takes one): one request shape that
+// every Claude model accepts. Keys are read from `deps.env` at call time and never logged.
 import type { Deps } from "./app.ts";
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
@@ -116,7 +117,7 @@ export type ChatJob<T> = {
 
 type Attempt<T> =
   | { kind: "value"; value: T }
-  | { kind: "refused" | "payment" | "auth" | "failed" }
+  | { kind: "refused" | "payment" | "auth" | "gone" | "failed" }
   | { kind: "limited"; ms: number };
 
 /** A 429's Retry-After in milliseconds, kept between the two bounds; 30 seconds when it has none. */
@@ -165,6 +166,36 @@ function wire(b: Backend, job: ChatJob<unknown>): Wire {
   };
 }
 
+/** The first JSON object in a text that parses. Claude may write words, a code fence or stray braces around it, so the
+ * span from the first "{" to the last "}" is not it: each "{" is tried, to its own matching "}" (a brace in a string
+ * does not count). */
+function firstObject(text: string): unknown {
+  for (let from = text.indexOf("{"); from >= 0; from = text.indexOf("{", from + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = from; i < text.length; i++) {
+      const c = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c === "\\") escaped = true;
+        else if (c === '"') inString = false;
+      } else if (c === '"') {
+        inString = true;
+      } else if (c === "{") {
+        depth++;
+      } else if (c === "}" && --depth === 0) {
+        try {
+          return JSON.parse(text.slice(from, i + 1));
+        } catch {
+          break; // not JSON: try the next "{"
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
 /** The JSON the model produced, out of a 200 body; throws or gives undefined when there is none. */
 function produced(b: Backend, data: unknown): unknown {
   if (b.kind === "anthropic") {
@@ -172,9 +203,7 @@ function produced(b: Backend, data: unknown): unknown {
     const text = blocks
       .map((c) => (c.type === "text" && typeof c.text === "string" ? c.text : ""))
       .join("");
-    const from = text.indexOf("{");
-    const to = text.lastIndexOf("}");
-    return from < 0 || to < from ? undefined : JSON.parse(text.slice(from, to + 1));
+    return firstObject(text);
   }
   const content = (data as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
     ?.message?.content;
@@ -209,6 +238,8 @@ async function attempt<T>(
     if (res.status === 402) return { kind: "payment" };
     if (res.status === 401 || res.status === 403) return { kind: "auth" };
     if (res.status === 429) return { kind: "limited", ms: retryAfter(res) };
+    // A retired or unknown model answers 404 on every call: ask again in ten minutes, not in fifteen seconds.
+    if (res.status === 404 || res.status === 410) return { kind: "gone" };
     if (b.kind === "anthropic" && res.status === 400 && (await creditLow(res)))
       return { kind: "payment" };
     if (res.status !== 200) return { kind: "failed" };
@@ -225,8 +256,9 @@ async function attempt<T>(
 }
 
 /**
- * Asks each provider in turn until one gives output that passes `check`. A refusal (payment, auth) skips that
- * provider for ten minutes, a 429 for its Retry-After, any other failure or a timeout for 15 seconds. The whole
+ * Asks each provider in turn until one gives output that passes `check`. A refusal (payment, auth) or a missing
+ * model (404) skips that provider for ten minutes, a 429 for its Retry-After, any other failure or a timeout for 15
+ * seconds. The whole
  * call waits at most MODEL_TOTAL_MS. `value` null means no provider gave usable output: the rules answer instead.
  */
 export async function chat<T>(
@@ -246,6 +278,7 @@ export async function chat<T>(
     if (a.kind === "refused") answered = true;
     else if (a.kind === "limited") switchOff(deps, b.id, a.ms);
     else if (a.kind === "failed") switchOff(deps, b.id, MODEL_COOL_MS);
+    else if (a.kind === "gone") switchOff(deps, b.id);
     else {
       switchOff(deps, b.id);
       why = a.kind;

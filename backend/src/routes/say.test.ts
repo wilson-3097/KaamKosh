@@ -1021,3 +1021,64 @@ test("solo, model: a customer the model names is found again by the payment line
   const now = await soloEarned(kit, imran);
   assert.equal(now.value - base.value, total);
 });
+
+// R1 #1, #2 (28 Nov review), through the whole app: what a small model made of a work sentence by calling it a command.
+test("a model that reads a work sentence as a command changes no record it was not asked about", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const meena = await kit.login("9000000002", "2222");
+  const raju = await kit.login("9000000003", "3333");
+  const waiting = async () =>
+    (
+      await kit.db.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM job WHERE confirmed_at IS NULL AND status = 'completed' AND deleted_at IS NULL
+          AND shop_id = (SELECT id FROM shop WHERE kind = 'team' LIMIT 1)`,
+      )
+    )[0]?.n as number;
+  const before = await waiting();
+  assert.ok(before > 0, "the sample world has jobs waiting for the OK");
+  kit.respond(() => modelSays(fromModel("confirm_jobs", { named: false })));
+  const c = await kit.say(meena, { text: "brake pad badal diye, 500 liye" });
+  assert.notEqual(c.intent, "confirm_jobs");
+  assert.equal(await waiting(), before, "no job was approved");
+
+  // a model's "correct" for a new line of work: it is saved as work, and the update before it stays
+  const swift = await refOf(kit, "Swift");
+  kit.respond(() => json({}, 500));
+  await kit.say(raju, { text: "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye" });
+  kit.clock.advance(20_000);
+  kit.respond(() =>
+    modelSays(
+      fromModel(
+        "correct",
+        { named: true, ref: swift, vehicle_said: "Swift", customer_said: "Sharma ji" },
+        {},
+      ),
+    ),
+  );
+  const d = await kit.say(raju, { text: "Sharma ji ki Swift, disc bhi badli" });
+  assert.equal(d.intent, "update_job", "the rules read it as work");
+  const rows = await kit.db.query<{ work: string | null; del: boolean }>(
+    `SELECT work_done AS work, deleted_at IS NOT NULL AS del FROM job_update
+      WHERE work_done IN ('naye brake pad laga diye', 'disc bhi badli') ORDER BY id`,
+  );
+  assert.deepEqual(rows, [
+    { work: "naye brake pad laga diye", del: false },
+    { work: "disc bhi badli", del: false },
+  ]);
+
+  // "nahi, barah sau" is a correction the rules read: the model is not asked, and the amount is replaced, not added
+  kit.calls.length = 0;
+  kit.clock.advance(20_000);
+  kit.respond(() =>
+    modelSays(fromModel("update_job", { named: false }, { amount: 1200, amount_kind: "charged" })),
+  );
+  const e = await kit.say(raju, { text: "nahi, barah sau" });
+  assert.equal(kit.calls.length, 0, "no model call for a correction");
+  assert.equal(e.intent, "correct");
+  const total = (
+    await kit.db.query<{ total: number }>(
+      "SELECT total FROM job j JOIN machine m ON m.id = j.machine_id WHERE m.label = 'Swift' AND j.deleted_at IS NULL ORDER BY j.id DESC LIMIT 1",
+    )
+  )[0]?.total;
+  assert.equal(total, 1200);
+});

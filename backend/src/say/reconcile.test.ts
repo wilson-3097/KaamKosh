@@ -16,6 +16,8 @@ test("the rules read a command or a Hisaab question, and the model is not asked"
     "Is mahine kitna kamaya?",
     "Paisa baaki kitna hai?",
     "Pichhle mahine kitna kharcha hua?",
+    "Nahi, barah sau",
+    "galat hai, 900",
   ])
     assert.equal(decided(text), true, text);
 });
@@ -27,7 +29,7 @@ test("a sentence about work goes to the model", () => {
     "शर्मा जी की स्विफ्ट में अगले ब्रेक पैड घिस गए हैं, नए लगाने पड़ेंगे, पंद्रह सौ का खर्चा है।",
     "Sharma ji ka pichhla kaam kya tha?",
     "Bose ji ke paise mil gaye",
-    "Nahi, barah sau",
+    "brake pad nahi badla",
   ])
     assert.equal(decided(text), false, text);
 });
@@ -147,4 +149,30 @@ test("a model that gave up on a sentence the rules read leaves it to the rules",
   assert.equal(withRulesFill(reading("unknown"), reading("update_job", { work_done: "x" })), null);
   const unknown = reading("unknown");
   assert.equal(withRulesFill(unknown, reading("unknown")), unknown);
+});
+
+// R1 #1 and #2 (28 Nov review): a model that reads a work sentence as a command acted on the record: "confirm_jobs"
+// approved every job waiting for the OK, "correct" overwrote the update before it, "undo" removed it.
+test("a command the model reads is believed only when the sentence's own words say it", () => {
+  const swift = "Sharma ji ki Swift, disc bhi badli";
+  const rulesWork = parse(swift, TEAM_CTX);
+  assert.equal(rulesWork.intent, "update_job");
+  for (const intent of ["confirm_jobs", "correct", "undo"] as const)
+    assert.equal(
+      withRulesFill(reading(intent), rulesWork, swift),
+      null,
+      `${intent} for a work sentence: the rules' reading stands`,
+    );
+  const noUndoWord = "isko naye brake pad laga ke de diya";
+  assert.equal(withRulesFill(reading("undo"), parse(noUndoWord, TEAM_CTX), noUndoWord), null);
+  // an undo that says it, in a sentence longer than the rules' whole-sentence match, is the model's
+  const longer = "pichla wala hata do bhai";
+  const undo = reading("undo");
+  assert.equal(withRulesFill(undo, parse(longer, TEAM_CTX), longer), undo);
+  // the rules' own command wins over a model's work reading ("nahi, barah sau" read as one more charge)
+  const fix = "nahi, barah sau";
+  assert.equal(
+    withRulesFill(reading("update_job", { amount: 1200 }), parse(fix, TEAM_CTX), fix),
+    null,
+  );
 });
