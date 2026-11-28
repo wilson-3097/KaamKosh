@@ -1393,3 +1393,12 @@ test("'diye' alone is work ('laga diye'); with a payer ('ne') it is money receiv
   assert.equal(p("Gupta ji ka brake laga diye 500", SOLO_CTX).fields.payment, null);
   assert.equal(p("Gupta ji ne 300 diye", SOLO_CTX).fields.payment, "received");
 });
+
+test("Phase 2: plates and colours stay out of the work, a model is one word, 'kal' goes by tense", () => {
+  const a = p("kaali Activa DL 3C AB 1234 ka kaam, brake lagaya, 400", TEAM_CTX);
+  assert.equal(a.fields.work_done, "brake lagaya");
+  assert.equal(a.target.plate_last4, "1234");
+  assert.equal(p("Gupta ji ki Swift brake pad badle", TEAM_CTX).target.vehicle_said, "Swift");
+  assert.equal(p("kal aayenge Gupta ji, gaadi laenge", SOLO_CTX).fields.due, "tomorrow");
+  assert.equal(p("Gupta ji kal aaye the, 500 liye", SOLO_CTX).fields.due, null);
+});

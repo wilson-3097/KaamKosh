@@ -263,8 +263,21 @@ function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: 
   return null;
 }
 
+// Common vehicle models: one word is the vehicle ("Swift brake pad" is the Swift, not "Swift brake").
+const MODELS = new Set(
+  "activa splendor pulsar shine jupiter bullet alto swift wagonr bolero i10 i20 creta innova dzire baleno scorpio fortuner city verna ertiga nexon harrier access passion hero apache unicorn dio ntorq".split(
+    " ",
+  ),
+);
+// Colours said before a vehicle ("kaali Activa") describe it; they are not work.
+const COLOURS = new Set(
+  "kaali kaala kala kali safed lal laal neeli neela nila hari peeli peela silver grey gray white black red blue green yellow".split(
+    " ",
+  ),
+);
 /** In a shop, the next one or two words (in the clause, up to a known word) are the vehicle. */
 function captureVehicle(tokens: Tok[], start: number): Span | null {
+  if (MODELS.has(tokens[start]?.norm ?? "")) return { start, end: start + 1 };
   let end = start;
   while (
     end < start + 2 &&
@@ -665,8 +678,21 @@ function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number }
 }
 
 /** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
+// "kal" by tense: "kal aayenge" (will come) is tomorrow; "kal aaye the" (came) is yesterday and sets no due day.
+const FUTURE_VERBS = new Set(
+  "aayenge aayega aayegi aaenge aaunga aaungi aayengi lenge laenge lunga launga dunga denge dungi karenge karunga karungi bhejunga bhejenge milenge milega ayenge ayega ayenge आएंगे आएगा आऊंगा लेंगे दूंगा देंगे करेंगे करूंगा भेजूंगा मिलेंगे".split(
+    " ",
+  ),
+);
 function readDue(tokens: Tok[]): { span: Span; due: string } | null {
   for (let i = 0; i < tokens.length; i++) {
+    const w = tokens[i]?.norm ?? "";
+    if (matchAt(tokens, i, DUE_DAYS) === 1 && DUE_VALUE.has(w)) {
+      // the verb is in the same clause, within three words after the day
+      for (let k = i + 1; k <= i + 3 && tokens[k]?.clause === tokens[i]?.clause; k++)
+        if (FUTURE_VERBS.has(tokens[k]?.norm ?? ""))
+          return { span: { start: i, end: i + 1 }, due: DUE_VALUE.get(w) ?? "" };
+    }
     // "kal shaam tak" is the day said, by its evening; "shaam tak" alone is today's
     const day = matchAt(tokens, i, DUE_DAYS);
     const evening = matchAt(tokens, i + day, DUE_EVENING);
@@ -1001,6 +1027,14 @@ function read(text: string, ctx: ParseCtx) {
   drop(visit?.span);
   drop(who?.span);
   drop(newJob);
+  // a number plate and a colour said before a vehicle are not work
+  for (const pl of plates) drop(pl);
+  for (let i = 0; i < tokens.length - 1; i++)
+    if (
+      COLOURS.has(tokens[i]?.norm ?? "") &&
+      (MODELS.has(tokens[i + 1]?.norm ?? "") || plates.some((pl) => pl.start === i + 1))
+    )
+      remove.add(i);
   if (pay)
     for (let i = 0; i < tokens.length; i++)
       if (matchAt(tokens, i, PAY_MODE) > 0 && nearMoney(i))
