@@ -328,12 +328,8 @@ test("an amount: a number with a money word, in any spelling of money", () => {
 test("two amounts: the first, with the payment of its own clause", () => {
   assert.deepEqual(money("kul 2500 rupaye, 1000 baaki"), [2500, "total", null, null]);
   assert.deepEqual(findAmounts("kul 2500 rupaye, 1000 baaki", TEAM_CTX), [2500, 1000]);
-  assert.deepEqual(money("Sharma ji ki Swift, 500 liye, 200 baaki"), [
-    500,
-    "charged",
-    "received",
-    null,
-  ]);
+  // a part payment is a bill of 700 with 500 paid (parse().paid_now), no longer "the first amount"
+  assert.deepEqual(money("Sharma ji ki Swift, 500 liye, 200 baaki"), [700, "charged", null, null]);
   assert.deepEqual(findAmounts("Sharma ji ki Swift, 500 liye, 200 baaki", TEAM_CTX), [500, 200]);
 });
 

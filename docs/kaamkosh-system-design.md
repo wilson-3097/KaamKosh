@@ -1030,7 +1030,7 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | A technician names a confirmed job (from P1 item 3) | Reply 18, unless it is a payment note |
 | An amount said twice, once as an estimate | Counted once (6.1) |
 | A payment said after the price | A payment note; the total does not change (6.1) |
-| Part payment ("500 liye, 200 baaki") | Still not read as two amounts in one sentence (the first is kept, reply 5 added). A payment said on its own is kept: "500 advance mila" on a ₹1700 job gives paid 500, due 1200, payment `partial` |
+| Part payment ("500 liye, 200 baaki") | Read as a bill and a payment (28 Nov): "500 liye, 200 baaki" is a bill of 700 (`Understood.paid_now` = 500; a payment row is saved beside the update); two payments in one sentence keep the first and add reply 5. A payment said on its own is kept: "500 advance mila" on a ₹1700 job gives paid 500, due 1200, payment `partial` |
 | A typed sentence the rules parser cannot read | Nothing is saved; reply 19 |
 | Opened by IP address or plain HTTP from another machine | No microphone there: reply 23, and the text box |
 | A reviewer has no microphone or no Hindi | They type the README's sample lines and pick EN with the हिं · EN switch |

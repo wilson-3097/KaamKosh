@@ -95,6 +95,8 @@ export type Understood = {
   items?: { description: string; amount: number }[];
   /** When the visit is ("kal subah 10 baje"): "HH:MM" on a 24 hour clock. Read by the rules only. */
   visit_time?: string | null;
+  /** "500 liye, 200 baaki": the part paid now. `fields.amount` is then the bill, 700; the rest (200) is due. */
+  paid_now?: number;
   fields: {
     complaint: string | null;
     diagnosis: string | null;

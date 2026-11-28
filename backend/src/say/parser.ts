@@ -509,6 +509,22 @@ function readVisitTime(tokens: Tok[]): { span: Span; time: string } | null {
   return null;
 }
 
+/** "500 liye, 200 baaki" (either order): two amounts, one with a received word after it and one with "baaki". */
+function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number } | null {
+  if (amounts.length !== 2) return null;
+  const word = (n: Num) => n.end + matchAt(tokens, n.end, CURRENCY);
+  const [a, b] = amounts as [Num, Num];
+  const recA = matchAt(tokens, word(a), RECEIVED) > 0;
+  const penB = matchAt(tokens, word(b), PENDING) > 0;
+  if (recA && penB) return { paid: a.value, due: b.value };
+  const penA = matchAt(tokens, word(a), PENDING) > 0;
+  const recB = matchAt(tokens, word(b), RECEIVED) > 0;
+  if (penA && recB) return { paid: b.value, due: a.value };
+  // "700 ka kaam, 500 liye": the bill, then part of it paid
+  const bare = matchAt(tokens, word(a), RECEIVED) === 0 && !penA;
+  return bare && recB && a.value > b.value ? { paid: b.value, due: a.value - b.value } : null;
+}
+
 /** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
 function readDue(tokens: Tok[]): { span: Span; due: string } | null {
   for (let i = 0; i < tokens.length; i++) {
@@ -771,6 +787,7 @@ function read(text: string, ctx: ParseCtx) {
         labelEnds: tg.labelEnds,
       });
   const pay = readPayment(tokens, amounts);
+  const split = readSplit(tokens, amounts);
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day
@@ -891,6 +908,7 @@ function read(text: string, ctx: ParseCtx) {
     pay,
     due,
     visit,
+    split,
     who,
     edit,
     bare,
@@ -1005,6 +1023,12 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.parts_cost = r.costs[0]?.num.value ?? null;
       if (resolved === "update_job" || resolved === "new_job")
         if (r.visit) u.visit_time = r.visit.time;
+      if (r.split) {
+        u.paid_now = r.split.paid;
+        f.amount = r.split.paid + r.split.due;
+        f.amount_kind = "charged";
+        f.payment = null;
+      }
       // Priced tasks: the items are kept, and the amount is their sum
       if ((resolved === "update_job" || resolved === "new_job") && r.items) {
         u.items = r.items;

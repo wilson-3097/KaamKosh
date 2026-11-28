@@ -1609,3 +1609,27 @@ test("correcting the amount of a priced job hides items that no longer add up; a
   await kit.say(imran, { text: "undo" });
   assert.equal(await items(), 3);
 });
+
+test("'500 liye, 200 baaki' saves a bill of 700 with 500 paid and 200 due, and an undo takes both back", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, { text: "Sharma ji ka MCB badla, 500 liye, 200 baaki" });
+  assert.equal(r.card?.kind, "saved");
+  const id = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const money = async () =>
+    (
+      await kit.db.query<{ total: number; paid: number; payment: string | null }>(
+        "SELECT total, paid, payment FROM job WHERE id = $1",
+        [id],
+      )
+    )[0];
+  assert.deepEqual(await money(), { total: 700, paid: 500, payment: "partial" });
+  await kit.say(imran, { text: "undo" });
+  const gone = (
+    await kit.db.query<{ n: number }>(
+      "SELECT count(*) AS n FROM job_update WHERE job_id = $1 AND deleted_at IS NULL",
+      [id],
+    )
+  )[0]?.n;
+  assert.equal(Number(gone), 0, "the bill and the payment row are both taken back");
+});

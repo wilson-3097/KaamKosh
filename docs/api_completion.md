@@ -58,6 +58,7 @@ Fields were only added; `payment` gained a value.
 - **"advance diye / mila" counts as money received.**
 - **Summary questions:** "last week" / "pichhle hafte" answers `figures`; ask day by day ("din ke hisaab se", "day wise") for `series` (chart) and a list of jobs for `table`.
 - **Main mic:** "total kitna aaya", "aaj kitna aaya" and "<known customer> ka kitna baaki hai" now open the accounts chat (`open_chat`, answered by `/api/ask`) instead of answering a count of today's jobs or the whole shop's pending money.
+- **Part payment in one sentence:** "500 liye, 200 baaki" (either order) saves a bill of ₹700 and a payment row of ₹500: the job is `payment: "partial"`, `paid` 500, `due_amount` 200, the reply adds "₹500 received, ₹200 due." One undo takes both back. "500 liye, 800 liye" (two payments) still keeps the first and says so.
 - **Also:** "sabse zyada paisa kisne diya?" opens the chat (earned, per customer); a count the model invents for a sentence the rules do not read ("kal ka plan kya hai") is refused and answers "not understood".
 - **Not done yet:** per-item minutes are not parsed; a visit sentence that names a new customer without "naya job" ("Michael ke ghar kal 10 baje jaana hai") is not understood; the reply to a per-customer question does not name the customer.
 

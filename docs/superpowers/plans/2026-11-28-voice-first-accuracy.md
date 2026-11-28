@@ -108,7 +108,7 @@ A misheard sentence must not be saved and then fixed. It is read back first, and
 
 ### Phase 1c. The money decisions
 
-**Status, 28 Nov night:** the ledger part is built and pushed (`7f971b4`): `job.paid`, `job.advance`, `payment: "partial"`, `due_amount`, and priced line items (`job_item`). Still open here: discount, split-bill wording, restatement, "500 liye, 200 baaki" in one sentence, the model-amount replacement, named counts, and the मिले tap paying the due. Not as written below: `job_update` has no `paid` column, because `paid` is derived from the received updates.
+**Status, 28 Nov late night:** "500 liye, 200 baaki" (bill 700, paid 500) is built. **Earlier:** the ledger part is built and pushed (`7f971b4`): `job.paid`, `job.advance`, `payment: "partial"`, `due_amount`, and priced line items (`job_item`). Still open here: discount, split-bill wording, restatement, "500 liye, 200 baaki" in one sentence, the model-amount replacement, named counts, and the मिले tap paying the due. Not as written below: `job_update` has no `paid` column, because `paid` is derived from the received updates.
 
 The sentences of each fix become tests. They are gathered into the golden set that Phase 8 measures the models with.
 
