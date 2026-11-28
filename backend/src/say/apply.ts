@@ -327,8 +327,26 @@ async function severalJobs(shop: ShopDb, ids: number[]): Promise<JobSummary[]> {
   return Promise.all(ids.map((id) => shop.summary(id)));
 }
 
-/** `asks`: P1 item 1 is on, so a shop asks questions 25, 26 and 28 where P0 says the sentence again. */
-export type ApplyOpts = { asks: boolean; create: boolean };
+/** `asks`: P1 item 1 is on, so a shop asks questions 25, 26 and 28 where P0 says the sentence again.
+ * `page`: the job page the sentence was said on, when there is one. */
+export type ApplyOpts = { asks: boolean; create: boolean; page?: number | null };
+
+/** The old job a solo customer's payment, or parts cost said alone, belongs to (design 5.4): the open page's job
+ * when the sentence names nobody else; else the customer's newest job not yet paid (pending, or never said), and for
+ * a cost alone the newest completed one. Null: none, so the sentence starts a job of its own. */
+async function soloOldJob(
+  found: Extract<Found, { kind: "customer" }>,
+  costOnly: boolean,
+  page: number | null,
+  shop: ShopDb,
+): Promise<number | null> {
+  if (page !== null && found.new_name === null) {
+    const facts = await shop.jobFacts(page);
+    if (facts && facts.customer_id === found.customer_id) return page;
+  }
+  if (found.customer_id === null) return null;
+  return shop.newestJobOf(`c${found.customer_id}`, costOnly ? "completed" : "pending");
+}
 
 export async function applyUpdate(
   u: Understood,
@@ -352,8 +370,8 @@ export async function applyUpdate(
     const old =
       found.kind === "no_active"
         ? await shop.newestJobOf(found.ref, "completed")
-        : solo && found.kind === "customer" && found.customer_id !== null
-          ? await shop.newestJobOf(`c${found.customer_id}`, costOnly ? "completed" : "pending")
+        : solo && found.kind === "customer"
+          ? await soloOldJob(found, costOnly, opts.page ?? null, shop)
           : null;
     if (old !== null) {
       found = { kind: "job", job_id: old, chosen_by: "named" };

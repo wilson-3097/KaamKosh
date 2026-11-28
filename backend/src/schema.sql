@@ -155,6 +155,14 @@ ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route text;
 -- passport_token: the public passport's link (P1 item 8), made by code on the first GET /api/me/work, never seeded.
 ALTER TABLE "user" ADD COLUMN IF NOT EXISTS passport_token text;
 
+-- The hash of this file as last applied (db.ts). A start with the same file skips every statement here, so a restart
+-- takes no table lock that a running request waits behind.
+CREATE TABLE IF NOT EXISTS schema_version (
+  id integer PRIMARY KEY CHECK (id = 1),
+  hash text NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Sign-ups waiting for their verify step, one row a mobile number: the pretend OTP the app shows (design 8, J3 to J5).
 -- In the database, not in memory, so a restart or a deploy between the two steps does not drop it.
 CREATE TABLE IF NOT EXISTS signup_pending (
@@ -197,3 +205,4 @@ ALTER TABLE request_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_message ENABLE ROW LEVEL SECURITY;
 ALTER TABLE signup_pending ENABLE ROW LEVEL SECURITY;
+ALTER TABLE schema_version ENABLE ROW LEVEL SECURITY;

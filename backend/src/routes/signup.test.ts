@@ -218,6 +218,17 @@ test("a wrong OTP is 401 bad_login and the right one still works after it", asyn
   assert.equal(ok.statusCode, 200);
 });
 
+test("a sign-up OTP with spaces around it verifies, as the mock's does", async () => {
+  const kit = await makeKit();
+  const otp = await start(kit, "Javed", "9876543210");
+  const ok = await post(kit, "/api/signup/verify", {
+    mobile: "9876543210",
+    otp: ` ${otp} `,
+    kind: "solo",
+  });
+  assert.equal(ok.statusCode, 200);
+});
+
 test("a test OTP expires after ten minutes", async () => {
   const kit = await makeKit();
   const otp = await start(kit, "Javed", "9876543210");

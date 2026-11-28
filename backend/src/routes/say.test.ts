@@ -925,3 +925,99 @@ test("a model that files the problem as the complaint of an update: it is saved 
   assert.equal(change(r, "diagnosis"), "MCB baar baar trip ho raha tha");
   assert.equal(change(r, "complaint"), undefined);
 });
+
+// D1 (28 Nov review): a solo shop's priced line, then "paise mile" for it, made a SECOND completed job and Hisaab
+// counted the money twice. The payment belongs to the open page's job, else to the customer's newest job that is
+// not yet marked paid (a priced line leaves its payment unsaid).
+async function soloEarned(kit: Kit, token: string) {
+  const res = await kit.app.inject({
+    method: "GET",
+    url: "/api/hisaab",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return (JSON.parse(res.body) as { earned: { value: number; jobs: number } }).earned;
+}
+
+async function priceThenPay(
+  kit: Kit,
+  token: string,
+  priced: string,
+  paid: string,
+  page: boolean,
+): Promise<{ id: number; total: number }> {
+  const jobs = await jobCount(kit);
+  const a = await kit.say(token, { text: priced });
+  assert.equal(a.card?.kind, "saved", priced);
+  if (a.card?.kind !== "saved") throw new Error(priced);
+  const id = a.card.job.id;
+  const total = a.card.job.total;
+  const b = await kit.say(
+    token,
+    page ? { text: paid, screen: "job", job_id: String(id) } : { text: paid },
+  );
+  assert.equal(b.card?.kind, "saved", `${paid}: ${JSON.stringify(b.reply)}`);
+  if (b.card?.kind !== "saved") throw new Error(paid);
+  assert.equal(b.card.job.id, id, `${paid}: the same job`);
+  assert.equal(b.card.is_new, false, paid);
+  assert.equal(b.card.job.total, total, `${paid}: the total stays`);
+  assert.equal((await jobCount(kit)) - jobs, 1, `${priced} / ${paid}: one job`);
+  return { id, total };
+}
+
+test("solo, rules: a payment line after a priced line settles that job, on its page or by the customer's name", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const base = await soloEarned(kit, imran);
+  const a = await priceThenPay(
+    kit,
+    imran,
+    "Kohli ji, capacitor badla, 400 rupaye",
+    "400 rupaye mile",
+    true,
+  );
+  const b = await priceThenPay(
+    kit,
+    imran,
+    "Sharma ji, pankha badla, 300 rupaye",
+    "Sharma ji, 300 rupaye mile",
+    false,
+  );
+  const now = await soloEarned(kit, imran);
+  assert.equal(now.value - base.value, a.total + b.total, "Hisaab counts each job once");
+  assert.equal(now.jobs - base.jobs, 2);
+});
+
+test("solo, model: a customer the model names is found again by the payment line, paid or pending", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const base = await soloEarned(kit, imran);
+  const read = (name: string, fields: Record<string, unknown>) =>
+    modelReads({
+      ...reading({ named: true, customer_said: name }),
+      fields: { ...reading({}).fields, work_done: null, ...fields },
+    });
+  let total = 0;
+  for (const [name, work, amount, word, payment] of [
+    ["Bajaj ji", "motor rewind", 900, "mile", "received"],
+    ["Rana ji", "wiring theek ki", 700, "baaki", "pending"],
+  ] as const) {
+    const jobs = await jobCount(kit);
+    kit.respond(() =>
+      read(name, { work_done: work, amount, amount_kind: "charged", payment: null }),
+    );
+    const a = await kit.say(imran, { text: `${name}, ${work}, ${amount} rupaye` });
+    assert.equal(a.card?.kind, "saved", name);
+    if (a.card?.kind !== "saved") return;
+    total += a.card.job.total;
+    kit.respond(() => read(name, { amount, amount_kind: "payment", payment }));
+    const b = await kit.say(imran, { text: `${name}, ${amount} rupaye ${word}` });
+    assert.equal(b.card?.kind, "saved", `${name}: ${JSON.stringify(b.reply)}`);
+    if (b.card?.kind !== "saved") return;
+    assert.equal(b.card.job.id, a.card.job.id, `${name}: the same job`);
+    assert.equal(b.card.is_new, false);
+    assert.equal(b.card.job.payment, payment);
+    assert.equal((await jobCount(kit)) - jobs, 1, `${name}: one job`);
+  }
+  const now = await soloEarned(kit, imran);
+  assert.equal(now.value - base.value, total);
+});

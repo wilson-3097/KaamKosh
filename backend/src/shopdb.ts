@@ -94,7 +94,8 @@ export type ShopDb = {
   unconfirm(jobIds: number[], byUserId: number): Promise<number>;
 
   // Money (P1 item 5) and the manager's summary
-  /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is pending (design 5.4). */
+  /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is not yet received:
+   * pending, or never said (design 5.4). */
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
   byTechnician(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
@@ -786,7 +787,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const rows = await db.query<{ id: number }>(
         `SELECT id FROM job
           WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL
-            AND ${which === "completed" ? "status = 'completed'" : "payment = 'pending'"}
+            AND ${which === "completed" ? "status = 'completed'" : "payment IS DISTINCT FROM 'received'"}
           ORDER BY id DESC LIMIT 1`,
         [shopId, id],
       );

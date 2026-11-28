@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { buildApp } from "./app.ts";
-import { closeTestDb, makeKit } from "./testkit.ts";
+import { closeTestDb, makeKit, testDb } from "./testkit.ts";
 
 after(closeTestDb);
 
@@ -171,4 +171,40 @@ test("health is 503 when the database fails", async () => {
   const app = buildApp({ db: broken, now: () => new Date(), env: {}, fetch });
   const res = await app.inject({ method: "GET", url: "/api/health" });
   assert.equal(res.statusCode, 503);
+});
+
+// S4 (28 Nov review): a passport link's token is the link's whole secret, and the request log wrote it in the URL.
+test("the request log never holds a passport token", async () => {
+  const lines: string[] = [];
+  const app = buildApp(
+    { db: await testDb(), now: () => new Date(), env: {}, fetch },
+    { logger: true, logStream: { write: (line: string) => lines.push(line) } },
+  );
+  await app.ready();
+  const token = "SeCrEt-passport-token-24";
+  for (const url of [`/api/passport/${token}`, `/p/${token}?utm=1`, "/api/health"])
+    await app.inject({ method: "GET", url });
+  await app.close();
+  const log = lines.join("");
+  assert.ok(log.includes("/api/health"), "the log still names the other requests");
+  assert.ok(log.includes("/api/passport/"), "and the route a passport was asked on");
+  assert.ok(!log.includes(token), "but not the token");
+});
+
+// S9: the headers every response carries, the web app's files too: no sniffing a type, no referrer (a passport page's
+// link must not leak in a Referer), and no framing by another site.
+test("every response carries the safe headers, the API's and the web app's", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  writeFileSync(join(root, "index.html"), "<html>home</html>");
+  for (const [url, env] of [
+    ["/api/health", {}],
+    ["/api/nope", {}],
+    ["/", { WEB_DIR: root }],
+    ["/jobs/12", { WEB_DIR: root }],
+  ] as const) {
+    const r = await get({ ...env }, url);
+    assert.equal(r.headers["x-content-type-options"], "nosniff", url);
+    assert.equal(r.headers["referrer-policy"], "no-referrer", url);
+    assert.equal(r.headers["x-frame-options"], "SAMEORIGIN", url);
+  }
 });

@@ -661,7 +661,7 @@ async function decide(
       ? await recentJob(q, shop, auth.sessionId, now)
       : null;
   const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
-  const opts = { asks, create: input.create };
+  const opts = { asks, create: input.create, page: pageJobId };
   return saved(
     "update_job",
     await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts),

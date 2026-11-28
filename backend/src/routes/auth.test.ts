@@ -74,6 +74,19 @@ test("a wrong OTP, an unknown number and a bad number all answer the same", asyn
   assert.deepEqual(JSON.parse(a.body), { error: "bad_login" });
 });
 
+// C11a (28 Nov review): the mock adapter trims what the OTP boxes send; the server must too, or a pasted OTP with a
+// trailing space works against the mock and fails against the server.
+test("an OTP with spaces around it logs in", async () => {
+  const kit = await makeKit();
+  assert.equal((await login(kit, "9000000001", " 1111 ")).statusCode, 200);
+  assert.equal((await login(kit, "9000000001", "1111\n")).statusCode, 200);
+  assert.equal(
+    (await login(kit, "9000000001", "11 11")).statusCode,
+    401,
+    "spaces inside are no OTP",
+  );
+});
+
 test("a body without a string mobile and otp is a 400", async () => {
   const kit = await makeKit();
   assert.equal((await login(kit, 9000000001, undefined)).statusCode, 400);

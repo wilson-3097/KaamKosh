@@ -118,3 +118,9 @@ export const JUDGE_KITS: JudgeKit[] = [1, 2, 3, 4].map((k) => ({
     role: "manager",
   },
 }));
+
+/** The numbers whose OTP is published (the team's and the judge kits'). Wrong tries on them guard nothing, so the
+ * per-number limit skips them: a stranger's guesses must not lock a judge out. The address limits still hold. */
+export const PUBLISHED_PHONES: ReadonlySet<string> = new Set(
+  [...TEAM_LOGINS, ...JUDGE_KITS.flatMap((k) => [k.imran, k.raju, k.meena])].map((l) => l.phone),
+);

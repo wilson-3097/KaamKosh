@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { FEATURES, LIMITS, LOGIN_TRIES, LOGIN_WINDOW_MS } from "../config.ts";
+import { FEATURES, LIMITS, LOGIN_TRIES, LOGIN_WINDOW_MS, PUBLISHED_PHONES } from "../config.ts";
 import { ApiException, badRequest, noSession } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 
@@ -179,12 +179,12 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     const giveBack = takeAll(reply, [
       [takeAddress, req.ip],
       [take, `${mobile ?? "?"}|${req.ip}`],
-      ...(mobile ? [[takeNumber, mobile] as [Take, string]] : []),
+      ...(mobile && !PUBLISHED_PHONES.has(mobile) ? [[takeNumber, mobile] as [Take, string]] : []),
     ]);
     const user = mobile
       ? (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]
       : undefined;
-    if (!user || user.otp === null || user.otp !== body.otp)
+    if (!user || user.otp === null || user.otp !== body.otp.trim())
       throw new ApiException(401, "bad_login");
     // A right try gives its slot back: only wrong tries count (plan decision 4).
     giveBack();

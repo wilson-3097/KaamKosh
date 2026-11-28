@@ -23,7 +23,9 @@ services:
       context: .
       dockerfile: infra/Dockerfile
     ports:
-      - "8080:8080"
+      # This machine only: the app holds your paid keys, and a published demo login is open to anyone who reaches it.
+      # API_BIND=0.0.0.0 in .env opens it to your network (a phone on the same Wi-Fi).
+      - "${API_BIND:-127.0.0.1}:8080:8080"
     depends_on:
       db:
         condition: service_healthy

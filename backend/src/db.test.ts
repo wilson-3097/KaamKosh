@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
-import { connect, connectTest, type Db, isEmpty } from "./db.ts";
+import pg from "pg";
+import { connect, connectTest, type Db, isEmpty, poolOptions } from "./db.ts";
 
 let db: Db;
 before(async () => {
@@ -38,7 +39,7 @@ async function job(shopId: number, number: number, status = "new"): Promise<void
   ]);
 }
 
-test("the schema makes exactly the twelve tables", async () => {
+test("the schema makes exactly the thirteen tables", async () => {
   const rows = await db.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
   );
@@ -52,6 +53,7 @@ test("the schema makes exactly the twelve tables", async () => {
       "job_update",
       "machine",
       "request_log",
+      "schema_version",
       "session",
       "shop",
       "signup_pending",
@@ -173,10 +175,15 @@ test("two transactions on one shop run one after the other", async () => {
   assert.deepEqual(order, ["a-start", "a-end", "b-start", "b-end"]);
 });
 
-// The live test empties every table, so it only ever runs against a database on this machine.
+// The live tests empty every table, so they only ever run against a database on this machine.
 const candidate = process.env.DATABASE_URL;
 const live =
   candidate && /@(localhost|127\.0\.0\.1|db)[:/]/.test(candidate) ? candidate : undefined;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const clear = (d: Db) =>
+  d.query(
+    'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
+  );
 test("on a real Postgres: the same read-back and two transactions on one shop", {
   skip: !live,
 }, async () => {
@@ -214,6 +221,135 @@ test("on a real Postgres: the same read-back and two transactions on one shop", 
     await pgdb.query(
       'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
     );
+  } finally {
+    await pgdb.close();
+  }
+});
+
+// S3 and D8 (28 Nov review): a database on another host is reached over TLS unless the URL says otherwise, and every
+// connection keeps itself alive, so a quiet pool is not dropped by a load balancer's idle timeout.
+test("a remote database is reached over TLS unless the URL says sslmode; a local or compose one is not", () => {
+  const ssl = (url: string) => poolOptions(url).ssl;
+  const remote = [
+    "postgres://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+    "postgres://u:p@db.abcdefgh.supabase.co:5432/postgres",
+    "postgres://u:p@mydb.abc123.ap-south-1.rds.amazonaws.com/kaamkosh",
+  ];
+  for (const url of remote) assert.deepEqual(ssl(url), { rejectUnauthorized: false }, url);
+  const plain = [
+    "postgres://kaamkosh:kaamkosh@localhost:5442/kaamkosh",
+    "postgres://kaamkosh:kaamkosh@127.0.0.1:5442/kaamkosh",
+    "postgres://kaamkosh:kaamkosh@[::1]:5442/kaamkosh",
+    "postgres://kaamkosh:kaamkosh@db:5432/kaamkosh",
+    "postgres://kaamkosh:kaamkosh@host.docker.internal:5442/kaamkosh",
+  ];
+  for (const url of plain) assert.equal(ssl(url), undefined, url);
+  // The URL decides when it says so: sslmode=disable stays plain, sslmode=require keeps its libpq meaning.
+  assert.equal(ssl(`${remote[0]}?sslmode=disable`), undefined);
+  const required = poolOptions(`${remote[0]}?sslmode=require`);
+  assert.equal(required.ssl, undefined);
+  assert.match(String(required.connectionString), /uselibpqcompat=true/);
+  assert.equal(poolOptions(remote[0] as string).keepAlive, true);
+});
+
+// D2: the schema file used to run on every start, as one transaction: ALTER TABLE ... ENABLE ROW LEVEL SECURITY needs
+// an ACCESS EXCLUSIVE lock, so a deploy queued behind a running read and every later query queued behind it.
+test("on a real Postgres: a start with the schema already applied takes no table lock", {
+  skip: !live,
+}, async () => {
+  const first = await connect(live ?? "");
+  const holder = new pg.Client({ connectionString: live });
+  await holder.connect();
+  try {
+    await holder.query("BEGIN");
+    await holder.query("SELECT count(*) FROM job"); // an ACCESS SHARE lock a live request would hold
+    const second = await Promise.race([
+      connect(live ?? ""),
+      sleep(3000).then(() => "stuck" as const),
+    ]);
+    assert.notEqual(second, "stuck", "the second start waited for the running read");
+    if (second !== "stuck") await second.close();
+  } finally {
+    await holder.query("ROLLBACK");
+    await holder.end();
+    await first.close();
+  }
+});
+
+test("on a real Postgres: a changed schema file is applied again and its hash saved", {
+  skip: !live,
+}, async () => {
+  const first = await connect(live ?? "");
+  try {
+    await first.query("UPDATE schema_version SET hash = 'an older file'");
+    await first.query("DROP INDEX IF EXISTS customer_shop");
+    await (await connect(live ?? "")).close();
+    const index = await first.query("SELECT 1 FROM pg_indexes WHERE indexname = 'customer_shop'");
+    assert.equal(index.length, 1, "the file ran again and made the index");
+    const rows = await first.query<{ hash: string }>("SELECT hash FROM schema_version");
+    assert.equal(rows.length, 1);
+    assert.notEqual(rows[0]?.hash, "an older file");
+  } finally {
+    await first.close();
+  }
+});
+
+// D6: two servers starting at once on an empty database both saw it empty and both seeded; one crashed.
+test("on a real Postgres: two servers starting together take turns at the start-up lock", {
+  skip: !live,
+}, async () => {
+  const a = await connect(live ?? "");
+  const b = await connect(live ?? "");
+  try {
+    const order: string[] = [];
+    await Promise.all([
+      a.exclusive(async () => {
+        order.push("a-in");
+        await sleep(150);
+        order.push("a-out");
+      }),
+      b.exclusive(async () => {
+        order.push("b-in");
+        await sleep(10);
+        order.push("b-out");
+      }),
+    ]);
+    assert.match(order.join(" "), /^(a-in a-out b-in b-out|b-in b-out a-in a-out)$/);
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
+
+// D3: a transaction took its pool connection before it waited for the shop's lock, so five saves for one shop held
+// all five connections and every other request, and the health check, waited for them.
+test("on a real Postgres: one busy shop cannot use up the pool", { skip: !live }, async () => {
+  const pgdb = await connect(live ?? "");
+  try {
+    await clear(pgdb);
+    await pgdb.query("INSERT INTO shop (name, kind) VALUES ('Busy', 'team')");
+    const s = (await pgdb.query<{ id: number }>("SELECT id FROM shop"))[0]?.id ?? 0;
+    let open = () => {};
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    const entered: number[] = [];
+    const saves = [1, 2, 3, 4, 5, 6, 7].map((i) =>
+      pgdb.tx(s, async () => {
+        entered.push(i);
+        await gate;
+      }),
+    );
+    await sleep(200);
+    const read = await Promise.race([
+      pgdb.query<{ one: number }>("SELECT 1 AS one"),
+      sleep(2000).then(() => "starved" as const),
+    ]);
+    open();
+    await Promise.all(saves);
+    assert.deepEqual(read, [{ one: 1 }], "a read waited for a connection the busy shop held");
+    assert.deepEqual(entered, [1, 2, 3, 4, 5, 6, 7], "the shop's saves ran in the order they came");
+    await clear(pgdb);
   } finally {
     await pgdb.close();
   }

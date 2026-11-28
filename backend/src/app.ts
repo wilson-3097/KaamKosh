@@ -30,10 +30,33 @@ const VERSION: string = (
 
 const JSON_BODY_LIMIT = 10 * 1024;
 
-export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
+/** A request's URL as logged. A passport link's token is the link's whole secret, so it never reaches the log. */
+export function logUrl(url: string): string {
+  return url.replace(/^(\/api\/passport\/|\/p\/)[^/?#]+/, "$1[token]");
+}
+
+/** `logStream`: where the log lines go, for a test; the process's own stdout when absent. */
+export function buildApp(
+  deps: Deps,
+  opts: { logger?: boolean; logStream?: { write(line: string): void } } = {},
+): FastifyInstance {
   const { env } = deps;
   const app = Fastify({
-    logger: opts.logger ?? false,
+    logger: opts.logger
+      ? {
+          ...(opts.logStream && { stream: opts.logStream }),
+          // Fastify's own request line, with the URL through logUrl.
+          serializers: {
+            req: (req) => ({
+              method: req.method,
+              url: logUrl(req.url),
+              host: req.host,
+              remoteAddress: req.ip,
+              remotePort: req.socket?.remotePort,
+            }),
+          },
+        }
+      : false,
     bodyLimit: JSON_BODY_LIMIT,
     // One proxy hop (a load balancer such as an AWS ALB): its address is the last entry of X-Forwarded-For, the one a client cannot forge.
     trustProxy: env.TRUST_PROXY === "true" ? (_addr: string, hop: number) => hop < 1 : false,
@@ -56,6 +79,14 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
       err.statusCode = 400;
       done(err, undefined);
     }
+  });
+
+  // On every response, the API's and the web app's files: no sniffing a type, no Referer (a passport page's link must
+  // not leak to a site it links to), and no framing by another site.
+  app.addHook("onRequest", async (_req, reply) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Referrer-Policy", "no-referrer");
+    reply.header("X-Frame-Options", "SAMEORIGIN");
   });
 
   // CORS for a fixed list of origins. Never "*".

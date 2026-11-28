@@ -161,8 +161,12 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       if (!/^\d+$/.test(fields.job_id) || Number(fields.job_id) > MAX_ID) throw badRequest();
       jobId = Number(fields.job_id);
     }
-    if (screen === "job" && jobId === null) throw badRequest();
     if (fields.create !== undefined && fields.create !== "true") throw badRequest();
+    const create = fields.create === "true";
+    // "New job" starts a job, from whatever page it was tapped on: that page's job is not the one to add to, and a
+    // page that sends no job_id with it is not a bad request.
+    if (create) jobId = null;
+    if (screen === "job" && jobId === null && !create) throw badRequest();
     if (fields.in_cancel_window !== undefined && fields.in_cancel_window !== "true")
       throw badRequest();
     // P1 item 7: without hands-free the field changes nothing.
@@ -176,7 +180,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         screen,
         source,
         jobId,
-        create: fields.create === "true",
+        create,
         clientId,
         claimedAt: token,
         inCancelWindow: inWindow,

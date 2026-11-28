@@ -157,18 +157,40 @@ test("3, 10: a speech transcript loses NUL bytes and is cut to 300 characters", 
   assert.equal(Array.from(l.transcript ?? "").length, 300);
 });
 
+// A number that signed up: its OTP was handed to one person, so wrong tries on it count. (The seeded numbers' OTPs
+// are published; see the next test.)
+async function signedUp(kit: Awaited<ReturnType<typeof makeKit>>, mobile: string): Promise<string> {
+  const res = await kit.app.inject({
+    method: "POST",
+    url: "/api/signup",
+    payload: { name: "Sonu", mobile },
+    remoteAddress: "10.7.7.7",
+  });
+  const { otp } = JSON.parse(res.body) as { otp: string };
+  await kit.app.inject({
+    method: "POST",
+    url: "/api/signup/verify",
+    payload: { mobile, otp, kind: "solo" },
+    remoteAddress: "10.7.7.7",
+  });
+  return otp;
+}
+
 test("5: wrong OTPs are limited per number whatever the address, and junk numbers do not reset the count", async () => {
   const kit = await makeKit();
-  const login = (otp: string, ip: string, mobile = "9000000002") =>
+  const login = (otp: string, ip: string, mobile: string) =>
     kit.app.inject({
       method: "POST",
       url: "/api/login",
       payload: { mobile, otp },
       remoteAddress: ip,
     });
+  const mine = "9876500101";
+  const right = await signedUp(kit, mine);
+  const wrong = right === "0000" ? "0001" : "0000";
   for (let i = 0; i < 20; i++)
-    assert.equal((await login("0000", `10.1.${i % 4}.1`)).statusCode, 401, `try ${i}`);
-  const locked = await login("2222", "10.9.9.9");
+    assert.equal((await login(wrong, `10.1.${i % 4}.1`, mine)).statusCode, 401, `try ${i}`);
+  const locked = await login(right, "10.9.9.9", mine);
   assert.equal(locked.statusCode, 429);
   assert.ok(Number(locked.headers["retry-after"]) > 60);
   // Another number is not affected.
@@ -178,6 +200,36 @@ test("5: wrong OTPs are limited per number whatever the address, and junk number
   for (let i = 0; i < 5; i++) await login("0000", "10.2.0.1", "9000000004");
   for (let i = 0; i < 50; i++) await login("0000", "10.2.0.1", `junk${i}`);
   assert.equal((await login("4444", "10.2.0.1", "9000000004")).statusCode, 429);
+});
+
+// S1 (28 Nov review): the demo and judge numbers' OTPs are in the README, so a stranger's wrong tries on them
+// protect nothing and used to lock the real judge out for an hour. Their own address's limits still hold.
+test("5: wrong tries from strangers do not lock a published login; an address that keeps guessing is still stopped", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const login = (otp: string, ip: string, mobile: string) =>
+    kit.app.inject({
+      method: "POST",
+      url: "/api/login",
+      payload: { mobile, otp },
+      remoteAddress: ip,
+    });
+  const published = ["9000000001", "9000010001", "9000020002", "9000030003"];
+  for (const mobile of published)
+    for (let i = 0; i < 25; i++)
+      assert.equal(
+        (await login("0000", `10.${20 + (i % 5)}.${published.indexOf(mobile)}.1`, mobile))
+          .statusCode,
+        401,
+        `${mobile} try ${i}`,
+      );
+  assert.equal((await login("1111", "10.99.0.1", "9000000001")).statusCode, 200);
+  assert.equal((await login("7101", "10.99.0.2", "9000010001")).statusCode, 200);
+  // One address that only guesses is still stopped by the per-address limit.
+  let stopped = false;
+  for (let i = 0; i < 40 && !stopped; i++)
+    stopped =
+      (await login("0000", "10.98.0.1", `9100000${String(i).padStart(3, "0")}`)).statusCode === 429;
+  assert.equal(stopped, true);
 });
 
 test("5: a sign-up OTP has four digits, as the OTP boxes take, and logs in later", async () => {

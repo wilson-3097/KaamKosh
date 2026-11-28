@@ -301,6 +301,39 @@ test("W8: a second new job for an open vehicle asks before a duplicate; both tap
   assert.equal((await jobsOf(kit, t)).length, jobCount + 1);
 });
 
+// C2 (28 Nov review): said on a job's page, the question's "New job" tap arrives with screen "job" and either no
+// job_id (a 400) or the page's: the page's job won and the update was saved on the WRONG job. A new job is a new job.
+test("W8: 'New job' tapped on a job's page makes a new job, whether or not the page's job_id comes with it", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...RAJU);
+  const page = (await jobsOf(kit, t)).find((x) => x.number === 141);
+  assert.ok(page);
+  const onPage = { screen: "job", job_id: String(page.id) };
+  for (const [label, sentence, extra, expectNumber] of [
+    ["no job_id", "Reddy ji ki Baleno, oil leak hai, kaam ho gaya", { screen: "job" }, 142],
+    ["the page's job_id", "Kapoor ji ki Innova, clutch ghis gaya, kaam ho gaya", onPage, 143],
+  ] as const) {
+    const q = await kit.say(t, { text: sentence, ...onPage });
+    const [make] = choicesOf(q);
+    assert.ok(make?.create, label);
+    const before = await pageOf(kit, t, 141);
+    const made = await kit.say(t, {
+      text: make.text,
+      source: "choice",
+      create: "true",
+      ...extra,
+    });
+    assert.match(made.reply?.en ?? "", new RegExp(`^New job ${expectNumber}\\.`), label);
+    assert.equal(made.card?.kind === "saved" && made.card.is_new, true, label);
+    const after = await pageOf(kit, t, 141);
+    assert.equal(
+      after.detail.timeline.length,
+      before.detail.timeline.length,
+      `${label}: 141 untouched`,
+    );
+  }
+});
+
 test("W8: an update that fits no job asks 'Naya job banaoon?', answered by a tap", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);

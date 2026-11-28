@@ -123,7 +123,7 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       !mobile ||
       !wait ||
       now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS ||
-      wait.otp !== body.otp
+      wait.otp !== body.otp.trim()
     )
       throw new ApiException(401, "bad_login");
     let teamShop: number | null = null;

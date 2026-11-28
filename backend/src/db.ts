@@ -1,4 +1,5 @@
 // The only place that knows which Postgres driver is in use. Everything else sees `Db`.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { SIGNUP_OTP_MS } from "./config.ts";
@@ -7,10 +8,16 @@ export type Db = {
   query<T>(text: string, params?: unknown[]): Promise<T[]>;
   /** BEGIN; take the shop's advisory lock when a shop is given; COMMIT, or ROLLBACK when fn throws. */
   tx<T>(shopId: number | null, fn: (q: Db) => Promise<T>): Promise<T>;
+  /** Runs fn while this server holds the database's start-up lock, so two servers starting together (a deploy
+   * beside the old task) take turns: the first seeds, the second finds the shops and does not. */
+  exclusive<T>(fn: () => Promise<T>): Promise<T>;
   close(): Promise<void>;
 };
 
 const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
+const SCHEMA_HASH = createHash("sha256").update(schema).digest("hex");
+// The start-up lock's advisory key. A shop's own lock is its id, a small integer, so this never meets one.
+const BOOT_LOCK = 4_242_000_001;
 
 // Type parsers (plan decision 18): bigint sums and counts become numbers, a date stays
 // "YYYY-MM-DD" text, and a timestamptz becomes ISO text ending in "Z".
@@ -38,47 +45,127 @@ function wrapQuery(run: (text: string, params?: unknown[]) => Promise<{ rows: un
     },
     // Already inside a transaction: the caller's transaction covers this one too.
     tx: (_shopId, fn) => fn(self),
+    exclusive: (fn) => fn(),
     close: async () => {},
   };
   return self;
+}
+
+// A database on another host (Supabase, RDS) is reached over TLS unless the URL says sslmode itself: "encrypt, do not
+// verify the certificate", which is what libpq's sslmode=require means and all a managed database's own CA allows.
+// A local one, and a compose service such as `db` (a name with no dot), is plain. `sslmode=disable` keeps a remote one plain.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "host.docker.internal"]);
+function wantsTls(url: string): boolean {
+  if (/[?&]sslmode=/.test(url)) return false; // the URL decides
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return !(LOCAL_HOSTS.has(host) || host.endsWith(".localhost") || !host.includes("."));
+}
+
+/** The pool's settings for a database URL. Exported for its test. */
+export function poolOptions(url: string): pg.PoolConfig {
+  // node-postgres reads sslmode=require as verify-full, which fails against Supabase's own CA.
+  // uselibpqcompat restores the libpq meaning.
+  const connectionString =
+    /sslmode=require/.test(url) && !/uselibpqcompat/.test(url)
+      ? `${url}${url.includes("?") ? "&" : "?"}uselibpqcompat=true`
+      : url;
+  return {
+    connectionString,
+    ...(wantsTls(url) && { ssl: { rejectUnauthorized: false } }),
+    max: 5,
+    connectionTimeoutMillis: 5000, // a paused database fails health with 503 instead of hanging
+    statement_timeout: 15_000,
+    query_timeout: 20_000, // the same, as the client sees it: a connection that goes quiet does not hold a request
+    keepAlive: true, // a load balancer's idle timeout does not drop a quiet pool
+  };
+}
+
+/** Runs fn on a connection of its own that holds the start-up lock; closing the connection frees the lock. */
+async function withBootLock<T>(
+  options: pg.PoolConfig,
+  fn: (c: pg.Client) => Promise<T>,
+): Promise<T> {
+  const { max: _max, statement_timeout: _statement, query_timeout: _query, ...rest } = options;
+  const c = new pg.Client(rest);
+  c.on("error", (err) => console.error("database start-up connection error:", err.message));
+  await c.connect();
+  try {
+    await c.query("SELECT pg_advisory_lock($1)", [BOOT_LOCK]); // the second server waits here
+    return await fn(c);
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
+/** Applies schema.sql when it is not the file last applied. Every statement in it takes a table lock (an ALTER
+ * TABLE takes an exclusive one) that a running request makes it wait for, and everything behind it waits too. So a
+ * start that finds its own file's hash saved runs none of it, and one that does run it gives up after 10 s of
+ * waiting for a lock instead of holding the queue. */
+async function applySchema(c: pg.Client): Promise<void> {
+  const known = await c.query("SELECT to_regclass('schema_version') IS NOT NULL AS known");
+  if (known.rows[0]?.known) {
+    const seen = await c.query("SELECT hash FROM schema_version WHERE id = 1");
+    if (seen.rows[0]?.hash === SCHEMA_HASH) return;
+  }
+  await c.query("SET lock_timeout = '10s'");
+  await c.query(schema);
+  await c.query(
+    `INSERT INTO schema_version (id, hash) VALUES (1, $1)
+     ON CONFLICT (id) DO UPDATE SET hash = excluded.hash, applied_at = now()`,
+    [SCHEMA_HASH],
+  );
+}
+
+// One transaction at a time per shop in this process, queued before it takes a pool connection. The database's
+// advisory lock still orders shops across processes, but a transaction that waits on it holds a connection, so five
+// saves for one busy shop used to hold all five and every other request waited for them.
+const shopTurns = new Map<number, Promise<unknown>>();
+async function inShopTurn<T>(shopId: number, fn: () => Promise<T>): Promise<T> {
+  const before = shopTurns.get(shopId) ?? Promise.resolve();
+  const mine = before.then(fn); // `before` never rejects: its failure is the caller's, already thrown there
+  const after = mine.catch(() => {});
+  shopTurns.set(shopId, after);
+  try {
+    return await mine;
+  } finally {
+    if (shopTurns.get(shopId) === after) shopTurns.delete(shopId);
+  }
 }
 
 export async function connect(url: string): Promise<Db> {
   pg.types.setTypeParser(PG_INT8, parseInt8);
   pg.types.setTypeParser(PG_DATE, parseDate);
   pg.types.setTypeParser(PG_TIMESTAMPTZ, parseTimestamptz);
-  // libpq's sslmode=require means "encrypt, do not verify the certificate". node-postgres reads it as
-  // verify-full, which fails against Supabase's own CA. uselibpqcompat restores the libpq meaning.
-  const compat =
-    /sslmode=require/.test(url) && !/uselibpqcompat/.test(url)
-      ? `${url}${url.includes("?") ? "&" : "?"}uselibpqcompat=true`
-      : url;
-  const pool = new pg.Pool({
-    connectionString: compat,
-    max: 5,
-    connectionTimeoutMillis: 5000, // a paused database fails health with 503 instead of hanging
-    statement_timeout: 15_000,
-  });
+  const options = poolOptions(url);
+  const pool = new pg.Pool(options);
   // An idle client can be dropped by the server; that must not crash the process.
   pool.on("error", (err) => console.error("database pool error:", err.message));
-  await pool.query(schema);
+  await withBootLock(options, applySchema);
+  const run = async <T>(shopId: number | null, fn: (q: Db) => Promise<T>): Promise<T> => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (shopId !== null) await client.query("SELECT pg_advisory_xact_lock($1)", [shopId]);
+      const out = await fn(wrapQuery((text, params) => client.query(text, params)));
+      await client.query("COMMIT");
+      return out;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
   const db: Db = {
     ...wrapQuery((text, params) => pool.query(text, params)),
-    async tx(shopId, fn) {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        if (shopId !== null) await client.query("SELECT pg_advisory_xact_lock($1)", [shopId]);
-        const out = await fn(wrapQuery((text, params) => client.query(text, params)));
-        await client.query("COMMIT");
-        return out;
-      } catch (err) {
-        await client.query("ROLLBACK").catch(() => {});
-        throw err;
-      } finally {
-        client.release();
-      }
-    },
+    tx: (shopId, fn) =>
+      shopId === null ? run(null, fn) : inShopTurn(shopId, () => run(shopId, fn)),
+    exclusive: (fn) => withBootLock(options, () => fn()),
     close: () => pool.end(),
   };
   return db;

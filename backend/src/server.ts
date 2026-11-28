@@ -12,7 +12,9 @@ if (!url) {
 
 const db = await connect(url);
 const now = () => new Date();
-if (await seedIfEmpty(db, now())) console.log("Seeded the sample world.");
+// Under the start-up lock: two servers starting together on an empty database (a deploy beside the old task) must
+// not both seed it. The second waits, finds the shops and goes on.
+if (await db.exclusive(() => seedIfEmpty(db, now()))) console.log("Seeded the sample world.");
 
 const app = buildApp({ db, now, env: process.env, fetch }, { logger: true });
 // Which model providers run, by name only (never a key), so a missing key or a typo in LLM_ORDER shows at once.
