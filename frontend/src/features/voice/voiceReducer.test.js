@@ -102,6 +102,26 @@ describe("voiceReducer", () => {
     expect(state.highlightJobId).toBe(25);
   });
 
+  it("keeps the minutes of a wait with the failure, and drops them with it", () => {
+    let state = run([{ type: "fail", error: "slow_down", waitMinutes: 10 }]);
+    expect(state.localError).toBe("slow_down");
+    expect(state.waitMinutes).toBe(10);
+    state = voiceReducer(state, { type: "think" });
+    expect(state.waitMinutes).toBeNull();
+    // The minutes belong to a wait alone.
+    expect(run([{ type: "fail", error: "network", waitMinutes: 10 }]).waitMinutes).toBeNull();
+    expect(
+      run([{ type: "fail", error: "slow_down", waitMinutes: 3 }, { type: "dismiss" }]).waitMinutes,
+    ).toBeNull();
+  });
+
+  it("holds a final refusal as not saved", () => {
+    const state = run([{ type: "fail", error: "not_saved" }]);
+    expect(state.phase).toBe("reply");
+    expect(state.localError).toBe("not_saved");
+    expect(state.response).toBeNull();
+  });
+
   it("shows nothing heard as a reply with no response", () => {
     const state = run([
       { type: "listen" },

@@ -23,9 +23,9 @@ services:
       context: .
       dockerfile: infra/Dockerfile
     ports:
-      # This machine only: the app holds your paid keys, and a published demo login is open to anyone who reaches it.
-      # API_BIND=0.0.0.0 in .env opens it to your network (a phone on the same Wi-Fi).
-      - "${API_BIND:-127.0.0.1}:8080:8080"
+      # The API alone, for curl and for the Vite dev server. This machine only: the container holds your paid keys.
+      # The app itself is the `web` service on 8080, which passes /api to this container over the compose network.
+      - "127.0.0.1:${API_PORT:-8081}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -45,10 +45,13 @@ services:
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      # true only behind exactly one proxy hop (a load balancer such as an AWS ALB).
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # The `web` container is the one proxy hop in front of this one: it writes the caller's address into
+      # X-Forwarded-For, and without this every person would count as one address for the sign-in limits.
+      TRUST_PROXY: ${TRUST_PROXY:-true}
       # Not a secret. Set to the live link's address once it exists.
       LIVE_URL: ""
+      # The web app has its own container here (`web`), so this one answers /api only.
+      WEB_DIR: ""
     healthcheck:
       # Node's own fetch, so the image needs no curl.
       test:
@@ -62,6 +65,25 @@ services:
       timeout: 3s
       retries: 20
       start_period: 5s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.web
+    ports:
+      # http://localhost:8080 is the app. This machine only: a published demo login is open to anyone who reaches it.
+      # API_BIND=0.0.0.0 in .env opens it to your network (a phone on the same Wi-Fi).
+      - "${API_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 2s
     restart: unless-stopped
 
 volumes:

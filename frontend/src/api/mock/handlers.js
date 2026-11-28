@@ -336,7 +336,7 @@ function savedUpdate(ctx, intent, said, job, update, p, { isNew = false, readSta
 // ---- Sessions ----------------------------------------------------------------------------------
 
 function health() {
-  return { mode: MODE, version: "mock" };
+  return { mode: MODE, version: "mock", features: FEATURES };
 }
 
 function login(ctx, body) {
@@ -375,8 +375,9 @@ function logout(ctx) {
 function signup(ctx, body) {
   const mobile = normalizeMobile(body?.mobile);
   const name = typeof body?.name === "string" ? body.name.trim() : "";
-  if (!mobile || !name || [...name].length > 60) throw apiError("bad_request");
-  if (ctx.db.users.some((u) => u.mobile === mobile)) throw apiError("bad_request");
+  if (!mobile || !name || [...name].length > 40) throw apiError("bad_request");
+  // The real API's own codes for these two refusals: a taken number, an unknown team code.
+  if (ctx.db.users.some((u) => u.mobile === mobile)) throw apiError("mobile_taken");
   const otp = String(1000 + Math.floor(Math.random() * 9000));
   ctx.db.signups[mobile] = { name, otp };
   return { otp };
@@ -405,7 +406,7 @@ function signupVerify(ctx, body) {
   let role;
   if (body.kind === "team" && code) {
     shop = db.shops.find((s) => s.kind === "team" && s.team_code === code);
-    if (!shop) throw apiError("not_found");
+    if (!shop) throw apiError("bad_team_code");
     role = "technician";
   } else {
     db.seq.shop += 1;

@@ -1,7 +1,8 @@
+import { memo } from "react";
 import { Link } from "react-router-dom";
 import { CardRow, StatusMark } from "@/components/kk";
 import { customerVehicle, whoWhen } from "@/features/job/meta.js";
-import { useLang, usePick } from "@/i18n/index.jsx";
+import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 
 const PAYMENT_MARK = { received: "paid", pending: "pending" };
@@ -18,8 +19,12 @@ function rowProps(job, selected, saved) {
   };
 }
 
+// Both rows are memoised: the list is read again every 5 s and an unchanged job comes back as
+// the same object, so a long list (80 jobs and more) redraws only the rows that changed.
+
 /** A solo worker's job (canvas B1): the customer and the work, the amount and Paid or Pending. */
-export function SoloRow({ job, selected = false, saved = false }) {
+export const SoloRow = memo(function SoloRow({ job, selected = false, saved = false }) {
+  const t = useT();
   const pick = usePick();
   const name = pick.field(job, "customer");
   const work = pick.line(job.work);
@@ -27,7 +32,7 @@ export function SoloRow({ job, selected = false, saved = false }) {
   return (
     <CardRow {...rowProps(job, selected, saved)} className="items-start gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="text-strong">{name || work}</div>
+        <div className="text-strong">{name || work || t("job.number", { n: job.number })}</div>
         {name && work ? <div className="text-small text-ink-2">{work}</div> : null}
       </div>
       <div className="flex flex-none flex-col items-end gap-1.5">
@@ -38,10 +43,10 @@ export function SoloRow({ job, selected = false, saved = false }) {
       </div>
     </CardRow>
   );
-}
+});
 
 /** A shop's job card (canvas C1, H0): number, customer and vehicle, who and when, the marks. */
-export function ShopRow({ job, selected = false, saved = false }) {
+export const ShopRow = memo(function ShopRow({ job, selected = false, saved = false }) {
   const pick = usePick();
   const { lang } = useLang();
   const meta = whoWhen(pick, lang, job);
@@ -60,4 +65,4 @@ export function ShopRow({ job, selected = false, saved = false }) {
       </div>
     </CardRow>
   );
-}
+});

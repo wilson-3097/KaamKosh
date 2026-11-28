@@ -82,8 +82,10 @@ The backend's codes: `bad_request` 400, `no_session` 401, `bad_login` 401, `not_
 - **Hands-free** (`in_cancel_window`, `ignored`) is for later: the frontend does not send them.
 - **ETag.** The poll routes (`jobs`, a job, `summary`, `hisaab`) send an `ETag`; a browser `fetch` revalidates on its own. A `304` has no body.
 
-## 7. Before you start the adapter (28 Nov)
+## 7. Done (28 Nov): where the adapter lives
 
-- **The web app that `docker compose up` serves is still the mock build.** It answers from the browser's own mock, so the Docker stack shows a working app that never calls the API. Writing the HTTP adapter behind `frontend/src/api/index.js` (section 1) is the first step of the integration; until then, test the API with the calls in [`api_completion.md`](api_completion.md) or `scripts/smoke.sh`.
-- **A browser app on its own dev server** either proxies `/api` to `http://localhost:8080` or starts the API with `CORS_ORIGINS=http://localhost:5173`. The API answers on `127.0.0.1` only; a phone on the Wi-Fi needs `API_BIND=0.0.0.0` in `.env` (the container holds the keys).
-- **Frames.** The API refuses to be put in a frame on another origin (`X-Frame-Options: SAMEORIGIN`). The installable app on the same origin is not affected.
+- **The adapter is written.** `frontend/src/api/live/` holds the HTTP calls of section 1 and the mappings of sections 2 to 6 (one small function per shape, each with tests). The seam (`frontend/src/api/index.js`) uses it by default; the in-browser mock answers only in the tests and in a dev server started with `VITE_API=mock` (a build needs `VITE_ALLOW_MOCK_BUILD=true` as well, so it cannot ship by accident).
+- **`docker compose up` runs two app containers and the database.** `web` (nginx, `infra/Dockerfile.web`, `infra/nginx.conf`) serves the built frontend on `http://localhost:8080` and passes `/api` to `api` over the compose network. The browser sees one origin, so there is no CORS and the installable app works. `api` alone is on `127.0.0.1:8081`.
+- **A browser app on its own dev server** proxies `/api` to `http://localhost:8080` (Vite does: `frontend/vite.config.js`), or the API is started with `CORS_ORIGINS=http://localhost:5173`. A phone on the Wi-Fi needs `API_BIND=0.0.0.0` in `.env`.
+- **An accounts question** (`open_chat`) is answered in place: the adapter sends `card.text` to `POST /api/ask` and the sheet shows that reply as a plain message. There is still no chat screen.
+- **Frames.** The API and the web container refuse to be put in a frame on another origin (`X-Frame-Options: SAMEORIGIN`). The installable app on the same origin is not affected.

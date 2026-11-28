@@ -12,6 +12,7 @@ vi.mock("@/session/index.jsx", () => ({
 vi.mock("@/api", () => ({ api: { markPaid: (id) => env.markPaid(id) } }));
 
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { onSessionLost } from "@/session/queryClient.js";
 import * as fx from "./fixtures.js";
 import { messageLook } from "./MessageView.jsx";
 import { ReplySurface, surfaceKind } from "./ReplySurface.jsx";
@@ -104,6 +105,9 @@ describe("surfaceKind", () => {
     expect(surfaceKind(reply(fx.notUnderstood))).toBe("message");
     expect(surfaceKind({ phase: "reply", localError: "network" })).toBe("message");
     expect(surfaceKind({ phase: "reply", localError: "not_heard" })).toBe("message");
+    expect(surfaceKind({ phase: "reply", localError: "slow_down" })).toBe("message");
+    expect(surfaceKind({ phase: "reply", localError: "too_large" })).toBe("message");
+    expect(surfaceKind({ phase: "reply", localError: "not_saved" })).toBe("message");
   });
 
   it("gives each one-line reply its badge and second button", () => {
@@ -114,6 +118,9 @@ describe("surfaceKind", () => {
     expect(messageLook(fx.notUnderstood, null)).toEqual({ badge: "error", second: "speak" });
     expect(messageLook(null, "not_heard")).toEqual({ badge: "error", second: "speak" });
     expect(messageLook(null, "network")).toEqual({ badge: "network", second: "retry" });
+    expect(messageLook(null, "slow_down")).toEqual({ badge: "error", second: "retry" });
+    expect(messageLook(null, "not_saved")).toEqual({ badge: "error", second: null });
+    expect(messageLook(null, "too_large")).toEqual({ badge: "error", second: "speak" });
     const retry = { ...fx.notUnderstood, card: { kind: "error", retry: true, doubt: false } };
     expect(messageLook(retry, null)).toEqual({ badge: "network", second: "retry" });
   });
@@ -242,6 +249,123 @@ describe("SavedView", () => {
     has(who, work, "₹400", mark);
   });
 
+  // Cards as the live adapter hands them on (backend/src/say/apply.ts, normalizeSavedCard).
+  const cardOf = (base, fields, replyLine) => ({
+    ...base,
+    reply: replyLine ?? base.reply,
+    card: {
+      ...base.card,
+      line: null,
+      note: null,
+      amount: null,
+      amount_kind: null,
+      payment: null,
+      status: null,
+      old_amount: null,
+      changes: [],
+      ...fields,
+    },
+  });
+
+  it.each([
+    ["hi", "सामान का खर्च ₹180", "नया एमसीबी लगाया"],
+    ["en", "Parts cost ₹180", "Fitted a new MCB"],
+  ])("%s: a parts cost said in the sentence is a quiet line in the box", (lang, cost, work) => {
+    surface(lang, reply({ ...fx.savedSolo, card: { ...fx.savedSolo.card, parts_cost: 180 } }));
+    has(work, "₹450", cost);
+    const line = screen.getByText(cost);
+    expect(line.hasAttribute("data-parts-cost")).toBe(true);
+    expect(line.className).toContain("text-small");
+    expect(line.className).toContain("text-ink-2");
+  });
+
+  it("draws no parts cost line when the card has none", () => {
+    surface("en", reply(fx.savedSolo));
+    expect(document.querySelector("[data-parts-cost]")).toBeNull();
+  });
+
+  it.each([
+    ["hi", "सामान का खर्च ₹180", /मिले|बाकी/],
+    ["en", "Parts cost ₹180", /Paid|Pending/],
+  ])(
+    "%s: a parts cost alone says so, and borrows no Paid mark from the job",
+    (lang, cost, marks) => {
+      // The job is paid (sharma), but this sentence was only "wire for 180".
+      const only = cardOf(fx.savedSolo, { parts_cost: 180 });
+      surface(lang, reply(only));
+      has(cost);
+      expect(screen.queryByText(marks)).toBeNull();
+      expect(document.querySelector("[data-kind]")).toBeNull();
+      expect(screen.queryByText(/₹450/)).toBeNull();
+    },
+  );
+
+  it("still marks a solo save that has an amount with the job's Paid or Pending", () => {
+    const charged = cardOf(fx.savedSolo, { amount: 450, amount_kind: "charged" });
+    surface("en", reply(charged));
+    has("₹450", "Paid");
+  });
+
+  it.each([
+    ["hi", "ठीक है", "आगे के ब्रेक पैड नए लगेंगे"],
+    ["en", "Approved", "New front brake pads needed"],
+  ])("%s: a cost request approved shows the Approved mark", (lang, mark, need) => {
+    const approved = cardOf(fx.savedEstimate, {
+      line: { hi: "आगे के ब्रेक पैड नए लगेंगे", en: "New front brake pads needed" },
+      changes: [{ field: "decision", value: "approved" }],
+      can_undo: false,
+    });
+    surface(lang, reply(approved), { team: true });
+    has(need);
+    const box = document.querySelector('[data-decision="yes"]');
+    expect(box.textContent).toBe(mark);
+    // The answer stands in for the job's status mark: the status did not change.
+    expect(document.querySelector("[data-kind]")).toBeNull();
+  });
+
+  it.each([
+    ["hi", "ग्राहक ने मना किया"],
+    ["en", "Customer refused"],
+  ])("%s: a cost request sent back shows its reason, even with no line", (lang, reason) => {
+    const sentBack = cardOf(fx.savedEstimate, {
+      changes: [
+        { field: "decision", value: "sent_back" },
+        { field: "reason", value: "customer_refused" },
+      ],
+      can_undo: false,
+    });
+    surface(lang, reply(sentBack), { team: true });
+    expect(document.querySelector('[data-decision="no"]').textContent).toBe(reason);
+  });
+
+  it.each([
+    ["hi", "शर्मा जी का नाम बदल दिया।"],
+    ["en", "Name changed for Sharma ji."],
+  ])("%s: a card with nothing to show in the box says the reply under the title", (lang, line) => {
+    const quiet = cardOf(
+      fx.savedSolo,
+      {},
+      { hi: "शर्मा जी का नाम बदल दिया।", en: "Name changed for Sharma ji." },
+    );
+    surface(lang, reply(quiet));
+    has(line);
+    cleanup();
+    // On a job card too: the job's own status mark does not say what this save did.
+    surface(lang, reply(cardOf(fx.savedEstimate, {}, quiet.reply)), { team: true });
+    has(line);
+  });
+
+  it("keeps the reply out of the head when the box already says what was saved", () => {
+    surface("en", reply(fx.savedSolo));
+    expect(screen.queryByText(fx.savedSolo.reply.en)).toBeNull();
+    cleanup();
+    // The note wins over the reply.
+    const noted = cardOf(fx.savedSolo, { note: { hi: "x", en: "Two amounts heard." } });
+    surface("en", reply(noted));
+    has("Two amounts heard.");
+    expect(screen.queryByText(fx.savedSolo.reply.en)).toBeNull();
+  });
+
   it("shows the speaker button on the phone only while the reply is read out", () => {
     const voice = surface("en", { ...reply(fx.savedSolo), speaking: true });
     tap("Stop the voice");
@@ -313,6 +437,34 @@ describe("AnswerView", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Paid" })[1]);
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("No network."));
     expect(voice.present).not.toHaveBeenCalled();
+  });
+
+  it("signs out when Paid is refused for a lost session, without the network line", async () => {
+    const lost = vi.fn();
+    const stop = onSessionLost(lost);
+    env.markPaid = vi.fn().mockRejectedValue({ code: "no_session", status: 401 });
+    const voice = surface("en", reply(fx.pending));
+    fireEvent.click(screen.getAllByRole("button", { name: "Paid" })[0]);
+    await waitFor(() => expect(lost).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(voice.present).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("past work: a parts cost is a quiet line and a row with no sentence has no empty title", () => {
+    const [first] = fx.historySolo.card.list;
+    const list = [
+      { ...first, amount: 350, amount_kind: "payment", text: { hi: "", en: "" } },
+      { ...first, amount: 180, amount_kind: "cost", payment: null, text: null },
+      first,
+    ];
+    surface("en", reply({ ...fx.historySolo, card: { ...fx.historySolo.card, list } }));
+    const cost = screen.getByText("12 Nov · Parts cost ₹180");
+    expect(cost.className).toContain("text-ink-2");
+    expect(screen.queryByText("₹180")).toBeNull();
+    has("₹350", "₹300", "Replaced the fan regulator");
+    expect(document.querySelectorAll(".text-strong.font-semibold:empty")).toHaveLength(0);
+    expect(document.body.textContent).not.toContain("null");
   });
 
   it.each([
@@ -451,6 +603,32 @@ describe("MessageView", () => {
     expect(button(ok).className).toContain("border-ink");
     expect(button(retry).className).toContain("bg-ink");
     tap(retry);
+    expect(voice.retry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MessageView: the API's refusals", () => {
+  it.each([
+    ["hi", "यह सेव नहीं हुआ।", "ठीक है", "दोबारा"],
+    ["en", "This was not saved.", "OK", "Retry"],
+  ])("%s: not saved has OK alone, no Retry", (lang, line, ok, retry) => {
+    surface(lang, { phase: "reply", localError: "not_saved" });
+    has(line);
+    expect(document.querySelector('[data-badge="error"]')).not.toBeNull();
+    expect(button(ok).className).toContain("bg-ink");
+    expect(screen.queryByRole("button", { name: retry })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /.+/ }).map((b) => b.textContent)).toEqual([ok]);
+  });
+
+  it.each([
+    ["hi", 10, "10 मिनट रुककर फिर कोशिश कीजिए।"],
+    ["en", 10, "Wait 10 minutes and try again."],
+    ["hi", null, "एक मिनट रुककर फिर कोशिश कीजिए।"],
+    ["en", null, "Wait a minute and try again."],
+  ])("%s: asked to wait %s minutes", (lang, waitMinutes, line) => {
+    const voice = surface(lang, { phase: "reply", localError: "slow_down", waitMinutes });
+    has(line);
+    tap(lang === "hi" ? "दोबारा" : "Retry");
     expect(voice.retry).toHaveBeenCalledTimes(1);
   });
 });

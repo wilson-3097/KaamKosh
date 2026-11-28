@@ -1,5 +1,7 @@
 import { TriangleAlert } from "lucide-react";
+import { Link } from "react-router-dom";
 import { BackButton, OtpBoxes } from "@/components/kk";
+import { useT } from "@/i18n/index.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import { cn } from "@/lib/utils.js";
 
@@ -20,8 +22,25 @@ export function afterLogin(state) {
 export function errorKey(error) {
   if (error?.code === "bad_login") return "start.wrongOtp";
   if (error?.code === "slow_down") return "start.slowDown";
+  if (error?.code === "mobile_taken") return "start.taken";
+  if (error?.code === "bad_team_code") return "start.wrongTeamCode";
+  // The start screens send a number, an OTP and a name: of those only the number can be malformed.
+  if (error?.code === "bad_request") return "start.badNumber";
   if (error?.code === "network") return "reply.network";
   return "start.tryAgain";
+}
+
+/**
+ * The same, as `{ key, vars }` for `t(key, vars)`. A 429 that says how long to wait (the server
+ * sends up to an hour) names the minutes; without that, or under a minute, it is "a minute".
+ */
+export function errorWords(error) {
+  const key = errorKey(error);
+  const seconds = Number(error?.retryAfter);
+  if (key === "start.slowDown" && seconds > 60) {
+    return { key: "start.slowDownMinutes", vars: { n: Math.ceil(seconds / 60) } };
+  }
+  return { key };
 }
 
 /**
@@ -114,6 +133,56 @@ export function ErrorLine({ className, children }) {
       {children}
     </div>
   );
+}
+
+/**
+ * The number already has an account: the red line, and the way to the login with the number
+ * already typed in.
+ */
+export function TakenLine({ mobile, className }) {
+  const t = useT();
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <ErrorLine className="items-start">{t("start.taken")}</ErrorLine>
+      <Link
+        to="/login"
+        state={{ mobile }}
+        className="flex h-[48px] items-center self-start text-strong text-ink underline underline-offset-4"
+      >
+        {t("start.login")}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * The sign-up OTP is too old to open the account: the red line, and the way back to step 1 with
+ * the name and the number already typed in, where Next issues a fresh OTP.
+ */
+export function ExpiredLine({ name, mobile, className }) {
+  const t = useT();
+  return (
+    <div className={cn("flex flex-col", className)}>
+      <ErrorLine className="items-start">{t("start.otpExpired")}</ErrorLine>
+      <Link
+        to="/signup"
+        state={{ name, mobile }}
+        className="flex h-[48px] items-center self-start text-strong text-ink underline underline-offset-4"
+      >
+        {t("start.startAgain")}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * The team code as the server reads it (backend/src/routes/signup.ts normaliseTeamCode): upper
+ * case, with every space and hyphen removed. "ab-12 cd" is "AB12CD"; only spaces is no code.
+ */
+export function normaliseTeamCode(raw) {
+  return String(raw ?? "")
+    .replace(/[\s-]/g, "")
+    .toUpperCase();
 }
 
 /**

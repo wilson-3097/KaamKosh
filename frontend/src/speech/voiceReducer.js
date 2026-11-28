@@ -5,6 +5,8 @@ export const LISTEN_SECONDS = 25;
 export const LEVEL_BARS = 38;
 
 const NO_LEVELS = Object.freeze(Array(LEVEL_BARS).fill(0));
+// The failures the app words itself. Anything else that fails is shown as no network.
+const LOCAL_ERRORS = new Set(["network", "not_heard", "slow_down", "too_large", "not_saved"]);
 
 /**
  * @typedef {object} VoiceState
@@ -15,7 +17,8 @@ const NO_LEVELS = Object.freeze(Array(LEVEL_BARS).fill(0));
  * @property {readonly number[]} levels 38 numbers 0..1, the newest last
  * @property {string | null} heard the sentence shown while thinking
  * @property {object | null} response the SayResponse on show
- * @property {null | "network" | "not_heard" | "mic_blocked"} localError
+ * @property {null | "network" | "not_heard" | "slow_down" | "too_large" | "not_saved" | "mic_blocked"} localError
+ * @property {number | null} waitMinutes with "slow_down": the minutes the server said to wait, when more than one
  * @property {number | null} highlightJobId the job just saved, while the reply is open
  * @property {{ screen: string, jobId: number | null }} context
  */
@@ -30,6 +33,7 @@ export const initialVoiceState = Object.freeze({
   heard: null,
   response: null,
   localError: null,
+  waitMinutes: null,
   highlightJobId: null,
   context: Object.freeze({ screen: "jobs", jobId: null }),
 });
@@ -45,6 +49,7 @@ function rest(state) {
     response: null,
     highlightJobId: null,
     localError: state.micBlocked ? "mic_blocked" : null,
+    waitMinutes: null,
   };
 }
 
@@ -79,7 +84,7 @@ export function inputModeOf(state, micAvailable) {
 /**
  * Actions:
  * `context` {screen, jobId} · `permission` · `listen` · `tick` · `level` {value} ·
- * `think` {heard?} · `reply` {response} · `fail` {error: "network" | "not_heard"} ·
+ * `think` {heard?} · `reply` {response} · `fail` {error: "network" | "not_heard" | ..., waitMinutes?} ·
  * `blocked` · `unblocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
  * @param {VoiceState} state
  * @param {{ type: string, [key: string]: unknown }} action
@@ -115,6 +120,7 @@ export function voiceReducer(state, action) {
         heard: action.heard === undefined ? state.heard : action.heard,
         response: null,
         localError: null,
+        waitMinutes: null,
         highlightJobId: null,
         levels: NO_LEVELS,
       };
@@ -124,16 +130,19 @@ export function voiceReducer(state, action) {
         phase: "reply",
         response: action.response ?? null,
         localError: null,
+        waitMinutes: null,
         highlightJobId: savedJobId(action.response),
         levels: NO_LEVELS,
       };
-    // Held by the app itself: no network, or nothing was heard.
+    // Held by the app itself: no network, nothing heard, asked to wait, too long to take, or
+    // refused for good (not saved).
     case "fail":
       return {
         ...state,
         phase: "reply",
         response: null,
-        localError: action.error === "not_heard" ? "not_heard" : "network",
+        localError: LOCAL_ERRORS.has(action.error) ? action.error : "network",
+        waitMinutes: action.error === "slow_down" ? (action.waitMinutes ?? null) : null,
         highlightJobId: null,
         levels: NO_LEVELS,
       };

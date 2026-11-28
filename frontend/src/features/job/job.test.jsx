@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
+import { normalizeTimelineItem } from "@/api/live/normalize.js";
 import { CANVAS_NOW, freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import JobPage from "./JobPage.jsx";
@@ -248,6 +249,245 @@ describe("JobPage, solo (B7)", () => {
 
   it("goes back to the list when the job does not exist", async () => {
     await open("imran", 99999);
+    expect(await screen.findByText("the list")).toBeTruthy();
+  });
+});
+
+describe("JobPage with the real API's rows", () => {
+  /** The seeded job with these rows as its timeline, as the server would send them. */
+  async function withRows(who, id, rows, patch = {}) {
+    await loginAs(who);
+    const detail = await api.job(id);
+    const base = {
+      kind: "update",
+      author: "Raju",
+      author_hi: "राजू",
+      at: detail.job.at,
+      transcript: "",
+      text: null,
+      work: null,
+      diagnosis: null,
+      work_done: null,
+      needs: null,
+      amount: null,
+      amount_kind: null,
+      payment: null,
+      status: null,
+      old_amount: null,
+      changed_by: null,
+      changed_by_hi: null,
+      decision: null,
+      reason: null,
+      decided_by: null,
+      decided_by_hi: null,
+      decided_at: null,
+      deleted_by: null,
+      deleted_by_hi: null,
+      deleted_at: null,
+    };
+    vi.spyOn(api, "job").mockResolvedValue({
+      ...detail,
+      job: { ...detail.job, ...patch },
+      timeline: rows.map((row, index) => ({ ...base, id: 900 + index, ...row })),
+    });
+  }
+
+  const ROWS = [
+    // A Paid tap: an amount and a mark, no sentence.
+    { amount: 350, amount_kind: "payment", payment: "received" },
+    // The parts cost said in the sentence below, saved beside it.
+    {
+      amount: 180,
+      amount_kind: "cost",
+      text: { hi: "सामान 180 का आया", en: "Parts cost 180 rupees" },
+    },
+    {
+      amount: 350,
+      amount_kind: "charged",
+      text: { hi: "एमसीबी बदली, 350 रुपये", en: "Replaced the MCB, 350 rupees" },
+    },
+    // Nothing to show at all.
+    {},
+    // A sentence that was only a parts cost: the adapter marks its words as said.
+    {
+      amount: 90,
+      amount_kind: "cost",
+      text: { hi: "तार 90 का लाया", en: "Bought wire for 90" },
+      said: { hi: "तार 90 का लाया", en: "Bought wire for 90" },
+    },
+  ];
+
+  it("draws a parts cost as a quiet line, and a Paid tap as its amount and mark", async () => {
+    await withRows("raju", 141, ROWS);
+    await open("raju", 141, { lang: "en" });
+    const cost = await screen.findByText("Parts cost ₹180");
+    const line = cost.closest("[data-update]");
+    expect(line.hasAttribute("data-parts-cost")).toBe(true);
+    expect(cost.className).toContain("text-small");
+    expect(cost.className).toContain("text-ink-2");
+    // No charge-sized amount and no mark on the cost line.
+    expect(within(line).queryByText("₹180")).toBeNull();
+    expect(line.querySelector("[data-kind]")).toBeNull();
+    expect(screen.queryByText("Parts cost 180 rupees")).toBeNull();
+    const saidLine = screen.getByText("Parts cost ₹90").closest("[data-update]");
+    expect(within(saidLine).getByText("Bought wire for 90")).toBeTruthy();
+
+    const tap = document.querySelector('[data-update="900"]');
+    expect(within(tap).getByText("₹350")).toBeTruthy();
+    expect(within(tap).getByText("Paid")).toBeTruthy();
+    expect(screen.getByText("Replaced the MCB, 350 rupees")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("null");
+    expect(document.querySelector('[data-update="903"]')).toBeTruthy();
+  });
+
+  it("words the parts cost in Hindi", async () => {
+    await withRows("raju", 141, ROWS);
+    await open("raju", 141);
+    expect(await screen.findByText("सामान का खर्च ₹180")).toBeTruthy();
+    expect(screen.getByText("मिले")).toBeTruthy();
+  });
+
+  it("keeps the parts cost out of a solo job's money and skips rows with no sentence", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const id = jobs.find((job) => job.customer === "Gupta ji").id;
+    await withRows("imran", id, ROWS);
+    await open("imran", id, { lang: "en" });
+    const cost = await screen.findByText("Parts cost ₹180");
+    expect(cost.className).toContain("text-ink-2");
+    expect(screen.getByText("Replaced the MCB, 350 rupees")).toBeTruthy();
+    // The figure is the job's own total, as sent.
+    expect(screen.getByText("₹650")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("null");
+  });
+
+  // A Paid tap exactly as the server sends it (applyPayment), read through the live adapter.
+  const paidTap = (total) => {
+    const line =
+      total > 0
+        ? { hi: `${total} रुपये मिले`, en: `₹${total} received` }
+        : { hi: "पैसे मिले", en: "Payment received" };
+    return normalizeTimelineItem({
+      transcript: "",
+      transcript_t: line,
+      text: line,
+      amount: total > 0 ? total : null,
+      amount_kind: total > 0 ? "payment" : null,
+      payment: "received",
+    });
+  };
+
+  it("draws the server's Paid tap as its amount and mark, never as a sentence", async () => {
+    await withRows("raju", 141, [paidTap(1400), paidTap(0)]);
+    await open("raju", 141, { lang: "en" });
+    const tap = await waitFor(() => {
+      const row = document.querySelector('[data-update="900"]');
+      expect(row).toBeTruthy();
+      return row;
+    });
+    expect(within(tap).getByText("₹1,400")).toBeTruthy();
+    expect(within(tap).getByText("Paid")).toBeTruthy();
+    expect(screen.queryByText("₹1400 received")).toBeNull();
+    // No total, so no amount: the Paid mark alone.
+    const bare = document.querySelector('[data-update="901"]');
+    expect(within(bare).getByText("Paid")).toBeTruthy();
+    expect(screen.queryByText("Payment received")).toBeNull();
+    cleanup();
+    await open("raju", 141);
+    await waitFor(() => expect(document.querySelector('[data-update="900"]')).toBeTruthy());
+    expect(screen.queryByText("1400 रुपये मिले")).toBeNull();
+    expect(screen.queryByText("पैसे मिले")).toBeNull();
+    expect(screen.getAllByText("मिले")).toHaveLength(2);
+  });
+
+  it("does not draw the server's Paid tap as a sentence on a solo job either", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const id = jobs.find((job) => job.customer === "Gupta ji").id;
+    await withRows("imran", id, [
+      paidTap(650),
+      { amount: 650, amount_kind: "charged", text: { hi: "पंखा लगाया", en: "Fitted the fan" } },
+    ]);
+    await open("imran", id, { lang: "en" });
+    expect(await screen.findByText("Fitted the fan")).toBeTruthy();
+    expect(screen.queryByText("₹650 received")).toBeNull();
+    // The money row says it: the amount once, and Paid.
+    expect(screen.getAllByText("₹650")).toHaveLength(1);
+    expect(screen.getByText("Paid")).toBeTruthy();
+  });
+
+  it("shows the status a cost-only sentence set, on its quiet line", async () => {
+    const said = { hi: "तार 90 का लाया, काम पूरा", en: "Bought wire for 90, work done" };
+    await withRows("raju", 141, [
+      { amount: 90, amount_kind: "cost", status: "completed", text: said, said },
+      { amount: 180, amount_kind: "cost", text: { hi: "x", en: "Parts cost 180 rupees" } },
+      { amount: 70, amount_kind: "cost", status: "completed", deleted_at: "2026-11-26T09:00:00Z" },
+    ]);
+    await open("raju", 141, { lang: "en" });
+    const line = (await screen.findByText("Parts cost ₹90")).closest("[data-update]");
+    expect(line.hasAttribute("data-parts-cost")).toBe(true);
+    expect(within(line).getByText("Done")).toBeTruthy();
+    expect(line.querySelector('[data-kind="completed"]')).not.toBeNull();
+    // A cost row that set nothing has no mark; a removed one shows only that it was removed.
+    const plain = screen.getByText("Parts cost ₹180").closest("[data-update]");
+    expect(plain.querySelector("[data-kind]")).toBeNull();
+    const removed = screen.getByText("Parts cost ₹70").closest("[data-update]");
+    expect(removed.querySelector("[data-kind]")).toBeNull();
+    expect(within(removed).getByText("Removed")).toBeTruthy();
+  });
+
+  it("shows what was said under a solo job's parts cost, as the shop's timeline does", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const id = jobs.find((job) => job.customer === "Gupta ji").id;
+    await withRows("imran", id, ROWS);
+    await open("imran", id, { lang: "en" });
+    const cost = (await screen.findByText("Parts cost ₹90")).parentElement;
+    const said = within(cost).getByText("Bought wire for 90");
+    expect(said.hasAttribute("data-said")).toBe(true);
+    expect(cost.className).toContain("text-ink-2");
+    // The cost saved beside an update has no sentence of its own.
+    expect(screen.getByText("Parts cost ₹180")).toBeTruthy();
+    expect(document.querySelectorAll("[data-said]")).toHaveLength(1);
+    cleanup();
+    await open("imran", id);
+    expect(await screen.findByText("तार 90 का लाया")).toBeTruthy();
+    expect(screen.getByText("सामान का खर्च ₹90")).toBeTruthy();
+  });
+
+  it("still names a solo job that has no customer and no work", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const job = jobs[0];
+    await withRows("imran", job.id, [], { customer: null, customer_hi: null, work: null });
+    await open("imran", job.id, { lang: "en" });
+    expect(await screen.findByRole("heading", { name: `Job ${job.number}` })).toBeTruthy();
+  });
+
+  it("draws a shop job with no customer, vehicle, assignee or due day", async () => {
+    await withRows("raju", 141, [], {
+      customer: null,
+      customer_hi: null,
+      vehicle: null,
+      vehicle_hi: null,
+      plate_last4: null,
+      assignee: null,
+      assignee_hi: null,
+      due: null,
+      work: null,
+    });
+    await open("raju", 141, { lang: "en" });
+    expect(await screen.findByText("Job 141")).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(document.body.textContent).not.toContain("null");
+  });
+
+  it("goes back to the list when the job is another shop's (403)", async () => {
+    session.me = await loginAs("raju");
+    vi.spyOn(api, "job").mockRejectedValue(
+      Object.assign(new Error("not_allowed"), { code: "not_allowed", status: 403 }),
+    );
+    await open("raju", 141);
     expect(await screen.findByText("the list")).toBeTruthy();
   });
 });
