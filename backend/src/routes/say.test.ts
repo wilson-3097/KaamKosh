@@ -1315,12 +1315,14 @@ test("the manager's 'manzoor' answers the cost request, never adds a charge; 'na
   assert.equal((await jobRow(kit, splendor))?.total, total);
 });
 
-test("removing a job by voice saves nothing, and says so; a place said is saved on the customer (Phase 3)", async () => {
+test("removing a job by voice is a soft delete that 'undo' takes back; a place said is saved on the customer (Phase 3)", async () => {
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
   const [jobs, updates] = [await jobCount(kit), await updateCount(kit)];
   const gone = await kit.say(meena, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
-  assert.equal(gone.reply?.en, "Nothing saved. This change can't be made by voice yet.");
+  assert.match(gone.reply?.en ?? "", /removed\. Say undo/);
+  const back = await kit.say(meena, { text: "undo" });
+  assert.match(back.reply?.en ?? "", /back/);
   const placed = await kit.say(meena, { text: "Sharma ji ki jagah Sector 9 hai" });
   assert.match(placed.reply?.en ?? "", /place changed/);
   assert.deepEqual([await jobCount(kit), await updateCount(kit)], [jobs, updates]);

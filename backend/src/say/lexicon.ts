@@ -148,6 +148,16 @@ export const ASSIGNEE = phrases(
   "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",
   "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए",
 );
+/** "yeh job mujhe do": the speaker takes the job. */
+export const ASSIGN_SELF = phrases(
+  "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do",
+  "मुझे दो, मुझे दे दो, मुझे देदो, मेरे नाम कर दो, मेरे नाम, मेरे को दो",
+);
+/** "mera aaj ka kaam": the speaker's own open jobs. */
+export const MINE_Q = phrases(
+  "mera kaam, mera aaj ka kaam, mere jobs, mere job, meri jobs, my work, my jobs, mera kya baaki hai, mujhe kya karna hai",
+  "मेरा काम, मेरा आज का काम, मेरे जॉब, मेरी जॉब",
+);
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
 export const NO = phrases("nahi, no", "नहीं");
 /** The words that turn a clause around. "na" is left out: "kar do na" is a "please". */

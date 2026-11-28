@@ -175,7 +175,7 @@ export type Entity = "update" | "job" | "customer" | "machine";
 const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
   update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
   // assigned_to and due_date: set by voice, "Raju ko do" and "kal tak" (voice-first plan, Phase 1a)
-  job: { table: "job", fields: ["complaint", "assigned_to", "due_date"] },
+  job: { table: "job", fields: ["complaint", "assigned_to", "due_date", "deleted_at"] },
   customer: {
     table: "customer",
     fields: ["name", "name_spoken", "phone", "place", "place_spoken"],

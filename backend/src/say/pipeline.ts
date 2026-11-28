@@ -27,8 +27,10 @@ import {
   applyDecision,
   applyEdit,
   applyHistory,
+  applyMine,
   applyNewJob,
   applyPayment,
+  applyRemove,
   applySchedule,
   applyStatus,
   applyUndo,
@@ -820,6 +822,8 @@ async function decide(
     };
   }
   if (u.intent === "undo") return undo();
+  if (u.intent === "ask_mine")
+    return { intent: "ask_mine", outcome: await applyMine(shop, req), last: undefined };
   if (u.intent === "ask_count" || u.intent === "ask_today")
     return { intent: u.intent, outcome: await applyCount(u, shop, now, req), last: undefined };
   if (u.intent === "confirm_jobs") {
@@ -828,13 +832,19 @@ async function decide(
   }
   // Voice-first plan, Phase 1a: removing a job and changing a place, phone or plate are not done by voice yet, and
   // their words are never saved as work.
-  if (u.intent === "remove_job")
-    return { intent: u.intent, outcome: errorOutcome(reply.notByVoice()), last: undefined };
+  // "yeh job ...": with no name and no job page, the job this session just touched (2-minute rule).
+  const justNow = () =>
+    pageJobId === null && !u.target.named ? recentJob(q, shop, auth.sessionId, now) : null;
+  if (u.intent === "remove_job") {
+    const found = await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() });
+    const out = await applyRemove(found, req, shop, now);
+    return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
+  }
   // Phase 3: a phone, a place or a plate said for the customer's or the vehicle's job is saved like a typed edit.
   if (u.intent === "edit_field") {
     const edit = u.edit;
     const value = u.edit_value;
-    const found = await resolve(u, ctx, pageJobId, shop, { choice });
+    const found = await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() });
     // Several jobs of ONE customer are no doubt for a phone or a place, which belong to the customer.
     let jobId: number | null = null;
     if (found.kind === "several") {

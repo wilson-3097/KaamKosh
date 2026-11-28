@@ -954,3 +954,8 @@ Not yet: the passport's work-by-type bars and the shop's employer count need a w
 **Phone, place and plate by voice.** "Sharma ji ka number 98765 43210 hai", "Sharma ji ki jagah Rohini hai", "Swift ka number DL 3C AB 1234 hai" → `intent: "edit_field"`, saved on the customer (phone, place) or the vehicle (the last four digits of the plate), logged in the change log, and undone with "undo" or `POST /api/undo`. A phone must be a ten-digit mobile; the plate keeps its last four digits. Several jobs of one customer are not a doubt for a phone or a place. A manager's locked (confirmed) job stays closed to a technician as before.
 
 Still by tap only: removing a job by voice answers "Nothing saved. This change can't be made by voice yet." until its undo is built.
+
+**Remove, take, and own work by voice (Phase 3, later in the day).**
+- "yeh job galti se bana, hata do" → `intent: "remove_job"`: a soft delete, `receipt.status: "done"`, taken back by "undo" ("The job is back."). With no name and no job page, "yeh job" is the job this session just touched (the 2-minute rule). Not for a technician (403 reply), not for a job the manager has confirmed.
+- "yeh job mujhe do" / "mere naam kar do" → the speaker takes the job (a technician may only assign themselves).
+- "mera aaj ka kaam" / "my jobs" → `intent: "ask_mine"`: the speaker's own open jobs as an `answer` card (a solo shop: every open job).

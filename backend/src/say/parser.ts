@@ -2,6 +2,7 @@
 import {
   AND_WORDS,
   APPROVE,
+  ASSIGN_SELF,
   ASSIGNEE,
   COMMAND_WORDS,
   COMPLETED,
@@ -35,6 +36,7 @@ import {
   IN_PROGRESS,
   ITEM_NOISE,
   LEFTOVER_WORDS,
+  MINE_Q,
   MONEY_WORDS,
   matchAt,
   NEED_WORDS,
@@ -793,7 +795,13 @@ const REASONS = [
 ] as const;
 
 /** "{member} ko do": the member's name, and the tokens of the phrase. */
+/** The name the speaker takes a job as: resolved to their own account by the apply step. */
+export const ASSIGN_ME = "@me";
 function readAssignee(tokens: Tok[], ctx: ParseCtx): { name: string; span: Span } | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const self = matchAt(tokens, i, ASSIGN_SELF);
+    if (self > 0) return { name: ASSIGN_ME, span: { start: i, end: i + self } };
+  }
   for (let i = 1; i < tokens.length; i++) {
     const n = matchAt(tokens, i, ASSIGNEE);
     const prev = tokens[i - 1];
@@ -1185,6 +1193,7 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   let count: Understood["count_type"] = null;
   const pick = (intent: Intent) => ({ intent, count });
   if (whole(UNDO)) return pick("undo"); // 1
+  if (has(MINE_Q) && r.amounts.length === 0) return pick("ask_mine");
   if (r.correction) return pick("correct"); // 2
   if (r.newJob) return pick("new_job"); // 3
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
@@ -1242,6 +1251,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
   const targeted: Intent[] = [
     "ask_history",
     "ask_status",
+    "ask_mine",
     "confirm_jobs",
     "correct",
     "update_job",

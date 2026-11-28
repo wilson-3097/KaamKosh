@@ -55,3 +55,44 @@ test("a Hisaab question on the main mic is answered in the same reply, with the 
   const x = await kit.say(raju, { text: "is mahine kitna kamaya?" });
   assert.equal(x.insight, undefined);
 });
+
+test("'mera aaj ka kaam' answers a technician with their own open jobs, and 'mujhe do' takes a job", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "3333");
+  const mine = await kit.say(raju, { text: "mera aaj ka kaam" });
+  assert.equal(mine.intent, "ask_mine");
+  assert.equal(mine.card?.kind, "answer");
+  assert.match(mine.reply?.en ?? "", /open job|no open jobs/);
+  const taken = await kit.say(raju, { text: "Sharma ji ki Swift ka job mujhe do" });
+  assert.notEqual(taken.intent, "unknown", taken.reply?.en);
+});
+
+test("a job made by mistake is removed by voice and 'undo' brings it back; a technician cannot remove", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const made = await kit.say(imran, { text: "naya job Gupta ji ki scooter, chain loose" });
+  const id = made.card?.kind === "saved" ? made.card.job.id : 0;
+  assert.ok(id > 0, made.reply?.en);
+  const count = async () =>
+    (
+      JSON.parse(
+        (
+          await kit.app.inject({
+            method: "GET",
+            url: "/api/jobs",
+            headers: { authorization: `Bearer ${imran}` },
+          })
+        ).body,
+      ) as { jobs: { id: number }[] }
+    ).jobs.filter((j) => j.id === id).length;
+  assert.equal(await count(), 1);
+  const gone = await kit.say(imran, { text: "yeh job galti se bana, hata do" });
+  assert.equal(gone.receipt?.status, "done", gone.reply?.en);
+  assert.equal(await count(), 0);
+  const back = await kit.say(imran, { text: "undo" });
+  assert.equal(back.reply?.en, "The job is back.");
+  assert.equal(await count(), 1);
+  const raju = await kit.login("9000000003", "3333");
+  const no = await kit.say(raju, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
+  assert.notEqual(no.receipt?.status, "done");
+});

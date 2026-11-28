@@ -62,6 +62,7 @@ export type Intent =
   | "update_job"
   | "ask_history"
   | "ask_status"
+  | "ask_mine"
   | "undo"
   | "unknown"
   | "new_job"

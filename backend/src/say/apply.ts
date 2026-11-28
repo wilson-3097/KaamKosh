@@ -33,7 +33,7 @@ import {
 } from "./types.ts";
 
 export type LastChange = {
-  kind: "update" | "naya job" | "badlav" | "confirm";
+  kind: "update" | "naya job" | "badlav" | "confirm" | "hataya";
   job_ids: number[];
   update_id: number;
   at: string;
@@ -302,11 +302,7 @@ export async function applyNewJob(
   const place = await placeFor(found, u, shop);
   if (!place) return { ...errorCard(reply.r29(), true), change: null };
 
-  const member = f.assignee_said
-    ? (await shop.members()).find((m) =>
-        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
-      )
-    : undefined;
+  const member = await memberOf(shop, f.assignee_said, req);
   const due = dueDate(f.due, now);
   const job = await shop.insertJob({
     visitTime: u.visit_time ?? null,
@@ -816,6 +812,79 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
 /** "Sharma ji ki gaadi ka kya hua?": the newest job's status, work, bill, what was paid and what is due, read back
  * and opened (the answer's list holds the job). */
 /** The job a sentence is about: the one found, or the newest of the customer or vehicle found. Null when none. */
+/** The member a sentence names, or the speaker themselves for "mujhe do". */
+async function memberOf(shop: ShopDb, said: string | null, req: Req) {
+  if (!said) return undefined;
+  const members = await shop.members();
+  if (said === "@me") return members.find((m) => m.id === req.userId);
+  return members.find((m) => sameStrict(said, { name: m.name, spoken: m.name_spoken }));
+}
+
+/** "mera aaj ka kaam": the speaker's own open jobs (a solo shop: every open job). */
+export async function applyMine(shop: ShopDb, req: Req): Promise<Outcome> {
+  const info = await shop.shop();
+  const me = (await shop.members()).find((m) => m.id === req.userId)?.name ?? null;
+  const jobs = (await shop.listJobs()).filter(
+    (j) => j.status !== "completed" && (info.kind === "solo" || (me !== null && j.assignee === me)),
+  );
+  const line =
+    jobs.length === 0
+      ? { en: "You have no open jobs.", hi: "आपके पास कोई खुला जॉब नहीं है।" }
+      : {
+          en: `You have ${jobs.length} open job${jobs.length === 1 ? "" : "s"}: ${jobs
+            .slice(0, 3)
+            .map((j) => `${j.number} ${j.customer ?? ""}`.trim())
+            .join(", ")}${jobs.length > 3 ? "…" : ""}.`,
+          hi: `आपके ${jobs.length} जॉब खुले हैं: ${jobs
+            .slice(0, 3)
+            .map((j) => `${j.number} ${j.customer_hi ?? j.customer ?? ""}`.trim())
+            .join(", ")}${jobs.length > 3 ? "…" : ""}।`,
+        };
+  return { reply: line, card: { kind: "answer", about: null, list: jobRows(jobs) } };
+}
+
+/** "yeh job galti se bana, hata do": a soft delete, taken back by "undo". Not for a technician, not for a job the
+ * manager has confirmed. */
+export async function applyRemove(
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  if (req.role === "technician") return { ...errorCard(reply.r33()), change: null };
+  const at = await commandJob(found, req, shop);
+  if (!("facts" in at)) return at;
+  const { facts } = at;
+  if (locked(facts, req)) return closed();
+  const { logId } = await shop.setField(
+    "job",
+    facts.id,
+    "deleted_at",
+    now.toISOString(),
+    req.userId,
+    now,
+  );
+  const who = [facts.customer, facts.vehicle].filter(Boolean).join(", ");
+  const spoken = [facts.customer_spoken ?? facts.customer, facts.vehicle_spoken ?? facts.vehicle]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    reply: {
+      en: `Job ${facts.number}${who ? ` (${who})` : ""} removed. Say undo to bring it back.`,
+      hi: `जॉब ${facts.number}${spoken ? ` (${spoken})` : ""} हटा दिया। वापस लाने के लिए undo बोलिए।`,
+    },
+    card: { kind: "done", can_undo: true },
+    change: {
+      kind: "hataya",
+      job_ids: [facts.id],
+      update_id: 0,
+      at: now.toISOString(),
+      made_job: false,
+      log_ids: [logId],
+    },
+  };
+}
+
 export async function jobOfFound(found: Found, shop: ShopDb): Promise<number | null> {
   if (found.kind === "job") return found.job_id;
   if (found.kind === "customer" && found.customer_id !== null) {
@@ -908,6 +977,16 @@ export async function applyUndo(
     // An OK is withdrawn from every job that sentence confirmed (reply 38).
     const n = await shop.unconfirm(last.job_ids, req.userId);
     return { card: { kind: "done", can_undo: false }, reply: reply.r38(n), cleared: true };
+  }
+  if (last.kind === "hataya") {
+    // A removed job comes back: its deleted_at goes back to what it was (null).
+    for (const id of [...(last.log_ids ?? [])].reverse())
+      await shop.revertChange(id, req.userId, now);
+    return {
+      card: { kind: "done", can_undo: false },
+      reply: { en: "The job is back.", hi: "जॉब वापस आ गया।" },
+      cleared: true,
+    };
   }
   const facts = await shop.jobFacts(jobId);
   // The job is already gone (removed some other way): there is nothing left to remove.
@@ -1246,11 +1325,7 @@ export async function applySchedule(
   const { facts } = at;
   if (locked(facts, req)) return closed();
   const f = u.fields;
-  const member = f.assignee_said
-    ? (await shop.members()).find((m) =>
-        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
-      )
-    : undefined;
+  const member = await memberOf(shop, f.assignee_said, req);
   if (member && req.role === "technician" && member.id !== req.userId)
     return { ...errorCard(reply.r33()), change: null };
   const due = dueDate(f.due, now);
