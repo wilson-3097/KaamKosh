@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onPage, REF, SOLO_CTX, TEAM_CTX } from "./fixtures.ts";
-import { findAmounts, parse } from "./parser.ts";
+import { findAmounts, findCosts, parse } from "./parser.ts";
 import { emptyUnderstood, type Intent, type ParseCtx, type Understood } from "./types.ts";
 
 const p = (text: string, ctx: ParseCtx = TEAM_CTX) => parse(text, ctx);
@@ -1126,4 +1126,169 @@ test("a manager's 'manzoor' and 'nahi' with a reason answer a cost request, neve
     value: "sent_back",
     reason: null,
   });
+});
+
+// ---------------------------------------------------------------- Phase 1a review: a command never costs a real sentence
+
+test("a plate needs its series letters, and a word that is also a state code needs a cue", () => {
+  // "ka", "or", "up" are words; "ka 25000" and "ka 20 ft 1200" are work and money, not plates
+  assert.deepEqual(findAmounts("Sharma ji ki Swift engine ka 25000 laga", TEAM_CTX), [25000]);
+  assert.deepEqual(findAmounts("pipe ka 20 ft 1200 laga", TEAM_CTX), [1200]);
+  assert.deepEqual(findAmounts("AC ka 2 ton 1500 laga", TEAM_CTX), [1500]);
+  assert.deepEqual(
+    findAmounts("Sharma ji ki Swift, clutch plate ka 12000 laga", TEAM_CTX),
+    [12000],
+  );
+  // a parts cost said after "ka 10 mtr" is still a cost, as before
+  assert.deepEqual(findCosts("motor ka 12 volt wala 1800 ka aaya", TEAM_CTX), [1800]);
+  assert.deepEqual(findCosts("copper wire ka 10 mtr 1500 ka aaya", TEAM_CTX), [1500]);
+  // a real plate is still never money: capitals, run together, or a number word beside it
+  assert.deepEqual(findAmounts("KA 05 MN 1234 ki gaadi, brake theek kiya, 1200", TEAM_CTX), [1200]);
+  assert.deepEqual(findAmounts("ka05mn1234 ka brake, 700", TEAM_CTX), [700]);
+  assert.deepEqual(findAmounts("gaadi number ka 05 mn 1234 hai, brake kiya, 700", TEAM_CTX), [700]);
+  assert.deepEqual(findAmounts("HR 26 DK 9999 ka clutch, 3500 lagega", TEAM_CTX), [3500]);
+  assert.deepEqual(findAmounts("dl 3c ab 1234 ka service, 900 liye", TEAM_CTX), [900]);
+  assert.deepEqual(findAmounts("DL 3C 1234 ka service, 900 liye", TEAM_CTX), [900]);
+});
+
+test("a sentence with work or money is never a plate or place change", () => {
+  const work = parse("Sharma ji ki Swift, clutch plate ka 12000 laga", TEAM_CTX);
+  assert.equal(work.intent, "update_job");
+  assert.equal(work.fields.amount, 12000);
+  // "instead of" and "found out" are work words, not a place
+  for (const [text, ctx] of [
+    ["Sharma ji ki Swift mein purani battery ki jagah nayi battery dali", TEAM_CTX],
+    ["short ka pata lagaya, wire badli", onPage(TEAM_CTX)],
+    ["nal ki jagah naya nal lagaya, 600 liye", onPage(TEAM_CTX)],
+    ["meter ki jagah shift kiya", onPage(TEAM_CTX)],
+    ["leak ka pata chala, pipe badla", onPage(TEAM_CTX)],
+    ["पुरानी बैटरी की जगह नई बैटरी डाली", onPage(TEAM_CTX)],
+  ] as const) {
+    const u = parse(text, ctx);
+    assert.equal(u.intent, "update_job", text);
+    assert.ok(u.fields.work_done, text);
+  }
+  // a said place is still a place change
+  for (const [text, ctx] of [
+    ["Sharma ji ki jagah Sector 9 hai", TEAM_CTX],
+    ["Sharma ji ka address Sector 9 hai", TEAM_CTX],
+    ["jagah Sector 9 hai", onPage(TEAM_CTX)],
+    ["शर्मा जी की जगह सेक्टर 9 है", TEAM_CTX],
+  ] as const)
+    assert.deepEqual(
+      [parse(text, ctx).intent, parse(text, ctx).edit],
+      ["edit_field", "place"],
+      text,
+    );
+});
+
+test("a negation anywhere beside 'manzoor' is a refusal, never an approval", () => {
+  for (const text of [
+    "nahi manzoor hai",
+    "na manzoor",
+    "Khan sahab ka 3000 nahi manzoor",
+    "नहीं मंज़ूर है",
+    "namanzoor",
+    "नामंज़ूर",
+    "manzoor nahi hai",
+    "manzoor mat karo",
+    "reject kar do",
+  ]) {
+    const d = parse(text, onPage(TEAM_CTX)).decision;
+    assert.notEqual(d?.value, "approved", text);
+    assert.equal(d?.value, "sent_back", text);
+  }
+  assert.equal(parse("manzoor hai", onPage(TEAM_CTX)).decision?.value, "approved");
+  // a refusal said after the name
+  assert.deepEqual(
+    parse("Khan sahab ki Splendor, nahi, customer ne mana kar diya", TEAM_CTX).decision,
+    { value: "sent_back", reason: "customer_refused" },
+  );
+});
+
+test("a decision or command that also says work, money or a payment is the update it always was", () => {
+  const approveAndWork = parse(
+    "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye",
+    TEAM_CTX,
+  );
+  assert.equal(approveAndWork.intent, "update_job");
+  assert.equal(approveAndWork.fields.amount, 1800);
+  assert.equal(approveAndWork.fields.payment, "received");
+  assert.ok(approveAndWork.fields.work_done);
+  const cancelAndMoney = parse(
+    "Sharma ji ki Swift, customer ne job cancel kar diya, checking ke 200 liye",
+    TEAM_CTX,
+  );
+  assert.equal(cancelAndMoney.intent, "update_job");
+  assert.equal(cancelAndMoney.fields.amount, 200);
+  // a status or a second amount is also more than a decision
+  assert.equal(
+    parse("Khan sahab ki Splendor ka kaam ho gaya, manzoor hai", TEAM_CTX).intent,
+    "update_job",
+  );
+  assert.equal(parse("1800 manzoor, 500 liye", TEAM_CTX).intent, "update_job");
+  // the bare forms are still decisions and commands
+  for (const text of [
+    "Khan sahab ka 1800 manzoor hai, kar do",
+    "Khan sahab ka 15000 manzoor hai",
+    "manzoor hai",
+    "Khan sahab ki Splendor manzoor, kaam shuru karo",
+  ])
+    assert.equal(parse(text, TEAM_CTX).intent, "decide", text);
+  for (const text of [
+    "Sharma ji ki Swift wala job galti se bana, hata do",
+    "yeh job galti se bana hai, hata do",
+    "yeh job delete kar do",
+  ])
+    assert.equal(parse(text, onPage(TEAM_CTX)).intent, "remove_job", text);
+});
+
+test("grouped digits are one phone number only when a phone word or a plus sign says so", () => {
+  assert.deepEqual(findAmounts("Sharma ji ka number 98765 43210 hai", TEAM_CTX), []);
+  assert.deepEqual(findAmounts("Verma ji ka mobile 98 76 54 32 10", TEAM_CTX), []);
+  assert.deepEqual(findAmounts("+91 98765 43210 pe call karna", TEAM_CTX), []);
+  // numbers side by side that merely add up to ten digits stay money
+  assert.deepEqual(findAmounts("65000 12000", onPage(TEAM_CTX)), [65000, 12000]);
+  assert.deepEqual(findAmounts("9000 1500 50", onPage(TEAM_CTX)), [9000, 1500, 50]);
+  // one long number is never money, with or without a word
+  assert.deepEqual(findAmounts("Verma ji ka 9876543210", TEAM_CTX), []);
+});
+
+test("'dedo' and 'dijiye' give a job to someone, as 'do' does", () => {
+  for (const text of ["yeh job Raju ko dedo", "yeh job Raju ko dijiye", "यह जॉब राजू को दीजिए"]) {
+    const u = parse(text, onPage(TEAM_CTX));
+    assert.deepEqual(
+      [u.intent, u.fields.assignee_said, u.fields.work_done],
+      ["schedule", "Raju", null],
+      text,
+    );
+  }
+});
+
+test("everyday work sentences are never read as a command", () => {
+  // each said on the Jobs screen of a team shop, and on a job page: work, money, status: always an update
+  for (const text of [
+    "Sharma ji ki Swift, brake pad badle, 1500 liye",
+    "Khan sahab ki Splendor, clutch plate badalni padegi, 3000 lagenge",
+    "Sharma ji ki Swift engine ka 25000 laga",
+    "Sharma ji ki Swift mein purani battery ki jagah nayi battery dali",
+    "Sharma ji ki Swift, leak ka pata chala, pipe badla, 600 liye",
+    "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye",
+    "Sharma ji ki Swift, customer ne job cancel kar diya, checking ke 200 liye",
+    "Sharma ji ki Swift ka kaam ho gaya, manzoor hai",
+    "Sharma ji ki Swift, loan manzoor ho gaya, 5000 liye",
+    "Sharma ji ki Swift, number plate lagayi, 300 liye",
+    "Sharma ji ki Swift, phone ka charger lagaya, 250 liye",
+    "Sharma ji ki Swift, purana part hata diya, naya lagaya, 900 liye",
+    "Sharma ji ki Swift, Raju ne brake check kiya, 200 liye",
+    "शर्मा जी की Swift, ब्रेक पैड बदले, 1500 लिए",
+  ]) {
+    const u = parse(text, TEAM_CTX);
+    assert.equal(u.intent, "update_job", text);
+    const f = u.fields;
+    assert.ok(
+      [f.work_done, f.diagnosis, f.needs, f.amount, f.parts_cost, f.status].some((v) => v !== null),
+      text,
+    );
+  }
 });

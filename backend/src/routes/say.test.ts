@@ -1327,3 +1327,179 @@ test("removing a job or changing a place by voice saves nothing, and says so", a
   }
   assert.deepEqual([await jobCount(kit), await updateCount(kit)], [jobs, updates]);
 });
+
+// ---------------------------------------------------------------- Phase 1a review: a command never costs a real sentence
+
+const requests = async (kit: Kit, jobId: number) =>
+  (
+    await kit.db.query<{ amount: number; decision: string | null }>(
+      "SELECT amount, decision FROM job_update WHERE job_id = $1 AND amount_kind = 'estimate' AND deleted_at IS NULL ORDER BY id",
+      [jobId],
+    )
+  ).map((x) => [x.amount, x.decision]);
+const savedRows = async (kit: Kit, jobId: number) =>
+  await kit.db.query<{ amount: number | null; kind: string | null; work: string | null }>(
+    "SELECT amount, amount_kind AS kind, work_done AS work FROM job_update WHERE job_id = $1 AND deleted_at IS NULL ORDER BY id",
+    [jobId],
+  );
+
+test("review: 'ka 25000' and 'ka 20 ft 1200' keep their amounts, by the rules and with a model", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const swift = await jobIdOf(kit, 141);
+  const a = await kit.say(raju, { text: "Sharma ji ki Swift engine ka 25000 laga" });
+  assert.equal(change(a, "amount"), 25000);
+  const b = await kit.say(raju, {
+    text: "pipe ka 20 ft 1200 laga",
+    screen: "job",
+    job_id: String(swift),
+  });
+  assert.equal(change(b, "amount"), 1200);
+  // a model that read 25000 is not overruled by a plate that is not one
+  const keyed = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const r = await keyed.login(...RAJU);
+  keyed.respond(() =>
+    modelSays(
+      fromModel(
+        "update_job",
+        {},
+        { work_done: "engine ka", amount: 25000, amount_kind: "charged" },
+      ),
+    ),
+  );
+  const m = await keyed.say(r, {
+    text: "engine ka 25000 laga",
+    screen: "job",
+    job_id: String(await jobIdOf(keyed, 141)),
+  });
+  assert.equal(change(m, "amount"), 25000);
+});
+
+test("review: a manager's 'nahi manzoor hai' approves nothing, and 'Khan sahab ka 15000 manzoor' is not read as a plate", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const splendor = await jobIdOf(kit, 139);
+  for (const text of ["nahi manzoor hai", "na manzoor", "नहीं मंज़ूर है"]) {
+    const r = await kit.say(meena, { text, screen: "job", job_id: String(splendor) });
+    assert.match(r.reply?.en ?? "", /Say why/, text);
+    assert.deepEqual(await requests(kit, splendor), [[1800, null]], text);
+  }
+  const big = await kit.say(meena, { text: "Khan sahab ka 15000 manzoor hai" });
+  assert.equal(big.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.deepEqual(await requests(kit, splendor), [[1800, null]]);
+});
+
+test("review: 'approve' or 'cancel' with work and money saved is the update it always was", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const raju = await kit.login(...RAJU);
+  const splendor = await jobIdOf(kit, 139);
+  const rowsBefore = (await savedRows(kit, splendor)).length;
+  const r = await kit.say(meena, {
+    text: "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye",
+  });
+  assert.equal(r.intent, "update_job");
+  assert.equal(change(r, "amount"), 1800);
+  assert.equal(
+    (await savedRows(kit, splendor)).length,
+    rowsBefore + 1,
+    "the work and the money were saved",
+  );
+  assert.deepEqual(
+    await requests(kit, splendor),
+    [[1800, null]],
+    "the request still waits for its answer",
+  );
+  const swift = await jobIdOf(kit, 141);
+  const c = await kit.say(raju, {
+    text: "Sharma ji ki Swift, customer ne job cancel kar diya, checking ke 200 liye",
+  });
+  assert.equal(c.intent, "update_job");
+  assert.equal(change(c, "amount"), 200);
+  assert.ok((await savedRows(kit, swift)).some((x) => x.amount === 200));
+});
+
+test("review: 'ki jagah' (instead of) and 'ka pata' (found out) are work and are saved", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const swift = await jobIdOf(kit, 141);
+  const before = (await savedRows(kit, swift)).length;
+  const a = await kit.say(raju, {
+    text: "Sharma ji ki Swift mein purani battery ki jagah nayi battery dali",
+  });
+  assert.equal(a.intent, "update_job");
+  const b = await kit.say(raju, {
+    text: "short ka pata lagaya, wire badli",
+    screen: "job",
+    job_id: String(swift),
+  });
+  assert.equal(b.intent, "update_job");
+  assert.equal((await savedRows(kit, swift)).length, before + 2);
+});
+
+test("review: an undo of a schedule works on a job whose newest update is a decided request", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const splendor = await jobIdOf(kit, 139);
+  const before = (await jobRow(kit, splendor))?.assigned_to;
+  const a = await kit.say(meena, { text: "Khan sahab ka 1800 manzoor hai" });
+  assert.equal(a.intent, "decide");
+  const s = await kit.say(meena, { text: "Khan sahab ki Splendor Raju ko do" });
+  assert.equal(s.intent, "schedule");
+  assert.equal((await jobRow(kit, splendor))?.assigned_to, await userId(kit, "Raju"));
+  const u = await kit.say(meena, { text: "undo" });
+  assert.equal(u.intent, "undo");
+  assert.equal((await jobRow(kit, splendor))?.assigned_to, before);
+  assert.deepEqual(await requests(kit, splendor), [[1800, "approved"]], "the decision stands");
+});
+
+test("review: a solo worker's 'kal shaam tak deni hai' on a job page gives that job its due day", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const id = (
+    await kit.db.query<{ id: number }>(
+      `SELECT id FROM job WHERE shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000001') ORDER BY id DESC LIMIT 1`,
+    )
+  )[0]?.id as number;
+  const r = await kit.say(imran, {
+    text: "kal shaam tak deni hai",
+    screen: "job",
+    job_id: String(id),
+  });
+  assert.equal(r.intent, "schedule");
+  assert.notEqual(r.reply?.en, "No open job by that name.");
+  const tomorrow = addDays(istDay(new Date(kit.clock.get())), 1);
+  assert.equal((await jobRow(kit, id))?.due, tomorrow);
+});
+
+test("review: 'yeh job Raju ko dedo' gives the job to Raju", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const wagonr = await jobIdOf(kit, 140);
+  const r = await kit.say(meena, {
+    text: "yeh job Raju ko dedo",
+    screen: "job",
+    job_id: String(wagonr),
+  });
+  assert.equal(r.intent, "schedule");
+  assert.equal((await jobRow(kit, wagonr))?.assigned_to, await userId(kit, "Raju"));
+});
+
+test("review: a solo worker's 'Gupta ji ka kaam kal tak dena hai' gives that customer's open job its due day", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  // the seed's solo jobs are all completed: reopen Gupta ji's newest one
+  const gupta = (
+    await kit.db.query<{ id: number }>(
+      `UPDATE job SET status = 'in_progress'
+        WHERE id = (SELECT max(j.id) FROM job j JOIN customer c ON c.id = j.customer_id
+                     WHERE c.name = 'Gupta ji' AND j.deleted_at IS NULL
+                       AND j.shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000001'))
+        RETURNING id`,
+    )
+  )[0]?.id as number;
+  const r = await kit.say(imran, { text: "Gupta ji ka kaam kal tak dena hai" });
+  assert.equal(r.intent, "schedule");
+  const tomorrow = addDays(istDay(new Date(kit.clock.get())), 1);
+  assert.equal((await jobRow(kit, gupta))?.due, tomorrow);
+});

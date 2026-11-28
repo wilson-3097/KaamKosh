@@ -46,6 +46,7 @@ Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11
   - `remove_job` ("galti se bana, hata do") and `edit_field` (a customer's place, a mobile number, a number plate): nothing is saved, and the reply says "Nothing saved. This change can't be made by voice yet." Phase 3 makes them work.
 - **A mobile number or a number plate is never read as rupees,** and no amount above nine digits is read. "Verma ji ka phone number 9876543210 hai" used to fail with a 500.
 - **"kal shaam tak" is tomorrow** (it was today).
+- **A command is a command only when the sentence says nothing else.** "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye" is an update (work and ₹1800 received), not an approval; "purani battery ki jagah nayi battery dali" is work, not a place change; "nahi manzoor hai", "na manzoor" and "namanzoor" are refusals (a refusal with no reason asks for one). A number plate needs its series letters ("ka 25000" is work and money). On a solo shop a due day said on a job page, or with a customer's name ("Gupta ji ka kaam kal tak dena hai"), goes to that job.
 
 ## Coming next, by phase (contract notes for the frontend)
 

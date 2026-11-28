@@ -2,6 +2,7 @@
 import {
   APPROVE,
   ASSIGNEE,
+  COMMAND_WORDS,
   COMPLETED,
   CONFIRM_ALL,
   CONFIRM_NAME,
@@ -17,6 +18,7 @@ import {
   COUNT_WORDS,
   CURRENCY,
   DE_DI,
+  DECLINE,
   DUE_DAYS,
   DUE_EVENING,
   DUE_TAIL,
@@ -42,6 +44,7 @@ import {
   PHONE_WORDS,
   type Phrase,
   PLACE_WORDS,
+  PLATE_CUE,
   PLATE_WORDS,
   QUESTION_WORDS,
   REASON_AMOUNT,
@@ -465,48 +468,79 @@ function readDue(tokens: Tok[]): { span: Span; due: string } | null {
   return null;
 }
 
-// Indian number plates: a state code, the district, up to three series letters and four digits ("DL 3C AB 1234",
-// "MH12AB4521"). Two capitals and four digits that start no plate ("AC 2 ton 1500") are left alone.
+// Indian number plates: a state code, the district, its series letters and four digits ("DL 3C AB 1234", "MH12AB4521").
+// The letters are required, so "ka 25000" is no plate. "ka", "or" and "up" are words as well as state codes: said in
+// small letters and apart, they make a plate only beside the word "number" ("ka 20 ft 1200" is work and money).
+// Two capitals and four digits that start no plate ("AC 2 ton 1500") are left alone.
 const STATES =
   "an|ap|ar|as|br|cg|ch|dd|dl|dn|ga|gj|hp|hr|jh|jk|ka|kl|la|ld|mh|ml|mn|mp|mz|nl|od|or|pb|py|rj|sk|tn|tr|ts|uk|up|wb";
+const STATE_WORDS = new Set(["an", "as", "hp", "ka", "la", "ml", "mp", "or", "up"]);
 const PLATE = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${STATES})[\\s-]?\\d{1,2}[a-z]{0,3}(?:[\\s-][a-z]{1,3})?[\\s-]?\\d{4}(?![\\p{L}\\p{N}])`,
+  `(?<![\\p{L}\\p{N}])(?:${STATES})[\\s-]?\\d{1,2}(?:[a-z]{1,3}(?:[\\s-][a-z]{1,3})?|[\\s-][a-z]{1,3})[\\s-]?\\d{4}(?![\\p{L}\\p{N}])`,
   "giu",
 );
 function plateSpans(text: string, tokens: Tok[]): Span[] {
-  return [...text.matchAll(PLATE)].map((m) => {
+  const cued = findPhrase(tokens, PLATE_CUE) !== null;
+  const out: Span[] = [];
+  for (const m of text.matchAll(PLATE)) {
+    const code = m[0].slice(0, 2);
+    const apart = /[\s-]/.test(m[0]);
+    if (STATE_WORDS.has(code.toLowerCase()) && apart && code !== code.toUpperCase() && !cued)
+      continue;
     const from = m.index ?? 0;
     const to = from + m[0].length;
     const inside = tokens.flatMap((t, i) => (t.start >= from && t.end <= to ? [i] : []));
-    return { start: inside[0] ?? 0, end: (inside[inside.length - 1] ?? -1) + 1 };
-  });
+    out.push({ start: inside[0] ?? 0, end: (inside[inside.length - 1] ?? -1) + 1 });
+  }
+  return out;
 }
 
-/** The field a sentence changes, when it names one with its value: "{name} ki jagah ...", a mobile number with a
- * phone word, a plate with a number word. */
+/** The field a sentence changes, when it names one with its value: a mobile number with a phone word, a plate with a
+ * number word, or a place word straight after the job's name ("Sharma ji ki jagah ...", "address ..."). "Battery ki
+ * jagah" (instead of) and "short ka pata" (found out) follow no name, so they are work. `named` holds the tokens
+ * that name the job. */
 function readEdit(
   tokens: Tok[],
   phones: Span[],
   plates: Span[],
+  named: Set<number>,
 ): "place" | "phone" | "plate" | null {
   if (phones.length > 0 && findPhrase(tokens, PHONE_WORDS)) return "phone";
   if (plates.length > 0 && findPhrase(tokens, PLATE_WORDS)) return "plate";
   const place = tokens.some(
     (_, i) =>
-      i > 0 && matchAt(tokens, i, PLACE_WORDS) > 0 && KI_KA_KE.has(tokens[i - 1]?.norm ?? ""),
+      matchAt(tokens, i, PLACE_WORDS) > 0 &&
+      (i === 0 || named.has(i - 1) || matchAt(tokens, i - 1, LEFTOVER_WORDS) > 0),
   );
   return place ? "place" : null;
 }
 
-/** A manager's answer to a cost request: "manzoor" (not "manzoor nahi"), or a leading "nahi" with a reason. */
+/**
+ * A manager's answer to a cost request: "manzoor", or a refusal. A negation anywhere in the word's clause, before or
+ * after it, turns it around ("nahi manzoor", "manzoor nahi", "na manzoor", "namanzoor"), because a wrong approval
+ * is final and a wrong "say why" costs a few seconds. A refusal can also come after the job's name: a "nahi" that
+ * opens a clause, with a reason.
+ */
 function readDecision(tokens: Tok[]): Understood["decision"] {
   const reason = REASONS.find(([list]) => findPhrase(tokens, list) !== null)?.[1] ?? null;
   const yes = findPhrase(tokens, APPROVE);
-  if (yes) {
-    const negated = matchAt(tokens, yes.end, NEGATIONS) > 0;
+  const no = findPhrase(tokens, DECLINE);
+  const at = yes ?? no;
+  if (at) {
+    const clause = tokens[at.start]?.clause;
+    const before = tokens[at.start - 1]?.norm;
+    const negated =
+      no !== null ||
+      before === "na" ||
+      before === "ना" ||
+      tokens.some((t, i) => t.clause === clause && matchAt(tokens, i, NEGATIONS) > 0);
     return negated ? { value: "sent_back", reason } : { value: "approved", reason: null };
   }
-  if (reason && matchAt(tokens, 0, CORRECTION_START) > 0) return { value: "sent_back", reason };
+  const opens = tokens.some(
+    (t, i) =>
+      matchAt(tokens, i, CORRECTION_START) > 0 && (i === 0 || tokens[i - 1]?.clause !== t.clause),
+  );
+  if (reason && opens) return { value: "sent_back", reason };
   return undefined;
 }
 const REASONS = [
@@ -571,6 +605,19 @@ function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; 
   return out;
 }
 
+/** True when the clause still holds a word that is not removed, not a status phrase and not a filler word. */
+function clauseHasContent(toks: Tok[], rem: number[], status: Set<number>): boolean {
+  for (let k = 0; k < rem.length; ) {
+    if (status.has(rem[k] ?? -1)) k++;
+    else {
+      const n = longest(toks, k, NO_TEXT);
+      if (n === 0) return true;
+      k += n;
+    }
+  }
+  return false;
+}
+
 type Read = ReturnType<typeof read>;
 
 function read(text: string, ctx: ParseCtx) {
@@ -579,7 +626,7 @@ function read(text: string, ctx: ParseCtx) {
   const job = findJob(tokens) ?? leadingJob(tokens, ctx);
   const undo = findPhrase(tokens, UNDO);
   // A phone number or a plate is never money, nor is a number too large to be rupees
-  const phones = phoneSpans(tokens);
+  const phones = phoneSpans(tokens, text, findPhrase(tokens, PHONE_WORDS) !== null);
   const plates = plateSpans(text, tokens);
   const nums = findNumbers(tokens).filter(
     (n) =>
@@ -589,8 +636,8 @@ function read(text: string, ctx: ParseCtx) {
       !plates.some((p) => overlaps(n, p)) &&
       n.value <= MAX_AMOUNT,
   );
-  const edit = readEdit(tokens, phones, plates);
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
+  const edit = readEdit(tokens, phones, plates, tg.remove);
   const st = readStatus(tokens, tg.labelEnds);
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
@@ -645,16 +692,7 @@ function read(text: string, ctx: ParseCtx) {
   for (const c of new Set(tokens.map((t) => t.clause))) {
     const rem = tokens.flatMap((t, i) => (t.clause === c && !remove.has(i) ? [i] : []));
     const toks = rem.flatMap((i) => (tokens[i] ? [tokens[i]] : []));
-    let content = false;
-    for (let k = 0; k < rem.length && !content; ) {
-      if (st.idx.has(rem[k] ?? -1)) k++;
-      else {
-        const n = longest(toks, k, NO_TEXT);
-        content = n === 0;
-        k += n;
-      }
-    }
-    if (!content) continue;
+    if (!clauseHasContent(toks, rem, st.idx)) continue;
     // cut from the original text: a gap between neighbours stays (a hyphen), spaces collapse
     const said = toks.map((t, k) => {
       const prev = toks[k - 1];
@@ -675,6 +713,37 @@ function read(text: string, ctx: ParseCtx) {
     parts[slot].push(said.join(""));
   }
   const joined = (k: keyof typeof parts) => (parts[k].length > 0 ? parts[k].join(", ") : null);
+
+  // A command is only a command when the sentence holds nothing else: its own words, the job's name and a polite
+  // "kar do" are not content; a work word, a second amount or a payment is (Phase 1a review).
+  const own = new Set<number>(remove);
+  for (const list of [
+    APPROVE,
+    DECLINE,
+    REASON_REFUSED,
+    REASON_AMOUNT,
+    REASON_NOT_NEEDED,
+    REMOVE_JOB,
+    PLACE_WORDS,
+    PHONE_WORDS,
+    PLATE_WORDS,
+    COMMAND_WORDS,
+    NEGATIONS,
+    CORRECTION_START,
+  ])
+    tokens.forEach((_, i) => {
+      for (let k = matchAt(tokens, i, list); k > 0; k--) own.add(i + k - 1);
+    });
+  for (const [i, t] of tokens.entries()) if (t.norm === "na" || t.norm === "ना") own.add(i);
+  for (const sp of [...phones, ...plates]) for (let i = sp.start; i < sp.end; i++) own.add(i);
+  const bare = ![...new Set(tokens.map((t) => t.clause))].some((c) => {
+    const rem = tokens.flatMap((t, i) => (t.clause === c && !own.has(i) ? [i] : []));
+    return clauseHasContent(
+      rem.flatMap((i) => (tokens[i] ? [tokens[i]] : [])),
+      rem,
+      st.idx,
+    );
+  });
 
   let kind: Fields["amount_kind"] = null;
   const first = amounts[0];
@@ -703,6 +772,7 @@ function read(text: string, ctx: ParseCtx) {
     due,
     who,
     edit,
+    bare,
     kind,
     text: {
       complaint: joined("complaint"),
@@ -734,18 +804,22 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
     count = "payment_pending"; // 8
     return pick("ask_count");
   }
-  // Commands that act on the job are read before work, so that their words never become work (voice-first plan).
-  if (has(REMOVE_JOB)) return pick("remove_job");
-  if (readDecision(tokens)) return pick("decide");
-  const plain =
+  // Commands that act on the job are read before work, so that their words never become work. A command is only a
+  // command when the sentence holds nothing else (no work, payment, status or second amount): then the whole
+  // sentence is read as it always was, and nothing the speaker said is lost (Phase 1a review).
+  const clean =
     r.st.idx.size === 0 &&
-    r.amounts.length === 0 &&
     r.costs.length === 0 &&
+    !r.pay &&
     !has(NEED_WORDS) &&
     !has(FINDING_WORDS);
-  if (r.edit && plain) return pick("edit_field");
+  const plain = clean && r.amounts.length === 0;
+  const negated = tokens.some((_, i) => matchAt(tokens, i, NEGATIONS) > 0);
+  if (has(REMOVE_JOB) && plain && r.bare && !negated) return pick("remove_job");
+  if (clean && r.amounts.length <= 1 && r.bare && readDecision(tokens)) return pick("decide");
+  if (r.edit && plain && (r.edit === "place" || r.bare)) return pick("edit_field");
   const noText = Object.values(r.text).every((v) => v === null);
-  if ((r.who || r.due) && plain && noText && !r.pay) return pick("schedule");
+  if ((r.who || r.due) && plain && noText) return pick("schedule");
   const nameThen = findPhrase(tokens, CONFIRM_NAME);
   if (whole(CONFIRM_ALL) || (nameThen && nameThen.start > 0 && nameThen.end === tokens.length))
     return pick("confirm_jobs"); // 9

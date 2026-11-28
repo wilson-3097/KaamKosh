@@ -305,14 +305,25 @@ function readTerm(toks: Tok[], i: number): Term | null {
 export const MAX_AMOUNT = 999_999_999;
 
 const MOBILE = /^(?:91|0)?[6-9]\d{9}$/;
-/** An Indian mobile number, said in one piece or in groups ("98765 43210", "+91 98765 43210"): never an amount. */
-export function phoneSpans(tokens: Tok[]): { start: number; end: number }[] {
+/**
+ * An Indian mobile number, never an amount: one long number, or groups ("98765 43210", "98 76 54 32 10") when the
+ * sentence has a phone word (`groups`) or the first group has a plus sign ("+91 98765 43210"). Side by side amounts
+ * that only happen to make ten digits ("65000 12000") stay money.
+ */
+export function phoneSpans(
+  tokens: Tok[],
+  text: string,
+  groups: boolean,
+): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
   for (let i = 0; i < tokens.length; i++) {
+    const first = tokens[i];
+    const several = groups || (first !== undefined && text[first.start - 1] === "+");
     let digits = "";
-    for (let j = i; j < Math.min(tokens.length, i + 4); j++) {
+    for (let j = i; j < Math.min(tokens.length, i + 6); j++) {
       const t = tokens[j];
-      if (!t || t.clause !== tokens[i]?.clause || !/^\d+$/.test(t.norm)) break;
+      if (!t || t.clause !== first?.clause || !/^\d+$/.test(t.norm)) break;
+      if (j > i && !several) break;
       digits += t.norm;
       if (MOBILE.test(digits)) {
         out.push({ start: i, end: j + 1 });

@@ -21,6 +21,8 @@ Calls made in Phase 1a, each reversible by saying so:
 - **A spoken answer to a cost request is final, as the tap is,** until Phase 1b holds every save for its read-back. An amount said with "manzoor" must be the request's, and "manzoor nahi" with no reason asks for one of the three reasons.
 - **"theek hai, kar do" is not an approval:** a worker says it too.
 - **Removing a job and changing a place, phone or plate by voice save nothing yet** and say so; Phase 3 makes them work.
+- **A command is a command only when the sentence holds nothing else** (found by the independent review of 1a): a work word, a status, a payment or a second amount makes it the update it always was, so nothing the speaker said is lost to a command that saves nothing. Where one wrong reading is final (an approval), every doubt reads as the harmless side: a "nahi" anywhere beside "manzoor" is a refusal.
+- **A word that is also a state code ("ka", "or", "up") is a plate only in capitals, run together or beside "number"**; every plate needs its series letters. Grouped digits are a phone number only with a phone word or a plus sign.
 
 ## 28 Nov, later: after the five-reviewer pass
 

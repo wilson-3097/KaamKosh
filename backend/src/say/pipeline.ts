@@ -646,7 +646,10 @@ async function decide(
     return done;
   };
   if (checked.u.intent === "schedule") {
-    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    // A solo account resolves to a customer: on a job page that names nobody, the command is about that job.
+    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    if (found.kind !== "job" && !checked.u.target.named && pageJobId !== null)
+      found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
     return saved("schedule", await applySchedule(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "decide") {

@@ -815,7 +815,12 @@ export async function applyUndo(
   // before log_max existed falls back to the old checks.
   const logIds = last.log_ids ?? [];
   const since = last.log_max ?? (logIds.length > 0 ? Math.max(...logIds) : null);
-  const rows = [last.update_id, ...(last.cost_id !== undefined ? [last.cost_id] : [])];
+  // A field change takes no update with it (its update_id only marks "later updates"), so no update is asked of the
+  // decision check: an answered cost request that happens to be the job's newest update must not block the undo.
+  const rows =
+    last.kind === "badlav"
+      ? []
+      : [last.update_id, ...(last.cost_id !== undefined ? [last.cost_id] : [])];
   if (
     (await shop.hasUpdatesAfter(jobId, last.update_id)) ||
     (since !== null
@@ -1063,6 +1068,15 @@ async function commandJob(
   req: Req,
   shop: ShopDb,
 ): Promise<{ facts: JobFacts } | (Outcome & { change: null })> {
+  // A solo worker names a customer, not a job: his one open job is the one said, several are asked about.
+  if (found.kind === "customer" && found.customer_id !== null) {
+    const open = (await shop.historyJobs({ customerId: found.customer_id })).filter(
+      (j) => j.status !== "completed",
+    );
+    const only = open[0];
+    if (open.length === 1 && only) found = { kind: "job", job_id: only.id, chosen_by: "named" };
+    else if (open.length > 1) found = { kind: "several", job_ids: open.slice(-3).map((j) => j.id) };
+  }
   if (found.kind === "several") {
     const jobs = await severalJobs(shop, found.job_ids.slice(0, 3));
     if (jobs.length > 0)

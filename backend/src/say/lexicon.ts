@@ -122,7 +122,10 @@ export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 export const DUE_DAYS = phrases("aaj, kal, parson, parso", "आज, कल, परसों");
 export const DUE_EVENING = phrases("shaam tak", "शाम तक");
 export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
-export const ASSIGNEE = phrases("ko do, ko de do", "को दो, को दे दो");
+export const ASSIGNEE = phrases(
+  "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",
+  "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए",
+);
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
 export const NO = phrases("nahi, no", "नहीं");
 /** The words that turn a clause around. "na" is left out: "kar do na" is a "please". */
@@ -152,6 +155,17 @@ export const REMOVE_JOB = phrases(
   "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do",
   "गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
 );
+/** A manager's no to a cost request, in one word ("namanzoor"). A "nahi" beside "manzoor" says the same (parser). */
+export const DECLINE = phrases(
+  "namanzoor, namanjoor, namanzur, reject, rejected, decline, declined",
+  "नामंज़ूर, नामंजूर, रिजेक्ट, रिजेक्टेड",
+);
+/** Words a command carries that hold no job information: "kar do", "hata do", "please". A command is only a command
+ * when nothing but these, its own words and the job's name are left (Phase 1a review). */
+export const COMMAND_WORDS = phrases(
+  "kar do, kardo, karo, kar dijiye, kar dena, dijiye, hata do, hatao, hata dijiye, theek hai, thik hai, ok, okay, please, plz, shuru karo, kaam shuru karo, shuru kar do, kaam shuru kar do",
+  "कर दो, करो, कर दीजिए, दीजिए, हटा दो, हटाओ, हटा दीजिए, ठीक है, ओके, प्लीज, शुरू करो, काम शुरू करो, शुरू कर दो, काम शुरू कर दो",
+);
 /** A manager's yes to a cost request. "theek hai, kar do" is left out: it is also a worker's "OK, I will". */
 export const APPROVE = phrases("manzoor, manjoor, manzur, approve, approved, sanction", "मंज़ूर, मंजूर");
 // The three reasons a cost request goes back with (shared REASONS), as said.
@@ -171,5 +185,7 @@ export const REASON_NOT_NEEDED = phrases(
 export const PLACE_WORDS = phrases("jagah, address, pata", "जगह, पता");
 export const PHONE_WORDS = phrases("phone, mobile, number", "फोन, फ़ोन, मोबाइल, नंबर");
 export const PLATE_WORDS = phrases("number, plate", "नंबर, प्लेट");
+/** "number" beside a plate said in small letters: with it, "ka 05 mn 1234" is a plate and not "of 5 mn 1234". */
+export const PLATE_CUE = phrases("number", "नंबर");
 // Plan decision 14: with these, "pehle kya hua tha?" names nothing. Appendix B's left-over list has none of them.
 export const FILLER_WORDS = phrases("hua, hui, hue, kiya, kiye", "हुआ, हुई, हुए, किया, किए");
