@@ -3,10 +3,18 @@ import { useLang, useT } from "@/i18n/index.jsx";
 import { dayLabel, istDay } from "@/lib/format.js";
 import { ShopRow, SoloRow } from "./rows.jsx";
 
-/** Jobs in list order, cut into runs of the same India day. */
+const timeOf = (job) => Date.parse(job.at) || 0;
+
+/**
+ * Jobs cut into India days, the newest day first and the newest job first inside a day. The list
+ * comes in the order the jobs were made, but `at` is a job's latest activity (a payment taken
+ * today on last week's job), so a copy is put in order first: one day is then one group, and
+ * the day is a key no other group has.
+ */
 export function byDay(jobs) {
+  const sorted = [...jobs].sort((a, b) => timeOf(b) - timeOf(a) || b.id - a.id);
   const groups = [];
-  for (const job of jobs) {
+  for (const job of sorted) {
     const day = istDay(job.at);
     const last = groups[groups.length - 1];
     if (last && last.day === day) last.jobs.push(job);

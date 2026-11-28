@@ -1,0 +1,18 @@
+**/node_modules
+**/dist
+**/*.test.ts
+backend/src/testkit.ts
+.git
+.github
+# At any depth: a frontend/.env.local with VITE_API=mock must never reach the build.
+**/.env
+**/.env.*
+!.env.example
+data
+docs
+mobile
+*.db*
+*.log
+.DS_Store
+graphify-out
+canvas

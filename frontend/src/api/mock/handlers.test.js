@@ -17,6 +17,7 @@ describe("sessions", () => {
     expect(await api.health()).toEqual({
       mode: { speech: "none", nlu: "rules", limited: false },
       version: "mock",
+      features: expect.arrayContaining(["signup"]),
     });
   });
 
@@ -594,7 +595,7 @@ describe("sign-up", () => {
       api.signupVerify({ mobile: "9876500000", otp, kind: "team", team_code: "NOPE99" }),
     );
     expect(wrong.status).toBe(404);
-    expect(wrong.code).toBe("not_found");
+    expect(wrong.code).toBe("bad_team_code");
     const session = await api.signupVerify({
       mobile: "9876500000",
       otp,
@@ -619,8 +620,8 @@ describe("sign-up", () => {
     expect((await failure(api.signup({ mobile: "9876511111", name: " " }))).code).toBe(
       "bad_request",
     );
-    expect((await failure(api.signup({ mobile: "9000000001", name: "A" }))).code).toBe(
-      "bad_request",
-    );
+    const taken = await failure(api.signup({ mobile: "9000000001", name: "A" }));
+    expect(taken.code).toBe("mobile_taken");
+    expect(taken.status).toBe(409);
   });
 });

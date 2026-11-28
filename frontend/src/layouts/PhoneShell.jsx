@@ -3,10 +3,11 @@ import { Link } from "react-router-dom";
 import { Avatar } from "@/components/kk";
 import AccountSheet from "@/features/account/AccountSheet.jsx";
 import { usePick, useT } from "@/i18n/index.jsx";
+import { cn } from "@/lib/utils.js";
 import { useSession } from "@/session/index.jsx";
 import { useSections } from "@/session/sections.js";
 
-const TAB = "flex h-[48px] min-w-[48px] items-stretch whitespace-nowrap text-heading";
+const TAB = "flex h-[48px] min-w-[48px] flex-none items-stretch whitespace-nowrap text-heading";
 
 /** The phone frame: section tabs and the avatar on top, a scrolling body, the footer pinned below. */
 export default function PhoneShell({ section, footer, children }) {
@@ -27,7 +28,15 @@ export default function PhoneShell({ section, footer, children }) {
               {t(only.label)}
             </h1>
           ) : (
-            <nav aria-label={t("shell.sections")} className="flex items-center gap-[20px]">
+            // Three sections ("Jobs", "Summary", "My work") fit a 360 px phone with 16 px between
+            // them; on anything narrower the row scrolls sideways instead of running under the avatar.
+            <nav
+              aria-label={t("shell.sections")}
+              className={cn(
+                "flex items-center overflow-x-auto [scrollbar-width:none]",
+                sections.length > 2 ? "gap-[16px]" : "gap-[20px]",
+              )}
+            >
               {sections.map((item) =>
                 item.key === section ? (
                   <Link

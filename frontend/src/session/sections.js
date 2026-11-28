@@ -10,9 +10,9 @@ export function sectionsFor(me) {
   if ((role === "solo" && has("money")) || (role === "manager" && has("manager"))) {
     list.push({ key: "summary", to: "/summary", label: "tab.summary" });
   }
-  if (role === "technician" && has("my_work")) {
-    list.push({ key: "mywork", to: "/my-work", label: "tab.mywork" });
-  }
+  // Everyone's finished work, and the Work Passport that names the trade the sign-up asked for:
+  // the server gives `my_work` to every role, so a solo worker and a manager have it after Summary.
+  if (has("my_work")) list.push({ key: "mywork", to: "/my-work", label: "tab.mywork" });
   return list;
 }
 

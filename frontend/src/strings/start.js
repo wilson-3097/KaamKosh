@@ -1,5 +1,8 @@
 // Words of the start screens: language, login, OTP and sign-up. Taken from the canvas
-// (A1, A2, A3, J3, J4, J5 and their English twins) and the design brief.
+// (A1, A2, A3, J3, J4, J5 and their English twins) and the design brief. The taken-number and
+// team-code lines are the server's own (SIGNUP_TAKEN, SIGNUP_BAD_CODE); the trade names are its
+// Work Passport's. "start.otpExpired" and "start.startAgain" are not drawn: the last sign-up step
+// found the OTP too old (or replaced by a newer one), and the way back to step 1 for a fresh one.
 export default {
   hi: {
     "start.mobile": "मोबाइल नंबर",
@@ -15,7 +18,16 @@ export default {
     "start.alone": "अकेले",
     "start.team": "टीम के साथ",
     "start.teamCode": "टीम कोड",
-    "start.wrongTeamCode": "टीम कोड गलत है",
+    "start.wrongTeamCode": "यह टीम कोड नहीं मिला, दोबारा देखिए।",
+    "start.slowDownMinutes": "{n} मिनट रुककर फिर कोशिश कीजिए।",
+    "start.taken": "इस नंबर का खाता पहले से है, लॉग इन कीजिए।",
+    "start.login": "लॉग इन",
+    "start.trade": "आप क्या काम करते हैं?",
+    "start.trade.vehicle": "गाड़ी मैकेनिक",
+    "start.trade.electrician": "इलेक्ट्रीशियन",
+    "start.trade.general": "दूसरा काम",
+    "start.otpExpired": "यह OTP पुराना हो गया। दोबारा शुरू कीजिए।",
+    "start.startAgain": "दोबारा शुरू करें",
   },
   en: {
     "start.mobile": "Mobile number",
@@ -31,6 +43,15 @@ export default {
     "start.alone": "I work alone",
     "start.team": "I have a team",
     "start.teamCode": "Team code",
-    "start.wrongTeamCode": "Wrong team code",
+    "start.wrongTeamCode": "No team has this code. Check it again.",
+    "start.slowDownMinutes": "Wait {n} minutes and try again.",
+    "start.taken": "This number already has an account. Log in.",
+    "start.login": "Log in",
+    "start.trade": "What work do you do?",
+    "start.trade.vehicle": "Vehicle technician",
+    "start.trade.electrician": "Electrician",
+    "start.trade.general": "Other work",
+    "start.otpExpired": "This OTP has expired. Start again.",
+    "start.startAgain": "Start again",
   },
 };

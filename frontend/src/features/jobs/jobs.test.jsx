@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
 import { CANVAS_NOW, freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { byDay } from "./JobList.jsx";
 import JobsPage from "./JobsPage.jsx";
 
 const layout = vi.hoisted(() => ({ wide: false }));
@@ -117,6 +118,47 @@ describe("JobsPage, solo (B1)", () => {
     await open("imran", { lang: "en" });
     expect(await screen.findByText("No jobs yet")).toBeTruthy();
     expect(screen.getByText("Say who, what you did, and how much")).toBeTruthy();
+  });
+});
+
+describe("a solo list that comes in the order the jobs were made", () => {
+  // Job 1 is the oldest, but it was paid today: its `at` (latest activity) is the newest.
+  const job = (id, at, customer) => ({
+    id,
+    number: id,
+    at,
+    customer,
+    customer_hi: customer,
+    work: null,
+    total: 100,
+    payment: "pending",
+    status: "completed",
+  });
+  const made = [
+    job(4, "2026-11-26T04:00:00.000Z", "Dee"),
+    job(3, "2026-11-25T05:00:00.000Z", "Cee"),
+    job(2, "2026-11-26T04:00:00.000Z", "Bee"),
+    job(1, "2026-11-26T06:00:00.000Z", "Ay"),
+  ];
+
+  it("puts each day in one group, newest activity first, ties by the newer job", () => {
+    const groups = byDay(made);
+    expect(groups.map((group) => group.day)).toEqual(["2026-11-26", "2026-11-25"]);
+    expect(groups.map((group) => group.jobs.map((item) => item.id))).toEqual([[1, 4, 2], [3]]);
+    // The list that came in is not put in another order.
+    expect(made.map((item) => item.id)).toEqual([4, 3, 2, 1]);
+  });
+
+  it("draws one heading a day and no two groups with one key", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: made });
+    await open("imran", { lang: "en" });
+    expect(await screen.findByText("Ay")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Today" })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { name: "Yesterday" })).toHaveLength(1);
+    const names = [...document.querySelectorAll("a[data-job]")].map((a) => a.dataset.job);
+    expect(names).toEqual(["1", "4", "2", "3"]);
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
   });
 });
 

@@ -1,0 +1,15 @@
+# The web app's own container: the frontend is built with Node, then served by nginx, which also passes /api to the
+# API container (infra/nginx.conf). The browser talks to one origin, so there is no CORS and the app installs as a PWA.
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY . .
+# The image always talks to the real API, whatever the machine that builds it has set.
+ENV VITE_API=live
+RUN npm ci --no-audit --no-fund \
+ && npm run build -w frontend
+
+# Runs as a non-root user and listens on 8080.
+FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/frontend/dist /usr/share/nginx/html
+EXPOSE 8080

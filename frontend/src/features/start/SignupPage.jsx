@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { Button, Field, PhoneField } from "@/components/kk";
 import { useT } from "@/i18n/index.jsx";
-import { ErrorLine, errorKey, StartFrame } from "./parts.jsx";
+import { ErrorLine, errorWords, StartFrame, TakenLine } from "./parts.jsx";
 
 /** Sign-up, step 1: a name and any ten digits. Next asks the API for the test OTP. */
 export default function SignupPage() {
@@ -26,7 +26,7 @@ export default function SignupPage() {
       const { otp } = await api.signup({ mobile, name: name.trim() });
       navigate("/signup/otp", { state: { name: name.trim(), mobile, otp } });
     } catch (failure) {
-      setError(failure?.code === "bad_request" ? "start.badNumber" : errorKey(failure));
+      setError(errorWords(failure));
       setBusy(false);
     } finally {
       inFlight.current = false;
@@ -56,7 +56,8 @@ export default function SignupPage() {
         big
         label={t("start.name")}
         value={name}
-        maxLength={60}
+        // The server refuses a longer name (400).
+        maxLength={40}
         autoComplete="name"
         enterKeyHint="next"
         onChange={(event) => {
@@ -74,7 +75,11 @@ export default function SignupPage() {
           label={t("start.mobile")}
           hint={t("start.anyDigits")}
         />
-        <ErrorLine className="px-[4px]">{error ? t(error) : null}</ErrorLine>
+        {error?.key === "start.taken" ? (
+          <TakenLine mobile={mobile} className="px-[4px]" />
+        ) : (
+          <ErrorLine className="px-[4px]">{error ? t(error.key, error.vars) : null}</ErrorLine>
+        )}
       </div>
     </StartFrame>
   );

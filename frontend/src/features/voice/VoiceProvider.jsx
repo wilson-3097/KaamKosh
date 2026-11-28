@@ -36,12 +36,48 @@ export {
 } from "@/speech/voiceReducer.js";
 
 const ASKED_KEY = "kk.micAsked";
-const SAY_TIMEOUT_MS = 15000;
+// The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
+// with a second call, so the wait is longer than any of those together.
+const SAY_TIMEOUT_MS = 30000;
 const BUSY_WAIT_MS = 1000;
 const BUSY_TRIES = 10;
 const LEVEL_EVERY_MS = 70;
 const CHANGED_KEYS = [["jobs"], ["job"], ["summary"], ["mywork"]];
-const LOCAL_LINES = { network: "reply.network", not_heard: "voice.notHeard" };
+// What a "no such job" answer makes stale: the list, and every open job page (["job", id]).
+const GONE_KEYS = [["jobs"], ["job"]];
+const LOCAL_LINES = {
+  network: "reply.network",
+  not_heard: "voice.notHeard",
+  slow_down: "voice.slowDown",
+  too_large: "voice.tooLong",
+  not_saved: "voice.notSaved",
+};
+// Only these may be sent again as the same action. A 429 (slow_down) is too, after a wait.
+const RETRY_CODES = new Set(["network", "server_error", "in_progress"]);
+
+/**
+ * True for a failure that the same request would meet again: the server read it and said no
+ * (400 bad_request, 403 not_allowed, 404 not_found). Not a 409 or a 429, which pass with time.
+ */
+export function isFinalFailure(error) {
+  const code = error?.code;
+  if (RETRY_CODES.has(code) || code === "slow_down") return false;
+  if (code === "bad_request" || code === "not_found" || code === "not_allowed") return true;
+  const status = error?.status;
+  return (
+    typeof status === "number" && status >= 400 && status < 500 && status !== 409 && status !== 429
+  );
+}
+
+/**
+ * The key and the numbers of the "wait" line: the minutes when the server said more than one
+ * (it sends up to an hour), as the start screens do; else "a minute".
+ */
+export function slowDownWords(retryAfter) {
+  const seconds = Number(retryAfter);
+  if (seconds > 60) return { key: "voice.slowDownMinutes", vars: { n: Math.ceil(seconds / 60) } };
+  return { key: "voice.slowDown" };
+}
 
 const DEFAULT_ENGINES = {
   recognition: { start: startRecognition },
@@ -161,10 +197,12 @@ export function VoiceProvider({
     voice.speak(line, now);
   }, []);
 
+  /** `retryAfter`: with "slow_down", the seconds the server said to wait. */
   const failWith = useCallback(
-    (error) => {
-      dispatch({ type: "fail", error });
-      say(translate(live.current.lang, LOCAL_LINES[error]));
+    (error, retryAfter = null) => {
+      const words = error === "slow_down" ? slowDownWords(retryAfter) : { key: LOCAL_LINES[error] };
+      dispatch({ type: "fail", error, waitMinutes: words.vars?.n ?? null });
+      say(translate(live.current.lang, words.key, words.vars));
     },
     [say],
   );
@@ -207,7 +245,23 @@ export function VoiceProvider({
           live.current.logout?.();
           return;
         }
-        if (mine === run.current) failWith("network");
+        if (mine !== run.current) return;
+        // The server refused it for a reason of its own: say that, not "no network".
+        if (error?.code === "too_large") {
+          // Sending the same thing again would be refused again.
+          lastAction.current = null;
+          failWith("too_large");
+        } else if (error?.code === "slow_down") failWith("slow_down", error.retryAfter);
+        else if (isFinalFailure(error)) {
+          // The server read it and refused it: the same thing sent again gets the same answer, so
+          // there is no Retry. The job it named may be gone: the lists are read again.
+          lastAction.current = null;
+          if (error.code === "not_found") {
+            for (const queryKey of GONE_KEYS)
+              live.current.queryClient.invalidateQueries({ queryKey });
+          }
+          failWith("not_saved");
+        } else failWith("network");
       }
     },
     [take, failWith],
@@ -501,6 +555,7 @@ export function VoiceProvider({
       heard: state.heard,
       response: state.response,
       localError: state.localError,
+      waitMinutes: state.waitMinutes,
       speaking,
       highlightJobId: state.highlightJobId,
       context: state.context,
