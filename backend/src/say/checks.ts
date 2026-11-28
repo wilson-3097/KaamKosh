@@ -76,6 +76,8 @@ export function check(
   // A parts cost (P1 item 10) is checked like the amount: a cost the rules find, else it is dropped.
   if (f.parts_cost !== null && !findCosts(text, ctx).includes(f.parts_cost)) f.parts_cost = null;
 
+  complaintToFinding(out);
+
   // Each text field is made of words from the transcript. One that is not is dropped, and the
   // transcript is stored as the work done (the words are never lost, nothing is invented).
   let invented = false;
@@ -103,6 +105,41 @@ export function check(
     f.status,
   ].some((v) => v !== null);
   return something ? { u: pairsFollow(out), notes } : { reject: 19 };
+}
+
+const wordsOf = (s: string) =>
+  ` ${tokenize(s)
+    .tokens.map((t) => t.norm)
+    .join(" ")} `;
+
+/**
+ * Only a new job has a complaint, and the rules file the same words of an update as a finding. A model that hears
+ * the problem on a job that exists ("MCB baar baar trip ho raha tha, naya MCB lagaya") may still file it as the
+ * complaint, which the save drops: real Groq and Gemini both did. The words move to the finding, in speech order,
+ * with their pair; said twice, they are kept once.
+ */
+function complaintToFinding(u: Understood): void {
+  const { fields: f, translations: t } = u;
+  const c = f.complaint;
+  if (c === null) return;
+  const cp = t?.complaint;
+  f.complaint = null;
+  if (t) delete t.complaint;
+  const d = f.diagnosis;
+  if (d === null) {
+    f.diagnosis = c;
+    if (t && cp) t.diagnosis = cp;
+    return;
+  }
+  if (wordsOf(d).includes(wordsOf(c))) return;
+  f.diagnosis = `${c}, ${d}`;
+  if (!t) return;
+  const dp = t.diagnosis;
+  const both: Pair = {};
+  if (cp?.hi && dp?.hi) both.hi = `${cp.hi}, ${dp.hi}`;
+  if (cp?.en && dp?.en) both.en = `${cp.en}, ${dp.en}`;
+  if (both.hi || both.en) t.diagnosis = both;
+  else delete t.diagnosis;
 }
 
 /** A pair stays only beside the text it translates: a field the checks dropped loses its pair too. */
@@ -282,10 +319,14 @@ function parseShape(raw: unknown): Understood | null {
   return out;
 }
 
-/** Was something of this entry (its customer, its vehicle or its plate) said? A loose compare over one or two words. */
-function entryMentioned(e: ParseCtx["entries"][number], text: string): boolean {
+/**
+ * How firmly the sentence names this entry: 3 its plate, 2 its vehicle, 1 only its customer, 0 nothing. A loose
+ * compare over one or two words.
+ */
+function mention(e: ParseCtx["entries"][number], text: string): 0 | 1 | 2 | 3 {
   const toks = tokenize(text).tokens;
-  if (e.plate_last4 && toks.some((t) => t.norm === e.plate_last4)) return true;
+  if (e.plate_last4 && toks.some((t) => t.norm === e.plate_last4)) return 3;
+  let best: 0 | 1 = 0;
   for (let i = 0; i < toks.length; i++) {
     for (const n of [1, 2]) {
       const said = toks
@@ -294,20 +335,31 @@ function entryMentioned(e: ParseCtx["entries"][number], text: string): boolean {
         .join(" ");
       if (said === "" || toks.length < i + n) continue;
       if (
-        e.customer &&
-        (sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) ||
-          sameLoose(said, e.customer))
-      )
-        return true;
-      if (
         e.vehicle &&
         (sameStrict(said, { name: e.vehicle, spoken: e.vehicle_spoken }) ||
           sameLoose(said, e.vehicle))
       )
-        return true;
+        return 2;
+      if (
+        e.customer &&
+        (sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) ||
+          sameLoose(said, e.customer))
+      )
+        best = 1;
     }
   }
-  return false;
+  return best;
+}
+
+/** Was something of this entry (its customer, its vehicle or its plate) said? */
+const entryMentioned = (e: ParseCtx["entries"][number], text: string): boolean =>
+  mention(e, text) > 0;
+
+/** The entries the sentence names most firmly: one when it names a vehicle or a plate, else every one of the customer. */
+function strongest(ctx: ParseCtx, text: string): string[] {
+  const hits = ctx.entries.map((e) => ({ ref: e.ref, m: mention(e, text) })).filter((h) => h.m > 0);
+  const top = Math.max(0, ...hits.map((h) => h.m));
+  return hits.filter((h) => h.m === top).map((h) => h.ref);
 }
 
 /**
@@ -347,6 +399,15 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
     const listed = ctx.entries.some((e) => e.ref === t.ref);
     if (listed && t.alternatives.length === 0) t.alternatives = [t.ref];
     t.ref = null;
+  }
+  // A ref is kept only when the sentence points at that entry alone. "Sharma ji ka pichhla kaam" fits both his
+  // Swift and his WagonR, and a real model picked the WagonR: the speaker is asked, never guessed for.
+  if (t.ref !== null) {
+    const firm = strongest(ctx, text);
+    if (firm.length !== 1 || firm[0] !== t.ref) {
+      t.alternatives = [...new Set([...firm, ...t.alternatives])].slice(0, 3);
+      t.ref = null;
+    }
   }
   // Solo: a name with no ref is an existing customer when it matches one strictly (design 5.5).
   const said = t.customer_said;

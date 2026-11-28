@@ -17,7 +17,7 @@ function deps(
   const d: Deps = {
     db: undefined as never,
     now: () => new Date(),
-    env,
+    env: { ...env }, // a copy: a provider that failed is skipped for a while, per env object (switches.ts)
     fetch: (async (url: string, init: RequestInit) => {
       const c = { url: String(url), init };
       calls.push(c);
@@ -244,4 +244,23 @@ test("a bad side is dropped and the reading is kept: Latin in Hindi, Devanagari 
     assert.equal(r?.fields.work_done, "naye brake pad laga diye");
     assert.equal(r?.translations, undefined);
   }
+});
+
+test("a ref is kept only when the sentence points at that entry alone (a real model picked Sharma ji's WagonR for 'pichhla kaam')", async () => {
+  const pick = async (text: string, ref: string) => {
+    const u = good();
+    u.target = { ...u.target, ref, customer_said: "Sharma ji", vehicle_said: null };
+    const r = (await understand(text, TEAM_CTX, extra, deps(() => reply(u)).d)).u;
+    return [r?.target.ref, r?.target.alternatives];
+  };
+  // his customer name alone fits the Swift and the WagonR: ask, whichever the model picked
+  assert.deepEqual(await pick("Sharma ji ka pichhla kaam kya tha?", "v2"), [null, ["v1", "v2"]]);
+  assert.deepEqual(await pick("Sharma ji ka pichhla kaam kya tha?", "v1"), [null, ["v1", "v2"]]);
+  // the vehicle said makes it one entry: the right pick stays, the wrong one is asked about
+  assert.deepEqual(await pick("Sharma ji ki Swift ka pichhla kaam kya tha?", "v1"), ["v1", []]);
+  assert.deepEqual(await pick("Sharma ji ki Swift ka pichhla kaam kya tha?", "v2"), [null, ["v1"]]);
+  // the plate said does too
+  assert.deepEqual(await pick("Sharma ji ki 4321 ka kaam", "v2"), ["v2", []]);
+  // a customer with one entry needs no vehicle
+  assert.deepEqual(await pick("Khan sahab ke yahan kaam hua", "v3"), ["v3", []]);
 });

@@ -155,6 +155,15 @@ ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route text;
 -- passport_token: the public passport's link (P1 item 8), made by code on the first GET /api/me/work, never seeded.
 ALTER TABLE "user" ADD COLUMN IF NOT EXISTS passport_token text;
 
+-- Sign-ups waiting for their verify step, one row a mobile number: the pretend OTP the app shows (design 8, J3 to J5).
+-- In the database, not in memory, so a restart or a deploy between the two steps does not drop it.
+CREATE TABLE IF NOT EXISTS signup_pending (
+  mobile text PRIMARY KEY,
+  name text NOT NULL,
+  otp text NOT NULL,
+  created_at timestamptz NOT NULL
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS shop_team_code ON shop (team_code);
 CREATE UNIQUE INDEX IF NOT EXISTS user_passport_token ON "user" (passport_token);
 CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);
@@ -187,3 +196,4 @@ ALTER TABLE session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE request_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_message ENABLE ROW LEVEL SECURITY;
+ALTER TABLE signup_pending ENABLE ROW LEVEL SECURITY;

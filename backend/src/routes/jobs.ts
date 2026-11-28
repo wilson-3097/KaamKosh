@@ -10,7 +10,7 @@ import { shopDb } from "../shopdb.ts";
 import type { AuthHook } from "./auth.ts";
 import { clientIdOk } from "./say.ts";
 
-const EDIT_FIELDS = ["customer", "vehicle", "complaint"] as const;
+const EDIT_FIELDS = ["customer", "vehicle", "complaint", "amount"] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
 
@@ -107,9 +107,17 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const id = pathId(req);
     const body = req.body as Partial<Record<string, unknown>> | null;
     const field = EDIT_FIELDS.find((f) => f === body?.field);
-    const value = typeof body?.value === "string" ? body.value.trim() : "";
+    // An amount is whole rupees, typed as digits or sent as a number; the others are text.
+    const raw = body?.value;
+    const value =
+      typeof raw === "string"
+        ? raw.trim()
+        : field === "amount" && typeof raw === "number" && Number.isSafeInteger(raw)
+          ? String(raw)
+          : "";
     const clientId = clientIdOf(req);
     if (!field || value === "") throw badRequest();
+    if (field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     return once(req, clientId, (token) =>
       runEdit(id, { field, value }, clientId, token, req.auth, deps),

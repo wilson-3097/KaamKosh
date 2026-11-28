@@ -2,6 +2,24 @@
 
 Deviations from the agreed docs, with the reason. Newest first.
 
+## 28 Nov: the host is AWS, and the model has three providers (Wilson)
+
+**Host.** Google Cloud Run became AWS: the team has an AWS account with credits and uses AWS for all its projects. The service is Amazon ECS Express Mode, because App Runner has been closed to new customers since 30 Apr 2026: one Fargate task behind a managed load balancer, HTTPS and an address included, keys in Secrets Manager, `TRUST_PROXY=true`. The deploy script and its notes are in `infra/aws/`; they are tested against a fake AWS and were not yet run against a real account.
+
+**Model providers.** `chat()` in `backend/src/llm.ts` tries Claude, then Groq, then Gemini, each only when it has a key; `LLM_ORDER` picks and reorders them. Local runs set all three, so Claude does the work on a developer's own API credits and the others are its fallbacks. The deployed link has no Claude key and sets `LLM_ORDER=groq,gemini`.
+
+Why: Groq's free tier throttles at about 3 sentences a minute for the whole team, so a second provider keeps judges' sentences read by a model. A provider that refuses us, is rate limited or fails is skipped for a while (10 minutes, its `Retry-After`, 15 seconds), per app, in memory.
+
+Claude is called through the Anthropic API with the schema in the prompt and the JSON read from its text, because the Claude 5 models refuse a set temperature and a forced tool call. It has only been tested against a fake.
+
+**Rules beside the model.** Real models were run on 15 messy sentences on 28 Nov, and the rules now guard what they got wrong:
+- A count, today's summary, "sab theek hai" and a Hisaab question are read by the rules alone. Both models read "Is mahine kitna kamaya?" as a count of open jobs.
+- A job is opened by its words only ("naya job", "new job", "job banao", "job bana do", "job card banao"); the rules decide `new_job` against `update_job`. A real model took the Swift's brake pads for a new job.
+- A fact the model left out (amount, payment, status, due day, assignee, parts cost) is filled from the rules; a text field is filled only when the model took no text at all.
+- A ref the model picked is kept only when the sentence points at that one entry (the plate, or the vehicle, or a customer with one entry). A real model picked an arbitrary Sharma ji job for "Sharma ji ka pichhla kaam kya tha?".
+
+The new-job words are an addition to Appendix B's row (system design, "New job").
+
 ## 28 Nov: Gupta ji's English place stays "dukaan" (gap doc section 2, Seed)
 
 The gap doc asks for place pairs "Shop"/"दुकान". The Hindi side is seeded (`customer.place_spoken` =

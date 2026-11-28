@@ -18,9 +18,9 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/jobs/:id` | One job with its timeline and change log | Ready |
 | `POST /api/say` | A spoken or typed sentence, or a tapped choice | Ready |
 | `POST /api/undo` | The Undo button | Ready |
-| `GET /api/summary` | The manager's tiles and today's line | Ready |
+| `GET /api/summary` | The Summary tab: a team's tiles and counts, or a solo worker's money (`kind` says which) | Ready |
 | `POST /api/jobs/:id/confirm` | The manager's OK by tap | Ready |
-| `PATCH /api/jobs/:id` | Fix a customer, vehicle or complaint by typing | Ready |
+| `PATCH /api/jobs/:id` | Fix a customer, vehicle, complaint or amount by typing | Ready |
 | `POST /api/jobs/confirm` | "All good": the OK on every job awaiting it | Ready |
 | `POST /api/jobs/:id/payment` | The "मिले" tap: a pending payment is received | Ready |
 | `POST /api/updates/:id/decision` | The manager answers a cost request | Ready |
@@ -43,6 +43,8 @@ docker compose up -d --build        # API and database, http://localhost:8080
 ```
 
 With no keys the app still runs: `mode.speech` is `"none"` (hide the mic) and a rules parser reads typed sentences.
+
+The keys are optional and go in `.env` (copy `.env.example`): `SARVAM_API_KEY` for speech, and for the model any of `ANTHROPIC_API_KEY` (Claude, local runs), `LLM_API_KEY` (Groq) and `GEMINI_API_KEY`. The model providers are tried in that order, each only when it has a key; a provider that fails, is rate limited or refuses us is skipped for a while and the next one answers, and with none left the rules parser answers. `LLM_ORDER` (a comma list of `claude`, `groq`, `gemini`) picks and orders them; the deployed link uses `groq,gemini`. The start-up log names the providers that run.
 
 Working on the frontend with its own dev server (Vite on 5173, for example)? Either proxy `/api` to `http://localhost:8080` (Vite: `server.proxy`), or start the API with `CORS_ORIGINS=http://localhost:5173` in `.env`.
 
@@ -160,7 +162,7 @@ Same body as login without `token`. Call it on app start to restore a saved sess
 | Field | Values | What to do |
 |---|---|---|
 | `speech` | `"sarvam"` or `"none"` | `"none"`: no microphone key, a cap was reached, or the provider is refusing. Hide the mic and show the text box only (screen E6, "No mic"). |
-| `nlu` | `"model"` or `"rules"` | For information. The reply format is the same either way. |
+| `nlu` | `"model"` or `"rules"` | For information. `"model"` while at least one model provider has a key and is not switched off, `"rules"` otherwise. The reply format is the same either way. |
 | `limited` | boolean | A daily limit has been reached. Optional hint. Decide the mic from `speech` alone. |
 
 ## 6. `POST /api/logout`
@@ -522,7 +524,7 @@ Fix a name that was misheard, by typing (screen G7).
 { "client_id": "<fresh uuid>", "field": "customer", "value": "Sharma ji" }
 ```
 
-`field` is `customer`, `vehicle` or `complaint`. `value` is the new text, up to 300 characters. Returns a `SayResponse` with `intent: "correct"` and a `saved` card, for example "Job 142 (Verma ji, Activa): customer changed from Verma ji to Sharma ji." The old value goes in the change log. It can be undone.
+`field` is `customer`, `vehicle`, `complaint` or `amount`. `value` is the new text, up to 300 characters; for `amount` it is the new price in rupees, a whole number from 1 to 999,999,999, sent as a number or as digits (`1200` or `"1200"`), and anything else is `400 bad_request`. Returns a `SayResponse` with `intent: "correct"` and a `saved` card, for example "Job 142 (Verma ji, Activa): customer changed from Verma ji to Sharma ji." The old value goes in the change log. It can be undone. An amount fix reads like the spoken "nahi, barah sau": the card says the amount changed from the old value to the new one, and the job's total follows.
 
 ---
 
@@ -539,7 +541,7 @@ No SMS is sent. The app shows the test OTP itself (that is the pretend part of t
 - `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice. It is stored as typed: `user.name` (the "English" field) comes back in Devanagari for such a user, and `user.name_hi` is the same name.
 - `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
 
-Response: `{ "otp": "7085" }`, four digits like the seeded sample logins. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
+Response: `{ "otp": "7085" }`, four digits like the seeded sample logins. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes and is kept in the database, so a restart of the server does not lose it. Asking again for the same number gives a new OTP and cancels the old one. A wrong OTP leaves it valid for another try.
 
 Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_taken` (this number already has an account: show the login), `429 slow_down`.
 

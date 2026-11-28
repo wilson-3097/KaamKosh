@@ -12,12 +12,8 @@ import type {
 } from "@kaamkosh/shared/types";
 import { OTHER_WORK, WORK_TYPES, workTypeLabel } from "@kaamkosh/shared/workTypes";
 import type { Deps } from "../app.ts";
-import {
-  LLM_DEFAULT_BASE_URL,
-  LLM_DEFAULT_MODEL,
-  LLM_REASONING_EFFORT,
-  MODEL_TIMEOUT_MS,
-} from "../config.ts";
+import { MODEL_TIMEOUT_MS } from "../config.ts";
+import { chat, type Why } from "../llm.ts";
 import type { Role } from "../routes/auth.ts";
 import * as reply from "../say/replyAsk.ts";
 import { addDays } from "../time.ts";
@@ -587,7 +583,7 @@ Rules:
 - A follow-up ("aur usse pehle wale mahine?") repeats the latest of "last_queries" with the change asked.
 - limit: the number of rows asked for, else null.`;
 
-export type ModelRead = { read: Read | null; why: "ok" | "payment" | "auth" | "failed" };
+export type ModelRead = { read: Read | null; why: Why };
 
 /** One model call that reads the question into { kind, query } (design 6.7 step 1), checked strictly. A provider
  * that answered with output that fails the check gives read null and why "ok": the answer is then reply 47. */
@@ -598,10 +594,6 @@ export async function readByModel(
   deps: Deps,
   timeoutMs: number = MODEL_TIMEOUT_MS,
 ): Promise<ModelRead> {
-  const key = deps.env.LLM_API_KEY;
-  const base = (deps.env.LLM_BASE_URL?.trim() || LLM_DEFAULT_BASE_URL).replace(/\/+$/, "");
-  const model = deps.env.LLM_MODEL?.trim() || LLM_DEFAULT_MODEL;
-  if (!key || !base || !model) return { read: null, why: "failed" };
   const user = JSON.stringify({
     question: text,
     today: ctx.today,
@@ -614,38 +606,17 @@ export async function readByModel(
       ctx.role === "manager" ? ctx.technicians.map((t) => ({ ref: `u${t.id}`, name: t.name })) : [],
     last_queries: last.slice(0, 3),
   });
-  try {
-    const res = await deps.fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        max_completion_tokens: 800,
-        reasoning_effort: LLM_REASONING_EFFORT,
-        response_format: {
-          type: "json_schema",
-          json_schema: { name: "insight_read", strict: true, schema: ASK_SCHEMA },
-        },
-        messages: [
-          { role: "system", content: INSTRUCTIONS },
-          { role: "user", content: user },
-        ],
-      }),
-    });
-    if (res.status === 402) return { read: null, why: "payment" };
-    if (res.status === 401 || res.status === 403) return { read: null, why: "auth" };
-    if (res.status !== 200) return { read: null, why: "failed" };
-    try {
-      const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-      const content = data.choices?.[0]?.message?.content;
-      if (typeof content !== "string") return { read: null, why: "ok" };
-      return { read: checkRead(JSON.parse(content), ctx), why: "ok" };
-    } catch {
-      return { read: null, why: "ok" };
-    }
-  } catch {
-    return { read: null, why: "failed" };
-  }
+  const r = await chat(
+    deps,
+    {
+      name: "insight_read",
+      schema: ASK_SCHEMA,
+      system: INSTRUCTIONS,
+      user,
+      maxTokens: 800,
+      check: (json) => checkRead(json, ctx),
+    },
+    timeoutMs,
+  );
+  return { read: r.value, why: r.why };
 }

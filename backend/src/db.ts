@@ -1,6 +1,7 @@
 // The only place that knows which Postgres driver is in use. Everything else sees `Db`.
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { SIGNUP_OTP_MS } from "./config.ts";
 
 export type Db = {
   query<T>(text: string, params?: unknown[]): Promise<T[]>;
@@ -108,7 +109,7 @@ export async function connectTest(): Promise<Db> {
 }
 
 const TABLES =
-  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message';
+  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, signup_pending';
 
 /** Deletes every row of every table and restarts the ids. Used by the reseed and by tests. */
 export async function clearAll(db: Db): Promise<void> {
@@ -118,12 +119,16 @@ export async function clearAll(db: Db): Promise<void> {
 export const REQUEST_LOG_DAYS = 7;
 export const SESSION_IDLE_DAYS = 30;
 
-/** Deletes request_log rows older than 7 days and sessions idle for over 30 days (their request_log rows go with
- * them). The server runs it at start and hourly; a replay older than that is never asked for. */
+/** Deletes request_log rows older than 7 days, sessions idle for over 30 days (their request_log rows go with
+ * them) and sign-ups whose OTP has expired. The server runs it at start and hourly; a replay older than that is
+ * never asked for. */
 export async function purgeOld(db: Db, now: Date): Promise<void> {
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
   await db.query("DELETE FROM request_log WHERE created_at < $1", [ago(REQUEST_LOG_DAYS)]);
   await db.query("DELETE FROM session WHERE last_seen_at < $1", [ago(SESSION_IDLE_DAYS)]);
+  await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
+    new Date(now.getTime() - SIGNUP_OTP_MS).toISOString(),
+  ]);
 }
 
 export async function isEmpty(db: Db): Promise<boolean> {

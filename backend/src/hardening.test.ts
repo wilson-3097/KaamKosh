@@ -414,3 +414,17 @@ test("one Hisaab call has at most two queries in flight, so it cannot take the w
   assert.equal(r.statusCode, 200);
   assert.ok(peak <= 2, `peak ${peak}`);
 });
+
+test("the purge also deletes sign-ups whose OTP has expired, and keeps the others", async () => {
+  const kit = await makeKit();
+  const now = new Date(kit.clock.get());
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  await kit.db.query(
+    `INSERT INTO signup_pending (mobile, name, otp, created_at) VALUES
+       ('9876500001', 'Old', '1111', $1), ('9876500002', 'New', '2222', $2)`,
+    [ago(10 * 60_000 + 1_000), ago(9 * 60_000)],
+  );
+  await purgeOld(kit.db, now);
+  const rows = await kit.db.query<{ mobile: string }>("SELECT mobile FROM signup_pending");
+  assert.deepEqual(rows, [{ mobile: "9876500002" }]);
+});

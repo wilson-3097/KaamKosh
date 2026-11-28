@@ -128,7 +128,12 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
   ["Undo", [UNDO], "hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए"],
   ["Nahi alone", [NAHI_ALONE], "nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है"],
   ["Correction start", [CORRECTION_START], "nahi, nahin, nhi, galat", "नहीं, नही, गलत"],
-  ["New job", [NEW_JOB], "naya job, job card banao", "नया job, नया जॉब, job card बनाओ"],
+  [
+    "New job",
+    [NEW_JOB],
+    "naya job, new job, job banao, job bana do, job card banao",
+    "नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ",
+  ],
   ["History", [HISTORY, PAST_WORDS], "history, pehle, pahle, pichhli", "पहले, पिछली"],
   [
     "Question words",

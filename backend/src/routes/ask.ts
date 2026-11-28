@@ -18,7 +18,7 @@ import {
 } from "../insights/ask.ts";
 import { type Read, readByRules } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
-import { countModel, modeFor, switchOff } from "../mode.ts";
+import { countModel, modeFor } from "../mode.ts";
 import { once, storeOn } from "../say/pipeline.ts";
 import { r20 } from "../say/reply.ts";
 import { r47, r48 } from "../say/replyAsk.ts";
@@ -143,7 +143,6 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const t0 = performance.now();
         const r = await readByModel(text, ctx, await lastQueries(deps.db, auth.userId), deps);
         timing.nlu = Math.round(performance.now() - t0);
-        if (r.why === "payment" || r.why === "auth") switchOff(deps, "model");
         if (r.why === "ok") {
           await countModel(deps.db, auth.userId, deps.now());
           read = r.read;

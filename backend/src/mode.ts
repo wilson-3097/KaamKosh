@@ -2,34 +2,22 @@
 // present; a cap or a refusal can switch one off. An app decides the mic from `speech` alone.
 import type { Mode } from "@kaamkosh/shared/types";
 import type { Deps } from "./app.ts";
-import { PROVIDER_DAILY_CAP, PROVIDER_OFF_MS, VOICE_CAP_PER_USER } from "./config.ts";
+import { PROVIDER_DAILY_CAP, VOICE_CAP_PER_USER } from "./config.ts";
 import type { Db } from "./db.ts";
+import { backends } from "./llm.ts";
+import { isOff } from "./switches.ts";
 import { istDay } from "./time.ts";
 
+/** What the daily counters count: speech sentences, and sentences read by a model (whichever provider answered). */
 export type Provider = "sarvam" | "model";
 
 const set = (v: string | undefined): boolean => typeof v === "string" && v.trim() !== "";
 
-/** The model is on when its key is set: the base URL and the model have defaults (plan decision 11). */
-export function modelOn(env: Deps["env"]): boolean {
-  return set(env.LLM_API_KEY);
-}
-
-// A provider that answered "payment" or "auth" is switched off for everyone for 10 minutes, then tried again.
-// Kept in memory, per app (keyed by its env object); one instance runs (plan decision 21).
-const offUntil = new WeakMap<object, Map<Provider, number>>();
-
-export function switchOff(deps: Deps, provider: Provider): void {
-  const m = offUntil.get(deps.env) ?? new Map<Provider, number>();
-  m.set(provider, deps.now().getTime() + PROVIDER_OFF_MS);
-  offUntil.set(deps.env, m);
-}
-const isOff = (deps: Deps, provider: Provider): boolean =>
-  (offUntil.get(deps.env)?.get(provider) ?? 0) > deps.now().getTime();
-
 export async function modeFor(deps: Deps, user: { id: number } | null): Promise<Mode> {
   let speech = set(deps.env.SARVAM_API_KEY) && !isOff(deps, "sarvam");
-  let model = modelOn(deps.env) && !isOff(deps, "model");
+  // On while some provider with a key is not switched off (a refusal, a rate limit or a failure skips it for a
+  // while). The base URL and the model have defaults (plan decision 11): a key is all a provider needs.
+  let model = backends(deps.env).some((b) => !isOff(deps, b.id));
   let limited = false;
 
   if (user) {

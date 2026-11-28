@@ -24,7 +24,6 @@ import {
 } from "./auth.ts";
 
 const MAX_NAME_CHARS = 40;
-const MAX_PENDING = 10_000;
 const DEVANAGARI = /[ऀ-ॿ]/;
 
 const taken = () => new ApiException(409, "mobile_taken");
@@ -36,9 +35,8 @@ function normaliseTeamCode(raw: string): string {
 
 export function registerSignup(app: FastifyInstance, deps: Deps): void {
   const { db, now } = deps;
-  // shortcut: sign-ups waiting for their verify step live in memory (one instance, plan decision 21); a restart
-  // drops them and the person starts again. Move them to a table if the API ever runs on more than one instance.
-  const pending = new Map<string, { name: string; otp: string; start: number }>();
+  // The sign-ups waiting for their verify step are rows of signup_pending, so a restart or a second instance
+  // does not lose them. The limiters below are in memory (one instance, plan decision 21): a restart resets them.
   const takeSignup = triesLimiter(now);
   const takeVerify = triesLimiter(now);
   const signupAddress = limiterOf(now, LIMITS.signupAddress);
@@ -69,12 +67,17 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     ]);
     // Never hand out a new OTP for a number that has an account: that would open someone else's account.
     if (await phoneTaken(mobile)) throw taken();
-    const t = now().getTime();
-    for (const [k, v] of pending) if (t - v.start >= SIGNUP_OTP_MS) pending.delete(k);
-    if (pending.size >= MAX_PENDING) pending.delete(pending.keys().next().value as string);
+    const at = now();
+    await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
+      new Date(at.getTime() - SIGNUP_OTP_MS).toISOString(),
+    ]);
     const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
-    pending.delete(mobile); // a new sign-up for the number replaces the old one and moves it to the back
-    pending.set(mobile, { name, otp, start: t });
+    // a new sign-up for the number replaces the old one
+    await db.query(
+      `INSERT INTO signup_pending (mobile, name, otp, created_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (mobile) DO UPDATE SET name = $2, otp = $3, created_at = $4`,
+      [mobile, name, otp, at.toISOString()],
+    );
     const res: SignupResponse = { otp };
     return res;
   });
@@ -108,8 +111,20 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
           ] as [Take, string][])
         : []),
     ]);
-    const wait = mobile ? pending.get(mobile) : undefined;
-    if (!mobile || !wait || now().getTime() - wait.start >= SIGNUP_OTP_MS || wait.otp !== body.otp)
+    const wait = mobile
+      ? (
+          await db.query<{ name: string; otp: string; created_at: string }>(
+            "SELECT name, otp, created_at FROM signup_pending WHERE mobile = $1",
+            [mobile],
+          )
+        )[0]
+      : undefined;
+    if (
+      !mobile ||
+      !wait ||
+      now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS ||
+      wait.otp !== body.otp
+    )
       throw new ApiException(401, "bad_login");
     let teamShop: number | null = null;
     if (joins) {
@@ -157,6 +172,8 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
             teamShop !== null ? "technician" : startsTeam ? "manager" : "solo",
           ],
         );
+        // The OTP is used up with the account, or not at all: a failed verify can be tried again.
+        await q.query("DELETE FROM signup_pending WHERE mobile = $1", [mobile]);
         return rows[0]?.id as number;
       });
     } catch (err) {
@@ -165,7 +182,6 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       throw err;
     }
     giveBack();
-    pending.delete(mobile);
     const res: LoginResponse = await openSession(deps, userId);
     return res;
   });

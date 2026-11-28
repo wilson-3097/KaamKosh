@@ -94,6 +94,24 @@ test("on a job page, nothing named is still an update; off it, it is not", () =>
   assert.equal(off.intent, "unknown");
 });
 
+test("every phrase that opens a job opens it, at the start or the end, and stays out of the complaint", () => {
+  for (const opener of ["naya job", "new job", "job banao", "job bana do", "job card banao"])
+    for (const text of [
+      `${opener}, Verma ji ki Activa, self start nahi ho raha`,
+      `Verma ji ki Activa, self start nahi ho raha, ${opener}`,
+    ]) {
+      const r = p(text);
+      assert.equal(r.intent, "new_job", text);
+      assert.equal(r.fields.complaint, "self start nahi ho raha", text);
+    }
+  for (const text of [
+    "न्यू जॉब, वर्मा जी की Activa, self start नहीं हो रहा",
+    "वर्मा जी की Activa, self start नहीं हो रहा, जॉब बनाओ",
+    "वर्मा जी की Activa, self start नहीं हो रहा, जॉब बना दो",
+  ])
+    assert.equal(p(text).intent, "new_job", text);
+});
+
 test("intent rows, first match wins", () => {
   const intent = (text: string, ctx: ParseCtx = TEAM_CTX): Intent => p(text, ctx).intent;
   assert.equal(intent("Iyer ji ki i20, brake check kiye, sab theek hai"), "update_job");

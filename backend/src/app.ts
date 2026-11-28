@@ -35,7 +35,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   const app = Fastify({
     logger: opts.logger ?? false,
     bodyLimit: JSON_BODY_LIMIT,
-    // One proxy hop (Cloud Run): its address is the last entry of X-Forwarded-For, the one a client cannot forge.
+    // One proxy hop (a load balancer such as an AWS ALB): its address is the last entry of X-Forwarded-For, the one a client cannot forge.
     trustProxy: env.TRUST_PROXY === "true" ? (_addr: string, hop: number) => hop < 1 : false,
   });
 

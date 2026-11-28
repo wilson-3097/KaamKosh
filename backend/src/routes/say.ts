@@ -7,10 +7,11 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { AUDIO_TYPES, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
-import { countModel, countSpeech, modeFor, switchOff } from "../mode.ts";
+import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
+import { parse } from "../say/parser.ts";
 import {
   on,
   once,
@@ -21,11 +22,13 @@ import {
   type SayInput,
   storeResponse,
 } from "../say/pipeline.ts";
+import { rulesDecide, withRulesFill } from "../say/reconcile.ts";
 import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
 import type { Understood } from "../say/types.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
 import { type Audio, transcribe } from "../stt.ts";
+import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 
@@ -230,25 +233,28 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         // only an undo or a correction counts in the window, and the rules read both
         const page = input.jobId === null ? null : await shop.jobFacts(input.jobId);
         if (input.jobId === null || page) {
-          const started = performance.now();
           const ctx = await buildCtx(shop, input.jobId !== null);
-          const m = await understand(
-            input.text,
-            ctx,
-            {
-              screen: input.screen,
-              role: auth.role,
-              today: istDay(deps.now()),
-              pageEntry: pageEntry(page),
-            },
-            deps,
-          );
-          timing.nlu = Math.round(performance.now() - started);
-          understood = m.u;
-          // Like speech: a refusal switches the model off for everyone for ten minutes. Only an answered call counts.
-          if (m.why === "payment" || m.why === "auth") switchOff(deps, "model");
-          if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
-          counted = true;
+          const rules = parse(input.text, ctx);
+          // A command or a Hisaab question is read by the rules alone: no model call, and nothing to count.
+          if (!rulesDecide(rules, input.text)) {
+            const started = performance.now();
+            const m = await understand(
+              input.text,
+              ctx,
+              {
+                screen: input.screen,
+                role: auth.role,
+                today: istDay(deps.now()),
+                pageEntry: pageEntry(page),
+              },
+              deps,
+            );
+            timing.nlu = Math.round(performance.now() - started);
+            understood = m.u === null ? null : withRulesFill(m.u, rules);
+            // Only an answered call counts. A provider that refused us is switched off inside llm.ts.
+            if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
+            counted = true;
+          }
         }
       }
       return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode);

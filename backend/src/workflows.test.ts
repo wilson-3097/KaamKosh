@@ -537,13 +537,124 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
   );
 
   for (const bad of [
-    { client_id: "e2", field: "amount", value: "5" },
+    { client_id: "e2", field: "colour", value: "red" },
     { client_id: "e2", field: "vehicle", value: "  " },
+    { client_id: "e2", field: "vehicle", value: 5 }, // only an amount may be a number
     { field: "vehicle", value: "x" },
   ])
     assert.equal((await patch(kit, t, id, bad)).statusCode, 400, JSON.stringify(bad));
   const judge = await kit.login("9000020001", "7201");
   assert.equal((await patch(kit, judge, id, { ...body, client_id: "e3" })).statusCode, 404);
+});
+
+test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same rules, the same undo", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const salim = await kit.login(...SALIM);
+  const meena = await kit.login(...MEENA);
+  await kit.say(raju, { text: S(5).latin });
+  const id = (await pageOf(kit, raju, 141)).id;
+  const res = async (r: Awaited<ReturnType<typeof patch>>) => JSON.parse(r.body) as SayResponse;
+
+  // a number or digits, once only per client_id
+  const first = await patch(kit, raju, id, { client_id: "a1", field: "amount", value: 1200 });
+  assert.equal(first.statusCode, 200);
+  const card = (await res(first)).card;
+  assert.equal(
+    (await res(first)).reply?.en,
+    "Job 141 (Sharma ji, Swift): amount changed from ₹1500 to ₹1200.",
+  );
+  assert.deepEqual(
+    card?.kind === "saved" && [card.old_amount, card.changes, card.can_undo, card.job.total],
+    [1500, [{ field: "amount", value: 1200 }], true, 1200],
+  );
+  assert.equal(
+    (await patch(kit, raju, id, { client_id: "a1", field: "amount", value: 1200 })).body,
+    first.body,
+  );
+  const { detail } = await pageOf(kit, raju, 141);
+  assert.deepEqual(
+    detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by]),
+    [["amount", "1500", "1200", "Raju"]],
+  );
+  const digits = await patch(kit, raju, id, { client_id: "a2", field: "amount", value: " 1300 " });
+  const typed = (await res(digits)).card;
+  assert.equal(typed?.kind === "saved" && typed.job.total, 1300);
+
+  // the Undo button puts the last typed amount back
+  const undo = await kit.say(raju, { text: "hata do" });
+  assert.equal(undo.reply?.en, "Removed the last change on Sharma ji.");
+  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1200);
+
+  // nothing new, and nobody else's update unless a manager
+  assert.equal(
+    (await res(await patch(kit, raju, id, { client_id: "a3", field: "amount", value: "1200" })))
+      .reply?.en,
+    "Nothing to change.",
+  );
+  const other = await res(
+    await patch(kit, salim, id, { client_id: "a4", field: "amount", value: 900 }),
+  );
+  assert.equal(other.reply?.en, "Only the manager can do this.");
+  assert.deepEqual(other.card, { kind: "error", retry: false, doubt: false });
+  const boss = await res(
+    await patch(kit, meena, id, { client_id: "a5", field: "amount", value: 1100 }),
+  );
+  assert.equal(boss.reply?.en, "Job 141 (Sharma ji, Swift): amount changed from ₹1200 to ₹1100.");
+
+  // not an amount: a 400, and nothing changes
+  for (const bad of [
+    0,
+    -5,
+    1.5,
+    1e21,
+    "0",
+    "12.5",
+    "1e3",
+    "01200",
+    "-9",
+    "1,200",
+    "",
+    "  ",
+    "₹1200",
+    1234567890,
+    null,
+    {},
+    [1],
+  ])
+    assert.equal(
+      (await patch(kit, raju, id, { client_id: "bad", field: "amount", value: bad })).statusCode,
+      400,
+      JSON.stringify(bad),
+    );
+  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1100);
+});
+
+test("W9: an amount typed on a job nobody has priced yet, or on a confirmed job, is refused with a reply", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const meena = await kit.login(...MEENA);
+  // a new job: no update has an amount to correct
+  await kit.say(raju, { text: "Naya job, Verma ji ki Activa, self start nahi ho raha" });
+  const verma = (await jobsOf(kit, raju)).find((j) => j.customer === "Verma ji") as JobSummary;
+  const none = JSON.parse(
+    (await patch(kit, raju, verma.id, { client_id: "n1", field: "amount", value: 500 })).body,
+  ) as SayResponse;
+  assert.equal(none.card?.kind, "error");
+  // a job the manager confirmed: only the manager changes it
+  await kit.say(raju, { text: S(5).latin });
+  const id = (await pageOf(kit, raju, 141)).id;
+  await kit.app.inject({
+    method: "POST",
+    url: `/api/jobs/${id}/confirm`,
+    headers: { authorization: `Bearer ${meena}` },
+    payload: { client_id: "c1" },
+  });
+  const locked = JSON.parse(
+    (await patch(kit, raju, id, { client_id: "l1", field: "amount", value: 900 })).body,
+  ) as SayResponse;
+  assert.equal(locked.card?.kind, "error");
+  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1500);
 });
 
 test("D1: a complaint fixed by typing loses its old pair and reads as typed in both scripts", async () => {

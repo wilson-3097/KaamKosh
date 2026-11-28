@@ -507,3 +507,89 @@ test("a new job's assignee from the model is kept only when the name was said", 
     "Salim",
   );
 });
+
+// ---------------------------------------------------------------- a complaint on a job that exists is a finding
+// Only a new job has a complaint; the rules file the same words as a finding. Real Groq and Gemini both filed "MCB baar
+// baar trip ho raha tha" and "aage ke brake pad ghis gaye hain" as the complaint of an update, and the save dropped it.
+
+const MCB_LINE =
+  "Sharma ji ke ghar MCB baar baar trip ho raha tha, naya MCB lagaya, saadhe char sau rupaye liye.";
+const MCB_WORK = {
+  work_done: "naya MCB lagaya",
+  amount: 450,
+  amount_kind: "charged" as const,
+  payment: "received" as const,
+};
+
+test("an update's complaint is saved as its finding, with its pair", () => {
+  const u = update({ complaint: "MCB baar baar trip ho raha tha", ...MCB_WORK });
+  u.translations = {
+    complaint: { hi: "एमसीबी बार-बार ट्रिप हो रहा था", en: "The MCB kept tripping" },
+  };
+  const r = check(u, MCB_LINE, SOLO_CTX);
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.complaint, null);
+  assert.equal(r.u.fields.diagnosis, "MCB baar baar trip ho raha tha");
+  assert.deepEqual(r.u.translations, {
+    diagnosis: { hi: "एमसीबी बार-बार ट्रिप हो रहा था", en: "The MCB kept tripping" },
+  });
+});
+
+test("an update's complaint beside a finding: both are kept, in speech order, with both pairs", () => {
+  const text =
+    "Sharma ji ki Swift, brake se awaaz aa rahi hai, pad ghis gaye hain, pandrah sau ka kharcha";
+  const u = update({
+    complaint: "brake se awaaz aa rahi hai",
+    diagnosis: "pad ghis gaye hain",
+    amount: 1500,
+    amount_kind: "estimate",
+  });
+  u.translations = {
+    complaint: { hi: "ब्रेक से आवाज़ आ रही है", en: "The brake makes a noise" },
+    diagnosis: { hi: "पैड घिस गए हैं", en: "The pads are worn" },
+  };
+  const r = check(u, text, TEAM_CTX);
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.complaint, null);
+  assert.equal(r.u.fields.diagnosis, "brake se awaaz aa rahi hai, pad ghis gaye hain");
+  assert.deepEqual(r.u.translations?.diagnosis, {
+    hi: "ब्रेक से आवाज़ आ रही है, पैड घिस गए हैं",
+    en: "The brake makes a noise, The pads are worn",
+  });
+  assert.equal(r.u.translations?.complaint, undefined);
+});
+
+test("an update's complaint that says what the finding says is kept once", () => {
+  const text = "Sharma ji ki Swift, pad ghis gaye hain, pandrah sau ka kharcha";
+  const u = update({
+    complaint: "pad ghis gaye hain",
+    diagnosis: "pad ghis gaye hain",
+    amount: 1500,
+    amount_kind: "estimate",
+  });
+  const r = check(u, text, TEAM_CTX);
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.diagnosis, "pad ghis gaye hain");
+  assert.equal(r.u.fields.complaint, null);
+});
+
+test("an update whose only text was filed as a complaint still has something to save", () => {
+  const r = check(
+    update({ complaint: "brake se awaaz aa rahi hai" }),
+    "Sharma ji ki Swift, brake se awaaz aa rahi hai",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r, "not rejected with reply 19");
+  assert.equal(r.u.fields.diagnosis, "brake se awaaz aa rahi hai");
+});
+
+test("a new job keeps its complaint as the complaint", () => {
+  const r = check(
+    update({ complaint: "chain se awaaz aa rahi hai" }, "new_job"),
+    "Mehta ji ki Splendor, chain se awaaz aa rahi hai, naya job",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r);
+  assert.equal(r.u.fields.complaint, "chain se awaaz aa rahi hai");
+  assert.equal(r.u.fields.diagnosis, null);
+});

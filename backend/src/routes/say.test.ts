@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { JobDetail, SayResponse } from "@kaamkosh/shared/types";
-import { MAX_AUDIO_BYTES } from "../config.ts";
+import { MAX_AUDIO_BYTES, MODEL_COOL_MS } from "../config.ts";
+import { emptyUnderstood, type Understood } from "../say/types.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
@@ -563,7 +564,9 @@ test("finding 1: the manager's OK never goes to a job the model picked but nobod
   const meena = await kit.login("9000000002", "2222");
   const dzire = await refOf(kit, "Dzire"); // Dubey ji's job 133 awaits the OK
   kit.respond(() => modelReads(reading({ named: true, ref: dzire }, "confirm_jobs")));
-  await kit.say(meena, { text: "Thomas ji wala theek hai" });
+  // not "wala theek hai": the rules read that command themselves and the model is never asked
+  await kit.say(meena, { text: "Thomas ji ka kaam OK kar do" });
+  assert.equal(kit.calls.length, 1, "the model was asked");
   const j133 = (
     await kit.db.query<{ confirmed_at: string | null }>(
       "SELECT confirmed_at FROM job WHERE number = 133 AND shop_id = (SELECT id FROM shop WHERE kind = 'team' LIMIT 1)",
@@ -595,6 +598,7 @@ test("finding 6: a 402 or 401 from the model switches it off for ten minutes; a 
     kit.respond(() => json({}, 500));
     await kit.say(raju, { text: LINE });
     assert.equal(await usage(kit), 0, "a 500 is not counted");
+    kit.clock.advance(MODEL_COOL_MS + 1_000); // a failed provider is skipped for 15 s, then tried again
     kit.respond(() => json({}, status));
     const r = await kit.say(raju, { text: LINE });
     assert.equal(r.mode.nlu, "rules", String(status));
@@ -765,4 +769,159 @@ test("P1 item 7: a spoken answer sends the stored sentence to the model, not the
     messages: { content: string }[];
   };
   assert.equal(JSON.parse(sent.messages[1]?.content ?? "{}").transcript, sentence);
+});
+
+// ---------------------------------------------------------------- the rules beside the model, and a second provider
+// The readings below are what the real Groq model returned in a run on 28 Nov (nine sentences through the whole app):
+// the fields it left empty are the ones the rules fill.
+
+const fromModel = (
+  intent: Understood["intent"],
+  target: Partial<Understood["target"]>,
+  fields: Partial<Understood["fields"]> = {},
+) => {
+  const u = emptyUnderstood(intent);
+  Object.assign(u.target, target);
+  Object.assign(u.fields, fields);
+  return u;
+};
+const change = (r: SayResponse, field: string) =>
+  r.card?.kind === "saved" ? r.card.changes.find((c) => c.field === field)?.value : undefined;
+
+test("a Hisaab question with the model on is read by the rules: the chat opens, no model call, nothing counted", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l", GEMINI_API_KEY: "g" } });
+  const imran = await kit.login("9000000001", "1111");
+  // both real models answered this with a count of open jobs
+  const r = await kit.say(imran, { text: "Is mahine kitna kamaya?" });
+  assert.equal(r.intent, "ask_hisaab");
+  assert.deepEqual(r.card, { kind: "open_chat", text: "Is mahine kitna kamaya?" });
+  assert.equal(kit.calls.length, 0);
+  assert.equal(await usage(kit), 0);
+  const raju = await kit.login("9000000003", "3333");
+  const t = await kit.say(raju, { text: "Is mahine kitna kamaya?" });
+  assert.equal(t.card?.kind, "error", "a technician has no chat");
+  assert.equal(kit.calls.length, 0);
+});
+
+test("a count and the manager's 'sab theek hai' are read by the rules too: no model call", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  const meena = await kit.login("9000000002", "2222");
+  const count = await kit.say(raju, { text: "Kitne job open hain?" });
+  assert.equal(count.intent, "ask_count");
+  const ok = await kit.say(meena, { text: "Sab theek hai" });
+  assert.equal(ok.intent, "confirm_jobs");
+  assert.equal(ok.card?.kind, "done");
+  assert.equal(kit.calls.length, 0);
+});
+
+test("a model that took no words from a new job gets the complaint from the rules (the real Groq left it out)", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  const text = "Verma ji ki Activa, self start nahi ho raha, naya job";
+  kit.respond(() => modelSays(fromModel("new_job", { named: true, customer_said: "Verma ji" })));
+  const r = await kit.say(raju, { text });
+  assert.equal(kit.calls.length, 1, "the model was asked");
+  assert.equal(r.card?.kind === "saved" && r.card.is_new, true);
+  assert.equal(change(r, "complaint"), "self start nahi ho raha");
+  assert.equal(r.card?.kind === "saved" && r.card.line?.en, "self start nahi ho raha");
+});
+
+test("a model that took the amount but not the finding or the need gets both from the rules (the real Groq, on Devanagari)", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  const swift = await refOf(kit, "Swift");
+  const text = "शर्मा जी की स्विफ्ट में अगले ब्रेक पैड घिस गए हैं, नए लगाने पड़ेंगे, पंद्रह सौ का खर्चा है।";
+  kit.respond(() =>
+    modelSays(
+      fromModel(
+        "update_job",
+        { named: true, ref: swift, customer_said: "शर्मा जी" },
+        { amount: 1500, amount_kind: "estimate", status: "in_progress" },
+      ),
+    ),
+  );
+  const r = await kit.say(raju, { text });
+  assert.equal(change(r, "amount"), 1500);
+  assert.equal(change(r, "amount_kind"), "estimate");
+  assert.equal(change(r, "diagnosis"), "अगले ब्रेक पैड घिस गए हैं");
+  assert.equal(change(r, "needs"), "नए लगाने पड़ेंगे");
+});
+
+test("a model that gave up on a sentence the rules can read leaves it to the rules", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  kit.respond(() => modelSays(fromModel("unknown", {})));
+  const r = await kit.say(raju, { text: `Sharma ji ki Swift, ${LINE}` });
+  assert.equal(r.card?.kind, "saved");
+  assert.equal(change(r, "amount"), 1500);
+});
+
+test("Groq rate-limited: Gemini reads the sentence, the next one goes straight to Gemini, and the mode stays model", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "groq-test", GEMINI_API_KEY: "gemini-test" } });
+  const raju = await kit.login("9000000003", "3333");
+  const swift = await refOf(kit, "Swift");
+  const text = `Sharma ji ki Swift, ${LINE}`;
+  kit.respond((url) =>
+    url.includes("api.groq.com")
+      ? new Response("{}", { status: 429, headers: { "retry-after": "30" } })
+      : modelReads(reading({ named: true, ref: swift, customer_said: "Sharma ji" })),
+  );
+  const first = await kit.say(raju, { text });
+  assert.equal(first.card?.kind, "saved");
+  assert.equal(first.mode.nlu, "model");
+  assert.deepEqual(
+    kit.calls.map((c) => new URL(c.url).hostname),
+    ["api.groq.com", "generativelanguage.googleapis.com"],
+  );
+  kit.calls.length = 0;
+  await kit.say(raju, { text });
+  assert.deepEqual(
+    kit.calls.map((c) => new URL(c.url).hostname),
+    ["generativelanguage.googleapis.com"],
+  );
+  assert.equal((await me(kit, raju)).nlu, "model");
+  assert.equal(await usage(kit), 2, "one count a sentence, whichever provider answered");
+  kit.clock.advance(31_000);
+  kit.calls.length = 0;
+  await kit.say(raju, { text });
+  assert.equal(kit.calls[0] && new URL(kit.calls[0].url).hostname, "api.groq.com");
+});
+
+test("both providers refuse us: the rules save the sentence, and the mode says rules until one is back", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l", GEMINI_API_KEY: "g" } });
+  const raju = await kit.login("9000000003", "3333");
+  kit.respond(() => json({}, 401));
+  const r = await kit.say(raju, { text: `Sharma ji ki Swift, ${LINE}` });
+  assert.equal(r.card?.kind, "saved", "the rules answered");
+  assert.equal((await me(kit, raju)).nlu, "rules");
+  assert.equal(await usage(kit), 0);
+  kit.clock.advance(10 * 60_000 + 1_000);
+  assert.equal((await me(kit, raju)).nlu, "model");
+});
+
+test("a model that files the problem as the complaint of an update: it is saved as the finding, as the rules save it (real Groq and Gemini)", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const ref = await imranRef(kit);
+  kit.respond(() =>
+    modelSays(
+      fromModel(
+        "update_job",
+        { named: true, ref, customer_said: "Sharma ji" },
+        {
+          complaint: "MCB baar baar trip ho raha tha",
+          work_done: "naya MCB lagaya",
+          amount: 450,
+          amount_kind: "charged",
+          payment: "received",
+        },
+      ),
+    ),
+  );
+  const r = await kit.say(imran, { text: IMRAN_LINE });
+  assert.equal(kit.calls.length, 1, "the model was asked");
+  assert.equal(r.reply?.en, "Saved for Sharma ji: finding, work done, ₹450 charged, received.");
+  assert.equal(change(r, "diagnosis"), "MCB baar baar trip ho raha tha");
+  assert.equal(change(r, "complaint"), undefined);
 });

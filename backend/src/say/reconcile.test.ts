@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { TEAM_CTX } from "./fixtures.ts";
+import { parse } from "./parser.ts";
+import { rulesDecide, withRulesFill } from "./reconcile.ts";
+import { emptyUnderstood, type Understood } from "./types.ts";
+
+const decided = (text: string) => rulesDecide(parse(text, TEAM_CTX), text);
+
+test("the rules read a command or a Hisaab question, and the model is not asked", () => {
+  for (const text of [
+    "Sab theek hai",
+    "Kitne job open hain?",
+    "Kitne job parts ke wait mein hain?",
+    "Aaj kya hua?",
+    "Is mahine kitna kamaya?",
+    "Paisa baaki kitna hai?",
+    "Pichhle mahine kitna kharcha hua?",
+  ])
+    assert.equal(decided(text), true, text);
+});
+
+test("a sentence about work goes to the model", () => {
+  for (const text of [
+    "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.",
+    "Verma ji ki Activa, self start nahi ho raha, naya job",
+    "शर्मा जी की स्विफ्ट में अगले ब्रेक पैड घिस गए हैं, नए लगाने पड़ेंगे, पंद्रह सौ का खर्चा है।",
+    "Sharma ji ka pichhla kaam kya tha?",
+    "Bose ji ke paise mil gaye",
+    "Nahi, barah sau",
+  ])
+    assert.equal(decided(text), false, text);
+});
+
+function reading(intent: Understood["intent"], fields: Partial<Understood["fields"]> = {}) {
+  const u = emptyUnderstood(intent);
+  Object.assign(u.fields, fields);
+  return u;
+}
+
+test("a model that took no words from a sentence the rules took words from gets the rules' words", () => {
+  // what the real Groq model returned for "Verma ji ki Activa, self start nahi ho raha, naya job"
+  const model = reading("new_job");
+  model.target = { ...model.target, named: true, customer_said: "Verma ji" };
+  const rules = reading("new_job", { complaint: "self start nahi ho raha" });
+  const out = withRulesFill(model, rules);
+  assert.equal(out?.fields.complaint, "self start nahi ho raha");
+  assert.equal(out?.target.customer_said, "Verma ji", "the rest stays the model's");
+
+  // and for an estimate: the model took the amount, the rules took the finding and the need
+  const est = withRulesFill(
+    reading("update_job", { amount: 1500, amount_kind: "estimate", status: "in_progress" }),
+    reading("update_job", {
+      diagnosis: "अगले ब्रेक पैड घिस गए हैं",
+      needs: "नए लगाने पड़ेंगे",
+      amount: 1500,
+      amount_kind: "estimate",
+    }),
+  );
+  assert.deepEqual(
+    [est?.fields.diagnosis, est?.fields.needs, est?.fields.amount, est?.fields.status],
+    ["अगले ब्रेक पैड घिस गए हैं", "नए लगाने पड़ेंगे", 1500, "in_progress"],
+  );
+});
+
+test("the work the rules slot by default is not filled in: a status phrase is not work (the real Gemini left it out)", () => {
+  // "Dzire ka kaam complete nahi hua, parts ka wait hai": the model took the status only
+  const model = reading("update_job", { status: "waiting_parts" });
+  const rules = reading("update_job", {
+    work_done: "kaam complete nahi hua",
+    status: "waiting_parts",
+  });
+  assert.equal(withRulesFill(model, rules), model);
+});
+
+test("a model that took any words keeps its reading; so does one the rules cannot add to", () => {
+  const model = reading("update_job", { work_done: "tubelight lagayi", amount: 400 });
+  const rules = reading("update_job", { diagnosis: "kuch aur", work_done: "tubelight lagayi" });
+  assert.equal(withRulesFill(model, rules), model);
+  const bare = reading("update_job", { payment: "received" });
+  assert.equal(withRulesFill(bare, reading("update_job")), bare, "the rules found no words");
+  const history = reading("ask_history");
+  assert.equal(withRulesFill(history, reading("update_job", { work_done: "x" })), history);
+  assert.equal(withRulesFill(bare, reading("unknown")), bare);
+});
+
+test("a job is opened by its words only: the rules decide new_job or update_job (a real model took the Swift's brake pads for a new job)", () => {
+  const text = "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.";
+  const wrong = reading("new_job", { work_done: "naye brake pad laga diye", amount: 1500 });
+  wrong.fields.amount_kind = "charged";
+  const out = withRulesFill(wrong, parse(text, TEAM_CTX));
+  assert.equal(out?.intent, "update_job");
+  assert.deepEqual(
+    [out?.fields.work_done, out?.fields.amount, out?.fields.status],
+    ["naye brake pad laga diye", 1500, "completed"],
+    "the model's words stay, and the rules add the status they read in 'gaadi de di'",
+  );
+
+  const opened = "Mehta ji ki Splendor, chain se awaaz aa rahi hai, job banao";
+  const model = reading("update_job", { complaint: "chain se awaaz aa rahi hai" });
+  assert.equal(withRulesFill(model, parse(opened, TEAM_CTX))?.intent, "new_job");
+});
+
+test("a fact the model left empty and the rules read is the rules'; one the model gave is the model's", () => {
+  const model = reading("update_job", { work_done: "MCB badli" });
+  const rules = reading("update_job", {
+    amount: 350,
+    amount_kind: "charged",
+    payment: "received",
+    status: "completed",
+    due: "2026-11-29",
+    assignee_said: "Raju",
+    parts_cost: 180,
+  });
+  const out = withRulesFill(model, rules);
+  assert.deepEqual(out?.fields, { ...model.fields, ...rules.fields, work_done: "MCB badli" });
+
+  const given = reading("update_job", {
+    work_done: "MCB badli",
+    amount: 400,
+    amount_kind: "total",
+    payment: "pending",
+    status: "in_progress",
+  });
+  const kept = withRulesFill(given, rules);
+  assert.deepEqual(
+    [kept?.fields.amount, kept?.fields.amount_kind, kept?.fields.payment, kept?.fields.status],
+    [400, "total", "pending", "in_progress"],
+    "what the model said is not overwritten here: the checks hold it to the sentence later",
+  );
+  assert.deepEqual(
+    [kept?.fields.due, kept?.fields.assignee_said, kept?.fields.parts_cost],
+    ["2026-11-29", "Raju", 180],
+    "while what it left out is filled",
+  );
+});
+
+test("a reading the rules add nothing to is returned as it came", () => {
+  const model = reading("update_job", { work_done: "x", amount: 100, amount_kind: "charged" });
+  assert.equal(withRulesFill(model, reading("update_job", { amount: 100 })), model);
+  const out = withRulesFill(model, reading("new_job"));
+  assert.notEqual(out, model, "the intent is the rules'");
+  assert.equal(out?.intent, "new_job");
+});
+
+test("a model that gave up on a sentence the rules read leaves it to the rules", () => {
+  assert.equal(withRulesFill(reading("unknown"), reading("update_job", { work_done: "x" })), null);
+  const unknown = reading("unknown");
+  assert.equal(withRulesFill(unknown, reading("unknown")), unknown);
+});

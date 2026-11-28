@@ -32,11 +32,18 @@ services:
       DATABASE_URL: postgres://kaamkosh:kaamkosh@db:5432/kaamkosh
       # Every key is optional: the app starts and shows its main screen with none set.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      # The model providers, tried in the order claude, groq, gemini (LLM_ORDER narrows or reorders it).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      LLM_ORDER: ${LLM_ORDER:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      # true only behind Cloud Run (one proxy hop).
+      # true only behind exactly one proxy hop (a load balancer such as an AWS ALB).
       TRUST_PROXY: ${TRUST_PROXY:-}
       # Not a secret. Set to the live link's address once it exists.
       LIVE_URL: ""

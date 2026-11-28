@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { JobSummary, LoginResponse, Me } from "@kaamkosh/shared/types";
+import { buildApp } from "../app.ts";
 import { FEATURES, JUDGE_KITS, TEAM_LOGINS } from "../config.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
@@ -416,4 +417,51 @@ test("seeded logins still work around sign-ups", async () => {
     assert.equal(me.user.name, l.name);
     assert.equal(me.user.role, l.role);
   }
+});
+
+test("a sign-up survives a restart: another app over the same database verifies the OTP the first gave", async () => {
+  const kit = await makeKit();
+  const otp = await start(kit, "Javed", "9876543210");
+  // a restart, or a second instance: nothing of the first app's memory is shared
+  const second = buildApp({
+    db: kit.db,
+    now: () => new Date(kit.clock.get()),
+    env: {},
+    fetch,
+  });
+  await second.ready();
+  const ok = await second.inject({
+    method: "POST",
+    url: "/api/signup/verify",
+    payload: { mobile: "9876543210", otp, kind: "solo" },
+    remoteAddress: "10.0.0.2",
+  });
+  assert.equal(ok.statusCode, 200, ok.body);
+  assert.equal(
+    (await kit.db.query("SELECT 1 FROM signup_pending")).length,
+    0,
+    "the OTP is used up",
+  );
+  // the account exists for the first app too, and its OTP cannot be used again
+  assert.equal((await meOf(kit, "9876543210", otp)).user.name, "Javed");
+  const again = await post(kit, "/api/signup/verify", { mobile: "9876543210", otp, kind: "solo" });
+  assert.equal(again.statusCode, 401);
+  await second.close();
+});
+
+test("a verify that fails keeps the OTP for another try; an expired one is cleared by the next sign-up", async () => {
+  const kit = await makeKit();
+  const otp = await start(kit, "Javed", "9876543210");
+  const noTeam = await post(kit, "/api/signup/verify", {
+    mobile: "9876543210",
+    otp,
+    kind: "team",
+    team_code: "NOSUCH",
+  });
+  assert.equal(noTeam.statusCode, 404);
+  assert.equal((await kit.db.query("SELECT 1 FROM signup_pending")).length, 1);
+  kit.clock.advance(10 * 60_000);
+  await start(kit, "Hari", "9876500000");
+  const rows = await kit.db.query<{ mobile: string }>("SELECT mobile FROM signup_pending");
+  assert.deepEqual(rows, [{ mobile: "9876500000" }], "Javed's expired OTP is gone");
 });

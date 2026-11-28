@@ -146,11 +146,15 @@ export type JobDetail = {
   timeline: TimelineItem[];
   changes: ChangeItem[]; // P1 item 2, newest first
 };
-/** PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name. Answers SayResponse. */
+/**
+ * PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name or a wrong amount. Answers
+ * SayResponse. An `amount` is whole rupees (1 to 999999999), as a number or as digits, and corrects the job's
+ * amount like the sentence "nahi, barah sau" does: the speaker's own newest update, or a manager's.
+ */
 export type JobEdit = {
   client_id: string;
-  field: "customer" | "vehicle" | "complaint";
-  value: string;
+  field: "customer" | "vehicle" | "complaint" | "amount";
+  value: string | number;
 };
 
 export type Card =

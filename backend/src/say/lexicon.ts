@@ -43,7 +43,10 @@ export function findPhrase(
 export const UNDO = phrases("hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए");
 export const NAHI_ALONE = phrases("nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है");
 export const CORRECTION_START = phrases("nahi, nahin, nhi, galat", "नहीं, नही, गलत");
-export const NEW_JOB = phrases("naya job, job card banao", "नया job, नया जॉब, job card बनाओ");
+export const NEW_JOB = phrases(
+  "naya job, new job, job banao, job bana do, job card banao",
+  "नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ",
+);
 
 export const HISTORY = phrases("history");
 export const PAST_WORDS = phrases("pehle, pahle, pichhli", "पहले, पिछली");

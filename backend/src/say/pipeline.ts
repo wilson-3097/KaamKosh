@@ -404,7 +404,7 @@ export function runUndo(
 /** PATCH /api/jobs/:id: a field fixed by typing. The same once-only rule and transaction as a sentence. */
 export function runEdit(
   jobId: number,
-  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  edit: { field: "customer" | "vehicle" | "complaint" | "amount"; value: string },
   clientId: string,
   token: string,
   auth: Auth,
@@ -425,7 +425,20 @@ export function runEdit(
         source: "typed",
         role: auth.role,
       };
-      const out = await applyEdit(jobId, edit, req, shop, now);
+      // An amount typed is the correction of a sentence ("nahi, barah sau"): the same rules, the same undo.
+      const { field, value } = edit;
+      let out: Awaited<ReturnType<typeof applyEdit>>;
+      if (field === "amount") {
+        const u = emptyUnderstood("correct");
+        u.correct = { field: "amount", value };
+        out = await applyCorrect(
+          u,
+          { kind: "job", job_id: jobId, chosen_by: "page" },
+          req,
+          shop,
+          now,
+        );
+      } else out = await applyEdit(jobId, { field, value }, req, shop, now);
       return {
         intent: "correct",
         outcome: out,

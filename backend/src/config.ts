@@ -66,6 +66,21 @@ export const LLM_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
 export const LLM_DEFAULT_MODEL = "openai/gpt-oss-20b"; // T5 may pick another: set LLM_MODEL, no code change
 export const LLM_REASONING_EFFORT = "low";
 
+// Claude, for local runs: tried first when ANTHROPIC_API_KEY is set, so a developer's runs use their own Claude
+// limit. The deployed link has no such key and sets LLM_ORDER=groq,gemini. Haiku: fast and cheap for a reading.
+export const ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com";
+export const ANTHROPIC_DEFAULT_MODEL = "claude-haiku-5-5";
+export const ANTHROPIC_VERSION = "2023-06-01";
+
+// The provider after Groq, tried when it fails, is rate limited or is not set: Gemini through its
+// OpenAI-compatible endpoint, so one request shape serves both. Google closes old models to new keys within
+// months (2.5 flash already is): set GEMINI_MODEL, no code change.
+export const GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+export const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+export const MODEL_TOTAL_MS = 6000; // the most one sentence waits for models, however many providers it tries
+export const MODEL_COOL_MS = 15_000; // a provider that failed or timed out is skipped this long
+export const MODEL_RATE_MS = [5_000, 60_000] as const; // a 429 skips the provider for its Retry-After, between these
+
 export type Login = {
   name: string;
   phone: string;

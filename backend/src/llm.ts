@@ -1,0 +1,255 @@
+// The model providers (design 4.2, 4.6): one JSON-reading call, tried on each provider that has a key, in turn.
+// The order is Claude (ANTHROPIC_*, for local runs: the developer's own Claude limit), then Groq (LLM_*), then
+// Gemini (GEMINI_*); LLM_ORDER narrows or reorders it, and the deployed link sets `groq,gemini`. A provider that
+// refuses us, is rate limited or fails is skipped for a while (switches.ts), so the next sentence does not wait on
+// it. Groq and Gemini speak OpenAI's chat-completions shape and enforce the JSON schema themselves; Claude has its
+// own: the schema goes in the prompt and the JSON comes back as text, which `check` then holds to the same shape
+// (no forced tool call, no sampling settings: the Claude 5 models refuse both). Keys are read from `deps.env` at
+// call time and never logged.
+import type { Deps } from "./app.ts";
+import {
+  ANTHROPIC_DEFAULT_BASE_URL,
+  ANTHROPIC_DEFAULT_MODEL,
+  ANTHROPIC_VERSION,
+  GEMINI_DEFAULT_BASE_URL,
+  GEMINI_DEFAULT_MODEL,
+  LLM_DEFAULT_BASE_URL,
+  LLM_DEFAULT_MODEL,
+  LLM_REASONING_EFFORT,
+  MODEL_COOL_MS,
+  MODEL_RATE_MS,
+  MODEL_TIMEOUT_MS,
+  MODEL_TOTAL_MS,
+} from "./config.ts";
+import { isOff, switchOff } from "./switches.ts";
+
+export type Backend = {
+  id: "claude" | "groq" | "gemini";
+  kind: "anthropic" | "openai";
+  key: string;
+  base: string;
+  model: string;
+};
+
+const trimmed = (v: string | undefined): string => v?.trim() ?? "";
+const noSlash = (v: string): string => v.replace(/\/+$/, "");
+const ORDER: Backend["id"][] = ["claude", "groq", "gemini"];
+// What people call them: Groq is often written Grok, and Claude's maker is Anthropic.
+const ALIASES: Record<string, Backend["id"]> = {
+  grok: "groq",
+  anthropic: "claude",
+  google: "gemini",
+};
+
+/** LLM_ORDER (a comma list) as provider ids in its order, and the names in it that are none. Unset: all three. */
+function orderOf(env: Deps["env"]): { ids: Backend["id"][]; unknown: string[] } {
+  const words = trimmed(env.LLM_ORDER)
+    .split(",")
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w !== "");
+  if (words.length === 0) return { ids: ORDER, unknown: [] };
+  const ids: Backend["id"][] = [];
+  const unknown: string[] = [];
+  for (const w of words) {
+    const id = ALIASES[w] ?? (w as Backend["id"]);
+    if (!ORDER.includes(id)) unknown.push(w);
+    else if (!ids.includes(id)) ids.push(id);
+  }
+  return { ids, unknown };
+}
+
+/** The names in LLM_ORDER that are no provider, for a warning at start: a typo there would leave the model off. */
+export const unknownInOrder = (env: Deps["env"]): string[] => orderOf(env).unknown;
+
+/** The providers that have a key, in the order they are tried (LLM_ORDER: a comma list of claude, groq, gemini). */
+export function backends(env: Deps["env"]): Backend[] {
+  const have: Record<Backend["id"], Backend | null> = {
+    claude: trimmed(env.ANTHROPIC_API_KEY)
+      ? {
+          id: "claude",
+          kind: "anthropic",
+          key: trimmed(env.ANTHROPIC_API_KEY),
+          base: noSlash(trimmed(env.ANTHROPIC_BASE_URL) || ANTHROPIC_DEFAULT_BASE_URL),
+          model: trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
+        }
+      : null,
+    groq: trimmed(env.LLM_API_KEY)
+      ? {
+          id: "groq",
+          kind: "openai",
+          key: trimmed(env.LLM_API_KEY),
+          base: noSlash(trimmed(env.LLM_BASE_URL) || LLM_DEFAULT_BASE_URL),
+          model: trimmed(env.LLM_MODEL) || LLM_DEFAULT_MODEL,
+        }
+      : null,
+    gemini: trimmed(env.GEMINI_API_KEY)
+      ? {
+          id: "gemini",
+          kind: "openai",
+          key: trimmed(env.GEMINI_API_KEY),
+          base: noSlash(trimmed(env.GEMINI_BASE_URL) || GEMINI_DEFAULT_BASE_URL),
+          model: trimmed(env.GEMINI_MODEL) || GEMINI_DEFAULT_MODEL,
+        }
+      : null,
+  };
+  return orderOf(env)
+    .ids.map((id) => have[id])
+    .filter((b): b is Backend => b !== null);
+}
+
+/**
+ * How the calls went. "ok": some provider answered 200 (the sentence counts toward the daily cap, even when its
+ * output was refused). "payment" or "auth": a provider refused us. "failed": nothing answered.
+ */
+export type Why = "ok" | "payment" | "auth" | "failed";
+
+export type ChatJob<T> = {
+  /** The name of the JSON schema. */
+  name: string;
+  schema: object;
+  system: string;
+  user: string;
+  maxTokens: number;
+  /** The provider's JSON, checked. null refuses the output. */
+  check: (json: unknown) => T | null;
+};
+
+type Attempt<T> =
+  | { kind: "value"; value: T }
+  | { kind: "refused" | "payment" | "auth" | "failed" }
+  | { kind: "limited"; ms: number };
+
+/** A 429's Retry-After in milliseconds, kept between the two bounds; 30 seconds when it has none. */
+function retryAfter(res: Response): number {
+  const s = Number(res.headers.get("retry-after"));
+  const ms = Number.isFinite(s) && s > 0 ? s * 1000 : 30_000;
+  return Math.min(Math.max(ms, MODEL_RATE_MS[0]), MODEL_RATE_MS[1]);
+}
+
+type Wire = { url: string; headers: Record<string, string>; body: unknown };
+
+function wire(b: Backend, job: ChatJob<unknown>): Wire {
+  if (b.kind === "anthropic")
+    return {
+      url: `${b.base}/v1/messages`,
+      headers: {
+        "x-api-key": b.key,
+        "anthropic-version": ANTHROPIC_VERSION,
+        "content-type": "application/json",
+      },
+      body: {
+        model: b.model,
+        max_tokens: job.maxTokens * 2, // what thinking uses counts against it; only what is written is billed
+        output_config: { effort: LLM_REASONING_EFFORT },
+        system: `${job.system}\n\nAnswer with one JSON object that fits this JSON Schema, and nothing else (no code fence):\n${JSON.stringify(job.schema)}`,
+        messages: [{ role: "user", content: job.user }],
+      },
+    };
+  return {
+    url: `${b.base}/chat/completions`,
+    headers: { authorization: `Bearer ${b.key}`, "content-type": "application/json" },
+    body: {
+      model: b.model,
+      temperature: 0,
+      max_completion_tokens: job.maxTokens, // the reasoning tokens count against it, and so do the translations
+      reasoning_effort: LLM_REASONING_EFFORT,
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: job.name, strict: true, schema: job.schema },
+      },
+      messages: [
+        { role: "system", content: job.system },
+        { role: "user", content: job.user },
+      ],
+    },
+  };
+}
+
+/** The JSON the model produced, out of a 200 body; throws or gives undefined when there is none. */
+function produced(b: Backend, data: unknown): unknown {
+  if (b.kind === "anthropic") {
+    const blocks = (data as { content?: { type?: string; text?: unknown }[] }).content ?? [];
+    const text = blocks
+      .map((c) => (c.type === "text" && typeof c.text === "string" ? c.text : ""))
+      .join("");
+    const from = text.indexOf("{");
+    const to = text.lastIndexOf("}");
+    return from < 0 || to < from ? undefined : JSON.parse(text.slice(from, to + 1));
+  }
+  const content = (data as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
+    ?.message?.content;
+  if (typeof content !== "string") return undefined;
+  return JSON.parse(content);
+}
+
+/** Claude answers an empty balance with a 400, not a 402. */
+async function creditLow(res: Response): Promise<boolean> {
+  try {
+    const data = (await res.json()) as { error?: { message?: unknown } };
+    return /credit balance/i.test(String(data.error?.message ?? ""));
+  } catch {
+    return false;
+  }
+}
+
+async function attempt<T>(
+  deps: Deps,
+  b: Backend,
+  job: ChatJob<T>,
+  timeoutMs: number,
+): Promise<Attempt<T>> {
+  try {
+    const w = wire(b, job);
+    const res = await deps.fetch(w.url, {
+      method: "POST",
+      headers: w.headers,
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify(w.body),
+    });
+    if (res.status === 402) return { kind: "payment" };
+    if (res.status === 401 || res.status === 403) return { kind: "auth" };
+    if (res.status === 429) return { kind: "limited", ms: retryAfter(res) };
+    if (b.kind === "anthropic" && res.status === 400 && (await creditLow(res)))
+      return { kind: "payment" };
+    if (res.status !== 200) return { kind: "failed" };
+    try {
+      const raw = produced(b, await res.json());
+      const value = raw === undefined ? null : job.check(raw);
+      return value === null ? { kind: "refused" } : { kind: "value", value };
+    } catch {
+      return { kind: "refused" };
+    }
+  } catch {
+    return { kind: "failed" };
+  }
+}
+
+/**
+ * Asks each provider in turn until one gives output that passes `check`. A refusal (payment, auth) skips that
+ * provider for ten minutes, a 429 for its Retry-After, any other failure or a timeout for 15 seconds. The whole
+ * call waits at most MODEL_TOTAL_MS. `value` null means no provider gave usable output: the rules answer instead.
+ */
+export async function chat<T>(
+  deps: Deps,
+  job: ChatJob<T>,
+  timeoutMs: number = MODEL_TIMEOUT_MS,
+): Promise<{ value: T | null; why: Why; via: Backend["id"] | null }> {
+  const started = performance.now();
+  let answered = false;
+  let why: Why = "failed";
+  for (const b of backends(deps.env)) {
+    if (isOff(deps, b.id)) continue;
+    const left = MODEL_TOTAL_MS - (performance.now() - started);
+    if (left < 500) break;
+    const a = await attempt(deps, b, job, Math.min(timeoutMs, left));
+    if (a.kind === "value") return { value: a.value, why: "ok", via: b.id };
+    if (a.kind === "refused") answered = true;
+    else if (a.kind === "limited") switchOff(deps, b.id, a.ms);
+    else if (a.kind === "failed") switchOff(deps, b.id, MODEL_COOL_MS);
+    else {
+      switchOff(deps, b.id);
+      why = a.kind;
+    }
+  }
+  return { value: null, why: answered ? "ok" : why, via: null };
+}

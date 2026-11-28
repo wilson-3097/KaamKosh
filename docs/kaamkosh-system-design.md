@@ -19,7 +19,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Sign-up stays P1 item 9, built last | Unchanged |
 | First screen | `docker compose up` with no keys shows the login screen. CI logs in as Imran, then finds "Sharma" (12) |
 | Laptop | The same phone-width column, centred, with nothing beside it (8) |
-| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Supabase's free Postgres in Mumbai on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs on Google Cloud Run in Mumbai, one instance kept running. Neon was dropped for Supabase: no Mumbai region, and its free plan sleeps after 5 idle minutes. Providers, costs and setup: `docs/infra-setup.md`. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
+| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Supabase's free Postgres in Mumbai on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs on AWS (Amazon ECS Express Mode) in Mumbai, one task kept running (hosting moved from Google Cloud Run to AWS on 28 Nov). Neon was dropped for Supabase: no Mumbai region, and its free plan sleeps after 5 idle minutes. Providers, costs and setup: `docs/infra-setup.md`. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
 | Hisaab and chat (27 Nov night) | P1 item 10: a Hisaab screen of six insights, a parts cost amount and work types. P1 item 11, after it: a chat for questions about one's own work and money. The model only reads the question into a fixed query; code counts; templates word the answer (6.7) |
 | Kept from earlier today | One language on screen, picked with the हिं · EN switch in the account menu |
 | Screens | The design brief, `kaamkosh-design-review.md`, with its mockups: short words and icons together. The reply sheet shows a badge, a title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone. Typing is behind a Type button beside the mic (6.6, 8) |
@@ -65,7 +65,7 @@ flowchart LR
 | Speech to text | Sarvam, with a key |
 | Understanding | One model behind one adapter, with a key. The rules parser without one |
 | Voice | The device's own voice: `speechSynthesis` in the browser, the phone's text-to-speech in a React Native app. The text is always on screen |
-| Hosting | Serverless: the same Docker image on Google Cloud Run, one instance at most, HTTPS on Cloud Run's address (12) |
+| Hosting | Serverless containers: the same Docker image on AWS (Amazon ECS Express Mode: Fargate behind a managed load balancer), one task at most, HTTPS on its own address (12) |
 
 ### Code layout
 
@@ -127,7 +127,7 @@ function apply(u: Understood, found: Found, req: Req, notes: Note[]): Outcome;  
 
 ## 2. Modes and services
 
-Two switches, each set by whether its key is present: `speech` is `sarvam` or `none`; `nlu` is `model` or `rules`. `GET /api/me` and every reply report both.
+Two switches, each set by whether its key is present: `speech` is `sarvam` or `none`; `nlu` is `model` while any model provider that has a key is not switched off, else `rules`. `GET /api/me` and every reply report both.
 
 | | No keys (what the organisers run) | Both keys (live link, video) |
 |---|---|---|
@@ -140,7 +140,7 @@ With only the speech key, speech goes to the rules parser. With only the model k
 | Service | Settings | Limit | If it fails |
 |---|---|---|---|
 | Speech: Sarvam | Model saaras:v4, mode `codemix` or `translit` (picked by T1), language hint `hi-IN`, key terms (up to 50: the shop's customer names, member names, vehicle models). Clips up to 30 s. **Checked against Sarvam's documentation on 27 Nov; unconfirmed until T1 and T4 pass** | 6 s | Keep the screen as it is, say "Network nahi hai", offer Retry (resends the same recording) and the text box |
-| Model | One adapter that speaks the common chat-completions format: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`. Strict JSON-schema output (`response_format`), `reasoning_effort` low, temperature 0, no `seed`, a low output limit. Default Groq `openai/gpt-oss-20b`; T5 also tries `openai/gpt-oss-120b` and Sarvam's `sarvam-105b-conversations`, and picks one | 4 s | The rules parser answers |
+| Model | Up to three providers, tried in turn, each only when it has a key: Claude (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`; local runs), Groq (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`) and Gemini (`GEMINI_API_KEY`, `GEMINI_BASE_URL`, `GEMINI_MODEL`). `LLM_ORDER` picks and orders them; the deployed link sets `groq,gemini`. Groq and Gemini speak the common chat-completions format: strict JSON-schema output (`response_format`), `reasoning_effort` low, temperature 0, no `seed`, a low output limit. Claude gets the schema in its prompt and answers as text, which the same checks hold to the shape (the Claude 5 models refuse a set temperature and a forced tool call). A provider that refuses us (402, 401, 403, or Claude's 400 "credit balance") is skipped for 10 minutes, one that is rate limited for its `Retry-After` (5 to 60 s), one that fails or times out for 15 s. Defaults: Groq `openai/gpt-oss-20b`, Gemini `gemini-3.5-flash-lite`, Claude `claude-haiku-5-5`; T5 also tries `openai/gpt-oss-120b` and Sarvam's `sarvam-105b-conversations`. The rules read the commands (a count, today, "sab theek hai", a Hisaab question) without asking the model, decide a new job against an update by its words, and fill in a fact the model left out | 4 s each, 6 s in all | The next provider; with none left, the rules parser answers |
 | Voice: the device | Hindi voice, one line per reply | none | The reply is on screen |
 
 A rate-limit refusal sends that one sentence to the rules parser (model) or shows Retry (speech). Only a provider's global daily counter (9) or a payment error switches the mode for everyone. After a payment error the server tries the provider again after 10 minutes.
@@ -239,6 +239,7 @@ The first three rows apply to the model's output. The rest apply on both paths.
 | The chosen entry's customer, vehicle or plate appears in the transcript (loose compare, 5.5) | Treat it as an alternative |
 | The amount equals a number the rules parser finds in the transcript | Drop the amount, save the rest, and add reply 4 |
 | The rules parser finds one amount in the transcript, not two different ones | Keep the first, take the payment from its clause, and add reply 5 |
+| On a job that exists, the model filed the problem as the `complaint` (only a new job has one; the rules file the same words as a finding) | Save it as the finding, in speech order and with its translation pair; said twice, it is kept once |
 | Each text field is made of words from the transcript | Store the transcript as `work_done` |
 | A record has something to save: a finding, work, a need, an amount, a payment or a status | Reply 19 |
 | Only a manager confirms | Reply 33 |
@@ -254,7 +255,7 @@ It returns the same shape as the model. It is the no-key path, the fallback when
 |---|---|---|
 | 1 | is a phrase of the Undo list and nothing else | undo |
 | 2 | starts with nahi or galat and carries a value | correct |
-| 3 | has "naya job" or "job card banao" | new job |
+| 3 | has "naya job", "new job", "job banao" or "job card banao" | new job |
 | 4 | has the word history, or a question word with pehle, pahle or pichhli | history |
 | 5 | has "aaj kya hua" | today |
 | 6 | has kitne, kitni or kitna | count. The pairs are tried in this order: parts or wait → waiting for parts; OK or confirm → awaiting the OK; late or overdue → overdue; kitna with baaki → payment pending; open or baaki → open |
@@ -916,7 +917,7 @@ The time is in the two network calls, not in the database: an in-process file da
 | No model in the reply | Templates, spoken by the phone's own voice: no extra call, no audio download |
 | Connections stay open | Keep-alive to both providers |
 | Small audio | Opus, mono, about 24 kbps: roughly 30 KB for 10 seconds. The upload starts at the stop tap |
-| Server near the providers | Mumbai: Cloud Run `asia-south1` and Supabase `ap-south-1` (Singapore for both if Supabase's free plan cannot pick Mumbai) |
+| Server near the providers | Mumbai: AWS `ap-south-1` and Supabase `ap-south-1` |
 | Show progress at once | The thinking state within 0.1 s of the tap, then the transcript and card, then the voice |
 | Measure | `request_log` timings. The deck quotes the median for `source = voice` only, labelled as server time, with the count, plus one stopwatch figure from the video |
 
@@ -925,15 +926,15 @@ The time is in the two network calls, not in the database: an in-process file da
 | Matter | Rule |
 |---|---|
 | Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5442, since 5432 and 5433 are often taken by other Postgres servers), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
-| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${LLM_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on Cloud Run it is Supabase's session pooler connection string (IPv4, port 5432), kept in Secret Manager. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
+| Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${ANTHROPIC_API_KEY:-}`, `${LLM_API_KEY:-}`, `${GEMINI_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on AWS it is Supabase's session pooler connection string (IPv4, port 5432), kept in AWS Secrets Manager with the other keys. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
 | Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The database driver is plain JavaScript, so the image needs no compiler |
 | Server | Listens on `0.0.0.0`. The seed needs no manual step: it runs by itself on an empty database (10) |
 | Reseed | Team only: `docker compose exec api npm run seed:reset` locally; for the live link, `npm run seed:reset` from a team laptop with the live `DATABASE_URL` in the shell. It wipes all data and ends every session (9) |
 | CI | On every push: `docker compose up`; fetch `/` and check that it answers 200 with HTML, and that the first script the page names also answers 200; check that `GET /api/me` with no token answers 401; call `POST /api/login` with Imran's number and OTP, then `/api/jobs` with the token it returned, and find "Sharma". Then the automated tests (14) |
 | Secrets | Never in the repo or in any app. `.env.example` only. Keys live in the host's settings |
 | Spending | A cap at each provider from the day the key is made, the counters in section 9, and a look at the balance every morning |
-| Hosting | Google Cloud Run in Mumbai (`asia-south1`), deployed from a team laptop with `gcloud run deploy --source .` and `--min-instances 1 --max-instances 1`: one instance always running, so no judge waits for a cold start, and login tries are counted in memory. Cloud Run gives HTTPS on its own address. Google's free-trial credit pays for it (a card starts the trial); set a budget alert on day one. Keys and `DATABASE_URL` live in Secret Manager. Supabase's free Postgres in Mumbai (`ap-south-1`) holds the data: always on, paused only after a week with no activity. If the free plan cannot pick Mumbai, both go to Singapore. Setup: `docs/infra-setup.md` |
-| Cold start | One Cloud Run instance stays running and Supabase does not sleep, so no request waits for a wake-up. Measure the first request on the live link anyway |
+| Hosting | AWS in Mumbai (`ap-south-1`): Amazon ECS Express Mode, deployed from a team laptop with `npm run deploy:aws -- all` (`infra/aws/`): one Fargate task behind a managed load balancer, always running (`minTaskCount` and `maxTaskCount` 1), so no judge waits for a cold start, and login tries are counted in memory. Express Mode gives HTTPS on its own address. The team's AWS credits pay for it; set a budget alert on day one. Keys and `DATABASE_URL` live in AWS Secrets Manager, one secret each, read when a task starts. Supabase's Postgres in Mumbai (`ap-south-1`) holds the data: always on, paused only after a week with no activity. Setup: `docs/infra-setup.md` and `infra/aws/README.md` |
+| Cold start | One ECS task stays running and Supabase does not sleep, so no request waits for a wake-up. Measure the first request on the live link anyway |
 | The database | On Supabase. Take a `pg_dump` before a risky change; a reseed rebuilds the sample data. Every table has row-level security on with no policies: the app's role owns the tables and is unaffected, and Supabase's web API sees nothing. Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
 | Uptime | An outside check (UptimeRobot's free plan) calls `/api/health` every 5 minutes until the finale. `/api/health` runs `SELECT 1`, so the check also keeps Supabase active |
 
@@ -1142,7 +1143,7 @@ Every Latin entry is matched in text of either script; the Devanagari column add
 | Undo | hata do, hatao, hata dijiye, undo, cancel | हटा दो, हटाओ, हटा दीजिए |
 | "Nahi" alone | nahi, nahin, nhi, galat hai | नहीं, नही, गलत है |
 | Correction start | nahi, nahin, nhi, galat | नहीं, नही, गलत |
-| New job | naya job, job card banao | नया job, नया जॉब, job card बनाओ |
+| New job | naya job, new job, job banao, job bana do, job card banao | नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ |
 | History | history; pehle, pahle or pichhli with a question word | पहले, पिछली |
 | Question words | kya, kaun, kab, kahan, kyun, kitna, kitne, kitni | क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी |
 | Count pairs | parts, wait / OK, confirm / late, overdue / open, baaki, baki | बाकी |

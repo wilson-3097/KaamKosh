@@ -1,6 +1,7 @@
 // The process entry. The only file besides the seed script that touches process.env, the real clock and the real fetch.
 import { buildApp } from "./app.ts";
 import { connect, purgeOld } from "./db.ts";
+import { backends, unknownInOrder } from "./llm.ts";
 import { seedIfEmpty } from "./seed.ts";
 
 const url = process.env.DATABASE_URL;
@@ -14,6 +15,19 @@ const now = () => new Date();
 if (await seedIfEmpty(db, now())) console.log("Seeded the sample world.");
 
 const app = buildApp({ db, now, env: process.env, fetch }, { logger: true });
+// Which model providers run, by name only (never a key), so a missing key or a typo in LLM_ORDER shows at once.
+console.log(
+  `Model providers, in order: ${
+    backends(process.env)
+      .map((b) => b.id)
+      .join(", ") || "none, the rules answer alone"
+  }.`,
+);
+const typos = unknownInOrder(process.env);
+if (typos.length > 0)
+  console.warn(
+    `LLM_ORDER names no provider called ${typos.join(", ")} (use claude, groq, gemini).`,
+  );
 // Old request_log rows and idle sessions, at start and then hourly. Here, not in buildApp, so tests stay exact.
 const purge = () => purgeOld(db, now()).catch((err) => app.log.error(err, "purge failed"));
 await purge();
