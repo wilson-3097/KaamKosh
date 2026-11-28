@@ -10,6 +10,9 @@ coverage/
 .env.*
 !.env.example
 
+# the AWS deploy settings of whoever deploys (no secret in it, but each deployer has their own)
+infra/aws/deploy.env
+
 # local data
 /data/
 *.db

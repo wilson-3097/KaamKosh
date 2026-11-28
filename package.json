@@ -14,12 +14,14 @@
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm test --workspaces --if-present",
+    "test": "npm test --workspaces --if-present && npm run test:infra",
+    "test:infra": "node --test infra/aws/deploy.test.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "npm run lint && npm run typecheck && npm test",
     "build": "npm run build --workspaces --if-present",
-    "seed:reset": "npm run seed:reset -w backend"
+    "seed:reset": "npm run seed:reset -w backend",
+    "deploy:aws": "node infra/aws/deploy.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
