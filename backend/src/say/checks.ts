@@ -428,13 +428,21 @@ function mention(e: ParseCtx["entries"][number], text: string): 0 | 1 | 2 | 3 {
       if (said === "" || toks.length < i + n) continue;
       if (
         e.vehicle &&
-        (sameStrict(said, { name: e.vehicle, spoken: e.vehicle_spoken }) ||
+        (sameStrict(said, {
+          name: e.vehicle,
+          spoken: e.vehicle_spoken,
+          aliases: e.vehicle_aliases,
+        }) ||
           sameLoose(said, e.vehicle))
       )
         return 2;
       if (
         e.customer &&
-        (sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) ||
+        (sameStrict(said, {
+          name: e.customer,
+          spoken: e.customer_spoken,
+          aliases: e.customer_aliases,
+        }) ||
           sameLoose(said, e.customer))
       )
         best = 1;
@@ -467,6 +475,31 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
   const toks = tokenize(text).tokens;
   const norms = new Set(toks.map((w) => w.norm));
   const keys = new Set(toks.map((w) => nameKey(w.text)));
+  // A spelling the shop fixed before is the entry's name said: the model naming the real customer is not nulled.
+  for (const e of ctx.entries) {
+    for (const [name, aliases] of [
+      [e.customer, e.customer_aliases],
+      [e.vehicle, e.vehicle_aliases],
+    ] as const) {
+      if (!name || aliases.length === 0) continue;
+      const said = toks.some((_, i) =>
+        [1, 2].some((n) =>
+          sameStrict(
+            toks
+              .slice(i, i + n)
+              .map((t) => t.text)
+              .join(" "),
+            { name: "", spoken: null, aliases },
+          ),
+        ),
+      );
+      if (!said) continue;
+      for (const w of tokenize(name).tokens) {
+        norms.add(w.norm);
+        keys.add(nameKey(w.text));
+      }
+    }
+  }
   // a word is said as it is, or as the same name in the other script ("Sharma" for "शर्मा"); "ji" always is
   const saidName = (v: string) =>
     tokenize(v).tokens.every((w) => {
@@ -508,7 +541,11 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
     const fits = ctx.entries.filter(
       (e) =>
         e.customer !== null &&
-        sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) &&
+        sameStrict(said, {
+          name: e.customer,
+          spoken: e.customer_spoken,
+          aliases: e.customer_aliases,
+        }) &&
         (!place || !e.place || sameStrict(place, { name: e.place, spoken: null })),
     );
     if (fits.length === 1) t.ref = fits[0]?.ref ?? null;

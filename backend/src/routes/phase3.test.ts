@@ -124,9 +124,16 @@ test("'nahi, doosra wala' moves the last save to the customer's next open job; a
   );
   assert.ok(traces.some((r) => r.heard === "Sharma ji ki Swift ka brake pad laga 800" && r.bank));
   assert.ok(traces.some((r) => r.intent === "other_one"));
-  // Nothing left in the bank: a second "doosra wala" says so and saves nothing.
-  const c = await kit.say(t, { text: "doosra wala" });
-  assert.match(c.reply?.en ?? "", /no other job/);
+  // The job it came from stays in the bank: another "doosra wala" brings it back.
+  const c = await kit.say(t, { text: "nahi, doosra wala" });
+  assert.equal(c.intent, "other_one", c.reply?.en);
+  assert.equal(await total(first), 800);
+  assert.notEqual(await total(second), 800);
+  // A bare "doosra wala" is no correction, and with no save just before there is nothing to move.
+  const fresh = await makeKit();
+  const u = await fresh.login("9000000002", "2222");
+  const none = await fresh.say(u, { text: "nahi, doosra wala" });
+  assert.match(none.reply?.en ?? "", /no other job/);
 });
 
 test("'nahi, Verma ji' moves the last save to Verma ji's open job; more words than a name are not taken for it", async () => {

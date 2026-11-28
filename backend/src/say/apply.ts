@@ -21,7 +21,7 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
-import { sameStrict, toLatin } from "./names.ts";
+import { aliasWorthKeeping, nameKey, sameStrict, toLatin } from "./names.ts";
 import * as reply from "./reply.ts";
 import {
   emptyUnderstood,
@@ -81,7 +81,7 @@ const errorCard = (line: { hi: string; en: string }, doubt = false): Outcome => 
 });
 
 /** The lock (design 6.1, from P1 item 3): once a job is confirmed, only the manager changes it. */
-const locked = (facts: JobFacts | null, req: Req) =>
+export const isLocked = (facts: JobFacts | null, req: Req) =>
   FEATURES.includes("manager") && !!facts?.confirmed && req.role !== "manager";
 const closed = () => ({ ...errorCard(reply.r18()), change: null });
 
@@ -483,7 +483,7 @@ export async function applyUpdate(
 
   // Anyone may still add a payment note to a confirmed job; one that also says a status is a change like any other.
   const noteOnly = paymentNote && f.status === null;
-  if (found.kind === "job" && !noteOnly && locked(await shop.jobFacts(found.job_id), req))
+  if (found.kind === "job" && !noteOnly && isLocked(await shop.jobFacts(found.job_id), req))
     return closed();
 
   let jobId: number;
@@ -855,7 +855,7 @@ export async function applyRemove(
   const at = await commandJob(found, req, shop);
   if (!("facts" in at)) return at;
   const { facts } = at;
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const { logId } = await shop.setField(
     "job",
     facts.id,
@@ -993,7 +993,7 @@ export async function applyUndo(
   if (!facts) return { ...errorCard(reply.r16()), cleared: true };
   // Confirmed since: only the manager may still take a change back (reply 18). A payment note on a job that was
   // already confirmed when it was made is still its author's to take back.
-  if (locked(facts, req) && facts.confirmed_at !== last.confirmed_at)
+  if (isLocked(facts, req) && facts.confirmed_at !== last.confirmed_at)
     return { ...errorCard(reply.r18()), cleared: false };
 
   // "Changed since" (reply 17): a later update (decision 7), a later change_log row on the job by anyone (a typed
@@ -1107,7 +1107,7 @@ export async function applyCorrect(
   if (!c || found.kind !== "job") return none;
   const facts = await shop.jobFacts(found.job_id);
   if (!facts) return none;
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const value = String(c.value).trim();
   // The database's checks would refuse these with an error: refuse them here with a reply.
   if (c.field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) return none;
@@ -1129,6 +1129,26 @@ export async function applyCorrect(
   return changed(shop, facts, c.field, old, value, [logId], now);
 }
 
+/**
+ * Phase 5: a name fixed by typing, when the old one sounds like the new one, is remembered as a spelling of it, so the
+ * next time the speech service gives the old one the right customer or vehicle is found. A different person's name
+ * (Sharma to Gupta) is never kept, nor one that is exactly another entry's name.
+ */
+export async function learnSpelling(
+  shop: ShopDb,
+  entity: "customer" | "machine",
+  id: number,
+  heard: string | null,
+  meant: string,
+): Promise<void> {
+  if (!heard || !aliasWorthKeeping(heard, meant)) return;
+  const key = nameKey(heard);
+  const taken = (await shop.entries()).some(
+    (e) => nameKey(e.customer ?? "") === key || nameKey(e.vehicle ?? "") === key,
+  );
+  if (!taken) await shop.addAlias(entity, id, heard);
+}
+
 /** PATCH /api/jobs/:id: a field fixed by typing, logged like a correction (design 6.2). */
 export async function applyEdit(
   jobId: number,
@@ -1142,7 +1162,7 @@ export async function applyEdit(
 ): Promise<Outcome & { change: LastChange | null }> {
   const facts = await shop.jobFacts(jobId);
   if (!facts) return { ...errorCard(reply.r32()), change: null };
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const value = edit.value.trim();
   // a phone is ten digits starting 6 to 9, a plate is its last four digits: anything else is not saved
   if (edit.field === "phone" && !/^[6-9]\d{9}$/.test(value))
@@ -1187,6 +1207,7 @@ export async function applyEdit(
       entity === "customer" ? ["name", "name_spoken"] : ["label", "label_spoken"];
     await set(entity, name, n.name);
     await set(entity, spoken, n.spoken);
+    await learnSpelling(shop, entity, id, old, n.name);
   }
   return changed(shop, facts, edit.field, old, value, logIds, now);
 }
@@ -1323,7 +1344,7 @@ export async function applySchedule(
   const at = await commandJob(found, req, shop);
   if (!("facts" in at)) return at;
   const { facts } = at;
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const f = u.fields;
   const member = await memberOf(shop, f.assignee_said, req);
   if (member && req.role === "technician" && member.id !== req.userId)

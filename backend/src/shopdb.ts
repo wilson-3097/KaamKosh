@@ -56,6 +56,13 @@ export type ShopDb = {
   } | null>;
   /** Moves every job and vehicle of `from` to `into` and removes `from`; false when either is not in this shop. */
   mergeCustomers(from: number, into: number): Promise<boolean>;
+  /** Phase 5: remembers a spelling of a customer's or vehicle's name; at most five, the oldest goes first. */
+  addAlias(entity: "customer" | "machine", id: number, alias: string): Promise<void>;
+  removeAlias(entity: "customer" | "machine", id: number, alias: string): Promise<void>;
+  /** Every remembered spelling of the shop, for its owner to see. */
+  learnedWords(): Promise<
+    { entity: "customer" | "vehicle"; id: number; name: string; alias: string }[]
+  >;
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
   /** The clock time of the next visit ("10:00"), said with the work. */
   setVisitTime(jobId: number, time: string): Promise<void>;
@@ -607,7 +614,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const since = new Date(now().getTime() - ACTIVE_HOURS * 3_600_000).toISOString();
       const rows = await db.query<RefEntry & { activity: string }>(
         `SELECT 'v' || m.id AS ref, c.name AS customer, c.name_spoken AS customer_spoken, c.place,
-                m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4,
+                m.label AS vehicle, m.label_spoken AS vehicle_spoken, c.aliases AS customer_aliases,
+                m.aliases AS vehicle_aliases, m.plate_last4,
                 act.number AS job_number, act.status,
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.machine_id = m.id AND u.deleted_at IS NULL),
@@ -622,7 +630,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
               ORDER BY (j.status = 'completed'), j.id DESC LIMIT 1) act ON true
           WHERE m.shop_id = $1
          UNION ALL
-         SELECT 'c' || c.id, c.name, c.name_spoken, c.place, NULL, NULL, NULL, NULL, NULL,
+         SELECT 'c' || c.id, c.name, c.name_spoken, c.place, NULL, NULL, c.aliases, '{}'::text[], NULL, NULL, NULL,
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.customer_id = c.id AND u.deleted_at IS NULL),
                          (SELECT max(j.created_at) FROM job j WHERE j.customer_id = c.id),
@@ -742,8 +750,46 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         "UPDATE machine SET customer_id = $3 WHERE shop_id = $1 AND customer_id = $2",
         [shopId, from, into],
       );
+      // The spellings the shop fixed for either customer stay with the one that is left.
+      await db.query(
+        `UPDATE customer SET aliases = (
+           SELECT coalesce(array_agg(x), '{}') FROM (
+             SELECT DISTINCT x FROM unnest(aliases || (SELECT aliases FROM customer WHERE id = $3 AND shop_id = $1)) x
+             LIMIT 5) t)
+          WHERE shop_id = $1 AND id = $2`,
+        [shopId, into, from],
+      );
       await db.query("DELETE FROM customer WHERE shop_id = $1 AND id = $2", [shopId, from]);
       return true;
+    },
+
+    async removeAlias(entity, id, alias) {
+      const table = entity === "customer" ? "customer" : "machine";
+      await db.query(
+        `UPDATE ${table} SET aliases = array_remove(aliases, $3::text) WHERE shop_id = $1 AND id = $2`,
+        [shopId, id, alias],
+      );
+    },
+
+    async learnedWords() {
+      return db.query(
+        `SELECT 'customer' AS entity, c.id, c.name, a AS alias FROM customer c, unnest(c.aliases) a WHERE c.shop_id = $1
+         UNION ALL
+         SELECT 'vehicle', m.id, m.label, a FROM machine m, unnest(m.aliases) a WHERE m.shop_id = $1
+         ORDER BY 1, 2, 4`,
+        [shopId],
+      );
+    },
+
+    async addAlias(entity, id, alias) {
+      const table = entity === "customer" ? "customer" : "machine";
+      await db.query(
+        `UPDATE ${table} SET aliases = CASE
+           WHEN $3 = ANY(aliases) THEN aliases
+           ELSE (aliases || $3::text)[greatest(1, cardinality(aliases) + 1 - 4):] END
+          WHERE shop_id = $1 AND id = $2`,
+        [shopId, id, alias.trim()],
+      );
     },
 
     async setVisitTime(jobId, time) {

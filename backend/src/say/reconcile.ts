@@ -1,6 +1,7 @@
 // The rules beside the model (design 4.6). A model reads a free sentence well and a closed command badly, and a
 // small one leaves words out, so the rules decide the commands and fill in what the model did not take.
 import { hasMeasure } from "../insights/askRules.ts";
+import { fastRule } from "./fastRules.ts";
 import { findPhrase, UNDO } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import type { Understood } from "./types.ts";
@@ -13,6 +14,8 @@ import type { Understood } from "./types.ts";
  */
 export function rulesDecide(rules: Understood, text: string): boolean {
   const { intent } = rules;
+  // "nahi, doosra wala" is the pipeline's own command: no model is asked about it.
+  if (fastRule(text)?.kind === "other_one") return true;
   return (
     intent === "ask_count" ||
     intent === "ask_today" ||

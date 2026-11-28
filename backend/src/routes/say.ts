@@ -78,9 +78,19 @@ function plain(
 /** The shop's names for the speech service: members first, then customers and vehicles, most recent first. */
 async function keyTerms(shop: ShopDb): Promise<string[]> {
   const [members, entries] = await Promise.all([shop.members(), shop.entries()]);
-  return [...members.map((m) => m.name), ...entries.flatMap((e) => [e.customer, e.vehicle])]
-    .filter((x): x is string => typeof x === "string")
-    .slice(0, 200);
+  // Phase 5: the names the speech service got wrong before come first; a name once is enough, however many vehicles.
+  const hard = entries
+    .filter((e) => e.customer_aliases.length > 0 || e.vehicle_aliases.length > 0)
+    .flatMap((e) => [e.customer, e.vehicle]);
+  return [
+    ...new Set(
+      [
+        ...hard,
+        ...members.map((m) => m.name),
+        ...entries.flatMap((e) => [e.customer, e.vehicle]),
+      ].filter((x): x is string => typeof x === "string"),
+    ),
+  ].slice(0, 200);
 }
 
 /** The entry of the open job page, for the model. */

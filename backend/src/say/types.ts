@@ -9,6 +9,9 @@ export type RefEntry = {
   place: string | null;
   vehicle: string | null;
   vehicle_spoken: string | null;
+  /** Spellings the speech service gave for the customer and the vehicle that the shop fixed (Phase 5). */
+  customer_aliases: string[];
+  vehicle_aliases: string[];
   plate_last4: string | null;
   job_number: number | null;
   status: JobStatus | null;

@@ -152,7 +152,12 @@ function latinName(s: string): string {
 }
 
 /** The first span of up to three words, in one clause, that strictly matches the name or its spoken form. */
-function windowMatch(tokens: Tok[], name: string, spoken: string | null): Span | null {
+function windowMatch(
+  tokens: Tok[],
+  name: string,
+  spoken: string | null,
+  aliases: readonly string[] = [],
+): Span | null {
   for (let len = 3; len >= 1; len--) {
     for (let i = 0; i + len <= tokens.length; i++) {
       if (tokens[i]?.clause !== tokens[i + len - 1]?.clause) continue;
@@ -160,7 +165,7 @@ function windowMatch(tokens: Tok[], name: string, spoken: string | null): Span |
         .slice(i, i + len)
         .map((t) => t.text)
         .join(" ");
-      if (sameStrict(said, { name, spoken })) return { start: i, end: i + len };
+      if (sameStrict(said, { name, spoken, aliases })) return { start: i, end: i + len };
     }
   }
   return null;
@@ -184,16 +189,16 @@ type Hit = {
 
 function entryHits(tokens: Tok[], ctx: ParseCtx): Hit[] {
   const memo = new Map<string, Span | null>();
-  const look = (name: string | null, spoken: string | null) => {
+  const look = (name: string | null, spoken: string | null, aliases: readonly string[]) => {
     if (!name) return null;
-    const key = `${name}|${spoken}`;
-    if (!memo.has(key)) memo.set(key, windowMatch(tokens, name, spoken));
+    const key = `${name}|${spoken}|${aliases.join(",")}`;
+    if (!memo.has(key)) memo.set(key, windowMatch(tokens, name, spoken, aliases));
     return memo.get(key) ?? null;
   };
   return ctx.entries.map((e) => ({
     e,
-    cust: look(e.customer, e.customer_spoken),
-    veh: look(e.vehicle, e.vehicle_spoken),
+    cust: look(e.customer, e.customer_spoken, e.customer_aliases),
+    veh: look(e.vehicle, e.vehicle_spoken, e.vehicle_aliases),
     plateAt: e.plate_last4 ? tokens.findIndex((t) => t.norm === e.plate_last4) : -1,
     place: e.place
       ? wordsAt(

@@ -110,9 +110,14 @@ export function nameKey(s: string): string {
 }
 
 /** True when the two keys are equal, or the spoken forms are equal (5.5, "strict"). Empty never matches. */
-export function sameStrict(said: string, stored: { name: string; spoken: string | null }): boolean {
+export function sameStrict(
+  said: string,
+  stored: { name: string; spoken: string | null; aliases?: readonly string[] },
+): boolean {
   const key = nameKey(said);
   if (key !== "" && key === nameKey(stored.name)) return true;
+  // A spelling the speech service gave for this name, which the shop fixed once (Phase 5).
+  if (key !== "" && stored.aliases?.some((a) => nameKey(a) === key)) return true;
   const spoken = stored.spoken === null ? "" : normDeva(stored.spoken);
   return spoken !== "" && normDeva(said) === spoken;
 }
@@ -135,4 +140,16 @@ export function sameLoose(a: string, b: string): boolean {
   const y = noVowels(b);
   if (x === "" || y === "") return false;
   return x === y || (Math.min(x.length, y.length) >= 4 && oneOff(x, y));
+}
+
+/**
+ * Phase 5: may "heard" be remembered as a spelling of "meant"? Only when they sound alike and are not the same name,
+ * both have four letters or more, and neither has a digit. "Sharma" to "Gupta" is a different person, never a spelling.
+ */
+export function aliasWorthKeeping(heard: string, meant: string): boolean {
+  const h = nameKey(heard);
+  const m = nameKey(meant);
+  if (h.length < 4 || m.length < 4 || h === m) return false;
+  if (/\d/.test(heard) || /\d/.test(meant)) return false;
+  return sameLoose(heard, meant);
 }

@@ -969,3 +969,10 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 - A short plate ("DL 4521") is never money: the amount said after it is kept and the plate digits are not saved as a bill.
 - "kaam kal complete karenge" and "ho jayega" are said of tomorrow: the due day is set and nothing is marked completed.
 - Checks that already held, now pinned by tests: a model's amount that is really a phone number, a job number, a count ("4 tyre") or a time ("3 baje") is dropped, as are plate digits and a "completed" said of the future.
+
+**A memory of each shop's words (Phase 5) and fixes after a fresh review (Phase 4).**
+- A name fixed by typing (`PATCH /api/jobs/:id`, field `customer`) or by "nahi, Verma ji" is remembered as a spelling of the customer when the old name sounds like the new one (never Sharma to Gupta, never under four letters, never with a digit). It is stored on the customer or vehicle itself (up to five), so the next time the speech service gives the old spelling the right customer is found. A spelling that equals another entry's name makes both match, so the "Which job?" question is asked. The transcript is never changed. Nothing new is needed from the frontend to learn or to match.
+- `GET /api/words` (manager or solo) returns `{ words: [{ entity: "customer" | "vehicle", id, name, alias }] }`; `DELETE /api/words?entity=customer|vehicle&id=&alias=` removes one. A technician gets 403 on both. Show it as "Learned words" with a delete button.
+- Speech key terms put the names that were misheard before first, once each.
+- "nahi, doosra wala" and "nahi, Verma ji" must be within 60 seconds of the save and need the "nahi"; a job that is gone or closed to the speaker leaves the first save as it was; the job the sentence came from stays one "doosra wala" away; a discount or part payment is never said again on another job. They also work when a model reads the sentence.
+- `say_trace` rows are deleted after 30 days.

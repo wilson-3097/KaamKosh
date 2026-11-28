@@ -271,3 +271,8 @@ CREATE TABLE IF NOT EXISTS say_trace (
 );
 CREATE INDEX IF NOT EXISTS say_trace_shop ON say_trace (shop_id, created_at);
 ALTER TABLE say_trace ENABLE ROW LEVEL SECURITY;
+
+-- Phase 5: the spellings the speech service gave for a customer or a vehicle that the shop then fixed ("Sharman ji"
+-- for "Sharma ji"). They live on the row, so they go with it. At most five each, oldest first out.
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
+ALTER TABLE machine ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';

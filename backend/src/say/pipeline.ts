@@ -36,8 +36,10 @@ import {
   applyUndo,
   applyUpdate,
   applyVoiceDecision,
+  isLocked,
   jobOfFound,
   type LastChange,
+  learnSpelling,
 } from "./apply.ts";
 import { check } from "./checks.ts";
 import { fastRule } from "./fastRules.ts";
@@ -840,7 +842,7 @@ async function decide(
     return window ? DROPPED : history(emptyUnderstood("ask_history"));
 
   // "nahi, Verma ji" after a save: the same sentence, for that customer's job.
-  if (given === null && !window) {
+  if (!window) {
     const moved = await otherName(input.text, last, req, shop, q, ctx, auth.sessionId, now, trace);
     if (moved) return moved;
   }
@@ -1012,7 +1014,9 @@ async function decide(
   const done = saved("update_job", out);
   // The bank: a customer with more open jobs than the one the words reached keeps the others for "doosra wala".
   const ref = checked.u.target.ref;
-  if (out.card.kind === "saved" && found.kind === "job") {
+  // A discount or a part payment is worked out from the job it was said on, so it is never said again on another.
+  const relative = checked.u.discount !== undefined || checked.u.paid_now !== undefined;
+  if (out.card.kind === "saved" && found.kind === "job" && !relative) {
     const others =
       ref && found.chosen_by === "named"
         ? (await shop.activeJobsOf(ref)).map((j) => j.id).filter((id) => id !== found.job_id)
@@ -1024,6 +1028,9 @@ async function decide(
 
 const NO_OTHER = { hi: "दूसरा जॉब नहीं है।", en: "There is no other job to move it to." };
 
+/** The longest a "nahi, doosra wala" or "nahi, Verma ji" may come after the save it corrects. */
+const MOVE_MS = 60_000;
+
 const readBank = async (q: Db, sessionId: string, last: LastChange | null, now: Date) => {
   const rows = await q.query<{ bank: Bank | null }>(
     "SELECT context -> 'bank' AS bank FROM session WHERE id = $1",
@@ -1031,25 +1038,40 @@ const readBank = async (q: Db, sessionId: string, last: LastChange | null, now: 
   );
   const bank = rows[0]?.bank ?? null;
   const fresh =
-    bank && last?.kind === "update" && now.getTime() - new Date(bank.at).getTime() < RECENT_MS;
+    bank && last?.kind === "update" && now.getTime() - new Date(last.at).getTime() < MOVE_MS;
   return fresh ? bank : null;
 };
 
-/** Takes the last save back and says the same sentence again on another job, so the history shows one change. */
+/** The first of these jobs that still exists and that this speaker may change, and the ones left after it. */
+async function firstOpen(shop: ShopDb, req: Req, ids: number[]) {
+  for (const [i, id] of ids.entries()) {
+    const facts = await shop.jobFacts(id);
+    if (facts && !isLocked(facts, req)) return { id, rest: ids.slice(i + 1) };
+  }
+  return null;
+}
+
+/**
+ * Takes the last save back and says the same sentence again on another job, so the history shows one change. The
+ * target is checked first, so a job that is gone or closed to this speaker leaves the first save as it was. The job the
+ * sentence came from stays in the bank, so a "doosra wala" can come back to it.
+ */
 async function moveSave(
   bank: Bank,
-  jobId: number,
-  rest: number[],
+  ids: number[],
   last: LastChange | null,
   req: Req,
   shop: ShopDb,
   now: Date,
-): Promise<Done> {
+): Promise<Done | null> {
+  const target = await firstOpen(shop, req, ids);
+  if (!target) return null;
+  const from = last?.job_ids[0];
   const undone = await applyUndo(last, req, shop, now);
   if (!undone.cleared) return { intent: "other_one", outcome: undone, last: undefined };
   const out = await applyUpdate(
     bank.u,
-    { kind: "job", job_id: jobId, chosen_by: "named" },
+    { kind: "job", job_id: target.id, chosen_by: "named" },
     req,
     bank.notes,
     shop,
@@ -1060,8 +1082,8 @@ async function moveSave(
     intent: "other_one",
     outcome: out,
     last: out.change ?? null,
-    touched: jobId,
-    bank: { ...bank, jobs: rest, at: now.toISOString() },
+    touched: target.id,
+    bank: { ...bank, jobs: from === undefined ? target.rest : [...target.rest, from] },
   };
 }
 
@@ -1076,11 +1098,11 @@ async function otherOne(
   trace: Trace,
 ): Promise<Done> {
   const bank = await readBank(q, sessionId, last, now);
-  trace.bank = bank;
-  const next = bank?.jobs[0];
-  if (!bank || next === undefined)
+  const moved = bank ? await moveSave(bank, bank.jobs, last, req, shop, now) : null;
+  if (!bank || !moved)
     return { intent: "other_one", outcome: errorOutcome(NO_OTHER), last: undefined };
-  return moveSave(bank, next, bank.jobs.slice(1), last, req, shop, now);
+  trace.bank = bank;
+  return moved;
 }
 
 /**
@@ -1111,9 +1133,25 @@ async function otherName(
   );
   const ref = u.target.ref;
   if (!bare || ref === null || ref === bank.u.target.ref) return null;
-  const job = (await shop.activeJobsOf(ref))[0];
-  if (!job) return null;
+  const ids = (await shop.activeJobsOf(ref)).map((j) => j.id);
+  const moved = await moveSave(
+    { ...bank, u: { ...bank.u, target: { ...bank.u.target, ref } } },
+    ids,
+    last,
+    req,
+    shop,
+    now,
+  );
+  if (!moved) return null;
   trace.bank = bank;
-  const moved = { ...bank, u: { ...bank.u, target: { ...bank.u.target, ref } } };
-  return moveSave(moved, job.id, [], last, req, shop, now);
+  // Phase 5: the name first heard, fixed to a name that sounds like it, is a spelling of that customer.
+  const heard = bank.u.target.customer_said;
+  if (heard && moved.outcome?.card.kind === "saved") {
+    const cid = ref.startsWith("c")
+      ? Number(ref.slice(1))
+      : await shop.machineCustomer(Number(ref.slice(1)));
+    const meant = ctx.entries.find((e) => e.ref === ref)?.customer;
+    if (cid !== null && meant) await learnSpelling(shop, "customer", cid, heard, meant);
+  }
+  return moved;
 }
