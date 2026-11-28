@@ -38,7 +38,7 @@ Nothing else is planned for the server in this release. What is still open is th
 
 ## Changed on 28 Nov (contract changes first, then behaviour)
 
-Fields were only added; nothing was renamed or removed. Two behaviours that an earlier version of this page described have changed, so read the first two lines if you wrote code from it.
+Fields were only added; nothing was renamed or removed. Two behaviours that an earlier version of this page described have changed, so read the first two items if you wrote code from it.
 
 - **`POST /api/say`, a "New job" tap on a job page.** `create: "true"` now wins over `job_id`: the new job is never saved to the page's job, and a `job_id` sent beside `create` is ignored. `screen: "job"` with **no** `job_id` is accepted when `create` is `"true"` (before, it was a `400`; adding a `job_id` to get past it saved the sentence on the wrong job). Without `create`, `screen: "job"` still needs a `job_id`.
 - **A spoken "nahi" to a "Which job?" question** now closes the question like "nahi" to the yes/no ones: `intent: "answer"`, an `error` card with the reply "Not saved." Before, it was read as an undo of the save made just before. Nothing is saved or undone.
@@ -47,10 +47,10 @@ Fields were only added; nothing was renamed or removed. Two behaviours that an e
 - **Safe response headers.** Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: SAMEORIGIN` (the app may not be put in a frame on another origin).
 - **The server's access log hides a Work Passport token** (`/api/passport/<token>` and `/p/<token>` are logged as `/api/passport/[redacted]`).
 - **Docker publishes the API on this machine only** (`127.0.0.1:8080`) because the container holds your keys. To test from a phone on the same Wi-Fi, set `API_BIND=0.0.0.0` in `.env`.
-- **A model can no longer approve, undo or correct on its own.** "All good" (confirm all jobs), undo and a correction are done only when the sentence says so, as the rules read it; a model that returns one of them for another sentence is overruled. A text field a model returns without a negation the speaker said ("brake pad nahi badla" kept as "brake pad badla") is dropped, and one over the length limit is refused; the rules then read the sentence. Heard text over 300 characters is cut at a word, never inside a number.
+- **A model can no longer approve, undo or correct on its own.** "All good" (confirm all jobs), undo and a correction are done only when the sentence says so, as the rules read it; a model that returns one of them for another sentence is overruled. A text field a model returns that leaves out a "nahi" the speaker said ("brake pad nahi badla" read as "brake pad badla") is replaced by the speaker's own words, and one longer than the sentence is dropped (the sentence is saved as the work). Heard text over 300 characters is cut at a word, never inside a number.
 - **The rules read more of what people say.** Amounts such as `1.5 hazaar`, `1,25,000`, `2k`, `1500rs`, `ek lakh`, `pandra sau`, `dhaai sau`, `sawa do hazaar` and `teen sau aur pachaas`; `estimate` and `andaza` as an estimate; `mil gaye`, `total` and `advance` as money words; `khule` as "open"; `jee` as an honorific; `parso`; "1200 nahi 1500" as a correction. On a team shop a bare first number that is an existing job number ("141 Salim ko de do") is the job, not an amount. Wording tables: Appendix B of the system design.
 - **A place that was said is saved with a new customer** (solo and team shops), so a second "Sharma ji" said with another place is a second customer and is found again by that place.
-- **Saving a payment on a solo job page** goes to that job. Before, "400 rupaye mile" said on a job page whose job had no payment said made a second job and the Summary counted the money twice.
+- **Saving a payment on a solo job page** goes to that job. Before, "400 rupaye mile" said on a job page whose job had no payment said made a second job and Hisaab counted the money twice.
 
 ---
 
