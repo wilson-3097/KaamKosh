@@ -313,6 +313,7 @@ const CALLS: Record<string, unknown[][]> = {
   ]),
   r36: [[3, 1, 2]],
   dayLine: [[2, 6, 1]],
+  samePayment: [[2400]],
   r37: [[0], [1], [2]],
   r38: [[1], [2]],
   r39: [[]],

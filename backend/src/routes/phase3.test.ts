@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { JobDetail } from "@kaamkosh/shared/types";
+import { recomputeJob } from "../recompute.ts";
 import { closeTestDb, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
@@ -192,4 +193,48 @@ test("a technician's money question is answered 'only the manager', not 'no answ
   const raju = await kit.login("9000000003", "3333");
   const r = await kit.say(raju, { text: "is mahine kitna kamaya" });
   assert.equal(r.reply?.en, "Only the manager can do this.");
+});
+
+// ---------------------------------------------------------------- money safety: a payment said twice, and which job
+
+test("the same payment said twice in two minutes is asked about; 'phir se' adds it again", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000001", "1111");
+  const first = await kit.say(t, { text: "Mehta ji, 2400 rupaye mile" });
+  assert.equal(first.receipt?.status, "saved", first.reply?.en);
+  const again = await kit.say(t, { text: "Mehta ji, 2400 rupaye mile" });
+  assert.match(again.reply?.en ?? "", /was just saved/);
+  assert.equal(again.card?.kind, "error");
+  const sure = await kit.say(t, { text: "phir se Mehta ji ke 2400 rupaye mile" });
+  assert.doesNotMatch(sure.reply?.en ?? "", /was just saved/);
+});
+
+test("a payment for a customer with several unpaid jobs lands on the one it matches exactly, else asks which", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const swift = (
+    await kit.db.query<{ id: number }>(
+      "SELECT j.id FROM job j JOIN machine m ON m.id = j.machine_id WHERE m.label = 'Swift' AND j.deleted_at IS NULL ORDER BY j.id",
+    )
+  ).map((r) => r.id);
+  assert.ok(swift.length >= 3, "Sharma ji's Swift has three jobs");
+  const [a, b, c] = swift.slice(-3) as [number, number, number];
+  // Each job is completed and unpaid, by its own updates (a job's status and total are derived from them).
+  for (const [id, total] of [
+    [a, 1000],
+    [b, 1000],
+    [c, 700],
+  ] as const) {
+    await kit.db.query("UPDATE job_update SET deleted_at = now() WHERE job_id = $1", [id]);
+    await kit.db.query(
+      `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, payment, status, source, created_at)
+       VALUES ($1, 1, 'x', $2, 'charged', 'pending', 'completed', 'typed', '2020-01-01')`,
+      [id, total],
+    );
+    await recomputeJob(kit.db, id);
+  }
+  const exact = await kit.say(t, { text: "Sharma ji ki Swift ka 700 rupaye mile" });
+  assert.equal(exact.card?.kind === "saved" ? exact.card.job.id : null, c, exact.reply?.en);
+  const two = await kit.say(t, { text: "Sharma ji ki Swift ka 1000 rupaye mile" });
+  assert.equal(two.card?.kind, "question", two.reply?.en);
 });

@@ -209,6 +209,21 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 }
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
+/** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
+const AGAIN = /phir|fir se|dobara|again|ek aur|फिर|दोबारा/i;
+
+/** The jobs with money due of the entry or customer a payment was said for, oldest first. */
+async function unpaidOf(found: Found, shop: ShopDb): Promise<{ id: number; due: number }[]> {
+  if (found.kind === "customer" && found.customer_id !== null)
+    return shop.pendingJobsOf("customer", found.customer_id);
+  if (found.kind === "no_active") {
+    const id = Number(found.ref.slice(1));
+    if (Number.isInteger(id))
+      return shop.pendingJobsOf(found.ref[0] === "v" ? "machine" : "customer", id);
+  }
+  return [];
+}
+
 async function repeatFor(p: Place, shop: ShopDb): Promise<boolean> {
   const target =
     p.machineId !== null
@@ -399,9 +414,23 @@ export async function applyUpdate(
           ? await soloOldJob(found, costOnly, opts.page ?? null, shop)
           : null;
     if (old !== null) {
-      found = { kind: "job", job_id: old, chosen_by: "named" };
-      if (payOnly) {
-        const total = (await shop.summary(old)).total;
+      // Money for a customer with several unpaid jobs: the one whose due is exactly that amount, else the speaker
+      // is asked which (never the newest by guess, and never split across jobs).
+      let several: number[] | null = null;
+      if (paymentNote || payOnly) {
+        const ids = await unpaidOf(found, shop);
+        if (ids.length >= 2) {
+          const said = u.fields.amount;
+          const exact = said === null ? [] : ids.filter((j) => j.due === said);
+          if (exact.length === 1)
+            found = { kind: "job", job_id: exact[0]?.id as number, chosen_by: "named" };
+          else several = ids.slice(-3).map((j) => j.id);
+        }
+      }
+      if (several) found = { kind: "several", job_ids: several };
+      else if (found.kind !== "job") found = { kind: "job", job_id: old, chosen_by: "named" };
+      if (payOnly && found.kind === "job") {
+        const total = (await shop.summary(found.job_id)).total;
         if (total > 0) u = { ...u, fields: { ...u.fields, amount: total } };
         paymentNote = u.fields.amount !== null;
       }
@@ -485,6 +514,26 @@ export async function applyUpdate(
   const noteOnly = paymentNote && f.status === null;
   if (found.kind === "job" && !noteOnly && isLocked(await shop.jobFacts(found.job_id), req))
     return closed();
+
+  // The same payment said twice in two minutes (a repeated sentence, a double tap) is asked about, not added twice. A
+  // customer who pays again finds no unpaid job and would otherwise start a new one with it.
+  const paidFor =
+    found.kind === "job"
+      ? (["job", found.job_id] as const)
+      : found.kind === "customer" && found.customer_id !== null
+        ? (["customer", found.customer_id] as const)
+        : null;
+  if (
+    paidFor &&
+    paymentNote &&
+    f.amount !== null &&
+    (req.transcript ?? "") !== "" && // a tap on मिले says nothing, and is once-only by its client id
+    !AGAIN.test(req.transcript ?? "")
+  ) {
+    const since = new Date(now.getTime() - 2 * 60_000).toISOString();
+    if (await shop.recentPayment(paidFor[0], paidFor[1], f.amount, since))
+      return { ...errorCard(reply.samePayment(f.amount)), change: null };
+  }
 
   let jobId: number;
   let madeJob = false;

@@ -134,6 +134,15 @@ export type ShopDb = {
   /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is not yet received:
    * pending, or never said (design 5.4). */
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
+  /** The jobs of a vehicle ("v" ref) or a customer ("c" ref or id) with money still due, oldest first. */
+  pendingJobsOf(by: "machine" | "customer", id: number): Promise<{ id: number; due: number }[]>;
+  /** Whether this amount was saved as a payment on the job after `since` (a payment said twice). */
+  recentPayment(
+    by: "job" | "customer",
+    id: number,
+    amount: number,
+    since: string,
+  ): Promise<boolean>;
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
   byTechnician(): Promise<
     { id: number; name: string; name_hi: string; open: number; done_today: number }[]
@@ -1007,6 +1016,26 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [jobId, shopId],
       );
       return rows[0]?.n ?? 0;
+    },
+
+    async pendingJobsOf(by, id) {
+      return db.query<{ id: number; due: number }>(
+        `SELECT id, GREATEST(total - paid, 0) AS due FROM job
+          WHERE shop_id = $1 AND ${by === "machine" ? "machine_id" : "customer_id"} = $2 AND deleted_at IS NULL
+            AND payment IS DISTINCT FROM 'received' AND total > paid
+          ORDER BY id`,
+        [shopId, id],
+      );
+    },
+
+    async recentPayment(by, id, amount, since) {
+      const rows = await db.query(
+        `SELECT 1 FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE j.shop_id = $1 AND ${by === "job" ? "u.job_id" : "j.customer_id"} = $2 AND u.amount_kind = 'payment' AND u.amount = $3
+            AND u.deleted_at IS NULL AND u.created_at > $4 LIMIT 1`,
+        [shopId, id, amount, since],
+      );
+      return rows.length > 0;
     },
 
     async newestJobOf(ref, which) {

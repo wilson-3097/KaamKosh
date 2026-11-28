@@ -471,3 +471,9 @@ export const r29 = (): Line => ({
   en: "Say the customer or the vehicle.",
 });
 export const r39 = (): Line => ({ hi: "इसका जवाब अभी नहीं है।", en: "No answer for that yet." });
+
+/** The same payment was saved a moment ago: nothing is added unless the speaker says "phir se". */
+export const samePayment = (amount: number): Line => ({
+  hi: `₹${grouped(amount)} अभी-अभी लिखा जा चुका है। दोबारा जोड़ना हो तो "फिर से" बोलिए।`,
+  en: `₹${grouped(amount)} was just saved. To add it again, say "phir se".`,
+});
