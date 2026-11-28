@@ -67,7 +67,7 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
-import { normDeva, sameStrict, toLatin } from "./names.ts";
+import { normDeva, sameLoose, sameStrict, toLatin } from "./names.ts";
 import {
   findNumbers,
   MAX_AMOUNT,
@@ -402,11 +402,22 @@ function findTarget(
   const placed = cands.filter((h) => h.place);
   if (placed.length > 0) cands = placed;
 
-  const fresh = custHit
+  let fresh = custHit
     ? null
     : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ?? newName(tokens, 0));
-  // a new customer is not another customer's vehicle
-  if (fresh && plated.length === 0) cands = [];
+  // a new customer is not another customer's vehicle, unless the name only sounds like the vehicle's customer
+  // ("Sharman ji ki Swift": the speech service spelled Sharma ji badly, and the Swift is one entry's)
+  if (fresh && plated.length === 0) {
+    const said = tokens
+      .slice(fresh.name.start, fresh.name.end)
+      .map((t) => t.text)
+      .join(" ");
+    const near = hits.filter((h) => h.veh && h.e.customer && sameLoose(said, h.e.customer));
+    if (near.length === 1) {
+      cands = near;
+      fresh = null;
+    } else cands = [];
+  }
   const captured =
     fresh && !fresh.home && ctx.shopKind === "team" ? captureVehicle(tokens, fresh.conn.end) : null;
 
@@ -959,7 +970,7 @@ function readItems(
     const id = part[a.start] ?? -1;
     if (id < 0 || used.has(id)) return null;
     used.add(id);
-    let words = tokens.flatMap((t, i) => (part[i] === id && !remove.has(i) ? [i] : []));
+    let words = tokens.flatMap((_t, i) => (part[i] === id && !remove.has(i) ? [i] : []));
     // "Michael ke ghar TV": the words before "ke ghar" or "ke yahan" are the customer's
     const home = words.findIndex((i) =>
       ["ghar", "yahan", "यहाँ", "घर"].includes(tokens[i]?.norm ?? ""),
@@ -1129,17 +1140,19 @@ function read(text: string, ctx: ParseCtx) {
   const pay = readPayment(tokens, amounts);
   const split = readSplit(tokens, amounts);
   // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
-  const lastAmount = amounts.at(-1);
-  const discount =
-    lastAmount &&
-    amounts.length <= 2 &&
-    matchAt(
-      tokens,
-      discountAt(tokens, lastAmount.end + matchAt(tokens, lastAmount.end, CURRENCY)),
-      DISCOUNT,
-    ) > 0
-      ? lastAmount.value
-      : null;
+  // "100 kam kiye, bill 900 tha" too: the amount the discount words follow, wherever it stands
+  const discountAmount =
+    amounts.length <= 2
+      ? amounts.find(
+          (n) =>
+            matchAt(
+              tokens,
+              discountAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY)),
+              DISCOUNT,
+            ) > 0,
+        )
+      : undefined;
+  const discount = discountAmount ? discountAmount.value : null;
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day

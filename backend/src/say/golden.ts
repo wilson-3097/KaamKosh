@@ -1,6 +1,8 @@
 // The golden set (Phase 8): sentences a shop says, with what they mean, written from what the speaker means and not
 // from what the parser answers. `golden.test.ts` runs every one through the rules and keeps a ratchet: a sentence that
 // passes may never fail, and a known miss that starts passing must come off the baseline.
+import { MORE } from "./golden.more.ts";
+
 export type Expect = {
   intent?: string;
   ref?: string | null;
@@ -17,7 +19,7 @@ export type Golden = { id: string; ctx: "team" | "solo"; text: string; expect: E
 const t = (id: string, text: string, expect: Expect): Golden => ({ id, ctx: "team", text, expect });
 const s = (id: string, text: string, expect: Expect): Golden => ({ id, ctx: "solo", text, expect });
 
-export const GOLDEN: Golden[] = [
+const BASE: Golden[] = [
   // ---- a mechanic's shop, Hinglish
   t("m01", "Sharma ji ki Swift, brake pad badle, pandrah sau rupaye", {
     intent: "update_job",
@@ -528,3 +530,5 @@ export const GOLDEN: Golden[] = [
     amount: 500,
   }),
 ];
+
+export const GOLDEN: Golden[] = [...BASE, ...MORE];
