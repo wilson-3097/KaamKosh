@@ -52,6 +52,16 @@ export function isPaymentNote(u: Understood): boolean {
   return f.amount !== null && f.payment !== null && !f.diagnosis && !f.work_done && !f.needs;
 }
 
+/** "Paise mil gaye": money received with no amount and nothing else. It settles the job it finds, like the मिले tap. */
+function isPayOnly(u: Understood): boolean {
+  const f = u.fields;
+  return (
+    f.amount === null &&
+    f.payment === "received" &&
+    [f.diagnosis, f.work_done, f.needs, f.status, f.parts_cost].every((v) => v === null)
+  );
+}
+
 /** A parts cost said with nothing else (P1 item 10): saved on the job the sentence finds, like a payment note. */
 function isCostOnly(u: Understood): boolean {
   const f = u.fields;
@@ -294,6 +304,7 @@ export async function applyNewJob(
     reply: reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
     card: {
       kind: "saved",
+      is_new: true,
       job: summary,
       changes,
       line: lineOf(f.complaint, u.translations?.complaint),
@@ -330,19 +341,28 @@ export async function applyUpdate(
 ): Promise<Outcome & { change: LastChange | null }> {
   const solo = (await shop.shop()).kind === "solo";
   const asks = opts.asks && !solo;
-  const paymentNote = isPaymentNote(u);
+  let paymentNote = isPaymentNote(u);
   const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
   // job and never asks question 25; a solo customer's newest job with payment pending. Else the usual rules.
-  // A parts cost said alone goes the same way, to a solo customer's newest completed job.
-  if ((paymentNote || costOnly) && FEATURES.includes("money")) {
+  // A parts cost said alone goes the same way, to a solo customer's newest completed job. Money received with no
+  // amount ("paise mil gaye") finds its old job the same way and is then a payment note for that job's total.
+  const payOnly = isPayOnly(u);
+  if ((paymentNote || payOnly || costOnly) && FEATURES.includes("money")) {
     const old =
       found.kind === "no_active"
         ? await shop.newestJobOf(found.ref, "completed")
         : solo && found.kind === "customer" && found.customer_id !== null
           ? await shop.newestJobOf(`c${found.customer_id}`, costOnly ? "completed" : "pending")
           : null;
-    if (old !== null) found = { kind: "job", job_id: old, chosen_by: "named" };
+    if (old !== null) {
+      found = { kind: "job", job_id: old, chosen_by: "named" };
+      if (payOnly) {
+        const total = (await shop.summary(old)).total;
+        if (total > 0) u = { ...u, fields: { ...u.fields, amount: total } };
+        paymentNote = u.fields.amount !== null;
+      }
+    }
   }
   if (found.kind === "several") {
     const jobs = await severalJobs(shop, found.job_ids);
@@ -459,9 +479,14 @@ export async function applyUpdate(
   };
   // A parts cost is its own `cost` row (design 6.7), saved just before the update so that "changed since" still
   // looks past the update; alone, it is the update.
-  const costRow = (statusOf: typeof status, translations: typeof u.translations) =>
+  const costRow = (
+    statusOf: typeof status,
+    translations: typeof u.translations,
+    transcript = row.transcript,
+  ) =>
     shop.insertUpdate({
       ...row,
+      transcript,
       diagnosis: null,
       work: null,
       needs: null,
@@ -471,11 +496,20 @@ export async function applyUpdate(
       status: statusOf,
       translations,
     });
+  // Beside an update the cost row has no sentence of its own (the update holds it): it reads as the seeded cost rows
+  // do, "Parts cost 120 rupees", as a payment tap's row reads "₹2400 received", so the job page does not show the
+  // sentence twice.
   const costId =
     f.parts_cost !== null && !costOnly
       ? await costRow(
           null,
-          u.translations?.transcript ? { transcript: u.translations.transcript } : {},
+          {
+            transcript: {
+              hi: `सामान ${f.parts_cost} का आया`,
+              en: `Parts cost ${f.parts_cost.toLocaleString("en-IN")} rupees`,
+            },
+          },
+          "",
         )
       : undefined;
   const updateId = costOnly
@@ -544,6 +578,7 @@ export async function applyUpdate(
 
   const card: Card = {
     kind: "saved",
+    is_new: madeJob,
     job: summary,
     changes,
     // A payment note has no text of its own: the box shows the job's work (H6).
@@ -814,6 +849,7 @@ async function changed(
     ),
     card: {
       kind: "saved",
+      is_new: false,
       job: await shop.summary(facts.id),
       changes: [{ field, value: field === "amount" ? Number(value) : value }],
       line: null,
@@ -978,6 +1014,7 @@ export async function applyDecision(
     ),
     card: {
       kind: "saved",
+      is_new: false,
       job,
       changes: [
         { field: "decision", value: decision },

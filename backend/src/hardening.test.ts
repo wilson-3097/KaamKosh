@@ -180,7 +180,7 @@ test("5: wrong OTPs are limited per number whatever the address, and junk number
   assert.equal((await login("4444", "10.2.0.1", "9000000004")).statusCode, 429);
 });
 
-test("5: a sign-up OTP has six digits, and logs in later", async () => {
+test("5: a sign-up OTP has four digits, as the OTP boxes take, and logs in later", async () => {
   const kit = await makeKit();
   const res = await kit.app.inject({
     method: "POST",
@@ -188,7 +188,7 @@ test("5: a sign-up OTP has six digits, and logs in later", async () => {
     payload: { name: "Sonu", mobile: "9876500002" },
   });
   const { otp } = JSON.parse(res.body) as { otp: string };
-  assert.match(otp, /^\d{6}$/);
+  assert.match(otp, /^\d{4}$/);
   const v = await kit.app.inject({
     method: "POST",
     url: "/api/signup/verify",

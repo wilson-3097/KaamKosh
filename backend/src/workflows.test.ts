@@ -405,12 +405,42 @@ for (const deva of [false, true]) {
       detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by, c.update_id]),
       [["amount", "1500", "1200", "Raju", detail.timeline[0]?.id]],
     );
+    // The row the screens draw: its sentence and short line in both scripts, the amount as first said struck
+    // through with who corrected it, and its kind.
+    const row = detail.timeline[0];
+    assert.deepEqual(
+      [row?.kind, row?.old_amount, row?.changed_by, row?.changed_by_hi],
+      ["update", 1500, "Raju", "राजू"],
+    );
+    assert.deepEqual(row?.text, row?.transcript_t);
+    assert.ok(row?.text && row.work && row.work.hi !== "" && row.work.en !== "");
     const undone = await kit.say(t, { text: "hata do" });
     assert.equal(undone.reply?.en, "Removed the last change on Sharma ji.");
     const back = (await pageOf(kit, t, 141)).detail;
     assert.deepEqual([back.job.total, back.timeline[0]?.amount], [1500, 1500]);
+    // Put back by the undo: nothing is struck through any more.
+    assert.deepEqual([back.timeline[0]?.old_amount, back.timeline[0]?.changed_by], [null, null]);
   });
 }
+
+test("a cost request is kind cost_request on the job page, a plain update is not; a new job says is_new", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const meena = await kit.login(...MEENA);
+  const need = await kit.say(raju, { text: S(4).latin }); // a need with an estimate
+  assert.equal(need.card?.kind === "saved" && need.card.is_new, false);
+  const asked = (await pageOf(kit, meena, 141)).detail.timeline[0];
+  assert.deepEqual([asked?.kind, asked?.decision], ["cost_request", "pending"]);
+  assert.ok(asked?.work?.hi && asked.work.en); // the need, in both scripts
+  await kit.say(raju, { text: "Sharma ji ki Swift, kaam chalu hai" });
+  const plain = (await pageOf(kit, meena, 141)).detail.timeline[0];
+  assert.deepEqual([plain?.kind, plain?.decision], ["update", null]);
+
+  const made = await kit.say(raju, {
+    text: "Naya job, Verma ji ki Activa, self start nahi ho raha",
+  });
+  assert.equal(made.card?.kind === "saved" && made.card.is_new, true);
+});
 
 test("W9: only the speaker's own update, or a manager's; nothing to change", async () => {
   const kit = await makeKit();
@@ -844,6 +874,23 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   );
 });
 
+test("W12: 'paise mil gaye' with no amount settles the customer's pending job, and Undo takes it back", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const before = await jobsOf(kit, imran);
+  const bose = before.find(
+    (j) => j.customer === "Bose ji" && j.payment === "pending",
+  ) as JobSummary;
+  for (const text of ["Bose ji ke paise mil gaye", "Bose ji ne paise de diye"]) {
+    const r = await kit.say(imran, { text });
+    assert.equal(r.reply?.en, "Saved for Bose ji: payment note, ₹1400 received.", text);
+    assert.equal(r.card?.kind === "saved" && r.card.job.id, bose.id, text);
+    assert.equal((await jobsOf(kit, imran)).length, before.length, `${text}: no new job`);
+    assert.equal((await kit.say(imran, { text: "hata do" })).intent, "undo");
+    assert.equal((await jobsOf(kit, imran)).find((j) => j.id === bose.id)?.payment, "pending");
+  }
+});
+
 test("W12, H5: 'paisa baaki' lists the jobs with payment pending and their sum", async () => {
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
@@ -1069,10 +1116,13 @@ async function hisaabOf(kit: Kit, token: string): Promise<{ earned: number; spen
   const h = JSON.parse(r.body) as { earned: { value: number }; spent: { value: number } };
   return { earned: h.earned.value, spent: h.spent.value };
 }
+/** The update said in `transcript` and the cost row saved beside it (its own line, no sentence), oldest first. */
 const costRows = (kit: Kit, transcript: string) =>
   kit.db.query<{ amount: number; amount_kind: string; deleted: boolean }>(
     `SELECT amount, amount_kind, deleted_at IS NOT NULL AS deleted FROM job_update
-      WHERE transcript = $1 ORDER BY id`,
+      WHERE job_id IN (SELECT job_id FROM job_update WHERE transcript = $1)
+        AND (transcript = $1 OR (transcript = '' AND amount_kind = 'cost'))
+      ORDER BY id`,
     [transcript],
   );
 
@@ -1106,6 +1156,17 @@ for (const deva of [false, true]) {
         [400, "charged", false],
       ],
     );
+    // The job page does not say the sentence twice: the cost row reads as a line of its own.
+    const number = r.card?.kind === "saved" ? r.card.job.number : 0;
+    const page = (await pageOf(kit, t, number)).detail.timeline;
+    assert.deepEqual(
+      page.map((x) => [x.amount_kind, x.transcript === text]),
+      [
+        ["charged", true],
+        ["cost", false],
+      ],
+    );
+    assert.equal(page[1]?.text?.en, "Parts cost 250 rupees");
     const after = await hisaabOf(kit, t);
     assert.deepEqual([after.earned - before.earned, after.spent - before.spent], [400, 250]);
 

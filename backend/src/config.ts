@@ -38,7 +38,7 @@ export const LIMITS = {
   teamCodeAll: [50, HOUR], // wrong team codes in all
 } as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
-export const SIGNUP_OTP_DIGITS = 6; // a seeded login keeps its 4 digits
+export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
 // Placeholders. Sizing rule (open question 2): daily cap x seconds a sentence x days up <= the key's balance.

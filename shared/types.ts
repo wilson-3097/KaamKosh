@@ -43,8 +43,9 @@ export type SignupRequest = { name: string; mobile: string };
 /** The test OTP, shown on the OTP step (J4) and labelled as pretend. It stays the account's OTP for later logins. */
 export type SignupResponse = { otp: string };
 /** POST /api/signup/verify (J4 and J5). Answers LoginResponse, so the app skips a second login. A wrong or expired
- * OTP: 401 bad_login. kind "team" joins the shop with that team_code as a technician; no such code: 404
- * bad_team_code. trade (solo only) defaults to "general". */
+ * OTP: 401 bad_login. kind "team" with a team_code joins the shop with that code as a technician (no such code: 404
+ * bad_team_code); with no team_code (or an empty one) it starts a new team, and the person is its manager, with a
+ * fresh team_code in the answer. trade (not for a join) defaults to "general". */
 export type SignupVerifyRequest = {
   mobile: string;
   otp: string;
@@ -110,6 +111,17 @@ export type TimelineItem = {
   decided_by: string | null;
   decided_by_hi: string | null;
   decided_at: string | null;
+  /** "cost_request": an update the manager answers (decision is not null); "update" for any other. */
+  kind: "update" | "cost_request";
+  /** The sentence as shown, in both scripts (gap doc section 2): the same pair as transcript_t, or null when there
+   * is nothing to show. */
+  text: Line | null;
+  /** The short line a row shows: the work done, else the finding, then the need. Null when it has none. */
+  work: Line | null;
+  /** G6: the amount before the newest correction of this update, and who corrected it. Null when never corrected. */
+  old_amount: number | null;
+  changed_by: string | null;
+  changed_by_hi: string | null;
 };
 /** One row of the change log (P1 item 2): a field changed by voice or by typing. `update_id` is set when the
  * field belongs to an update. Old and new values are text, as stored. */
@@ -144,6 +156,8 @@ export type JobEdit = {
 export type Card =
   | {
       kind: "saved";
+      /** This save made the job: a "new job" sentence, or a job made by tapping "New job". */
+      is_new: boolean;
       job: JobSummary;
       changes: { field: string; value: string | number }[];
       /** The box's text in both scripts: the work (else the finding), then the need; a new job's complaint. */

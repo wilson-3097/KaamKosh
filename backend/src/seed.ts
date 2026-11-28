@@ -1,22 +1,16 @@
 // The sample world of design section 10, built by one function and run five times:
 // once for the team and once for each judge kit, each in shops of its own.
 
-import { randomInt } from "node:crypto";
 import { JUDGE_KITS, type Login, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connect, type Db, isEmpty } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
 import type { Pairs } from "./say/types.ts";
 import { seedHistory } from "./seedHistory.ts";
+import { newTeamCode } from "./teamCode.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
 
 type Role = Login["role"];
 
-const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0 or 1, which read alike
-/** A team's join code (P1 item 9): six random characters. Random, never fixed, so the public seed code cannot
- * be used to join a judge kit's shop. */
-export function newTeamCode(): string {
-  return Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
-}
 type Person = {
   name: string;
   spoken: string;

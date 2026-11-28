@@ -13,6 +13,7 @@ import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
 import { FEATURES, LIMITS, SIGNUP_OTP_DIGITS, SIGNUP_OTP_MS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
+import { newTeamCode } from "../teamCode.ts";
 import {
   limiterOf,
   normaliseMobile,
@@ -85,17 +86,22 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       typeof body.mobile !== "string" ||
       typeof body.otp !== "string" ||
       (body.kind !== "solo" && body.kind !== "team") ||
-      (body.kind === "team" && typeof body.team_code !== "string") ||
+      (body.team_code != null && typeof body.team_code !== "string") ||
       (body.trade !== undefined && !TRADES.some((t) => t.id === body.trade))
     )
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
+    // "Team" with a code joins that team; "team" with none starts a new one and its person is the manager
+    // (specs 6: the person who starts a team is its manager).
+    const code = body.kind === "team" ? normaliseTeamCode(body.team_code ?? "") : "";
+    const joins = code !== "";
+    const startsTeam = body.kind === "team" && !joins;
     // A wrong team code keeps its try counted on every limiter, so codes cannot be guessed faster than OTPs,
     // nor across numbers from one address or many.
     const giveBack = takeAll(reply, [
       [verifyAddress, req.ip],
       [takeVerify, `${mobile ?? "?"}|${req.ip}`],
-      ...(body.kind === "team"
+      ...(joins
         ? ([
             [codeAll, "all"],
             [codeAddress, req.ip],
@@ -106,10 +112,10 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     if (!mobile || !wait || now().getTime() - wait.start >= SIGNUP_OTP_MS || wait.otp !== body.otp)
       throw new ApiException(401, "bad_login");
     let teamShop: number | null = null;
-    if (body.kind === "team") {
+    if (joins) {
       const rows = await db.query<{ id: number }>(
         "SELECT id FROM shop WHERE team_code = $1 AND kind = 'team'",
-        [normaliseTeamCode(body.team_code as string)],
+        [code],
       );
       // A wrong code keeps its try counted, so codes cannot be guessed faster than OTPs.
       teamShop = rows[0]?.id ?? null;
@@ -121,19 +127,35 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       userId = await db.tx(teamShop, async (q) => {
         if ((await q.query('SELECT 1 FROM "user" WHERE phone = $1', [mobile])).length)
           throw taken();
-        // Solo: a shop of one, named after its person (gap decision D5).
-        const shopId =
-          teamShop ??
-          (
-            await q.query<{ id: number }>(
-              "INSERT INTO shop (name, kind, trade) VALUES ($1, 'solo', $2) RETURNING id",
-              [wait.name, body.trade ?? "general"],
+        // A new shop, named after its person (gap decision D5): a shop of one, or a team with a fresh join code.
+        let shopId = teamShop;
+        if (shopId === null) {
+          let teamCode: string | null = null;
+          if (startsTeam) {
+            teamCode = newTeamCode();
+            while (
+              (await q.query("SELECT 1 FROM shop WHERE team_code = $1", [teamCode])).length > 0
             )
-          )[0]?.id;
+              teamCode = newTeamCode();
+          }
+          shopId = (
+            await q.query<{ id: number }>(
+              "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, $2, $3, $4) RETURNING id",
+              [wait.name, startsTeam ? "team" : "solo", body.trade ?? "general", teamCode],
+            )
+          )[0]?.id as number;
+        }
         const rows = await q.query<{ id: number }>(
           `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [shopId, wait.name, spoken, mobile, wait.otp, teamShop === null ? "solo" : "technician"],
+          [
+            shopId,
+            wait.name,
+            spoken,
+            mobile,
+            wait.otp,
+            teamShop !== null ? "technician" : startsTeam ? "manager" : "solo",
+          ],
         );
         return rows[0]?.id as number;
       });

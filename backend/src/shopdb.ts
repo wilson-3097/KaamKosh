@@ -392,9 +392,19 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const row = rows[0];
       if (!row) return null;
       const rawTimeline = await db.query<
-        Omit<TimelineItem, "transcript_t" | "diagnosis_t" | "work_done_t" | "needs_t"> & {
-          translations: Pairs;
-        }
+        Omit<
+          TimelineItem,
+          | "transcript_t"
+          | "diagnosis_t"
+          | "work_done_t"
+          | "needs_t"
+          | "kind"
+          | "text"
+          | "work"
+          | "old_amount"
+          | "changed_by"
+          | "changed_by_hi"
+        > & { translations: Pairs }
       >(
         `SELECT u.id, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
                 u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
@@ -406,13 +416,6 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
         [row.id, shopId],
       );
-      const timeline: TimelineItem[] = rawTimeline.map(({ translations: t, ...u }) => ({
-        ...u,
-        transcript_t: lineOf(u.transcript, t.transcript),
-        diagnosis_t: lineOf(u.diagnosis, t.diagnosis),
-        work_done_t: lineOf(u.work_done, t.work_done),
-        needs_t: lineOf(u.needs, t.needs),
-      }));
       const changes = await db.query<ChangeItem>(
         // The API's field names (a name is `customer`, a label `vehicle`); the spoken forms that go with a typed
         // name are not shown.
@@ -428,6 +431,40 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           ORDER BY l.id DESC`,
         [row.id, row.customer_id, row.machine_id],
       );
+      // Each update's amount corrections, for the struck-through figure: the first one's old value (the amount as
+      // first said) and the newest one's author. Rows come newest first.
+      const corrected = new Map<number, { first: ChangeItem; latest: ChangeItem }>();
+      for (const c of changes)
+        if (c.field === "amount" && c.update_id !== null)
+          corrected.set(c.update_id, { first: c, latest: corrected.get(c.update_id)?.latest ?? c });
+      const timeline: TimelineItem[] = rawTimeline.map(({ translations: t, ...u }) => {
+        const fix = corrected.get(u.id);
+        const old = fix?.first.old_value == null ? Number.NaN : Number(fix.first.old_value);
+        // A correction that an undo put back leaves nothing to strike through.
+        const struck = Number.isFinite(old) && old !== u.amount ? fix : undefined;
+        const [diagnosis_t, work_done_t, needs_t] = [
+          lineOf(u.diagnosis, t.diagnosis),
+          lineOf(u.work_done, t.work_done),
+          lineOf(u.needs, t.needs),
+        ];
+        const transcript_t = lineOf(u.transcript, t.transcript);
+        return {
+          ...u,
+          transcript_t,
+          diagnosis_t,
+          work_done_t,
+          needs_t,
+          kind: u.decision === null ? "update" : "cost_request",
+          text:
+            transcript_t && (transcript_t.hi !== "" || transcript_t.en !== "")
+              ? transcript_t
+              : null,
+          work: joinLines([work_done_t ?? diagnosis_t, needs_t]),
+          old_amount: struck ? old : null,
+          changed_by: struck?.latest.by ?? null,
+          changed_by_hi: struck?.latest.by_hi ?? null,
+        };
+      });
       return {
         job: {
           ...toSummary(row),

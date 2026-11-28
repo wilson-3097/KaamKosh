@@ -17,7 +17,7 @@ async function start(kit: Kit, name: string, mobile: string): Promise<string> {
   const res = await post(kit, "/api/signup", { name, mobile });
   assert.equal(res.statusCode, 200, res.body);
   const { otp } = json<{ otp: string }>(res);
-  assert.match(otp, /^\d{6}$/);
+  assert.match(otp, /^\d{4}$/);
   return otp;
 }
 async function meOf(kit: Kit, phone: string, otp: string): Promise<Me> {
@@ -120,6 +120,81 @@ test("joining by team code makes a technician of that shop, who sees its jobs", 
   // The team code joins nothing else: a technician here is not a manager anywhere.
   const shops = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM shop");
   assert.equal(shops[0]?.n, 10);
+});
+
+test("'team' with no code starts a new team: its person is the manager, and a teammate joins it by the code", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const shopsBefore = (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM shop"))[0]?.n;
+  // No team_code at all, and an empty or blank one, all start a team.
+  for (const [i, teamCode] of [undefined, "", "   "].entries()) {
+    const mobile = `98765000${i}0`;
+    const otp = await start(kit, `Owner ${i}`, mobile);
+    const res = await post(kit, "/api/signup/verify", {
+      mobile,
+      otp,
+      kind: "team",
+      ...(teamCode !== undefined && { team_code: teamCode }),
+      trade: "electrician",
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const owner = json<LoginResponse>(res);
+    assert.equal(owner.user.role, "manager");
+    assert.equal(owner.shop.kind, "team");
+    assert.match(owner.shop.team_code ?? "", /^[A-HJ-NP-Z2-9]{6}$/);
+    assert.ok(owner.features.includes("hisaab"));
+    const jobs = json<{ jobs: JobSummary[] }>(await get(kit, "/api/jobs", owner.token)).jobs;
+    assert.deepEqual(jobs, []); // its own, empty shop
+    const [row] = await kit.db.query<{ trade: string; name: string }>(
+      "SELECT trade, name FROM shop WHERE id = $1",
+      [owner.shop.id],
+    );
+    assert.deepEqual(row, { trade: "electrician", name: `Owner ${i}` });
+
+    // A teammate joins with that code and is a technician of the new shop, not of Meena's.
+    const mate = await start(kit, "Mate", `98765001${i}0`);
+    const joined = json<LoginResponse>(
+      await post(kit, "/api/signup/verify", {
+        mobile: `98765001${i}0`,
+        otp: mate,
+        kind: "team",
+        team_code: owner.shop.team_code,
+      }),
+    );
+    assert.deepEqual([joined.user.role, joined.shop.id], ["technician", owner.shop.id]);
+  }
+  const shopsAfter = (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM shop"))[0]?.n;
+  assert.equal(Number(shopsAfter) - Number(shopsBefore), 3);
+  const codes = await kit.db.query<{ team_code: string }>(
+    "SELECT team_code FROM shop WHERE team_code IS NOT NULL",
+  );
+  assert.equal(new Set(codes.map((c) => c.team_code)).size, codes.length); // every code is its own
+});
+
+test("a team code of the wrong kind is a 400, and a wrong code is still 404", async () => {
+  const kit = await makeKit();
+  const otp = await start(kit, "Sonu", "9876500001");
+  assert.equal(
+    (
+      await post(kit, "/api/signup/verify", {
+        mobile: "9876500001",
+        otp,
+        kind: "team",
+        team_code: 5,
+      })
+    ).statusCode,
+    400,
+  );
+  assert.equal(
+    (
+      await post(kit, "/api/signup/verify", {
+        mobile: "9876500001",
+        otp,
+        kind: "team",
+        team_code: "NOSUCH",
+      })
+    ).statusCode,
+    404,
+  );
 });
 
 test("a wrong OTP is 401 bad_login and the right one still works after it", async () => {
@@ -250,7 +325,7 @@ test("a number that has an account is 409 mobile_taken and gets no OTP", async (
 test("a team code no team has is 404 bad_team_code; the right code works after it", async () => {
   const kit = await makeKit();
   const otp = await start(kit, "Sonu", "9876500001");
-  for (const team_code of ["ABCDEF", "", "12"]) {
+  for (const team_code of ["ABCDEF", "12"]) {
     const r = await post(kit, "/api/signup/verify", {
       mobile: "9876500001",
       otp,
@@ -287,7 +362,6 @@ test("malformed requests are 400", async () => {
   for (const body of [
     { mobile: "9876543210", otp },
     { mobile: "9876543210", otp, kind: "boss" },
-    { mobile: "9876543210", otp, kind: "team" },
     { mobile: "9876543210", otp, kind: "solo", trade: "astronaut" },
     { mobile: "9876543210", otp: 1234, kind: "solo" },
   ]) {

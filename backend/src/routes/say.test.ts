@@ -719,7 +719,10 @@ test("P1 item 10, the model path: its parts_cost saves a cost row when the rules
   const dropped = body(await kit.sayRaw(token, { text }));
   assert.equal(dropped.reply?.en, "Saved: work done, ₹450 charged, received.");
   const rows = await kit.db.query<{ amount: number; amount_kind: string }>(
-    "SELECT amount, amount_kind FROM job_update WHERE transcript = $1 ORDER BY id",
+    `SELECT amount, amount_kind FROM job_update
+      WHERE job_id IN (SELECT job_id FROM job_update WHERE transcript = $1)
+        AND (transcript = $1 OR (transcript = '' AND amount_kind = 'cost'))
+      ORDER BY id`,
     [text],
   );
   assert.deepEqual(
