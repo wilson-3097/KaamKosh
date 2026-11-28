@@ -353,7 +353,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
 `job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). In `changes`, the `value` of `amount` is always a number (a correction too), the other fields are text. `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`) and feeds Hisaab's "spent".
 
-**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `can_undo` is set on the OK's answer. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
+**`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
 ```json
 { "kind": "answer",
@@ -374,7 +374,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
   "timeout_reply": { "hi": "सेव नहीं हुआ: ...", "en": "Not saved." } }
 ```
 
-**`done`**: an action finished and there is nothing to draw (for example an undo). Show the `reply`.
+**`done`**: an action finished and there is nothing to draw but the `reply` (screens B5, H2): `{ "kind": "done", "can_undo": false }` after an undo, and `{ "kind": "done", "can_undo": true, "count": 2, "jobs": [ "JobSummary", "..." ] }` after the manager's OK (H2). Show the `reply` with its badge, and the Undo button when `can_undo` is true. `count` and `jobs` (now with `confirmed: true`) are only on the OK.
 
 **`error`**: nothing was saved (screens D2, D3, D6, E1 to E3). `retry: true` means show a Retry button (the same `client_id` is safe to resend); `false` means the user should say or type it again. `doubt: true` means the server is unsure rather than failed ("Which job?", "No job by that name"): draw the **amber** badge; `doubt: false` is a real error: **red**.
 
@@ -501,7 +501,7 @@ For the Summary tab (हिसाब on the Hindi screens, screens H1, H4, W14, 
 
 The manager's OK. `POST /api/jobs/:id/confirm` is the OK on one job; `POST /api/jobs/confirm` is **"All good"** (H1): the OK on every job awaiting it. Body for both: `{ "client_id": "<fresh uuid>" }`. Manager only.
 
-Returns a `SayResponse`: `intent: "confirm_jobs"`, a reply such as "2 jobs confirmed." (screen H2) and an `answer` card listing the confirmed jobs (each row has `job`, now `confirmed: true`, with `confirmed_by` and `confirmed_at` for H3) and `can_undo: true`. An `error` card with a reason when it cannot: "Nothing is waiting.", "Only the manager can do this." (a technician gets HTTP 200 with that error card, not an HTTP error). Undo with `POST /api/undo`.
+Returns a `SayResponse`: `intent: "confirm_jobs"`, a reply such as "2 jobs confirmed." (screen H2) and a `done` card with `can_undo: true`, `count` and `jobs` (the confirmed jobs, each with `confirmed: true`, `confirmed_by` and `confirmed_at` for H3). An `error` card with a reason when it cannot: "Nothing is waiting.", "Only the manager can do this." (a technician gets HTTP 200 with that error card, not an HTTP error). Undo with `POST /api/undo`.
 
 After the OK, a technician cannot add to the job (reply "This job is closed. Ask the manager.") except a payment note.
 

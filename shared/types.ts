@@ -186,8 +186,6 @@ export type Card =
         amount_kind?: "charged" | "estimate" | "total" | "payment" | "cost" | null;
         status?: JobStatus | null;
       }[];
-      /** The OK (H2): true when the Undo button undoes it. */
-      can_undo?: boolean;
     }
   | {
       kind: "question";
@@ -207,7 +205,9 @@ export type Card =
       expires_at?: string;
       timeout_reply?: Line;
     }
-  | { kind: "done" }
+  /** An action finished and there is nothing to draw but the reply: an undo (can_undo false), or the OK (H2:
+   * can_undo true, count and jobs are what got the OK, now confirmed). */
+  | { kind: "done"; can_undo: boolean; count?: number; jobs?: JobSummary[] }
   /** doubt: true for "which job?" and "no job by that name" (D2, D3: an amber badge), false for errors (E1, E2: red). */
   | { kind: "error"; retry: boolean; doubt: boolean }
   | { kind: "open_chat"; text: string };

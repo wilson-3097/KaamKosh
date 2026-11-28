@@ -738,7 +738,7 @@ export async function applyUndo(
   if (last.kind === "confirm") {
     // An OK is withdrawn from every job that sentence confirmed (reply 38).
     const n = await shop.unconfirm(last.job_ids, req.userId);
-    return { card: { kind: "done" }, reply: reply.r38(n), cleared: true };
+    return { card: { kind: "done", can_undo: false }, reply: reply.r38(n), cleared: true };
   }
   const facts = await shop.jobFacts(jobId);
   // The job is already gone (removed some other way): there is nothing left to remove.
@@ -768,7 +768,7 @@ export async function applyUndo(
     for (const id of [...logIds].reverse()) await shop.revertChange(id, req.userId, now);
     await shop.recompute(jobId);
     return {
-      card: { kind: "done" },
+      card: { kind: "done", can_undo: false },
       reply: reply.r15(facts.customer, facts.customer_spoken, "badlav"),
       cleared: true,
     };
@@ -778,7 +778,7 @@ export async function applyUndo(
   if (last.made_job) await shop.markJobDeleted(jobId, req.userId, now);
   else await shop.recompute(jobId);
   return {
-    card: { kind: "done" },
+    card: { kind: "done", can_undo: false },
     reply: reply.r15(facts.customer, facts.customer_spoken, last.kind),
     cleared: true,
   };
@@ -1165,7 +1165,7 @@ export async function applyConfirm(
   if (done.length === 0) return { ...errorCard(reply.r37(0)), change: null };
   return {
     reply: reply.r37(done.length),
-    card: { kind: "answer", about: null, list: jobRows(done), can_undo: true },
+    card: { kind: "done", can_undo: true, count: done.length, jobs: done },
     change: {
       kind: "confirm",
       job_ids: done.map((j) => j.id),

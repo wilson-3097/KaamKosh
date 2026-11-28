@@ -209,10 +209,11 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
   const g5 = await kit.say(meena, { text: "Nahi, job 141 ka amount 1300 hai" });
   assert.equal(g5.card?.kind === "saved" && g5.card.old_amount, 500);
 
-  // H2: the OK is an answer card with Undo, its rows the confirmed jobs.
+  // H2: the OK is a one-line done card with Undo; count and jobs are what got the OK.
   const h2 = await kit.say(meena, { text: S(10).latin });
-  assert.equal(h2.card?.kind === "answer" && h2.card.can_undo, true);
-  assert.ok(h2.card?.kind === "answer" && h2.card.list.every((r) => r.job?.confirmed));
+  assert.equal(h2.card?.kind === "done" && h2.card.can_undo, true);
+  assert.ok(h2.card?.kind === "done" && h2.card.jobs?.length === h2.card.count);
+  assert.ok(h2.card?.kind === "done" && h2.card.jobs?.every((j) => j.confirmed));
 });
 
 test("W6: several fit, nothing fits, no open job, two amounts", async () => {
@@ -793,7 +794,7 @@ test("H1, W14: the manager's counts, the jobs to confirm, the open jobs by techn
   assert.equal(no.body?.reply?.en, "Only the manager can do this.");
   const ok = await tapJob(kit, meena, "/api/jobs/confirm", "a1");
   assert.equal(ok.body?.reply?.en, "2 jobs confirmed.");
-  assert.equal(ok.body?.card?.kind === "answer" && ok.body.card.can_undo, true);
+  assert.equal(ok.body?.card?.kind === "done" && ok.body.card.can_undo, true);
   assert.deepEqual((await tapJob(kit, meena, "/api/jobs/confirm", "a1")).body, ok.body);
   assert.equal((await summaryOf(kit, meena)).counts.to_confirm, 0);
   assert.equal((await kit.say(meena, { text: "hata do" })).reply?.en, "Withdrew the OK on 2 jobs.");

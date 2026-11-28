@@ -246,7 +246,7 @@ test("runUndo is the Undo button: the same rules, a null transcript", async () =
   assert.equal(r.intent, "undo");
   assert.equal(r.transcript, null);
   assert.equal(r.reply?.en, "Removed the last change on Sharma ji.");
-  assert.deepEqual(r.card, { kind: "done" });
+  assert.deepEqual(r.card, { kind: "done", can_undo: false });
 });
 
 test("finding 4: a run whose claim was taken over saves nothing, and its release keeps the new run's row", async () => {

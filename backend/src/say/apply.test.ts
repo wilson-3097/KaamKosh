@@ -602,7 +602,7 @@ test("undo: the update is marked removed, the job goes back, the timeline shows 
   const last = await saved(w, "Raju", w.team, found, WORK);
   const out = await applyUndo(last, req(w, "Raju", "hata do"), w.team, nowOf(w));
   assert.equal(out.reply.en, "Removed the last change on Sharma ji.");
-  assert.deepEqual(out.card, { kind: "done" });
+  assert.deepEqual(out.card, { kind: "done", can_undo: false });
   assert.equal(out.cleared, true);
   const row = await jobRow(w, id);
   assert.deepEqual([row?.status, row?.total], ["new", 0]);
