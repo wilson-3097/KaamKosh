@@ -446,6 +446,25 @@ export async function applyUpdate(
     return { ...errorCard(reply.r14(), true), change: null };
   }
 
+  // Money that restates or lowers the bill is saved as the bill itself, so it never adds up: "100 kam kiye" is the
+  // total less 100; the same amount as the total, said at hand-over with completed, is that total again.
+  if (found.kind === "job" && !paymentNote) {
+    const total = (await shop.summary(found.job_id)).total;
+    if (u.discount !== undefined) {
+      if (total <= 0 || u.discount > total) return { ...errorCard(reply.r19()), change: null };
+      u = {
+        ...u,
+        fields: { ...u.fields, amount: total - u.discount, amount_kind: "total", payment: null },
+      };
+    } else if (
+      u.fields.amount !== null &&
+      (u.fields.amount_kind ?? "charged") === "charged" &&
+      u.fields.status === "completed" &&
+      total > 0 &&
+      u.fields.amount === total
+    )
+      u = { ...u, fields: { ...u.fields, amount_kind: "total" } };
+  }
   const f = u.fields;
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 

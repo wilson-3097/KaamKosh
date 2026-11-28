@@ -23,7 +23,9 @@ export function rulesDecide(rules: Understood, text: string): boolean {
     intent === "remove_job" ||
     intent === "edit_field" ||
     ((intent === "update_job" || intent === "new_job") &&
-      ((rules.items?.length ?? 0) >= 2 || rules.paid_now !== undefined)) ||
+      ((rules.items?.length ?? 0) >= 2 ||
+        rules.paid_now !== undefined ||
+        rules.discount !== undefined)) ||
     (intent === "unknown" && hasMeasure(text))
   );
 }

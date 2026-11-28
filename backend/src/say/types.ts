@@ -97,6 +97,8 @@ export type Understood = {
   visit_time?: string | null;
   /** "500 liye, 200 baaki": the part paid now. `fields.amount` is then the bill, 700; the rest (200) is due. */
   paid_now?: number;
+  /** "100 kam kiye": rupees taken off the bill. Read by the rules only; `fields.amount` is then null. */
+  discount?: number;
   fields: {
     complaint: string | null;
     diagnosis: string | null;

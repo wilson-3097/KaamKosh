@@ -20,6 +20,7 @@ import {
   CURRENCY,
   DE_DI,
   DECLINE,
+  DISCOUNT,
   DUE_DAYS,
   DUE_EVENING,
   DUE_TAIL,
@@ -788,6 +789,12 @@ function read(text: string, ctx: ParseCtx) {
       });
   const pay = readPayment(tokens, amounts);
   const split = readSplit(tokens, amounts);
+  const discount =
+    amounts.length === 1 && amounts[0]
+      ? matchAt(tokens, amounts[0].end + matchAt(tokens, amounts[0].end, CURRENCY), DISCOUNT) > 0
+        ? amounts[0].value
+        : null
+      : null;
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day
@@ -909,6 +916,7 @@ function read(text: string, ctx: ParseCtx) {
     due,
     visit,
     split,
+    discount,
     who,
     edit,
     bare,
@@ -1023,7 +1031,13 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.parts_cost = r.costs[0]?.num.value ?? null;
       if (resolved === "update_job" || resolved === "new_job")
         if (r.visit) u.visit_time = r.visit.time;
-      if (r.split) {
+      if (r.discount !== null && resolved === "update_job") {
+        u.discount = r.discount;
+        f.amount = null;
+        f.amount_kind = null;
+        f.payment = null;
+      }
+      if (r.split && (resolved === "update_job" || resolved === "new_job")) {
         u.paid_now = r.split.paid;
         f.amount = r.split.paid + r.split.due;
         f.amount_kind = "charged";

@@ -83,6 +83,7 @@ export function check(
     f.amount !== null &&
     found0.includes(f.amount - out.paid_now);
   if (out.paid_now !== undefined && !split) delete out.paid_now;
+  if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
   const priced = (out.items !== undefined && out.items.length > 0) || split;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);

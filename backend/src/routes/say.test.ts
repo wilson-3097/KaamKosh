@@ -1633,3 +1633,27 @@ test("'500 liye, 200 baaki' saves a bill of 700 with 500 paid and 200 due, and a
   )[0]?.n;
   assert.equal(Number(gone), 0, "the bill and the payment row are both taken back");
 });
+
+test("the same bill said again at hand-over adds nothing, and a discount lowers the bill", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login("9000000002", "2222");
+  const total = async () =>
+    Number(
+      (
+        await kit.db.query<{ total: number }>(
+          `SELECT total FROM job WHERE number = 141 AND shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000002')`,
+        )
+      )[0]?.total,
+    );
+  await kit.say(meena, { text: "Sharma ji ki Swift, brake pad lagaye, 1500 rupaye" });
+  assert.equal(await total(), 1500);
+  await kit.say(meena, { text: "Sharma ji ki Swift, gaadi de di, 1500 rupaye" });
+  assert.equal(await total(), 1500, "restated, not added");
+  await kit.say(meena, { text: "Sharma ji ki Swift, 100 kam kiye" });
+  assert.equal(await total(), 1400);
+  await kit.say(meena, { text: "Sharma ji ki Swift, 50 chhod diye" });
+  assert.equal(await total(), 1350);
+  const over = await kit.say(meena, { text: "Sharma ji ki Swift, 9000 kam kiye" });
+  assert.equal(over.card?.kind, "error");
+  assert.equal(await total(), 1350);
+});
