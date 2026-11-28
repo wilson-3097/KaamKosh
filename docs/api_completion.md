@@ -2,7 +2,7 @@
 
 For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added My work and the passport, and the fixes from the final review.
 
-The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
+The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Writing the live adapter for the frontend? [`frontend-integration-notes.md`](frontend-integration-notes.md) lists where the frontend mock and this API differ, with the exact mapping. Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
 **Fields are only ever added, never renamed or removed.** If a field you use goes missing, that is a bug: tell Wilson.
 
@@ -264,7 +264,13 @@ Poll this every 5 seconds to keep a second phone in sync (an unchanged list answ
       "reason": null,
       "decided_by": null,
       "decided_by_hi": null,
-      "decided_at": null
+      "decided_at": null,
+      "kind": "update",
+      "text": { "hi": "शर्मा जी की स्विफ्ट, नए ब्रेक पैड लगा दिए, पंद्रह सौ रुपये, गाड़ी दे दी।", "en": "Sharma ji's Swift: fitted new brake pads, 1,500 rupees, car handed over." },
+      "work": { "hi": "नए ब्रेक पैड लगाए", "en": "Fitted new brake pads" },
+      "old_amount": 1500,
+      "changed_by": "Raju",
+      "changed_by_hi": "राजू"
     }
   ],
   "changes": [
@@ -274,6 +280,7 @@ Poll this every 5 seconds to keep a second phone in sync (an unchanged list answ
 ```
 
 - `timeline`: newest first. An item with `deleted_at` set was removed (by undo): show it struck through with "removed by `deleted_by`" (`deleted_by_hi` on a Hindi screen). `decision`, `reason`, `decided_by`, `decided_at` are for cost requests (see "Cost requests"): `decision` is `null` for ordinary updates, `"pending"` on a need with an estimate that the manager has not answered, then `"approved"` or `"sent_back"`. The `_t` fields are the translations (see "Two scripts"). `amount_kind` is `charged | estimate | total | payment | cost | null` (`cost` is a parts cost row). Any of `diagnosis`, `work_done`, `needs`, `amount`, `payment`, `status` can be null: show only what is there.
+- The fields a row is drawn from: `kind` is `"update"`, or `"cost_request"` for an item the manager answers (its `decision` is not null: draw the OK and No buttons while it is `"pending"`). `text` is the sentence as shown, in both scripts (the same pair as `transcript_t`; null when there is nothing to show). `work` is the short line under it: the work done, else the finding, then the need, in both scripts (null when none). `old_amount`, `changed_by` and `changed_by_hi` are set when this row's amount was corrected: draw `old_amount` struck through (it is the amount as first said) with "changed by"; they are null when it never was, or when an undo put it back. A system row has no sentence of its own: a payment tap reads "₹2400 received" and a parts cost beside a sentence reads "Parts cost 180 rupees" (`amount_kind` is `"cost"`).
 - `changes`: the change log, newest first. A correction shows the old value struck through and who changed it (screen G6). `field` is `amount`, `status`, `payment`, `customer`, `vehicle` or `complaint`; the values are text. A typed rename is listed as `customer` or `vehicle` (the API's names, once each), never as database column names.
 
 ---
@@ -320,6 +327,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
   },
   "card": {
     "kind": "saved",
+    "is_new": false,
     "job": { "...JobSummary": "" },
     "changes": [
       { "field": "work_done", "value": "naye brake pad laga diye" },
@@ -351,7 +359,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 ### The cards (`card.kind`)
 
 **`saved`**: a job was created or changed (screens B4, C2, C4, G3 to G6, H3).
-`job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). In `changes`, the `value` of `amount` is always a number (a correction too), the other fields are text. `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`) and feeds Hisaab's "spent".
+`is_new` is true when this save made the job (a "new job" sentence, or a job made by tapping "New job"): the sheet's heading is "नया जॉब बन गया" / "New job created" then, "सेव हो गया" / "Saved" otherwise. `job` is the job as it is now (update the list row from it), `changes` lists what changed (`field` and `value`), `line` is the text for the details box in the user's language (`{hi, en}`, null when nothing was written), `can_undo` says whether to show the Undo button. `note` is a short `{hi, en}` line to draw **apart** from the box (screens D4 and D5, for example "Two amounts heard. Kept ₹500."), or null. `old_amount` is set when an amount was corrected: draw it struck through next to the new total (G5, G6). In `changes`, the `value` of `amount` is always a number (a correction too), the other fields are text. `parts_cost` (a number, rupees) is present only when the sentence also said what the parts cost ("saamaan 180 ka aaya"); it is saved as a second timeline row (`amount_kind: "cost"`, reading "Parts cost 180 rupees"; the sentence itself is on the update row) and feeds Hisaab's "spent".
 
 **`answer`**: a question was answered (history, counts). `about` is what it is about (`customer`, `vehicle`, `place`, `count`, with `customer_hi` and `vehicle_hi` for Hindi screens), or null. `about.kind` is `"history"` (whose past work this is) or `"pending"` (money pending: `total` is the sum, screen H5; `customer` is empty then). A row that is a job carries `job`, the full `JobSummary`, for its marks; history rows carry `at`, `author`, `author_hi`, `amount_kind` and `status` of that update. `list` is the rows: `title` and `subtitle` (plain text, English-leaning: for a two-script row use `text.hi` or `text.en` when `text` is present), `amount`, `payment`, and `job_id` (tap to open that job; null when there is none).
 
@@ -426,6 +434,7 @@ From [`shared/samples.ts`](../shared/samples.ts), as Imran (solo) and Raju (shop
 | Raju | Nahi, amount barah sau hai | `saved`, amount corrected (only straight after a priced save, such as the line above it; otherwise "Nothing to change.") |
 | Raju | Sharma ji brake pad laga diye, 500 rupaye | `question` card (two open Sharma jobs: 140 and 141) |
 | Imran | Sharma ji ke ghar MCB badla, saadhe char sau rupaye liye, saamaan 180 ka aaya | `saved`, ₹450 charged, ₹180 parts cost (`parts_cost: 180`) |
+| Imran | Bose ji ke paise mil gaye | `saved`, a payment note on Bose ji's pending job 81, ₹1400 received (with no amount said, the job's total; with no pending job it is read as an ordinary update) |
 | Anyone | Hata do | undo (a parts cost goes with its save) |
 | Meena | Sab theek hai | the OK for the jobs waiting for it |
 
@@ -530,7 +539,7 @@ No SMS is sent. The app shows the test OTP itself (that is the pretend part of t
 - `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice. It is stored as typed: `user.name` (the "English" field) comes back in Devanagari for such a user, and `user.name_hi` is the same name.
 - `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
 
-Response: `{ "otp": "708512" }`, six digits (the seeded sample logins keep their four). **Show this OTP on the next screen (J4)**, for example as "Your OTP is 708512", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
+Response: `{ "otp": "7085" }`, four digits like the seeded sample logins. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes. Asking again for the same number gives a new OTP and cancels the old one.
 
 Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_taken` (this number already has an account: show the login), `429 slow_down`.
 
@@ -539,18 +548,24 @@ Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_ta
 For a solo worker:
 
 ```json
-{ "mobile": "9111111111", "otp": "708512", "kind": "solo", "trade": "electrician" }
+{ "mobile": "9111111111", "otp": "7085", "kind": "solo", "trade": "electrician" }
 ```
 
 For someone joining a team (J5):
 
 ```json
-{ "mobile": "9111111111", "otp": "708512", "kind": "team", "team_code": "2ZGLRB" }
+{ "mobile": "9111111111", "otp": "7085", "kind": "team", "team_code": "2ZGLRB" }
 ```
 
-- `kind`: `solo` makes a new one-person shop named after the person. `team` makes the person a **technician** of the team whose code was typed. There is no way to start a new team from sign-up.
-- `team_code`: required when `kind` is `team`. Case and spaces do not matter (`2zg lrb` works).
-- `trade`: optional, only for `solo`. One of the ids below. Missing means `general`.
+For someone starting a team (the same screen, no code typed):
+
+```json
+{ "mobile": "9111111111", "otp": "7085", "kind": "team", "trade": "electrician" }
+```
+
+- `kind`: `solo` makes a new one-person shop named after the person. `team` with a `team_code` makes the person a **technician** of the team whose code was typed. `team` with **no** `team_code` (absent, empty or blank) **starts a new team**: the person is its **manager**, the shop is named after them, and the answer's `shop.team_code` is the code their people type to join.
+- `team_code`: only to join. Case and spaces do not matter (`2zg lrb` works). It must be a string (a number is a `400`).
+- `trade`: optional, for `solo` and for a new team (not for a join). One of the ids below. Missing means `general`.
 
 | `trade` | Hindi | English |
 |---|---|---|
