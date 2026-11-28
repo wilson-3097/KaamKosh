@@ -906,3 +906,108 @@ test("a parts cost leaves the price and the text alone, in both scripts", () => 
     [450],
   );
 });
+
+// ---------------------------------------------------------------- 28 Nov review: what a shopkeeper really says
+
+test("R1 #3: estimate, andaza and its Devanagari are estimate words, and 'ka estimate' is not left in the text", () => {
+  for (const text of [
+    "Sharma ji ki Swift, clutch plate ghis gayi hai, 4500 ka estimate",
+    "Sharma ji ki Swift, clutch plate ghis gayi hai, estimate 4500",
+    "Sharma ji ki Swift, clutch plate ghis gayi hai, 4500 ka andaza",
+    "Sharma ji ki Swift, clutch plate ghis gayi hai, एस्टीमेट 4500",
+  ]) {
+    const u = p(text);
+    assert.deepEqual([u.fields.amount, u.fields.amount_kind], [4500, "estimate"], text);
+  }
+  const u = p("Sharma ji ki Swift, clutch plate ghis gayi hai, 4500 ka estimate");
+  assert.equal(u.fields.diagnosis, "clutch plate ghis gayi hai");
+  assert.equal(u.fields.work_done, null, "the estimate words leave the text with the amount");
+});
+
+test("R1 #4, #9, R5 B1: the amounts a shopkeeper says in other ways are read right", () => {
+  const cases: [string, number][] = [
+    ["Sharma ji ki Swift, service ki, 1.5 hazaar liye", 1500],
+    ["Sharma ji ki Swift, service ki, 1,25,000 ka bill", 125000],
+    ["Sharma ji ki Swift, service ki, teen sau aur pachaas liye", 350],
+    ["Sharma ji ki Swift, service ki, 1500rs liye", 1500],
+    ["Sharma ji ki Swift, service ki, 2k liye", 2000],
+    ["Sharma ji ki Swift, service ki, ek lakh liye", 100000],
+    ["Sharma ji ki Swift, service ki, pandra sau liye", 1500],
+    ["Sharma ji ki Swift, service ki, dhaai sau liye", 250],
+    ["Sharma ji ki Swift, service ki, unees sau liye", 1900],
+    ["Sharma ji ki Swift, service ki, sawa do hazaar liye", 2250],
+  ];
+  for (const [text, want] of cases) {
+    const u = p(text);
+    assert.equal(u.fields.amount, want, text);
+    assert.equal(u.fields.work_done, "service ki", `${text}: the number's words leave the text`);
+  }
+});
+
+test("R5 B2: a bare number that is a job's number, said first, is the job and not an amount", () => {
+  const u = p("141 Salim ko de do");
+  assert.equal(u.fields.amount, null);
+  assert.equal(u.target.job_number, 141);
+  assert.equal(u.fields.assignee_said, "Salim");
+  // with a money word it is money
+  const paid = p("141 rupaye liye");
+  assert.equal(paid.fields.amount, 141);
+  assert.equal(paid.target.job_number, null);
+  // not a job's number: an amount, as before
+  assert.equal(p("141000 ka bill Sharma ji ki Swift").fields.amount, 141000);
+  assert.equal(p("Sharma ji ki Swift, service ki, 141").fields.amount, 141, "not said first");
+});
+
+test("R1 #5: 'mil gaye', 'total' and 'advance' are money words", () => {
+  const got = p("Sharma ji ki Swift, 800 mil gaye");
+  assert.deepEqual(
+    [got.fields.amount, got.fields.payment, got.fields.work_done],
+    [800, "received", null],
+  );
+  const adv = p("Sharma ji ki Swift, 500 advance mile");
+  assert.deepEqual(
+    [adv.fields.amount, adv.fields.payment, adv.fields.work_done],
+    [500, "received", null],
+  );
+  // the first amount is the total: it is not lost behind the money words of the later ones
+  const all = p("Sharma ji ki Swift, kaam ho gaya, 1200 total, 800 mil gaye, 400 baaki");
+  assert.deepEqual(
+    [all.fields.amount, all.fields.amount_kind, all.fields.status],
+    [1200, "total", "completed"],
+  );
+  assert.deepEqual(
+    findAmounts("kaam ho gaya, 1200 total, 800 mil gaye, 400 baaki", TEAM_CTX),
+    [1200, 800, 400],
+  );
+});
+
+test("R5 H3: 'khule' counts the open jobs, as 'open' does", () => {
+  for (const text of ["Kitne job khule hain?", "Kitne jobs khule hain", "कितने जॉब खुले हैं?"]) {
+    const u = p(text);
+    assert.equal(u.intent, "ask_count", text);
+    assert.equal(u.count_type, "open", text);
+  }
+});
+
+test("R5 M1, M4: 'jee' is an honorific and 'parso tak' is the day after tomorrow", () => {
+  const u = p("Sharma jee ki Swift, service ho gayi");
+  assert.equal(u.target.ref, REF.swift);
+  assert.ok(!/jee/.test(u.fields.work_done ?? ""), String(u.fields.work_done));
+  const due = p("Sharma ji ki Swift, parso tak ready");
+  assert.equal(due.fields.due, "day_after");
+  assert.equal(due.fields.work_done, "ready");
+});
+
+test("R1 #5, R5: '1200 nahi 1500' is a correction to 1500", () => {
+  for (const text of ["1200 nahi 1500", "1200 nahi, 1500 kar do", "बारह सौ नहीं पंद्रह सौ"]) {
+    const u = p(text);
+    assert.equal(u.intent, "correct", text);
+    assert.deepEqual(
+      u.correct,
+      { field: "amount", value: text.startsWith("बारह") ? 1500 : 1500 },
+      text,
+    );
+  }
+  // a nahi that is not between two numbers is not one
+  assert.equal(p("Sharma ji ki Swift, brake nahi lag rahe, 500 liye").intent, "update_job");
+});

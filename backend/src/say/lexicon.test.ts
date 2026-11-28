@@ -144,8 +144,8 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
   [
     "Count pairs",
     [COUNT_WAIT, COUNT_OK, COUNT_LATE, COUNT_OPEN, COUNT_BAAKI],
-    "parts, wait, OK, confirm, late, overdue, open, baaki, baki",
-    "बाकी",
+    "parts, wait, OK, confirm, late, overdue, open, khule, khula, khuli, baaki, baki",
+    "खुले, खुला, खुली, बाकी",
   ],
   [
     "Payment pending",
@@ -163,8 +163,8 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
   [
     "Money words",
     [MONEY_WORDS],
-    "rupaye, rupay, rupees, rs, liye, mile, baaki, ka kharcha, ka kharch",
-    "रुपये, रुपए, रूपये, लिए, लिये, मिले, बाकी, का खर्चा, का खर्च",
+    "rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
+    "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल",
   ],
   [
     "Need words",
@@ -172,7 +172,12 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
     "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
     "चाहिए, चाहिये, पड़ेगा, पड़ेगी, पड़ेंगे, लगेगा, लगेगी, लगेंगे",
   ],
-  ["Estimate words", [ESTIMATE_WORDS], "kharcha, kharch", "खर्चा, खर्च"],
+  [
+    "Estimate words",
+    [ESTIMATE_WORDS],
+    "kharcha, kharch, estimate, estimated, andaza, andaja",
+    "खर्चा, खर्च, एस्टीमेट, अंदाज़ा, अंदाजा",
+  ],
   ["Total", [TOTAL_WORDS], "total, kul, bill", "कुल, टोटल, बिल"],
   [
     "Received",
@@ -181,7 +186,7 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
     "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये",
   ],
   ["Pending", [PENDING], "baaki, baki, udhaar, pending", "बाकी, उधार"],
-  ["Payment context", [PAYMENT_CONTEXT], "paise, paisa, payment", "पैसे, पैसा"],
+  ["Payment context", [PAYMENT_CONTEXT], "paise, paisa, payment, advance", "पैसे, पैसा, एडवांस"],
   [
     "Completed",
     [COMPLETED],
@@ -204,7 +209,7 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
   [
     "Due days",
     [DUE_DAYS, DUE_EVENING, DUE_TAIL],
-    "aaj, kal, parson, shaam tak, tak, deni hai, dena hai",
+    "aaj, kal, parson, parso, shaam tak, tak, deni hai, dena hai",
     "आज, कल, परसों, शाम तक, तक, देनी है, देना है",
   ],
   [
@@ -228,7 +233,7 @@ const APPENDIX: [string, Phrase[][], string, string][] = [
     "ki, ka, ke, ke ghar, ke yahan, ke liye, wali, wale, mein, ne, ko, se",
     "की, का, के, के घर, के यहाँ, के लिए, के लिये, वाली, वाले, में, मे, ने, को, से",
   ],
-  ["Honorifics", [HONORIFICS], "ji, sahab, bhai", "जी, साहब, भाई"],
+  ["Honorifics", [HONORIFICS], "ji, jee, sahab, bhai", "जी, साहब, भाई"],
   [
     "Finding words",
     [FINDING_WORDS],

@@ -1146,17 +1146,17 @@ Every Latin entry is matched in text of either script; the Devanagari column add
 | New job | naya job, new job, job banao, job bana do, job card banao | नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ |
 | History | history; pehle, pahle or pichhli with a question word | पहले, पिछली |
 | Question words | kya, kaun, kab, kahan, kyun, kitna, kitne, kitni | क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी |
-| Count pairs | parts, wait / OK, confirm / late, overdue / open, baaki, baki | बाकी |
+| Count pairs | parts, wait / OK, confirm / late, overdue / open, khule, khula, khuli, baaki, baki | खुले, खुला, खुली, बाकी |
 | Payment pending | paisa baaki, paise baaki, kiska baaki | पैसा बाकी, पैसे बाकी, किसका बाकी |
 | Today | aaj kya hua | आज क्या हुआ |
 | Confirm | sab theek hai, sab thik hai, wala theek hai | सब ठीक है, वाला ठीक है |
-| Money words | rupaye, rupay, rupees, rs, liye, mile, baaki, ka kharcha, ka kharch | रुपये, रुपए, रूपये, लिए, लिये, मिले, बाकी, का खर्चा, का खर्च |
+| Money words | rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total | रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल |
 | Need words | chahiye, padega, padegi, padenge, lagega, lagegi, lagenge | चाहिए, चाहिये, पड़ेगा, पड़ेगी, पड़ेंगे, लगेगा, लगेगी, लगेंगे |
-| Estimate words | the need words, and kharcha, kharch | खर्चा, खर्च |
+| Estimate words | the need words, and kharcha, kharch, estimate, estimated, andaza, andaja | खर्चा, खर्च, एस्टीमेट, अंदाज़ा, अंदाजा |
 | Total | total, kul, bill | कुल, टोटल, बिल |
 | Received | liye (not after ke), mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid | लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये |
 | Pending | baaki, baki, udhaar, pending | बाकी, उधार |
-| Payment context | paise, paisa, payment | पैसे, पैसा |
+| Payment context | paise, paisa, payment, advance | पैसे, पैसा, एडवांस |
 | Parts cost (P1 item 10) | after an amount: ka aaya, ki aayi, ke aaye, ka laga, ki lagi, ke lage, mein laga, mein lage, ka liya, kharida, kharidi, kharide; or saamaan, maal or parts before an amount | का आया, की आई, के आए, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे; सामान, माल |
 | Work types, electrician (P1 item 10) | Wiring: wiring, taar, wire, fitting · MCB and fuse: mcb, fuse, trip, db · Fan: pankha, pankhe, fan, regulator · Geyser and appliances: geyser, heater, iron, mixer, cooler, motor · Switch and socket: switch, socket, board · Inverter and battery: inverter, battery · Lights: light, tubelight, bulb, led | तार, पंखा, पंखे, गीज़र, बत्ती |
 | Work types, vehicles (P1 item 10) | Brakes: brake, pad, disc · Clutch and gears: clutch, gear · Battery and electrical: battery, self, start, light, wiring · Chain and tyres: chain, sprocket, tyre, tire, puncture · Engine and oil: engine, oil, service, tuning, filter · Body: dent, paint, body, glass | ब्रेक, क्लच, चेन, टायर, इंजन |
@@ -1164,12 +1164,12 @@ Every Latin entry is matched in text of either script; the Devanagari column add
 | Completed | complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai. Also de di or de diya, straight after gaadi or the vehicle's label | काम हो गया, काम खत्म, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, दे दी, दे दिया, कंप्लीट |
 | Waiting for parts | order kiya, order kiye, order kar diya, order kar diye, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi | order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर |
 | In progress | kaam chalu, kaam chal raha hai, dekh raha hoon, khol diya | काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया |
-| Due (P1) | aaj, kal, parson, shaam tak; then tak, deni hai, dena hai | आज, कल, परसों, शाम तक; then तक, देनी है, देना है |
+| Due (P1) | aaj, kal, parson, parso, shaam tak; then tak, deni hai, dena hai | आज, कल, परसों, शाम तक; then तक, देनी है, देना है |
 | Assignee (P1) | ko do, ko de do | को दो, को दे दो |
 | Yes or no (P1) | haan, ha, haan ji, ji haan, ji, yes / nahi, no | हाँ, हां, हाँ जी, जी हाँ, जी / नहीं |
 | Position (P1) | pehla, pehli, doosra, doosri, teesra, teesri | पहला, पहली, दूसरा, दूसरी, तीसरा, तीसरी |
 | Connectors | ki, ka, ke, ke ghar, ke yahan, ke liye, wali, wale, mein, ne, ko, se | की, का, के, के घर, के यहाँ, के लिए, के लिये, वाली, वाले, में, मे, ने, को, से |
-| Honorifics | ji, sahab, bhai | जी, साहब, भाई |
+| Honorifics | ji, jee, sahab, bhai | जी, साहब, भाई |
 | Finding words | kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal | खराब, टूटा, टूटी, घिस, आवाज़, बंद, बन्द, नहीं चल, लीक, ट्रिप |
 | Left-over words | hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam | है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम |
-| Number words | a written table of 1 to 99 with common spellings; sau, hazaar, hazar, hajar, dedh, dhai, saadhe, sadhe, sava, paune | सौ, हज़ार, डेढ़, ढाई, साढ़े, सवा, पौने; पन्द्रह beside पंद्रह |
+| Number words | a written table of 1 to 99 with common spellings (pandra, unees and unis beside pandrah and unnis); sau, hazaar, hazar, hajar, lakh, lac, dedh, dhai, dhaai, saadhe, sadhe, sava, sawa, paune. Also read as numbers: 1,250 and 1,25,000 (Indian grouping), 1.5 hazaar and 2.5 lakh (a decimal with a unit), 2k, 1500rs, and parts joined by aur ("teen sau aur pachaas" is 350) | सौ, हज़ार, लाख, डेढ़, ढाई, साढ़े, सवा, पौने; पन्द्रह beside पंद्रह; और joins the parts |

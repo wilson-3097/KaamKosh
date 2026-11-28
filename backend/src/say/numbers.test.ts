@@ -187,3 +187,69 @@ test("NUMBER_WORDS: spot checks from the Hindi table", () => {
 test("every key of NUMBER_WORDS parses to its own value", () => {
   for (const [key, value] of NUMBER_WORDS) assert.deepEqual(values(key), [value], key);
 });
+
+// R1 #4, #9 and R5 B1 (28 Nov review): the ways a shopkeeper really says an amount that were read as another amount.
+test("Indian grouping: 1,25,000 is 125000, not 25000", () => {
+  assert.deepEqual(values("1,25,000"), [125000]);
+  assert.deepEqual(values("12,34,567"), [1234567]);
+  assert.deepEqual(values("1,00,000"), [100000]);
+  assert.deepEqual(values("१,२५,०००"), [125000]);
+  assert.deepEqual(values("tyre 25,000 ka"), [25000]);
+  // still a separator, as before
+  assert.deepEqual(values("1,25"), [1, 25]);
+});
+
+test("a decimal with a unit: 1.5 hazaar is 1500, 2.5 lakh is 250000; a decimal alone is no amount", () => {
+  assert.deepEqual(values("1.5 hazaar"), [1500]);
+  assert.deepEqual(values("2.5 hazaar"), [2500]);
+  assert.deepEqual(values("1.5 lakh"), [150000]);
+  assert.deepEqual(values("१.५ हजार"), [1500]);
+  assert.deepEqual(values("1.5 kg"), [], "1 and 5 are not amounts");
+  assert.deepEqual(values("1.5"), []);
+  assert.deepEqual(values("Rs. 450"), [450]);
+  assert.deepEqual(values("450. 200 baaki"), [450, 200]);
+});
+
+test("lakh, and the parts joined by aur", () => {
+  const cases: [string, number[]][] = [
+    ["ek lakh", [100000]],
+    ["1 lakh", [100000]],
+    ["do lakh pachaas hazaar", [250000]],
+    ["dedh lakh", [150000]],
+    ["ढाई लाख", [250000]],
+    ["teen sau aur pachaas", [350]],
+    ["do hazaar aur paanch sau", [2500]],
+    ["एक सौ और पचास", [150]],
+    ["do sau aur teen sau", [200, 300]],
+    ["paanch aur das", [5, 10]],
+  ];
+  for (const [text, want] of cases) assert.deepEqual(values(text), want, text);
+});
+
+test("1500rs, 2k and 1.5k are amounts, with the currency mark where rs says it", () => {
+  assert.deepEqual(values("1500rs"), [1500]);
+  assert.deepEqual(values("2k"), [2000]);
+  assert.deepEqual(values("1.5k"), [1500]);
+  assert.deepEqual(values("₹2k"), [2000]);
+  assert.deepEqual(values("500rupaye"), [500]);
+  const [rs] = findNumbers(tokenize("1500rs").tokens);
+  assert.equal(rs?.hasCurrencyMark, true);
+  // units and model names stay words
+  assert.deepEqual(values("5km"), []);
+  assert.deepEqual(values("150cc"), []);
+  assert.deepEqual(values("Pulsar 150"), [150]);
+});
+
+test("pandra, dhaai, unees, unis, sawa: the spellings that were read as 100", () => {
+  const cases: [string, number][] = [
+    ["pandra sau", 1500],
+    ["dhaai sau", 250],
+    ["dhaai hazaar", 2500],
+    ["unees sau", 1900],
+    ["unis sau", 1900],
+    ["sawa do hazaar", 2250],
+    ["sawa sau", 125],
+    ["pandra", 15],
+  ];
+  for (const [text, want] of cases) assert.deepEqual(values(text), [want], text);
+});

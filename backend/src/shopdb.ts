@@ -36,7 +36,12 @@ export type ShopDb = {
   jobFacts(jobId: number): Promise<JobFacts | null>;
 
   // Writing (Task C3). The caller runs these inside one transaction.
-  insertCustomer(c: { name: string; spoken: string | null }): Promise<number>;
+  insertCustomer(c: {
+    name: string;
+    spoken: string | null;
+    place?: string | null;
+    placeSpoken?: string | null;
+  }): Promise<number>;
   /** Takes the next job number of the shop. */
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
   insertMachine(m: {
@@ -552,8 +557,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
 
     async insertCustomer(c) {
       const rows = await db.query<{ id: number }>(
-        "INSERT INTO customer (shop_id, name, name_spoken) VALUES ($1, $2, $3) RETURNING id",
-        [shopId, c.name, c.spoken],
+        `INSERT INTO customer (shop_id, name, name_spoken, place, place_spoken)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [shopId, c.name, c.spoken, c.place ?? null, c.placeSpoken ?? null],
       );
       return (rows[0] as { id: number }).id;
     },

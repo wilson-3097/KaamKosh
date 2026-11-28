@@ -1082,3 +1082,93 @@ test("a model that reads a work sentence as a command changes no record it was n
   )[0]?.total;
   assert.equal(total, 1200);
 });
+
+// H2 (28 Nov review): a second Sharma ji, said with another place, was made without it, so no later sentence could tell
+// the two apart. The said place is saved with the new customer, and the next sentence finds him by it.
+test("solo: a new customer with a known name is saved with the place that was said, and found again by it", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const imran = await kit.login("9000000001", "1111");
+  const named = async (place: string) =>
+    (
+      await kit.db.query<{ id: number }>(
+        "SELECT id FROM customer WHERE name = 'Sharma ji' AND place = $1",
+        [place],
+      )
+    ).map((r) => r.id);
+  const say = async (text: string, place: string, amount: number) => {
+    kit.respond(() =>
+      modelReads({
+        ...reading({ named: true, customer_said: "Sharma ji", place_said: place }),
+        fields: {
+          ...reading({}).fields,
+          work_done: "fan lagaya",
+          amount,
+          amount_kind: "charged",
+          payment: "received",
+        },
+      }),
+    );
+    const r = await kit.say(imran, { text });
+    assert.equal(r.card?.kind, "saved", text);
+    return r.card?.kind === "saved" ? r.card.job.id : 0;
+  };
+  assert.equal((await named("Sector 12")).length, 1, "the seeded Sharma ji");
+  const before = (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM customer"))[0]
+    ?.n as number;
+  const first = await say("Sharma ji ke ghar Sector 15 mein fan lagaya 400 liye", "Sector 15", 400);
+  const fifteen = await named("Sector 15");
+  assert.equal(fifteen.length, 1, "the new Sharma ji has his place");
+  const second = await say("Sharma ji Sector 15 ke yahan fan lagaya 300 liye", "Sector 15", 300);
+  const owner = async (job: number) =>
+    (await kit.db.query<{ c: number }>("SELECT customer_id AS c FROM job WHERE id = $1", [job]))[0]
+      ?.c;
+  assert.equal(await owner(first), fifteen[0]);
+  assert.equal(await owner(second), fifteen[0], "found again by the place");
+  const twelve = await say(
+    "Sharma ji ke ghar Sector 12 mein fan lagaya 200 liye",
+    "Sector 12",
+    200,
+  );
+  assert.equal(
+    await owner(twelve),
+    (await named("Sector 12"))[0],
+    "the first one is still his own",
+  );
+  const after = (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM customer"))[0]
+    ?.n as number;
+  assert.equal(after - before, 1, "one new customer in all");
+});
+
+// H2 on a team shop: a customer made from the names said (a vehicle with him, or his name alone) keeps the place said
+// beside it, as a solo shop's does.
+test("team shop: a new customer is saved with the place that was said, with a vehicle and without", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const raju = await kit.login("9000000003", "3333");
+  const placeOf = async (name: string) =>
+    (
+      await kit.db.query<{ place: string | null }>(
+        "SELECT place FROM customer WHERE name = $1 ORDER BY id",
+        [name],
+      )
+    ).map((r) => r.place);
+  const withVehicle = fromModel(
+    "new_job",
+    { named: true, customer_said: "Oberoi ji", place_said: "Sector 15", vehicle_said: "Activa" },
+    { complaint: "self start nahi ho raha" },
+  );
+  kit.respond(() => modelSays(withVehicle));
+  const first = await kit.say(raju, {
+    text: "Oberoi ji Sector 15 ki Activa, self start nahi ho raha, naya job",
+  });
+  assert.equal(first.card?.kind === "saved" && first.card.is_new, true);
+  assert.deepEqual(await placeOf("Oberoi ji"), ["Sector 15"]);
+  const nameOnly = fromModel(
+    "new_job",
+    { named: true, customer_said: "Wadhwa ji", place_said: "Sector 9" },
+    { complaint: "geyser kharab hai" },
+  );
+  kit.respond(() => modelSays(nameOnly));
+  const second = await kit.say(raju, { text: "Wadhwa ji Sector 9 ka geyser kharab hai, naya job" });
+  assert.equal(second.card?.kind === "saved" && second.card.is_new, true);
+  assert.deepEqual(await placeOf("Wadhwa ji"), ["Sector 9"]);
+});

@@ -60,7 +60,7 @@ export const COUNT_WAIT = phrases("parts, wait");
 export const COUNT_OK = phrases("OK, confirm");
 export const COUNT_LATE = phrases("late, overdue");
 export const COUNT_BAAKI = phrases("baaki, baki", "बाकी");
-export const COUNT_OPEN = phrases("open");
+export const COUNT_OPEN = phrases("open, khule, khula, khuli", "खुले, खुला, खुली");
 export const PAYMENT_PENDING_Q = phrases(
   "paisa baaki, paise baaki, kiska baaki",
   "पैसा बाकी, पैसे बाकी, किसका बाकी",
@@ -70,14 +70,20 @@ export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठी
 export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
 
 export const MONEY_WORDS = phrases(
-  "rupaye, rupay, rupees, rs, liye, mile, baaki, ka kharcha, ka kharch",
-  "रुपये, रुपए, रूपये, लिए, लिये, मिले, बाकी, का खर्चा, का खर्च",
+  "rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
+  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल",
 );
 export const NEED_WORDS = phrases(
   "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
   "चाहिए, चाहिये, पड़ेगा, पड़ेगी, पड़ेंगे, लगेगा, लगेगी, लगेंगे",
 );
-export const ESTIMATE_WORDS = [...NEED_WORDS, ...phrases("kharcha, kharch", "खर्चा, खर्च")];
+export const ESTIMATE_WORDS = [
+  ...NEED_WORDS,
+  ...phrases(
+    "kharcha, kharch, estimate, estimated, andaza, andaja",
+    "खर्चा, खर्च, एस्टीमेट, अंदाज़ा, अंदाजा",
+  ),
+];
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
@@ -85,7 +91,7 @@ export const RECEIVED = phrases(
   "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये",
 );
 export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
-export const PAYMENT_CONTEXT = phrases("paise, paisa, payment", "पैसे, पैसा");
+export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
 
 export const COMPLETED = phrases(
   "complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
@@ -113,7 +119,7 @@ export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "स�
 export const CURRENCY = phrases("rupaye, rupay, rupees, rs", "रुपये, रुपए, रूपये");
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
-export const DUE_DAYS = phrases("aaj, kal, parson", "आज, कल, परसों");
+export const DUE_DAYS = phrases("aaj, kal, parson, parso", "आज, कल, परसों");
 export const DUE_EVENING = phrases("shaam tak", "शाम तक");
 export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
 export const ASSIGNEE = phrases("ko do, ko de do", "को दो, को दे दो");
@@ -130,7 +136,7 @@ export const CONNECTORS = phrases(
   "ki, ka, ke, ke ghar, ke yahan, ke liye, wali, wale, mein, ne, ko, se",
   "की, का, के, के घर, के यहाँ, के लिए, के लिये, वाली, वाले, में, मे, ने, को, से",
 );
-export const HONORIFICS = phrases("ji, sahab, bhai", "जी, साहब, भाई");
+export const HONORIFICS = phrases("ji, jee, sahab, bhai", "जी, साहब, भाई");
 export const FINDING_WORDS = phrases(
   "kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal",
   "खराब, टूटा, टूटी, घिस, आवाज़, बंद, बन्द, नहीं चल, लीक, ट्रिप",

@@ -17,11 +17,11 @@ const WORDS: [number, string, string][] = [
   [12, "barah, baarah", "बारह"],
   [13, "terah", "तेरह"],
   [14, "chaudah", "चौदह"],
-  [15, "pandrah, pandraah", "पंद्रह, पन्द्रह"],
+  [15, "pandrah, pandraah, pandra", "पंद्रह, पन्द्रह"],
   [16, "solah", "सोलह"],
   [17, "satrah", "सत्रह"],
   [18, "atharah, athaarah", "अठारह"],
-  [19, "unnis, unnees", "उन्नीस"],
+  [19, "unnis, unnees, unees, unis", "उन्नीस"],
   [20, "bees", "बीस"],
   [21, "ikkis, ikkees", "इक्कीस"],
   [22, "baais, baaees", "बाईस"],
@@ -132,12 +132,18 @@ const UNIT = new Map([
   ["hajaar", 1000],
   ["hajar", 1000],
   ["हजार", 1000],
+  ["lakh", 100000],
+  ["lakhs", 100000],
+  ["lac", 100000],
+  ["lacs", 100000],
+  ["लाख", 100000],
 ]);
 const HALF_WORDS = new Map([
   ["dedh", 1.5],
   ["derh", 1.5],
   ["डेढ", 1.5],
   ["dhai", 2.5],
+  ["dhaai", 2.5],
   ["ढाई", 2.5],
 ]);
 // saadhe adds a half, sava a quarter; paune takes a quarter off
@@ -147,6 +153,7 @@ const SHIFT = new Map([
   ["saade", 0.5],
   ["साढे", 0.5],
   ["sava", 0.25],
+  ["sawa", 0.25],
   ["सवा", 0.25],
   ["paune", -0.25],
   ["pone", -0.25],
@@ -165,10 +172,14 @@ export type Tok = {
 const D = "0-9०-९";
 // One scan of the original string. Order matters: a thousands number before a plain word,
 // a currency mark before a word. Everything else (quotes, brackets, hyphens) is a separator.
+// A thousands number is 1,250 (groups of three) or 1,25,000 (Indian: the last group three, the rest two). A decimal
+// is read only with a unit ("1.5 hazaar"), a suffix is 2k or 1500rs.
 const PIECE = new RegExp(
-  `(?<thousands>[${D}]+(?:,[${D}]{3}(?![${D}]))+)` +
+  `(?<thousands>(?:[${D}]{1,2}(?:,[${D}]{2})+,[${D}]{3}|[${D}]+(?:,[${D}]{3})+)(?![${D}]))` +
     `|(?<pre>₹|(?<![\\p{L}\\p{M}\\p{N}])rs\\.?(?=\\s*[${D}]))` +
     `|(?<post>/-)` +
+    `|(?<decimal>[${D}]+\\.[${D}]+(?![\\p{L}\\p{M}\\p{N}.]))` +
+    `|(?<suffixed>[${D}]+(?:\\.[${D}]+)?(?:k|rs|rupaye|rupees)(?![\\p{L}\\p{M}\\p{N}]))` +
     `|(?<word>[\\p{L}\\p{M}\\p{N}]+)` +
     `|(?<brk>[,.?!;।॥…])`,
   "giu",
@@ -201,6 +212,20 @@ export function tokenize(text: string): { tokens: Tok[]; clauseOf: number[] } {
         start,
         end: start + word.length,
       };
+      // fold() turns the dot of a decimal into a space, so a decimal and a suffixed number are read from the text
+      const ascii = (d: string) =>
+        d.replace(/[०-९]/g, (x) => String((x.codePointAt(0) ?? 0x966) - 0x966));
+      if (g.decimal !== undefined) tok.norm = ascii(word);
+      if (g.suffixed !== undefined) {
+        // "2k" is 2000 and "1500rs" is 1500 with a currency mark: one number token
+        const [, digits = "", suffix = ""] = /^([0-9०-९.]+)([a-z]+)$/i.exec(word) ?? [];
+        if (suffix.toLowerCase() === "k")
+          tok.norm = String(Math.round(Number(ascii(digits)) * 1000));
+        else {
+          tok.norm = ascii(digits);
+          tok.cur = true;
+        }
+      }
       if (mark) tok.cur = true;
       mark = false;
       open = true;
@@ -209,6 +234,8 @@ export function tokenize(text: string): { tokens: Tok[]; clauseOf: number[] } {
   }
   return { tokens, clauseOf: tokens.map((t) => t.clause) };
 }
+
+const AND = new Set(["aur", "और"]);
 
 export type Num = { value: number; start: number; end: number; hasCurrencyMark: boolean };
 
@@ -222,7 +249,7 @@ function readTerm(toks: Tok[], i: number): Term | null {
   const whole = (k: number): number | null => {
     const t = at(k);
     if (!t) return null;
-    if (/^\d+$/.test(t.norm)) return Number(t.norm);
+    if (/^\d+(\.\d+)?$/.test(t.norm)) return Number(t.norm);
     // "ke saath" is "with", not 60
     if ((t.norm === "saath" || t.norm === "sath") && at(k - 1)?.norm === "ke") return null;
     return NUMBER_WORDS.get(t.norm) ?? null;
@@ -275,8 +302,10 @@ export function findNumbers(tokens: Tok[]): Num[] {
     let last = t.unit;
     let end = t.next;
     while (last > 1) {
-      const s = readTerm(tokens, end);
-      if (!s?.ok || s.unit >= last || tokens[end]?.clause !== tokens[i]?.clause) break;
+      // "teen sau aur pachaas" is 350: an "aur" joins the next, smaller part
+      const from = AND.has(tokens[end]?.norm ?? "") ? end + 1 : end;
+      const s = readTerm(tokens, from);
+      if (!s?.ok || s.unit >= last || tokens[from]?.clause !== tokens[i]?.clause) break;
       total += s.value;
       last = s.unit;
       end = s.next;

@@ -68,6 +68,7 @@ const DUE_VALUE = new Map([
   ["kal", "tomorrow"],
   ["कल", "tomorrow"],
   ["parson", "day_after"],
+  ["parso", "day_after"],
   ["परसों", "day_after"],
 ]);
 // Words that are never part of a new name or a new vehicle
@@ -181,6 +182,16 @@ function findJob(tokens: Tok[]): { number: number; span: Span } | null {
       return { number: Number(next), span: { start: i, end: i + 2 } };
   }
   return null;
+}
+
+/** A bare number said first that is one of the team shop's job numbers, with words after it and no money word:
+ * "141 Salim ko de do" is job 141, not ₹141. */
+function leadingJob(tokens: Tok[], ctx: ParseCtx): { number: number; span: Span } | null {
+  const first = tokens[0];
+  if (ctx.shopKind !== "team" || !first || tokens.length < 2 || first.cur) return null;
+  if (!/^\d+$/.test(first.norm) || !ctx.jobNumbers.includes(Number(first.norm))) return null;
+  if (matchAt(tokens, 1, MONEY_WORDS) > 0 || matchAt(tokens, 1, CURRENCY) > 0) return null;
+  return { number: Number(first.norm), span: { start: 0, end: 1 } };
 }
 
 /** "{name} (ji, sahab, bhai) ki, ka or ke" at a position: a customer the shop has not seen. */
@@ -411,7 +422,7 @@ function pickAmounts(
     return (
       n.value >= 50 &&
       !aPlate &&
-      !o.labelEnds.has(n.start) &&
+      !(o.labelEnds.has(n.start) && tokens[n.start - 1]?.clause === tokens[n.start]?.clause) &&
       !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
     );
   });
@@ -497,7 +508,7 @@ type Read = ReturnType<typeof read>;
 function read(text: string, ctx: ParseCtx) {
   const { tokens } = tokenize(text);
   const newJob = findPhrase(tokens, NEW_JOB);
-  const job = findJob(tokens);
+  const job = findJob(tokens) ?? leadingJob(tokens, ctx);
   const undo = findPhrase(tokens, UNDO);
   const nums = findNumbers(tokens).filter((n) => !overlaps(n, job?.span) && !overlaps(n, undo));
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
@@ -506,13 +517,23 @@ function read(text: string, ctx: ParseCtx) {
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
   const priced = nums.filter((n) => !costs.some((c) => c.num === n));
-  // starts with nahi or galat and carries a value: a number, or a status word
-  const correction = startsNahi && (priced.length > 0 || st.idx.size > 0);
-  const amounts = pickAmounts(tokens, priced, ctx, {
-    correction,
-    newJob: newJob !== null,
-    labelEnds: tg.labelEnds,
+  // "1200 nahi 1500": the number after a nahi that stands between two numbers is the right one
+  const swapped = priced.find((n, k) => {
+    const b = priced[k + 1];
+    return (
+      b !== undefined && b.start === n.end + 1 && matchAt(tokens, n.end, CORRECTION_START) === 1
+    );
   });
+  const right = swapped ? priced[priced.indexOf(swapped) + 1] : undefined;
+  // starts with nahi or galat and carries a value: a number, or a status word
+  const correction = (startsNahi && (priced.length > 0 || st.idx.size > 0)) || right !== undefined;
+  const amounts = right
+    ? [right]
+    : pickAmounts(tokens, priced, ctx, {
+        correction,
+        newJob: newJob !== null,
+        labelEnds: tg.labelEnds,
+      });
   const pay = readPayment(tokens, amounts);
   const due = readDue(tokens);
   const who = readAssignee(tokens, ctx);

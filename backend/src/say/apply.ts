@@ -105,6 +105,16 @@ function customerName(said: string): { name: string; spoken: string | null } {
   return { name: latin, spoken: text };
 }
 
+/** A new customer, with the place that was said beside the name, so that two of one name can be told apart. */
+function insertNamed(shop: ShopDb, said: string, placeSaid: string | null): Promise<number> {
+  const place = placeSaid ? customerName(placeSaid) : null;
+  return shop.insertCustomer({
+    ...customerName(said),
+    place: place?.name ?? null,
+    placeSpoken: place?.spoken ?? null,
+  });
+}
+
 const jobTitle = (j: JobSummary) =>
   [j.number, j.customer ?? "?", [j.vehicle, j.plate_last4].filter(Boolean).join(" ")]
     .filter(Boolean)
@@ -172,13 +182,13 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
     case "customer": {
       const customerId =
         found.customer_id ??
-        (found.new_name ? await shop.insertCustomer(customerName(found.new_name)) : null);
+        (found.new_name ? await insertNamed(shop, found.new_name, u.target.place_said) : null);
       return { customerId, machineId: null };
     }
     case "none_fit": {
       const t = u.target;
       if (!t.customer_said) return null;
-      const customerId = await shop.insertCustomer(customerName(t.customer_said));
+      const customerId = await insertNamed(shop, t.customer_said, t.place_said);
       const v = t.vehicle_said ? customerName(t.vehicle_said) : null;
       const machineId = v
         ? await shop.insertMachine({
@@ -468,8 +478,7 @@ export async function applyUpdate(
     // The solo rule: always a new job with one update, under the customer when one is named.
     let customerId = found.customer_id;
     if (customerId === null && found.new_name) {
-      const c = customerName(found.new_name);
-      customerId = await shop.insertCustomer(c);
+      customerId = await insertNamed(shop, found.new_name, u.target.place_said);
     }
     jobId = (
       await shop.insertJob({
