@@ -635,7 +635,11 @@ function pickAmounts(
   ctx: ParseCtx,
   o: { correction: boolean; newJob: boolean; labelEnds: Set<number>; stolen: Set<number> },
 ): Num[] {
-  if (o.correction) return nums; // any number in a correction
+  // any number in a correction, except a bare "do" (give) that the number words read as 2
+  if (o.correction)
+    return nums.filter(
+      (n) => !(n.end - n.start === 1 && ["do", "दो"].includes(tokens[n.start]?.norm ?? "")),
+    );
   const money = nums.filter(
     (n) => n.hasCurrencyMark || (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)),
   );
@@ -696,7 +700,7 @@ const EVENING = new Set(["shaam", "sham", "raat", "evening", "night", "शाम
 const BAJE = new Set(["baje", "बजे", "o'clock", "oclock"]);
 /** "15000 km service", "5 litre oil", "2 ton AC": a reading or a size, never rupees. */
 const MEASURE_UNITS = new Set(
-  "km kms kilometre kilometer kilometres kilometers kmpl litre litres liter liters ltr ton tonne watt watts kw kva amp amps hp mm cc inch inches किलोमीटर लीटर टन वाट".split(
+  "km kms kilometre kilometer kilometres kilometers kmpl litre litres liter liters ltr ton tonne watt watts kw kva amp amps hp mm cc inch inches kg kgs gram grams gm ml volt volts ft feet foot meter metre meters metres mtr din दिन किलो किलोमीटर लीटर टन वाट".split(
     " ",
   ),
 );

@@ -173,7 +173,7 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
   app.get("/api/jobs/:id/bill", { onRequest: authHook }, async (req): Promise<BillMessage> => {
     if (req.auth.role === "technician") throw notAllowed();
     const id = Number((req.params as { id: string }).id);
-    if (!Number.isInteger(id) || id < 1) throw notFound();
+    if (!Number.isInteger(id) || id < 1 || id > 2_000_000_000) throw notFound();
     const q = req.query as { kind?: string; lang?: string };
     const kind = q.kind === "remind" ? "remind" : "bill";
     const lang = q.lang === "hi" ? "hi" : "en";

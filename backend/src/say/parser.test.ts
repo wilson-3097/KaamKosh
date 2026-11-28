@@ -1516,3 +1516,9 @@ test("Kannada, Bengali and Tamil: digits, number words, rupee words, received, d
     assert.deepEqual([x.amount, x.payment, x.status], [amount, payment, status], text);
   }
 });
+
+test('a measure or a bare "do" is never money (review 29 Nov)', () => {
+  assert.equal(p("60 kg ka motor badla 4000 rupaye").fields.amount, 4000);
+  assert.equal(p("100 ft wire daala, 1200 rupaye").fields.amount, 1200);
+  assert.notEqual(p("nahi, Salim ko do").fields.amount, 2);
+});

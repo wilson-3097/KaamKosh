@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import type { Deps } from "./app.ts";
 import { STT_URL } from "./config.ts";
 import { transcribe } from "./stt.ts";
+
+// AbortSignal.timeout timers do not keep the process alive; a test waiting on one needs something that does
+const keepAlive = setInterval(() => {}, 1000);
+after(() => clearInterval(keepAlive));
 
 const audio = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
 type Call = { url: string; init: RequestInit };

@@ -85,7 +85,8 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       waiting_parts: (j) => j.status === "waiting_parts",
       late: (j) => j.overdue,
       completed_today: (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
-      pending: (j) => j.due_amount > 0,
+      // pending money is the manager's: a technician's pending tab is empty and counts 0
+      pending: (j) => req.auth.role !== "technician" && j.due_amount > 0,
       this_week: (j) => dayKey(j.at) >= weekFrom,
       mine: (j) => j.status !== "completed" && j.assignee === me,
     };

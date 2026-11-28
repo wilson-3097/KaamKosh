@@ -210,7 +210,7 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
-const AGAIN = /\b(phir|fir se|dobara|again|ek aur)\b|फिर|दोबारा/i;
+const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
 
 /** The jobs with money due of the entry or customer a payment was said for, oldest first. */
 async function unpaidOf(found: Found, shop: ShopDb): Promise<{ id: number; due: number }[]> {

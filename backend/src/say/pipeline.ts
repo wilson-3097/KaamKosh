@@ -665,11 +665,11 @@ export async function commitHeld(
     // The save rolled back: the sentence waits again, unless it has waited too long (a save that keeps failing,
     // such as one whose job is gone, is dropped rather than retried every second for ever).
     await deps.db.query(
-      "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+      "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3 AND response IS NULL",
       [...claimed, row.response],
     );
     const stale = deps.now().getTime() - new Date(row.created_at).getTime() > HELD_GIVE_UP_MS;
-    await deps.db.query("UPDATE held_save SET state = $2 WHERE id = $1", [
+    await deps.db.query("UPDATE held_save SET state = $2 WHERE id = $1 AND state = 'committing'", [
       id,
       stale ? "cancelled" : "held",
     ]);

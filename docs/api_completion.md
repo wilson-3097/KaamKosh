@@ -89,7 +89,7 @@ Fields and routes were only added. Nothing changes for an app that does not send
 - `ok`: `true` worked, `false` failed, `null` waiting for the user's choice. `saved`: whether anything was written.
 - `what`: the reply. `changes[]`: `{ field, label, from, to }`, with the old amount in `from` for a correction. `created[]` (a job, the line items, a payment note), `updated[]`, `removed[]`.
 - `reason`: `{ code, text }` on failure. Codes: `no_open_job`, `job_unclear`, `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`, `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`, `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`.
-- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`.
+- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`, `amount_unusual` (section 30).
 - `next[]`: what to do now. `action` is `undo`, `commit` / `cancel` (with `held_id`), `say` (with an example sentence in `hint`), `choose` (send `text` back with `source: "choice"`, `job_id`, `create`), `open_job`, `open_chat`, `retry`, `type`, `ask_manager` or `ok`.
 - `job`, `items`, `money`: the job as it stands now with its line items and `{ total, paid, advance, due_amount, payment }`, when the reply is about a job.
 
@@ -193,7 +193,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 - **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server. **One script per screen** (design system rule 2): a Hindi screen shows only Devanagari, an English screen only English. See "Two scripts" below for which field to read.
 - **Money** is a whole number of rupees (`1500`). Show it as `₹1,500`.
 - **Dates.** `at`, `completed_at`, `deleted_at` are ISO timestamps in UTC (`2026-11-27T18:16:50.371Z`). `due` is an India calendar day (`2026-11-28`). Show times in India time (UTC+5:30, no daylight saving).
-- **Job status** is `new | in_progress | waiting_parts | completed`. **Payment** is `received | pending | null` (null: not said).
+- **Job status** is `new | in_progress | waiting_parts | completed`. **Payment** is `received | partial | pending | null` (null: not said; partial: part paid, the rest due).
 - **Errors** are `{ "error": "<code>" }` with a status:
 
 | Status | `error` | When |
@@ -201,13 +201,14 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 400 | `bad_request` | A field is missing or malformed, a text holds a NUL byte, or a `client_id` was already used on another route |
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
+| 403 | `not_allowed` | (also) a technician asking for a customer page (`GET /api/customers/:id`) |
 | 403 | `not_allowed` | A technician calls Hisaab, the chat, the jobs export (`export.csv`), the bill route, `GET/DELETE /api/words` or a customer merge. Sign-up answers `404 not_found` when the feature is off |
 | 404 | `not_found` | An id that does not exist, or belongs to another shop |
 | 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
 | 409 | `mobile_taken` | Sign-up: this number already has an account. Send the person to the login |
 | 413 | `too_large` | Text over 300 characters, or audio over 800,000 bytes |
-| 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
+| 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links, or more than 40 sentences a minute from one user on `/api/say`. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
 | 500, 503 | `server_error` | Anything unexpected |
 
 - **Once only.** Every call that saves takes a `client_id`: `POST /api/say`, `/api/undo`, `PATCH /api/jobs/:id`, `POST /api/jobs/:id/confirm`, `POST /api/jobs/confirm`, `POST /api/jobs/:id/payment`, `POST /api/updates/:id/decision` and `POST /api/ask`. Make a fresh random string (a UUID) for each user action, 1 to 64 characters. Sending the **same** `client_id` again to the **same** route returns the **same** answer and saves nothing twice. So when a request fails because the network dropped, resend with the same `client_id`. For a new action, make a new one. A `client_id` belongs to one route: the same string sent to another route is a `400 bad_request`.
@@ -289,7 +290,7 @@ No body. Returns `204` with no content. The token stops working.
 
 ## 7. `GET /api/jobs`
 
-Returns `{ "jobs": JobSummary[] }`.
+Returns `{ "jobs": JobSummary[], "counts", "groups" }` (the `JobList` type; section 23).
 
 - **Team shop:** jobs not completed first, then completed, each group by latest activity, newest first.
 - **Solo:** newest first.
@@ -504,7 +505,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 
 **`error`**: nothing was saved (screens D2, D3, D6, E1 to E3). `retry: true` means show a Retry button (the same `client_id` is safe to resend); `false` means the user should say or type it again. `doubt: true` means the server is unsure rather than failed ("Which job?", "No job by that name"): draw the **amber** badge; `doubt: false` is a real error: **red**.
 
-**`open_chat`**: reserved for the chat (not sent yet).
+**`open_chat`**: sent with a Hisaab question for older apps; the answer is already in `insight` (section 25), so a current app draws `insight.result` and ignores this card.
 
 ### Replies you should expect
 
@@ -901,7 +902,7 @@ All of this is made by the server; the app only draws it. All need a login. Type
 
 **`GET /api/today`** → `TodayStrip`: `sentences` saved today, `jobs_saved`, `money` received (null for a technician), `taps_saved` (an estimate: four a sentence), `line` for today and `month` for the month, both with a ready `line`. For the "value" strip and Hisaab.
 
-**`GET /api/jobs/:id/bill?kind=bill|remind`** → `BillMessage`: `text` (both scripts: items, total, received, due), `phone`, `wa_url` (a `wa.me` link with the English text, null without the customer's phone), `upi_url` (null unless `UPI_ID` is set in the server's `.env` and money is due) and `due`. Not for a technician (403). The app opens `wa_url`; the server sends nothing itself.
+**`GET /api/jobs/:id/bill?kind=bill|remind`** → `BillMessage`: `text` (both scripts: items, total, received, due), `phone`, `wa_url` (a `wa.me` link with the English text, or the Hindi text with `?lang=hi`; null without the customer's phone), `upi_url` (null unless `UPI_ID` is set in the server's `.env` and money is due) and `due`. Not for a technician (403). The app opens `wa_url`; the server sends nothing itself.
 
 **On every `/api/say` reply (new fields, additive):**
 - `heard`: `{text, spans: [{start, end, kind: "money"|"phone"|"name", value?}]}`. The sentence with each amount, phone number and the customer's name marked, so the app can highlight them and let the user fix a wrong one. Offsets are into `text`.
