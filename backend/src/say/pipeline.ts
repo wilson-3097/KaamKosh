@@ -41,7 +41,7 @@ import {
 } from "./apply.ts";
 import { check } from "./checks.ts";
 import { fastRule } from "./fastRules.ts";
-import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
+import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
 import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
@@ -839,6 +839,11 @@ async function decide(
   if (fast?.kind === "history_unnamed")
     return window ? DROPPED : history(emptyUnderstood("ask_history"));
 
+  // "nahi, Verma ji" after a save: the same sentence, for that customer's job.
+  if (given === null && !window) {
+    const moved = await otherName(input.text, last, req, shop, q, ctx, auth.sessionId, now, trace);
+    if (moved) return moved;
+  }
   // Step 6: understand.
   let u = given ?? parse(input.text, ctx);
   trace.read = u;
@@ -1007,22 +1012,60 @@ async function decide(
   const done = saved("update_job", out);
   // The bank: a customer with more open jobs than the one the words reached keeps the others for "doosra wala".
   const ref = checked.u.target.ref;
-  if (out.card.kind === "saved" && found.kind === "job" && found.chosen_by === "named" && ref) {
-    const others = (await shop.activeJobsOf(ref))
-      .map((j) => j.id)
-      .filter((id) => id !== found.job_id);
-    if (others.length > 0)
-      done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
+  if (out.card.kind === "saved" && found.kind === "job") {
+    const others =
+      ref && found.chosen_by === "named"
+        ? (await shop.activeJobsOf(ref)).map((j) => j.id).filter((id) => id !== found.job_id)
+        : [];
+    done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
   }
   return done;
 }
 
 const NO_OTHER = { hi: "दूसरा जॉब नहीं है।", en: "There is no other job to move it to." };
 
-/**
- * "nahi, doosra wala" right after a save: the same sentence goes to the customer's next open job, with no question.
- * The first save is taken back and the sentence is applied again, so the history shows one change, on the right job.
- */
+const readBank = async (q: Db, sessionId: string, last: LastChange | null, now: Date) => {
+  const rows = await q.query<{ bank: Bank | null }>(
+    "SELECT context -> 'bank' AS bank FROM session WHERE id = $1",
+    [sessionId],
+  );
+  const bank = rows[0]?.bank ?? null;
+  const fresh =
+    bank && last?.kind === "update" && now.getTime() - new Date(bank.at).getTime() < RECENT_MS;
+  return fresh ? bank : null;
+};
+
+/** Takes the last save back and says the same sentence again on another job, so the history shows one change. */
+async function moveSave(
+  bank: Bank,
+  jobId: number,
+  rest: number[],
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Done> {
+  const undone = await applyUndo(last, req, shop, now);
+  if (!undone.cleared) return { intent: "other_one", outcome: undone, last: undefined };
+  const out = await applyUpdate(
+    bank.u,
+    { kind: "job", job_id: jobId, chosen_by: "named" },
+    req,
+    bank.notes,
+    shop,
+    now,
+    { asks: false, create: false, page: null },
+  );
+  return {
+    intent: "other_one",
+    outcome: out,
+    last: out.change ?? null,
+    touched: jobId,
+    bank: { ...bank, jobs: rest, at: now.toISOString() },
+  };
+}
+
+/** "nahi, doosra wala" right after a save: the same sentence goes to the customer's next open job, with no question. */
 async function otherOne(
   last: LastChange | null,
   req: Req,
@@ -1032,34 +1075,45 @@ async function otherOne(
   now: Date,
   trace: Trace,
 ): Promise<Done> {
-  const rows = await q.query<{ bank: Bank | null }>(
-    "SELECT context -> 'bank' AS bank FROM session WHERE id = $1",
-    [sessionId],
-  );
-  const bank = rows[0]?.bank;
-  const fresh =
-    bank && last?.kind === "update" && now.getTime() - new Date(bank.at).getTime() < RECENT_MS;
-  const next = fresh ? bank.jobs[0] : undefined;
-  trace.bank = bank ?? null;
+  const bank = await readBank(q, sessionId, last, now);
+  trace.bank = bank;
+  const next = bank?.jobs[0];
   if (!bank || next === undefined)
     return { intent: "other_one", outcome: errorOutcome(NO_OTHER), last: undefined };
-  const undone = await applyUndo(last, req, shop, now);
-  if (!undone.cleared) return { intent: "other_one", outcome: undone, last: undefined };
-  const out = await applyUpdate(
-    bank.u,
-    { kind: "job", job_id: next, chosen_by: "named" },
-    req,
-    bank.notes,
-    shop,
-    now,
-    { asks: false, create: false, page: null },
+  return moveSave(bank, next, bank.jobs.slice(1), last, req, shop, now);
+}
+
+/**
+ * "nahi, Verma ji" right after a save: a name and nothing else. The sentence just saved goes to that customer's open
+ * job instead. Null when the words are anything more than a name that fits one other customer with an open job.
+ */
+async function otherName(
+  text: string,
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  ctx: Parameters<typeof parse>[1],
+  sessionId: string,
+  now: Date,
+  trace: Trace,
+): Promise<Done | null> {
+  const tokens = tokenize(text).tokens;
+  const skip = matchAt(tokens, 0, CORRECTION_START);
+  if (skip === 0 || skip >= tokens.length) return null;
+  const rest = text.slice(tokens[skip]?.start);
+  const bank = await readBank(q, sessionId, last, now);
+  if (!bank) return null;
+  const u = parse(rest, ctx);
+  const f = u.fields;
+  const bare = [f.amount, f.diagnosis, f.work_done, f.needs, f.status, f.payment].every(
+    (v) => v === null,
   );
-  const rest = bank.jobs.slice(1);
-  return {
-    intent: "other_one",
-    outcome: out,
-    last: out.change ?? null,
-    touched: next,
-    bank: rest.length > 0 ? { ...bank, jobs: rest, at: now.toISOString() } : null,
-  };
+  const ref = u.target.ref;
+  if (!bare || ref === null || ref === bank.u.target.ref) return null;
+  const job = (await shop.activeJobsOf(ref))[0];
+  if (!job) return null;
+  trace.bank = bank;
+  const moved = { ...bank, u: { ...bank.u, target: { ...bank.u.target, ref } } };
+  return moveSave(moved, job.id, [], last, req, shop, now);
 }

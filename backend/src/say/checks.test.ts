@@ -675,3 +675,36 @@ test("a translation of a sentence with a 'nahi' must be negative on each side, o
   if ("u" in p)
     assert.deepEqual(p.u.translations?.work_done, { hi: "ब्रेक पैड बदला", en: "Brake pad replaced" });
 });
+
+// ---------------------------------------------------------------- Phase 4: what a model gets wrong, and the check that holds
+
+test("a model's amount that is really a phone number, a job number, a count or a time is dropped", () => {
+  const cases: [string, number, string][] = [
+    ["Sharma ji ki Swift ka number 9876543210 hai", 9876543210, "number"],
+    ["job 141 ka kaam ho gaya", 141, "kaam ho gaya"],
+    ["Sharma ji ki Swift ke 4 tyre badle", 4, "4 tyre badle"],
+    ["Sharma ji ki Swift kal 3 baje aayegi, brake dekhna hai", 3, "brake dekhna hai"],
+  ];
+  for (const [text, amount, work] of cases) {
+    const r = check(update({ work_done: work, amount, amount_kind: "charged" }), text, TEAM_CTX);
+    assert.ok("u" in r && r.u.fields.amount === null, text);
+  }
+});
+
+test("a model's 'completed' on a sentence said of tomorrow is not kept", () => {
+  const r = check(
+    update({ work_done: "kaam", status: "completed" }),
+    "Sharma ji ki Swift ka kaam kal complete karenge",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r && r.u.fields.status === null);
+});
+
+test("a model's plate digits as the amount are dropped", () => {
+  const r = check(
+    update({ work_done: "brake pad badla", amount: 4521, amount_kind: "charged" }),
+    "Sharma ji ki Swift DL 4521 ka brake pad badla",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r && r.u.fields.amount === null);
+});

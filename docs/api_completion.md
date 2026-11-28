@@ -963,3 +963,9 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 **Quiet self-correction and the sentence trace (Phase 4, slice 1).**
 - "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 2 minutes) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
 - Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and, unlike `request_log`, is not pruned or deleted with the session; it goes with its shop.
+
+**More quiet corrections and wrong-data cases (Phase 4, slice 2).**
+- "nahi, Verma ji" (a name and nothing else) right after a save: the saved sentence moves to that customer's open job, as "doosra wala" does (`intent: "other_one"`). More words than a name, such as "nahi, 600" or "nahi, brake pad", are never read as a move.
+- A short plate ("DL 4521") is never money: the amount said after it is kept and the plate digits are not saved as a bill.
+- "kaam kal complete karenge" and "ho jayega" are said of tomorrow: the due day is set and nothing is marked completed.
+- Checks that already held, now pinned by tests: a model's amount that is really a phone number, a job number, a count ("4 tyre") or a time ("3 baje") is dropped, as are plate digits and a "completed" said of the future.

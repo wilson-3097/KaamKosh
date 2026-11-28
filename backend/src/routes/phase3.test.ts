@@ -128,3 +128,25 @@ test("'nahi, doosra wala' moves the last save to the customer's next open job; a
   const c = await kit.say(t, { text: "doosra wala" });
   assert.match(c.reply?.en ?? "", /no other job/);
 });
+
+test("'nahi, Verma ji' moves the last save to Verma ji's open job; more words than a name are not taken for it", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const made = await kit.say(t, {
+    text: "naya job Verma ji ki Activa, brake kharab hai",
+    create: "true",
+  });
+  assert.equal(made.receipt?.status, "saved", made.reply?.en);
+  const verma = made.card?.kind === "saved" ? made.card.job.id : null;
+  const a = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 800" });
+  const sharma = a.card?.kind === "saved" ? a.card.job.id : null;
+  const b = await kit.say(t, { text: "nahi, Verma ji" });
+  assert.equal(b.intent, "other_one", b.reply?.en);
+  const total = async (id: number | null) =>
+    (await kit.db.query<{ total: number }>("SELECT total FROM job WHERE id = $1", [id]))[0]?.total;
+  assert.equal(await total(verma), 800);
+  assert.notEqual(await total(sharma), 800);
+  // "nahi, 600" is a correction of the amount, never a move to somebody.
+  const c = await kit.say(t, { text: "nahi, 600" });
+  assert.notEqual(c.intent, "other_one");
+});

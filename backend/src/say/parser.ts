@@ -550,6 +550,18 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
   return null;
 }
 
+const WILL_BE = new Set(
+  "hoga hogi honge jayega jayegi jaayega jaayegi jayenge ho जाएगा होगा होगी".split(" "),
+);
+/** A future verb in the same clause, within three words after a status word. */
+function saidOfFuture(tokens: Tok[], from: number, clause: number | undefined): boolean {
+  for (let k = from; k < from + 3 && tokens[k] !== undefined && tokens[k]?.clause === clause; k++) {
+    const w = tokens[k]?.norm ?? "";
+    if (w !== "ho" && (FUTURE_VERBS.has(w) || WILL_BE.has(w))) return true;
+  }
+  return false;
+}
+
 function readStatus(tokens: Tok[], labelEnds: Set<number>) {
   const marks: [Phrase[], NonNullable<Fields["status"]>][] = [
     [COMPLETED, "completed"],
@@ -571,6 +583,11 @@ function readStatus(tokens: Tok[], labelEnds: Set<number>) {
       [len, kind] = [dd, "completed"];
     if (len === 0) {
       i++;
+      continue;
+    }
+    // "kaam kal complete karenge", "ho jayega": said of the future, nothing is completed yet (Phase 4 repair case).
+    if (kind === "completed" && saidOfFuture(tokens, i + len, tokens[i]?.clause)) {
+      i += len;
       continue;
     }
     for (let j = i; j < i + len; j++) idx.add(j);
@@ -724,9 +741,20 @@ const PLATE = new RegExp(
   `(?<![\\p{L}\\p{N}])(?:${STATES})[\\s-]?\\d{1,2}(?:[a-z]{1,3}(?:[\\s-][a-z]{1,3})?|[\\s-][a-z]{1,3})[\\s-]?\\d{4}(?![\\p{L}\\p{N}])`,
   "giu",
 );
+// A state code in capitals and four digits, with no series letters ("DL 4521"): a plate said short, never money.
+const PLATE_BARE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${STATES.toUpperCase()})[\\s-]?\\d{4}(?![\\p{L}\\p{N}])`,
+  "gu",
+);
 function plateSpans(text: string, tokens: Tok[]): Span[] {
   const cued = findPhrase(tokens, PLATE_CUE) !== null;
   const out: Span[] = [];
+  for (const m of text.matchAll(PLATE_BARE)) {
+    const from = m.index ?? 0;
+    const to = from + m[0].length;
+    const inside = tokens.flatMap((t, i) => (t.start >= from && t.end <= to ? [i] : []));
+    out.push({ start: inside[0] ?? 0, end: (inside[inside.length - 1] ?? -1) + 1 });
+  }
   for (const m of text.matchAll(PLATE)) {
     const code = m[0].slice(0, 2);
     const apart = /[\s-]/.test(m[0]);

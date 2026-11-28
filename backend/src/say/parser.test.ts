@@ -1402,3 +1402,26 @@ test("Phase 2: plates and colours stay out of the work, a model is one word, 'ka
   assert.equal(p("kal aayenge Gupta ji, gaadi laenge", SOLO_CTX).fields.due, "tomorrow");
   assert.equal(p("Gupta ji kal aaye the, 500 liye", SOLO_CTX).fields.due, null);
 });
+
+// ---------------------------------------------------------------- Phase 4: wrong-data cases found by probing
+
+test("a short plate ('DL 4521') is never money, and the amount said after it is kept", () => {
+  const u = p("Sharma ji ki Swift DL 4521 ka brake pad badla 800", TEAM_CTX);
+  assert.equal(u.fields.amount, 800);
+  assert.equal(p("Sharma ji ki Swift DL 4521 ka brake pad badla", TEAM_CTX).fields.amount, null);
+});
+
+test("'kaam kal complete karenge' and 'ho jayega' are said of tomorrow: due set, nothing completed", () => {
+  for (const said of [
+    "Sharma ji ki Swift ka kaam kal complete karenge",
+    "Sharma ji ki Swift ka kaam kal tak complete ho jayega",
+  ]) {
+    const u = p(said, TEAM_CTX);
+    assert.equal(u.fields.status, null, said);
+    assert.equal(u.fields.due, "tomorrow", said);
+  }
+  assert.equal(
+    p("Sharma ji ki Swift ka kaam complete ho gaya", TEAM_CTX).fields.status,
+    "completed",
+  );
+});
