@@ -4,7 +4,7 @@
 // the model: the rules never read one.
 import type { GroupBy, InsightQuery, Measure, PeriodAsked } from "@kaamkosh/shared/types";
 import { workTypeOf } from "../recompute.ts";
-import { findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
+import { EARNED_Q, findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
 import { nameKey } from "../say/names.ts";
 import { type Tok, tokenize } from "../say/numbers.ts";
 import { parse } from "../say/parser.ts";
@@ -21,10 +21,14 @@ const MEASURES: [Measure, Phrase[]][] = [
   ],
   [
     "earned",
-    phrases(
-      "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
-      "कमाया, कमाई, कितना मिला",
-    ),
+    [
+      ...EARNED_Q,
+      ...phrases("paisa diya, paise diye, kisne diya", "पैसा दिया, पैसे दिए, किसने दिया"),
+      ...phrases(
+        "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
+        "कमाया, कमाई, कितना मिला",
+      ),
+    ],
   ],
   [
     "spent",
@@ -76,7 +80,13 @@ const GROUPS: [GroupBy, Phrase[]][] = [
   ["month", phrases("har mahine, mahine ke hisaab se", "हर महीने, महीने के हिसाब से")],
   ["week", phrases("har hafte, hafte ke hisaab se", "हर हफ्ते, हर हफ़्ते")],
   ["work_type", phrases("kis kaam, kaam ke hisaab se", "किस काम, काम के हिसाब से")],
-  ["customer", phrases("kis customer, kiska, kiske", "किस customer, किसका, किसके")],
+  [
+    "customer",
+    phrases(
+      "kis customer, kiska, kiske, kisne diya, kisne paise diye",
+      "किस customer, किसका, किसके, किसने दिया",
+    ),
+  ],
   ["technician", phrases("kisne", "किसने")],
 ];
 

@@ -40,6 +40,7 @@ export type LastChange = {
   log_ids?: number[];
   /** P1 item 10: the parts-cost row saved with the update, just before it; removed with it. */
   cost_id?: number;
+  paid_id?: number;
   /** The newest change_log id when the change was made: any later row on the job is someone else's change. */
   log_max?: number;
   /** The job's confirmed_at when the change was made: a different one now means it was confirmed since. */
@@ -294,6 +295,7 @@ export async function applyNewJob(
     : undefined;
   const due = dueDate(f.due, now);
   const job = await shop.insertJob({
+    visitTime: u.visit_time ?? null,
     customerId: place.customerId,
     machineId: place.machineId,
     complaint: f.complaint,
@@ -444,6 +446,25 @@ export async function applyUpdate(
     return { ...errorCard(reply.r14(), true), change: null };
   }
 
+  // Money that restates or lowers the bill is saved as the bill itself, so it never adds up: "100 kam kiye" is the
+  // total less 100; the same amount as the total, said at hand-over with completed, is that total again.
+  if (found.kind === "job" && !paymentNote) {
+    const total = (await shop.summary(found.job_id)).total;
+    if (u.discount !== undefined) {
+      if (total <= 0 || u.discount > total) return { ...errorCard(reply.r19()), change: null };
+      u = {
+        ...u,
+        fields: { ...u.fields, amount: total - u.discount, amount_kind: "total", payment: null },
+      };
+    } else if (
+      u.fields.amount !== null &&
+      (u.fields.amount_kind ?? "charged") === "charged" &&
+      u.fields.status === "completed" &&
+      total > 0 &&
+      u.fields.amount === total
+    )
+      u = { ...u, fields: { ...u.fields, amount_kind: "total" } };
+  }
   const f = u.fields;
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 
@@ -539,6 +560,27 @@ export async function applyUpdate(
           "",
         )
       : undefined;
+  // "500 liye, 200 baaki": the 500 received is a payment row of its own, saved before the update like a parts cost.
+  const paidId =
+    u.paid_now !== undefined && !costOnly
+      ? await shop.insertUpdate({
+          ...row,
+          transcript: "",
+          diagnosis: null,
+          work: null,
+          needs: null,
+          amount: u.paid_now,
+          kind: "payment",
+          payment: "received",
+          status: null,
+          translations: {
+            transcript: {
+              hi: `₹${u.paid_now} मिले`,
+              en: `₹${u.paid_now.toLocaleString("en-IN")} received`,
+            },
+          },
+        })
+      : undefined;
   const updateId = costOnly
     ? await costRow(status, u.translations ?? {})
     : await shop.insertUpdate({
@@ -553,6 +595,7 @@ export async function applyUpdate(
         translations: u.translations ?? {},
       });
   if (u.items && u.items.length > 0 && !costOnly) await shop.insertItems(jobId, updateId, u.items);
+  if (u.visit_time && !costOnly) await shop.setVisitTime(jobId, u.visit_time);
   await shop.recompute(jobId);
 
   const summary = await shop.summary(jobId);
@@ -584,6 +627,11 @@ export async function applyUpdate(
   // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.
   if (paymentNote && summary.total > 0 && summary.total !== f.amount)
     extra.push(reply.r3(summary.total));
+  if (u.paid_now !== undefined && f.amount !== null)
+    extra.push({
+      hi: `₹${u.paid_now} मिले, ₹${f.amount - u.paid_now} बाकी।`,
+      en: `₹${u.paid_now.toLocaleString("en-IN")} received, ₹${(f.amount - u.paid_now).toLocaleString("en-IN")} due.`,
+    });
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
   const note =
@@ -626,6 +674,7 @@ export async function applyUpdate(
       at: now.toISOString(),
       made_job: madeJob,
       ...(costId !== undefined && { cost_id: costId }),
+      ...(paidId !== undefined && { paid_id: paidId }),
     },
   };
 }
@@ -821,7 +870,11 @@ export async function applyUndo(
   const rows =
     last.kind === "badlav"
       ? []
-      : [last.update_id, ...(last.cost_id !== undefined ? [last.cost_id] : [])];
+      : [
+          last.update_id,
+          ...(last.cost_id !== undefined ? [last.cost_id] : []),
+          ...(last.paid_id !== undefined ? [last.paid_id] : []),
+        ];
   if (
     (await shop.hasUpdatesAfter(jobId, last.update_id)) ||
     (since !== null
@@ -843,6 +896,7 @@ export async function applyUndo(
   }
   await shop.markUpdateDeleted(last.update_id, req.userId, now);
   if (last.cost_id !== undefined) await shop.markUpdateDeleted(last.cost_id, req.userId, now);
+  if (last.paid_id !== undefined) await shop.markUpdateDeleted(last.paid_id, req.userId, now);
   if (last.made_job) await shop.markJobDeleted(jobId, req.userId, now);
   else await shop.recompute(jobId);
   return {

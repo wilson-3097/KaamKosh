@@ -52,12 +52,56 @@ Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11
 
 Fields were only added; `payment` gained a value.
 
-- **`GET /api/jobs/:id` returns `items: { id, description, amount, minutes: number | null }[]`.** "TV ke 1000, fans ke 500, tube light ke 200" (or the long English sentence) is saved as three items and the job total is their sum (1700). Render it as the form's task table. An undo or a deleted update removes its items. `minutes` is always null for now (not read from speech yet).
-- **Job summaries (list and detail) gain `paid`, `advance`, `due_amount` and `visit_time`.** `paid` is the money received (never above `total`), `due_amount` is `total - paid`. `advance` is what was received before the work was marked done; a solo worker's first update is already "done", so it reads 0 there. `visit_time` is null for now (not read from speech yet).
+- **`GET /api/jobs/:id` returns `items: { id, description, amount, minutes: number | null }[]`.** "TV ke 1000, fans ke 500, tube light ke 200" (or the long English sentence) is saved as three items and the job total is their sum (1700). Render it as the form's task table. An undo or a deleted update removes its items. `minutes` is always null for now (not read from speech yet). If the amount of an update with items is corrected so that the items no longer add up, `items` leaves them out; an undo brings them back.
+- **Job summaries (list and detail) gain `paid`, `advance`, `due_amount` and `visit_time`.** `paid` is the money received (never above `total`), `due_amount` is `total - paid`. `advance` is what was received before the work was marked done; a solo worker's first update is already "done", so it reads 0 there. `visit_time` is `"HH:MM"` (24 hour clock) when a visit time was said with a new job or an update ("naya job Priya, geyser ki repair, kal subah 10 baje", "shaam 5 baje", "3:30 baje", "10 am"); "kal" or "aaj" before it sets the due day. Otherwise null.
 - **`payment` can be `"partial"`:** the last word was "received" but `paid` is below `total` ("500 advance mila" on a 1700 job: paid 500, due 1200). "1200 mil gaye" then makes it `"received"`. Insight rows grouped by payment can say `partial`.
 - **"advance diye / mila" counts as money received.**
 - **Summary questions:** "last week" / "pichhle hafte" answers `figures`; ask day by day ("din ke hisaab se", "day wise") for `series` (chart) and a list of jobs for `table`.
-- **Not done yet:** editing an amount on an update that has items leaves the items as they were; visit time and per-item minutes are not parsed.
+- **Main mic:** "total kitna aaya", "aaj kitna aaya" and "<known customer> ka kitna baaki hai" now open the accounts chat (`open_chat`, answered by `/api/ask`) instead of answering a count of today's jobs or the whole shop's pending money.
+- **Part payment in one sentence:** "500 liye, 200 baaki" (either order) saves a bill of ₹700 and a payment row of ₹500: the job is `payment: "partial"`, `paid` 500, `due_amount` 200, the reply adds "₹500 received, ₹200 due." One undo takes both back. "500 liye, 800 liye" (two payments) still keeps the first and says so.
+- **Money fixes:** the same amount said again with "completed" ("gaadi de di, 1500 rupaye" after a 1500 bill) restates the bill and adds nothing (it doubled it to 3000 before). "100 kam kiye", "50 chhod diye", "discount" lower the bill: saved as a `total` row of the bill less the discount; more than the bill is an error.
+- **Also:** "sabse zyada paisa kisne diya?" opens the chat (earned, per customer); a count the model invents for a sentence the rules do not read ("kal ka plan kya hai") is refused and answers "not understood".
+- **Not done yet:** per-item minutes are not parsed; a visit sentence that names a new customer without "naya job" ("Michael ke ghar kal 10 baje jaana hai") is not understood; the reply to a per-customer question does not name the customer.
+
+## Changed on 28 Nov, late night (read back, then save; earlier jobs) — CONTRACT CHANGE for the frontend
+
+Fields and routes were only added. Nothing changes for an app that does not send `hold`.
+
+- **`POST /api/say` takes an optional form field `hold=true`.** A sentence that would save something (card `saved`) is then **not saved**: the reply carries `held: { id, commit_after_ms: 4000 }`, `reply` is the read-back (the facts without the closing "Saved."), and `card.can_undo` is false. Questions, answers and errors are never held and come back as before.
+- **`POST /api/held/:id/commit`** saves it now (the same save as without `hold`, run for real); **`POST /api/held/:id/cancel`** drops it. Both answer `{ status: "committed" | "cancelled", response: SayResponse | null }` and are safe to repeat (a second call answers what the first did; a commit after a cancel stays cancelled). Another user's id is a 404; a call while the commit is running is a 409 `in_progress`.
+- **What the app does:** read the reply aloud, show a countdown and a cancel button, call commit when `commit_after_ms` passes in silence (or on "haan" or a tap), cancel on "nahi" or a tap.
+- **Spoken answers:** while a sentence is held, a next sentence of only "haan", "theek hai", "ok", "save karo" (and the Devanagari forms) commits it and answers with the saved response; "nahi", "cancel", "rehne do" drops it (`intent: "cancel_held"`, reply "Okay, nothing saved."). Any other sentence commits the held one first, then runs, so "nahi, 1200" corrects the record just saved.
+- **If the app never calls back,** the server saves the held sentence after 20 seconds.
+- **`GET /api/jobs/:id` returns `earlier: { id, number, at, work, amount }[]`:** up to five other jobs of the same customer, newest first ("Earlier here" on the job page); empty when the job has no customer.
+
+## Changed on 28 Nov, late night (the receipt on every reply) — CONTRACT CHANGE for the frontend
+
+`POST /api/say`, `/api/undo`, `/api/held/:id/commit` and the other action routes that answer a `SayResponse` now carry **`receipt`** (added; nothing removed). It answers, in both scripts: what happened, what was updated, did it work, if not why, and what next, so the app does not have to ask the user to speak and confirm again.
+
+- `status`: `saved` (kept) | `held` (read back, not saved yet) | `answered` (a read) | `needs_input` (a choice is asked) | `done` (an undo, the OK) | `failed` (nothing saved).
+- `ok`: `true` worked, `false` failed, `null` waiting for the user's choice. `saved`: whether anything was written.
+- `what`: the reply. `changes[]`: `{ field, label, from, to }`, with the old amount in `from` for a correction. `created[]` (a job, the line items, a payment note), `updated[]`, `removed[]`.
+- `reason`: `{ code, text }` on failure. Codes: `no_open_job`, `job_unclear`, `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`, `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`, `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`.
+- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`.
+- `next[]`: what to do now. `action` is `undo`, `commit` / `cancel` (with `held_id`), `say` (with an example sentence in `hint`), `choose` (send `text` back with `source: "choice"`, `job_id`, `create`), `open_job`, `open_chat`, `retry`, `type`, `ask_manager` or `ok`.
+- `job`, `items`, `money`: the job as it stands now with its line items and `{ total, paid, advance, due_amount, payment }`, when the reply is about a job.
+
+Every voice state drawn in the web "voice panel, every state" screen has a receipt: saved, new job, no job for the name (`no_open_job` with a say hint to start one), several jobs fit, which job (`needs_input`), amount not clear (`warnings`), two amounts, correction (from and to), undo, nothing heard, no network, no mic, not understood, job closed, only the manager, not available yet, sab theek hai.
+
+## Changed on 28 Nov, late night (web screens: customer page, export, team today) — CONTRACT CHANGE for the frontend
+
+Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only added.
+
+- **`GET /api/customers/:id` → `CustomerPage`** (Customer page, "All jobs here"): `customer { id, name, name_hi, place, place_hi, phone, since }` ("Customer since Aug 2026"), `jobs[]` (every `JobSummary`, newest first: date, work, amount, payment), `stats { jobs, earned, paid, pending }` ("From Sharma ji: Jobs 3, Earned, Pending") and `latest` (the newest job in full, the selected job panel). 404 for another shop's customer.
+- **`POST /api/customers/:id/merge` `{ into }`** ("Merge customer"): moves every job and vehicle to `into`, removes the customer. 403 for a technician, 404 when either is not in the shop or they are the same, 400 for a bad body.
+- **`JobSummary.customer_id`** (new; null for a job with no customer) links a row to the customer page.
+- **`GET /api/jobs/export.csv`** ("Export"): the shop's jobs as CSV (`Job, Date, Customer, Vehicle, Work, Status, Total, Paid, Due, Payment`); a cell that starts with `= + - @` is made text.
+- **`GET /api/jobs/:id`** adds `neighbors { prev_id, next_id }` (Previous and Next on the web job page, by job number) and `job.visit_number` ("3rd visit" of this vehicle; null with no vehicle).
+- **`GET /api/summary` (manager) `by_technician[]`** adds `done_today` ("Team today: 2 open · 0 done today").
+- **`GET /api/me/work`** adds `counts { employer, self, since }` ("Employer attested 31", "Self recorded 7", "since Jun 2026").
+- **`DELETE /api/ask`** ("Clear" on the Ask page): deletes the caller's chat history, 204; 403 for a technician.
+- **`GET /api/hisaab?month=2026-10`** (the Hisaab month picker): the same six insights for that month (a past month runs the whole month; the six-month chart ends at it). A later or malformed month is a 400.
+- **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the right-column voice panel (every state has a `receipt`).
 
 ## Coming next, by phase (contract notes for the frontend)
 

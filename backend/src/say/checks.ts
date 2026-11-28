@@ -75,7 +75,16 @@ export function check(
         ? out.items
         : undefined;
   }
-  const priced = out.items !== undefined && out.items.length > 0;
+  // A bill said as "500 liye, 200 baaki" is 700, a sum no one said: it stands when both parts were said.
+  const found0 = findAmounts(text, ctx);
+  const split =
+    out.paid_now !== undefined &&
+    found0.includes(out.paid_now) &&
+    f.amount !== null &&
+    found0.includes(f.amount - out.paid_now);
+  if (out.paid_now !== undefined && !split) delete out.paid_now;
+  if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
+  const priced = (out.items !== undefined && out.items.length > 0) || split;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
     if (!found.includes(f.amount)) {

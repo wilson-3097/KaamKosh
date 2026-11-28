@@ -22,7 +22,10 @@ export function rulesDecide(rules: Understood, text: string): boolean {
     intent === "decide" ||
     intent === "remove_job" ||
     intent === "edit_field" ||
-    ((intent === "update_job" || intent === "new_job") && (rules.items?.length ?? 0) >= 2) ||
+    ((intent === "update_job" || intent === "new_job") &&
+      ((rules.items?.length ?? 0) >= 2 ||
+        rules.paid_now !== undefined ||
+        rules.discount !== undefined)) ||
     (intent === "unknown" && hasMeasure(text))
   );
 }
@@ -61,6 +64,9 @@ function saysCommand(model: Understood, rules: Understood, text: string): boolea
 export function withRulesFill(model: Understood, rules: Understood, text = ""): Understood | null {
   if (model.intent === "unknown" && rules.intent !== "unknown") return null;
   if (COMMANDS.includes(rules.intent)) return null;
+  // A count the rules do not read ("kal ka plan kya hai") is no count: a model's guess would answer today's numbers.
+  if ((model.intent === "ask_today" || model.intent === "ask_count") && rules.intent === "unknown")
+    return null;
   if (COMMANDS.includes(model.intent) && !saysCommand(model, rules, text)) return null;
   if (!WORK.includes(model.intent) || !WORK.includes(rules.intent)) return model;
   const m = model.fields;
@@ -72,6 +78,11 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
   }
   for (const k of FACTS) if (m[k] === null) fields[k] = r[k] as never;
   if (TEXTS.every((k) => m[k] === null)) for (const k of FILLED) fields[k] = r[k];
-  const out = { ...model, intent: rules.intent, fields };
+  const out = {
+    ...model,
+    intent: rules.intent,
+    fields,
+    ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),
+  };
   return JSON.stringify(out) === JSON.stringify(model) ? model : out;
 }

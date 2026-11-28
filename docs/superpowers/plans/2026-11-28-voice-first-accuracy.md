@@ -87,6 +87,8 @@ This is a fix for what is on main now, so it ships on its own, before any migrat
 
 ### Phase 1b. Read back, then save (Wilson, 28 Nov)
 
+**Status, 28 Nov late night:** the backend is built (`hold=true`, `held_save`, commit and cancel routes, "haan" and "nahi" by voice, the 20 second server sweep). Differences from the text below: the preview is a transaction rolled back, the app opts in with `hold=true` (so nothing changes until the frontend sends it), and a cancelled read-back answers `cancel_held`. The frontend part (reading aloud, the countdown, calling commit) is not built.
+
 A misheard sentence must not be saved and then fixed. It is read back first, and saved only after that.
 
 - **Held, not saved.** A sentence that would change something is understood, checked and matched to its job as today. The save then runs once in a transaction that is rolled back, which builds the reply and the card without keeping anything. The understood result waits in a new table, `held_save`, and the reply carries `held: { id, commit_after_ms }`.
@@ -106,7 +108,7 @@ A misheard sentence must not be saved and then fixed. It is read back first, and
 
 ### Phase 1c. The money decisions
 
-**Status, 28 Nov night:** the ledger part is built and pushed (`7f971b4`): `job.paid`, `job.advance`, `payment: "partial"`, `due_amount`, and priced line items (`job_item`). Still open here: discount, split-bill wording, restatement, "500 liye, 200 baaki" in one sentence, the model-amount replacement, named counts, and the मिले tap paying the due. Not as written below: `job_update` has no `paid` column, because `paid` is derived from the received updates.
+**Status, 28 Nov late night:** "500 liye, 200 baaki" (bill 700, paid 500) is built. **Earlier:** the ledger part is built and pushed (`7f971b4`): `job.paid`, `job.advance`, `payment: "partial"`, `due_amount`, and priced line items (`job_item`). Still open here: discount, split-bill wording, restatement, "500 liye, 200 baaki" in one sentence, the model-amount replacement, named counts, and the मिले tap paying the due. Not as written below: `job_update` has no `paid` column, because `paid` is derived from the received updates.
 
 The sentences of each fix become tests. They are gathered into the golden set that Phase 8 measures the models with.
 

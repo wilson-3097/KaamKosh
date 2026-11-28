@@ -96,3 +96,15 @@ Wilson asked that every job be stored as listed fields a form can show: where, w
 - **`payment` gained `partial`.** This is Phase 1c's part-payment decision, built the small way: from the received updates, with no new update column.
 - **Known limits, kept on purpose for now:** a solo job's `advance` reads 0 (its first update is already completed); editing the amount of an update that has items leaves the items as they were; `visit_time` and per-item `minutes` exist but are not read from speech.
 - **Summaries.** The existing `figures | table | series | compare` results already carry what a table or chart needs, so no new result kind. Day by day gives `series`.
+
+## 28 Nov, night: visit time is read by the rules only
+
+`Understood.visit_time` ("HH:MM") is read from "subah 10 baje", "3:30 baje", "10 am" by the parser and carried through the model path by `withRulesFill`. The model schema was not widened: a time is a fact the rules read exactly, and a model that guesses a clock time is a wrong visit. It is saved on the job, not logged, so an undo does not clear it. A visit sentence with an unknown name and no "naya job" is still not understood: reading it as a new job made jobs with no customer.
+
+## 28 Nov, late night: read back, then save is opt-in and preview-by-rollback
+
+The held reply is built by running the real save inside a transaction that is rolled back, so the reply and card can never differ from what a commit saves. The app opts in with `hold=true`: the shipped frontend is unchanged until it sends it. The commit re-runs the stored understood reading (no model call). The server sweep lives in `server.ts`, not `buildApp`, so tests stay exact (`sweepHeld` is tested directly).
+
+## 28 Nov, late night: the receipt is derived from the response
+
+`say/receipt.ts` builds the receipt from the finished `SayResponse` (card, reply, intent), inside the same transaction so the job's items are current, and the reason code from the closed set of failure replies. No reply path can skip it: `execute`, the plain failures of the route, the spoken cancel and the held reply all pass through it. A held reply's receipt is the same facts with `commit` and `cancel` as the first next actions.

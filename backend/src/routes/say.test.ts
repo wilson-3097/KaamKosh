@@ -1567,3 +1567,93 @@ test("a job said with priced tasks is stored as line items, with the total, and 
   assert.deepEqual([d3.job.paid, d3.job.due_amount, d3.job.payment], [1700, 0, "received"]);
   await kit.say(imran, { text: "undo" });
 });
+
+test("a visit time said with a new job is saved on it, with the day", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, { text: "naya job Michael, TV ki repair, kal subah 10 baje" });
+  assert.equal(r.card?.kind, "saved");
+  const id = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const row = (
+    await kit.db.query<{ visit_time: string | null; due: string | null }>(
+      "SELECT visit_time, due_date::text AS due FROM job WHERE id = $1",
+      [id],
+    )
+  )[0];
+  assert.equal(row?.visit_time, "10:00");
+  assert.ok(row?.due);
+});
+
+test("correcting the amount of a priced job hides items that no longer add up; an undo brings them back", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
+  });
+  const jobId = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const items = async () =>
+    (
+      JSON.parse(
+        (
+          await kit.app.inject({
+            method: "GET",
+            url: `/api/jobs/${jobId}`,
+            headers: { authorization: `Bearer ${imran}` },
+          })
+        ).body,
+      ) as JobDetail
+    ).items.length;
+  assert.equal(await items(), 3);
+  await kit.say(imran, { text: "nahi, 1500" });
+  assert.equal(await items(), 0);
+  await kit.say(imran, { text: "undo" });
+  assert.equal(await items(), 3);
+});
+
+test("'500 liye, 200 baaki' saves a bill of 700 with 500 paid and 200 due, and an undo takes both back", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, { text: "Sharma ji ka MCB badla, 500 liye, 200 baaki" });
+  assert.equal(r.card?.kind, "saved");
+  const id = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const money = async () =>
+    (
+      await kit.db.query<{ total: number; paid: number; payment: string | null }>(
+        "SELECT total, paid, payment FROM job WHERE id = $1",
+        [id],
+      )
+    )[0];
+  assert.deepEqual(await money(), { total: 700, paid: 500, payment: "partial" });
+  await kit.say(imran, { text: "undo" });
+  const gone = (
+    await kit.db.query<{ n: number }>(
+      "SELECT count(*) AS n FROM job_update WHERE job_id = $1 AND deleted_at IS NULL",
+      [id],
+    )
+  )[0]?.n;
+  assert.equal(Number(gone), 0, "the bill and the payment row are both taken back");
+});
+
+test("the same bill said again at hand-over adds nothing, and a discount lowers the bill", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login("9000000002", "2222");
+  const total = async () =>
+    Number(
+      (
+        await kit.db.query<{ total: number }>(
+          `SELECT total FROM job WHERE number = 141 AND shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000002')`,
+        )
+      )[0]?.total,
+    );
+  await kit.say(meena, { text: "Sharma ji ki Swift, brake pad lagaye, 1500 rupaye" });
+  assert.equal(await total(), 1500);
+  await kit.say(meena, { text: "Sharma ji ki Swift, gaadi de di, 1500 rupaye" });
+  assert.equal(await total(), 1500, "restated, not added");
+  await kit.say(meena, { text: "Sharma ji ki Swift, 100 kam kiye" });
+  assert.equal(await total(), 1400);
+  await kit.say(meena, { text: "Sharma ji ki Swift, 50 chhod diye" });
+  assert.equal(await total(), 1350);
+  const over = await kit.say(meena, { text: "Sharma ji ki Swift, 9000 kam kiye" });
+  assert.equal(over.card?.kind, "error");
+  assert.equal(await total(), 1350);
+});

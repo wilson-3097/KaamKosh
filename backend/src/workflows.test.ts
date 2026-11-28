@@ -199,7 +199,7 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
   }
 
   // D5: replies 3 to 5 come apart from the box as well as in the reply.
-  const d5 = await kit.say(raju, { text: "Sharma ji ki Swift, 500 liye, 200 baaki" });
+  const d5 = await kit.say(raju, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
   assert.equal(d5.card?.kind === "saved" && d5.card.note?.en, "Two amounts heard. Kept ₹500.");
   assert.equal(d5.card?.kind === "saved" && d5.card.old_amount, null);
   const plain = await kit.say(raju, { text: "Sharma ji ki Swift, kaam chalu hai" });
@@ -236,7 +236,7 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
     (await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM job_update"))[0]?.n,
     before,
   );
-  const two = await kit.say(t, { text: "Sharma ji ki Swift, 500 liye, 200 baaki" });
+  const two = await kit.say(t, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
   assert.match(two.reply?.en ?? "", /Two amounts heard\. Kept ₹500\.$/);
   const j = (await jobsOf(kit, t)).find((x) => x.number === 141);
   assert.deepEqual(

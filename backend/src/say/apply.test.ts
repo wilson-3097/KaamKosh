@@ -292,7 +292,7 @@ test("money: paid first, then charged, the total is 1500", async () => {
     nowOf(w),
   );
   if (out.card.kind === "saved") assert.equal(out.card.job.total, 1500);
-  assert.doesNotMatch(out.reply.en, /total/i);
+  assert.doesNotMatch(out.reply.en, /job total/i);
 });
 
 test("a second charged amount adds reply 3", async () => {

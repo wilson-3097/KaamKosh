@@ -39,9 +39,10 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
   assert.ok(list.slice(7).every((j) => j.status === "completed"));
   const j141 = list.find((j) => j.number === 141);
   assert.deepEqual(
-    { ...j141, id: 0 },
+    { ...j141, id: 0, customer_id: 0 },
     {
       id: 0,
+      customer_id: 0,
       number: 141,
       customer: "Sharma ji",
       customer_hi: "शर्मा जी",
@@ -285,4 +286,21 @@ test("GET /api/jobs is the session check and ONE list statement, for a shop and 
     assert.equal(seen.length, 2, seen.join("\n---\n"));
     assert.match(seen[0] ?? "", /FROM session s/);
   }
+});
+
+test("a job page lists the customer's earlier jobs, newest first, never itself", async () => {
+  const kit = await makeKit();
+  const token = await kit.login(...RAJU);
+  const list = await jobs(kit, token);
+  const j141 = list.find((j) => j.number === 141) as JobSummary;
+  const res = await kit.app.inject({
+    method: "GET",
+    url: `/api/jobs/${j141.id}`,
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const d = JSON.parse(res.body) as JobDetail;
+  assert.ok(d.earlier.length >= 1);
+  assert.ok(d.earlier.every((e) => e.id !== j141.id));
+  const times = d.earlier.map((e) => e.at);
+  assert.deepEqual(times, [...times].sort().reverse());
 });

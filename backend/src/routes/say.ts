@@ -13,6 +13,10 @@ import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
 import { parse } from "../say/parser.ts";
 import {
+  cancelHeld,
+  commitHeld,
+  commitPending,
+  newestHeld,
   on,
   once,
   readQuestion,
@@ -22,6 +26,7 @@ import {
   type SayInput,
   storeResponse,
 } from "../say/pipeline.ts";
+import { receiptOf } from "../say/receipt.ts";
 import { rulesDecide, withRulesFill } from "../say/reconcile.ts";
 import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
@@ -33,6 +38,19 @@ import { istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
+/** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
+const YES =
+  /^(haan|han|ha|haa|ji haan|ji|theek hai|thik hai|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
+const NO = /^(nahi|nahin|nhi|na|no|cancel|rehne do|mat karo|नहीं|नही|रहने दो|कैंसिल)$/u;
+const verdictOf = (text: string): "yes" | "no" | null => {
+  const t = text
+    .toLowerCase()
+    .replace(/[.,!?।]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return YES.test(t) ? "yes" : NO.test(t) ? "no" : null;
+};
+
 const SOURCES = ["typed", "choice", "voice", "device_speech"] as const;
 
 type Parsed = { fields: Record<string, string>; audio: Audio | null };
@@ -45,7 +63,7 @@ function plain(
   transcript: string | null,
   timing = { stt: 0, nlu: 0 },
 ): SayResponse {
-  return {
+  const res: SayResponse = {
     mode,
     transcript,
     intent: "unknown",
@@ -53,6 +71,8 @@ function plain(
     card: { kind: "error", retry, doubt: false },
     ms: { ...timing, total: timing.stt + timing.nlu },
   };
+  const receipt = receiptOf(res);
+  return receipt ? { ...res, receipt } : res;
 }
 
 /** The shop's names for the speech service: members first, then customers and vehicles, most recent first. */
@@ -171,6 +191,9 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       throw badRequest();
     // P1 item 7: without hands-free the field changes nothing.
     const inWindow = fields.in_cancel_window === "true" && on("hands_free");
+    if (fields.hold !== undefined && fields.hold !== "true") throw badRequest();
+    // Read back, then save: only when the app asks, and never in the hands-free window.
+    const hold = fields.hold === "true" && !inWindow;
     const text = sentenceOf(fields, audio);
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
@@ -232,6 +255,48 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           create: "create" in answer,
         });
       }
+      // A sentence is held and read back: "haan" saves it, "nahi" drops it, anything else saves it first (the order is
+      // kept) and then runs, so "nahi, 1200" corrects the record just saved.
+      const pending = await newestHeld(deps, auth.sessionId);
+      if (pending && source !== "choice") {
+        const v = verdictOf(input.text);
+        if (v === "yes") {
+          const out = await commitHeld(deps, pending, auth.sessionId);
+          const res = out.response as SayResponse;
+          await storeResponse(deps.db, claimed, res, input.source);
+          return res;
+        }
+        if (v === "no") {
+          await cancelHeld(deps, pending, auth.sessionId);
+          const res: SayResponse = {
+            mode,
+            transcript: input.text,
+            intent: "cancel_held",
+            reply: { hi: "ठीक है, कुछ सेव नहीं किया।", en: "Okay, nothing saved." },
+            card: { kind: "done", can_undo: false },
+            ms: { ...timing, total: timing.stt + timing.nlu },
+          };
+          const rc = receiptOf(res);
+          if (rc)
+            res.receipt = {
+              ...rc,
+              what: res.reply as Line,
+              next: [
+                {
+                  action: "say",
+                  label: { en: "Say it again", hi: "दोबारा बोलिए" },
+                  hint: {
+                    en: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    hi: "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500",
+                  },
+                },
+              ],
+            };
+          await storeResponse(deps.db, claimed, res, input.source);
+          return res;
+        }
+        await commitPending(deps, auth.sessionId);
+      }
       let understood: Understood | null = null;
       if (mode.nlu === "model" && !inWindow && !input.declined && fastRule(input.text) === null) {
         // only an undo or a correction counts in the window, and the rules read both
@@ -261,9 +326,23 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           }
         }
       }
-      return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode);
+      return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode, hold);
     });
   });
+
+  // Read back, then save: the app commits (haan, a tap, silence for commit_after_ms) or cancels. Safe to repeat.
+  for (const act of ["commit", "cancel"] as const)
+    app.post<{ Params: { id: string } }>(
+      `/api/held/:id/${act}`,
+      { onRequest: authHook },
+      async (req) => {
+        const id = req.params.id;
+        if (!/^[0-9a-f-]{36}$/.test(id)) throw badRequest();
+        return act === "commit"
+          ? commitHeld(deps, id, req.auth.sessionId)
+          : cancelHeld(deps, id, req.auth.sessionId);
+      },
+    );
 
   app.post("/api/undo", { onRequest: authHook }, async (req) => {
     const body = req.body as { client_id?: unknown } | null;

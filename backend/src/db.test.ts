@@ -39,7 +39,7 @@ async function job(shopId: number, number: number, status = "new"): Promise<void
   ]);
 }
 
-test("the schema makes exactly the fourteen tables", async () => {
+test("the schema makes exactly the fifteen tables", async () => {
   const rows = await db.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
   );
@@ -49,6 +49,7 @@ test("the schema makes exactly the fourteen tables", async () => {
       "change_log",
       "chat_message",
       "customer",
+      "held_save",
       "job",
       "job_item",
       "job_update",

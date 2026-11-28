@@ -66,6 +66,11 @@ export const PAYMENT_PENDING_Q = phrases(
   "पैसा बाकी, पैसे बाकी, किसका बाकी",
 );
 export const TODAY_Q = phrases("aaj kya hua", "आज क्या हुआ");
+/** "kitna aaya" and its kin: a question about money earned, never a count of jobs. */
+export const EARNED_Q = phrases(
+  "kitna aaya, kitna aya, total aaya, total income, total kamai",
+  "कितना आया, टोटल आया",
+);
 export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठीक है");
 export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
 
@@ -89,6 +94,11 @@ export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल,
 export const RECEIVED = phrases(
   "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya",
   "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला",
+);
+/** "100 kam kiye", "50 chhod diye": a discount on the bill. */
+export const DISCOUNT = phrases(
+  "kam kiye, kam kiya, kam kar diye, kam kar diya, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
+  "कम किए, कम किया, कम कर दिए, कम कर दिया, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
 );
 export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");

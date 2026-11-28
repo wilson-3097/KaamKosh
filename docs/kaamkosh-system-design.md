@@ -672,6 +672,7 @@ erDiagram
 | `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment (received, pending, partial), paid, advance, visit_time (text, not read from speech yet), work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
 | `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment, cost from P1 item 10), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
 | `job_item` | id, job_id, update_id, description, amount, minutes (null for now), created order. One priced task of a job, owned by the update that said it. Row-level security on, like every shop table |
+| `held_save` | id, session_id, user_id, shop_id, role, client_id, token (the request claim), input, understood, response (the read-back as sent), state (held, committing, committed, cancelled), result, created_at. Read back, then save: a sentence sent with `hold=true` waits here; the state moves held to committing in one statement, so a commit runs once |
 | `change_log` | id, entity (job, update, customer, machine), entity_id, field, old_value, new_value, changed_by, changed_at |
 | `session` | id (random, the token), user_id, context (last change, last job touched and when, open question), created_at, last_seen_at |
 | `request_log` | session_id + client_id (unique), user_id, mode, source, transcript, intent, outcome, response, ms_stt, ms_nlu, ms_total, created_at |
@@ -1029,7 +1030,7 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | A technician names a confirmed job (from P1 item 3) | Reply 18, unless it is a payment note |
 | An amount said twice, once as an estimate | Counted once (6.1) |
 | A payment said after the price | A payment note; the total does not change (6.1) |
-| Part payment ("500 liye, 200 baaki") | Still not read as two amounts in one sentence (the first is kept, reply 5 added). A payment said on its own is kept: "500 advance mila" on a ₹1700 job gives paid 500, due 1200, payment `partial` |
+| Part payment ("500 liye, 200 baaki") | Read as a bill and a payment (28 Nov): "500 liye, 200 baaki" is a bill of 700 (`Understood.paid_now` = 500; a payment row is saved beside the update); two payments in one sentence keep the first and add reply 5. A payment said on its own is kept: "500 advance mila" on a ₹1700 job gives paid 500, due 1200, payment `partial` |
 | A typed sentence the rules parser cannot read | Nothing is saved; reply 19 |
 | Opened by IP address or plain HTTP from another machine | No microphone there: reply 23, and the text box |
 | A reviewer has no microphone or no Hindi | They type the README's sample lines and pick EN with the हिं · EN switch |

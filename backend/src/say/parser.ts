@@ -20,9 +20,11 @@ import {
   CURRENCY,
   DE_DI,
   DECLINE,
+  DISCOUNT,
   DUE_DAYS,
   DUE_EVENING,
   DUE_TAIL,
+  EARNED_Q,
   ESTIMATE_WORDS,
   FILLER_WORDS,
   FINDING_WORDS,
@@ -450,6 +452,80 @@ function pickAmounts(
   });
 }
 
+const HOUR_WORDS = new Map([
+  ["ek", 1],
+  ["do", 2],
+  ["teen", 3],
+  ["char", 4],
+  ["paanch", 5],
+  ["panch", 5],
+  ["chhe", 6],
+  ["cheh", 6],
+  ["saat", 7],
+  ["aath", 8],
+  ["nau", 9],
+  ["das", 10],
+  ["gyarah", 11],
+  ["barah", 12],
+]);
+const MORNING = new Set(["subah", "savere", "morning", "सुबह", "सवेरे"]);
+const AFTERNOON = new Set(["dopahar", "दोपहर", "afternoon"]);
+const EVENING = new Set(["shaam", "sham", "raat", "evening", "night", "शाम", "रात"]);
+const BAJE = new Set(["baje", "बजे", "o'clock", "oclock"]);
+
+/** The clock time of a visit: "subah 10 baje", "3:30 baje", "10 am", "shaam 5 baje" as "HH:MM", with the words that said it. */
+function readVisitTime(tokens: Tok[]): { span: Span; time: string } | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (!t) continue;
+    const hour = /^\d{1,2}$/.test(t.norm) ? Number(t.norm) : (HOUR_WORDS.get(t.norm) ?? 0);
+    if (hour < 1 || hour > 12) continue;
+    let end = i + 1;
+    let minute = 0;
+    const m = tokens[end];
+    if (m && /^\d{2}$/.test(m.norm) && Number(m.norm) < 60) {
+      minute = Number(m.norm);
+      end += 1;
+    }
+    const after = tokens[end]?.norm ?? "";
+    const ampm = after === "am" || after === "pm" ? after : null;
+    if (!BAJE.has(after) && !ampm) continue;
+    end += 1;
+    let start = i;
+    const part = tokens[i - 1]?.norm ?? "";
+    const known = MORNING.has(part) || AFTERNOON.has(part) || EVENING.has(part);
+    if (known) start = i - 1;
+    let h = hour;
+    if (ampm === "pm" || EVENING.has(part) || AFTERNOON.has(part)) {
+      if (h < 12) h += 12;
+    } else if (ampm === "am" || MORNING.has(part)) {
+      if (h === 12) h = 0;
+    } else if (h <= 6) h += 12; // "5 baje" with no word is the afternoon: shops open in the morning
+    if (EVENING.has(part) && hour === 12) h = 0;
+    return {
+      span: { start, end },
+      time: `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+    };
+  }
+  return null;
+}
+
+/** "500 liye, 200 baaki" (either order): two amounts, one with a received word after it and one with "baaki". */
+function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number } | null {
+  if (amounts.length !== 2) return null;
+  const word = (n: Num) => n.end + matchAt(tokens, n.end, CURRENCY);
+  const [a, b] = amounts as [Num, Num];
+  const recA = matchAt(tokens, word(a), RECEIVED) > 0;
+  const penB = matchAt(tokens, word(b), PENDING) > 0;
+  if (recA && penB) return { paid: a.value, due: b.value };
+  const penA = matchAt(tokens, word(a), PENDING) > 0;
+  const recB = matchAt(tokens, word(b), RECEIVED) > 0;
+  if (penA && recB) return { paid: b.value, due: a.value };
+  // "700 ka kaam, 500 liye": the bill, then part of it paid
+  const bare = matchAt(tokens, word(a), RECEIVED) === 0 && !penA;
+  return bare && recB && a.value > b.value ? { paid: b.value, due: a.value - b.value } : null;
+}
+
 /** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
 function readDue(tokens: Tok[]): { span: Span; due: string } | null {
   for (let i = 0; i < tokens.length; i++) {
@@ -712,7 +788,22 @@ function read(text: string, ctx: ParseCtx) {
         labelEnds: tg.labelEnds,
       });
   const pay = readPayment(tokens, amounts);
-  const due = readDue(tokens);
+  const split = readSplit(tokens, amounts);
+  const discount =
+    amounts.length === 1 && amounts[0]
+      ? matchAt(tokens, amounts[0].end + matchAt(tokens, amounts[0].end, CURRENCY), DISCOUNT) > 0
+        ? amounts[0].value
+        : null
+      : null;
+  const visit = readVisitTime(tokens);
+  let due = readDue(tokens);
+  // "kal subah 10 baje": the day before the clock time is the visit's day
+  const dayBefore = visit ? matchAt(tokens, visit.span.start - 1, DUE_DAYS) : 0;
+  if (!due && visit && dayBefore === 1)
+    due = {
+      span: { start: visit.span.start - 1, end: visit.span.start },
+      due: DUE_VALUE.get(tokens[visit.span.start - 1]?.norm ?? "") ?? "",
+    };
   const who = readAssignee(tokens, ctx);
 
   // Text: from each clause remove what names the job, the amount with its money word, a payment
@@ -731,6 +822,7 @@ function read(text: string, ctx: ParseCtx) {
   }
   for (const c of costs) drop(c.span);
   drop(due?.span);
+  drop(visit?.span);
   drop(who?.span);
   drop(newJob);
   const items = correction ? null : readItems(tokens, amounts, remove);
@@ -822,6 +914,9 @@ function read(text: string, ctx: ParseCtx) {
     costs,
     pay,
     due,
+    visit,
+    split,
+    discount,
     who,
     edit,
     bare,
@@ -847,6 +942,9 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (r.newJob) return pick("new_job"); // 3
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
   if (has(TODAY_Q)) return pick("ask_today"); // 5
+  // A money question about a named customer, or "kitna aaya": the accounts chat answers it, not a count of jobs.
+  if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))
+    return pick("unknown");
   if (has(COUNT_WORDS)) {
     // 6: with no pair that fits there is nothing to count, and row 7 answers
     count = countType(tokens);
@@ -931,6 +1029,20 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
       if (resolved === "update_job" || resolved === "decide")
         f.parts_cost = r.costs[0]?.num.value ?? null;
+      if (resolved === "update_job" || resolved === "new_job")
+        if (r.visit) u.visit_time = r.visit.time;
+      if (r.discount !== null && resolved === "update_job") {
+        u.discount = r.discount;
+        f.amount = null;
+        f.amount_kind = null;
+        f.payment = null;
+      }
+      if (r.split && (resolved === "update_job" || resolved === "new_job")) {
+        u.paid_now = r.split.paid;
+        f.amount = r.split.paid + r.split.due;
+        f.amount_kind = "charged";
+        f.payment = null;
+      }
       // Priced tasks: the items are kept, and the amount is their sum
       if ((resolved === "update_job" || resolved === "new_job") && r.items) {
         u.items = r.items;

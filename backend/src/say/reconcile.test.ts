@@ -176,3 +176,11 @@ test("a command the model reads is believed only when the sentence's own words s
     null,
   );
 });
+
+test("a model's count for a sentence the rules do not read as a count is refused", () => {
+  const text = "kal ka plan kya hai";
+  const rules = parse(text, TEAM_CTX);
+  assert.equal(rules.intent, "unknown");
+  assert.equal(withRulesFill(emptyUnderstood("ask_today"), rules, text), null);
+  assert.equal(withRulesFill(emptyUnderstood("ask_count"), rules, text), null);
+});

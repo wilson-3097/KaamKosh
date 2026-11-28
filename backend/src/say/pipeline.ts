@@ -1,7 +1,15 @@
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
-import type { CostReason, Feature, Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
+import { randomUUID } from "node:crypto";
+import type {
+  CostReason,
+  Feature,
+  HeldResult,
+  Mode,
+  SayResponse,
+  SayScreen,
+} from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
@@ -31,6 +39,7 @@ import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
+import { heldReceipt, receiptOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
@@ -281,6 +290,15 @@ const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
 type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 
+/** Thrown inside a transaction to roll it back while keeping the response it built (read back, then save). */
+class Preview extends Error {
+  res: SayResponse;
+  constructor(res: SayResponse) {
+    super("preview");
+    this.res = res;
+  }
+}
+
 /**
  * One transaction under the shop's lock: do the work, remember the session's last change, store the response
  * on the claimed request_log row. The mode is read first, because it may read the database and no query may
@@ -293,6 +311,7 @@ async function execute(
   timing: { stt: number; nlu: number },
   work: Work,
   known?: Mode,
+  preview = false,
 ): Promise<SayResponse> {
   const started = performance.now();
   const mode = known ?? (await modeFor(deps, { id: auth.userId }));
@@ -319,6 +338,11 @@ async function execute(
       card: done.outcome?.card ?? null,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
+    const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
+    const receipt = receiptOf(res, jobId === null ? [] : await shop.items(jobId));
+    if (receipt) res.receipt = receipt;
+    // A preview builds the reply and the card, then rolls everything back: nothing is kept.
+    if (preview) throw new Preview(res);
     await storeOn(
       q,
       { sessionId: auth.sessionId, clientId: meta.clientId, token: meta.token },
@@ -339,42 +363,226 @@ async function execute(
  * `understood` is the model's reading, when there was one (Task D3). `timing` carries the speech and model
  * milliseconds. The claim for (session, client id) must already be held: this stores the response on it.
  */
-export function runSentence(
+export async function runSentence(
   input: SayInput,
   auth: Auth,
   deps: Deps,
   understood?: Understood | null,
   timing: { stt: number; nlu: number } = { stt: 0, nlu: 0 },
   mode?: Mode,
+  hold = false,
 ): Promise<SayResponse> {
-  return execute(
-    deps,
-    auth,
-    {
+  const meta = {
+    clientId: input.clientId,
+    token: input.claimedAt,
+    source: input.source,
+    transcript: input.text,
+  };
+  const work: Work = async (shop, q, now) => {
+    if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
+    const req: Req = {
+      sessionId: auth.sessionId,
+      userId: auth.userId,
       clientId: input.clientId,
-      token: input.claimedAt,
-      source: input.source,
       transcript: input.text,
-    },
-    timing,
-    async (shop, q, now) => {
-      if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
-      const req: Req = {
-        sessionId: auth.sessionId,
-        userId: auth.userId,
-        clientId: input.clientId,
-        transcript: input.text,
-        source: input.source,
-        role: auth.role,
-      };
-      const done = await decide(input, auth, req, shop, q, understood ?? null, now);
-      // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
-      if (on("hands_free") && done.question === undefined && done.outcome !== null)
-        done.question = null;
-      return done;
-    },
-    mode,
+      source: input.source,
+      role: auth.role,
+    };
+    const done = await decide(input, auth, req, shop, q, understood ?? null, now);
+    // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
+    if (on("hands_free") && done.question === undefined && done.outcome !== null)
+      done.question = null;
+    return done;
+  };
+  if (hold) {
+    try {
+      await execute(deps, auth, meta, timing, work, mode, true);
+    } catch (err) {
+      if (!(err instanceof Preview)) throw err;
+      // Only a sentence that would save something is held; a question, an answer or an error runs as usual.
+      if (err.res.card?.kind === "saved")
+        return hold_(deps, auth, input, understood ?? null, err.res);
+    }
+  }
+  return execute(deps, auth, meta, timing, work, mode);
+}
+
+// ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
+
+export const HELD_COMMIT_MS = 4_000;
+/** The server saves a held sentence whose app never called back after this long. */
+export const HELD_SWEEP_MS = 20_000;
+
+/** The reply without its closing "Saved.": nothing is saved yet, so it only reads the facts back. */
+function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
+  if (!reply) return reply;
+  return {
+    hi: reply.hi.replace(/\s*सेव हो गया[।.]?\s*$/u, "").trim(),
+    en: reply.en.replace(/\s*Saved\.?\s*$/i, "").trim(),
+  };
+}
+
+async function hold_(
+  deps: Deps,
+  auth: Auth,
+  input: SayInput,
+  understood: Understood | null,
+  res: SayResponse,
+): Promise<SayResponse> {
+  const id = randomUUID();
+  const held: SayResponse = {
+    ...res,
+    reply: readBack(res.reply),
+    card: res.card?.kind === "saved" ? { ...res.card, can_undo: false } : res.card,
+    held: { id, commit_after_ms: HELD_COMMIT_MS },
+    ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
+  };
+  await deps.db.query(
+    `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      id,
+      auth.sessionId,
+      auth.userId,
+      auth.shopId,
+      auth.role,
+      input.clientId,
+      input.claimedAt,
+      JSON.stringify(input),
+      understood === null ? null : JSON.stringify(understood),
+      JSON.stringify(held),
+      deps.now().toISOString(),
+    ],
   );
+  await storeResponse(
+    deps.db,
+    { sessionId: auth.sessionId, clientId: input.clientId, token: input.claimedAt },
+    held,
+    input.source,
+  );
+  return held;
+}
+
+type HeldRow = {
+  id: string;
+  session_id: string;
+  user_id: number;
+  shop_id: number;
+  role: Auth["role"];
+  client_id: string;
+  token: string;
+  input: SayInput;
+  understood: Understood | null;
+  response: string;
+  state: string;
+  result: string | null;
+};
+
+const stateOf = async (db: Db, id: string, sessionId: string | null) =>
+  (
+    await db.query<HeldRow>(
+      "SELECT * FROM held_save WHERE id = $1 AND ($2::text IS NULL OR session_id = $2)",
+      [id, sessionId],
+    )
+  )[0];
+
+/**
+ * Saves a held sentence: the save of today, run for real under the shop lock. `sessionId` null is the server's own
+ * sweep. Once only: the state moves held to committing in one statement, so two callers never save it twice.
+ */
+export async function commitHeld(
+  deps: Deps,
+  id: string,
+  sessionId: string | null,
+): Promise<HeldResult> {
+  const won = await deps.db.query<HeldRow>(
+    `UPDATE held_save SET state = 'committing' WHERE id = $1 AND state = 'held' AND ($2::text IS NULL OR session_id = $2)
+     RETURNING *`,
+    [id, sessionId],
+  );
+  const row = won[0];
+  if (!row) {
+    const seen = await stateOf(deps.db, id, sessionId);
+    if (!seen) throw notFound();
+    if (seen.state === "committing") throw new ApiException(409, "in_progress");
+    if (seen.state === "cancelled") return { status: "cancelled", response: null };
+    return {
+      status: "committed",
+      response: JSON.parse(seen.result ?? seen.response) as SayResponse,
+    };
+  }
+  const auth: Auth = {
+    sessionId: row.session_id,
+    userId: row.user_id,
+    shopId: row.shop_id,
+    role: row.role,
+  };
+  const claimed = [row.session_id, row.client_id, row.token];
+  try {
+    // The claim holds the held response; clear it so the real save can store its own on the same request.
+    await deps.db.query(
+      "UPDATE request_log SET response = NULL WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+      claimed,
+    );
+    const res = await runSentence(row.input, auth, deps, row.understood);
+    await deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
+      id,
+      JSON.stringify(res),
+    ]);
+    return { status: "committed", response: res };
+  } catch (err) {
+    await deps.db.query(
+      "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+      [...claimed, row.response],
+    );
+    await deps.db.query("UPDATE held_save SET state = 'held' WHERE id = $1", [id]);
+    throw err;
+  }
+}
+
+export async function cancelHeld(deps: Deps, id: string, sessionId: string): Promise<HeldResult> {
+  const won = await deps.db.query(
+    "UPDATE held_save SET state = 'cancelled' WHERE id = $1 AND state = 'held' AND session_id = $2 RETURNING 1",
+    [id, sessionId],
+  );
+  if (won.length > 0) return { status: "cancelled", response: null };
+  const seen = await stateOf(deps.db, id, sessionId);
+  if (!seen) throw notFound();
+  if (seen.state === "committing") throw new ApiException(409, "in_progress");
+  if (seen.state === "cancelled") return { status: "cancelled", response: null };
+  return { status: "committed", response: JSON.parse(seen.result ?? seen.response) as SayResponse };
+}
+
+/** A session's held sentences, oldest first: committed before its next sentence, so the order is kept. */
+export async function commitPending(deps: Deps, sessionId: string): Promise<void> {
+  const rows = await deps.db.query<{ id: string }>(
+    "SELECT id FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at",
+    [sessionId],
+  );
+  for (const r of rows) await commitHeld(deps, r.id, sessionId).catch(() => {});
+}
+
+export async function newestHeld(deps: Deps, sessionId: string): Promise<string | null> {
+  const rows = await deps.db.query<{ id: string }>(
+    "SELECT id FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at DESC LIMIT 1",
+    [sessionId],
+  );
+  return rows[0]?.id ?? null;
+}
+
+/** The server's own sweep: saves every held sentence older than HELD_SWEEP_MS. Returns how many it saved. */
+export async function sweepHeld(deps: Deps): Promise<number> {
+  const old = new Date(deps.now().getTime() - HELD_SWEEP_MS).toISOString();
+  const rows = await deps.db.query<{ id: string }>(
+    "SELECT id FROM held_save WHERE state = 'held' AND created_at <= $1 ORDER BY created_at LIMIT 50",
+    [old],
+  );
+  let n = 0;
+  for (const r of rows) {
+    const out = await commitHeld(deps, r.id, null).catch(() => null);
+    if (out?.status === "committed") n += 1;
+  }
+  return n;
 }
 
 /** POST /api/undo: the Undo button. The same once-only rule and transaction as a sentence. */

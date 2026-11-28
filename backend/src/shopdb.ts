@@ -43,7 +43,21 @@ export type ShopDb = {
     placeSpoken?: string | null;
   }): Promise<number>;
   /** Takes the next job number of the shop. */
+  /** The customer page and merge (web). */
+  customer(id: number): Promise<{
+    id: number;
+    name: string;
+    name_hi: string;
+    place: string | null;
+    place_hi: string | null;
+    phone: string | null;
+    since: string | null;
+  } | null>;
+  /** Moves every job and vehicle of `from` to `into` and removes `from`; false when either is not in this shop. */
+  mergeCustomers(from: number, into: number): Promise<boolean>;
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
+  /** The clock time of the next visit ("10:00"), said with the work. */
+  setVisitTime(jobId: number, time: string): Promise<void>;
   insertMachine(m: {
     customerId: number;
     label: string;
@@ -113,7 +127,9 @@ export type ShopDb = {
    * pending, or never said (design 5.4). */
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
-  byTechnician(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
+  byTechnician(): Promise<
+    { id: number; name: string; name_hi: string; open: number; done_today: number }[]
+  >;
 
   // Cost requests (P1 item 6)
   /** An update of this shop's live job, with its decision ("pending": an unanswered request), or null. */
@@ -175,6 +191,7 @@ export type NewJob = {
   at: Date;
   due?: string | null; // YYYY-MM-DD
   isRepeat?: boolean;
+  visitTime?: string | null; // HH:MM
 };
 
 export type NewUpdate = {
@@ -297,7 +314,6 @@ function toSummary({
   w_diagnosis,
   w_needs,
   w_t,
-  customer_id: _c,
   machine_id: _m,
   place: _p,
   place_hi: _ph,
@@ -317,14 +333,49 @@ function toSummary({
 export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   const today = () => istDay(now());
 
+  // An update whose amount was corrected no longer matches its items: they are hidden, and an undo brings them back.
   const itemsOf = (jobId: number) =>
     db.query<{ id: number; description: string; amount: number; minutes: number | null }>(
       `SELECT i.id, i.description, i.amount, i.minutes FROM job_item i
          JOIN job j ON j.id = i.job_id
          JOIN job_update u ON u.id = i.update_id
         WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL
+          AND (SELECT coalesce(sum(x.amount), 0) FROM job_item x WHERE x.update_id = i.update_id AND x.deleted_at IS NULL) = u.amount
         ORDER BY i.id`,
       [jobId, shopId],
+    );
+
+  // Previous and Next on the job page: the shop's live jobs just before and after by number.
+  const neighborsOf = async (number: number) => {
+    const rows = await db.query<{ prev_id: number | null; next_id: number | null }>(
+      `SELECT (SELECT id FROM job WHERE shop_id = $1 AND deleted_at IS NULL AND number < $2 ORDER BY number DESC LIMIT 1) AS prev_id,
+              (SELECT id FROM job WHERE shop_id = $1 AND deleted_at IS NULL AND number > $2 ORDER BY number LIMIT 1) AS next_id`,
+      [shopId, number],
+    );
+    return rows[0] ?? { prev_id: null, next_id: null };
+  };
+  const visitNumberOf = async (jobId: number, machineId: number) =>
+    Number(
+      (
+        await db.query<{ n: number }>(
+          `SELECT count(*) AS n FROM job WHERE shop_id = $1 AND machine_id = $2 AND deleted_at IS NULL
+              AND (created_at, id) <= (SELECT created_at, id FROM job WHERE id = $3)`,
+          [shopId, machineId, jobId],
+        )
+      )[0]?.n ?? 1,
+    );
+
+  // The customer's other live jobs, newest first: "Earlier here" on the job page.
+  const earlierOf = (jobId: number, customerId: number) =>
+    db.query<{ id: number; number: number; at: string; work: string | null; amount: number }>(
+      `SELECT j.id, j.number, coalesce(j.completed_at, j.created_at) AS at, j.total AS amount,
+              (SELECT coalesce(u.work_done, u.diagnosis) FROM job_update u
+                WHERE u.job_id = j.id AND u.deleted_at IS NULL AND coalesce(u.work_done, u.diagnosis) IS NOT NULL
+                ORDER BY u.id DESC LIMIT 1) AS work
+         FROM job j
+        WHERE j.shop_id = $2 AND j.customer_id = $3 AND j.id <> $1 AND j.deleted_at IS NULL
+        ORDER BY coalesce(j.completed_at, j.created_at) DESC, j.id DESC LIMIT 5`,
+      [jobId, shopId, customerId],
     );
 
   // A shop's name and kind never change, so one read serves every caller of this accessor.
@@ -502,10 +553,14 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           complaint_t: lineOf(row.complaint, row.complaint_t),
           place: row.place,
           place_hi: row.place_hi,
+          visit_number:
+            row.machine_id === null ? null : await visitNumberOf(row.id, row.machine_id),
         },
         timeline,
         changes,
         items: await itemsOf(id),
+        neighbors: await neighborsOf(row.number),
+        earlier: row.customer_id === null ? [] : await earlierOf(row.id, row.customer_id),
       };
     },
 
@@ -593,9 +648,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       // The caller holds the shop's advisory lock, so max + 1 cannot be taken twice.
       const rows = await db.query<{ id: number; number: number }>(
         `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at,
-                          due_date, is_repeat, complaint_t)
+                          due_date, is_repeat, complaint_t, visit_time)
          VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7, $8, $9,
-                 $10)
+                 $10, $11)
          RETURNING id, number`,
         [
           shopId,
@@ -608,9 +663,56 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           j.due ?? null,
           j.isRepeat ?? false,
           j.complaint !== null && j.complaintT ? JSON.stringify(j.complaintT) : null,
+          j.visitTime ?? null,
         ],
       );
       return rows[0] as { id: number; number: number };
+    },
+
+    async customer(id) {
+      const rows = await db.query<{
+        id: number;
+        name: string;
+        name_hi: string;
+        place: string | null;
+        place_hi: string | null;
+        phone: string | null;
+        since: string | null;
+      }>(
+        `SELECT c.id, c.name, coalesce(c.name_spoken, c.name) AS name_hi, c.place, coalesce(c.place_spoken, c.place) AS place_hi,
+                c.phone, (SELECT min(j.created_at) FROM job j WHERE j.customer_id = c.id AND j.deleted_at IS NULL) AS since
+           FROM customer c WHERE c.id = $1 AND c.shop_id = $2`,
+        [id, shopId],
+      );
+      return rows[0] ?? null;
+    },
+
+    async mergeCustomers(from, into) {
+      const both = await db.query("SELECT id FROM customer WHERE shop_id = $1 AND id IN ($2, $3)", [
+        shopId,
+        from,
+        into,
+      ]);
+      if (from === into || both.length !== 2) return false;
+      await db.query("UPDATE job SET customer_id = $3 WHERE shop_id = $1 AND customer_id = $2", [
+        shopId,
+        from,
+        into,
+      ]);
+      await db.query(
+        "UPDATE machine SET customer_id = $3 WHERE shop_id = $1 AND customer_id = $2",
+        [shopId, from, into],
+      );
+      await db.query("DELETE FROM customer WHERE shop_id = $1 AND id = $2", [shopId, from]);
+      return true;
+    },
+
+    async setVisitTime(jobId, time) {
+      await db.query("UPDATE job SET visit_time = $3 WHERE id = $1 AND shop_id = $2", [
+        jobId,
+        shopId,
+        time,
+      ]);
     },
 
     async insertMachine(m) {
@@ -837,14 +939,23 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     },
 
     async byTechnician() {
-      return db.query<{ id: number; name: string; name_hi: string; open: number }>(
-        `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, count(j.id)::integer AS open
+      return db.query<{
+        id: number;
+        name: string;
+        name_hi: string;
+        open: number;
+        done_today: number;
+      }>(
+        `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, count(j.id)::integer AS open,
+                (SELECT count(*)::integer FROM job d WHERE d.assigned_to = u.id AND d.shop_id = u.shop_id
+                    AND d.deleted_at IS NULL AND d.status = 'completed'
+                    AND (d.completed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS done_today
            FROM "user" u
            LEFT JOIN job j ON j.assigned_to = u.id AND j.shop_id = u.shop_id AND j.deleted_at IS NULL
                           AND j.status <> 'completed'
           WHERE u.shop_id = $1 AND (u.role = 'technician' OR j.id IS NOT NULL)
           GROUP BY u.id ORDER BY open DESC, u.id`,
-        [shopId],
+        [shopId, today()],
       );
     },
 

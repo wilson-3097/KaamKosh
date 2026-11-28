@@ -82,6 +82,13 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     return { messages };
   });
 
+  // The web Ask page's "Clear": the user's own chat history only.
+  app.delete("/api/ask", { onRequest: authHook }, async (req, reply) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    await deps.db.query("DELETE FROM chat_message WHERE user_id = $1", [req.auth.userId]);
+    return reply.code(204).send();
+  });
+
   app.post("/api/ask", { onRequest: authHook }, async (req) => {
     const auth = req.auth;
     if (auth.role === "technician") throw notAllowed();

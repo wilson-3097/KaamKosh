@@ -73,6 +73,11 @@ export function registerWork(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const base = (deps.env.LIVE_URL ?? "").trim().replace(/\/+$/, "");
     return {
       count: rows.length,
+      counts: {
+        employer: rows.filter((r) => r.attested).length,
+        self: rows.filter((r) => !r.attested).length,
+        since: rows.length === 0 ? null : (rows[rows.length - 1] as WorkRow).at,
+      },
       rows: rows.map((r) => ({
         job_id: r.job_id,
         at: r.at,
