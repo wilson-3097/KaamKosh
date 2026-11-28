@@ -226,6 +226,8 @@ function leadingJob(tokens: Tok[], ctx: ParseCtx): { number: number; span: Span 
   if (ctx.shopKind !== "team" || !first || tokens.length < 2 || first.cur) return null;
   if (!/^\d+$/.test(first.norm) || !ctx.jobNumbers.includes(Number(first.norm))) return null;
   if (matchAt(tokens, 1, MONEY_WORDS) > 0 || matchAt(tokens, 1, CURRENCY) > 0) return null;
+  // "100 kam kiye", "500 liye", "300 baaki": money said straight after the number, never a job number
+  if ([DISCOUNT, RECEIVED, PENDING].some((list) => matchAt(tokens, 1, list) > 0)) return null;
   return { number: Number(first.norm), span: { start: 0, end: 1 } };
 }
 
@@ -543,6 +545,10 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
         LIYE.has(tokens[i]?.norm ?? "") && (prev?.norm === "ke" || prev?.norm === "के");
       const follows =
         c === home && amounts.some((a) => tokens[a.start]?.clause === c && a.start < i);
+      // "paisa nahi mila", "500 diye nahi": money not received is money pending
+      const notPaid = rec > 0 && (cancelled || matchAt(tokens, i + len, NO) === 1) && !afterKe;
+      if (notPaid && (follows || context.length > 0))
+        return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (!cancelled && !afterKe && (follows || context.length > 0)) {
         return {
           payment: rec >= pen ? ("received" as const) : ("pending" as const),
@@ -653,6 +659,12 @@ const MORNING = new Set(["subah", "savere", "morning", "सुबह", "सव�
 const AFTERNOON = new Set(["dopahar", "दोपहर", "afternoon"]);
 const EVENING = new Set(["shaam", "sham", "raat", "evening", "night", "शाम", "रात"]);
 const BAJE = new Set(["baje", "बजे", "o'clock", "oclock"]);
+/** "15000 km service", "5 litre oil", "2 ton AC": a reading or a size, never rupees. */
+const MEASURE_UNITS = new Set(
+  "km kms kilometre kilometer kilometres kilometers kmpl litre litres liter liters ltr ton tonne watt watts kw kva amp amps hp mm cc inch inches किलोमीटर लीटर टन वाट".split(
+    " ",
+  ),
+);
 
 /** The clock time of a visit: "subah 10 baje", "3:30 baje", "10 am", "shaam 5 baje" as "HH:MM", with the words that said it. */
 function readVisitTime(tokens: Tok[]): { span: Span; time: string } | null {
@@ -985,6 +997,7 @@ function read(text: string, ctx: ParseCtx) {
       !overlaps(n, undo) &&
       !phones.some((p) => overlaps(n, p)) &&
       !plates.some((p) => overlaps(n, p)) &&
+      !MEASURE_UNITS.has(tokens[n.end]?.norm ?? "") &&
       n.value <= MAX_AMOUNT,
   );
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);

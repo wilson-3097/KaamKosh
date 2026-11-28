@@ -108,14 +108,14 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "liye, mile, mila, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
   "लिए, लिये, मिले, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
 );
 /** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
 /** "100 kam kiye", "50 chhod diye": a discount on the bill. */
 export const DISCOUNT = phrases(
-  "kam kiye, kam kiya, kam kar diye, kam kar diya, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
+  "kam kiye, kam kiya, kam liye, kam liya, kam kar diye, kam kar diya, maaf kar diye, maaf kar diya, rebate, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
   "कम किए, कम किया, कम कर दिए, कम कर दिया, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
 );
 /** How it was paid: dropped from the work text, never part of it. */
@@ -123,7 +123,10 @@ export const PAY_MODE = phrases(
   "gpay se, gpay, google pay se, google pay, phonepe se, phonepe, phone pe se, paytm se, paytm, upi se, upi, online, cash mein, cash se, cash, nakad, nakdi",
   "जीपे से, जीपे, फोनपे से, फोनपे, पेटीएम से, पेटीएम, यूपीआई से, यूपीआई, ऑनलाइन, कैश में, कैश से, कैश, नकद, नकदी",
 );
-export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
+export const PENDING = phrases(
+  "baaki, baki, udhaar, udhar, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
+  "बाकी, उधार, बकाया, बचा है, बचे हैं",
+);
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
 
 export const COMPLETED = phrases(
@@ -170,7 +173,7 @@ export const MINE_Q = phrases(
   "मेरा काम, मेरा आज का काम, मेरे जॉब, मेरी जॉब",
 );
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
-export const NO = phrases("nahi, no", "नहीं");
+export const NO = phrases("nahi, nahin, nhi, no, not", "नहीं, नही");
 /** The words that turn a clause around. "na" is left out: "kar do na" is a "please". */
 export const NEGATIONS = phrases("nahi, nahin, nhi, mat, bina", "नहीं, नही, मत, बिना");
 export const POSITION = phrases(

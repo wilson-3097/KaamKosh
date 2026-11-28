@@ -210,7 +210,7 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
-const AGAIN = /phir|fir se|dobara|again|ek aur|फिर|दोबारा/i;
+const AGAIN = /\b(phir|fir se|dobara|again|ek aur)\b|फिर|दोबारा/i;
 
 /** The jobs with money due of the entry or customer a payment was said for, oldest first. */
 async function unpaidOf(found: Found, shop: ShopDb): Promise<{ id: number; due: number }[]> {
@@ -419,6 +419,9 @@ export async function applyUpdate(
       let several: number[] | null = null;
       if (paymentNote || payOnly) {
         const ids = await unpaidOf(found, shop);
+        // one unpaid job: the payment is for it, not for the newest job (which may be paid already)
+        if (ids.length === 1)
+          found = { kind: "job", job_id: ids[0]?.id as number, chosen_by: "named" };
         if (ids.length >= 2) {
           const said = u.fields.amount;
           const exact = said === null ? [] : ids.filter((j) => j.due === said);
@@ -493,7 +496,9 @@ export async function applyUpdate(
   if (found.kind === "job" && !paymentNote) {
     const total = (await shop.summary(found.job_id)).total;
     if (u.discount !== undefined) {
-      if (total <= 0 || u.discount > total) return { ...errorCard(reply.r19()), change: null };
+      // a technician does not lower a bill; a discount of the whole bill is not a bill (amount must stay above 0)
+      if (req.role === "technician") return { ...errorCard(reply.r33()), change: null };
+      if (total <= 0 || u.discount >= total) return { ...errorCard(reply.r19()), change: null };
       u = {
         ...u,
         fields: { ...u.fields, amount: total - u.discount, amount_kind: "total", payment: null },
@@ -503,7 +508,8 @@ export async function applyUpdate(
       (u.fields.amount_kind ?? "charged") === "charged" &&
       u.fields.status === "completed" &&
       total > 0 &&
-      u.fields.amount === total
+      u.fields.amount === total &&
+      !u.fields.work_done // "doosra tyre bhi badla, 1500" is new work of 1500, not the bill said again
     )
       u = { ...u, fields: { ...u.fields, amount_kind: "total" } };
   }
@@ -512,8 +518,10 @@ export async function applyUpdate(
 
   // Anyone may still add a payment note to a confirmed job; one that also says a status is a change like any other.
   const noteOnly = paymentNote && f.status === null;
-  if (found.kind === "job" && !noteOnly && isLocked(await shop.jobFacts(found.job_id), req))
-    return closed();
+  if (found.kind === "job" && isLocked(await shop.jobFacts(found.job_id), req)) {
+    // a payment note on a confirmed job may not set a bill that was never said
+    if (!noteOnly || (await shop.summary(found.job_id)).total <= 0) return closed();
+  }
 
   // The same payment said twice in two minutes (a repeated sentence, a double tap) is asked about, not added twice. A
   // customer who pays again finds no unpaid job and would otherwise start a new one with it.
@@ -622,6 +630,15 @@ export async function applyUpdate(
           "",
         )
       : undefined;
+  // "500 liye, 200 baaki" on a job that already has a bill, with no new work: the money is a payment on that bill, not
+  // a new charge of 700 on top of it.
+  const onBill =
+    u.paid_now !== undefined &&
+    place === null &&
+    !f.work_done &&
+    !f.diagnosis &&
+    !f.needs &&
+    (await shop.summary(jobId)).total > 0;
   // "500 liye, 200 baaki": the 500 received is a payment row of its own, saved before the update like a parts cost.
   const paidId =
     u.paid_now !== undefined && !costOnly
@@ -650,9 +667,9 @@ export async function applyUpdate(
         diagnosis: f.diagnosis,
         work: f.work_done,
         needs: f.needs,
-        amount: f.amount,
-        kind,
-        payment: f.payment,
+        amount: onBill ? null : f.amount,
+        kind: onBill ? null : kind,
+        payment: onBill ? null : f.payment,
         status,
         translations: u.translations ?? {},
       });
@@ -675,9 +692,9 @@ export async function applyUpdate(
     diagnosis: hi(f.diagnosis, t.diagnosis),
     work: hi(f.work_done, t.work_done),
     needs: hi(f.needs, t.needs),
-    amount: f.amount,
-    kind,
-    payment: f.payment,
+    amount: onBill ? null : f.amount,
+    kind: onBill ? null : kind,
+    payment: onBill ? null : f.payment,
     // The implied "completed" of a solo job is not spoken, so it is not read back.
     status: f.status,
     cost: f.parts_cost,
@@ -689,10 +706,11 @@ export async function applyUpdate(
   // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.
   if (paymentNote && summary.total > 0 && summary.total !== f.amount)
     extra.push(reply.r3(summary.total));
+  // the due is the job's own after this save, never the sentence's arithmetic
   if (u.paid_now !== undefined && f.amount !== null)
     extra.push({
-      hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(f.amount - u.paid_now)} बाकी।`,
-      en: `₹${grouped(u.paid_now)} received, ₹${grouped(f.amount - u.paid_now)} due.`,
+      hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
+      en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
     });
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));

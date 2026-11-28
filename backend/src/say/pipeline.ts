@@ -499,9 +499,20 @@ export const HELD_SWEEP_MS = 20_000;
 /** The reply without its closing "Saved.": nothing is saved yet, so it only reads the facts back. */
 function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   if (!reply) return reply;
+  // "Saved" may open the English line ("Saved on job 12", "Saved for Mehta ji") and a note may follow the Hindi one:
+  // remove it wherever it is, so a read-back never claims a save that has not happened
   return {
-    hi: reply.hi.replace(/\s*सेव हो गया[।.]?\s*$/u, "").trim(),
-    en: reply.en.replace(/\s*Saved\.?\s*$/i, "").trim(),
+    hi: reply.hi
+      .replace(/\s*सेव हो गया[।.]?/gu, "")
+      .replace(/\s+/gu, " ")
+      .trim(),
+    en: reply.en
+      .replace(/\bSaved on job\b/u, "On job")
+      .replace(/\bSaved for\b/u, "For")
+      .replace(/\bSaved:\s*/u, "")
+      .replace(/\s*\bSaved\.?/gu, "")
+      .replace(/\s+/gu, " ")
+      .trim(),
   };
 }
 
@@ -962,6 +973,9 @@ async function decide(
     return { intent: "edit_field", outcome: out, last: out.change ?? undefined, touched: jobId };
   }
   // An answer to a cost request is the manager's; anyone else's "manzoor" stays the update it always was.
+  // A technician's "1800 manzoor" is the manager's to say, never a charge of 1800.
+  if (u.intent === "decide" && auth.role === "technician")
+    return { intent: "unknown", outcome: errorOutcome(reply.r33()), last: undefined };
   if (u.intent === "decide" && auth.role !== "manager") u = { ...u, intent: "update_job" };
 
   // Step 7: checks.

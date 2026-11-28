@@ -268,3 +268,85 @@ test("a bill far from the shop's usual for that work is saved and flagged on the
   const fine = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 900" });
   assert.deepEqual(fine.receipt?.warnings, []);
 });
+
+// ---------------------------------------------------------------- after the money and security review (29 Nov)
+
+test("a payment goes to the customer's one unpaid job, not to a newer job that is already paid", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const swift = (
+    await kit.db.query<{ id: number }>(
+      "SELECT j.id FROM job j JOIN machine m ON m.id = j.machine_id WHERE m.label = 'Swift' AND j.deleted_at IS NULL ORDER BY j.id",
+    )
+  ).map((r) => r.id);
+  const owed = swift[0] as number;
+  for (const id of swift) {
+    await kit.db.query("UPDATE job_update SET deleted_at = now() WHERE job_id = $1", [id]);
+    await kit.db.query(
+      `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, payment, status, source, created_at)
+       VALUES ($1, 1, 'x', 800, 'charged', $2, 'completed', 'typed', '2020-01-01')`,
+      [id, id === owed ? "pending" : "received"],
+    );
+    await recomputeJob(kit.db, id);
+  }
+  const r = await kit.say(t, { text: "Sharma ji ki Swift ka 800 rupaye mile" });
+  assert.equal(r.card?.kind === "saved" ? r.card.job.id : null, owed, r.reply?.en);
+});
+
+test("a technician cannot lower a bill, say 'manzoor' as a charge, or export the shop's money", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "3333");
+  const job = (
+    await kit.db.query<{ id: number }>(
+      `SELECT id FROM job WHERE deleted_at IS NULL AND confirmed_at IS NULL AND total > 0
+         AND shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000003') ORDER BY id DESC LIMIT 1`,
+    )
+  )[0]?.id as number;
+  const before = (
+    await kit.db.query<{ total: number }>("SELECT total FROM job WHERE id = $1", [job])
+  )[0];
+  const page = { screen: "job", job_id: String(job) };
+  const off = await kit.say(raju, { ...page, text: "100 kam kiye" });
+  assert.match(
+    off.reply?.en ?? "",
+    /Only the manager/,
+    JSON.stringify([off.intent, off.reply, off.card?.kind]),
+  );
+  const yes = await kit.say(raju, { ...page, text: "1800 manzoor" });
+  assert.match(
+    yes.reply?.en ?? "",
+    /Only the manager/,
+    JSON.stringify([yes.intent, yes.reply, yes.card?.kind]),
+  );
+  const after_ = (
+    await kit.db.query<{ total: number }>("SELECT total FROM job WHERE id = $1", [job])
+  )[0];
+  assert.deepEqual(after_, before);
+  const csv = await kit.app.inject({
+    method: "GET",
+    url: "/api/jobs/export.csv",
+    headers: { authorization: `Bearer ${raju}` },
+  });
+  assert.equal(csv.statusCode, 403);
+});
+
+test("'500 liye, 200 baaki' on a job that already has a bill is a payment on it, not a new charge", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500" });
+  const job = first.card?.kind === "saved" ? first.card.job.id : null;
+  assert.ok(job, first.reply?.en);
+  const money = async () =>
+    (
+      await kit.db.query<{ total: number; paid: number }>(
+        "SELECT total, paid FROM job WHERE id = $1",
+        [job],
+      )
+    )[0];
+  const before = await money();
+  const r = await kit.say(t, { screen: "job", job_id: String(job), text: "500 liye, 200 baaki" });
+  assert.equal(r.card?.kind, "saved", r.reply?.en);
+  const after_ = await money();
+  assert.equal(after_?.total, before?.total, "the bill is unchanged");
+  assert.equal(after_?.paid, (before?.paid ?? 0) + 500, JSON.stringify([r.reply, before, after_]));
+});

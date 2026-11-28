@@ -41,7 +41,9 @@ const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
 const YES =
   /^(haan|han|ha|haa|ji haan|ji|theek hai|thik hai|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
-const NO = /^(nahi|nahin|nhi|na|no|cancel|rehne do|mat karo|नहीं|नही|रहने दो|कैंसिल)$/u;
+// "nahi nahi", "nahi ji", "galat hai": a refusal in other words is still a refusal, never a save
+const NO =
+  /^((nahi|nahin|nhi|na|no|नहीं|नही)( (nahi|nahin|nhi|na|no|नहीं|नही))*( ji| जी)?|cancel|cancel karo|rehne do|mat karo|galat hai|galat|wrong|रहने दो|कैंसिल|गलत है)$/u;
 const verdictOf = (text: string): "yes" | "no" | null => {
   const t = text
     .toLowerCase()
@@ -132,7 +134,7 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
  */
 export function sentenceOf(fields: Record<string, string>, audio: Audio | null): string {
   if ((fields.text === undefined) === (audio === null)) throw badRequest();
-  if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
+  if (audio && !Object.hasOwn(AUDIO_TYPES, audio.type)) throw badRequest();
   if (fields.text === undefined) return "";
   const text = fields.text.trim();
   if (text === "") throw badRequest();
@@ -280,8 +282,11 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
             return out.response;
           }
         }
-        if (v === "no") {
-          await cancelHeld(deps, pending, auth.sessionId);
+        // the sweep may have saved it a moment ago: then "nahi" runs below as a sentence, and undoes that save
+        if (
+          v === "no" &&
+          (await cancelHeld(deps, pending, auth.sessionId)).status === "cancelled"
+        ) {
           const res: SayResponse = {
             mode,
             transcript: input.text,

@@ -121,6 +121,8 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
 
   // The web Jobs table's "Export": the shop's jobs as a CSV a spreadsheet opens.
   app.get("/api/jobs/export.csv", { onRequest: authHook }, async (req, reply) => {
+    // the shop's whole money record is the owner's, as Hisaab is
+    if (req.auth.role === "technician") throw notAllowed();
     const jobs = await scoped(req.auth.shopId).listJobs();
     const cell = (v: string | number | null) => {
       const s = v === null ? "" : String(v);

@@ -46,7 +46,19 @@ function totalOf(updates: LiveUpdate[]): number {
       .reduce((sum, u) => sum + amountOf(u), 0);
   if (lastTotal >= 0) return amountOf(updates[lastTotal] as LiveUpdate) + charged(lastTotal + 1);
   if (updates.some((u) => u.amount_kind === "charged")) return charged(0);
-  const lastPayment = lastWhere(updates, (u) => u.amount_kind === "payment" && u.amount !== null);
+  // No bill was said, only money notes. "1500 baaki" is what is still owed at that moment, so the bill is what came
+  // in before it plus that; money received is never more than the bill ("500 mile", then "300 aur mile" is 800).
+  const note = (u: LiveUpdate) => u.amount_kind === "payment" && u.amount !== null;
+  const cameIn = (list: LiveUpdate[]) =>
+    list.filter((u) => note(u) && u.payment === "received").reduce((n, u) => n + amountOf(u), 0);
+  const owed = lastWhere(updates, (u) => note(u) && u.payment === "pending");
+  if (owed >= 0)
+    return Math.max(
+      cameIn(updates.slice(0, owed)) + amountOf(updates[owed] as LiveUpdate),
+      cameIn(updates),
+    );
+  if (cameIn(updates) > 0) return cameIn(updates);
+  const lastPayment = lastWhere(updates, note);
   return lastPayment >= 0 ? amountOf(updates[lastPayment] as LiveUpdate) : 0;
 }
 

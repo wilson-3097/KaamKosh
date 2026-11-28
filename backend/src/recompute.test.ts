@@ -141,6 +141,23 @@ for (const c of cases) {
   });
 }
 
+test("deriveJob: with no bill, money owed then part paid keeps what is still owed, and two payments add up", () => {
+  const owed = deriveJob(
+    ups(
+      { amount: 1500, kind: "payment", payment: "pending" },
+      { amount: 500, kind: "payment", payment: "received" },
+    ),
+  );
+  assert.deepEqual([owed.total, owed.paid, owed.payment], [1500, 500, "partial"]);
+  const two = deriveJob(
+    ups(
+      { amount: 500, kind: "payment", payment: "received" },
+      { amount: 300, kind: "payment", payment: "received" },
+    ),
+  );
+  assert.deepEqual([two.total, two.paid], [800, 800]);
+});
+
 test("deriveJob: completed, then back to in progress, has no completed time", () => {
   const d = deriveJob(ups({ status: "completed" }, { status: "in_progress" }));
   assert.equal(d.status, "in_progress");

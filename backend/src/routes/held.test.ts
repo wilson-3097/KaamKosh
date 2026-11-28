@@ -111,3 +111,17 @@ test("another user cannot commit or cancel a held sentence", async () => {
   });
   assert.equal(res.statusCode, 404);
 });
+
+test("the read-back never says 'saved' in either script, and 'nahi nahi' or 'galat hai' drops it", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const before = await count(kit);
+  for (const no of ["nahi nahi", "nahi ji", "galat hai"]) {
+    const r = await kit.say(t, { text: SAID, hold: "true" });
+    assert.doesNotMatch(r.reply?.en ?? "", /Saved/, r.reply?.en);
+    assert.doesNotMatch(r.reply?.hi ?? "", /सेव हो गया/, r.reply?.hi);
+    const n = await kit.say(t, { text: no, hold: "true" });
+    assert.equal(n.intent, "cancel_held", no);
+  }
+  assert.equal(await count(kit), before);
+});

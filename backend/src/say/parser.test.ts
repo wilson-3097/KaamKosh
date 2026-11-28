@@ -411,6 +411,17 @@ test("payment words count after an amount, or beside paise, paisa, payment", () 
   assert.deepEqual(money("Sharma ji ki Swift, paise mile"), [null, null, "received", null]);
   assert.deepEqual(money("Sharma ji ki Swift, payment mil gaya"), [null, null, "received", null]);
   assert.deepEqual(money("paise nahi mile"), [null, null, null, null]);
+  assert.deepEqual(
+    money("Sharma ji ki Swift, paise nahi mile"),
+    [null, null, "pending", null],
+    "money not received is pending",
+  );
+  assert.deepEqual(money("Sharma ji ki Swift 800 rupaye, paisa nahi mila"), [
+    800,
+    "charged",
+    "pending",
+    null,
+  ]);
   assert.deepEqual(money("parts nahi mile", onPage(TEAM_CTX)), [null, null, null, null]);
   assert.deepEqual(
     money("Sharma ji ki Swift, mile"),
@@ -429,8 +440,8 @@ test("payment words count after an amount, or beside paise, paisa, payment", () 
   );
   assert.deepEqual(
     money("Sharma ji ki Swift, 700 rupaye nahi liye"),
-    [700, "charged", null, null],
-    "nahi cancels it",
+    [700, "charged", "pending", null],
+    "700 not taken is 700 pending",
   );
   assert.deepEqual(money("Sharma ji ki Swift, 700 rupaye le liye"), [
     700,
