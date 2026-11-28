@@ -19,7 +19,12 @@ export type LiveUpdate = {
 export type Derived = {
   status: JobStatus;
   total: number;
-  payment: "received" | "pending" | null;
+  /** Money received so far, never more than the total. */
+  paid: number;
+  /** The part of `paid` that came before the job was completed (an advance). */
+  advance: number;
+  /** "partial" when something was received but not all of the total. */
+  payment: "received" | "pending" | "partial" | null;
   completed_at: string | null;
 };
 
@@ -60,12 +65,27 @@ export function deriveJob(updates: LiveUpdate[]): Derived {
   }
 
   const lastPayment = lastWhere(updates, (u) => u.payment !== null);
-  return {
-    status,
-    total: totalOf(updates),
-    payment: lastPayment >= 0 ? ((updates[lastPayment] as LiveUpdate).payment ?? null) : null,
-    completed_at: completedAt,
-  };
+  const total = totalOf(updates);
+  let payment: Derived["payment"] =
+    lastPayment >= 0 ? ((updates[lastPayment] as LiveUpdate).payment ?? null) : null;
+  // What was received: each "received" update with an amount counts that amount; one with none ("paise mil gaye")
+  // settles the whole total. Never more than the total.
+  const received = updates.filter(
+    (u) => u.payment === "received" && u.amount_kind !== "estimate" && u.amount_kind !== "cost",
+  );
+  const settled = received.some((u) => u.amount === null);
+  const sum = (list: LiveUpdate[]) => list.reduce((n, u) => n + (u.amount ?? 0), 0);
+  const paid =
+    payment === "received" || settled
+      ? total > 0
+        ? Math.min(total, Math.max(sum(received), settled ? total : 0))
+        : 0
+      : Math.min(total, sum(received));
+  const done = withStatus.find((u) => u.status === "completed");
+  const advance = Math.min(paid, sum(received.filter((u) => done === undefined || u.id < done.id)));
+  // Money received that is less than the total, with the job's last word not "pending": a part payment.
+  if (payment === "received" && total > 0 && paid < total) payment = "partial";
+  return { status, total, paid, advance, payment, completed_at: completedAt };
 }
 
 // Each trade's work types with their words as token phrases, built once.
@@ -104,10 +124,10 @@ export async function recomputeJob(db: Db, jobId: number): Promise<void> {
     ...updates.flatMap((u) => [u.diagnosis, u.work_done]),
   ]);
   await db.query(
-    `UPDATE job SET status = $2, total = $3, payment = $4, completed_at = $5, work_type = $6,
+    `UPDATE job SET status = $2, total = $3, payment = $4, completed_at = $5, work_type = $6, paid = $7, advance = $8,
             confirmed_by = CASE WHEN $2 = 'completed' THEN confirmed_by END,
             confirmed_at = CASE WHEN $2 = 'completed' THEN confirmed_at END
       WHERE id = $1`,
-    [jobId, d.status, d.total, d.payment, d.completed_at, workType],
+    [jobId, d.status, d.total, d.payment, d.completed_at, workType, d.paid, d.advance],
   );
 }

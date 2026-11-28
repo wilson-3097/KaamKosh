@@ -1519,3 +1519,51 @@ test("an accounts question in plain English opens the chat like the Hinglish one
   }
   assert.equal(kit.calls.length, 0, "no model call");
 });
+
+// ---------------------------------------------------------------- line items: "TV ke 1000, fans ke 500, tube light ke 200"
+
+test("a job said with priced tasks is stored as line items, with the total, and an undo removes them", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
+  });
+  assert.equal(r.card?.kind, "saved");
+  assert.equal(change(r, "amount"), 1700);
+  const jobId = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const detail = async () =>
+    JSON.parse(
+      (
+        await kit.app.inject({
+          method: "GET",
+          url: `/api/jobs/${jobId}`,
+          headers: { authorization: `Bearer ${imran}` },
+        })
+      ).body,
+    ) as JobDetail;
+  const d = await detail();
+  assert.deepEqual(
+    d.items.map((i) => [i.description, i.amount]),
+    [
+      ["TV", 1000],
+      ["fans", 500],
+      ["tube light", 200],
+    ],
+  );
+  assert.equal(d.job.total, 1700);
+  assert.deepEqual([d.job.paid, d.job.due_amount, d.job.payment], [0, 1700, null]);
+  // an advance of 500: partly paid, 1200 due
+  const adv = await kit.say(imran, {
+    text: "500 advance mila",
+    screen: "job",
+    job_id: String(jobId),
+  });
+  assert.equal(adv.card?.kind, "saved");
+  const d2 = await detail();
+  assert.deepEqual([d2.job.paid, d2.job.due_amount, d2.job.payment], [500, 1200, "partial"]);
+  // the rest
+  await kit.say(imran, { text: "1200 mil gaye", screen: "job", job_id: String(jobId) });
+  const d3 = await detail();
+  assert.deepEqual([d3.job.paid, d3.job.due_amount, d3.job.payment], [1700, 0, "received"]);
+  await kit.say(imran, { text: "undo" });
+});

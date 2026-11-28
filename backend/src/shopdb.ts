@@ -53,6 +53,16 @@ export type ShopDb = {
   /** The customer of this shop's machine, or null. */
   machineCustomer(machineId: number): Promise<number | null>;
   insertUpdate(u: NewUpdate): Promise<number>;
+  /** The priced tasks of an update (its line items). */
+  insertItems(
+    jobId: number,
+    updateId: number,
+    items: { description: string; amount: number }[],
+  ): Promise<void>;
+  /** A job's live line items, oldest first. */
+  items(
+    jobId: number,
+  ): Promise<{ id: number; description: string; amount: number; minutes: number | null }[]>;
   /** True when the job already has a live charged or total amount (reply 3 is added for the next one). */
   hasPricedUpdate(jobId: number): Promise<boolean>;
   summary(jobId: number): Promise<JobSummary>;
@@ -258,7 +268,8 @@ const DECISION_SQL = `coalesce(u.decision, CASE WHEN u.needs IS NOT NULL AND u.a
 const SUMMARY_SQL = `
   SELECT j.id, j.number, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
          m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi, m.plate_last4, j.status, j.total,
-         j.payment, j.due_date AS due, j.is_repeat, a.name AS assignee,
+         j.payment, j.paid, j.advance, GREATEST(j.total - j.paid, 0) AS due_amount, j.visit_time,
+         j.due_date AS due, j.is_repeat, a.name AS assignee,
          coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
          (j.confirmed_at IS NOT NULL) AS confirmed, cb.name AS confirmed_by,
@@ -305,6 +316,16 @@ function toSummary({
 
 export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   const today = () => istDay(now());
+
+  const itemsOf = (jobId: number) =>
+    db.query<{ id: number; description: string; amount: number; minutes: number | null }>(
+      `SELECT i.id, i.description, i.amount, i.minutes FROM job_item i
+         JOIN job j ON j.id = i.job_id
+         JOIN job_update u ON u.id = i.update_id
+        WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL
+        ORDER BY i.id`,
+      [jobId, shopId],
+    );
 
   // A shop's name and kind never change, so one read serves every caller of this accessor.
   let info: Promise<ShopInfo> | undefined;
@@ -484,6 +505,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         },
         timeline,
         changes,
+        items: await itemsOf(id),
       };
     },
 
@@ -639,6 +661,17 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       if (!rows[0]) throw new Error(`job ${u.jobId} is not in shop ${shopId}`);
       return rows[0].id;
     },
+
+    async insertItems(jobId, updateId, items) {
+      for (const it of items)
+        await db.query(
+          `INSERT INTO job_item (job_id, update_id, description, amount)
+           SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $5)`,
+          [jobId, updateId, it.description, it.amount, shopId],
+        );
+    },
+
+    items: (jobId) => itemsOf(jobId),
 
     async hasPricedUpdate(jobId) {
       const rows = await db.query(

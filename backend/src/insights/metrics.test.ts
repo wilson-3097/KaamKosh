@@ -289,7 +289,11 @@ test("measures, tables and filters on the fixture", async () => {
   );
   assert.deepEqual(
     (await m.table("earned", nov, "payment")).map((r) => [r.key, r.value]),
-    [["received", 1500]],
+    [
+      ["received", 1000],
+      ["partial", 500],
+    ],
+    // job C took 200 of its 500: a part payment
   );
   assert.equal(await m.firstDay(), "2026-10-30");
 });

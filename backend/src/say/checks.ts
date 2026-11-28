@@ -66,7 +66,17 @@ export function check(
   if (out.intent !== "update_job") return { u: out, notes };
 
   const rules = saidFacts(text, ctx);
-  if (f.amount !== null) {
+  // Priced tasks the rules read: their sum is the amount, and each price is a number of the sentence.
+  const numbers = findAmounts(text, ctx);
+  if (out.items && out.items.length > 0) {
+    const sum = out.items.reduce((n, x) => n + x.amount, 0);
+    out.items =
+      out.items.every((x) => numbers.includes(x.amount)) && sum === f.amount
+        ? out.items
+        : undefined;
+  }
+  const priced = out.items !== undefined && out.items.length > 0;
+  if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
     if (!found.includes(f.amount)) {
       // the amount is not a number the rules find in the transcript

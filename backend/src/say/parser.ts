@@ -1,5 +1,6 @@
 // The rules parser (design 4.4). The no-key path, the model's fallback, and the check on every amount.
 import {
+  AND_WORDS,
   APPROVE,
   ASSIGNEE,
   COMMAND_WORDS,
@@ -30,6 +31,7 @@ import {
   HISTORY,
   HONORIFICS,
   IN_PROGRESS,
+  ITEM_NOISE,
   LEFTOVER_WORDS,
   MONEY_WORDS,
   matchAt,
@@ -605,6 +607,55 @@ function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; 
   return out;
 }
 
+/**
+ * Tasks said with their prices: "TV ke 1000, fans ke 500 aur tube light ke 200". Each amount sits in a part of its own
+ * (a clause, or what "aur" splits off) with the words of its task; the task is those words less the job's name, the
+ * price and the filler around it. Null unless two or more amounts each have such a task.
+ */
+function readItems(
+  tokens: Tok[],
+  amounts: Num[],
+  remove: Set<number>,
+): { description: string; amount: number }[] | null {
+  if (amounts.length < 2) return null;
+  const part: number[] = [];
+  let k = 0;
+  for (const [i, t] of tokens.entries()) {
+    if (i > 0 && t.clause !== tokens[i - 1]?.clause) k++;
+    const and = matchAt(tokens, i, AND_WORDS) > 0;
+    if (and) k++;
+    part.push(and ? -1 : k);
+    if (and) k++;
+  }
+  const items: { description: string; amount: number }[] = [];
+  const used = new Set<number>();
+  for (const a of amounts) {
+    const id = part[a.start] ?? -1;
+    if (id < 0 || used.has(id)) return null;
+    used.add(id);
+    let words = tokens.flatMap((t, i) => (part[i] === id && !remove.has(i) ? [i] : []));
+    // "Michael ke ghar TV": the words before "ke ghar" or "ke yahan" are the customer's
+    const home = words.findIndex((i) =>
+      ["ghar", "yahan", "यहाँ", "घर"].includes(tokens[i]?.norm ?? ""),
+    );
+    if (home >= 0) words = words.slice(home + 1);
+    const kept: string[] = [];
+    for (let j = 0; j < words.length; ) {
+      const i = words[j] as number;
+      const n = Math.max(matchAt(tokens, i, ITEM_NOISE), matchAt(tokens, i, MONEY_WORDS));
+      if (n > 0) j += n;
+      else {
+        kept.push(tokens[i]?.text ?? "");
+        j++;
+      }
+    }
+    const description = kept.join(" ").trim();
+    if (description === "") return null;
+    items.push({ description, amount: a.value });
+  }
+  return items;
+}
+
 /** True when the clause still holds a word that is not removed, not a status phrase and not a filler word. */
 function clauseHasContent(toks: Tok[], rem: number[], status: Set<number>): boolean {
   for (let k = 0; k < rem.length; ) {
@@ -682,6 +733,7 @@ function read(text: string, ctx: ParseCtx) {
   drop(due?.span);
   drop(who?.span);
   drop(newJob);
+  const items = correction ? null : readItems(tokens, amounts, remove);
 
   const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {
     complaint: [],
@@ -773,6 +825,7 @@ function read(text: string, ctx: ParseCtx) {
     who,
     edit,
     bare,
+    items,
     kind,
     text: {
       complaint: joined("complaint"),
@@ -878,6 +931,12 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
       if (resolved === "update_job" || resolved === "decide")
         f.parts_cost = r.costs[0]?.num.value ?? null;
+      // Priced tasks: the items are kept, and the amount is their sum
+      if ((resolved === "update_job" || resolved === "new_job") && r.items) {
+        u.items = r.items;
+        f.amount = r.items.reduce((n, x) => n + x.amount, 0);
+        f.amount_kind = r.kind ?? "charged";
+      }
     }
   }
   return u;

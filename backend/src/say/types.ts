@@ -91,6 +91,8 @@ export type Understood = {
     vehicle_said: string | null;
     plate_last4: string | null;
   };
+  /** Tasks said with their prices ("TV ke 1000, fans ke 500"): the job's line items. `fields.amount` is their sum. */
+  items?: { description: string; amount: number }[];
   fields: {
     complaint: string | null;
     diagnosis: string | null;

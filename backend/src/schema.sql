@@ -206,3 +206,26 @@ ALTER TABLE usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_message ENABLE ROW LEVEL SECURITY;
 ALTER TABLE signup_pending ENABLE ROW LEVEL SECURITY;
 ALTER TABLE schema_version ENABLE ROW LEVEL SECURITY;
+
+-- Line items of a job: "TV repair 1000, tube light 200". One per task said with its price; the update that said them
+-- owns them (an undo of the update removes them), and the job's total is the charged amount of that update.
+CREATE TABLE IF NOT EXISTS job_item (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  job_id integer NOT NULL REFERENCES job (id),
+  update_id integer REFERENCES job_update (id),
+  description text NOT NULL,
+  amount integer NOT NULL CHECK (amount > 0),
+  minutes integer CHECK (minutes IS NULL OR minutes > 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS job_item_job ON job_item (job_id) WHERE deleted_at IS NULL;
+ALTER TABLE job_item ENABLE ROW LEVEL SECURITY;
+
+-- Money received so far (paid), how much of it came before the job was done (advance), the time of day of the visit,
+-- and a part payment ("partial"). All derived from the updates, like total and payment.
+ALTER TABLE job ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0;
+ALTER TABLE job ADD COLUMN IF NOT EXISTS advance integer NOT NULL DEFAULT 0;
+ALTER TABLE job ADD COLUMN IF NOT EXISTS visit_time text;
+ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check;
+ALTER TABLE job ADD CONSTRAINT job_payment_check CHECK (payment IN ('received', 'pending', 'partial'));

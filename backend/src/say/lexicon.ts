@@ -87,8 +87,8 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid",
-  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये",
+  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya",
+  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला",
 );
 export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
@@ -189,3 +189,11 @@ export const PLATE_WORDS = phrases("number, plate", "नंबर, प्ले�
 export const PLATE_CUE = phrases("number", "नंबर");
 // Plan decision 14: with these, "pehle kya hua tha?" names nothing. Appendix B's left-over list has none of them.
 export const FILLER_WORDS = phrases("hua, hui, hue, kiya, kiye", "हुआ, हुई, हुए, किया, किए");
+
+/** Joins two priced tasks in one sentence: "TV ke 1000 aur fans ke 500". */
+export const AND_WORDS = phrases("aur, and, plus, tatha", "और, तथा");
+/** Words around a task's price that are not the task: "lagega", "will cost", "ke liye". */
+export const ITEM_NOISE = phrases(
+  "lagega, lagegi, lagenge, hoga, hogi, honge, padega, padegi, cost, costs, for, will, is, are, it, the, of, rupees, rupaye, rupay, rs, ka, ke, ki, ko, mein, me, then, so, total, ke liye, ka kharcha, kharcha",
+  "लगेगा, लगेगी, लगेंगे, होगा, होगी, होंगे, पड़ेगा, पड़ेगी, का, के, की, को, में, ने, रुपये, रुपए, के लिए, खर्चा",
+);

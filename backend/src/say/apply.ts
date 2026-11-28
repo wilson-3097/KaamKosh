@@ -552,6 +552,7 @@ export async function applyUpdate(
         status,
         translations: u.translations ?? {},
       });
+  if (u.items && u.items.length > 0 && !costOnly) await shop.insertItems(jobId, updateId, u.items);
   await shop.recompute(jobId);
 
   const summary = await shop.summary(jobId);

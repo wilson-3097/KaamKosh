@@ -48,6 +48,17 @@ Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11
 - **"kal shaam tak" is tomorrow** (it was today).
 - **A command is a command only when the sentence says nothing else.** "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye" is an update (work and ₹1800 received), not an approval; "purani battery ki jagah nayi battery dali" is work, not a place change; "nahi manzoor hai", "na manzoor" and "namanzoor" are refusals (a refusal with no reason asks for one). A number plate needs its series letters ("ka 25000" is work and money). On a solo shop a due day said on a job page, or with a customer's name ("Gupta ji ka kaam kal tak dena hai"), goes to that job.
 
+## Changed on 28 Nov, night (job as a form: line items and a money ledger) — CONTRACT CHANGE for the frontend
+
+Fields were only added; `payment` gained a value.
+
+- **`GET /api/jobs/:id` returns `items: { id, description, amount, minutes: number | null }[]`.** "TV ke 1000, fans ke 500, tube light ke 200" (or the long English sentence) is saved as three items and the job total is their sum (1700). Render it as the form's task table. An undo or a deleted update removes its items. `minutes` is always null for now (not read from speech yet).
+- **Job summaries (list and detail) gain `paid`, `advance`, `due_amount` and `visit_time`.** `paid` is the money received (never above `total`), `due_amount` is `total - paid`. `advance` is what was received before the work was marked done; a solo worker's first update is already "done", so it reads 0 there. `visit_time` is null for now (not read from speech yet).
+- **`payment` can be `"partial"`:** the last word was "received" but `paid` is below `total` ("500 advance mila" on a 1700 job: paid 500, due 1200). "1200 mil gaye" then makes it `"received"`. Insight rows grouped by payment can say `partial`.
+- **"advance diye / mila" counts as money received.**
+- **Summary questions:** "last week" / "pichhle hafte" answers `figures`; ask day by day ("din ke hisaab se", "day wise") for `series` (chart) and a list of jobs for `table`.
+- **Not done yet:** editing an amount on an update that has items leaves the items as they were; visit time and per-item minutes are not parsed.
+
 ## Coming next, by phase (contract notes for the frontend)
 
 Shapes are final when the phase ships; each will move into the sections below in its push.

@@ -64,7 +64,15 @@ export type JobSummary = {
   plate_last4: string | null;
   status: JobStatus;
   total: number;
-  payment: "received" | "pending" | null;
+  /** "partial": something was received, not all of the total. */
+  payment: "received" | "pending" | "partial" | null;
+  /** Rupees received so far (never more than `total`), the part of it that came before the job was done (an
+   * advance), and what is still due (`total` less `paid`). */
+  paid: number;
+  advance: number;
+  due_amount: number;
+  /** The time of day of the visit ("10:30"), when one was said; `due` is its day. */
+  visit_time: string | null;
   due: string | null;
   is_repeat: boolean;
   assignee: string | null;
@@ -145,6 +153,9 @@ export type JobDetail = {
   };
   timeline: TimelineItem[];
   changes: ChangeItem[]; // P1 item 2, newest first
+  /** The job's priced tasks ("TV repair", 1000): the line items of its bill. Their sum is the job's total when the
+   * bill was said as items. Empty for a job priced with one amount. `minutes`: the time the task takes, when said. */
+  items: { id: number; description: string; amount: number; minutes: number | null }[];
 };
 /**
  * PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name or a wrong amount. Answers
@@ -191,7 +202,7 @@ export type Card =
         title: string;
         subtitle: string;
         amount: number | null;
-        payment: "received" | "pending" | null;
+        payment: "received" | "pending" | "partial" | null;
         job_id: number | null;
         /** A row that is a job (D1, counts, the OK, money pending): the job as on the list, for its row and marks. */
         job?: JobSummary;
