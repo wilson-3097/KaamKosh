@@ -1,17 +1,17 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { BrandHeader } from "@/components/ts/m/MBrand.jsx";
-import { ColumnHostContext as KitColumnHostContext } from "@/components/ts/m/MSheet.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import MobileAccountMenu from "@/features/account/MobileAccountMenu.jsx";
-import VoiceOverlay from "@/features/voice/mobile/VoiceOverlay.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { initial } from "@/lib/format.js";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import MobileFrame from "./MobileFrame.jsx";
 import { useIdentity } from "./useIdentity.js";
+
+const VoiceOverlay = lazy(() => import("@/features/voice/mobile/VoiceOverlay.jsx"));
 
 export { useColumnHost } from "./columnHost.js";
 
@@ -192,19 +192,21 @@ export default function MobileShell({
   return (
     <MobileFrame>
       <ColumnHostContext.Provider value={column}>
-        <KitColumnHostContext.Provider value={column}>
-          <div ref={setColumn} style={COLUMN}>
-            {header === "app" ? <AppHeader /> : <BrandHeader />}
-            <div style={SHEET}>
-              <Body ref={bodyRef} className="kk-scroll" style={bodyStyle(body)} {...formProps}>
-                {children}
-              </Body>
-              {footer}
-            </div>
-            {header === "app" ? <VoiceOverlay /> : null}
-            {overlay}
+        <div ref={setColumn} style={COLUMN}>
+          {header === "app" ? <AppHeader /> : <BrandHeader />}
+          <div style={SHEET}>
+            <Body ref={bodyRef} className="kk-scroll" style={bodyStyle(body)} {...formProps}>
+              {children}
+            </Body>
+            {footer}
           </div>
-        </KitColumnHostContext.Provider>
+          {header === "app" ? (
+            <Suspense fallback={null}>
+              <VoiceOverlay />
+            </Suspense>
+          ) : null}
+          {overlay}
+        </div>
       </ColumnHostContext.Provider>
     </MobileFrame>
   );

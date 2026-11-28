@@ -171,6 +171,15 @@ export function weekdayDate(lang, value) {
   return lang === "hi" ? `${wd}, ${day} ${month}` : `${wd}, ${month} ${day}`;
 }
 
+/** "Sun, Nov 29" or "रवि, 29 नवं": the weekday and the date with the short Hindi month (web board due column). */
+export function weekdayDateShort(lang, value) {
+  const d = istParts(value);
+  const wd = WEEKDAYS[lang][d.getUTCDay()];
+  const day = d.getUTCDate();
+  if (lang === "hi") return `${wd}, ${day} ${MONTHS_SHORT_HI[d.getUTCMonth()]}`;
+  return `${wd}, ${MONTHS.en[d.getUTCMonth()]} ${day}`;
+}
+
 /** "Today · Sat, Nov 28", "Yesterday · Fri, Nov 27", else "Wed, Nov 25". */
 export function dayHeader(lang, value, now = new Date()) {
   const diff = dayDiff(value, now);
@@ -207,6 +216,11 @@ export function whenShort(lang, value, now = new Date()) {
 export function monthYear(_lang, value) {
   const d = istParts(value);
   return `${MONTHS.en[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** "November 2026" or "नवंबर 2026": the month picker's label (the whole month name, then the year). */
+export function monthYearLong(lang, value = new Date()) {
+  return `${monthLabel(lang, value)} ${istParts(value).getUTCFullYear()}`;
 }
 
 /** "Nov 1 – 28, 2026" or "1 – 28 नवंबर 2026"; a range over two months names both. */
@@ -252,6 +266,12 @@ export function dueText(lang, due, now = new Date(), { phrase = false, short = f
   else word = monthDay(lang, due, { short });
   if (!phrase) return word;
   return lang === "hi" ? `${word} तक` : `Due ${word}`;
+}
+
+/** A due phrase inside a line: "due Nov 26" or "26 नवं तक" (short Hindi month), as after "Deepak · " on the web late list. */
+export function dueInline(lang, due, now = new Date(), { short = true } = {}) {
+  const text = dueText(lang, due, now, { phrase: true, short });
+  return lang === "hi" ? text : `due${text.slice(3)}`;
 }
 
 /** "2 min ago", "1 hr ago" ("2 मिनट पहले", "1 घंटा पहले"). */

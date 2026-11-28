@@ -2,7 +2,6 @@ import { Fragment, lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import AskPage from "@/features/ask/AskPage.jsx";
 import CustomerPage from "@/features/customer/CustomerPage.jsx";
-import DevRoutes from "@/features/dev/DevRoutes.jsx";
 import HisaabPage from "@/features/hisaab/HisaabPage.jsx";
 import HomePage from "@/features/home/HomePage.jsx";
 import TilePage from "@/features/home/TilePage.jsx";
@@ -19,7 +18,6 @@ import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
-import PreviewVoice from "@/features/voice/dev/PreviewVoice.jsx";
 import { useLang } from "@/i18n/index.jsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import Unreachable from "@/layouts/Unreachable.jsx";
@@ -31,9 +29,8 @@ const KitGallery = import.meta.env.DEV
   ? lazy(() => import("@/components/ts/gallery/KitGallery.jsx"))
   : null;
 
-const DEV = import.meta.env.DEV;
-// DEV only: the ?voice= preview of F4 wraps every signed-in page; a production build drops it.
-const Preview = DEV ? PreviewVoice : Fragment;
+// The other DEV galleries (/dev/*), also lazy and outside every guard.
+const DevRoutes = import.meta.env.DEV ? lazy(() => import("@/features/dev/DevRoutes.jsx")) : null;
 
 /** "/" and unknown paths. */
 function Home() {
@@ -75,9 +72,7 @@ function SignedIn({ wrap: Wrap }) {
   }
   return (
     <Wrap>
-      <Preview>
-        <Outlet />
-      </Preview>
+      <Outlet />
     </Wrap>
   );
 }
@@ -100,91 +95,102 @@ function JobRoute() {
 /** Every route (ARCHITECTURE 4.1). `wrap` is put around the signed-in pages only. */
 export default function AppRoutes({ wrap = Fragment }) {
   return (
-    <Routes>
-      <Route path="/p/:token" element={<PassportPage />} />
-      {import.meta.env.DEV ? (
-        <Route
-          path="/dev/kit"
-          element={
-            <Suspense fallback={null}>
-              <KitGallery />
-            </Suspense>
-          }
-        />
-      ) : null}
-      <Route element={<StartOnly />}>
-        <Route path="/language" element={<LanguagePage />} />
-      </Route>
-      <Route element={<StartOnly needsLang />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/login/otp" element={<OtpPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/signup/otp" element={<SignupOtpPage />} />
-        <Route path="/signup/team" element={<SignupTeamPage />} />
-      </Route>
-      <Route element={<SignedIn wrap={wrap} />}>
-        <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/jobs/:id" element={<JobRoute />} />
-        <Route
-          path="/pending"
-          element={
-            <Section name="pending">
-              <PendingPage />
-            </Section>
-          }
-        />
-        <Route
-          path="/home"
-          element={
-            <Section name="home">
-              <HomePage />
-            </Section>
-          }
-        />
-        <Route
-          path="/home/:tile"
-          element={
-            <Section name="home">
-              <TilePage />
-            </Section>
-          }
-        />
-        <Route
-          path="/hisaab"
-          element={
-            <Section name="hisaab">
-              <HisaabPage />
-            </Section>
-          }
-        />
-        <Route
-          path="/ask"
-          element={
-            <Section name="ask">
-              <AskPage />
-            </Section>
-          }
-        />
-        <Route
-          path="/customers/:id"
-          element={
-            <Section name="customers">
-              <CustomerPage />
-            </Section>
-          }
-        />
-        <Route
-          path="/my-work"
-          element={
-            <Section name="mywork">
-              <MyWorkPage />
-            </Section>
-          }
-        />
-        <Route path="/summary" element={<SummaryPage />} />
-        {DEV ? <Route path="/dev/*" element={<DevRoutes />} /> : null}
-      </Route>
-      <Route path="*" element={<Home />} />
-    </Routes>
+    <Suspense fallback={<Quiet />}>
+      <Routes>
+        <Route path="/p/:token" element={<PassportPage />} />
+        {import.meta.env.DEV ? (
+          <Route
+            path="/dev/kit"
+            element={
+              <Suspense fallback={null}>
+                <KitGallery />
+              </Suspense>
+            }
+          />
+        ) : null}
+        {import.meta.env.DEV ? (
+          <Route
+            path="/dev/*"
+            element={
+              <Suspense fallback={null}>
+                <DevRoutes />
+              </Suspense>
+            }
+          />
+        ) : null}
+        <Route element={<StartOnly />}>
+          <Route path="/language" element={<LanguagePage />} />
+        </Route>
+        <Route element={<StartOnly needsLang />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/otp" element={<OtpPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/signup/otp" element={<SignupOtpPage />} />
+          <Route path="/signup/team" element={<SignupTeamPage />} />
+        </Route>
+        <Route element={<SignedIn wrap={wrap} />}>
+          <Route path="/jobs" element={<JobsPage />} />
+          <Route path="/jobs/:id" element={<JobRoute />} />
+          <Route
+            path="/pending"
+            element={
+              <Section name="pending">
+                <PendingPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/home"
+            element={
+              <Section name="home">
+                <HomePage />
+              </Section>
+            }
+          />
+          <Route
+            path="/home/:tile"
+            element={
+              <Section name="home">
+                <TilePage />
+              </Section>
+            }
+          />
+          <Route
+            path="/hisaab"
+            element={
+              <Section name="hisaab">
+                <HisaabPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/ask"
+            element={
+              <Section name="ask">
+                <AskPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/customers/:id"
+            element={
+              <Section name="customers">
+                <CustomerPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/my-work"
+            element={
+              <Section name="mywork">
+                <MyWorkPage />
+              </Section>
+            }
+          />
+          <Route path="/summary" element={<SummaryPage />} />
+        </Route>
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </Suspense>
   );
 }

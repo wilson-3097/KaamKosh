@@ -122,6 +122,13 @@ describe("Modal", () => {
     expect(screen.getByTestId("state").textContent).toBe("closed");
   });
 
+  it("starts focus on the dialog itself, not on its first control", async () => {
+    render(<ModalHarness />);
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+    expect(dialog.getAttribute("tabindex")).toBe("-1");
+  });
+
   it("closes on a press on the scrim, unless scrimTap is none", async () => {
     // Radix listens for outside presses from the next tick on.
     const settle = () => new Promise((resolve) => setTimeout(resolve, 20));

@@ -112,6 +112,7 @@ export function MButton({
     ...(align === "start" ? START : null),
     ...style,
   };
+  // A drawn <button> keeps the browser's centred text; .kk-btn-reset says text-align: inherit, so it is set here.
   const hover = variant === "primary" ? "kk-hover-primary" : "kk-hover-surface";
   const stateClass = off ? "kk-disabled" : hover;
   const marks = { "data-variant": variant, "data-size": variant === "ghost" ? "48" : String(size) };
@@ -157,7 +158,7 @@ export function MButton({
       {...marks}
       type={type}
       className={`kk-btn-reset ${stateClass}`}
-      style={merged}
+      style={{ textAlign: "center", ...merged }}
       disabled={off}
       aria-busy={busy ? "true" : undefined}
       onClick={onClick}

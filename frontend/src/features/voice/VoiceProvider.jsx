@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -25,7 +27,6 @@ import {
   inputModeOf,
   voiceReducer,
 } from "@/speech/voiceReducer.js";
-import PreviewVoice from "./dev/PreviewVoice.jsx";
 
 export {
   changesData,
@@ -93,6 +94,8 @@ export const VoiceContext = createContext(null);
 
 // DEV server only: ?voice=<name> draws a fixture state (./dev/PreviewVoice.jsx). Never in a build, never in the tests.
 const PREVIEW = import.meta.env.DEV && import.meta.env.MODE !== "test";
+// Lazy, so a build holds neither the preview nor the fixtures it draws from.
+const PreviewVoice = PREVIEW ? lazy(() => import("./dev/PreviewVoice.jsx")) : null;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -604,9 +607,11 @@ export function VoiceProvider({
   return (
     <VoiceContext.Provider value={value}>
       {PREVIEW ? (
-        <PreviewVoice Context={VoiceContext} base={value}>
-          {children}
-        </PreviewVoice>
+        <Suspense fallback={null}>
+          <PreviewVoice Context={VoiceContext} base={value}>
+            {children}
+          </PreviewVoice>
+        </Suspense>
       ) : (
         children
       )}

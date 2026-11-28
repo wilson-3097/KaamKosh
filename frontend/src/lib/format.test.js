@@ -8,6 +8,7 @@ import {
   dateTime,
   dayHeader,
   dayLabel,
+  dueInline,
   dueLabel,
   dueText,
   groupMobile,
@@ -18,12 +19,14 @@ import {
   moneyJobs,
   monthDay,
   monthYear,
+  monthYearLong,
   phoneLabel,
   plateLabel,
   rangeLabel,
   timeLabel,
   visitOrdinal,
   weekdayDate,
+  weekdayDateShort,
   whenShort,
 } from "./format.js";
 
@@ -174,5 +177,15 @@ describe("format: the redesign's formats", () => {
     expect(groupMobile("9000000001")).toBe("90000 00001");
     expect(plateLabel("1234")).toBe("···· 1234");
     expect(plateLabel(null)).toBe("");
+  });
+
+  it("writes the web artboards' short-month formats", () => {
+    expect(weekdayDateShort("en", "2026-11-29")).toBe("Sun, Nov 29");
+    expect(weekdayDateShort("hi", "2026-11-29")).toBe("रवि, 29 नवं");
+    const now = "2026-11-28T10:00:00+05:30";
+    expect(dueInline("en", "2026-11-26", now)).toBe("due Nov 26");
+    expect(dueInline("hi", "2026-11-27", now)).toBe("27 नवं तक");
+    expect(monthYearLong("en", "2026-11-28")).toBe("November 2026");
+    expect(monthYearLong("hi", "2026-10-05")).toBe("अक्टूबर 2026");
   });
 });

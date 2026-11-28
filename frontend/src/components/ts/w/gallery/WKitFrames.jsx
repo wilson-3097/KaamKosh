@@ -152,10 +152,12 @@ function noop() {}
 /** One frame: a captioned 1368px sheet named "kit w/<name>". */
 function Frame({ name, children }) {
   return (
-    <section aria-label={`kit w/${name}`} style={FRAME}>
-      <span style={CAPTION}>{`kit w/${name}`}</span>
-      {children}
-    </section>
+    <div style={{ maxWidth: "100%", overflowX: "auto" }}>
+      <section aria-label={`kit w/${name}`} style={FRAME}>
+        <span style={CAPTION}>{`kit w/${name}`}</span>
+        {children}
+      </section>
+    </div>
   );
 }
 

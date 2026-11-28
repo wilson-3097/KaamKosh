@@ -157,7 +157,7 @@ describe("route guards", () => {
   it("sends a device with no language to /language", async () => {
     open("/", { lang: null });
     await waitFor(() => expect(path()).toBe("/language"));
-    expect(screen.getByText("MobileLanguage")).toBeTruthy();
+    expect(await screen.findByText("MobileLanguage")).toBeTruthy();
   });
 
   it("sends a signed-in page to /language first when no language is chosen", async () => {
@@ -168,7 +168,7 @@ describe("route guards", () => {
   it("sends someone signed out to /login", async () => {
     open("/");
     await waitFor(() => expect(path()).toBe("/login"));
-    expect(screen.getByText("MobileLogin")).toBeTruthy();
+    expect(await screen.findByText("MobileLogin")).toBeTruthy();
     expect(api.me).not.toHaveBeenCalled();
   });
 

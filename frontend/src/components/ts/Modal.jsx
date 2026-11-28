@@ -36,6 +36,12 @@ export function Modal({
         <Dialog.Overlay data-part="scrim" className="kk-fade-in" style={scrimStyle} />
         <Dialog.Content
           aria-describedby={undefined}
+          tabIndex={-1}
+          // The canvas draws no ring on open: focus starts on the dialog itself, not its first control.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+          }}
           {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -43,7 +49,8 @@ export function Modal({
             if (el?.isConnected && el !== document.body) el.focus({ preventScroll: true });
           }}
           onPointerDownOutside={scrimTap === "none" ? (event) => event.preventDefault() : undefined}
-          style={{ display: "contents" }}
+          // A zero-height block, not display: contents: an element with no box cannot take focus.
+          style={{ display: "block", height: "0", outline: "none" }}
         >
           {labelledBy ? null : (
             <Dialog.Title

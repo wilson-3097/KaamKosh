@@ -1,15 +1,15 @@
-import { useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { ColumnHostContext as KitColumnHostContext } from "@/components/ts/m/MSheet.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import WebAccountMenu from "@/features/account/WebAccountMenu.jsx";
-import MicPermissionDialog from "@/features/voice/web/MicPermissionDialog.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import { useIdentity } from "./useIdentity.js";
+
+const MicPermissionDialog = lazy(() => import("@/features/voice/web/MicPermissionDialog.jsx"));
 
 const LANGS = ["hi", "en"];
 
@@ -145,90 +145,90 @@ export default function WebShell({ children, overlay = null }) {
 
   return (
     <ColumnHostContext.Provider value={root}>
-      <KitColumnHostContext.Provider value={root}>
-        <div ref={setRoot} style={ROOT}>
-          <header style={HEADER}>
-            <div style={BRAND}>
-              <span style={MARK}>
-                <Icon name="mic" size={18} stroke="#ffffff" strokeWidth={2} />
-              </span>
-              <span style={WORDMARK}>{t("brand.name")}</span>
-            </div>
-            <nav aria-label={t("shell.main")} style={NAV}>
-              {sections
-                .filter((item) => item.nav)
-                .map((item) => {
-                  const current = item.key === here;
-                  return (
-                    <Link
-                      key={item.key}
-                      to={item.to}
-                      aria-current={current ? "page" : undefined}
-                      className={current ? undefined : "kk-hover-dark"}
-                      style={current ? NAV_CURRENT : NAV_OTHER}
-                    >
-                      <Icon
-                        name={item.icon}
-                        size={18}
-                        stroke={current ? "#ffffff" : "var(--on-shell-muted)"}
-                        strokeWidth={1.75}
-                      />
-                      {t(item.label)}
-                    </Link>
-                  );
-                })}
-            </nav>
-            <div style={RIGHT}>
-              {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
-              <div role="group" aria-label={t("shell.language")} style={LANG_GROUP}>
-                {LANGS.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    lang={code}
-                    aria-pressed={lang === code}
-                    className={lang === code ? undefined : "kk-hover-dark"}
-                    onClick={() => {
-                      if (lang !== code) setLang(code);
-                    }}
-                    style={lang === code ? LANG_ON : LANG_OFF}
+      <div ref={setRoot} style={ROOT}>
+        <header style={HEADER}>
+          <div style={BRAND}>
+            <span style={MARK}>
+              <Icon name="mic" size={18} stroke="#ffffff" strokeWidth={2} />
+            </span>
+            <span style={WORDMARK}>{t("brand.name")}</span>
+          </div>
+          <nav aria-label={t("shell.main")} style={NAV}>
+            {sections
+              .filter((item) => item.nav)
+              .map((item) => {
+                const current = item.key === here;
+                return (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    aria-current={current ? "page" : undefined}
+                    className={current ? undefined : "kk-hover-dark"}
+                    style={current ? NAV_CURRENT : NAV_OTHER}
                   >
-                    {t(`lang.${code}`)}
-                  </button>
-                ))}
-              </div>
-              <button
-                ref={pillRef}
-                type="button"
-                aria-label={t("shell.accountMenu")}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                className="kk-hover-dark"
-                onClick={() => setMenuOpen((open) => !open)}
-                style={ACCOUNT}
-              >
-                <Avatar name={me.name} size={36} />
-                <span style={ACCOUNT_TEXT}>
-                  <span style={ACCOUNT_NAME}>{me.name}</span>
-                  <span style={ACCOUNT_SUB}>
                     <Icon
-                      name={me.sub.icon}
-                      size={12}
-                      stroke="var(--on-shell-muted)"
+                      name={item.icon}
+                      size={18}
+                      stroke={current ? "#ffffff" : "var(--on-shell-muted)"}
                       strokeWidth={1.75}
                     />
-                    {me.sub.text}
-                  </span>
-                </span>
-              </button>
+                    {t(item.label)}
+                  </Link>
+                );
+              })}
+          </nav>
+          <div style={RIGHT}>
+            {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
+            <div role="group" aria-label={t("shell.language")} style={LANG_GROUP}>
+              {LANGS.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  aria-pressed={lang === code}
+                  className={lang === code ? undefined : "kk-hover-dark"}
+                  onClick={() => {
+                    if (lang !== code) setLang(code);
+                  }}
+                  style={lang === code ? LANG_ON : LANG_OFF}
+                >
+                  {t(`lang.${code}`)}
+                </button>
+              ))}
             </div>
-          </header>
-          <main style={SHEET}>{children}</main>
-          <WebAccountMenu open={menuOpen} onClose={closeMenu} anchorRef={pillRef} />
+            <button
+              ref={pillRef}
+              type="button"
+              aria-label={t("shell.accountMenu")}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              className="kk-hover-dark"
+              onClick={() => setMenuOpen((open) => !open)}
+              style={ACCOUNT}
+            >
+              <Avatar name={me.name} size={36} />
+              <span style={ACCOUNT_TEXT}>
+                <span style={ACCOUNT_NAME}>{me.name}</span>
+                <span style={ACCOUNT_SUB}>
+                  <Icon
+                    name={me.sub.icon}
+                    size={12}
+                    stroke="var(--on-shell-muted)"
+                    strokeWidth={1.75}
+                  />
+                  {me.sub.text}
+                </span>
+              </span>
+            </button>
+          </div>
+        </header>
+        <main style={SHEET}>{children}</main>
+        <WebAccountMenu open={menuOpen} onClose={closeMenu} anchorRef={pillRef} />
+        <Suspense fallback={null}>
           <MicPermissionDialog />
-          {overlay}
-        </div>
-      </KitColumnHostContext.Provider>
+        </Suspense>
+        {overlay}
+      </div>
     </ColumnHostContext.Provider>
   );
 }

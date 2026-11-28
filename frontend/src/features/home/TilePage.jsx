@@ -1,7 +1,9 @@
 // Switch file (F2; read-only afterwards): picks the leaf page for this address (ARCHITECTURE 3.2, 4.1).
+import { lazy } from "react";
 import { Navigate, useParams } from "react-router-dom";
-import MobileTileList from "@/features/home/mobile/MobileTileList.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
+
+const MobileTileList = lazy(() => import("@/features/home/mobile/MobileTileList.jsx"));
 
 const TILES = ["open", "late", "parts", "awaiting"];
 // The web shows a tile's jobs as the Jobs table with that filter (ARCHITECTURE 4.1).

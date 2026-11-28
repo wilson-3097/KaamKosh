@@ -1,9 +1,11 @@
 // Switch file (F2; read-only afterwards): picks the leaf page for this address (ARCHITECTURE 3.2, 4.1).
+import { lazy } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useCustomer } from "@/data/queries.js";
-import WebCustomer from "@/features/customer/web/WebCustomer.jsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
+
+const WebCustomer = lazy(() => import("@/features/customer/web/WebCustomer.jsx"));
 
 /** A whole number above zero, or null. */
 function positive(value) {
