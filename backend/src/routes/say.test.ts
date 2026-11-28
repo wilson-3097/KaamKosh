@@ -1503,3 +1503,19 @@ test("review: a solo worker's 'Gupta ji ka kaam kal tak dena hai' gives that cus
   const tomorrow = addDays(istDay(new Date(kit.clock.get())), 1);
   assert.equal((await jobRow(kit, gupta))?.due, tomorrow);
 });
+
+test("an accounts question in plain English opens the chat like the Hinglish one, and never answers with today's counts", async () => {
+  const kit = await makeKit({ env: { LLM_API_KEY: "l", GEMINI_API_KEY: "g" } });
+  const meena = await kit.login(...MEENA);
+  for (const text of [
+    "how much did we earn this month",
+    "how many jobs last month",
+    "what is pending",
+    "total income this week",
+  ]) {
+    const r = await kit.say(meena, { text });
+    assert.equal(r.intent, "ask_hisaab", text);
+    assert.equal(r.card?.kind, "open_chat", text);
+  }
+  assert.equal(kit.calls.length, 0, "no model call");
+});

@@ -12,17 +12,32 @@ import { parse } from "../say/parser.ts";
 export type Read = { kind: "insight" | "work_sentence" | "other"; query: InsightQuery | null };
 
 const MEASURES: [Measure, Phrase[]][] = [
-  ["jobs", phrases("kitne job, kitne kaam", "कितने job, कितने जॉब, कितने काम")],
-  ["earned", phrases("kamaya, kamaai, kamai, kamayi, kitna mila", "कमाया, कमाई, कितना मिला")],
+  [
+    "jobs",
+    phrases(
+      "kitne job, kitne kaam, how many jobs, how many job, number of jobs",
+      "कितने job, कितने जॉब, कितने काम",
+    ),
+  ],
+  [
+    "earned",
+    phrases(
+      "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
+      "कमाया, कमाई, कितना मिला",
+    ),
+  ],
   [
     "spent",
     phrases(
-      "kharcha hua, kharch hua, saamaan pe, saaman pe, saamaan par, kitna laga",
+      "kharcha hua, kharch hua, saamaan pe, saaman pe, saamaan par, kitna laga, spent, expenses, parts cost",
       "खर्चा हुआ, खर्च हुआ, सामान पे, सामान पर, कितना लगा",
     ),
   ],
-  ["kept", phrases("bacha, bache", "बचा, बचे")],
-  ["pending", phrases("baaki, baki, udhaar", "बाकी, उधार")],
+  ["kept", phrases("bacha, bache, profit, kept", "बचा, बचे")],
+  [
+    "pending",
+    phrases("baaki, baki, udhaar, pending, unpaid, outstanding, owed, dues", "बाकी, उधार"),
+  ],
   ["average", phrases("ausat, average", "औसत")],
 ];
 
@@ -45,13 +60,13 @@ const MONTHS: [string, string][] = [
   ["december, dec, disambar", "दिसंबर, दिसम्बर"],
 ];
 const PERIODS: [PeriodAsked, Phrase[]][] = [
-  [named("today"), phrases("aaj", "आज")],
-  [named("yesterday"), phrases("kal", "कल")],
-  [named("this_week"), phrases("is hafte, is hafta", "इस हफ्ते, इस हफ़्ते")],
-  [named("last_week"), phrases("pichhle hafte, pichle hafte", "पिछले हफ्ते, पिछले हफ़्ते")],
-  [named("this_month"), phrases("is mahine, is mahina", "इस महीने")],
-  [named("last_month"), phrases("pichhle mahine, pichle mahine", "पिछले महीने")],
-  [named("this_year"), phrases("is saal, is sal", "इस साल")],
+  [named("today"), phrases("aaj, today", "आज")],
+  [named("yesterday"), phrases("kal, yesterday", "कल")],
+  [named("this_week"), phrases("is hafte, is hafta, this week", "इस हफ्ते, इस हफ़्ते")],
+  [named("last_week"), phrases("pichhle hafte, pichle hafte, last week", "पिछले हफ्ते, पिछले हफ़्ते")],
+  [named("this_month"), phrases("is mahine, is mahina, this month", "इस महीने")],
+  [named("last_month"), phrases("pichhle mahine, pichle mahine, last month", "पिछले महीने")],
+  [named("this_year"), phrases("is saal, is sal, this year", "इस साल")],
   ...MONTHS.map(([latin, deva], i): [PeriodAsked, Phrase[]] => [
     { kind: "month", month: i + 1, year: null },
     phrases(latin, deva),
