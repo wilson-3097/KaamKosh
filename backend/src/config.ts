@@ -9,6 +9,7 @@ export const FEATURES: Feature[] = [
   "money",
   "cost_request",
   "hands_free",
+  "my_work",
   "signup",
   "hisaab",
   "chat",

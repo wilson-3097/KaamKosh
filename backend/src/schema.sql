@@ -152,8 +152,11 @@ ALTER TABLE job_update ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFA
 ALTER TABLE job ADD COLUMN IF NOT EXISTS complaint_t jsonb;
 -- The route a client_id was claimed on: the same id on another route is refused, never replayed.
 ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route text;
+-- passport_token: the public passport's link (P1 item 8), made by code on the first GET /api/me/work, never seeded.
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS passport_token text;
 
 CREATE UNIQUE INDEX IF NOT EXISTS shop_team_code ON shop (team_code);
+CREATE UNIQUE INDEX IF NOT EXISTS user_passport_token ON "user" (passport_token);
 CREATE INDEX IF NOT EXISTS job_shop_status ON job (shop_id, status);
 CREATE INDEX IF NOT EXISTS job_shop_completed ON job (shop_id, completed_at);
 CREATE INDEX IF NOT EXISTS job_machine ON job (machine_id);
