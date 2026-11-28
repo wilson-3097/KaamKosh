@@ -75,7 +75,10 @@ export const PAYMENT_PENDING_Q = phrases(
   "paisa baaki, paise baaki, kiska baaki",
   "पैसा बाकी, पैसे बाकी, किसका बाकी",
 );
-export const TODAY_Q = phrases("aaj kya hua", "आज क्या हुआ");
+export const TODAY_Q = phrases(
+  "aaj kya hua, aaj kitna kaam hua, aaj kitne kaam hue",
+  "आज क्या हुआ, आज कितना काम हुआ",
+);
 /** "kitna aaya" and its kin: a question about money earned, never a count of jobs. */
 export const EARNED_Q = phrases(
   "kitna aaya, kitna aya, total aaya, total income, total kamai",
@@ -129,12 +132,12 @@ export const COMPLETED = phrases(
 export const DE_DI = phrases("de di, de diya", "दे दी, दे दिया");
 export const GAADI = phrases("gaadi, gadi", "गाड़ी");
 export const WAITING_PARTS = phrases(
-  "order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
-  "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
+  "order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, waiting for parts, waiting for part, parts ka intezaar, part ka intezaar, parts ka intazaar, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
+  "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, पार्ट्स का इंतज़ार, पार्ट्स का इंतजार, पार्ट का इंतज़ार, पार्ट का इंतजार, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
 );
 export const IN_PROGRESS = phrases(
-  "kaam chalu, kaam chal raha hai, dekh raha hoon, khol diya",
-  "काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया",
+  "kaam chalu, kaam chal raha hai, kaam abhi chal raha hai, kaam shuru kar diya, kaam shuru kiya, kaam shuru hai, shuru kar diya, dekh raha hoon, khol diya",
+  "काम चालू, काम चल रहा है, काम शुरू कर दिया, काम शुरू किया, शुरू कर दिया, देख रहा हूँ, खोल दिया",
 );
 
 // Parts cost (P1 item 10, Appendix B): these words after an amount, or COST_BEFORE straight before one.

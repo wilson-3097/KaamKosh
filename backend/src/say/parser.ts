@@ -622,7 +622,12 @@ function pickAmounts(
     return (
       n.value >= 50 &&
       !aPlate &&
-      !(o.labelEnds.has(n.start) && tokens[n.start - 1]?.clause === tokens[n.start]?.clause) &&
+      // a digit run right after a vehicle ("Pulsar 220", "i20") is its model; a number said in words is money
+      !(
+        o.labelEnds.has(n.start) &&
+        tokens[n.start - 1]?.clause === tokens[n.start]?.clause &&
+        /^\d/.test(norm)
+      ) &&
       !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
     );
   });
@@ -1082,11 +1087,13 @@ function read(text: string, ctx: ParseCtx) {
       });
   const pay = readPayment(tokens, amounts);
   const split = readSplit(tokens, amounts);
+  // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
+  const lastAmount = amounts.at(-1);
   const discount =
-    amounts.length === 1 && amounts[0]
-      ? matchAt(tokens, amounts[0].end + matchAt(tokens, amounts[0].end, CURRENCY), DISCOUNT) > 0
-        ? amounts[0].value
-        : null
+    lastAmount &&
+    amounts.length <= 2 &&
+    matchAt(tokens, lastAmount.end + matchAt(tokens, lastAmount.end, CURRENCY), DISCOUNT) > 0
+      ? lastAmount.value
       : null;
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
@@ -1289,6 +1296,9 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   const plain = clean && r.amounts.length === 0;
   const negated = tokens.some((_, i) => matchAt(tokens, i, NEGATIONS) > 0);
   if (has(REMOVE_JOB) && plain && r.bare && !negated) return pick("remove_job");
+  // "job 141 hata do": a job number said with the words of an undo
+  if (has(UNDO) && findJob(tokens) !== null && r.amounts.length === 0 && !negated)
+    return pick("remove_job");
   if (clean && r.amounts.length <= 1 && r.bare && readDecision(tokens)) return pick("decide");
   // A place is said in one clause: another clause is work, which an edit would lose.
   const oneClause = tokens.every((t) => t.clause === tokens[0]?.clause);
