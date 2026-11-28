@@ -18,7 +18,7 @@ One page for the frontend team. The backend does all reading, saving, money and 
 
 | Call | What to do | Section |
 |---|---|---|
-| `POST /api/say` with `hold=true` | Read back first. The reply is `held`; show the line, read it aloud, then call commit or cancel. Silence for 4 s saves on the server | 9, "Changed on 28 Nov, late night" |
+| `POST /api/say` with `hold=true` | Read back first. The reply is `held`; show the line, read it aloud, then call commit or cancel. Wait 4 s (`held.commit_after_ms`), then call commit yourself; if the app never calls, the server saves it after 20 s | 9, "Changed on 28 Nov, late night" |
 | `POST /api/held/:id/commit`, `POST /api/held/:id/cancel` | The tap behind "haan" / "nahi". The words "haan" and "nahi" said aloud do the same | 9 |
 | `receipt` on every `/api/say` reply | Draw `status`, `changes` (before to after), `reason`, `warnings`, `next` chips. No need to guess whether it worked | 9, 28 Nov late night |
 | `receipt.warnings` with `code: "amount_unusual"` | The bill is far from the shop's usual. Show the `text` as a quiet note beside Undo | 30 |
@@ -32,7 +32,7 @@ One page for the frontend team. The backend does all reading, saving, money and 
 
 ## New intents a sentence can return
 
-`ask_status` ("Sharma ji ki gaadi ka kya hua?"), `ask_mine` ("mera aaj ka kaam"), `edit_field` (phone, place, plate), `remove_job` ("galti se bana, hata do"; undo brings it back), `other_one` ("nahi, doosra wala", "nahi, Verma ji"), `cancel_held`. Card kinds did not change. Sections 25 and 26.
+`ask_status` ("Sharma ji ki gaadi ka kya hua?"), `ask_mine` ("mera aaj ka kaam"), `edit_field` (phone, place, plate), `schedule` (due day or assignee), `decide` (spoken manager answer), `remove_job` ("galti se bana, hata do"; undo brings it back), `other_one` ("nahi, doosra wala", "nahi, Verma ji"), `cancel_held`. Card kinds did not change. Sections 25 and 26.
 
 ## Roles and refusals
 

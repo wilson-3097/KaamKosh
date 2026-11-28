@@ -201,7 +201,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 400 | `bad_request` | A field is missing or malformed, a text holds a NUL byte, or a `client_id` was already used on another route |
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
-| 403 | `not_allowed` | A technician calls Hisaab or the chat |
+| 403 | `not_allowed` | A technician calls Hisaab, the chat, the jobs export (`export.csv`), the bill route, `GET/DELETE /api/words` or a customer merge. Sign-up answers `404 not_found` when the feature is off |
 | 404 | `not_found` | An id that does not exist, or belongs to another shop |
 | 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
@@ -465,7 +465,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
 | Field | Meaning |
 |---|---|
 | `transcript` | What was heard (voice) or typed, exactly as the speaker said it. `null` for a tap action such as undo |
-| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `ask_status`, `ask_mine`, `edit_field`, `remove_job`, `other_one`, `cancel_held`, `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
+| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `ask_status`, `ask_mine`, `edit_field`, `remove_job`, `other_one`, `cancel_held`, `schedule` (a due day or assignee said alone), `decide` (the manager's spoken answer to a cost request; the tap route answers `cost_decision`), `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
 | `reply` | The line to show and speak (both languages), or null |
 | `card` | What to draw (below), or null |
 | `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ "title": {hi, en}, "line": {hi, en} }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. **The key is absent** (not null) in every other response: test `res.reply_parts` for truthiness. `reply` is always filled too |
@@ -972,8 +972,8 @@ Not yet: the passport's work-by-type bars and the shop's employer count need a w
 
 ## 26. Quiet corrections and the sentence trace (Phase 4)
 
-- "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 2 minutes) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
-- Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and, unlike `request_log`, is not pruned or deleted with the session; it goes with its shop.
+- "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 60 seconds) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
+- Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and is deleted after 30 days.
 
 ### More quiet corrections and wrong-data cases
 - "nahi, Verma ji" (a name and nothing else) right after a save: the saved sentence moves to that customer's open job, as "doosra wala" does (`intent: "other_one"`). More words than a name, such as "nahi, 600" or "nahi, brake pad", are never read as a move.

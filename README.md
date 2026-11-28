@@ -80,7 +80,7 @@ flowchart LR
 
 **Rules are the ceiling.** The model may help read a sentence, but a **code check** compares every amount, status and name against what the rules saw in the words. A model can never save a rupee the speaker did not say. With no key at all, the rules parser answers alone.
 
-**Read back, then save.** With `hold=true` the server previews the save by running it in a transaction and rolling it back, replies with the read-back, and waits: "haan" or a tap saves at once, "nahi" cancels, silence saves after 4 seconds.
+**Read back, then save.** With `hold=true` the server previews the save by running it in a transaction and rolling it back, replies with the read-back, and waits: "haan" or a tap saves at once, "nahi" cancels, the app commits after 4 seconds of silence (the server saves it after 20 s if the app never calls).
 
 **One reply that answers everything.** Every response carries a `receipt`: _what happened, what changed (before → after), success or failure and why, and the next actions_. The user never has to ask "did that work?".
 
@@ -174,23 +174,23 @@ sequenceDiagram
 
 Full reference with every field: [`docs/api_completion.md`](docs/api_completion.md). Types: [`shared/types.ts`](shared/types.ts).
 
-| Area               | Endpoints                                                                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Session**        | `POST /api/login` · `POST /api/signup` · `GET /api/me` · `POST /api/logout` · `GET /api/health`                                                          |
-| **The mic**        | `POST /api/say` (audio or text, `hold`, `client_id`) · `POST /api/undo` · `POST /api/held/:id/commit` · `POST /api/held/:id/cancel`                      |
-| **Jobs**           | `GET /api/jobs` · `GET /api/jobs/:id` · `PATCH /api/jobs/:id` · `POST /api/jobs/:id/payment` · `POST /api/jobs/:id/confirm` · `GET /api/jobs/export.csv` |
-| **Customers**      | `GET /api/customers/:id` · `POST /api/customers/:id/merge`                                                                                               |
-| **Learned words**  | `GET /api/words` · `DELETE /api/words?entity=&id=&alias=` (manager or solo)                                                                              |
-| **Manager**        | `GET /api/summary` · `POST /api/updates/:id/decision` (cost requests)                                                                                    |
-| **Money**          | `GET /api/hisaab?month=` · `POST /api/ask` · `GET/DELETE /api/ask` (chat)                                                                                |
-| **Around the mic** | `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` · `GET /api/jobs/:id/bill?kind=bill\|remind`                                              |
-| **Work Passport**  | `GET /api/me/work` · `GET /api/passport/:token` (public)                                                                                                 |
+| Area               | Endpoints                                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Session**        | `POST /api/login` · `POST /api/signup` · `POST /api/signup/verify` · `GET /api/me` · `POST /api/logout` · `GET /api/health`                                                         |
+| **The mic**        | `POST /api/say` (audio or text, `hold`, `client_id`) · `POST /api/undo` · `POST /api/held/:id/commit` · `POST /api/held/:id/cancel`                                                 |
+| **Jobs**           | `GET /api/jobs` · `GET /api/jobs/:id` · `PATCH /api/jobs/:id` · `POST /api/jobs/:id/payment` · `POST /api/jobs/:id/confirm` · `POST /api/jobs/confirm` · `GET /api/jobs/export.csv` |
+| **Customers**      | `GET /api/customers/:id` · `POST /api/customers/:id/merge`                                                                                                                          |
+| **Learned words**  | `GET /api/words` · `DELETE /api/words?entity=&id=&alias=` (manager or solo)                                                                                                         |
+| **Manager**        | `GET /api/summary` · `POST /api/updates/:id/decision` (cost requests)                                                                                                               |
+| **Money**          | `GET /api/hisaab?month=` · `POST /api/ask` · `GET/DELETE /api/ask` (chat)                                                                                                           |
+| **Around the mic** | `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` · `GET /api/jobs/:id/bill?kind=bill\|remind`                                                                         |
+| **Work Passport**  | `GET /api/me/work` · `GET /api/passport/:token` (public)                                                                                                                            |
 
 Every `/api/say` reply has this shape:
 
 ```jsonc
 {
-  "mode": "model",
+  "mode": { "speech": "sarvam", "nlu": "model", "limited": false },
   "transcript": "Michael ke ghar TV repair 1000, fan 500, advance 300",
   "reply": { "hi": "…", "en": "Saved. ₹1,500, ₹300 received, ₹1,200 due." },
   "card": { "kind": "saved", "job": { "labels": { "total": "₹1,500", "due_amount": "₹1,200" } } },
