@@ -106,6 +106,8 @@ A misheard sentence must not be saved and then fixed. It is read back first, and
 
 ### Phase 1c. The money decisions
 
+**Status, 28 Nov night:** the ledger part is built and pushed (`7f971b4`): `job.paid`, `job.advance`, `payment: "partial"`, `due_amount`, and priced line items (`job_item`). Still open here: discount, split-bill wording, restatement, "500 liye, 200 baaki" in one sentence, the model-amount replacement, named counts, and the मिले tap paying the due. Not as written below: `job_update` has no `paid` column, because `paid` is derived from the received updates.
+
 The sentences of each fix become tests. They are gathered into the golden set that Phase 8 measures the models with.
 
 **Part payments as a ledger.** ServiceTitan keeps a balance from payments in the same way.
@@ -231,6 +233,8 @@ Measured from `request_log` (`ms_stt`, `ms_nlu`, `ms_total`) before and after ea
 - The real-model golden run uses free-tier quota, so phases run a 40-sentence sample. The full set runs at the baseline and at the end.
 
 ## Contract changes for Biswa
+
+Done 28 Nov night: `JobDetail.items`, `paid`, `advance`, `due_amount`, `visit_time` and `payment: "partial"` (see api_completion.md).
 
 All are written down in Phase 1a's push.
 - Job: `paid` and `due`; `payment` can be `"partial"`.

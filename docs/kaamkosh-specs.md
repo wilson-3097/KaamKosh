@@ -671,6 +671,7 @@ erDiagram
   CUSTOMER ||--o{ JOB : has
   MACHINE ||--o{ JOB : has
   JOB ||--o{ UPDATE : has
+  JOB ||--o{ JOB_ITEM : lists
   USER ||--o{ UPDATE : writes
 ```
 
@@ -685,7 +686,7 @@ A machine is a vehicle or an appliance.
 | Filed under | A customer, optional | A vehicle and its customer, both optional |
 | Who writes | One person | Anyone in the shop |
 | Status | Completed on save, unless the sentence says otherwise | New, In progress, Waiting for parts, Completed |
-| Money | An amount, received or pending | Estimates, charged amounts, a total, a payment |
+| Money | An amount, received, pending or partly paid. Several priced tasks are kept as line items and the total is their sum | Estimates, charged amounts, a total, a payment |
 | The OK | None | One per finished job (P1.3) |
 | History question | By customer | By vehicle |
 | Passport stamp | Self recorded | Employer attested, after the OK |
@@ -702,7 +703,8 @@ The first draft had two shapes, a job record and a job card. One shape means one
 | User | Name, name as spoken, role (manager, technician, solo), mobile number, mock OTP | Both |
 | Customer | Name in Latin letters, name as spoken, place | Both. Belongs to one shop |
 | Machine | Label, label as spoken, plate, its last four digits, trade fields | Mostly teams |
-| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment, work type (P1.10), trade fields, completed, confirmed by and when | Both |
+| Job | Number, customer, machine, complaint, due day, assigned to, Repeat, status, total, payment (received, pending, partly paid), paid, advance, due amount, visit time (not read from speech yet), work type (P1.10), trade fields, completed, confirmed by and when | Both |
+| Job item (28 Nov night) | Job, the update that said it, description, amount, minutes (later) | Both. The job form's task table: every job is kept as listed items, so the app can show where, when, a summary, each task with its price, the total, the advance, what is paid and what is pending |
 | Update | Job, speaker, words as said, finding, work done, parts, need, amount and its kind (charged, estimate, total, payment, parts cost from P1.10), payment, status, how the job was chosen, the decision on a cost request | Both |
 | Change log | What was changed, the old and the new value, who and when | Both (P1.2) |
 | Session | A token from login, the user, that user's last change | Every app |
@@ -994,7 +996,7 @@ The P0 gate on Saturday night decides whether any P1 work starts.
 | P0 | The nine items below: one sentence in, saved, one line back, for Imran and for Raju, with history, Undo and doubt | It passes both ways: with no keys by typing, and with keys by voice on a phone |
 | P1, in this order | The eleven items below, from a new job by voice to sign-up | Each item is hidden until it passes its check. Cut from the bottom |
 | After the gate, if the team says yes | The React Native app, on the same backend | The P0 sample lines pass from it against the live link, with no change to the backend |
-| Not in this round | Other languages. A custom wake word or a voice device. Real OTP by SMS. Photos and bills. Charts from a chart library. Working offline. Part payments. Customer-confirmed passport entries. A key pasted into the browser | In the deck only, as what is next |
+| Not in this round | Other languages. A custom wake word or a voice device. Real OTP by SMS. Photos and bills. Charts from a chart library. Working offline. Customer-confirmed passport entries. A key pasted into the browser | In the deck only, as what is next |
 
 **P0: must pass both ways by Saturday 9 pm**
 

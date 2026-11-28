@@ -89,3 +89,7 @@ The backend's codes: `bad_request` 400, `no_session` 401, `bad_login` 401, `not_
 - **A browser app on its own dev server** proxies `/api` to `http://localhost:8080` (Vite does: `frontend/vite.config.js`), or the API is started with `CORS_ORIGINS=http://localhost:5173`. A phone on the Wi-Fi needs `API_BIND=0.0.0.0` in `.env`.
 - **An accounts question** (`open_chat`) is answered in place: the adapter sends `card.text` to `POST /api/ask` and the sheet shows that reply as a plain message. There is still no chat screen.
 - **Frames.** The API and the web container refuse to be put in a frame on another origin (`X-Frame-Options: SAMEORIGIN`). The installable app on the same origin is not affected.
+
+## 8. The job as a form (28 Nov night)
+
+Render `GET /api/jobs/:id` as a form: the customer and place, `due` (when), the complaint or summary, a task table from `items` (description, amount, minutes when present), the `total`, then `advance`, `paid`, `due_amount`, and the `payment` chip (`received`, `pending`, `partial`). `visit_time` and per-item `minutes` are null until the parser reads them. A summary question day by day returns `series`; a plain period returns `figures`. See api_completion.md.

@@ -207,12 +207,15 @@ At most one model call per sentence. The model never writes to the database and 
   "fields": { "complaint": null, "diagnosis": null, "work_done": "naye brake pad laga diye", "parts": ["brake pad"],
               "needs": null, "amount": 1500, "amount_kind": "charged", "payment": null, "parts_cost": null,
               "status": "completed", "due": null, "assignee_said": null },
+  "items": null,   // [{ "description": "TV repair", "amount": 1000 }, ...] when two or more priced tasks are said; the sum must equal fields.amount
+
   "correct": null, "count_type": null
 }
 ```
 
 | Field | Rule |
 |---|---|
+| `items` | Optional. Priced tasks as (description, amount) pairs. Checked by code: the sum equals `amount` and each price was said, else dropped (the rules' reading stands) |
 | `named` | False when the speaker names no customer, vehicle, plate or job number |
 | `ref` | An entry from the list when exactly one fits what was said |
 | `alternatives` | Two or three refs when it cannot tell which; then `ref` is null |
@@ -478,10 +481,12 @@ stateDiagram-v2
 - `confirmed` is a mark on a completed job, with who and when. Completion never waits for it. A solo job needs none. If the status stops being completed, the mark is cleared.
 - **Payment note.** An amount said with a payment word and with no finding, work or need is stored with kind `payment`. It sets the job's payment and never adds to the total. Code decides this when applying (`isPaymentNote`); the model and the parser still say `charged`.
 - **Total** = the newest live `total` amount, if any, plus the `charged` amounts after it; else the sum of the `charged` amounts; with no charged or total amount at all, the newest live payment amount. An `estimate` is shown and never added.
-- **Payment** = the payment of the newest live update that carries one.
+- **Payment** = the payment of the newest live update that carries one, except that a job whose received money is below its total is `partial` (28 Nov night).
+- **Paid, advance, due (28 Nov night).** `paid` = the sum of the live updates that say "received" (an update with no amount settles the whole total; estimate and cost rows never count), never above `total`. `due_amount` = `total - paid`, never below zero. `advance` = what was received before the first update that marked the job completed (0 for a solo job, whose first update is already completed: a known limit). `payment` is `partial` when the newest word is "received" and `paid` < `total`. All three are written by `recomputeJob`.
+- **Line items (28 Nov night).** A sentence with several priced tasks ("TV ke 1000, fans ke 500, tube light ke 200") is read as (item, amount) pairs by `readItems` in the parser, never by the model alone: the rules decide it (`rulesDecide`) when there are two or more pairs, and `check()` keeps a model's items only when their sum equals the amount and every price was said. The update owns its items (`job_item.update_id`): an undo or a deleted update drops them, because every read joins live updates only. The job total is the sum of the charged amounts, so it equals the sum of its items.
 - **Lock.** Once a job is confirmed, only the manager may change it. Anyone in the shop may still add a payment note. The lock check arrives with the OK, in P1 item 3. Until then the confirmed sample jobs can be changed like any other.
 - **Counts:** open = not completed. Waiting for parts = that status. Overdue = due day before today and not completed. Awaiting the OK = completed and not confirmed, in a team shop. Completed today = completed time is today. Payment pending = payment is `pending`.
-- One function, `recomputeJob`, derives status, total, payment and completed time from the live updates. Every change calls it.
+- One function, `recomputeJob`, derives status, total, payment, paid, advance and completed time from the live updates. Every change calls it.
 
 ### 6.2 Updates and corrections
 
@@ -653,6 +658,8 @@ erDiagram
   CUSTOMER ||--o{ JOB : has
   MACHINE ||--o{ JOB : has
   JOB ||--o{ UPDATE : has
+  JOB ||--o{ JOB_ITEM : lists
+  UPDATE ||--o{ JOB_ITEM : owns
   USER ||--o{ UPDATE : writes
 ```
 
@@ -662,8 +669,9 @@ erDiagram
 | `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9), no_voice_cap (true for judge-kit users, set by the seed) |
 | `customer` | id, shop_id, name, name_spoken, place, phone |
 | `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4, details (trade fields, `jsonb`). A vehicle or an appliance |
-| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment, work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
+| `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment (received, pending, partial), paid, advance, visit_time (text, not read from speech yet), work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
 | `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment, cost from P1 item 10), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
+| `job_item` | id, job_id, update_id, description, amount, minutes (null for now), created order. One priced task of a job, owned by the update that said it. Row-level security on, like every shop table |
 | `change_log` | id, entity (job, update, customer, machine), entity_id, field, old_value, new_value, changed_by, changed_at |
 | `session` | id (random, the token), user_id, context (last change, last job touched and when, open question), created_at, last_seen_at |
 | `request_log` | session_id + client_id (unique), user_id, mode, source, transcript, intent, outcome, response, ms_stt, ms_nlu, ms_total, created_at |
@@ -731,7 +739,8 @@ type LoginRequest = { mobile: string; otp: string };   // mobile: the server rem
 type LoginResponse = Me & { token: string };
 
 type JobSummary = { id: number; number: number; customer: string | null; vehicle: string | null;
-  plate_last4: string | null; status: JobStatus; total: number; payment: "received" | "pending" | null;
+  plate_last4: string | null; status: JobStatus; total: number; payment: "received" | "pending" | "partial" | null;
+  paid: number; advance: number; due_amount: number; visit_time: string | null;
   due: string | null; is_repeat: boolean; assignee: string | null; overdue: boolean; confirmed: boolean;
   completed_at: string | null };
 type TimelineItem = { id: number; author: string; at: string; transcript: string;
@@ -739,7 +748,8 @@ type TimelineItem = { id: number; author: string; at: string; transcript: string
   amount_kind: "charged" | "estimate" | "total" | "payment" | null;
   payment: "received" | "pending" | null; status: JobStatus | null;
   deleted_by: string | null; deleted_at: string | null };
-type JobDetail = { job: JobSummary & { complaint: string | null }; timeline: TimelineItem[] };
+type JobItem = { id: number; description: string; amount: number; minutes: number | null };   // one row of the job form's task table
+type JobDetail = { job: JobSummary & { complaint: string | null }; timeline: TimelineItem[]; items: JobItem[] };
 
 type Card =
   | { kind: "saved"; job: JobSummary; changes: { field: string; value: string | number }[]; can_undo: boolean }
@@ -1019,7 +1029,7 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | A technician names a confirmed job (from P1 item 3) | Reply 18, unless it is a payment note |
 | An amount said twice, once as an estimate | Counted once (6.1) |
 | A payment said after the price | A payment note; the total does not change (6.1) |
-| Part payment ("500 liye, 200 baaki") | Not read as two amounts yet. The first is kept and reply 5 is added. A known limit |
+| Part payment ("500 liye, 200 baaki") | Still not read as two amounts in one sentence (the first is kept, reply 5 added). A payment said on its own is kept: "500 advance mila" on a ₹1700 job gives paid 500, due 1200, payment `partial` |
 | A typed sentence the rules parser cannot read | Nothing is saved; reply 19 |
 | Opened by IP address or plain HTTP from another machine | No microphone there: reply 23, and the text box |
 | A reviewer has no microphone or no Hindi | They type the README's sample lines and pick EN with the हिं · EN switch |

@@ -85,3 +85,14 @@ made. The test "Gupta ji's place reads dukaan / दुकान ..." in `backend
 
 To show "Shop" on the English screens: add an English place beside the stored one (for example
 `customer.place_en`, served as a new field), or match a said place against `place_spoken` as well.
+
+## 28 Nov, night: a job is a form (line items and a money ledger)
+
+Wilson asked that every job be stored as listed fields a form can show: where, when, a summary, each task with its price, the total, the advance, what is paid and what is pending, and that "last week's total" come back as a table or chart.
+
+- **Line items are their own table** (`job_item`), owned by the update that said them. Why: undo, deletion and corrections already work per update, so items follow for free. The alternative, a JSON column on `job`, would need its own undo path.
+- **The rules read the pairs, the model may not invent them.** Money must never be wrong. `check()` keeps a model's items only when their sum equals the amount and every price was said.
+- **Paid, advance and due are derived, never typed.** `recomputeJob` writes `paid` and `advance` from the live updates, and `due_amount` is read as `total - paid`. One writer, so the job page and Hisaab cannot disagree.
+- **`payment` gained `partial`.** This is Phase 1c's part-payment decision, built the small way: from the received updates, with no new update column.
+- **Known limits, kept on purpose for now:** a solo job's `advance` reads 0 (its first update is already completed); editing the amount of an update that has items leaves the items as they were; `visit_time` and per-item `minutes` exist but are not read from speech.
+- **Summaries.** The existing `figures | table | series | compare` results already carry what a table or chart needs, so no new result kind. Day by day gives `series`.
