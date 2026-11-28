@@ -92,13 +92,18 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya",
-  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला",
+  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
 );
 /** "100 kam kiye", "50 chhod diye": a discount on the bill. */
 export const DISCOUNT = phrases(
   "kam kiye, kam kiya, kam kar diye, kam kar diya, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
   "कम किए, कम किया, कम कर दिए, कम कर दिया, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
+);
+/** How it was paid: dropped from the work text, never part of it. */
+export const PAY_MODE = phrases(
+  "gpay se, gpay, google pay se, google pay, phonepe se, phonepe, phone pe se, paytm se, paytm, upi se, upi, online, cash mein, cash se, cash, nakad, nakdi",
+  "जीपे से, जीपे, फोनपे से, फोनपे, पेटीएम से, पेटीएम, यूपीआई से, यूपीआई, ऑनलाइन, कैश में, कैश से, कैश, नकद, नकदी",
 );
 export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
@@ -112,7 +117,7 @@ export const COMPLETED = phrases(
 export const DE_DI = phrases("de di, de diya", "दे दी, दे दिया");
 export const GAADI = phrases("gaadi, gadi", "गाड़ी");
 export const WAITING_PARTS = phrases(
-  "order kiya, order kiye, order kar diya, order kar diye, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
+  "order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
   "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
 );
 export const IN_PROGRESS = phrases(

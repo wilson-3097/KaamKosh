@@ -5,6 +5,7 @@ Manage Work. Remember Work. Prove Work.
 A voice-first job register for Indian trade shops (garage, electrician, plumber, AC and appliance repair). Say one sentence in Hindi, Hinglish or English ("Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila") and the job, the priced tasks, the bill, the advance and the balance exist. No form, no typing.
 
 **What the backend does, so the app only has to draw it**
+
 - Reads speech (Sarvam) and text with rules first and a model (Claude, Groq or Gemini) second; the rules are the ceiling, so a wrong model answer cannot save a wrong rupee.
 - Read-back, then save: a sentence can be held for 4 seconds ("haan" / "nahi" / tap) before it is written.
 - Every reply carries a receipt: what happened, what changed (before and after), success or failure and why, and the next actions.

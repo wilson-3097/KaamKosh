@@ -42,6 +42,7 @@ import {
   NEW_JOB,
   NO,
   PAST_WORDS,
+  PAY_MODE,
   PAYMENT_CONTEXT,
   PAYMENT_PENDING_Q,
   PENDING,
@@ -50,6 +51,7 @@ import {
   PLACE_WORDS,
   PLATE_CUE,
   PLATE_WORDS,
+  phrases,
   QUESTION_WORDS,
   REASON_AMOUNT,
   REASON_NOT_NEEDED,
@@ -61,7 +63,7 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
-import { sameStrict, toLatin } from "./names.ts";
+import { normDeva, sameStrict, toLatin } from "./names.ts";
 import {
   findNumbers,
   MAX_AMOUNT,
@@ -279,6 +281,67 @@ type Target = {
   known: boolean; // a known customer, vehicle, plate or job number
 };
 
+// Places said aloud: "Sector 12", "Block C", "Laxmi Nagar", "Rohini Colony", "mandir ke paas".
+const PLACE_BEFORE = new Set(
+  "sector block phase gali lane plot ward wing tower सेक्टर ब्लॉक फेज गली"
+    .split(" ")
+    .map((w) => normDeva(w).toLowerCase()),
+);
+const PLACE_AFTER = new Set(
+  "nagar colony vihar enclave layout peth wadi puram bagh chowk नगर कॉलोनी विहार एन्क्लेव चौक"
+    .split(" ")
+    .map((w) => normDeva(w).toLowerCase()),
+);
+const LANDMARK = new Set(
+  "mandir school masjid church gurudwara hospital bank market मंदिर स्कूल मस्जिद अस्पताल बैंक बाज़ार बाजार"
+    .split(" ")
+    .map((w) => normDeva(w).toLowerCase()),
+);
+const PAAS = phrases("ke paas, ke pass, ke saamne, ke samne", "के पास, के सामने");
+/** The place a sentence says, as token indexes: a word like Sector with the one after it, a name before Nagar or
+ * Colony, or a landmark with "ke paas". Null when none. */
+function readPlaceSaid(tokens: Tok[]): Span | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const w = tokens[i]?.norm ?? "";
+    const next = tokens[i + 1];
+    if (PLACE_BEFORE.has(w) && next && next.clause === tokens[i]?.clause) {
+      let end = i + 2;
+      // "Block C Rohini": a one-letter block is followed by its area
+      if (
+        next.norm.length === 1 &&
+        tokens[end] &&
+        /^[a-z\u0900-\u097f]{3,}$/.test(tokens[end]?.norm ?? "") &&
+        tokens[end]?.clause === next.clause &&
+        !CONNECTOR_WORDS.has(tokens[end]?.norm ?? "")
+      )
+        end++;
+      return { start: i, end };
+    }
+    if (PLACE_AFTER.has(w) && i > 0 && tokens[i - 1]?.clause === tokens[i]?.clause)
+      return { start: i - 1, end: i + 1 };
+    if (LANDMARK.has(w) && matchAt(tokens, i + 1, PAAS) > 0)
+      return { start: i, end: i + 1 + matchAt(tokens, i + 1, PAAS) };
+  }
+  return null;
+}
+const CONNECTOR_WORDS = new Set([
+  "ka",
+  "ki",
+  "ke",
+  "ne",
+  "ko",
+  "se",
+  "mein",
+  "wale",
+  "wali",
+  "में",
+  "का",
+  "की",
+  "के",
+  "ने",
+  "को",
+  "से",
+]);
 function findTarget(
   text: string,
   tokens: Tok[],
@@ -373,9 +436,48 @@ function findTarget(
       : latinName(said);
   }
   if (placeHit?.place) t.place_said = raw(placeHit.place);
+  else {
+    const said = readPlaceSaid(tokens);
+    if (said) {
+      t.place_said = raw(said);
+      for (let i = said.start; i < said.end; i++) remove.add(i);
+      const n = matchAt(tokens, said.end, CONNECTORS);
+      for (let i = said.end; i < said.end + n; i++) remove.add(i);
+    }
+  }
   return { target: t, remove, labelEnds, known };
 }
 
+// Words that sit between a wrong number and the right one when a speaker changes their mind.
+const MIND_WORD = new Set([
+  "nahi",
+  "nahin",
+  "nhi",
+  "नहीं",
+  "नही",
+  "matlab",
+  "मतलब",
+  "sorry",
+  "सॉरी",
+  "actually",
+  "ruko",
+  "रुको",
+  "wait",
+  "mean",
+]);
+const NAHI_WORDS = new Set(["nahi", "nahin", "nhi", "नहीं", "नही"]);
+const MIND_FILLER = new Set([
+  ...MIND_WORD,
+  "i",
+  "mera",
+  "मेरा",
+  "oh",
+  "arre",
+  "अरे",
+  "no",
+  "ji",
+  "जी",
+]);
 function readPayment(tokens: Tok[], amounts: Num[]) {
   // The first amount's clause is read first, and only there does "follows an amount" count.
   // Any clause with paise, paisa or payment may carry a payment word of its own.
@@ -786,16 +888,31 @@ function read(text: string, ctx: ParseCtx) {
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
   const priced = nums.filter((n) => !costs.some((c) => c.num === n));
-  // "1200 nahi 1500": the number after a nahi that stands between two numbers is the right one
+  // "1200 nahi 1500", "1200, nahi nahi, 1500", "1200 matlab 1500", "1200 sorry 1500": the number after a change of
+  // mind that stands between two numbers is the right one
+  let gapOf = 0;
+  let swapNahi = false;
   const swapped = priced.find((n, k) => {
     const b = priced[k + 1];
-    return (
-      b !== undefined && b.start === n.end + 1 && matchAt(tokens, n.end, CORRECTION_START) === 1
-    );
+    if (b === undefined) return false;
+    let g = 0;
+    let said = false;
+    let nahi = false;
+    for (let i = n.end; i < b.start; i++) {
+      const w = tokens[i]?.norm ?? "";
+      if (!MIND_FILLER.has(w)) return false;
+      if (MIND_WORD.has(w)) said = true;
+      if (NAHI_WORDS.has(w)) nahi = true;
+      g++;
+    }
+    gapOf = g;
+    swapNahi = nahi;
+    return said && g > 0;
   });
   const right = swapped ? priced[priced.indexOf(swapped) + 1] : undefined;
   // starts with nahi or galat and carries a value: a number, or a status word
-  const correction = (startsNahi && (priced.length > 0 || st.idx.size > 0)) || right !== undefined;
+  const correction =
+    (startsNahi && (priced.length > 0 || st.idx.size > 0)) || (right !== undefined && swapNahi);
   const amounts = right
     ? [right]
     : pickAmounts(tokens, priced, ctx, {
@@ -828,6 +945,10 @@ function read(text: string, ctx: ParseCtx) {
   const drop = (s: Span | null | undefined) => {
     for (let i = s?.start ?? 0; i < (s?.end ?? 0); i++) remove.add(i);
   };
+  if (swapped && right) {
+    drop(swapped);
+    drop({ start: swapped.end, end: swapped.end + gapOf });
+  }
   for (const n of amounts) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
@@ -841,6 +962,9 @@ function read(text: string, ctx: ParseCtx) {
   drop(visit?.span);
   drop(who?.span);
   drop(newJob);
+  if (pay)
+    for (let i = 0; i < tokens.length; i++)
+      drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
   const items = correction ? null : readItems(tokens, amounts, remove);
 
   const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {

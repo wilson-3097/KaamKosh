@@ -151,6 +151,8 @@ Found on the real server while verifying Phase 1a, and first in this phase:
 - **"kal" by tense.** "kal aayenge" is tomorrow; "kal diye the" is yesterday.
 - **Trade word packs.** Mechanic, electrician, carpenter, plumber, AC, appliance and mobile repair. Each pack feeds the speech hints (Sarvam keyterms) and the reading.
 
+**Status 29 Nov (slice 1 done):** English number words beside a unit ("fifteen hundred", "two thousand five hundred"); a change of mind inside one sentence ("1200, matlab 1500", "nahi nahi", "sorry"), last value wins and the wrong number stays out of the work text; payment modes (GPay, PhonePe, Paytm, UPI, online, cash, nakad) dropped from the work text and "bheje/transfer kiye/de gaye" read as received; places said aloud (Sector 12, Block C Rohini, Laxmi Nagar, "mandir ke paas") become the place and leave the work text; "part ka wait" is waiting parts. Still open: mixed-script work text from the model's check, work verbs as work not finding, "kal" by tense, plates and colours out of the work text, honorific-led new customers ("Seth ji"), trade word packs.
+
 **Done when** every probe failure above is fixed, the golden set rises, and wrong rupees stay at zero.
 
 ### Phase 3. One mic for every action

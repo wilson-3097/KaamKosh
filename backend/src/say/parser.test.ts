@@ -1295,3 +1295,58 @@ test("'kitna aaya' and a known customer's 'kitna baaki' are money questions for 
   assert.equal(parse("Gupta ji ka kitna baaki hai?", SOLO_CTX).intent, "unknown");
   assert.equal(parse("kitne job baaki hain", SOLO_CTX).intent, "ask_count");
 });
+
+// ---------------------------------------------------------------- Phase 2: reading India
+
+test("English number words beside a unit are money: fifteen hundred, two thousand five hundred", () => {
+  assert.equal(
+    p("Gupta ji ki scooter, chain badli, fifteen hundred", SOLO_CTX).fields.amount,
+    1500,
+  );
+  assert.equal(
+    p("Verma ji ka AC gas bhari, two thousand five hundred", SOLO_CTX).fields.amount,
+    2500,
+  );
+  // a lone English word is not money
+  assert.equal(p("Gupta ji ka kaam one more visit", SOLO_CTX).fields.amount, null);
+});
+
+test("a change of mind inside one sentence: the last value wins, and the wrong one stays out of the work", () => {
+  const a = p("Gupta ji ka kaam 1200, matlab 1500", SOLO_CTX);
+  assert.equal(a.fields.amount, 1500);
+  assert.equal(a.intent, "update_job");
+  assert.equal(a.fields.work_done, null);
+  const b = p("1200 nahi nahi 1500 liye Gupta ji se", SOLO_CTX);
+  assert.equal(b.fields.amount, 1500);
+  assert.equal(b.fields.work_done, null);
+  assert.equal(p("Gupta ji ka kaam 1200 sorry 1500", SOLO_CTX).fields.amount, 1500);
+});
+
+test("how it was paid is not work: GPay, PhonePe, cash; 'bheje' is received", () => {
+  for (const text of [
+    "Raj ji ka kaam ₹1,500/- GPay se mile",
+    "Rs. 1200 cash liye Gupta ji se",
+    "Gupta ji ne PhonePe se 900 bheje",
+  ]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.fields.payment, "received", text);
+    assert.equal(u.fields.work_done, null, text);
+  }
+});
+
+test("places said aloud stay out of the work text and become the place", () => {
+  const a = p("Sector 12 wale Gupta ji ka kaam, 800 liye", SOLO_CTX);
+  assert.equal(a.target.place_said, "Sector 12");
+  assert.equal(a.fields.work_done, null);
+  const b = p("Gupta ji, Block C Rohini, tap badla, 300", SOLO_CTX);
+  assert.equal(b.target.place_said, "Block C Rohini");
+  assert.equal(b.fields.work_done, "tap badla");
+  assert.equal(
+    p("Mandir ke paas wale Seth ji ka kaam 600 liye", SOLO_CTX).target.place_said,
+    "Mandir ke paas",
+  );
+});
+
+test("waiting for a part, singular", () => {
+  assert.equal(p("Sharma ji ka part ka wait hai", SOLO_CTX).fields.status, "waiting_parts");
+});
