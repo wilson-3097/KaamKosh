@@ -477,6 +477,9 @@ export function replyLangOf(transcript: string | null): "hi" | "en" | null {
   if (!transcript?.trim()) return null;
   const deva = (transcript.match(/[ऀ-ॿ]/g) ?? []).length;
   const latin = (transcript.match(/[A-Za-z]/g) ?? []).length;
-  if (deva === 0 && latin === 0) return null;
+  // Kannada, Bengali and Tamil are understood, but replies are written in Hindi and English only: those get English
+  const other = (transcript.match(/[ঀ-৿ಀ-೿஀-௿]/g) ?? []).length;
+  if (deva === 0 && latin === 0 && other === 0) return null;
+  if (other > deva && other > latin) return "en";
   return deva >= latin ? "hi" : "en";
 }

@@ -5,7 +5,14 @@ import type { Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { AUDIO_TYPES, LIMITS, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
+import {
+  AUDIO_TYPES,
+  LIMITS,
+  MAX_ID,
+  MAX_TEXT_CHARS,
+  SPEECH_LANGS,
+  type SpeechLang,
+} from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
@@ -135,6 +142,9 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
 export function sentenceOf(fields: Record<string, string>, audio: Audio | null): string {
   if ((fields.text === undefined) === (audio === null)) throw badRequest();
   if (audio && !Object.hasOwn(AUDIO_TYPES, audio.type)) throw badRequest();
+  // `lang` names the spoken language of the audio (hi, en, kn, bn, ta); Hindi when it is not sent
+  if (fields.lang !== undefined && !Object.hasOwn(SPEECH_LANGS, fields.lang)) throw badRequest();
+  if (audio && fields.lang !== undefined) audio.lang = fields.lang as SpeechLang;
   if (fields.text === undefined) return "";
   const text = fields.text.trim();
   if (text === "") throw badRequest();

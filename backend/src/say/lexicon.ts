@@ -92,7 +92,7 @@ export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक �
 
 export const MONEY_WORDS = phrases(
   "rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
-  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल",
+  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल, ರೂಪಾಯಿ, ಬಾಕಿ, ಬಂತು, টাকা, বাকি, ரூபாய், பாக்கி, கிடைத்தது",
 );
 export const NEED_WORDS = phrases(
   "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
@@ -109,7 +109,7 @@ export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल,
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
   "liye, mile, mila, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
-  "लिए, लिये, मिले, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
+  "लिए, लिये, मिले, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
 );
 /** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
@@ -125,13 +125,13 @@ export const PAY_MODE = phrases(
 );
 export const PENDING = phrases(
   "baaki, baki, udhaar, udhar, paise denge, paisa denge, payment denge, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
-  "बाकी, उधार, बकाया, बचा है, बचे हैं",
+  "बाकी, उधार, बकाया, बचा है, बचे हैं, ಬಾಕಿ, বাকি, பாக்கி, மீதி",
 );
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
 
 export const COMPLETED = phrases(
   "complete, completed, done, kaam ho gaya, kaam hua, kaam pura, kaam pura hua, pura hua, kaam khatam, delivery kar di, delivery ho gayi, utha li, utha le gaye, le gaye gaadi, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
-  "काम हो गया, काम हुआ, काम पूरा, काम पूरा हुआ, पूरा हुआ, काम खत्म, डिलीवरी कर दी, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट",
+  "काम हो गया, काम हुआ, काम पूरा, काम पूरा हुआ, पूरा हुआ, काम खत्म, डिलीवरी कर दी, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट, ಕೆಲಸ ಮುಗಿದಿದೆ, ಮುಗಿದಿದೆ, কাজ হয়ে গেছে, হয়ে গেছে, வேலை முடிந்தது, முடிந்தது",
 );
 // Appendix B lists "de di" and "de diya" with the completed words, but only straight after gaadi
 // or a vehicle's label. Kept apart so that "bill de di" is not completed in either script.

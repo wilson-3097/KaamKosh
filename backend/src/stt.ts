@@ -7,6 +7,8 @@ import {
   MIN_AUDIO_BYTES,
   MODEL_COOL_MS,
   PROVIDER_OFF_MS,
+  SPEECH_LANGS,
+  type SpeechLang,
   STT_LANGUAGE,
   STT_MAX_KEYTERMS,
   STT_MODE,
@@ -20,7 +22,7 @@ import { findNumbers, tokenize } from "./say/numbers.ts";
 import { isOff, switchOff } from "./switches.ts";
 
 /** A recording as the routes read it from the form. */
-export type Audio = { bytes: Uint8Array; type: string; name: string };
+export type Audio = { bytes: Uint8Array; type: string; name: string; lang?: SpeechLang };
 
 /** `raw` is the full text as heard, never cut; `text` is what the sentence loop reads. `engine` says who heard it. */
 export type Engine = "sarvam" | "whisper";
@@ -47,7 +49,7 @@ function form(audio: Audio, keyterms: string[]): FormData {
   f.append("file", new Blob([audio.bytes], { type: audio.type }), audio.name);
   f.append("model", STT_MODEL);
   f.append("mode", STT_MODE);
-  f.append("language_code", STT_LANGUAGE);
+  f.append("language_code", SPEECH_LANGS[audio.lang ?? "hi"] ?? STT_LANGUAGE);
   if (keyterms.length > 0) f.append("keyterms", JSON.stringify(keyterms));
   return f;
 }
@@ -150,7 +152,7 @@ async function whisper(
   const f = new FormData();
   f.append("file", new Blob([audio.bytes], { type: audio.type }), audio.name);
   f.append("model", trimmed(deps.env.WHISPER_MODEL) || WHISPER_DEFAULT_MODEL);
-  f.append("language", "hi");
+  f.append("language", audio.lang ?? "hi");
   f.append("temperature", "0");
   f.append("response_format", "verbose_json");
   // The shop's names, as Whisper's prompt: it spells them as given.

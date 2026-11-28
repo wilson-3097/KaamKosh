@@ -176,6 +176,8 @@ test("NUMBER_WORDS: 1 to 99, each in both scripts, keys already normalised", () 
   for (const [key, value] of NUMBER_WORDS) {
     assert.equal(tokenize(key).tokens.length, 1, `${key} is one token`);
     assert.equal(tokenize(key).tokens[0]?.norm, key, `${key} is normalised`);
+    // Kannada, Bengali and Tamil words (and their hundreds) sit beside the Hindi ones; their own test is in parser.test.ts
+    if (/[\p{Script=Bengali}\p{Script=Kannada}\p{Script=Tamil}]/u.test(key)) continue;
     assert.ok(Number.isInteger(value) && value >= 1 && value <= 99, key);
     const script = /\p{Script=Devanagari}/u.test(key) ? deva : latin;
     script.set(value, (script.get(value) ?? 0) + 1);

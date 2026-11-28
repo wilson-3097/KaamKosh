@@ -60,6 +60,15 @@ export const STT_URL = "https://api.sarvam.ai/speech-to-text";
 export const STT_MODEL = "saaras:v4";
 export const STT_MODE = "codemix"; // T1 may switch it to "translit"
 export const STT_LANGUAGE = "hi-IN";
+/** The spoken languages a sentence may ask for (form field `lang`): Sarvam's language code for each. Hindi is the default. */
+export const SPEECH_LANGS = {
+  hi: "hi-IN",
+  en: "en-IN",
+  kn: "kn-IN",
+  bn: "bn-IN",
+  ta: "ta-IN",
+} as const;
+export type SpeechLang = keyof typeof SPEECH_LANGS;
 export const STT_MAX_KEYTERMS = 50;
 // Phase 6: Groq's Whisper hears the audio when Sarvam fails, times out or is rate limited. The model name is
 // unconfirmed until it is run with a real key; set WHISPER_MODEL to change it without a code change.

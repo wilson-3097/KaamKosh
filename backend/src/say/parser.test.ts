@@ -1501,3 +1501,18 @@ test("a bill said with no money word, then a payment or what is due, is a part p
   assert.equal(u("Singh ji ki Bolero ka quotation 5000").fields.amount_kind, "estimate");
   assert.equal(u("Sharma ji ki Swift ki delivery kar di").fields.status, "completed");
 });
+
+test("Kannada, Bengali and Tamil: digits, number words, rupee words, received, due and done", () => {
+  const f = (t: string) => p(t, TEAM_CTX).fields;
+  for (const [text, amount, payment, status] of [
+    ["ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ ಬಂತು", 500, "received", null],
+    ["ಕೆಲಸ ಮುಗಿದಿದೆ ಎರಡು ಸಾವಿರ ರೂಪಾಯಿ", 2000, null, "completed"],
+    ["ব্রেক প্যাড বদলেছি পাঁচশো টাকা পেয়েছি", 500, "received", null],
+    ["ব্রেক ৮০০ টাকা বাকি", 800, "pending", null],
+    ["வேலை முடிந்தது இரண்டு ஆயிரம் ரூபாய்", 2000, null, "completed"],
+    ["பிரேக் ௮௦௦ ரூபாய் பாக்கி", 800, "pending", null],
+  ] as const) {
+    const x = f(text);
+    assert.deepEqual([x.amount, x.payment, x.status], [amount, payment, status], text);
+  }
+});

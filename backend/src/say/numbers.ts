@@ -104,10 +104,63 @@ const WORDS: [number, string, string][] = [
   [99, "ninyaanave, ninyanave", "निन्यानवे"],
 ];
 
-const fold = (s: string) =>
-  normDeva(s)
-    .toLowerCase()
-    .replace(/[०-९]/g, (d) => String((d.codePointAt(0) ?? 0x966) - 0x966));
+/** Digits of Devanagari, Bengali, Kannada and Tamil as ASCII. */
+const asciiDigits = (s: string) =>
+  s.replace(/[०-९০-৯೦-೯௦-௯]/g, (d) => {
+    const c = d.codePointAt(0) ?? 0;
+    const base =
+      c >= 0xbe6 && c <= 0xbef
+        ? 0xbe6
+        : c >= 0xce6 && c <= 0xcef
+          ? 0xce6
+          : c >= 0x9e6 && c <= 0x9ef
+            ? 0x9e6
+            : 0x966;
+    return String(c - base);
+  });
+
+// Kannada, Bengali and Tamil number words (native script), added beside the Hindi ones. Hundreds said as one word are
+// here too ("পাঁচশো", "ಐನೂರು", "ஐந்நூறு"); a thousand or a lakh is a unit, below.
+const MORE_WORDS: [number, string][] = [
+  [1, "ಒಂದು এক ஒன்று"],
+  [2, "ಎರಡು দুই দুটি இரண்டு"],
+  [3, "ಮೂರು তিন மூன்று"],
+  [4, "ನಾಲ್ಕು চার நான்கு"],
+  [5, "ಐದು পাঁচ ஐந்து"],
+  [6, "ಆರು ছয় ஆறு"],
+  [7, "ಏಳು সাত ஏழு"],
+  [8, "ಎಂಟು আট எட்டு"],
+  [9, "ಒಂಬತ್ತು নয় ஒன்பது"],
+  [10, "ಹತ್ತು দশ பத்து"],
+  [11, "ಹನ್ನೊಂದು এগারো பதினொன்று"],
+  [12, "ಹನ್ನೆರಡು বারো பன்னிரண்டு"],
+  [15, "ಹದಿನೈದು পনেরো பதினைந்து"],
+  [20, "ಇಪ್ಪತ್ತು কুড়ি இருபது"],
+  [25, "ಇಪ್ಪತ್ತೈದು পঁচিশ இருபத்தைந்து"],
+  [30, "ಮೂವತ್ತು ত্রিশ முப்பது"],
+  [40, "ನಲವತ್ತು চল্লিশ நாற்பது"],
+  [50, "ಐವತ್ತು পঞ্চাশ ஐம்பது"],
+  [60, "ಅರವತ್ತು ষাট அறுபது"],
+  [70, "ಎಪ್ಪತ್ತು সত্তর எழுபது"],
+  [80, "ಎಂಬತ್ತು আশি எண்பது"],
+  [90, "ತೊಂಬತ್ತು নব্বই தொண்ணூறு"],
+  [100, "ಒಂದುನೂರು একশো একশ ஒருநூறு"],
+  [200, "ಇನ್ನೂರು দুইশো দুশো இருநூறு"],
+  [300, "ಮುನ್ನೂರು তিনশো முந்நூறு"],
+  [400, "ನಾನೂರು চারশো நானூறு"],
+  [500, "ಐನೂರು পাঁচশো ஐந்நூறு"],
+  [600, "ಆರುನೂರು ছয়শো அறுநூறு"],
+  [700, "ಏಳುನೂರು সাতশো எழுநூறு"],
+  [800, "ಎಂಟುನೂರು আটশো எண்ணூறு"],
+  [900, "ಒಂಬೈನೂರು নয়শো தொளாயிரம்"],
+];
+const MORE_UNITS: [number, string][] = [
+  [100, "ನೂರು শো நூறு"],
+  [1000, "ಸಾವಿರ হাজার ஆயிரம்"],
+  [100000, "ಲಕ್ಷ লক্ষ লাখ லட்சம்"],
+];
+
+const fold = (s: string) => asciiDigits(normDeva(s).toLowerCase());
 
 /** 1 to 99, Latin and Devanagari spellings; keys are already folded. */
 export const NUMBER_WORDS: ReadonlyMap<string, number> = (() => {
@@ -121,6 +174,7 @@ export const NUMBER_WORDS: ReadonlyMap<string, number> = (() => {
       map.set(key, value);
     }
   }
+  for (const [value, list] of MORE_WORDS) for (const w of list.split(" ")) map.set(fold(w), value);
   return map;
 })();
 
@@ -174,9 +228,10 @@ const UNIT = new Map([
   ["lacs", 100000],
   ["लाख", 100000],
 ]);
+for (const [value, list] of MORE_UNITS) for (const w of list.split(" ")) UNIT.set(fold(w), value);
 /** The words that name rupees. lexicon.ts builds its CURRENCY phrases from the same two lists. */
 export const RUPEE_LATIN = "rupaye, rupay, rupees, rs";
-export const RUPEE_DEVA = "रुपये, रुपए, रूपये";
+export const RUPEE_DEVA = "रुपये, रुपए, रूपये, ರೂಪಾಯಿ, ರೂ, টাকা, রুপি, ரூபாய், ரூ";
 const RUPEES = new Set(
   [...RUPEE_LATIN.split(","), ...RUPEE_DEVA.split(",")].map((w) => fold(w.trim())),
 );
@@ -219,7 +274,7 @@ export type Tok = {
   cur?: boolean; // a currency mark (₹, Rs, /-) came with this token
 };
 
-const D = "0-9०-९";
+const D = "0-9०-९০-৯೦-೯௦-௯";
 // One scan of the original string. Order matters: a thousands number before a plain word,
 // a currency mark before a word. Everything else (quotes, brackets, hyphens) is a separator.
 // A thousands number is 1,250 (groups of three) or 1,25,000 (Indian: the last group three, the rest two). A decimal
@@ -263,12 +318,11 @@ export function tokenize(text: string): { tokens: Tok[]; clauseOf: number[] } {
         end: start + word.length,
       };
       // fold() turns the dot of a decimal into a space, so a decimal and a suffixed number are read from the text
-      const ascii = (d: string) =>
-        d.replace(/[०-९]/g, (x) => String((x.codePointAt(0) ?? 0x966) - 0x966));
+      const ascii = asciiDigits;
       if (g.decimal !== undefined) tok.norm = ascii(word);
       if (g.suffixed !== undefined) {
         // "2k" is 2000 and "1500rs" is 1500 with a currency mark: one number token
-        const [, digits = "", suffix = ""] = /^([0-9०-९.]+)([a-z]+)$/i.exec(word) ?? [];
+        const [, digits = "", suffix = ""] = /^([0-9०-९০-৯೦-೯௦-௯.]+)([a-z]+)$/i.exec(word) ?? [];
         if (suffix.toLowerCase() === "k")
           tok.norm = String(Math.round(Number(ascii(digits)) * 1000));
         else {

@@ -1012,3 +1012,10 @@ Not yet: the passport's work-by-type bars and the shop's employer count need a w
 ### A bill far from the shop's usual
 
 When a sentence sets an amount and the job's resulting total is more than five times, or less than a fifth of, the median total of the shop's other jobs of the same kind of work (at least five, never the catch-all "other"), the reply is still saved and `receipt.warnings` carries `{ code: "amount_unusual", text }`: "₹80,000 is far from the usual ₹1,000 for this kind of work. If it is wrong, say "hata do"." Show it beside the receipt; nothing is blocked.
+
+## 31. Kannada, Bengali and Tamil (first version, 29 Nov)
+
+- `POST /api/say` takes an optional form field `lang`: `hi` (the default), `en`, `kn`, `bn` or `ta`. It names the language of the **audio**; Sarvam is asked for `kn-IN`, `bn-IN` or `ta-IN`, and Whisper for `kn`, `bn` or `ta`. Any other value is a `400`. It does nothing to typed text.
+- Typed or heard text in those scripts is read by the rules: their digits, number words (1 to 99, the tens and hundreds as one word, thousand, lakh), the rupee words (ರೂಪಾಯಿ, টাকা, ரூபாய்), and the words for received, due and done. The model reads the rest.
+- Replies are written in Hindi and English only. A sentence in these scripts answers with `reply_lang: "en"`; show `reply.en`, or `reply.hi` if the app's own language is Hindi.
+- Not yet: replies in these languages, names and work words in their scripts for the rules path, and per-user language setting.

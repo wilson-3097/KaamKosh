@@ -237,3 +237,12 @@ test("Whisper is not called on another model host, which has no such model", asy
   assert.equal(r.ok, false);
   assert.equal(calls.length, 0);
 });
+
+test("the spoken language asked for goes to Sarvam as its code, and to Whisper as two letters", async () => {
+  const { d, calls } = deps((c) => (c.url === STT_URL ? json({}, 500) : whisperJson("வணக்கம்")), {
+    ...BOTH,
+  });
+  await transcribe({ ...audio, lang: "ta" }, [], d);
+  assert.equal(((calls[0] as Call).init.body as FormData).get("language_code"), "ta-IN");
+  assert.equal(((calls[1] as Call).init.body as FormData).get("language"), "ta");
+});

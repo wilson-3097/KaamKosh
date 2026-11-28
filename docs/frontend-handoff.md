@@ -50,3 +50,7 @@ Still `"sarvam"` or `"none"`. `"sarvam"` now means a mic works through Sarvam or
 ## Still open on the backend
 
 Payment split across jobs, technician cash handover, promise-to-pay date, cancel or refund, several jobs in one sentence. The list is in [`api_completion.md`](api_completion.md) "Status of the planned phases". Marathi, Bengali and Tamil come last.
+
+## Kannada, Bengali, Tamil
+
+`POST /api/say` accepts an optional `lang` (`hi` default, `en`, `kn`, `bn`, `ta`) for the language of the audio. Replies stay Hindi and English (`reply_lang: "en"` for these scripts). Details: `api_completion.md` section 31. A language picker in the app is the frontend's to design.

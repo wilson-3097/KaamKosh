@@ -358,3 +358,11 @@ test("more than 40 sentences a minute from one user answers 429 with a wait", as
   for (let i = 0; i < 41; i++) last = (await kit.sayRaw(t, { text: "aaj kitna kamaya" })).status;
   assert.equal(last, 429);
 });
+
+test("a spoken language the server does not know is a 400; a known one is accepted, and Kannada text is read", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  assert.equal((await kit.sayRaw(t, { text: "hello", lang: "xx" })).status, 400);
+  const r = await kit.say(t, { text: "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ", lang: "kn" });
+  assert.ok(r.reply_lang === undefined || r.reply_lang === "en");
+});
