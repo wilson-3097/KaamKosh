@@ -428,16 +428,48 @@ export function heardOf(transcript: string | null, card: SayResponse["card"]): H
     if (inPhone(n.start)) continue;
     const a = tokens[n.start];
     const b = tokens[n.end - 1];
-    if (a && b) spans.push({ start: a.start, end: b.end, kind: "money", value: n.value });
+    if (!a || !b) continue;
+    // not money: a time or a count ("3 din", "10 baje"), a job number ("job 142"), the digits of a number plate
+    const next = tokens[n.end]?.norm ?? "";
+    const prev = tokens[n.start - 1]?.norm ?? "";
+    const plate = n.end - n.start === 1 && /^\d{4}$/.test(a.norm) && /^[a-z]{1,2}$/.test(prev);
+    if (!n.hasCurrencyMark && (NOT_MONEY_AFTER.has(next) || NOT_MONEY_BEFORE.has(prev) || plate))
+      continue;
+    spans.push({ start: a.start, end: b.end, kind: "money", value: n.value });
   }
-  const name = card?.kind === "saved" ? card.job.customer : null;
-  if (name) {
-    const at = transcript.toLowerCase().indexOf(name.toLowerCase().replace(/ ji$/, ""));
-    if (at >= 0)
-      spans.push({ start: at, end: at + name.replace(/ ji$/i, "").length, kind: "name" });
-  }
+  const lower = transcript.toLowerCase();
+  const named = (said: string | null | undefined) => {
+    const bare = (said ?? "").replace(/\s+(ji|जी)$/i, "").trim();
+    if (!bare) return false;
+    const at = lower.indexOf(bare.toLowerCase());
+    if (at < 0) return false;
+    const letter = /[\p{L}\p{M}]/u;
+    if (letter.test(transcript[at - 1] ?? "") || letter.test(transcript[at + bare.length] ?? ""))
+      return false;
+    spans.push({ start: at, end: at + bare.length, kind: "name" });
+    return true;
+  };
+  if (card?.kind === "saved" && !named(card.job.customer)) named(card.job.customer_hi);
   return { text: transcript, spans: spans.sort((x, y) => x.start - y.start) };
 }
+const NOT_MONEY_AFTER = new Set(
+  "din dino ghante ghanta minute min mins hafte hafta mahine mahina saal baje o'clock am pm days day hours hour weeks week दिन घंटे घंटा मिनट हफ्ते महीने साल बजे नंबर".split(
+    " ",
+  ),
+);
+const NOT_MONEY_BEFORE = new Set([
+  "job",
+  "jobs",
+  "no",
+  "number",
+  "नंबर",
+  "जॉब",
+  "sector",
+  "block",
+  "phase",
+  "gali",
+  "सेक्टर",
+]);
 
 /** Which half of a two-script reply suits the speaker: Devanagari in the sentence is "hi", anything else "en"; null
  * when nothing was said (the app keeps its own setting). */
@@ -445,5 +477,6 @@ export function replyLangOf(transcript: string | null): "hi" | "en" | null {
   if (!transcript?.trim()) return null;
   const deva = (transcript.match(/[ऀ-ॿ]/g) ?? []).length;
   const latin = (transcript.match(/[A-Za-z]/g) ?? []).length;
+  if (deva === 0 && latin === 0) return null;
   return deva >= latin ? "hi" : "en";
 }

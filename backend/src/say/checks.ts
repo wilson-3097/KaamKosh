@@ -5,7 +5,7 @@
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { NEGATIONS } from "./lexicon.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
-import { tokenize } from "./numbers.ts";
+import { findNumbers, tokenize } from "./numbers.ts";
 import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
 import {
   type Note,
@@ -82,7 +82,14 @@ export function check(
     found0.includes(out.paid_now) &&
     f.amount !== null &&
     found0.includes(f.amount - out.paid_now);
-  if (out.paid_now !== undefined && !split) delete out.paid_now;
+  // "fan 500, advance 300": an advance said, no more than the bill
+  const advance =
+    out.paid_now !== undefined &&
+    findNumbers(tokenize(text).tokens).some((n) => n.value === out.paid_now) &&
+    f.amount !== null &&
+    out.paid_now <= f.amount &&
+    /advance|एडवांस/i.test(text);
+  if (out.paid_now !== undefined && !split && !advance) delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
   const priced = (out.items !== undefined && out.items.length > 0) || split;
   if (f.amount !== null && !priced) {

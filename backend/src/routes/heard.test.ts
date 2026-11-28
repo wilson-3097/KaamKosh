@@ -21,3 +21,18 @@ test("reply language follows the script spoken", () => {
   assert.equal(replyLangOf("Sharma ji ka kaam 500"), "en");
   assert.equal(replyLangOf("  "), null);
 });
+
+test("heard: a plate, a count and a time are not money; a Devanagari name is marked", () => {
+  const h = heardOf("DL 3C AB 1234 ka kaam 3 din, 500 liye", null);
+  assert.deepEqual(
+    h?.spans.filter((s) => s.kind === "money").map((s) => s.value),
+    [500],
+  );
+  const card = {
+    kind: "saved",
+    job: { customer: "Neha ji", customer_hi: "नेहा जी" },
+  } as unknown as Parameters<typeof heardOf>[1];
+  const n = heardOf("नेहा जी का काम 500", card)?.spans.find((s) => s.kind === "name");
+  assert.equal("नेहा जी का काम 500".slice(n?.start, n?.end), "नेहा");
+  assert.equal(replyLangOf("1500"), null);
+});

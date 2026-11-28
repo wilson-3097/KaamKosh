@@ -137,9 +137,10 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const count = async (from: Date) => {
       const r = (
         await db.query<{ sentences: string; jobs: string; money: string | null }>(
-          `SELECT (SELECT count(*) FROM request_log r JOIN "user" u ON u.id = r.user_id
-                    WHERE u.shop_id = $1 AND r.created_at >= $2 AND r.outcome = 'saved'
-                      AND ($3::boolean OR r.user_id = $4)) AS sentences,
+          `SELECT (SELECT count(*) FROM job_update u JOIN job j ON j.id = u.job_id
+                    WHERE j.shop_id = $1 AND u.created_at >= $2 AND u.deleted_at IS NULL
+                      AND u.amount_kind IS DISTINCT FROM 'cost'
+                      AND ($3::boolean OR u.user_id = $4)) AS sentences,
                   (SELECT count(*) FROM job WHERE shop_id = $1 AND created_at >= $2 AND deleted_at IS NULL) AS jobs,
                   (SELECT sum(u.amount) FROM job_update u JOIN job j ON j.id = u.job_id
                     WHERE j.shop_id = $1 AND u.created_at >= $2 AND u.deleted_at IS NULL
@@ -173,7 +174,9 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     if (req.auth.role === "technician") throw notAllowed();
     const id = Number((req.params as { id: string }).id);
     if (!Number.isInteger(id) || id < 1) throw notFound();
-    const kind = (req.query as { kind?: string }).kind === "remind" ? "remind" : "bill";
+    const q = req.query as { kind?: string; lang?: string };
+    const kind = q.kind === "remind" ? "remind" : "bill";
+    const lang = q.lang === "hi" ? "hi" : "en";
     const shop = scoped(req.auth.shopId);
     const d = await shop.getJob(id);
     if (!d) throw notFound();
@@ -200,15 +203,20 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
       ...(j.paid > 0 ? [`मिले: ${inr(j.paid)}`] : []),
       `बाकी: ${inr(j.due_amount)}`,
     ].join("\n");
-    const digits = (cust?.phone ?? "").replace(/\D/g, "").slice(-10);
-    const phone = digits.length === 10 ? digits : null;
+    const all = (cust?.phone ?? "").replace(/\D/g, "");
+    // an Indian mobile: ten digits starting 6 to 9, with an optional 91 or 0 in front; anything else is no phone
+    const m = /^(?:91|0)?([6-9]\d{9})$/.exec(all);
+    const phone = m?.[1] ?? null;
     const upi = (deps.env.UPI_ID ?? "").trim();
     const upiOk = /^[\w.-]{2,}@[A-Za-z][\w.-]{1,}$/.test(upi) && j.due_amount > 0;
     return {
       kind,
       text: { hi, en },
       phone,
-      wa_url: phone ? `https://wa.me/91${phone}?text=${encodeURIComponent(en)}` : null,
+      wa_url:
+        phone && !(kind === "remind" && j.due_amount === 0)
+          ? `https://wa.me/91${phone}?text=${encodeURIComponent(lang === "hi" ? hi : en)}`
+          : null,
       upi_url: upiOk
         ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(info.name)}&am=${j.due_amount}&cu=INR&tn=${encodeURIComponent(`Job ${j.number}`)}`
         : null,

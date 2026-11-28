@@ -92,9 +92,11 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
-  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
+  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
 );
+/** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
+export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
 /** "100 kam kiye", "50 chhod diye": a discount on the bill. */
 export const DISCOUNT = phrases(
   "kam kiye, kam kiya, kam kar diye, kam kar diya, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",

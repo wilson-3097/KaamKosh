@@ -234,6 +234,18 @@ export function dueDate(due: string | null, now: Date): string | null {
     : null;
 }
 
+/** A new job opens with no update, so an amount or work said with it is not saved: the reply says so, and the heard
+ * spans in the response must not be read as saved. */
+function unsaved(line: { hi: string; en: string }, u: Understood): { hi: string; en: string } {
+  const f = u.fields;
+  if (f.amount === null && !f.work_done && !u.items) return line;
+  const what = f.amount !== null ? `₹${grouped(f.amount)}` : "";
+  return {
+    hi: `${line.hi} ${what ? `${what} अभी सेव नहीं हुए` : "काम अभी सेव नहीं हुआ"}: जॉब खोलकर फिर बोलिए।`,
+    en: `${line.en} ${what ? `${what} is not saved yet` : "The work is not saved yet"}: open the job and say it again.`,
+  };
+}
+
 /** new_job (P1 item 1, design 5.4). Opens a job card with no update, so the job stays `new`. */
 export async function applyNewJob(
   u: Understood,
@@ -314,7 +326,10 @@ export async function applyNewJob(
   if (member) changes.push({ field: "assignee", value: member.name });
   if (due) changes.push({ field: "due", value: due });
   return {
-    reply: reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
+    reply: unsaved(
+      reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
+      u,
+    ),
     card: {
       kind: "saved",
       is_new: true,

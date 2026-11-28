@@ -158,8 +158,6 @@ const ENGLISH = new Map<string, number>(
   }),
 );
 const UNIT = new Map([
-  ["hundred", 100],
-  ["thousand", 1000],
   ["sau", 100],
   ["सौ", 100],
   ["hazaar", 1000],
@@ -303,12 +301,6 @@ function readTerm(toks: Tok[], i: number): Term | null {
       )
         return null;
     }
-    const en = ENGLISH.get(t.norm);
-    if (en !== undefined) {
-      const near = (x: Tok | undefined) =>
-        x !== undefined && (UNIT.has(x.norm) || RUPEES.has(x.norm));
-      return t.cur || near(at(k + 1)) || UNIT.has(at(k - 1)?.norm ?? "") ? en : null;
-    }
     return NUMBER_WORDS.get(t.norm) ?? null;
   };
   let q: number;
@@ -376,11 +368,73 @@ export function phoneSpans(
   return out;
 }
 
+const EN_UNIT = new Map([
+  ["hundred", 100],
+  ["thousand", 1000],
+]);
+/** English number phrases: "fifteen hundred", "two thousand five hundred", "twenty five rupees", "seven fifty
+ * rupees". Read only with a hundred or thousand in them, or a rupee word after them, because "one" and "ten" are
+ * ordinary words too. Returns the amounts with their token ranges. */
+function englishRuns(tokens: Tok[]): Num[] {
+  const out: Num[] = [];
+  const isNum = (t: Tok | undefined) =>
+    t !== undefined && (ENGLISH.has(t.norm) || EN_UNIT.has(t.norm));
+  for (let i = 0; i < tokens.length; i++) {
+    if (!isNum(tokens[i])) continue;
+    let j = i;
+    // "and" joins inside a run: "one thousand two hundred and fifty"
+    while (j < tokens.length && tokens[j]?.clause === tokens[i]?.clause) {
+      if (isNum(tokens[j])) j++;
+      else if (tokens[j]?.norm === "and" && isNum(tokens[j + 1]) && j > i) j++;
+      else break;
+    }
+    let total = 0;
+    let cur = 0;
+    let unit = false;
+    let ok = true;
+    for (let k = i; k < j; k++) {
+      const w = tokens[k]?.norm ?? "";
+      const v = ENGLISH.get(w);
+      if (w === "and") continue;
+      if (v !== undefined) {
+        const prev = tokens[k - 1]?.norm ?? "";
+        const pv = ENGLISH.get(prev);
+        // "seven fifty": a one-digit word before a tens word is hundreds
+        if (pv !== undefined && pv < 10 && v >= 20 && cur === pv) cur = pv * 100 + v;
+        else if (pv !== undefined && pv >= 20 && v < 10 && pv % 10 === 0 && cur % 100 === pv)
+          cur += v;
+        else if (pv !== undefined && !(pv >= 20 && v < 10)) ok = false;
+        else cur += v;
+      } else if (w === "hundred") {
+        cur = (cur === 0 ? 1 : cur) * 100;
+        unit = true;
+      } else if (w === "thousand") {
+        total += (cur === 0 ? 1 : cur) * 1000;
+        cur = 0;
+        unit = true;
+      }
+    }
+    const value = total + cur;
+    const rupee = RUPEES.has(tokens[j]?.norm ?? "") || tokens[i]?.cur === true;
+    if (ok && value > 0 && (unit || rupee))
+      out.push({ value, start: i, end: j, hasCurrencyMark: rupee && tokens[i]?.cur === true });
+    i = j - 1;
+  }
+  return out;
+}
+
 /** Every whole number above zero, with its token range (end exclusive). Never joins across a clause break. */
 export function findNumbers(tokens: Tok[]): Num[] {
   const out: Num[] = [];
+  const english = englishRuns(tokens);
   let i = 0;
   while (i < tokens.length) {
+    const run = english.find((x) => x.start === i);
+    if (run) {
+      out.push(run);
+      i = run.end;
+      continue;
+    }
     const t = readTerm(tokens, i);
     if (!t) {
       i++;

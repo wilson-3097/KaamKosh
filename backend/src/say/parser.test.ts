@@ -1350,3 +1350,46 @@ test("places said aloud stay out of the work text and become the place", () => {
 test("waiting for a part, singular", () => {
   assert.equal(p("Sharma ji ka part ka wait hai", SOLO_CTX).fields.status, "waiting_parts");
 });
+
+test("'advance 300' after a priced task is money received, never the bill", () => {
+  const u = p("Michael ke ghar TV repair 1000, fan 500, advance 300", SOLO_CTX);
+  assert.equal(u.fields.amount, 1500);
+  assert.equal(u.paid_now, 300);
+  assert.deepEqual(
+    u.items?.map((i) => i.amount),
+    [1000, 500],
+  );
+  assert.equal(p("fan 500, advance 300 Gupta ji", SOLO_CTX).fields.amount, 500);
+  assert.equal(p("500 advance mila Gupta ji", SOLO_CTX).fields.payment, "received");
+});
+
+test("'500 aur diye' is 500 more received, not a new bill", () => {
+  for (const text of ["Gupta ji ne 500 aur diye", "Gupta ji ने 500 और दिए"]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.fields.payment, "received", text);
+    assert.equal(u.fields.amount, 500, text);
+  }
+});
+
+test("review fixes: English compounds, a swap only between amounts, places and pay modes keep the work", () => {
+  const amt = (t: string) => p(t, SOLO_CTX).fields.amount;
+  assert.equal(amt("Gupta ji ka kaam twenty five hundred"), 2500);
+  assert.equal(amt("Gupta ji ka kaam twenty five rupees"), 25);
+  assert.equal(amt("Gupta ji ka kaam seven fifty rupees"), 750);
+  assert.equal(amt("Gupta ji ka kaam one thousand five hundred twenty five rupees"), 1525);
+  assert.equal(amt("Gupta ji ka kaam one thousand two hundred and fifty rupees"), 1250);
+  assert.equal(amt("Gupta ji ka kaam 500, ruko 3 din"), 500);
+  assert.equal(amt("800 sorry 2 baje aaunga"), 800);
+  assert.equal(amt("Sharma ji ke 2 matlab 3 tyre badle, 800"), 800);
+  assert.equal(p("Gupta ji ka Sector 9 brake badla 500", SOLO_CTX).fields.work_done, "brake badla");
+  assert.equal(
+    p("cash counter theek kiya, 500 liye", SOLO_CTX).fields.work_done,
+    "cash counter theek kiya",
+  );
+  assert.equal(p("Gupta ji ne 300 diye", SOLO_CTX).fields.payment, "received");
+});
+
+test("'diye' alone is work ('laga diye'); with a payer ('ne') it is money received", () => {
+  assert.equal(p("Gupta ji ka brake laga diye 500", SOLO_CTX).fields.payment, null);
+  assert.equal(p("Gupta ji ne 300 diye", SOLO_CTX).fields.payment, "received");
+});

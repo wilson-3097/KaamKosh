@@ -57,6 +57,7 @@ import {
   REASON_NOT_NEEDED,
   REASON_REFUSED,
   RECEIVED,
+  RECEIVED_NE,
   REMOVE_JOB,
   TODAY_Q,
   TOTAL_WORDS,
@@ -288,7 +289,7 @@ const PLACE_BEFORE = new Set(
     .map((w) => normDeva(w).toLowerCase()),
 );
 const PLACE_AFTER = new Set(
-  "nagar colony vihar enclave layout peth wadi puram bagh chowk नगर कॉलोनी विहार एन्क्लेव चौक"
+  "nagar colony vihar enclave layout peth wadi puram bagh नगर कॉलोनी विहार एन्क्लेव चौक"
     .split(" ")
     .map((w) => normDeva(w).toLowerCase()),
 );
@@ -308,7 +309,7 @@ function readPlaceSaid(tokens: Tok[]): Span | null {
       let end = i + 2;
       // "Block C Rohini": a one-letter block is followed by its area
       if (
-        next.norm.length === 1 &&
+        /^[a-z\u0900-\u097f]$/.test(next.norm) &&
         tokens[end] &&
         /^[a-z\u0900-\u097f]{3,}$/.test(tokens[end]?.norm ?? "") &&
         tokens[end]?.clause === next.clause &&
@@ -317,7 +318,14 @@ function readPlaceSaid(tokens: Tok[]): Span | null {
         end++;
       return { start: i, end };
     }
-    if (PLACE_AFTER.has(w) && i > 0 && tokens[i - 1]?.clause === tokens[i]?.clause)
+    // "Laxmi Nagar": the name before it is capitalised (Latin) and is not a plain word like "gaadi"
+    const before = tokens[i - 1];
+    if (
+      PLACE_AFTER.has(w) &&
+      before &&
+      before.clause === tokens[i]?.clause &&
+      (isDeva(before.text) || /^\p{Lu}/u.test(before.text))
+    )
       return { start: i - 1, end: i + 1 };
     if (LANDMARK.has(w) && matchAt(tokens, i + 1, PAAS) > 0)
       return { start: i, end: i + 1 + matchAt(tokens, i + 1, PAAS) };
@@ -465,6 +473,12 @@ const MIND_WORD = new Set([
   "wait",
   "mean",
 ]);
+const ADVANCE_WORDS = new Set(["advance", "एडवांस"]);
+const TIME_UNITS = new Set(
+  "din dino ghante ghanta minute min mins hafte hafta mahine mahina saal baje days day hours hour weeks week दिन घंटे घंटा मिनट हफ्ते हफ्ता महीने साल बजे".split(
+    " ",
+  ),
+);
 const NAHI_WORDS = new Set(["nahi", "nahin", "nhi", "नहीं", "नही"]);
 const MIND_FILLER = new Set([
   ...MIND_WORD,
@@ -485,12 +499,16 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
   const clauses = [...new Set(tokens.map((t) => t.clause))].sort(
     (a, b) => Number(b === home) - Number(a === home),
   );
+  const payer = tokens.some((t) => t.norm === "ne" || t.norm === "ने");
   for (const c of clauses) {
     const idx = tokens.flatMap((t, i) => (t.clause === c ? [i] : []));
     const context = idx.filter((i) => matchAt(tokens, i, PAYMENT_CONTEXT) > 0);
     for (let k = 0; k < idx.length; ) {
       const i = idx[k] ?? 0;
-      const rec = matchAt(tokens, i, RECEIVED);
+      const rec = Math.max(
+        matchAt(tokens, i, RECEIVED),
+        payer ? matchAt(tokens, i, RECEIVED_NE) : 0,
+      );
       const pen = matchAt(tokens, i, PENDING);
       const len = Math.max(rec, pen);
       if (len === 0) {
@@ -552,10 +570,12 @@ function pickAmounts(
   tokens: Tok[],
   nums: Num[],
   ctx: ParseCtx,
-  o: { correction: boolean; newJob: boolean; labelEnds: Set<number> },
+  o: { correction: boolean; newJob: boolean; labelEnds: Set<number>; stolen: Set<number> },
 ): Num[] {
   if (o.correction) return nums; // any number in a correction
-  const money = nums.filter((n) => n.hasCurrencyMark || matchAt(tokens, n.end, MONEY_WORDS) > 0);
+  const money = nums.filter(
+    (n) => n.hasCurrencyMark || (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)),
+  );
   if (money.length > 0) return money;
   const plates = new Set(ctx.entries.map((e) => e.plate_last4));
   return nums.filter((n) => {
@@ -887,7 +907,12 @@ function read(text: string, ctx: ParseCtx) {
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
-  const priced = nums.filter((n) => !costs.some((c) => c.num === n));
+  const pricedAll = nums.filter((n) => !costs.some((c) => c.num === n));
+  // "fan 500, advance 300": "advance" before a number belongs to that number (the money already received), never
+  // to the number before it
+  const advAt = pricedAll.find((n) => ADVANCE_WORDS.has(tokens[n.start - 1]?.norm ?? ""));
+  const stolen = new Set<number>(advAt ? [advAt.start - 1] : []);
+  const priced = pricedAll.filter((n) => n !== advAt);
   // "1200 nahi 1500", "1200, nahi nahi, 1500", "1200 matlab 1500", "1200 sorry 1500": the number after a change of
   // mind that stands between two numbers is the right one
   let gapOf = 0;
@@ -905,6 +930,11 @@ function read(text: string, ctx: ParseCtx) {
       if (NAHI_WORDS.has(w)) nahi = true;
       g++;
     }
+    // Only "nahi" may swap any two numbers. The other words ("matlab", "sorry", "wait") swap only two amounts that look
+    // like money, so "500, ruko 3 din" and "2 matlab 3 tyre" keep their first number.
+    const moneyLike = (x: Num) => x.hasCurrencyMark || x.value >= 50;
+    const timeAfter = TIME_UNITS.has(tokens[b.end]?.norm ?? "");
+    if (!nahi && (!moneyLike(n) || !moneyLike(b) || timeAfter)) return false;
     gapOf = g;
     swapNahi = nahi;
     return said && g > 0;
@@ -919,6 +949,7 @@ function read(text: string, ctx: ParseCtx) {
         correction,
         newJob: newJob !== null,
         labelEnds: tg.labelEnds,
+        stolen,
       });
   const pay = readPayment(tokens, amounts);
   const split = readSplit(tokens, amounts);
@@ -949,10 +980,18 @@ function read(text: string, ctx: ParseCtx) {
     drop(swapped);
     drop({ start: swapped.end, end: swapped.end + gapOf });
   }
+  if (advAt) {
+    drop(advAt);
+    drop({ start: advAt.start - 1, end: advAt.start });
+  }
   for (const n of amounts) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
   }
+  // how it was paid is dropped only beside the money it belongs to
+  const nearMoney = (i: number) =>
+    amounts.some((n) => i >= n.start - 3 && i <= n.end + 3) ||
+    (pay !== null && i >= pay.at.start - 3 && i <= pay.at.end + 3);
   if (pay) {
     drop(pay.at);
     for (const i of pay.context) drop({ start: i, end: i + 1 });
@@ -964,7 +1003,8 @@ function read(text: string, ctx: ParseCtx) {
   drop(newJob);
   if (pay)
     for (let i = 0; i < tokens.length; i++)
-      drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
+      if (matchAt(tokens, i, PAY_MODE) > 0 && nearMoney(i))
+        drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
   const items = correction ? null : readItems(tokens, amounts, remove);
 
   const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {
@@ -1056,6 +1096,7 @@ function read(text: string, ctx: ParseCtx) {
     due,
     visit,
     split,
+    advance: advAt?.value ?? null,
     discount,
     who,
     edit,
@@ -1181,6 +1222,19 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         u.paid_now = r.split.paid;
         f.amount = r.split.paid + r.split.due;
         f.amount_kind = "charged";
+        f.payment = null;
+      }
+      // "fan 500, advance 300": the advance is money received now, and the bill is the amount said
+      if (
+        r.advance !== null &&
+        f.amount !== null &&
+        !r.split &&
+        (resolved === "update_job" || resolved === "new_job")
+      ) {
+        u.paid_now = Math.min(
+          r.advance,
+          r.items ? r.items.reduce((n, x) => n + x.amount, 0) : f.amount,
+        );
         f.payment = null;
       }
       // Priced tasks: the items are kept, and the amount is their sum

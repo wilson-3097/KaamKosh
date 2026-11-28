@@ -1666,3 +1666,33 @@ test("'Michael ke ghar ...' (a capitalised name, no ji) makes Michael the custom
   });
   assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Michael");
 });
+
+test("'TV repair 1000, fan 500, advance 300' is a bill of 1500 with 300 received and 1200 due, in two tasks", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV repair 1000, fan 500, advance 300",
+  });
+  assert.equal(r.card?.kind, "saved");
+  const jobId = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const d = JSON.parse(
+    (
+      await kit.app.inject({
+        method: "GET",
+        url: `/api/jobs/${jobId}`,
+        headers: { authorization: `Bearer ${imran}` },
+      })
+    ).body,
+  ) as JobDetail;
+  assert.equal(d.job.total, 1500);
+  assert.equal(d.job.paid, 300);
+  assert.equal(d.job.due_amount, 1200);
+  assert.equal(d.job.payment, "partial");
+  assert.deepEqual(
+    d.items.map((i) => [i.description, i.amount]),
+    [
+      ["TV repair", 1000],
+      ["fan", 500],
+    ],
+  );
+});
