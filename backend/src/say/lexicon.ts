@@ -1,6 +1,6 @@
 // The parser's word lists: Appendix B of the design, copied row by row.
 // One list serves both scripts: phrases are stored as normalised tokens and matched on Tok.norm.
-import { type Tok, tokenize } from "./numbers.ts";
+import { RUPEE_DEVA, RUPEE_LATIN, type Tok, tokenize } from "./numbers.ts";
 
 export type Phrase = readonly string[];
 
@@ -116,7 +116,7 @@ export const COST_AFTER = phrases(
   "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
 );
 export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "सामान, माल");
-export const CURRENCY = phrases("rupaye, rupay, rupees, rs", "रुपये, रुपए, रूपये");
+export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
 export const DUE_DAYS = phrases("aaj, kal, parson, parso", "आज, कल, परसों");

@@ -40,7 +40,7 @@ Nothing else is planned for the server in this release. What is still open is th
 
 Fields were only added; nothing was renamed or removed. Two behaviours that an earlier version of this page described have changed, so read the first two items if you wrote code from it.
 
-- **`POST /api/say`, a "New job" tap on a job page.** `create: "true"` now wins over `job_id`: the new job is never saved to the page's job, and a `job_id` sent beside `create` is ignored. `screen: "job"` with **no** `job_id` is accepted when `create` is `"true"` (before, it was a `400`; adding a `job_id` to get past it saved the sentence on the wrong job). Without `create`, `screen: "job"` still needs a `job_id`.
+- **`POST /api/say`, a "New job" tap on a job page.** `create: "true"` now wins over `job_id`: the page's job is never the target of the tap, and a `job_id` sent beside `create` is ignored. The job is the one the sentence is about: a new job for a customer or vehicle that has no open job (the "Start a new job?" answer), and for a "naya job" sentence a new job even when one is open; a sentence that points at an open job still saves to that job. `screen: "job"` with **no** `job_id` is accepted when `create` is `"true"` (before, it was a `400`; adding a `job_id` to get past it saved the sentence on the wrong job). Without `create`, `screen: "job"` still needs a `job_id`.
 - **A spoken "nahi" to a "Which job?" question** now closes the question like "nahi" to the yes/no ones: `intent: "answer"`, an `error` card with the reply "Not saved." Before, it was read as an undo of the save made just before. Nothing is saved or undone.
 - **OTPs are trimmed.** Spaces around the OTP in `POST /api/login` and `POST /api/signup/verify` are ignored (a pasted OTP often has one).
 - **The published sample and judge logins are not locked out by wrong tries.** Their OTPs are public, so a stranger's guesses can no longer lock Imran, Meena or Raju out for an hour. The per-address limits still hold. Any other number keeps all three limits.
@@ -49,7 +49,7 @@ Fields were only added; nothing was renamed or removed. Two behaviours that an e
 - **Docker publishes the API on this machine only** (`127.0.0.1:8080`) because the container holds your keys. To test from a phone on the same Wi-Fi, set `API_BIND=0.0.0.0` in `.env`.
 - **A model can no longer approve, undo or correct on its own.** "All good" (confirm all jobs), undo and a correction are done only when the sentence says so, as the rules read it; a model that returns one of them for another sentence is overruled. A text field a model returns that leaves out a "nahi" the speaker said ("brake pad nahi badla" read as "brake pad badla") is replaced by the speaker's own words, and one longer than the sentence is dropped (the sentence is saved as the work). Heard text over 300 characters is cut at a word, never inside a number.
 - **The rules read more of what people say.** Amounts such as `1.5 hazaar`, `1,25,000`, `2k`, `1500rs`, `ek lakh`, `pandra sau`, `dhaai sau`, `sawa do hazaar` and `teen sau aur pachaas`; `estimate` and `andaza` as an estimate; `mil gaye`, `total` and `advance` as money words; `khule` as "open"; `jee` as an honorific; `parso`; "1200 nahi 1500" as a correction. On a team shop a bare first number that is an existing job number ("141 Salim ko de do") is the job, not an amount. Wording tables: Appendix B of the system design.
-- **A place that was said is saved with a new customer** (solo and team shops), so a second "Sharma ji" said with another place is a second customer and is found again by that place.
+- **A place that was said is saved with a new customer** (solo and team shops), so a second "Sharma ji" said with another place is a second customer. On a solo shop the next sentence finds him by that place; a team shop finds people through their vehicles.
 - **Saving a payment on a solo job page** goes to that job. Before, "400 rupaye mile" said on a job page whose job had no payment said made a second job and Hisaab counted the money twice.
 
 ---
@@ -321,7 +321,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | `text` | one of | The sentence. Up to 300 characters |
 | `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
 | `job_id` | when `screen=job` (not when `create` is `"true"`) | The open job's `id`. Also send it when answering a choice card that carries a `job_id`. Ignored when `create` is `"true"` |
-| `create` | only for a choice | `"true"` when the tapped choice has `create: true`, and on the job page's "New job" tap. It wins over `job_id`: the sentence makes a new job whichever page it was said on |
+| `create` | only for a choice | `"true"` when the tapped choice has `create: true`, and on the job page's "New job" tap. It wins over `job_id`: the page's job is not used to find the sentence's job, so the tap never saves onto it |
 | `in_cancel_window` | hands-free only | `"true"` when this audio was heard in the few seconds after a reply was spoken (see "Hands-free" below) |
 
 ```js

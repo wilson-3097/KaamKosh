@@ -17,7 +17,7 @@ All calls send `Authorization: Bearer <token>` except `health`, `login`, `signup
 | jobs | `GET /api/jobs` | none | none |
 | job | `GET /api/jobs/:id` | none | none |
 | editJob | `PATCH /api/jobs/:id` | JSON `{client_id, field, value}`; `field` is `customer`, `vehicle`, `complaint` or `amount` (for `amount`, `value` is a whole number of rupees, 1 to 999,999,999, as a number or as digits) | in the JSON body |
-| say | `POST /api/say` | **multipart** `FormData`: `client_id`, `screen`, `source`, then `text` **or** `audio` (`form.append("audio", blob, "speech.webm")`). Add `job_id` only when it is not null (as a string) and `create` only when true (as `"true"`): `job_id=null` or `create=false` is a `400`. On a job page, the "New job" tap sends `screen=job` and `create=true` and **no** `job_id` (a `job_id` sent beside `create` is ignored, so the new job can never be saved to the page's job). Never set `Content-Type` yourself | form field |
+| say | `POST /api/say` | **multipart** `FormData`: `client_id`, `screen`, `source`, then `text` **or** `audio` (`form.append("audio", blob, "speech.webm")`). Add `job_id` only when it is not null (as a string) and `create` only when true (as `"true"`): `job_id=null` or `create=false` is a `400`. On a job page, the "New job" tap sends `screen=job` and `create=true` and **no** `job_id` (a `job_id` sent beside `create` is ignored, so the tap never saves onto the page's job; the job is the one the sentence is about). Never set `Content-Type` yourself | form field |
 | undo | `POST /api/undo` | JSON `{client_id}` | in the JSON body |
 | summary | `GET /api/summary` | none | none |
 | confirmAll | `POST /api/jobs/confirm` | JSON `{client_id}` | in the JSON body |

@@ -989,6 +989,20 @@ test("R5 H3: 'khule' counts the open jobs, as 'open' does", () => {
   }
 });
 
+// A real model run on 28 Nov: this sentence was saved with "₹60 charged", because "saath" (with) is also sixty.
+test("'saath hi' and 'ke saath' are 'with', and no amount is read from them", () => {
+  for (const text of [
+    "Sharma ji ki Swift ka kaam ho gaya, saath hi sab OK kar do",
+    "Sharma ji ki Swift ka kaam ho gaya, saath hi gaadi de di",
+    "Sharma ji ki Swift, iske saath filter bhi badla",
+  ]) {
+    const u = p(text);
+    assert.equal(u.fields.amount, null, text);
+    assert.equal(u.fields.amount_kind, null, text);
+  }
+  assert.equal(p("Sharma ji ki Swift, naye brake pad laga diye, saath rupaye").fields.amount, 60);
+});
+
 test("R5 M1, M4: 'jee' is an honorific and 'parso tak' is the day after tomorrow", () => {
   const u = p("Sharma jee ki Swift, service ho gayi");
   assert.equal(u.target.ref, REF.swift);

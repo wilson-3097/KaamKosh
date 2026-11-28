@@ -124,6 +124,29 @@ test("a number word that is an ordinary word is not a number", () => {
   assert.deepEqual(values("saath rupaye"), [60]);
 });
 
+// A real model run on 28 Nov: "Sharma ji ki Swift ka kaam ho gaya, saath hi sab OK kar do" was saved as "₹60 charged",
+// because "saath" (with) is also sixty. Only "ke saath" was guarded.
+test("'saath' is 60 only where a number can stand: with a currency mark, before a unit, or after one", () => {
+  for (const text of [
+    "kaam ho gaya, saath hi gaadi de di",
+    "saath hi sab OK kar do",
+    "iske saath filter bhi badla",
+    "oil ke saath filter bhi badla",
+    "sath mein ek filter bhi",
+  ])
+    assert.equal(
+      values(text).filter((v) => v >= 10).length,
+      0,
+      `${text}: ${values(text).join(", ")}`,
+    );
+  assert.deepEqual(values("saath rupaye"), [60]);
+  assert.deepEqual(values("saath rs"), [60]);
+  assert.deepEqual(values("₹ saath"), [60]);
+  assert.deepEqual(values("saath hazaar"), [60000]);
+  assert.deepEqual(values("ek sau saath"), [160]);
+  assert.deepEqual(values("साठ रुपये"), [60]);
+});
+
 test("tokens keep the speaker's text, with offsets; norm is folded", () => {
   const text = "Hata, ४५० हूँ ज़रूर";
   const { tokens } = tokenize(text);
@@ -185,7 +208,10 @@ test("NUMBER_WORDS: spot checks from the Hindi table", () => {
 });
 
 test("every key of NUMBER_WORDS parses to its own value", () => {
-  for (const [key, value] of NUMBER_WORDS) assert.deepEqual(values(key), [value], key);
+  // "saath" is also "with": it is a number beside a rupee word, a unit or a currency mark (tested below)
+  const ambiguous = new Set(["saath", "sath"]);
+  for (const [key, value] of NUMBER_WORDS)
+    assert.deepEqual(values(ambiguous.has(key) ? `${key} rupaye` : key), [value], key);
 });
 
 // R1 #4, #9 and R5 B1 (28 Nov review): the ways a shopkeeper really says an amount that were read as another amount.

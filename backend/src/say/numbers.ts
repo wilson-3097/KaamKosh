@@ -138,6 +138,12 @@ const UNIT = new Map([
   ["lacs", 100000],
   ["लाख", 100000],
 ]);
+/** The words that name rupees. lexicon.ts builds its CURRENCY phrases from the same two lists. */
+export const RUPEE_LATIN = "rupaye, rupay, rupees, rs";
+export const RUPEE_DEVA = "रुपये, रुपए, रूपये";
+const RUPEES = new Set(
+  [...RUPEE_LATIN.split(","), ...RUPEE_DEVA.split(",")].map((w) => fold(w.trim())),
+);
 const HALF_WORDS = new Map([
   ["dedh", 1.5],
   ["derh", 1.5],
@@ -250,8 +256,18 @@ function readTerm(toks: Tok[], i: number): Term | null {
     const t = at(k);
     if (!t) return null;
     if (/^\d+(\.\d+)?$/.test(t.norm)) return Number(t.norm);
-    // "ke saath" is "with", not 60
-    if ((t.norm === "saath" || t.norm === "sath") && at(k - 1)?.norm === "ke") return null;
+    // "saath" is 60 and also "with" ("ke saath", "saath hi", "saath mein"). It is a number only where one can stand: a
+    // currency mark or word follows, a unit follows ("saath hazaar"), or a unit comes before it ("ek sau saath").
+    if (t.norm === "saath" || t.norm === "sath") {
+      const near = (x: Tok | undefined) =>
+        x !== undefined && (UNIT.has(x.norm) || RUPEES.has(x.norm));
+      if (
+        !t.cur &&
+        !near(at(k + 1)) &&
+        !(at(k - 1) !== undefined && UNIT.has(at(k - 1)?.norm ?? ""))
+      )
+        return null;
+    }
     return NUMBER_WORDS.get(t.norm) ?? null;
   };
   let q: number;
