@@ -1,175 +1,136 @@
-# KaamKosh · Final screens v2 — entire project
+# KaamKosh webapp design — entire project
 
 This project’s pages, files, and uploads as this browser tab had them at export.
 Anything left out is listed below.
 
 ## Contents
 
-### Phone · हिंदी
+### Overview
 
-- `Main.dc.html` — Language
-- `A1-Login.dc.html` — Login
-- `A2-OTP.dc.html` — OTP
-- `A3-OTP-Wrong.dc.html` — Wrong OTP
-- `B1-Jobs.dc.html` — Jobs, solo
-- `B2-Listening.dc.html` — Listening
-- `B3-Thinking.dc.html` — Working it out
-- `B4-Saved.dc.html` — Saved
-- `B5-Undo.dc.html` — Undo
-- `B6-Past-Work.dc.html` — Past work
-- `B7-Job.dc.html` — Job page, solo
-- `C1-Jobs.dc.html` — Job cards
-- `C2-Saved-Estimate.dc.html` — Saved, an estimate
-- `C3-Job-141.dc.html` — Job page, with one update removed
-- `C4-Saved-Complete.dc.html` — Saved, a completion
-- `C5-Past-Vehicle.dc.html` — Past work, a vehicle
-- `C6-Past-Colleague.dc.html` — Past work, a colleague’s update first
-- `C7-Job-141-New.dc.html` — Job page, as seeded
-- `D1-Several.dc.html` — Several jobs fit
-- `D2-No-Job.dc.html` — No open job by that name
-- `D3-Which.dc.html` — Which job?
-- `D4-Amount.dc.html` — Amount not understood, the rest saved
-- `D5-Two-Amounts.dc.html` — Two amounts heard
-- `D6-Nothing.dc.html` — Nothing to remove
-- `E1-Not-Understood.dc.html` — Not understood
-- `E2-Not-Heard.dc.html` — Nothing heard
-- `E3-Network.dc.html` — No network: the recording is kept
-- `E4-Mic-Permission.dc.html` — Before the browser asks for the mic
-- `E5-Mic-Blocked.dc.html` — Mic blocked: the text box opens
-- `E6-No-Mic.dc.html` — No mic: the text box
-- `F1-Keyboard.dc.html` — Type: the keyboard opens
-- `F2-Typed.dc.html` — A long sentence typed
-- `F3-Empty.dc.html` — No jobs yet
-- `F4-Small.dc.html` — On a small phone
-- `F5-Account.dc.html` — Account menu
-- `G1-New-Job.dc.html` — New job
-- `G2-Which-Job.dc.html` — Question: which job?
-- `G3-Make-New.dc.html` — Question: start a new job?
-- `G4-Add-To-Open.dc.html` — Question: add to the open job?
-- `G5-Correction.dc.html` — The amount is corrected
-- `G6-Job-Corrected.dc.html` — The old amount stays, struck through
-- `G7-Fix-Name.dc.html` — Tap a name to type it
-- `H0-Jobs-Meena.dc.html` — Job cards, the manager
-- `H1-Summary.dc.html` — Summary, manager
-- `H2-OK-Given.dc.html` — The OK is given
-- `H3-Job-Confirmed.dc.html` — A confirmed job
-- `H4-Summary-Solo.dc.html` — Summary, solo
-- `H5-Money-Pending.dc.html` — Asked aloud: whose money is pending
-- `H6-Paid.dc.html` — One tap marks it paid
-- `I1-Cost-Request.dc.html` — A cost request on the job page
-- `I2-Cost-Manager.dc.html` — The manager answers
-- `I3-Cost-Reasons.dc.html` — No: one of three reasons
-- `J1-MyWork.dc.html` — My work
-- `J2-Passport.dc.html` — Public page
-- `J3-Signup.dc.html` — Sign-up: name and number
-- `J4-Signup-OTP.dc.html` — Sign-up: the test OTP, shown here
-- `J5-Signup-Team.dc.html` — Sign-up: alone or a team
-- `Icon-512.dc.html` — App icon, 512
-- `Icon-192.dc.html` — App icon, 192
+- `Main.dc.html` — KaamKosh · overview
 
-### Phone · English
+### English
 
-- `en-A0-Language.dc.html` — Language
-- `en-A1-Login.dc.html` — Login
-- `en-A2-OTP.dc.html` — OTP
-- `en-A3-OTP-Wrong.dc.html` — Wrong OTP
-- `en-B1-Jobs.dc.html` — Jobs, solo
-- `en-B2-Listening.dc.html` — Listening
-- `en-B3-Thinking.dc.html` — Working it out
-- `en-B4-Saved.dc.html` — Saved
-- `en-B5-Undo.dc.html` — Undo
-- `en-B6-Past-Work.dc.html` — Past work
-- `en-B7-Job.dc.html` — Job page, solo
-- `en-C1-Jobs.dc.html` — Job cards
-- `en-C2-Saved-Estimate.dc.html` — Saved, an estimate
-- `en-C3-Job-141.dc.html` — Job page, with one update removed
-- `en-C4-Saved-Complete.dc.html` — Saved, a completion
-- `en-C5-Past-Vehicle.dc.html` — Past work, a vehicle
-- `en-C6-Past-Colleague.dc.html` — Past work, a colleague’s update first
-- `en-C7-Job-141-New.dc.html` — Job page, as seeded
-- `en-D1-Several.dc.html` — Several jobs fit
-- `en-D2-No-Job.dc.html` — No open job by that name
-- `en-D3-Which.dc.html` — Which job?
-- `en-D4-Amount.dc.html` — Amount not understood, the rest saved
-- `en-D5-Two-Amounts.dc.html` — Two amounts heard
-- `en-D6-Nothing.dc.html` — Nothing to remove
-- `en-E1-Not-Understood.dc.html` — Not understood
-- `en-E2-Not-Heard.dc.html` — Nothing heard
-- `en-E3-Network.dc.html` — No network: the recording is kept
-- `en-E4-Mic-Permission.dc.html` — Before the browser asks for the mic
-- `en-E5-Mic-Blocked.dc.html` — Mic blocked: the text box opens
-- `en-E6-No-Mic.dc.html` — No mic: the text box
-- `en-F1-Keyboard.dc.html` — Type: the keyboard opens
-- `en-F2-Typed.dc.html` — A long sentence typed
-- `en-F3-Empty.dc.html` — No jobs yet
-- `en-F4-Small.dc.html` — On a small phone
-- `en-F5-Account.dc.html` — Account menu
-- `en-G1-New-Job.dc.html` — New job
-- `en-G2-Which-Job.dc.html` — Question: which job?
-- `en-G3-Make-New.dc.html` — Question: start a new job?
-- `en-G4-Add-To-Open.dc.html` — Question: add to the open job?
-- `en-G5-Correction.dc.html` — The amount is corrected
-- `en-G6-Job-Corrected.dc.html` — The old amount stays, struck through
-- `en-G7-Fix-Name.dc.html` — Tap a name to type it
-- `en-H0-Jobs-Meena.dc.html` — Job cards, the manager
-- `en-H1-Summary.dc.html` — Summary, manager
-- `en-H2-OK-Given.dc.html` — The OK is given
-- `en-H3-Job-Confirmed.dc.html` — A confirmed job
-- `en-H4-Summary-Solo.dc.html` — Summary, solo
-- `en-H5-Money-Pending.dc.html` — Asked aloud: whose money is pending
-- `en-H6-Paid.dc.html` — One tap marks it paid
-- `en-I1-Cost-Request.dc.html` — A cost request on the job page
-- `en-I2-Cost-Manager.dc.html` — The manager answers
-- `en-I3-Cost-Reasons.dc.html` — No: one of three reasons
-- `en-J1-MyWork.dc.html` — My work
-- `en-J2-Passport.dc.html` — Public page
-- `en-J3-Signup.dc.html` — Sign-up: name and number
-- `en-J4-Signup-OTP.dc.html` — Sign-up: the test OTP, shown here
-- `en-J5-Signup-Team.dc.html` — Sign-up: alone or a team
+- `en-login.dc.html` — Login · mobile number (P0)
+- `en-otp.dc.html` — Login · wrong OTP (P0)
+- `en-signup-name.dc.html` — Sign-up 1 · name and number (P1.9)
+- `en-signup-otp.dc.html` — Sign-up 2 · pretend OTP (P1.9)
+- `en-signup-kind.dc.html` — Sign-up 3 · alone or team (P1.9)
+- `en-empty-jobs.dc.html` — Sign-up 4 · empty Jobs (P1.9)
+- `en-mic-permission.dc.html` — Why the mic, before the browser asks (P0)
+- `en-listening.dc.html` — Listening with countdown (P0)
+- `en-thinking.dc.html` — Heard, saving (P0)
+- `en-reply-saved.dc.html` — Reply sheet · saved (P0)
+- `en-type-mode.dc.html` — Type instead (P0)
+- `en-no-mic.dc.html` — No mic here: text box (P0)
+- `en-network.dc.html` — No network: retry (P0)
+- `en-imran-jobs.dc.html` — Jobs · solo (P0)
+- `en-imran-saved.dc.html` — Reply sheet · finished job saved (P0)
+- `en-imran-history.dc.html` — History answer · customer (P0)
+- `en-imran-job.dc.html` — Job page · solo (P0, edit P1.2)
+- `en-imran-pending.dc.html` — Pending money (P1.5)
+- `en-imran-menu.dc.html` — Account menu · language, logout (P0)
+- `en-imran-hisaab.dc.html` — Hisaab · solo (P1.10)
+- `en-imran-chat.dc.html` — Ask · chat (P1.11)
+- `en-raju-jobs.dc.html` — Job cards · shop (P0)
+- `en-raju-job141.dc.html` — Job page 141 · timeline (P0, P1.2, P1.3, P1.6)
+- `en-salim-history.dc.html` — History answer · vehicle, Salim (P0)
+- `en-raju-mera-kaam.dc.html` — My work (P1.8)
+- `en-raju-passport.dc.html` — Public work page (P1.8, last)
+- `en-meena-home.dc.html` — Manager home (P1.3, P1.5, P1.6)
+- `en-meena-overdue.dc.html` — Tile list · Late (P1.3)
+- `en-meena-job137.dc.html` — Cost request · say no (P1.6)
+- `en-meena-hisaab.dc.html` — Hisaab · shop (P1.10)
+- `en-replies.dc.html` — Reply sheet states
+- `en-laptop.dc.html` — Laptop · same column, silent
 
-### Web · हिंदी
+### हिंदी
 
-- `W1-Language.dc.html` — Language
-- `W2-Login.dc.html` — Login
-- `W3-OTP.dc.html` — OTP
-- `W4-Jobs-No-Mic.dc.html` — Jobs with no mic: what a fresh install shows
-- `W5-Typed.dc.html` — A sentence typed
-- `W6-Jobs.dc.html` — Jobs with the mic
-- `W7-Listening.dc.html` — Listening
-- `W8-Thinking.dc.html` — Working it out
-- `W9-Saved.dc.html` — Saved
-- `W10-Not-Understood.dc.html` — Not understood
-- `W11-Shop.dc.html` — Job cards and a job
-- `W12-Past-Work.dc.html` — Past work
-- `W13-Which-Job.dc.html` — Question: which job?
-- `W14-Summary.dc.html` — Summary, manager
-- `W15-Summary-Solo.dc.html` — Summary, solo
-- `W16-Account.dc.html` — Account menu
-- `W17-MyWork.dc.html` — My work
+- `hi-login.dc.html` — Login · mobile number (P0) · हिं
+- `hi-otp.dc.html` — Login · wrong OTP (P0) · हिं
+- `hi-signup-name.dc.html` — Sign-up 1 · name and number (P1.9) · हिं
+- `hi-signup-otp.dc.html` — Sign-up 2 · pretend OTP (P1.9) · हिं
+- `hi-signup-kind.dc.html` — Sign-up 3 · alone or team (P1.9) · हिं
+- `hi-empty-jobs.dc.html` — Sign-up 4 · empty Jobs (P1.9) · हिं
+- `hi-mic-permission.dc.html` — Why the mic, before the browser asks (P0) · हिं
+- `hi-listening.dc.html` — Listening with countdown (P0) · हिं
+- `hi-thinking.dc.html` — Heard, saving (P0) · हिं
+- `hi-reply-saved.dc.html` — Reply sheet · saved (P0) · हिं
+- `hi-type-mode.dc.html` — Type instead (P0) · हिं
+- `hi-no-mic.dc.html` — No mic here: text box (P0) · हिं
+- `hi-network.dc.html` — No network: retry (P0) · हिं
+- `hi-imran-jobs.dc.html` — Jobs · solo (P0) · हिं
+- `hi-imran-saved.dc.html` — Reply sheet · finished job saved (P0) · हिं
+- `hi-imran-history.dc.html` — History answer · customer (P0) · हिं
+- `hi-imran-job.dc.html` — Job page · solo (P0, edit P1.2) · हिं
+- `hi-imran-pending.dc.html` — Pending money (P1.5) · हिं
+- `hi-imran-menu.dc.html` — Account menu · language, logout (P0) · हिं
+- `hi-imran-hisaab.dc.html` — Hisaab · solo (P1.10) · हिं
+- `hi-imran-chat.dc.html` — Ask · chat (P1.11) · हिं
+- `hi-raju-jobs.dc.html` — Job cards · shop (P0) · हिं
+- `hi-raju-job141.dc.html` — Job page 141 · timeline (P0, P1.2, P1.3, P1.6) · हिं
+- `hi-salim-history.dc.html` — History answer · vehicle, Salim (P0) · हिं
+- `hi-raju-mera-kaam.dc.html` — My work (P1.8) · हिं
+- `hi-raju-passport.dc.html` — Public work page (P1.8, last) · हिं
+- `hi-meena-home.dc.html` — Manager home (P1.3, P1.5, P1.6) · हिं
+- `hi-meena-overdue.dc.html` — Tile list · Late (P1.3) · हिं
+- `hi-meena-job137.dc.html` — Cost request · say no (P1.6) · हिं
+- `hi-meena-hisaab.dc.html` — Hisaab · shop (P1.10) · हिं
+- `hi-replies.dc.html` — Reply sheet states · हिं
+- `hi-laptop.dc.html` — Laptop · same column, silent · हिं
 
 ### Web · English
 
-- `en-W1-Language.dc.html` — Language
-- `en-W2-Login.dc.html` — Login
-- `en-W3-OTP.dc.html` — OTP
-- `en-W4-Jobs-No-Mic.dc.html` — Jobs with no mic: what a fresh install shows
-- `en-W5-Typed.dc.html` — A sentence typed
-- `en-W6-Jobs.dc.html` — Jobs with the mic
-- `en-W7-Listening.dc.html` — Listening
-- `en-W8-Thinking.dc.html` — Working it out
-- `en-W9-Saved.dc.html` — Saved
-- `en-W10-Not-Understood.dc.html` — Not understood
-- `en-W11-Shop.dc.html` — Job cards and a job
-- `en-W12-Past-Work.dc.html` — Past work
-- `en-W13-Which-Job.dc.html` — Question: which job?
-- `en-W14-Summary.dc.html` — Summary, manager
-- `en-W15-Summary-Solo.dc.html` — Summary, solo
-- `en-W16-Account.dc.html` — Account menu
-- `en-W17-MyWork.dc.html` — My work
+- `en-web-login.dc.html` — Web · Login with OTP error (P0)
+- `en-web-signup.dc.html` — Web · Sign-up, step 3 of 3 (P1.9)
+- `en-web-empty.dc.html` — Web · First run, no jobs yet (P1.9)
+- `en-web-mic-permission.dc.html` — Web · Why the mic, before the browser asks (P0)
+- `en-web-listening.dc.html` — Web · Listening in the side panel (P0)
+- `en-web-voice-states.dc.html` — Web · Voice panel, every state
+- `en-web-imran-jobs.dc.html` — Web · Jobs table, just saved (P0, P1.5)
+- `en-web-imran-customer.dc.html` — Web · Customer page and history answer (P0, P1.2)
+- `en-web-imran-menu.dc.html` — Web · Account menu, language, logout (P0)
+- `en-web-imran-hisaab.dc.html` — Web · Hisaab dashboard (P1.10)
+- `en-web-imran-ask.dc.html` — Web · Ask (P1.11)
+- `en-web-raju-jobs.dc.html` — Web · Job cards table (P0)
+- `en-web-raju-job141.dc.html` — Web · Job 141, timeline and money (P0, P1.2, P1.3, P1.6)
+- `en-web-salim-history.dc.html` — Web · Vehicle history answer, Salim (P0)
+- `en-web-raju-mywork.dc.html` — Web · My work (P1.8)
+- `en-web-passport.dc.html` — Web · Public work page (P1.8, last)
+- `en-web-meena-home.dc.html` — Web · Manager home (P1.3, P1.5, P1.6)
+- `en-web-meena-cost.dc.html` — Web · Cost request, reasons for no (P1.6)
+- `en-web-meena-board.dc.html` — Web · Board, new job by voice (P1.1)
+- `en-web-meena-late.dc.html` — Web · Late list and spoken count (P1.3)
+- `en-web-meena-hisaab.dc.html` — Web · Hisaab, shop (P1.10)
+
+### Web · हिंदी
+
+- `hi-web-login.dc.html` — Web · Login with OTP error (P0) · हिं
+- `hi-web-signup.dc.html` — Web · Sign-up, step 3 of 3 (P1.9) · हिं
+- `hi-web-empty.dc.html` — Web · First run, no jobs yet (P1.9) · हिं
+- `hi-web-mic-permission.dc.html` — Web · Why the mic, before the browser asks (P0) · हिं
+- `hi-web-listening.dc.html` — Web · Listening in the side panel (P0) · हिं
+- `hi-web-voice-states.dc.html` — Web · Voice panel, every state · हिं
+- `hi-web-imran-jobs.dc.html` — Web · Jobs table, just saved (P0, P1.5) · हिं
+- `hi-web-imran-customer.dc.html` — Web · Customer page and history answer (P0, P1.2) · हिं
+- `hi-web-imran-menu.dc.html` — Web · Account menu, language, logout (P0) · हिं
+- `hi-web-imran-hisaab.dc.html` — Web · Hisaab dashboard (P1.10) · हिं
+- `hi-web-imran-ask.dc.html` — Web · Ask (P1.11) · हिं
+- `hi-web-raju-jobs.dc.html` — Web · Job cards table (P0) · हिं
+- `hi-web-raju-job141.dc.html` — Web · Job 141, timeline and money (P0, P1.2, P1.3, P1.6) · हिं
+- `hi-web-salim-history.dc.html` — Web · Vehicle history answer, Salim (P0) · हिं
+- `hi-web-raju-mywork.dc.html` — Web · My work (P1.8) · हिं
+- `hi-web-passport.dc.html` — Web · Public work page (P1.8, last) · हिं
+- `hi-web-meena-home.dc.html` — Web · Manager home (P1.3, P1.5, P1.6) · हिं
+- `hi-web-meena-cost.dc.html` — Web · Cost request, reasons for no (P1.6) · हिं
+- `hi-web-meena-board.dc.html` — Web · Board, new job by voice (P1.1) · हिं
+- `hi-web-meena-late.dc.html` — Web · Late list and spoken count (P1.3) · हिं
+- `hi-web-meena-hisaab.dc.html` — Web · Hisaab, shop (P1.10) · हिं
 
 ### Other files
 
 - `canvas.json` — the canvas: its pages, where each artboard sits, its notes and shapes
+- `ds/tessera/tokens.json`
 - `_runtime/` — what runs the pages in a browser; not part of the design
 
 ## Viewing
