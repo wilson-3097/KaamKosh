@@ -508,8 +508,10 @@ Tapped answers need none of this. For spoken answers, one question is kept per s
 
 | Question | Accepted spoken answers |
 |---|---|
-| Which? | A choice's customer, any word of its vehicle label, plate digits, job number or position (pehla, doosra, teesra) |
+| Which? | A choice's customer, any word of its vehicle label, plate digits, job number or position (pehla, doosra, teesra); nahi, no, as the whole sentence declines it |
 | "Naya job banaoon?" / "Usi mein jodoon?" | haan, ha, ji, yes / nahi, no, as the whole sentence |
+
+"Nahi" or "no" as the whole sentence declines either kind: nothing runs, the question is closed and the reply is 30. Said to "Which?" it used to be a new sentence, and the usual "nahi" undid the save made just before it (found on 28 Nov by a reviewer, bug log row 86).
 
 A recognised answer runs the stored sentence again exactly as a tapped choice would. A question that times out stays on screen as reply 30 until it is tapped.
 
@@ -667,13 +669,15 @@ erDiagram
 | `request_log` | session_id + client_id (unique), user_id, mode, source, transcript, intent, outcome, response, ms_stt, ms_nlu, ms_total, created_at |
 | `usage` | day, provider, count |
 | `chat_message` | id, user_id, role (user, app), text, query (JSON), result (JSON), created_at. P1 item 11. The 50 newest per user are kept |
+| `schema_version` | id (always 1), hash (sha256 of `schema.sql` as last applied), applied_at. The start-up check below |
 
 - Indexes: `job(shop_id, completed_at)` and `update(amount_kind, created_at)` for Hisaab, `job(shop_id, status)`, `job(machine_id)`, `job(customer_id)`, `update(job_id, created_at)`, `machine(shop_id)`.
 - Times are stored in UTC. Today, kal, overdue and "completed today" use Asia/Kolkata.
 - `decision` (pending, approved, sent_back) is used only by cost requests (P1).
 - Every query goes through one layer that filters by shop. Ids from the model must pass it too.
 - Types: ids are identity integers, money is `integer`, times are `timestamptz`, `due_date` is `date`, JSON is `jsonb`. The driver returns a sum as a number, a date as `YYYY-MM-DD` and a time as ISO text ending in `Z`.
-- Writes: each write runs in one transaction whose first statement is `pg_advisory_xact_lock(shop_id)`, so writes in one shop run one at a time. No transaction stays open while speech or the model is awaited.
+- Writes: each write runs in one transaction whose first statement is `pg_advisory_xact_lock(shop_id)`, so writes in one shop run one at a time. No transaction stays open while speech or the model is awaited. Inside the process, one shop's transactions also queue before they take a pool connection, so a busy shop cannot hold the whole pool while it waits for its lock.
+- Start-up: `schema.sql` is applied only when its hash differs from `schema_version.hash`, under an advisory lock (key 4242000001) taken on a connection of its own, with `lock_timeout` 10 s; the first-start seed takes the same lock, so two servers starting together take turns. A database on another host is reached over TLS (certificate not checked) unless the URL gives `sslmode`; `localhost` and a compose service name stay plain.
 - Future professions: a trade's extra fields (an AC's brand and tonnage, a vehicle's odometer) go in `job.details` and `machine.details`, checked against `shared/trades.ts`. A new profession is a new entry there and in `workTypes.ts`, not a table change. Money, status and history use only the shared columns, so Hisaab and the chat work for every trade.
 
 ## 8. API

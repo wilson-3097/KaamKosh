@@ -2,7 +2,7 @@
 
 For whoever writes the live adapter behind `frontend/src/api/index.js` (the seam that today answers from the in-browser mock). It comes from a read-only audit of the frontend branch `feat/frontend-implementation` against the real API on 28 Nov: every backend answer below was a real call. The reference for every field is [`api_completion.md`](api_completion.md); this page only lists where the two sides differ and the exact change.
 
-**Already fixed on the backend** (nothing to map any more): `GET /api/summary` has `kind` (`"manager"` or `"solo"`) and the solo money fields at the top level; the manager's OK is a `done` card with `can_undo: true`, `count` and `jobs`; `POST /api/say` accepts `screen` `summary` and `mywork`; `GET /api/me/work` returns `passport_token`; a saved card has `is_new`; job page rows have `kind`, `text`, `work`, `old_amount`, `changed_by` and `changed_by_hi`; a sign-up OTP has four digits; `kind: "team"` with no `team_code` starts a team and the person is its manager; "Bose ji ke paise mil gaye" (no amount) settles the pending job.
+**Already fixed on the backend** (nothing to map any more): `GET /api/summary` has `kind` (`"manager"` or `"solo"`) and the solo money fields at the top level; the manager's OK is a `done` card with `can_undo: true`, `count` and `jobs`; `POST /api/say` accepts `screen` `summary` and `mywork`; `GET /api/me/work` returns `passport_token`; a saved card has `is_new`; job page rows have `kind`, `text`, `work`, `old_amount`, `changed_by` and `changed_by_hi`; a sign-up OTP has four digits; `kind: "team"` with no `team_code` starts a team and the person is its manager; "Bose ji ke paise mil gaye" (no amount) settles the pending job; the OTP is trimmed (as the mock does); a "New job" tap on a job page (`create`, no `job_id`) is accepted and saves to a new job; a spoken "nahi" to a "Which job?" question closes it (it no longer undoes the last save). The full list of 28 Nov changes is at the top of [`api_completion.md`](api_completion.md).
 
 ## 1. From `call(name, args)` to HTTP
 
@@ -16,8 +16,8 @@ All calls send `Authorization: Bearer <token>` except `health`, `login`, `signup
 | logout | `POST /api/logout` | none; the answer is **204 with no body** (do not call `res.json()`; return `null`) | none |
 | jobs | `GET /api/jobs` | none | none |
 | job | `GET /api/jobs/:id` | none | none |
-| editJob | `PATCH /api/jobs/:id` | JSON `{client_id, field, value}`; `field` is only `customer`, `vehicle` or `complaint` | in the JSON body |
-| say | `POST /api/say` | **multipart** `FormData`: `client_id`, `screen`, `source`, then `text` **or** `audio` (`form.append("audio", blob, "speech.webm")`). Add `job_id` only when it is not null (as a string) and `create` only when true (as `"true"`): `job_id=null` or `create=false` is a `400`. Never set `Content-Type` yourself | form field |
+| editJob | `PATCH /api/jobs/:id` | JSON `{client_id, field, value}`; `field` is `customer`, `vehicle`, `complaint` or `amount` (for `amount`, `value` is a whole number of rupees, 1 to 999,999,999, as a number or as digits) | in the JSON body |
+| say | `POST /api/say` | **multipart** `FormData`: `client_id`, `screen`, `source`, then `text` **or** `audio` (`form.append("audio", blob, "speech.webm")`). Add `job_id` only when it is not null (as a string) and `create` only when true (as `"true"`): `job_id=null` or `create=false` is a `400`. On a job page, the "New job" tap sends `screen=job` and `create=true` and **no** `job_id` (a `job_id` sent beside `create` is ignored, so the new job can never be saved to the page's job). Never set `Content-Type` yourself | form field |
 | undo | `POST /api/undo` | JSON `{client_id}` | in the JSON body |
 | summary | `GET /api/summary` | none | none |
 | confirmAll | `POST /api/jobs/confirm` | JSON `{client_id}` | in the JSON body |
@@ -55,6 +55,7 @@ A manager's answer that is not valid is a `200` with an `error` card ("This cost
 ## 4. Answers and questions
 
 - **"Several jobs match"** (D1): the answer has `about: null` and `reply_parts: { title, line }`. For the frontend's `matches` shape: `if (res.reply_parts && card.kind === "answer") { card.about = { kind: "matches", count: card.list.length, customer: null, customer_hi: null, vehicle: null, vehicle_hi: null, place: null, place_hi: null, total: null }; card.title = res.reply_parts.title; card.line = res.reply_parts.line; }`.
+- **A spoken "nahi"** (the whole sentence) to a question, whether "Which job?" or the yes/no ones, closes it: `intent: "answer"` and an `error` card (`retry: false`, `doubt: false`) with the reply "Not saved." (`hi`: "सेव नहीं हुआ: " and the sentence that caused the question). Nothing is saved and nothing is undone.
 - **A question card** has no `form`. A single choice that is not a job ("New job?") is the yes/no form: `form = choices.length === 1 && !choices[0].job ? "yes_no" : "jobs"`. The "Already open, add to it?" question has two choices (the job and "New job"), which reads fine as a list.
 - **Money-pending rows** have `job` and `job_id` but no `at`: use `row.job.completed_at ?? row.job.at`.
 - **Intents** the backend sends: `update_job`, `new_job`, `correct`, `ask_history`, `ask_count`, `ask_today`, `ask_hisaab`, `confirm_jobs`, `cost_decision`, `undo`, `answer`, `ignored`, `unknown`. A payment tap is `update_job`, "paisa baaki" is `ask_count`, a decision is `cost_decision`. The frontend only reads `intent === "undo"`, so nothing breaks; update the typedef.
@@ -76,7 +77,13 @@ The backend's codes: `bad_request` 400, `no_session` 401, `bad_login` 401, `not_
 - **`doubt` on error cards** is `true` only for "which job?", "no job by that name", "name the job" and "open the job" (replies 11, 13, 14, 29). "Only the manager can do this.", "Nothing to change.", "Nothing is waiting." and "Nothing to remove." are `doubt: false` (red). Fix the mock.
 - **Order.** `GET /api/jobs` and the manager's `to_confirm` list are by latest activity, not by job number. Fix the mock and its fixtures.
 - **Solo money numbers** follow decision D3: `received` and `jobs` are this month's, `pending` and `pending_jobs` are every unpaid job of any month. The mock counts the last four weeks.
-- **`PATCH /api/jobs/:id`** takes `customer`, `vehicle` or `complaint`, not `amount`; an amount is corrected by saying it.
+- **`PATCH /api/jobs/:id`** takes `customer`, `vehicle`, `complaint` or `amount` (a whole number of rupees, as a number or digits); an amount can also be corrected by saying it. An earlier version of this page said `amount` was not accepted: it is.
 - **`Me.shop.team_code`** is a string for a manager (the owner of a newly started team too) and `null` for everyone else.
 - **Hands-free** (`in_cancel_window`, `ignored`) is for later: the frontend does not send them.
 - **ETag.** The poll routes (`jobs`, a job, `summary`, `hisaab`) send an `ETag`; a browser `fetch` revalidates on its own. A `304` has no body.
+
+## 7. Before you start the adapter (28 Nov)
+
+- **The web app that `docker compose up` serves is still the mock build.** It answers from the browser's own mock, so the Docker stack shows a working app that never calls the API. Writing the HTTP adapter behind `frontend/src/api/index.js` (section 1) is the first step of the integration; until then, test the API with the calls in [`api_completion.md`](api_completion.md) or `scripts/smoke.sh`.
+- **A browser app on its own dev server** either proxies `/api` to `http://localhost:8080` or starts the API with `CORS_ORIGINS=http://localhost:5173`. The API answers on `127.0.0.1` only; a phone on the Wi-Fi needs `API_BIND=0.0.0.0` in `.env` (the container holds the keys).
+- **Frames.** The API refuses to be put in a frame on another origin (`X-Frame-Options: SAMEORIGIN`). The installable app on the same origin is not affected.

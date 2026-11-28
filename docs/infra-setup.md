@@ -69,7 +69,7 @@ Keys go into `.env` straight from each console; the deploy script then copies th
    2. Add a budget alert in AWS Budgets, at an amount you choose.
    3. Make sure `.env` holds the live keys: `SUPABASE_DATABASE_URL`, `SARVAM_API_KEY`, `LLM_API_KEY` and `GEMINI_API_KEY`. The Claude key never goes to AWS.
    4. Run `npm run deploy:aws -- check`, then `all --dry-run` to read what it would do. Claude runs the real `all` only on your go-ahead. It makes two IAM roles, one secret per key, an ECR repository and the Express Mode service, with one task and `TRUST_PROXY=true`.
-   5. The first deploy takes 5 to 10 minutes. `status` prints the address, `https://<name>.ecs.ap-south-1.on.aws`. Put it in `infra/aws/deploy.env` as `LIVE_URL` and run `service` again.
+   5. The first deploy takes 5 to 10 minutes. `status` prints the address, `https://<name>.ecs.ap-south-1.on.aws`. Make `infra/aws/deploy.env` (`cp infra/aws/deploy.env.example infra/aws/deploy.env`; git ignores it, and it does not exist until you do), put the address in it as `LIVE_URL` and run `service` again.
    Everything about it, and what is still unverified: [infra/aws/README.md](../infra/aws/README.md).
 5. **UptimeRobot**: add a 5-minute HTTP check on `https://<the AWS address>/api/health` once the link exists.
 6. **Deepgram** (optional, no card): sign up at https://console.deepgram.com. Only if Sarvam fails phone test T1.

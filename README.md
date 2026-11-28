@@ -14,8 +14,8 @@ Work in progress.
 | `frontend/` | The installable web app (React, Vite)                           |
 | `mobile/`   | The React Native app. Not started                               |
 | `shared/`   | Types, labels and sample lines used by every app                |
-| `canvas/`   | The screen designs and the screen-to-API checklist              |
-| `docs/`     | Specs, system design, infra setup, the bug log                  |
+| `canvas/`   | The screen designs (one HTML file per screen)                   |
+| `docs/`     | Specs, system design, API reference, infra setup, the bug log   |
 | `infra/`    | The Dockerfile                                                  |
 | `scripts/`  | `smoke.sh`, the end-to-end check run by CI and before a release |
 
@@ -45,4 +45,4 @@ npm install
 npm run dev:frontend
 ```
 
-Then open http://localhost:5173. For now every call goes to a mock API that lives in the browser (`frontend/src/api/mock`), so no backend is needed and the sample logins above work. The seam is `frontend/src/api/index.js`: the live API replaces the mock there. `window.kkMockReset()` in the browser console puts the sample data back. The app installs on a phone (manifest, icons and a service worker that caches the app shell only). Design and decisions: [docs/superpowers/specs/2026-11-28-frontend-design.md](docs/superpowers/specs/2026-11-28-frontend-design.md).
+Then open http://localhost:5173. For now every call goes to a mock API that lives in the browser (`frontend/src/api/mock`), so no backend is needed and the sample logins above work. The seam is `frontend/src/api/index.js`: the live API replaces the mock there. Until it does, the web app that `docker compose up` serves at http://localhost:8080 is the same mock build: it runs, but it does not call the API (the API itself is live and tested: [docs/api_completion.md](docs/api_completion.md)). The adapter's mapping: [docs/frontend-integration-notes.md](docs/frontend-integration-notes.md). `window.kkMockReset()` in the browser console puts the sample data back. The app installs on a phone (manifest, icons and a service worker that caches the app shell only). Design and decisions: [docs/superpowers/specs/2026-11-28-frontend-design.md](docs/superpowers/specs/2026-11-28-frontend-design.md).

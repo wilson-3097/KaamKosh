@@ -54,6 +54,8 @@ Spoken-only replies (r1, r2, r3, r6, r17, r24) still carry Latin (`Save`, `Total
 
 ## 3. New endpoints per remaining P1 item
 
+> **Built (28 Nov).** Every endpoint in this table exists and is tested. The shapes below are the 27 Nov plan and some changed while building (for example `GET /api/summary` has a `kind`, a sign-up OTP has four digits, `PATCH` also takes `amount`). The reference is [`api_completion.md`](api_completion.md), and what the frontend must map is in [`frontend-integration-notes.md`](frontend-integration-notes.md). Read this table for why, not for what.
+
 | Item | Screens | Endpoint and shape |
 |---|---|---|
 | 3 Manager summary | H1, H2, W14 | `GET /api/summary` → `{counts:{open, overdue, waiting_parts, to_confirm}, to_confirm: JobSummary[], by_technician:{id,name,name_hi,open}[]}`. "Today's line" is not drawn. `POST /api/jobs/confirm {client_id}` (all awaiting) → `SayResponse`, reply 37 "2 जॉब पक्के हो गए।", and a card that can be undone (`done` + `can_undo`, or a new `confirmed {count}` card). Undo → r38 |

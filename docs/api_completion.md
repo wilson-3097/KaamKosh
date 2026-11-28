@@ -1,6 +1,6 @@
 # KaamKosh API completion tracker and reference
 
-For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the push that added My work and the passport, and the fixes from the final review.
+For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the fixes from the five-reviewer pass of 28 Nov (see "Changed on 28 Nov" below).
 
 The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Writing the live adapter for the frontend? [`frontend-integration-notes.md`](frontend-integration-notes.md) lists where the frontend mock and this API differ, with the exact mapping. Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
@@ -36,6 +36,24 @@ Nothing else is planned for the server in this release. What is still open is th
 
 ---
 
+## Changed on 28 Nov (contract changes first, then behaviour)
+
+Fields were only added; nothing was renamed or removed. Two behaviours that an earlier version of this page described have changed, so read the first two lines if you wrote code from it.
+
+- **`POST /api/say`, a "New job" tap on a job page.** `create: "true"` now wins over `job_id`: the new job is never saved to the page's job, and a `job_id` sent beside `create` is ignored. `screen: "job"` with **no** `job_id` is accepted when `create` is `"true"` (before, it was a `400`; adding a `job_id` to get past it saved the sentence on the wrong job). Without `create`, `screen: "job"` still needs a `job_id`.
+- **A spoken "nahi" to a "Which job?" question** now closes the question like "nahi" to the yes/no ones: `intent: "answer"`, an `error` card with the reply "Not saved." Before, it was read as an undo of the save made just before. Nothing is saved or undone.
+- **OTPs are trimmed.** Spaces around the OTP in `POST /api/login` and `POST /api/signup/verify` are ignored (a pasted OTP often has one).
+- **The published sample and judge logins are not locked out by wrong tries.** Their OTPs are public, so a stranger's guesses can no longer lock Imran, Meena or Raju out for an hour. The per-address limits still hold. Any other number keeps all three limits.
+- **Safe response headers.** Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: SAMEORIGIN` (the app may not be put in a frame on another origin).
+- **The server's access log hides a Work Passport token** (`/api/passport/<token>` and `/p/<token>` are logged as `/api/passport/[redacted]`).
+- **Docker publishes the API on this machine only** (`127.0.0.1:8080`) because the container holds your keys. To test from a phone on the same Wi-Fi, set `API_BIND=0.0.0.0` in `.env`.
+- **A model can no longer approve, undo or correct on its own.** "All good" (confirm all jobs), undo and a correction are done only when the sentence says so, as the rules read it; a model that returns one of them for another sentence is overruled. A text field a model returns without a negation the speaker said ("brake pad nahi badla" kept as "brake pad badla") is dropped, and one over the length limit is refused; the rules then read the sentence. Heard text over 300 characters is cut at a word, never inside a number.
+- **The rules read more of what people say.** Amounts such as `1.5 hazaar`, `1,25,000`, `2k`, `1500rs`, `ek lakh`, `pandra sau`, `dhaai sau`, `sawa do hazaar` and `teen sau aur pachaas`; `estimate` and `andaza` as an estimate; `mil gaye`, `total` and `advance` as money words; `khule` as "open"; `jee` as an honorific; `parso`; "1200 nahi 1500" as a correction. On a team shop a bare first number that is an existing job number ("141 Salim ko de do") is the job, not an amount. Wording tables: Appendix B of the system design.
+- **A place that was said is saved with a new customer** (solo and team shops), so a second "Sharma ji" said with another place is a second customer and is found again by that place.
+- **Saving a payment on a solo job page** goes to that job. Before, "400 rupaye mile" said on a job page whose job had no payment said made a second job and the Summary counted the money twice.
+
+---
+
 ## 1. Run it
 
 ```bash
@@ -45,6 +63,8 @@ docker compose up -d --build        # API and database, http://localhost:8080
 With no keys the app still runs: `mode.speech` is `"none"` (hide the mic) and a rules parser reads typed sentences.
 
 The keys are optional and go in `.env` (copy `.env.example`): `SARVAM_API_KEY` for speech, and for the model any of `ANTHROPIC_API_KEY` (Claude, local runs), `LLM_API_KEY` (Groq) and `GEMINI_API_KEY`. The model providers are tried in that order, each only when it has a key; a provider that fails, is rate limited or refuses us is skipped for a while and the next one answers, and with none left the rules parser answers. `LLM_ORDER` (a comma list of `claude`, `groq`, `gemini`) picks and orders them; the deployed link uses `groq,gemini`. The start-up log names the providers that run.
+
+The API is published on this machine only (`127.0.0.1:8080`), because the container holds your keys. A phone on the same Wi-Fi reaches it only if you set `API_BIND=0.0.0.0` in `.env` first.
 
 Working on the frontend with its own dev server (Vite on 5173, for example)? Either proxy `/api` to `http://localhost:8080` (Vite: `server.proxy`), or start the API with `CORS_ORIGINS=http://localhost:5173` in `.env`.
 
@@ -73,7 +93,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 ## 2. Conventions
 
 - **Base URL.** Same origin as the app in production. JSON in and out, except `POST /api/say`, which is `multipart/form-data`.
-- **Auth.** After login, send `Authorization: Bearer <token>` on every call except `GET /api/health`, `POST /api/login`, `POST /api/signup` and `POST /api/signup/verify`. Keep the token on the device. A `401 no_session` means log in again.
+- **Auth.** After login, send `Authorization: Bearer <token>` on every call except `GET /api/health`, `POST /api/login`, `POST /api/signup`, `POST /api/signup/verify` and `GET /api/passport/:token`. Keep the token on the device. A `401 no_session` means log in again.
 - **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server. **One script per screen** (design system rule 2): a Hindi screen shows only Devanagari, an English screen only English. See "Two scripts" below for which field to read.
 - **Money** is a whole number of rupees (`1500`). Show it as `₹1,500`.
 - **Dates.** `at`, `completed_at`, `deleted_at` are ISO timestamps in UTC (`2026-11-27T18:16:50.371Z`). `due` is an India calendar day (`2026-11-28`). Show times in India time (UTC+5:30, no daylight saving).
@@ -151,7 +171,7 @@ Response (`LoginResponse`):
 - `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `hands_free`, `my_work`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
 - `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
-- Wrong OTPs are limited: 5 a minute per number and address, 20 an hour per number (from any address) and 30 an hour per address. A number that has had 20 wrong tries answers `429 slow_down` for up to an hour, even for the right OTP; `Retry-After` says how long. Limits live in the server's memory: while testing, `docker compose restart api` clears them.
+- Wrong OTPs are limited: 5 a minute per number and address, 20 an hour per number (from any address) and 30 an hour per address. A number that has had 20 wrong tries answers `429 slow_down` for up to an hour, even for the right OTP; `Retry-After` says how long. The sample and judge-kit numbers (their OTPs are published) have no per-number limit, only the per-address ones. Spaces around the OTP are ignored. Limits live in the server's memory: while testing, `docker compose restart api` clears them.
 
 ## 5. `GET /api/me`
 
@@ -296,12 +316,12 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | Field | Required | Value |
 |---|---|---|
 | `client_id` | yes | A fresh random string per action (see "Once only") |
-| `screen` | yes | The screen the mic is on: `jobs` (the list), `job` (a job page is open), `home` (the manager's home), `summary` (the Summary tab) or `mywork` (My work). Only `job` changes what the server does: it needs `job_id` |
+| `screen` | yes | The screen the mic is on: `jobs` (the list), `job` (a job page is open), `home` (the manager's home), `summary` (the Summary tab) or `mywork` (My work). Only `job` changes what the server does: it needs `job_id`, unless `create` is `"true"` |
 | `source` | yes | `typed` (the text box), `voice` (you send `audio`), `device_speech` (text from the phone's own speech recognition), `choice` (the user tapped a choice card) |
 | `text` | one of | The sentence. Up to 300 characters |
 | `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
-| `job_id` | when `screen=job` | The open job's `id`. Also send it when answering a choice card that carries a `job_id` |
-| `create` | only for a choice | `"true"` when the tapped choice has `create: true` |
+| `job_id` | when `screen=job` (not when `create` is `"true"`) | The open job's `id`. Also send it when answering a choice card that carries a `job_id`. Ignored when `create` is `"true"` |
+| `create` | only for a choice | `"true"` when the tapped choice has `create: true`, and on the job page's "New job" tap. It wins over `job_id`: the sentence makes a new job whichever page it was said on |
 | `in_cancel_window` | hands-free only | `"true"` when this audio was heard in the few seconds after a reply was spoken (see "Hands-free" below) |
 
 ```js
@@ -409,10 +429,10 @@ For an app that listens without a button. Two parts, both optional: an app that 
 
 | The question | Spoken answers that count |
 |---|---|
-| "Which job?" | A customer's name, a word of the vehicle (`Swift wali`), the plate digits, the job number, or a position (`pehla`, `doosra`, `teesra`) |
+| "Which job?" | A customer's name, a word of the vehicle (`Swift wali`), the plate digits, the job number, or a position (`pehla`, `doosra`, `teesra`); or `nahi`, `no`, as the whole sentence, which closes the question with the reply "Not saved." |
 | "Start a new job?" / "Add to the open job?" | `haan`, `ha`, `ji`, `yes` / `nahi`, `no`, as the whole sentence. `nahi` closes the question with the reply "Not saved." |
 
-Anything else is a new sentence: the question is closed and the sentence is handled normally. (So `nahi` to a **"Which job?"** question is not an answer: it is read as the usual "nahi", which undoes a save made in the last 30 seconds.) After `expires_at` the question stays on the screen as `timeout_reply` until it is tapped.
+Anything else is a new sentence: the question is closed and the sentence is handled normally. (`nahi` as the whole sentence is an answer to either kind of question: nothing is saved and nothing is undone. This changed on 28 Nov; it used to undo the save made just before the question.) After `expires_at` the question stays on the screen as `timeout_reply` until it is tapped.
 
 **2. The cancel window.** The few seconds right after the app speaks a reply, in which "hata do" or "nahi" cancels what was just saved. Send `in_cancel_window=true` on the `/api/say` call for audio heard in that window. Inside it only an **undo** or a **correction** counts. Anything else, silence included, is dropped: the server answers
 

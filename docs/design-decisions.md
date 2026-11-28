@@ -2,6 +2,30 @@
 
 Deviations from the agreed docs, with the reason. Newest first.
 
+## 28 Nov, later: after the five-reviewer pass
+
+Five reviewers read commit `29db6c0` (sentence to record, security, data and operations, API contract, and a keyless-rules scenario walk). Every finding they proved was fixed, with a test that failed first wherever a test can see it; the rows are 72 to 91 in [`bug-log.md`](bug-log.md). What was decided on the way, so it can be reversed by saying so:
+
+- **Start-up is safe to repeat and to run twice at once.** `schema.sql` is applied only when its hash differs from the one in the new table `schema_version` (the thirteenth table). Applying it takes an advisory lock on a connection of its own and gives up after 10 s of waiting for a table lock, so a start that cannot get the lock fails, instead of stalling the traffic of the task that is already serving. The seed runs under the same lock, so two tasks starting on an empty database take turns. A transaction for one shop queues in the process before it takes a pool connection (five saves for one shop used to hold the whole pool).
+- **A database on another host is encrypted by default.** TLS (certificate not checked, as `sslmode=require` means in libpq) unless the URL says `sslmode` itself; `localhost` and a compose service name stay plain. Docker publishes the API on `127.0.0.1` only (`API_BIND` opens it), because the container holds the model keys.
+- **The model cannot do a command on its own.** Undo, "all good" and a correction are done only when the sentence's words say so, as the rules read them; a model that returns one for another sentence is overruled. A text field that drops a "nahi" the speaker said, or is longer than the sentence, is replaced by the speaker's words.
+- **"Nahi" declines any question, "Which job?" included** (design 6.4 changed): nothing is saved and nothing is undone. It used to undo the save made just before.
+- **A said place is saved with a new customer**, solo and team, so two of one name can be told apart. The rules (no model) still cannot tell that a place is new: only a known name, or "{name} ji ke/ki/ka", is seen without a model, so on the keyless path a new place is not captured.
+- **The published logins (the team's and the judge kits') have no per-number lockout.** Their OTP is public, so a lockout only helped a stranger lock a judge out. The per-address limits stay.
+- **The Docker-served web app is still the mock** (the frontend has no HTTP adapter yet). That is the frontend team's first step, not a backend gap.
+
+**Left for Wilson to decide.** None of these was changed; each is a judgment about what the product should do.
+- *A charge said twice.* "Brake pad laga diye, 1500" and later, at hand-over, "gaadi de di, 1500" adds the ₹1500 twice (total 3000). Recommendation: the same amount as the newest charge, with completion words and no work text, is a restatement and adds nothing. It changes the "a charge adds" rule of design 6.1.
+- *A part payment settles the job.* "500 liye, 200 baaki" marks the job paid although ₹200 is owed.
+- *A solo payment line that carries an amount and names no customer the rules know is saved as a new job.* The rules cannot see an unknown name (a model names him), so "Gupta ji ne 400 diye", with no job of his, becomes a new job.
+- *A count that names someone* ("Sharma ji ke kitne job?") answers with the shop's count, not his.
+- *Plain English on the keyless path.* The rules read Hinglish and Devanagari best; a sentence in full English ("replaced the brake pads, fifteen hundred") is read less well.
+- *Undo is per session.* A second phone of the same user cannot undo the first phone's save.
+- *The sign-up OTP is given to whoever asks* (the pretend OTP of this prototype), and a second sign-up for a number replaces the first's pending OTP. Real SMS is out of scope for the hackathon.
+- *The judge kits have no daily model cap* (your decision of 27 Nov), so a judge's heavy use counts against the free providers' limits.
+- *Speech has one provider.* If Sarvam is down, nothing else hears the mic. Groq's Whisper would work as a second one, but `mode.speech` is `"sarvam"` or `"none"` and the frontend checks it literally, so a fallback must not add a value. Not built.
+- *A wrong model amount is still dropped, not replaced*, even when the sentence holds exactly one number (the open point below).
+
 ## 28 Nov: the host is AWS, and the model has three providers (Wilson)
 
 **Host.** Google Cloud Run became AWS: the team has an AWS account with credits and uses AWS for all its projects. The service is Amazon ECS Express Mode, because App Runner has been closed to new customers since 30 Apr 2026: one Fargate task behind a managed load balancer, HTTPS and an address included, keys in Secrets Manager, `TRUST_PROXY=true`. The deploy script and its notes are in `infra/aws/`; they are tested against a fake AWS and were not yet run against a real account.
@@ -10,7 +34,7 @@ Deviations from the agreed docs, with the reason. Newest first.
 
 Why: Groq's free tier throttles at about 3 sentences a minute for the whole team, so a second provider keeps judges' sentences read by a model. A provider that refuses us, is rate limited or fails is skipped for a while (10 minutes, its `Retry-After`, 15 seconds), per app, in memory.
 
-Claude is called through the Anthropic API with the schema in the prompt and the JSON read from its text, because the Claude 5 models refuse a set temperature and a forced tool call. It has only been tested against a fake.
+Claude is called through the Anthropic API with the schema in the prompt and the JSON read from its text: Sonnet 5.5, Haiku 5.5 and the Opus models after 4.6 refuse a set temperature, and Opus 5.5 and Sonnet 5.5 answer a forced tool call with a 400 (Haiku 5.5, the default, takes one). One request shape that every Claude model accepts is the reason. It has only been tested against a fake.
 
 **Rules beside the model.** Real models were run on 15 messy sentences on 28 Nov, and the rules now guard what they got wrong:
 - A count, today's summary, "sab theek hai" and a Hisaab question are read by the rules alone. Both models read "Is mahine kitna kamaya?" as a count of open jobs.
@@ -21,7 +45,7 @@ Claude is called through the Anthropic API with the schema in the prompt and the
 The new-job words are an addition to Appendix B's row (system design, "New job").
 
 **Open points found on 28 Nov, not built.** Each needs a decision or is cosmetic; none blocks the front end.
-- "estimate" is not an estimate word. Appendix B's estimate words are the need words and "kharcha, kharch", so "estimate ₹1500", said in English, saves as ₹1500 charged. Adding "estimate" (and a Hindi word such as "andaza") changes Appendix B, its lexicon test and its table.
+- ~~"estimate" is not an estimate word.~~ Resolved the same day (bug log row 87): `estimate`, `estimated`, `andaza`, `andaja` and the Devanagari forms are estimate words, in Appendix B and its test.
 - A model amount that is not among the numbers the rules find is dropped, and the card says "Amount not understood. Say it again", even when the sentence holds exactly one number. An amount the model left empty is filled from the rules; a wrong one is not replaced (check 4.3, row 4). Seen once in about 25 real Groq calls. Replacing it when the rules find one number changes that row, so it is a decision.
 - The first start seeds the sample world in one transaction, one row per statement, before the server listens. Over a 28 ms link to Supabase (a laptop) it took 109 s, which is roughly 3,900 statements at 28 ms each. Inside AWS in Mumbai it should take seconds; that is not measured. If it is slow there, batch the inserts or seed once by hand before the first deploy.
 - Transactions run some reads in parallel on one client (`Promise.all` in `say/apply.ts`, `say/resolve.ts`, `routes/say.ts`, `insights/metrics.ts`). The `pg` 8 driver queues them and logs a deprecation warning; `pg` 9 will refuse them. `package-lock.json` pins 8.
