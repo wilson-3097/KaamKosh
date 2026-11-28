@@ -112,3 +112,13 @@ The held reply is built by running the real save inside a transaction that is ro
 ## 29 Nov: backend follows the design critique
 
 Wilson accepted the product-designer critique (docs/design-critique-2026-11-28.md); the design will be redrawn later, so the backend supports it first. Added: hints, brief, today strip, bill/remind message, `heard` spans, `reply_lang`. Decisions: taps saved is an estimate (four a sentence), labelled as such; the server never sends a WhatsApp message, it returns a link for the app to open; the UPI id is server config (`UPI_ID`), not stored per shop; reply language follows the script of the sentence (Devanagari means hi, otherwise en). Already built before the critique: held read-back, receipt with next actions, line items, advance and part payment, Indian grouping, idempotent retry for offline.
+
+## 29 Nov: phases 3 to 8, what was decided
+
+- **Rules are the ceiling, commands are rules-only.** A model never reads a command (list, status, remove, assign), and every amount, status and name it returns is checked against what the rules saw.
+- **A payment is never split or guessed.** Several unpaid jobs get the payment only when one due equals the amount; otherwise the speaker is asked "Which job?". The same payment inside two minutes is refused unless "phir se" is said.
+- **Word memory lives on the customer or vehicle** (`aliases`, up to five), not in a pair table, so merges and deletes cannot leave dangling references. Details: `docs/designs/phase5-shop-word-memory.md`.
+- **Whisper is a backup, not a second opinion.** Sarvam first; Whisper only when Sarvam is missing, off or failing. No audio is kept; `say_trace` keeps the words (30 days).
+- **A bill far from the usual is a warning, not a refusal.** More than 5 times or under a fifth of the median of five or more similar jobs adds `receipt.warnings`.
+- **Golden set as a ratchet.** `golden.baseline.json` lists known misses; a new miss fails the test, a fix must be removed from the baseline (`UPDATE_GOLDEN=1`).
+- **Not built on purpose:** splitting a payment oldest-first, a targeted model repair call, Marathi/Bengali/Tamil before the end.

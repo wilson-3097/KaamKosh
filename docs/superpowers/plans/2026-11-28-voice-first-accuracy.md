@@ -157,6 +157,8 @@ Found on the real server while verifying Phase 1a, and first in this phase:
 
 ### Phase 3. One mic for every action
 
+**Status, 29 Nov:** built and reviewed (`docs/api_completion.md` sections 25 and 28).
+
 Everything a worker or a manager does can be said as a sentence.
 
 - **Questions answered in the same reply.** A question said on the main mic is answered by the insight reader inside the say reply, with the same chart-ready `result` the chat screen gets. That saves the second round trip of the hand-over to the chat, so the `open_chat` card goes. The question and its answer are also written to the chat history.
@@ -170,6 +172,8 @@ Everything a worker or a manager does can be said as a sentence.
 **Done when** a coverage matrix passes on the real server. It crosses each action with voice and tap, with Hindi, Hinglish and English, and with the solo, manager and technician roles. Every cell either works or says why not.
 
 ### Phase 4. The receipt, the bank and quiet repair
+
+**Status, 29 Nov:** built and reviewed (sections 26 and 28).
 
 **The receipt.** Every say reply carries a `receipt`:
 - what was created, updated (before and after) and removed;
@@ -198,6 +202,8 @@ The app shows the created, updated and removed parts as a small card and reads t
 
 ### Phase 5. A memory of each shop's words
 
+**Status, 29 Nov:** built as aliases on the customer or vehicle (`docs/designs/phase5-shop-word-memory.md`, section 27).
+
 A per-shop dictionary of what was heard and what was meant. It borrows from Wispr Flow's personal dictionary, AWS Transcribe's "sounds like / display as", and the phrase hints of Google, Deepgram and Sarvam.
 
 - **It learns from** a field fixed by tap or by "nahi, X", a job picked from "Which job?", and the names and vehicles a shop says again and again. A pair is learned only when the two spellings sound alike, so changing Sharma to Gupta is never learned as a mishearing. Numbers are never learned.
@@ -209,6 +215,8 @@ A per-shop dictionary of what was heard and what was meant. It borrows from Wisp
 
 ### Phase 6. Hearing: a backup and the exact words
 
+**Status, 29 Nov:** built (section 29). The Whisper model name is not yet checked with a real key.
+
 - **Speech backup.** Groq's Whisper hears the audio when Sarvam fails, times out or is rate-limited. `mode.speech` keeps its two values. Whisper invents words on silence (a common one is "Thank you for watching"), so very short or silent audio is refused and the known phantom lines are dropped.
 - **Exact words.** The full text heard and the exact text typed are kept in `say_trace`, never cut. No audio is kept (Wilson, 28 Nov).
 
@@ -216,9 +224,13 @@ A per-shop dictionary of what was heard and what was meant. It borrows from Wisp
 
 ### Phase 7. The review, and every case
 
+**Status, 29 Nov:** coverage matrix test (70 cells) and `docs/coverage-matrix.md` done; fresh-reviewer passes done for phases 3 to 6 and the coverage review; more review is welcome.
+
 A principal-engineer and product-lead review, by reviewers who did not write the code. It covers data, money, the path from sentence to record, voice coverage, speed and security. The output is the coverage matrix with every cell working or explained, then the fixes, then the push.
 
 ### Phase 8. Measuring the models, inside
+
+**Status, 29 Nov:** golden set and ratchet built (`docs/golden-set.md`); the run with real models is left.
 
 Only once the backend works, is fast, and handles every case (Wilson, 28 Nov).
 

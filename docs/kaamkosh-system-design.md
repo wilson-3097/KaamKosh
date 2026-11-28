@@ -127,7 +127,7 @@ function apply(u: Understood, found: Found, req: Req, notes: Note[]): Outcome;  
 
 ## 2. Modes and services
 
-Two switches, each set by whether its key is present: `speech` is `sarvam` or `none`; `nlu` is `model` while any model provider that has a key is not switched off, else `rules`. `GET /api/me` and every reply report both.
+Two switches, each set by whether its key is present: `speech` is `sarvam` or `none` (`sarvam` means a mic works through Sarvam or, as its backup, Groq's Whisper with the same key as the model: section 6.11); `nlu` is `model` while any model provider that has a key is not switched off, else `rules`. `GET /api/me` and every reply report both.
 
 | | No keys (what the organisers run) | Both keys (live link, video) |
 |---|---|---|
@@ -183,7 +183,13 @@ At most one model call per sentence. The model never writes to the database and 
 | `ask_count` | P1 item 3 | "Kitne job parts ke wait mein hain?" | Query. "Paisa baaki" is P1 item 5 |
 | `ask_today` | P1 item 3 | "Aaj kya hua?" | Query |
 | `confirm_jobs` | P1 item 3 | "Sab theek hai" / "Sharma ji wala theek hai" | The manager's OK on every job awaiting it; with a name, on every awaiting job of that customer |
-| `ask_hisaab` | P1 item 11 | "Pichhle mahine kitna kamaya?" | Opens the chat with the question (6.7). Before item 11, reply 39 |
+| `ask_hisaab` | P1 item 11 | "Pichhle mahine kitna kamaya?" | Answered in the same reply (`insight`) and the chat opens for older apps (6.7, 6.9). Not for a technician: reply 33 |
+| `ask_status` | Phase 3 | "Sharma ji ki gaadi ka kya hua?" | Read the job's status, work, bill and due back (6.9) |
+| `ask_mine` | Phase 3 | "Mera aaj ka kaam" | The speaker's own open jobs (6.9) |
+| `edit_field` | Phase 3 | "Sharma ji ka number 9876543210 hai", "Sharma ji ki jagah Rohini hai" | Phone, place (the customer's) or plate (the vehicle's last four digits), logged and undoable. Not for a technician (phone, place) |
+| `remove_job` | Phase 3 | "Yeh job galti se bana, hata do", "job 141 hata do" | A soft delete, taken back by "undo". Not for a technician, nor a confirmed job |
+| `schedule` | P1 | "Sharma ji ki Swift kal tak deni hai", "Raju ko do", "mujhe do" | A due day or an assignee |
+| `other_one` | Phase 4 | "Nahi, doosra wala", "nahi, Verma ji" | Undo the last save and say it again on another job (6.9) |
 
 - A sentence that starts with "nahi" and carries a value is a correction, never an undo.
 - An intent whose feature is not built yet gets reply 21 and saves nothing.
@@ -653,6 +659,34 @@ A voice-first screen needs more than the reply. `backend/src/routes/assist.ts` m
 
 Every say reply also carries `heard` (the sentence with amounts, phone numbers and the customer's name marked as spans; built by the same number reader the rules use, in `say/receipt.ts`) and `reply_lang` (the script the speaker used). Both are computed after the sentence is understood and never change what is saved.
 
+### 6.9 One mic for every action, receipts, quiet repair (Phases 3 and 4)
+
+**One mic.** Every action has a sentence (sections 4.1 and the coverage matrix in `docs/coverage-matrix.md`). A question is answered in the say reply itself: a Hisaab question carries `insight` (the same chart-ready result as `/api/ask`), "kya hua?" reads the job back, "mera aaj ka kaam" lists the speaker's open jobs. "Yeh job ..." with no name and no job page means the job this session just touched in the last two minutes (the 2-minute rule), for removing, editing, scheduling and "kya hua?". The commands that a model reads badly (counts, today, status, own work, removal, edits, scheduling, decisions) are decided by the rules alone: `rulesDecide` in `say/reconcile.ts` skips the model call for them.
+
+**Roles.** A technician may fix a misheard name or a plate, set a due day, take a job for themselves and add work; the customer's phone and place, removing a job and the accounts are the manager's or the owner's, and each refusal says "Only the manager can do this." (reply 33).
+
+**The receipt.** Every reply carries `receipt` (status, what changed before and after, a reason code, warnings and next actions), built from the finished response by `say/receipt.ts` inside the save's transaction. Warnings today: amount unclear, two amounts, and `amount_unusual` (a bill more than five times above or a fifth below the median of the shop's other jobs of the same kind of work, at least five of them, never "other"; saved and flagged, never blocked).
+
+**The sentence trace.** Each sentence leaves one `say_trace` row, never sent to the phone: the words heard (`heard`, and `heard_raw` uncut), the engine, the model's raw reading, the rules' reading, the checked reading, the check notes and the bank. It is deleted after 30 days.
+
+**The bank and quiet repair.** After an update saved on one of a customer's several open jobs, the session keeps a bank: the checked sentence and the customer's other open jobs. Within 60 seconds, "nahi, doosra wala" takes the save back and says the same sentence on the next job, and "nahi, Verma ji" (a name and nothing else) says it on that customer's job. The target is checked first (a job that is gone, or closed to the speaker, leaves the first save as it was); the job the sentence came from stays in the bank; a discount or part payment is never banked, because it is worked out from the job it was said on. Both work when a model reads the sentence.
+
+**Repair, cheapest first.** Fix it in code (the checks of 4.3, the number reader, a restated number); ask the next model provider (4.2); save what is certain and skip the rest, said on the receipt; ask a question only when the job itself is in doubt. The targeted model repair call of the plan is not built: it would spend free-tier quota after a failure, against the rule that money is never guessed.
+
+### 6.10 A memory of each shop's words (Phase 5)
+
+`customer.aliases` and `machine.aliases` hold up to five spellings the speech service gave that the shop then fixed ("Sharman ji" for "Sharma ji"). They are learned in the same transaction as the fix, from a typed rename and from "nahi, Verma ji", only when the old name sounds like the new (`aliasWorthKeeping` in `say/names.ts`: loose-equal, not equal, four letters or more, no digit) and is not another entry's exact name. They live on the row, so they go with it, and `mergeCustomers` unions them. `sameStrict` matches an alias as it matches the name, so the rules path, the checks and the model path (where an entry's alias counts as its name said, and each entry carries `heard_as`) find the customer. If an alias also equals another entry's name, both entries match and the existing "Which job?" question is asked. Sarvam's key terms list the names that were misheard first, once each. `GET /api/words` and `DELETE /api/words` let the owner or manager see and remove them. Design and reviews: `docs/designs/phase5-shop-word-memory.md`.
+
+### 6.11 Hearing: Sarvam, Whisper, the exact words (Phase 6)
+
+`stt.ts` calls Sarvam first. When Sarvam has no key, is switched off, fails, times out or is rate limited, Groq's Whisper (`whisper-large-v3-turbo`; `WHISPER_MODEL` overrides it) hears the audio with the same Groq key as the model, only on Groq's own endpoint, with the shop's names as its prompt. A refused key switches that engine off for ten minutes; both failing returns the first failure. A recording under 1,500 bytes is empty with no call. Whisper's made-up lines on silence ("Thank you for watching", "धन्यवाद", subtitle credits) and clips it judges silent (`no_speech_prob`) are empty. The text read by the loop is cut to 300 characters between words; the trace keeps the whole. No audio is kept. The Whisper model name is unconfirmed until it has run once with a real key.
+
+### 6.12 Money safety
+
+- The same payment (same customer, same amount) said again within two minutes saves nothing and asks; "phir se", "dobara", "again" or "ek aur" adds it. A tap on मिले is not guarded (it is once-only by its client id).
+- A payment for a customer with several unpaid jobs goes to the job whose due is exactly the amount, else the speaker is asked "Which job?"; it is never split and never goes to the newest by guess.
+- A short plate ("DL 4521") is never money; digits after the word "number" that make 8 to 12 digits and no valid mobile are never a bill; "kaam kal complete karenge" completes nothing; a number said in words after a vehicle name is money, a digit run there is a model number.
+
 ## 7. Data model
 
 ```mermaid
@@ -673,8 +707,8 @@ erDiagram
 |---|---|
 | `shop` | id, name, kind (solo, team), trade, team_code (P1) |
 | `user` | id, shop_id, name, name_spoken, phone (ten digits, unique: the login number; null for a member with no login), otp (the fixed mock OTP), role (manager, technician, solo), voice_day, voice_count (the daily cap of section 9), no_voice_cap (true for judge-kit users, set by the seed) |
-| `customer` | id, shop_id, name, name_spoken, place, phone |
-| `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4, details (trade fields, `jsonb`). A vehicle or an appliance |
+| `customer` | id, shop_id, name, name_spoken, place, phone, aliases (`text[]`, up to five heard spellings, Phase 5) |
+| `machine` | id, shop_id, customer_id, label, label_spoken, plate, plate_last4, aliases (`text[]`, Phase 5), details (trade fields, `jsonb`). A vehicle or an appliance |
 | `job` | id, shop_id, number (unique per shop), customer_id (may be null), machine_id (may be null), complaint, due_date, assigned_to, is_repeat, status, total, payment (received, pending, partial), paid, advance, visit_time (text, not read from speech yet), work_type (P1 item 10, set by `recomputeJob`), details (trade fields, `jsonb`), created_by, created_at, completed_at, confirmed_by, confirmed_at, deleted_at, deleted_by |
 | `update` | id, job_id, user_id, transcript, diagnosis, work_done, parts, needs, amount, amount_kind (charged, estimate, total, payment, cost from P1 item 10), payment, status, chosen_by, decision, decided_by, decided_at, reason, source, created_at, deleted_at, deleted_by |
 | `job_item` | id, job_id, update_id, description, amount, minutes (null for now), created order. One priced task of a job, owned by the update that said it. Row-level security on, like every shop table |
@@ -682,6 +716,7 @@ erDiagram
 | `change_log` | id, entity (job, update, customer, machine), entity_id, field, old_value, new_value, changed_by, changed_at |
 | `session` | id (random, the token), user_id, context (last change, last job touched and when, open question), created_at, last_seen_at |
 | `request_log` | session_id + client_id (unique), user_id, mode, source, transcript, intent, outcome, response, ms_stt, ms_nlu, ms_total, created_at |
+| `say_trace` | id, shop_id (cascade), user_id, client_id, source, heard, heard_raw, engine (sarvam, whisper), intent, outcome, model, read, checked, notes, bank (all `jsonb`), created_at. One row per sentence, never sent to the phone, deleted after 30 days (6.9) |
 | `usage` | day, provider, count |
 | `chat_message` | id, user_id, role (user, app), text, query (JSON), result (JSON), created_at. P1 item 11. The 50 newest per user are kept |
 | `schema_version` | id (always 1), hash (sha256 of `schema.sql` as last applied), applied_at. The start-up check below |
@@ -722,6 +757,12 @@ A P1 route's request and response types go into `shared/types.ts` in the same co
 | `GET /api/summary` | P1 | The counts, today's line, and the jobs awaiting the OK |
 | `POST /api/jobs/:id/confirm` | P1 | The OK by tap |
 | `POST /api/jobs/:id/payment` | P1 | Marks a job's payment received |
+| `POST /api/held/:id/commit` · `POST /api/held/:id/cancel` | Phase 1b | Read back, then save: commit or cancel a held sentence (also done by a spoken "haan" or "nahi", or by the server after 20 s) |
+| `GET /api/jobs?tab=&q=` | Phase 2 | The list with tabs, counts, day groups and search |
+| `GET /api/customers/:id` · `POST /api/customers/:id/merge` | P2 | The customer page; merging two customers (their spellings are kept) |
+| `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` | 29 Nov | Sentences to try, the morning line, the value strip (6.8) |
+| `GET /api/jobs/:id/bill?kind=bill\|remind&lang=` | 29 Nov | The bill or reminder message with `wa.me` and `upi://` links (6.8) |
+| `GET /api/words` · `DELETE /api/words?entity=&id=&alias=` | Phase 5 | The owner's list of learned spellings (6.10). 403 for a technician |
 | `POST /api/updates/:id/decision` | P1 | The manager's answer to a cost request: `decision` is `approved` or `sent_back`; with `sent_back`, `reason` is `customer_refused`, `wrong_amount` or `not_needed`. The three reason labels and the two passport stamps live in `shared/strings.ts` |
 | `GET /api/me/work`, `GET /api/passport/:token` | P1 | Mera kaam, with `passport_url`, the full web address of the public page; and the public passport as JSON, which needs no token. The web app shows it as a page at `/p/:token` |
 | `GET /api/hisaab` | P1 item 10 | `Hisaab` (6.7). Solo and manager; a technician gets 403 `not_allowed` |
@@ -1008,6 +1049,8 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. Each query shape gets its `kind`. Every number in a reply is in its result. A period wholly before the shop's first record gets reply 49; one that starts before it is labelled from that day; a comparison with an empty side and an average with no jobs get reply 50. No chat template, in either language, contains "is not", "isn't", "nahi hai" or "नहीं है". A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
 | Model limits (4.6) | A fake model returns hostile output: a ref from another shop, a `shop_id` field, SQL text in `work_done`, an amount that was not said, an unknown intent. No row of another shop changes, the amount is dropped with reply 4, and the saved update holds only the transcript's words. The same output on `/api/ask` gets reply 47 and changes no table but `chat_message` and `request_log` |
 | Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic. A judge-kit user is never capped |
+| Golden set (Phase 8) | `say/golden.ts`: 124 sentences of five trades in three scripts, read by the rules in every `npm run check`, with a ratchet against `golden.baseline.json` (`docs/golden-set.md`) |
+| Coverage matrix (Phase 7) | `routes/matrix.test.ts`: every action for each role that has it, in each script it is said in; 70 cells (`docs/coverage-matrix.md`) |
 | Model test set | About 20 real sentences with the expected output, used to pick the model and to catch prompt changes |
 
 ## 15. Test first on a real Android phone

@@ -65,7 +65,7 @@ Seeded logins (mobile / OTP):
 
 ```mermaid
 flowchart LR
-  A[🎙️ Voice or text] --> B[Speech to text<br/>Sarvam]
+  A[🎙️ Voice or text] --> B[Speech to text<br/>Sarvam, Whisper backup]
   B --> C{Fast rule?}
   C -- yes --> F
   C -- no --> D[Rules parser<br/>the ceiling]
@@ -180,6 +180,7 @@ Full reference with every field: [`docs/api_completion.md`](docs/api_completion.
 | **The mic**        | `POST /api/say` (audio or text, `hold`, `client_id`) · `POST /api/undo` · `POST /api/held/:id/commit` · `POST /api/held/:id/cancel`                      |
 | **Jobs**           | `GET /api/jobs` · `GET /api/jobs/:id` · `PATCH /api/jobs/:id` · `POST /api/jobs/:id/payment` · `POST /api/jobs/:id/confirm` · `GET /api/jobs/export.csv` |
 | **Customers**      | `GET /api/customers/:id` · `POST /api/customers/:id/merge`                                                                                               |
+| **Learned words**  | `GET /api/words` · `DELETE /api/words?entity=&id=&alias=` (manager or solo)                                                                              |
 | **Manager**        | `GET /api/summary` · `POST /api/updates/:id/decision` (cost requests)                                                                                    |
 | **Money**          | `GET /api/hisaab?month=` · `POST /api/ask` · `GET/DELETE /api/ask` (chat)                                                                                |
 | **Around the mic** | `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` · `GET /api/jobs/:id/bill?kind=bill\|remind`                                              |
@@ -235,14 +236,15 @@ npm run dev:frontend         # app on http://localhost:5173
 
 The whole app as judges run it: `docker compose up`, then http://localhost:8080 (`web`, with `/api` passed to `api`; one origin, no CORS). The API alone is on http://localhost:8081.
 
-| Variable (in `.env`, never committed)                       | What it does                                                      |
-| ----------------------------------------------------------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)            |
-| `SARVAM_API_KEY`                                            | Speech to text. Empty: the mic is hidden, typing still works      |
-| `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone |
-| `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                        |
-| `LIVE_URL`                                                  | Base of the Work Passport link                                    |
-| `API_BIND`, `WEB_PORT`, `API_PORT`                          | Network exposure and ports                                        |
+| Variable (in `.env`, never committed)                       | What it does                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)                                                                    |
+| `SARVAM_API_KEY`                                            | Speech to text. Empty: Groq's Whisper hears (needs `LLM_API_KEY`); none of the two: the mic is hidden, typing still works |
+| `WHISPER_MODEL`                                             | Optional. Overrides the Whisper backup model                                                                              |
+| `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone                                                         |
+| `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                |
+| `LIVE_URL`                                                  | Base of the Work Passport link                                                                                            |
+| `API_BIND`, `WEB_PORT`, `API_PORT`                          | Network exposure and ports                                                                                                |
 
 Frontend with no backend: `VITE_API=mock npm run dev:frontend`.
 
@@ -255,27 +257,35 @@ scripts/smoke.sh                                                                
 
 ## 📚 Documentation
 
-| Doc                                                                                                                      | What it is                                            |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| [`docs/api_completion.md`](docs/api_completion.md)                                                                       | **The API reference**, with a typical client flow     |
-| [`docs/kaamkosh-system-design.md`](docs/kaamkosh-system-design.md)                                                       | System design: pipeline, rules, state, data model     |
-| [`docs/kaamkosh-specs.md`](docs/kaamkosh-specs.md)                                                                       | Product specs per screen                              |
-| [`docs/frontend-integration-notes.md`](docs/frontend-integration-notes.md)                                               | How the app maps the server's shapes                  |
-| [`docs/design-decisions.md`](docs/design-decisions.md) · [`docs/bug-log.md`](docs/bug-log.md)                            | Why things are the way they are; every bug found      |
-| [`docs/design-critique-2026-11-28.md`](docs/design-critique-2026-11-28.md)                                               | Product-design critique that shaped the backend       |
-| [`docs/design-vs-api-audit-2026-11-28.md`](docs/design-vs-api-audit-2026-11-28.md)                                       | Screen-by-screen audit of the API against the designs |
-| [`docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`](docs/superpowers/plans/2026-11-28-voice-first-accuracy.md) | The phased plan for voice accuracy                    |
-| [`docs/infra-setup.md`](docs/infra-setup.md)                                                                             | Keys, providers, hosting                              |
+| Doc                                                                                                                      | What it is                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [`docs/frontend-handoff.md`](docs/frontend-handoff.md)                                                                   | **Frontend team: start here.** What changed, what to read                             |
+| [`docs/api_completion.md`](docs/api_completion.md)                                                                       | **The API reference**, with a typical client flow                                     |
+| [`docs/kaamkosh-system-design.md`](docs/kaamkosh-system-design.md)                                                       | System design: pipeline, rules, state, data model                                     |
+| [`docs/kaamkosh-specs.md`](docs/kaamkosh-specs.md)                                                                       | Product specs per screen                                                              |
+| [`docs/frontend-integration-notes.md`](docs/frontend-integration-notes.md)                                               | How the app maps the server's shapes                                                  |
+| [`docs/design-decisions.md`](docs/design-decisions.md) · [`docs/bug-log.md`](docs/bug-log.md)                            | Why things are the way they are; every bug found                                      |
+| [`docs/design-critique-2026-11-28.md`](docs/design-critique-2026-11-28.md)                                               | Product-design critique that shaped the backend                                       |
+| [`docs/design-vs-api-audit-2026-11-28.md`](docs/design-vs-api-audit-2026-11-28.md)                                       | Screen-by-screen audit of the API against the designs                                 |
+| [`docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`](docs/superpowers/plans/2026-11-28-voice-first-accuracy.md) | The phased plan for voice accuracy                                                    |
+| [`docs/coverage-matrix.md`](docs/coverage-matrix.md) · [`docs/golden-set.md`](docs/golden-set.md)                        | What can be said by role and situation; the sentence set the models are measured with |
+| [`docs/designs/phase5-shop-word-memory.md`](docs/designs/phase5-shop-word-memory.md)                                     | Design of the per-shop word memory                                                    |
+| [`docs/infra-setup.md`](docs/infra-setup.md)                                                                             | Keys, providers, hosting                                                              |
 
 ## 🧭 Status and roadmap
 
-| Phase          | What                                                              | Status         |
-| -------------- | ----------------------------------------------------------------- | -------------- |
-| 1              | Read-back, receipt, money model, display-ready data               | ✅ done        |
-| Around the mic | Hints, brief, today strip, bill/remind, `heard`, `reply_lang`     | ✅ done        |
-| 2              | **Reading India**: numbers, places, payment words, change of mind | 🟡 in progress |
-| 3              | One mic for every action (questions answered in the same reply)   | ⏳ next        |
-| 4–8            | Quiet repair, evals, polish, deploy to AWS, final reseed          | ⏳ planned     |
+| Phase          | What                                                              | Status                            |
+| -------------- | ----------------------------------------------------------------- | --------------------------------- |
+| 1              | Read-back, receipt, money model, display-ready data               | ✅ done                           |
+| Around the mic | Hints, brief, today strip, bill/remind, `heard`, `reply_lang`     | ✅ done                           |
+| 2              | **Reading India**: numbers, places, payment words, change of mind | ✅ done                           |
+| 3              | One mic for every action (questions answered in the same reply)   | ✅ done                           |
+| 4              | Receipt, quiet repair ("nahi, doosra wala"), sentence trace       | ✅ done                           |
+| 5              | A memory of each shop's words (`/api/words`)                      | ✅ done                           |
+| 6              | Hearing: Whisper backup, exact words kept                         | ✅ done                           |
+| 7              | Coverage matrix and the review fixes                              | ✅ done (reviews go on)           |
+| 8              | Golden set that measures the models                               | ✅ done; a real-model run is left |
+| Deploy         | AWS deploy, final reseed, smoke run on the live link              | ⏳ Monday afternoon               |
 
 The hackathon build is due **Mon 30 Nov 2026**.
 

@@ -31,8 +31,15 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 | `GET /api/me/work` | My work: your own finished jobs, and the link to your Work Passport | Ready |
 | `GET /api/passport/:token` | The public Work Passport page, no login | Ready |
+| `POST /api/held/:id/commit` · `POST /api/held/:id/cancel` | Read back, then save: commit or cancel a held sentence (section 9) | Ready |
+| `GET /api/jobs?tab=&q=` | The jobs list with tabs, counts, day groups and search (section 23) | Ready |
+| `GET /api/customers/:id` · `POST /api/customers/:id/merge` | The customer page and merging two customers | Ready |
+| `GET /api/jobs/export.csv` | The jobs export | Ready |
+| `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` | Sentences to try, the morning line, the value strip (section 22) | Ready |
+| `GET /api/jobs/:id/bill?kind=bill\|remind&lang=` | The bill or reminder message and its WhatsApp and UPI links (section 22) | Ready |
+| `GET /api/words` · `DELETE /api/words` | The spellings a shop has taught the app: list and delete (section 27) | Ready |
 
-Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
+The change list for the frontend team, in one page, is [`frontend-handoff.md`](frontend-handoff.md). Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
@@ -111,14 +118,19 @@ Decision: all processing happens in the backend. The audit is `docs/design-vs-ap
 - **Every `JobSummary` carries `labels`** (list rows, job page, cards, answer rows): `total`, `paid`, `due_amount` ("₹1,200"), `day` ("Today · Sat, Nov 28" / "आज · शनि, 28 नवं"), `time` ("11:40", 24 hour, India time), `due` ("Today", "Tomorrow", "Mon", "Nov 26"; null with none), `status` (`{hi,en}`), `payment` ("Paid", "Pending", "Part paid"; null before any), `late` ("Late" when overdue), `title` ("141 Sharma ji · Swift"). Display them as they are; no formatting, no mapping of `status` or `payment` to words in the frontend.
 - **Still to come from the audit:** the same for the timeline, Hisaab, chat results, passport, and the manager home (cost requests, pending money); the jobs list with tab counts and day groups; the full plate number.
 
-## Coming next, by phase (contract notes for the frontend)
+## Status of the planned phases
 
-Shapes are final when the phase ships; each will move into the sections below in its push.
+Every phase below shipped to `main`; its shapes are in the numbered sections named here. The plan is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`.
 
-- **Phase 1b, read back, then save.** A sentence that would change something comes back **held**: `held: { id, commit_after_ms }` on the say reply, and nothing is written yet. The app reads the reply aloud, then listens for 4 seconds. "haan" or a tap calls `POST /api/held/:id/commit` (saved at once); "nahi" or cancel calls `POST /api/held/:id/cancel` (nothing saved); "nahi, X" sends a new sentence that replaces it; silence commits when the 4 seconds end. The server commits a held save itself after 20 seconds if the app never calls back. Both calls are safe to repeat.
-- **Phase 1c, part payments.** A job gets `paid` and `due`; `payment` can be `"partial"`. A timeline item gets `paid`; `amount_kind` can be `discount` or `due`. Hisaab's pending money is the sum of `due`, and insight rows grouped by payment can say `partial`.
-- **Phase 3, one mic.** A question on the main mic is answered in the say reply itself, with `result` (the same `InsightResult` as `/api/ask`), and the `open_chat` card goes. Place, plate and phone join the edit fields.
-- **Phase 4, the receipt.** Every say reply carries `receipt`: created, updated (before and after) and removed, a one-line "what I did", and what was fixed or skipped.
+- **Phase 1b, read back, then save:** section 9 and the 28 Nov late-night note above (`hold=true`, `held`, commit and cancel).
+- **Phase 1c, part payments:** `paid`, `due`, `payment: "partial"`, `amount_kind` `discount` and `due`.
+- **Phase 2, reading India:** numbers, places, payment words, change of mind (README, `docs/golden-set.md`).
+- **Phase 3, one mic:** section 25. The `open_chat` card is still sent for older apps; the answer is in `insight`.
+- **Phase 4, the receipt, the bank and quiet repair:** every reply has `receipt` (section 9); quiet corrections are in section 26 and the fixes after review in 28.
+- **Phase 5, a memory of each shop's words:** section 27.
+- **Phase 6, hearing:** section 29.
+- **After the coverage review:** money safety and the usual-bill warning, section 30.
+- **Phase 7, the coverage matrix:** `docs/coverage-matrix.md`. **Phase 8, the golden set:** `docs/golden-set.md`.
 
 ## Changed on 28 Nov (contract changes first, then behaviour)
 
@@ -953,31 +965,32 @@ Not yet: the passport's work-by-type bars and the shop's employer count need a w
 
 **Phone, place and plate by voice.** "Sharma ji ka number 98765 43210 hai", "Sharma ji ki jagah Rohini hai", "Swift ka number DL 3C AB 1234 hai" → `intent: "edit_field"`, saved on the customer (phone, place) or the vehicle (the last four digits of the plate), logged in the change log, and undone with "undo" or `POST /api/undo`. A phone must be a ten-digit mobile; the plate keeps its last four digits. Several jobs of one customer are not a doubt for a phone or a place. A manager's locked (confirmed) job stays closed to a technician as before.
 
-Still by tap only: removing a job by voice answers "Nothing saved. This change can't be made by voice yet." until its undo is built.
-
-**Remove, take, and own work by voice (Phase 3, later in the day).**
+### Remove, take, and own work by voice
 - "yeh job galti se bana, hata do" → `intent: "remove_job"`: a soft delete, `receipt.status: "done"`, taken back by "undo" ("The job is back."). With no name and no job page, "yeh job" is the job this session just touched (the 2-minute rule). Not for a technician (403 reply), not for a job the manager has confirmed.
 - "yeh job mujhe do" / "mere naam kar do" → the speaker takes the job (a technician may only assign themselves).
 - "mera aaj ka kaam" / "my jobs" → `intent: "ask_mine"`: the speaker's own open jobs as an `answer` card (a solo shop: every open job).
 
-**Quiet self-correction and the sentence trace (Phase 4, slice 1).**
+## 26. Quiet corrections and the sentence trace (Phase 4)
+
 - "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 2 minutes) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
 - Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and, unlike `request_log`, is not pruned or deleted with the session; it goes with its shop.
 
-**More quiet corrections and wrong-data cases (Phase 4, slice 2).**
+### More quiet corrections and wrong-data cases
 - "nahi, Verma ji" (a name and nothing else) right after a save: the saved sentence moves to that customer's open job, as "doosra wala" does (`intent: "other_one"`). More words than a name, such as "nahi, 600" or "nahi, brake pad", are never read as a move.
 - A short plate ("DL 4521") is never money: the amount said after it is kept and the plate digits are not saved as a bill.
 - "kaam kal complete karenge" and "ho jayega" are said of tomorrow: the due day is set and nothing is marked completed.
 - Checks that already held, now pinned by tests: a model's amount that is really a phone number, a job number, a count ("4 tyre") or a time ("3 baje") is dropped, as are plate digits and a "completed" said of the future.
 
-**A memory of each shop's words (Phase 5) and fixes after a fresh review (Phase 4).**
+## 27. A memory of each shop's words (Phase 5)
+
 - A name fixed by typing (`PATCH /api/jobs/:id`, field `customer`) or by "nahi, Verma ji" is remembered as a spelling of the customer when the old name sounds like the new one (never Sharma to Gupta, never under four letters, never with a digit). It is stored on the customer or vehicle itself (up to five), so the next time the speech service gives the old spelling the right customer is found. A spelling that equals another entry's name makes both match, so the "Which job?" question is asked. The transcript is never changed. Nothing new is needed from the frontend to learn or to match.
 - `GET /api/words` (manager or solo) returns `{ words: [{ entity: "customer" | "vehicle", id, name, alias }] }`; `DELETE /api/words?entity=customer|vehicle&id=&alias=` removes one. A technician gets 403 on both. Show it as "Learned words" with a delete button.
 - Speech key terms put the names that were misheard before first, once each.
 - "nahi, doosra wala" and "nahi, Verma ji" must be within 60 seconds of the save and need the "nahi"; a job that is gone or closed to the speaker leaves the first save as it was; the job the sentence came from stays one "doosra wala" away; a discount or part payment is never said again on another job. They also work when a model reads the sentence.
 - `say_trace` rows are deleted after 30 days.
 
-**Fixes after a fresh review of Phase 3.**
+## 28. Fixes after a fresh review (Phases 3 and 4)
+
 - "mera aaj ka kaam", "kya hua?" and the other commands are read by the rules alone, so a model can no longer turn them into saved work. "Swift ka mera kaam ho gaya" is a completion, not a list request.
 - "yeh job ..." now also works for a due day or assignee ("yeh job Raju ko do") and for "kya hua?"; "kya hua?" also works on an open job page.
 - A technician can no longer change a customer's phone or place by voice or by `PATCH /api/jobs/:id` (reply "Only the manager can do this."); a misheard name or plate can still be fixed. A technician's accounts question gets the same reply.
@@ -985,13 +998,17 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 - Digits that make 8 to 12 digits but no valid mobile number, after "number", are never read as a bill. Roman spellings of Hindi numbers 29 to 98 ("unnaas", "tirasi", "athattar") are read, so "unnaas sau" is 4900, not 100.
 - More phrases: remove ("is job ko hata do", "remove this job"), take ("main lunga"), own work ("mere kaam", "what are my jobs today").
 
-**Hearing: a backup and the exact words (Phase 6).**
+## 29. Hearing: a backup and the exact words (Phase 6)
+
 - Speech is heard by Sarvam first and by Groq's Whisper (`whisper-large-v3-turbo`, set `WHISPER_MODEL` to change it) when Sarvam has no key, is switched off, fails, times out or is rate limited. It uses the same Groq key as the model (`LLM_API_KEY`) and only on Groq's own endpoint. `mode.speech` keeps its two values: `"sarvam"` means a mic works through either engine, `"none"` that neither does. The shop's names go to Whisper as its prompt. The model name is unconfirmed until it is run once with a real key.
 - A recording under 1,500 bytes is no speech and is refused without a call (`transcript: ""`, the usual "Nothing heard" reply). A text Whisper makes up on silence ("Thank you for watching", "धन्यवाद", subtitle credits), or a clip it judges silent, is treated the same.
 - `say_trace` keeps the full text as heard (`heard_raw`, never cut at 300 characters) and the engine (`sarvam` or `whisper`). No audio is kept.
 
-**Money safety (after the coverage review).**
+## 30. Money safety (after the coverage review)
+
 - The same payment said twice within two minutes ("Mehta ji, 2400 rupaye mile" again) saves nothing and answers "₹2,400 was just saved. To add it again, say "phir se"." (`card.kind: "error"`). A customer who pays again no longer starts a new job with it. A sentence with "phir se", "dobara", "again" or "ek aur" adds it. The मिले button is not affected: it says nothing and is once-only by its client id.
 - A payment (an amount, or "paise mil gaye") for a customer who has several unpaid jobs goes to the one whose due is exactly that amount; otherwise the speaker is asked "Which job?" with up to three of them (a solo shop gets the list as text). It is never split across jobs and never goes to the newest by guess.
 
-**A bill far from the shop's usual (after the coverage review).** When a sentence sets an amount and the job's resulting total is more than five times, or less than a fifth of, the median total of the shop's other jobs of the same kind of work (at least five, never the catch-all "other"), the reply is still saved and `receipt.warnings` carries `{ code: "amount_unusual", text }`: "₹80,000 is far from the usual ₹1,000 for this kind of work. If it is wrong, say "hata do"." Show it beside the receipt; nothing is blocked.
+### A bill far from the shop's usual
+
+When a sentence sets an amount and the job's resulting total is more than five times, or less than a fifth of, the median total of the shop's other jobs of the same kind of work (at least five, never the catch-all "other"), the reply is still saved and `receipt.warnings` carries `{ code: "amount_unusual", text }`: "₹80,000 is far from the usual ₹1,000 for this kind of work. If it is wrong, say "hata do"." Show it beside the receipt; nothing is blocked.

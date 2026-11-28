@@ -55,7 +55,8 @@ Keys go into `.env` straight from each console; the deploy script then copies th
 2. **Groq** (no card to start)
    1. Sign up at https://console.groq.com and create a key at https://console.groq.com/keys.
    2. Paste it into `.env` as `LLM_API_KEY`.
-   3. Before the link goes to judges:
+   3. The same key also runs the speech backup (Groq Whisper) when Sarvam is out of credit or failing. `WHISPER_MODEL` overrides the model; unchecked with a real key so far.
+   4. Before the link goes to judges:
       - Upgrade at https://console.groq.com/settings/billing/plans. With an Indian address the card is charged at $1, $10, then every $100.
       - Add a $10 limit at https://console.groq.com/settings/billing/limits.
 3. **Supabase** (no card)
