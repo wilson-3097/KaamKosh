@@ -389,7 +389,8 @@ test("a new solo user sees none of the sample shops' data, and saves into a shop
     await post(kit, "/api/signup/verify", { mobile: "9876543210", otp, kind: "solo" }),
   );
   const t = body.token;
-  assert.deepEqual(json(await get(kit, "/api/jobs", t)), { jobs: [] });
+  const empty = json(await get(kit, "/api/jobs", t)) as { jobs: unknown[]; groups: unknown[] };
+  assert.deepEqual([empty.jobs, empty.groups], [[], []]);
   const sample = await kit.db.query<{ id: number }>("SELECT id FROM job ORDER BY id LIMIT 3");
   for (const { id } of sample) {
     const r = await get(kit, `/api/jobs/${id}`, t);

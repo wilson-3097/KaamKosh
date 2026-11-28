@@ -23,7 +23,10 @@ const MEASURES: [Measure, Phrase[]][] = [
     "earned",
     [
       ...EARNED_Q,
-      ...phrases("paisa diya, paise diye, kisne diya", "पैसा दिया, पैसे दिए, किसने दिया"),
+      ...phrases(
+        "paisa diya, paise diye, kisne diya, ne kitna diya, ne kitne diye, total kitna, kul kitna, kitna total",
+        "पैसा दिया, पैसे दिए, किसने दिया, ने कितना दिया, ने कितने दिए, टोटल कितना, कुल कितना",
+      ),
       ...phrases(
         "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
         "कमाया, कमाई, कितना मिला",

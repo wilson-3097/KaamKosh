@@ -407,3 +407,13 @@ test("a question that names no period is answered for this month, even when the 
   assert.equal(a.result.period.label_en.startsWith("1–"), true, a.result.period.label_en);
   assert.equal(a.result.figures[0]?.value, (await hisaabOf(kit, t)).earned.value);
 });
+
+test("a question about one customer names them in the answer", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const a = await ask(kit, imran, "Sharma ji ka kitna baaki hai?");
+  assert.match(a.reply.en, /^Sharma ji: /);
+  assert.match(a.reply.hi, /^Sharma ji: /);
+  const b = await ask(kit, imran, "Sharma ji ka total kitna hua");
+  assert.match(b.reply.en, /^Sharma ji: /);
+});

@@ -132,6 +132,21 @@ export type ShopDb = {
     { id: number; name: string; name_hi: string; open: number; done_today: number }[]
   >;
 
+  /** What happened on this India day: jobs opened, updates saved, jobs completed. */
+  todayCounts(): Promise<{ new_jobs: number; updates: number; completed: number }>;
+  /** The cost requests waiting for the manager, oldest first, with the job and who asked (never answered ones). */
+  costRequests(): Promise<
+    {
+      update_id: number;
+      job_id: number;
+      author: string;
+      author_hi: string;
+      at: string;
+      amount: number | null;
+      text: Line | null;
+    }[]
+  >;
+
   // Cost requests (P1 item 6)
   /** An update of this shop's live job, with its decision ("pending": an unanswered request), or null. */
   costRequest(updateId: number): Promise<{
@@ -978,6 +993,51 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           GROUP BY u.id ORDER BY open DESC, u.id`,
         [shopId, today()],
       );
+    },
+
+    async todayCounts() {
+      const r = await db.query<{ new_jobs: number; updates: number; completed: number }>(
+        `SELECT (SELECT count(*)::integer FROM job WHERE shop_id = $1 AND deleted_at IS NULL
+                    AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS new_jobs,
+                (SELECT count(*)::integer FROM job_update u JOIN job j ON j.id = u.job_id
+                  WHERE j.shop_id = $1 AND u.deleted_at IS NULL AND u.amount_kind IS DISTINCT FROM 'payment'
+                    AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS updates,
+                (SELECT count(*)::integer FROM job WHERE shop_id = $1 AND deleted_at IS NULL
+                    AND status = 'completed'
+                    AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS completed`,
+        [shopId, today()],
+      );
+      return r[0] as { new_jobs: number; updates: number; completed: number };
+    },
+
+    async costRequests() {
+      const rows = await db.query<{
+        update_id: number;
+        job_id: number;
+        author: string;
+        author_hi: string;
+        at: string;
+        amount: number | null;
+        needs: string | null;
+        t: Pairs | null;
+      }>(
+        `SELECT u.id AS update_id, u.job_id, a.name AS author, coalesce(a.name_spoken, a.name) AS author_hi,
+                u.created_at AS at, u.amount, u.needs, u.translations AS t
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+           JOIN "user" a ON a.id = u.user_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND ${DECISION_SQL} = 'pending'
+          ORDER BY u.id`,
+        [shopId],
+      );
+      return rows.map((r) => ({
+        update_id: r.update_id,
+        job_id: r.job_id,
+        author: r.author,
+        author_hi: r.author_hi,
+        at: r.at,
+        amount: r.amount,
+        text: lineOf(r.needs, r.t?.needs),
+      }));
     },
 
     async costRequest(updateId) {

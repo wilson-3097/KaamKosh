@@ -897,3 +897,28 @@ All of this is made by the server; the app only draws it. All need a login. Type
 - `receipt` and `held` as in section 21 of the earlier notes (unchanged).
 
 Offline: send the same `client_id` again when the network is back; the server saves once (`request_log`), so a queued sentence can be retried safely.
+
+---
+
+## 23. Home screens: counts, groups, search, cost requests, account menu (29 Nov)
+
+All additive. Nothing the app already reads has changed shape, except that money pending now counts part-paid jobs (see the last bullet).
+
+**`GET /api/jobs?tab=&q=`** → `JobList` `{jobs, counts, groups}`.
+- `tab`: `all` (default) · `open` · `new` · `in_progress` · `waiting_parts` · `late` · `completed_today` · `pending` · `this_week` · `mine` (open jobs assigned to the caller). Any other value is 400.
+- `q`: a name (either script), vehicle, plate digits, or job number, up to 100 characters.
+- `counts`: every tab's number for the **whole** shop, whatever `tab` or `q` is, so tab chips never change while you filter.
+- `groups`: the rows shown, grouped by India day, newest first: `{day: "2026-11-28", label: {hi, en} "Today · Sat, Nov 28", ids: [...]}`. Draw `groups`, look each id up in `jobs`. No client sorting, grouping or header building.
+
+**`GET /api/summary` (manager)** gains:
+- `cost_requests[]`: `{update_id, job (JobSummary with labels), author, author_hi, at, amount, text}`, oldest first. The OK/No buttons call `POST /api/updates/:id/decision` with `update_id`.
+- `pending`: `{total, jobs[]}`: money pending on the shop (a part-paid job counts what is still due).
+- `today.updates`, `today.new_jobs`, `today.day_line` ("2 jobs completed, 6 updates, 1 new job.", both scripts).
+
+**`GET /api/me` and login** gain `user.phone_label` ("+91 90000 00001"), `user.subtitle` ("Electrician · works alone", both scripts) and `user.trade {id, label}`.
+
+**Per-customer money questions** on the mic or the chat ("Sharma ji ka kitna baaki hai?", "Sharma ji ka total kitna hua", "Sharma ji ne kitna diya") are read as insight questions filtered to that customer, and the reply starts with the customer's name ("Sharma ji: ₹1,200 pending, on 1 job.").
+
+**Money pending changed.** A job part-paid (`payment: "partial"`) now counts in "money pending" (solo summary, the spoken count, Hisaab's list), and the sum is what is **due**, not the bill. Before, only fully unpaid jobs counted and the sum was their bills.
+
+**Still not stored, so not sent:** the full number plate (only the last four digits are kept), the job's `estimate` in a row, and an available-months list for Hisaab's picker. These are listed in the audit.

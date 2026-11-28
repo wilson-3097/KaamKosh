@@ -342,6 +342,11 @@ export const r36 = (open: number, waiting: number, done: number): Line => ({
   hi: `${open} जॉब खुले, ${waiting} पार्ट्स के इंतज़ार में, ${done} आज पूरे।`,
   en: `${open} open, ${waiting} waiting for parts, ${done} completed today.`,
 });
+/** The manager's day line: "2 jobs completed, 6 updates, 1 new job." */
+export const dayLine = (done: number, updates: number, fresh: number): Line => ({
+  hi: `${done} जॉब पूरे, ${updates} अपडेट, ${fresh} नया जॉब।`,
+  en: `${count(done, "job")} completed, ${count(updates, "update")}, ${count(fresh, "new job")}.`,
+});
 export const r37 = (n: number): Line =>
   n === 0
     ? { hi: "कोई जॉब बाकी नहीं है।", en: "Nothing is waiting." }

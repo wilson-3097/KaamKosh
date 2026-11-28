@@ -7,6 +7,7 @@ import type {
   JobStatus,
   JobSummary,
   Money,
+  SoloSummary,
   Summary,
 } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
@@ -1299,8 +1300,9 @@ function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
 
 /** Money pending (design 6.1): every job with payment pending, of any date. One sum for the tile, H5 and reply 35. */
 function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
-  const pending = jobs.filter((j) => j.payment === "pending");
-  return { jobs: pending, total: pending.reduce((sum, j) => sum + j.total, 0) };
+  // a part-paid job still owes its balance: the sum is what is due, not the bill
+  const pending = jobs.filter((j) => j.payment === "pending" || j.payment === "partial");
+  return { jobs: pending, total: pending.reduce((sum, j) => sum + j.due_amount, 0) };
 }
 
 /** A solo worker's money (gap doc D3): this India month, money pending, the last four Monday-to-Sunday weeks. */
@@ -1347,7 +1349,7 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
     waiting_parts: tiles.waiting_parts.length,
     completed_today: done.length,
   };
-  const base = {
+  const base: Pick<SoloSummary, "tiles" | "today" | "counts"> = {
     tiles,
     today: {
       ...counts,
@@ -1360,14 +1362,38 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
       to_confirm: tiles.awaiting_ok.length,
     },
   };
-  return team
-    ? {
-        kind: "manager",
-        ...base,
-        to_confirm: tiles.awaiting_ok,
-        by_technician: await shop.byTechnician(),
-      }
-    : { kind: "solo", ...base, ...moneyOf(jobs, now) };
+  if (team) {
+    const [counts2, requests] = await Promise.all([shop.todayCounts(), shop.costRequests()]);
+    const owed = pendingOf(jobs);
+    const byId = new Map(jobs.map((j) => [j.id, j]));
+    base.today.updates = counts2.updates;
+    base.today.new_jobs = counts2.new_jobs;
+    base.today.day_line = reply.dayLine(counts2.completed, counts2.updates, counts2.new_jobs);
+    return {
+      kind: "manager",
+      ...base,
+      to_confirm: tiles.awaiting_ok,
+      by_technician: await shop.byTechnician(),
+      cost_requests: requests.flatMap((r) => {
+        const job = byId.get(r.job_id);
+        return job
+          ? [
+              {
+                update_id: r.update_id,
+                job,
+                author: r.author,
+                author_hi: r.author_hi,
+                at: r.at,
+                amount: r.amount,
+                text: r.text,
+              },
+            ]
+          : [];
+      }),
+      pending: { total: owed.total, jobs: owed.jobs },
+    };
+  }
+  return { kind: "solo", ...base, ...moneyOf(jobs, now) };
 }
 
 const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] =>

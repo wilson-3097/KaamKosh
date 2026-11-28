@@ -519,7 +519,13 @@ export function strayNumber(
 export async function checkedAnswer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<Answer> {
   const a = await answer(q, m, ctx);
   const stray = strayNumber(a.reply, a.result, a.period);
-  return stray === null ? a : unavailable(`number ${stray} is not in the result`);
+  if (stray !== null) return unavailable(`number ${stray} is not in the result`);
+  // "Sharma ji: ₹1,200 pending, on 1 job.": an answer about one customer names them
+  const ref = q.filter.customer_ref;
+  const who = ref ? ctx.customers.find((c) => `c${c.id}` === ref)?.name : undefined;
+  return who && a.result
+    ? { ...a, reply: { hi: `${who}: ${a.reply.hi}`, en: `${who}: ${a.reply.en}` } }
+    : a;
 }
 
 // ---------------------------------------------------------------- step 1: the model

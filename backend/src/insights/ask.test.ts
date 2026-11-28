@@ -192,3 +192,19 @@ test("'sabse zyada paisa kisne diya' asks what each customer paid, and the Jobs 
   assert.deepEqual([q.query?.measures, q.query?.group_by], [["earned"], "customer"]);
   assert.ok(hasMeasure("sabse zyada paisa kisne diya?"));
 });
+
+test("'X ka total kitna hua' and 'X ne kitna diya' are money questions about that customer", () => {
+  const ctx = {
+    today: "2026-11-28",
+    role: "solo",
+    shopKind: "solo",
+    trade: "vehicle",
+    customers: [{ ref: "c1", name: "Sharma ji", spoken: null }],
+    technicians: [],
+  } as unknown as Parameters<typeof readByRules>[1];
+  for (const text of ["Sharma ji ka total kitna hua", "Sharma ji ne kitna diya"]) {
+    const r = readByRules(text, ctx);
+    assert.equal(r.kind, "insight", text);
+    assert.equal(r.query?.filter.customer_ref, "c1", text);
+  }
+});

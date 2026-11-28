@@ -27,6 +27,12 @@ export type UserRef = {
   name_hi: string;
   role: "manager" | "technician" | "solo";
   shop_name: string;
+  /** "+91 90000 00001", ready to show; null when the account has no mobile. */
+  phone_label: string | null;
+  /** "Electrician · works alone", "Vehicle technician · manager": the account menu's line, both scripts. */
+  subtitle: Line;
+  /** The shop's trade, with its label ("Electrician"). */
+  trade: { id: string; label: Line };
 };
 export type Me = {
   user: UserRef;
@@ -360,6 +366,11 @@ type SummaryBase = {
     waiting_parts: number;
     completed_today: number;
     line: { hi: string; en: string };
+    /** Manager only: updates saved today and jobs opened today, and the sentence "2 jobs completed, 6 updates, 1 new
+     * job." made from them. */
+    updates?: number;
+    new_jobs?: number;
+    day_line?: { hi: string; en: string };
   };
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
@@ -389,6 +400,18 @@ export type ManagerSummary = SummaryBase & {
   to_confirm: JobSummary[];
   /** H1 "By technician": each technician, and anyone else with open jobs, by open jobs. */
   by_technician: { id: number; name: string; name_hi: string; open: number; done_today: number }[];
+  /** The cost requests waiting for the manager's OK, oldest first, each with its job. */
+  cost_requests: {
+    update_id: number;
+    job: JobSummary;
+    author: string;
+    author_hi: string;
+    at: string;
+    amount: number | null;
+    text: Line | null;
+  }[];
+  /** Money pending on the shop's jobs (a part-paid job counts what is still due): the sum and the jobs. */
+  pending: { total: number; jobs: JobSummary[] };
 };
 /** A solo worker's summary (H4, W15, gap doc D3): the money fields sit at the top level, beside the tiles. */
 export type SoloSummary = SummaryBase & { kind: "solo" } & Money;
@@ -612,4 +635,24 @@ export type BillMessage = {
   wa_url: string | null;
   upi_url: string | null;
   due: number;
+};
+
+/** GET /api/jobs: the rows shown (filtered by ?tab= and ?q=), the tab counts of the whole shop, and the rows grouped
+ * by India day with the header ready ("Today · Sat, Nov 28"). Rows inside a group keep the list's order. */
+export type JobList = {
+  jobs: JobSummary[];
+  counts: Record<
+    | "all"
+    | "open"
+    | "new"
+    | "in_progress"
+    | "waiting_parts"
+    | "late"
+    | "completed_today"
+    | "pending"
+    | "this_week"
+    | "mine",
+    number
+  >;
+  groups: { day: string; label: Line; ids: number[] }[];
 };
