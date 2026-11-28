@@ -89,3 +89,7 @@ One state machine (`useVoiceLoop`): `idle → permission → listening → think
 ## Left out
 
 Hisaab and chat (no screens). Hands-free. A dark theme. Offline saving. The live API (next pass).
+
+## Live API (added 28 Nov)
+
+The mock is no longer what runs. `src/api/live/` is the HTTP adapter (`http.js`) and the mapping from the server's shapes to the ones the screens read (`normalize.js`); the seam picks it unless the dev server was started with `VITE_API=mock`, or the tests are running. My work is shown to every role, as the server offers it. `docker compose up` starts `db`, `api` and `web`: nginx serves the built app on port 8080 and passes `/api` to the API container, so the browser has one origin. With no keys the server reads typed sentences by rules and reports `mode.speech: "none"`; the Speak button then uses the browser's own speech recognition where there is one (sent as `device_speech`), and is hidden where there is none. With a speech key it records and sends audio. An accounts question is answered in the sheet through `POST /api/ask`; Hisaab and the chat still have no screens.

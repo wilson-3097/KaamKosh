@@ -46,7 +46,7 @@ Fields were only added; nothing was renamed or removed. Two behaviours that an e
 - **The published sample and judge logins are not locked out by wrong tries.** Their OTPs are public, so a stranger's guesses can no longer lock Imran, Meena or Raju out for an hour. The per-address limits still hold. Any other number keeps all three limits.
 - **Safe response headers.** Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: SAMEORIGIN` (the app may not be put in a frame on another origin).
 - **The server's access log hides a Work Passport token** (`/api/passport/<token>` and `/p/<token>` are logged as `/api/passport/[redacted]`).
-- **Docker publishes the API on this machine only** (`127.0.0.1:8080`) because the container holds your keys. To test from a phone on the same Wi-Fi, set `API_BIND=0.0.0.0` in `.env`.
+- **Docker publishes the app on this machine only** (`127.0.0.1:8080`) because the API container holds your keys. To test from a phone on the same Wi-Fi, set `API_BIND=0.0.0.0` in `.env`.
 - **A model can no longer approve, undo or correct on its own.** "All good" (confirm all jobs), undo and a correction are done only when the sentence says so, as the rules read it; a model that returns one of them for another sentence is overruled. A text field a model returns that leaves out a "nahi" the speaker said ("brake pad nahi badla" read as "brake pad badla") is replaced by the speaker's own words, and one longer than the sentence is dropped (the sentence is saved as the work). Heard text over 300 characters is cut at a word, never inside a number.
 - **The rules read more of what people say.** Amounts such as `1.5 hazaar`, `1,25,000`, `2k`, `1500rs`, `ek lakh`, `pandra sau`, `dhaai sau`, `sawa do hazaar` and `teen sau aur pachaas`; `estimate` and `andaza` as an estimate; `mil gaye`, `total` and `advance` as money words; `khule` as "open"; `jee` as an honorific; `parso`; "1200 nahi 1500" as a correction. On a team shop a bare first number that is an existing job number ("141 Salim ko de do") is the job, not an amount. Wording tables: Appendix B of the system design.
 - **A place that was said is saved with a new customer** (solo and team shops), so a second "Sharma ji" said with another place is a second customer. On a solo shop the next sentence finds him by that place; a team shop finds people through their vehicles.
@@ -57,14 +57,14 @@ Fields were only added; nothing was renamed or removed. Two behaviours that an e
 ## 1. Run it
 
 ```bash
-docker compose up -d --build        # API and database, http://localhost:8080
+docker compose up -d --build        # the app on http://localhost:8080 (web container; /api goes on to the API container)
 ```
 
 With no keys the app still runs: `mode.speech` is `"none"` (hide the mic) and a rules parser reads typed sentences.
 
 The keys are optional and go in `.env` (copy `.env.example`): `SARVAM_API_KEY` for speech, and for the model any of `ANTHROPIC_API_KEY` (Claude, local runs), `LLM_API_KEY` (Groq) and `GEMINI_API_KEY`. The model providers are tried in that order, each only when it has a key; a provider that fails, is rate limited or refuses us is skipped for a while and the next one answers, and with none left the rules parser answers. `LLM_ORDER` (a comma list of `claude`, `groq`, `gemini`) picks and orders them; the deployed link uses `groq,gemini`. The start-up log names the providers that run.
 
-The API is published on this machine only (`127.0.0.1:8080`), because the container holds your keys. A phone on the same Wi-Fi reaches it only if you set `API_BIND=0.0.0.0` in `.env` first.
+Three containers start: `db`, `api` and `web`. `web` (nginx) serves the app on port 8080 and passes `/api` to `api`, so every call in this page works on `http://localhost:8080/api/...`. The API alone is also on `127.0.0.1:8081`. Both are published on this machine only, because the API container holds your keys. A phone on the same Wi-Fi reaches the app only if you set `API_BIND=0.0.0.0` in `.env` first.
 
 Working on the frontend with its own dev server (Vite on 5173, for example)? Either proxy `/api` to `http://localhost:8080` (Vite: `server.proxy`), or start the API with `CORS_ORIGINS=http://localhost:5173` in `.env`.
 
