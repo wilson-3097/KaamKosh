@@ -4,7 +4,7 @@
 // the model: the rules never read one.
 import type { GroupBy, InsightQuery, Measure, PeriodAsked } from "@kaamkosh/shared/types";
 import { workTypeOf } from "../recompute.ts";
-import { findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
+import { EARNED_Q, findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
 import { nameKey } from "../say/names.ts";
 import { type Tok, tokenize } from "../say/numbers.ts";
 import { parse } from "../say/parser.ts";
@@ -21,10 +21,13 @@ const MEASURES: [Measure, Phrase[]][] = [
   ],
   [
     "earned",
-    phrases(
-      "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
-      "कमाया, कमाई, कितना मिला",
-    ),
+    [
+      ...EARNED_Q,
+      ...phrases(
+        "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
+        "कमाया, कमाई, कितना मिला",
+      ),
+    ],
   ],
   [
     "spent",

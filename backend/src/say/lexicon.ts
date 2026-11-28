@@ -66,6 +66,11 @@ export const PAYMENT_PENDING_Q = phrases(
   "पैसा बाकी, पैसे बाकी, किसका बाकी",
 );
 export const TODAY_Q = phrases("aaj kya hua", "आज क्या हुआ");
+/** "kitna aaya" and its kin: a question about money earned, never a count of jobs. */
+export const EARNED_Q = phrases(
+  "kitna aaya, kitna aya, total aaya, total income, total kamai",
+  "कितना आया, टोटल आया",
+);
 export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठीक है");
 export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
 

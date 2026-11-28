@@ -44,6 +44,8 @@ export type ShopDb = {
   }): Promise<number>;
   /** Takes the next job number of the shop. */
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
+  /** The clock time of the next visit ("10:00"), said with the work. */
+  setVisitTime(jobId: number, time: string): Promise<void>;
   insertMachine(m: {
     customerId: number;
     label: string;
@@ -175,6 +177,7 @@ export type NewJob = {
   at: Date;
   due?: string | null; // YYYY-MM-DD
   isRepeat?: boolean;
+  visitTime?: string | null; // HH:MM
 };
 
 export type NewUpdate = {
@@ -317,12 +320,14 @@ function toSummary({
 export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   const today = () => istDay(now());
 
+  // An update whose amount was corrected no longer matches its items: they are hidden, and an undo brings them back.
   const itemsOf = (jobId: number) =>
     db.query<{ id: number; description: string; amount: number; minutes: number | null }>(
       `SELECT i.id, i.description, i.amount, i.minutes FROM job_item i
          JOIN job j ON j.id = i.job_id
          JOIN job_update u ON u.id = i.update_id
         WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL
+          AND (SELECT coalesce(sum(x.amount), 0) FROM job_item x WHERE x.update_id = i.update_id AND x.deleted_at IS NULL) = u.amount
         ORDER BY i.id`,
       [jobId, shopId],
     );
@@ -593,9 +598,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       // The caller holds the shop's advisory lock, so max + 1 cannot be taken twice.
       const rows = await db.query<{ id: number; number: number }>(
         `INSERT INTO job (shop_id, number, customer_id, machine_id, complaint, assigned_to, created_by, created_at,
-                          due_date, is_repeat, complaint_t)
+                          due_date, is_repeat, complaint_t, visit_time)
          VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, $5, $6, $7, $8, $9,
-                 $10)
+                 $10, $11)
          RETURNING id, number`,
         [
           shopId,
@@ -608,9 +613,18 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           j.due ?? null,
           j.isRepeat ?? false,
           j.complaint !== null && j.complaintT ? JSON.stringify(j.complaintT) : null,
+          j.visitTime ?? null,
         ],
       );
       return rows[0] as { id: number; number: number };
+    },
+
+    async setVisitTime(jobId, time) {
+      await db.query("UPDATE job SET visit_time = $3 WHERE id = $1 AND shop_id = $2", [
+        jobId,
+        shopId,
+        time,
+      ]);
     },
 
     async insertMachine(m) {

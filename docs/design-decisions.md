@@ -96,3 +96,7 @@ Wilson asked that every job be stored as listed fields a form can show: where, w
 - **`payment` gained `partial`.** This is Phase 1c's part-payment decision, built the small way: from the received updates, with no new update column.
 - **Known limits, kept on purpose for now:** a solo job's `advance` reads 0 (its first update is already completed); editing the amount of an update that has items leaves the items as they were; `visit_time` and per-item `minutes` exist but are not read from speech.
 - **Summaries.** The existing `figures | table | series | compare` results already carry what a table or chart needs, so no new result kind. Day by day gives `series`.
+
+## 28 Nov, night: visit time is read by the rules only
+
+`Understood.visit_time` ("HH:MM") is read from "subah 10 baje", "3:30 baje", "10 am" by the parser and carried through the model path by `withRulesFill`. The model schema was not widened: a time is a fact the rules read exactly, and a model that guesses a clock time is a wrong visit. It is saved on the job, not logged, so an undo does not clear it. A visit sentence with an unknown name and no "naya job" is still not understood: reading it as a new job made jobs with no customer.

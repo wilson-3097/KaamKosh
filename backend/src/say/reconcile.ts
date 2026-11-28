@@ -72,6 +72,11 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
   }
   for (const k of FACTS) if (m[k] === null) fields[k] = r[k] as never;
   if (TEXTS.every((k) => m[k] === null)) for (const k of FILLED) fields[k] = r[k];
-  const out = { ...model, intent: rules.intent, fields };
+  const out = {
+    ...model,
+    intent: rules.intent,
+    fields,
+    ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),
+  };
   return JSON.stringify(out) === JSON.stringify(model) ? model : out;
 }

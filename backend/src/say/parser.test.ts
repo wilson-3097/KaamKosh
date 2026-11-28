@@ -1292,3 +1292,10 @@ test("everyday work sentences are never read as a command", () => {
     );
   }
 });
+
+test("'kitna aaya' and a known customer's 'kitna baaki' are money questions for the chat, not counts", () => {
+  for (const ctx of [SOLO_CTX, TEAM_CTX])
+    assert.equal(parse("total kitna aaya", ctx).intent, "unknown");
+  assert.equal(parse("Gupta ji ka kitna baaki hai?", SOLO_CTX).intent, "unknown");
+  assert.equal(parse("kitne job baaki hain", SOLO_CTX).intent, "ask_count");
+});

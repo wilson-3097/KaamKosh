@@ -52,12 +52,13 @@ Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11
 
 Fields were only added; `payment` gained a value.
 
-- **`GET /api/jobs/:id` returns `items: { id, description, amount, minutes: number | null }[]`.** "TV ke 1000, fans ke 500, tube light ke 200" (or the long English sentence) is saved as three items and the job total is their sum (1700). Render it as the form's task table. An undo or a deleted update removes its items. `minutes` is always null for now (not read from speech yet).
-- **Job summaries (list and detail) gain `paid`, `advance`, `due_amount` and `visit_time`.** `paid` is the money received (never above `total`), `due_amount` is `total - paid`. `advance` is what was received before the work was marked done; a solo worker's first update is already "done", so it reads 0 there. `visit_time` is null for now (not read from speech yet).
+- **`GET /api/jobs/:id` returns `items: { id, description, amount, minutes: number | null }[]`.** "TV ke 1000, fans ke 500, tube light ke 200" (or the long English sentence) is saved as three items and the job total is their sum (1700). Render it as the form's task table. An undo or a deleted update removes its items. `minutes` is always null for now (not read from speech yet). If the amount of an update with items is corrected so that the items no longer add up, `items` leaves them out; an undo brings them back.
+- **Job summaries (list and detail) gain `paid`, `advance`, `due_amount` and `visit_time`.** `paid` is the money received (never above `total`), `due_amount` is `total - paid`. `advance` is what was received before the work was marked done; a solo worker's first update is already "done", so it reads 0 there. `visit_time` is `"HH:MM"` (24 hour clock) when a visit time was said with a new job or an update ("naya job Priya, geyser ki repair, kal subah 10 baje", "shaam 5 baje", "3:30 baje", "10 am"); "kal" or "aaj" before it sets the due day. Otherwise null.
 - **`payment` can be `"partial"`:** the last word was "received" but `paid` is below `total` ("500 advance mila" on a 1700 job: paid 500, due 1200). "1200 mil gaye" then makes it `"received"`. Insight rows grouped by payment can say `partial`.
 - **"advance diye / mila" counts as money received.**
 - **Summary questions:** "last week" / "pichhle hafte" answers `figures`; ask day by day ("din ke hisaab se", "day wise") for `series` (chart) and a list of jobs for `table`.
-- **Not done yet:** editing an amount on an update that has items leaves the items as they were; visit time and per-item minutes are not parsed.
+- **Main mic:** "total kitna aaya", "aaj kitna aaya" and "<known customer> ka kitna baaki hai" now open the accounts chat (`open_chat`, answered by `/api/ask`) instead of answering a count of today's jobs or the whole shop's pending money.
+- **Not done yet:** per-item minutes are not parsed; a visit sentence that names a new customer without "naya job" ("Michael ke ghar kal 10 baje jaana hai") is not understood; the reply to a per-customer question does not name the customer.
 
 ## Coming next, by phase (contract notes for the frontend)
 

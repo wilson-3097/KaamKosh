@@ -294,6 +294,7 @@ export async function applyNewJob(
     : undefined;
   const due = dueDate(f.due, now);
   const job = await shop.insertJob({
+    visitTime: u.visit_time ?? null,
     customerId: place.customerId,
     machineId: place.machineId,
     complaint: f.complaint,
@@ -553,6 +554,7 @@ export async function applyUpdate(
         translations: u.translations ?? {},
       });
   if (u.items && u.items.length > 0 && !costOnly) await shop.insertItems(jobId, updateId, u.items);
+  if (u.visit_time && !costOnly) await shop.setVisitTime(jobId, u.visit_time);
   await shop.recompute(jobId);
 
   const summary = await shop.summary(jobId);
