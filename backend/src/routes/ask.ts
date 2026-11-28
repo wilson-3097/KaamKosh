@@ -16,7 +16,7 @@ import {
   checkRead,
   readByModel,
 } from "../insights/ask.ts";
-import { type Read, readByRules } from "../insights/askRules.ts";
+import { type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
 import { countModel, modeFor } from "../mode.ts";
 import { once, storeOn } from "../say/pipeline.ts";
@@ -147,6 +147,9 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
           await countModel(deps.db, auth.userId, deps.now());
           read = r.read;
           modelRefused = r.read === null;
+          // A model that picks a period nobody said (it likes "today") is overruled: no period means this month.
+          if (read?.query?.period && !saysPeriod(text))
+            read = { ...read, query: { ...read.query, period: null, compare_to: null } };
         }
       }
       if (read === null && !modelRefused) {

@@ -101,6 +101,21 @@ export type RulesCtx = {
   customers: { ref: string; name: string; spoken: string | null }[];
 };
 
+/** True when the question names a period in the words the rules know (a month, "this week", "last_n" counts are left to the model). */
+export function saysPeriod(text: string): boolean {
+  const { tokens } = tokenize(text);
+  return (
+    hits(tokens, PERIODS).length > 0 ||
+    tokens.some(
+      (t) =>
+        /^\d+$/.test(t.norm) ||
+        ["din", "hafte", "mahine", "days", "weeks", "months", "saal", "year", "years"].includes(
+          t.norm,
+        ),
+    )
+  );
+}
+
 export function readByRules(text: string, ctx: RulesCtx): Read {
   const { tokens } = tokenize(text);
   const measures = [...new Set(hits(tokens, MEASURES).map((h) => h.what))];

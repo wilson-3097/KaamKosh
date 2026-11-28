@@ -397,3 +397,13 @@ test("audio with no speech key is reply 23 and saves nothing", async () => {
   const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
   assert.equal(n[0]?.n, 0);
 });
+
+test("a question that names no period is answered for this month, even when the model picks today", async () => {
+  const kit = await makeKit({ env: KEY, at: IST_NOON });
+  const t = await kit.login(...IMRAN);
+  kit.respond(() => modelSays(modelQ({ ...Q, period: { kind: "named", name: "today" } })));
+  const a = await ask(kit, t, "total income");
+  assert.ok(a.result?.kind === "figures");
+  assert.equal(a.result.period.label_en.startsWith("1–"), true, a.result.period.label_en);
+  assert.equal(a.result.figures[0]?.value, (await hisaabOf(kit, t)).earned.value);
+});
