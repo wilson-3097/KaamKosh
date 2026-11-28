@@ -156,6 +156,8 @@ export type JobDetail = {
   /** The job's priced tasks ("TV repair", 1000): the line items of its bill. Their sum is the job's total when the
    * bill was said as items. Empty for a job priced with one amount. `minutes`: the time the task takes, when said. */
   items: { id: number; description: string; amount: number; minutes: number | null }[];
+  /** "Earlier here": up to five other jobs of the same customer, newest first (none when the job has no customer). */
+  earlier: { id: number; number: number; at: string; work: string | null; amount: number }[];
 };
 /**
  * PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name or a wrong amount. Answers
@@ -251,7 +253,13 @@ export type SayResponse = {
   reply_parts?: { title: Line; line: Line };
   card: Card | null;
   ms: { stt: number; nlu: number; total: number };
+  /** Read back, then save: present only when the request sent `hold=true` and the sentence would change something.
+   * Nothing is saved yet; `reply` is the read-back. Commit, cancel, or say nothing for `commit_after_ms`. */
+  held?: { id: string; commit_after_ms: number };
 };
+
+/** POST /api/held/:id/commit and /cancel. Safe to repeat: a second call answers what the first did. */
+export type HeldResult = { status: "committed" | "cancelled"; response: SayResponse | null };
 
 /** GET /api/summary (P1 item 3): the four tiles, each with the jobs behind it, and today's line. The spoken counts
  * (reply 34) are the lengths of these lists. `kind` says which screen it is: "manager" for a team shop (any role;

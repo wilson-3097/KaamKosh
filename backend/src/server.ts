@@ -2,6 +2,7 @@
 import { buildApp } from "./app.ts";
 import { connect, purgeOld } from "./db.ts";
 import { backends, unknownInOrder } from "./llm.ts";
+import { sweepHeld } from "./say/pipeline.ts";
 import { seedIfEmpty } from "./seed.ts";
 
 const url = process.env.DATABASE_URL;
@@ -34,6 +35,14 @@ if (typos.length > 0)
 const purge = () => purgeOld(db, now()).catch((err) => app.log.error(err, "purge failed"));
 await purge();
 setInterval(purge, 3_600_000).unref();
+// Read back, then save: a held sentence whose app never called back is saved after 20 seconds.
+setInterval(
+  () =>
+    sweepHeld({ db, now, env: process.env, fetch }).catch((err) =>
+      app.log.error(err, "sweep failed"),
+    ),
+  1_000,
+).unref();
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, async () => {
     await app.close();

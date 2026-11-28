@@ -229,3 +229,23 @@ ALTER TABLE job ADD COLUMN IF NOT EXISTS advance integer NOT NULL DEFAULT 0;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS visit_time text;
 ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check;
 ALTER TABLE job ADD CONSTRAINT job_payment_check CHECK (payment IN ('received', 'pending', 'partial'));
+
+-- Read back, then save (voice-first plan, Phase 1b): a sentence the app asked to hold waits here, understood and
+-- checked, until the app commits it, cancels it, or the server commits it after 20 seconds.
+CREATE TABLE IF NOT EXISTS held_save (
+  id text PRIMARY KEY,
+  session_id text NOT NULL REFERENCES session (id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES "user" (id),
+  shop_id integer NOT NULL REFERENCES shop (id),
+  role text NOT NULL,
+  client_id text NOT NULL,
+  token text NOT NULL,
+  input jsonb NOT NULL,
+  understood jsonb,
+  response text NOT NULL,
+  state text NOT NULL DEFAULT 'held' CHECK (state IN ('held', 'committing', 'committed', 'cancelled')),
+  result text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS held_save_open ON held_save (created_at) WHERE state = 'held';
+ALTER TABLE held_save ENABLE ROW LEVEL SECURITY;

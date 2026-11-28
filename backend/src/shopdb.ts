@@ -332,6 +332,19 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       [jobId, shopId],
     );
 
+  // The customer's other live jobs, newest first: "Earlier here" on the job page.
+  const earlierOf = (jobId: number, customerId: number) =>
+    db.query<{ id: number; number: number; at: string; work: string | null; amount: number }>(
+      `SELECT j.id, j.number, coalesce(j.completed_at, j.created_at) AS at, j.total AS amount,
+              (SELECT coalesce(u.work_done, u.diagnosis) FROM job_update u
+                WHERE u.job_id = j.id AND u.deleted_at IS NULL AND coalesce(u.work_done, u.diagnosis) IS NOT NULL
+                ORDER BY u.id DESC LIMIT 1) AS work
+         FROM job j
+        WHERE j.shop_id = $2 AND j.customer_id = $3 AND j.id <> $1 AND j.deleted_at IS NULL
+        ORDER BY coalesce(j.completed_at, j.created_at) DESC, j.id DESC LIMIT 5`,
+      [jobId, shopId, customerId],
+    );
+
   // A shop's name and kind never change, so one read serves every caller of this accessor.
   let info: Promise<ShopInfo> | undefined;
   function shop(): Promise<ShopInfo> {
@@ -511,6 +524,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         timeline,
         changes,
         items: await itemsOf(id),
+        earlier: row.customer_id === null ? [] : await earlierOf(row.id, row.customer_id),
       };
     },
 

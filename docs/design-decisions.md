@@ -100,3 +100,7 @@ Wilson asked that every job be stored as listed fields a form can show: where, w
 ## 28 Nov, night: visit time is read by the rules only
 
 `Understood.visit_time` ("HH:MM") is read from "subah 10 baje", "3:30 baje", "10 am" by the parser and carried through the model path by `withRulesFill`. The model schema was not widened: a time is a fact the rules read exactly, and a model that guesses a clock time is a wrong visit. It is saved on the job, not logged, so an undo does not clear it. A visit sentence with an unknown name and no "naya job" is still not understood: reading it as a new job made jobs with no customer.
+
+## 28 Nov, late night: read back, then save is opt-in and preview-by-rollback
+
+The held reply is built by running the real save inside a transaction that is rolled back, so the reply and card can never differ from what a commit saves. The app opts in with `hold=true`: the shipped frontend is unchanged until it sends it. The commit re-runs the stored understood reading (no model call). The server sweep lives in `server.ts`, not `buildApp`, so tests stay exact (`sweepHeld` is tested directly).

@@ -60,6 +60,17 @@ Fields were only added; `payment` gained a value.
 - **Main mic:** "total kitna aaya", "aaj kitna aaya" and "<known customer> ka kitna baaki hai" now open the accounts chat (`open_chat`, answered by `/api/ask`) instead of answering a count of today's jobs or the whole shop's pending money.
 - **Not done yet:** per-item minutes are not parsed; a visit sentence that names a new customer without "naya job" ("Michael ke ghar kal 10 baje jaana hai") is not understood; the reply to a per-customer question does not name the customer.
 
+## Changed on 28 Nov, late night (read back, then save; earlier jobs) — CONTRACT CHANGE for the frontend
+
+Fields and routes were only added. Nothing changes for an app that does not send `hold`.
+
+- **`POST /api/say` takes an optional form field `hold=true`.** A sentence that would save something (card `saved`) is then **not saved**: the reply carries `held: { id, commit_after_ms: 4000 }`, `reply` is the read-back (the facts without the closing "Saved."), and `card.can_undo` is false. Questions, answers and errors are never held and come back as before.
+- **`POST /api/held/:id/commit`** saves it now (the same save as without `hold`, run for real); **`POST /api/held/:id/cancel`** drops it. Both answer `{ status: "committed" | "cancelled", response: SayResponse | null }` and are safe to repeat (a second call answers what the first did; a commit after a cancel stays cancelled). Another user's id is a 404; a call while the commit is running is a 409 `in_progress`.
+- **What the app does:** read the reply aloud, show a countdown and a cancel button, call commit when `commit_after_ms` passes in silence (or on "haan" or a tap), cancel on "nahi" or a tap.
+- **Spoken answers:** while a sentence is held, a next sentence of only "haan", "theek hai", "ok", "save karo" (and the Devanagari forms) commits it and answers with the saved response; "nahi", "cancel", "rehne do" drops it (`intent: "cancel_held"`, reply "Okay, nothing saved."). Any other sentence commits the held one first, then runs, so "nahi, 1200" corrects the record just saved.
+- **If the app never calls back,** the server saves the held sentence after 20 seconds.
+- **`GET /api/jobs/:id` returns `earlier: { id, number, at, work, amount }[]`:** up to five other jobs of the same customer, newest first ("Earlier here" on the job page); empty when the job has no customer.
+
 ## Coming next, by phase (contract notes for the frontend)
 
 Shapes are final when the phase ships; each will move into the sections below in its push.
