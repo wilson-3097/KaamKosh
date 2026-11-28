@@ -287,7 +287,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | Field | Required | Value |
 |---|---|---|
 | `client_id` | yes | A fresh random string per action (see "Once only") |
-| `screen` | yes | `jobs` (the list) or `job` (a job page is open). `home` (the manager's summary screen) is accepted too |
+| `screen` | yes | The screen the mic is on: `jobs` (the list), `job` (a job page is open), `home` (the manager's home), `summary` (the Summary tab) or `mywork` (My work). Only `job` changes what the server does: it needs `job_id` |
 | `source` | yes | `typed` (the text box), `voice` (you send `audio`), `device_speech` (text from the phone's own speech recognition), `choice` (the user tapped a choice card) |
 | `text` | one of | The sentence. Up to 300 characters |
 | `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |

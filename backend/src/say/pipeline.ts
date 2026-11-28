@@ -1,7 +1,7 @@
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
-import type { CostReason, Feature, Mode, SayResponse } from "@kaamkosh/shared/types";
+import type { CostReason, Feature, Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
 import type { Db } from "../db.ts";
@@ -36,7 +36,7 @@ import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood }
 
 export type SayInput = {
   text: string;
-  screen: "jobs" | "job" | "home";
+  screen: SayScreen;
   source: "typed" | "choice" | "voice" | "device_speech";
   jobId: number | null;
   create: boolean; // P1 item 1

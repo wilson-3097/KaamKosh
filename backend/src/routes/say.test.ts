@@ -111,6 +111,15 @@ test("a malformed request is a 400", async () => {
   assert.equal(neither.status, 400);
 });
 
+test("every screen an app says things on is accepted: the Summary and My work mics too", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "1111");
+  for (const screen of ["jobs", "home", "summary", "mywork"]) {
+    const r = await kit.sayRaw(token, { screen, text: "Sharma ji ke yahan pehle kya kiya tha?" });
+    assert.equal(r.status, 200, screen);
+  }
+});
+
 test("text length: 300 Devanagari characters pass, 301 are too large", async () => {
   const kit = await makeKit();
   const token = await kit.login("9000000001", "1111");

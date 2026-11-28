@@ -211,6 +211,8 @@ export type Card =
   /** doubt: true for "which job?" and "no job by that name" (D2, D3: an amber badge), false for errors (E1, E2: red). */
   | { kind: "error"; retry: boolean; doubt: boolean }
   | { kind: "open_chat"; text: string };
+/** `screen` of POST /api/say: where the sentence was said. Only `job` changes what the server does (it needs `job_id`). */
+export type SayScreen = "jobs" | "job" | "home" | "summary" | "mywork";
 export type SayResponse = {
   mode: Mode;
   transcript: string | null;

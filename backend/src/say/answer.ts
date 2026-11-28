@@ -1,6 +1,6 @@
 // A spoken answer to the session's open question (design 6.4, P1 item 7), by rules only. The whole sentence must
 // be the answer: a new sentence that only mentions a choice's name is not one, so it is never lost to the old one.
-import type { Card } from "@kaamkosh/shared/types";
+import type { Card, SayScreen } from "@kaamkosh/shared/types";
 import {
   CONNECTORS,
   HONORIFICS,
@@ -22,7 +22,7 @@ export type OpenQuestion = {
   text: string;
   /** The sentence's Hindi side, for reply 30. */
   text_hi: string;
-  screen: "jobs" | "job" | "home";
+  screen: SayScreen;
   job_id: number | null;
   /** "Naya job banaoon?" or "Usi mein jodoon?": a yes takes the first choice. Else "which?". */
   yes_no: boolean;

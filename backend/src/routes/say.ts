@@ -1,7 +1,7 @@
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
 // step 2 (once only) is `once`; the rest is the pipeline.
 import type { Line } from "@kaamkosh/shared/strings";
-import type { Mode, SayResponse } from "@kaamkosh/shared/types";
+import type { Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
@@ -29,7 +29,7 @@ import { type Audio, transcribe } from "../stt.ts";
 import { istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 
-const SCREENS = ["jobs", "job", "home"] as const; // home: the manager home, from P1 item 3
+const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 const SOURCES = ["typed", "choice", "voice", "device_speech"] as const;
 
 type Parsed = { fields: Record<string, string>; audio: Audio | null };
