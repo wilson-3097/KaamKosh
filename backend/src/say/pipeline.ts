@@ -48,7 +48,14 @@ import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
-import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood } from "./types.ts";
+import {
+  emptyUnderstood,
+  type Intent,
+  type Note,
+  type Outcome,
+  type Req,
+  type Understood,
+} from "./types.ts";
 
 export type SayInput = {
   text: string;
@@ -290,6 +297,20 @@ type Done = {
   last: LastChange | null | undefined;
   touched?: number;
   question?: OpenQuestion | null;
+  /** The next choices a quiet "nahi, doosra wala" takes from; kept in the session until the next save. */
+  bank?: Bank | null;
+  trace?: Trace;
+};
+
+/** Phase 4: the choices left after a save. `jobs` are the customer's other open jobs, in order. */
+export type Bank = { u: Understood; notes: Note[]; jobs: number[]; at: string };
+/** What one sentence leaves in say_trace: the model's raw reading, the rules' reading, what the checks made of it. */
+export type Trace = {
+  model?: Understood | null;
+  read?: Understood;
+  checked?: Understood;
+  notes?: Note[];
+  bank?: Bank | null;
 };
 const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
@@ -332,6 +353,8 @@ async function execute(
         touched: { job_id: done.touched, at: deps.now().toISOString() },
       }),
       ...(done.question !== undefined && { question: done.question }),
+      // A save closes the old bank; the one it made, if any, replaces it.
+      ...(done.last !== undefined && { bank: done.bank ?? null }),
     });
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
@@ -353,6 +376,26 @@ async function execute(
     if (lang) res.reply_lang = lang;
     // A preview builds the reply and the card, then rolls everything back: nothing is kept.
     if (preview) throw new Preview(res);
+    if (done.trace && done.outcome !== null) {
+      const t = done.trace;
+      await q.query(
+        "INSERT INTO say_trace (shop_id, user_id, client_id, source, heard, intent, outcome, model, read, checked, notes, bank) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+        [
+          auth.shopId,
+          auth.userId,
+          meta.clientId,
+          meta.source,
+          meta.transcript,
+          done.intent,
+          done.outcome.card.kind,
+          JSON.stringify(t.model ?? null),
+          JSON.stringify(t.read ?? null),
+          JSON.stringify(t.checked ?? null),
+          JSON.stringify(t.notes ?? []),
+          JSON.stringify(done.bank ?? t.bank ?? null),
+        ],
+      );
+    }
     await storeOn(
       q,
       { sessionId: auth.sessionId, clientId: meta.clientId, token: meta.token },
@@ -398,7 +441,9 @@ export async function runSentence(
       source: input.source,
       role: auth.role,
     };
-    const done = await decide(input, auth, req, shop, q, understood ?? null, now);
+    const trace: Trace = { model: understood ?? null };
+    const done = await decide(input, auth, req, shop, q, understood ?? null, now, trace);
+    done.trace = trace;
     // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
     if (on("hands_free") && done.question === undefined && done.outcome !== null)
       done.question = null;
@@ -758,6 +803,7 @@ async function decide(
   q: Db,
   given: Understood | null,
   now: Date,
+  trace: Trace = {},
 ): Promise<Done> {
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
@@ -779,6 +825,7 @@ async function decide(
       ? undo()
       : { intent: "unknown", outcome: errorOutcome(reply.r19()), last: undefined };
   }
+  if (fast?.kind === "other_one") return otherOne(last, req, shop, q, auth.sessionId, now, trace);
   const ctx = await buildCtx(shop, pageJobId !== null);
   const history = async (u: Understood): Promise<Done> => {
     const found = await resolve(u, ctx, pageJobId, shop, { choice });
@@ -794,6 +841,7 @@ async function decide(
 
   // Step 6: understand.
   let u = given ?? parse(input.text, ctx);
+  trace.read = u;
 
   // In the hands-free window only an undo or a correction counts (design 6.6, T9).
   if (window && u.intent !== "undo" && u.intent !== "correct") return DROPPED;
@@ -868,6 +916,11 @@ async function decide(
 
   // Step 7: checks.
   const checked = check(u, input.text, ctx);
+  if ("reject" in checked) trace.notes = ["rejected" as Note];
+  else {
+    trace.checked = checked.u;
+    trace.notes = checked.notes;
+  }
   if ("reject" in checked)
     return { intent: u.intent, outcome: errorOutcome(reply.r19()), last: undefined };
 
@@ -950,8 +1003,63 @@ async function decide(
       : null;
   const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
   const opts = { asks, create: input.create, page: pageJobId };
-  return saved(
-    "update_job",
-    await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts),
+  const out = await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts);
+  const done = saved("update_job", out);
+  // The bank: a customer with more open jobs than the one the words reached keeps the others for "doosra wala".
+  const ref = checked.u.target.ref;
+  if (out.card.kind === "saved" && found.kind === "job" && found.chosen_by === "named" && ref) {
+    const others = (await shop.activeJobsOf(ref))
+      .map((j) => j.id)
+      .filter((id) => id !== found.job_id);
+    if (others.length > 0)
+      done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
+  }
+  return done;
+}
+
+const NO_OTHER = { hi: "दूसरा जॉब नहीं है।", en: "There is no other job to move it to." };
+
+/**
+ * "nahi, doosra wala" right after a save: the same sentence goes to the customer's next open job, with no question.
+ * The first save is taken back and the sentence is applied again, so the history shows one change, on the right job.
+ */
+async function otherOne(
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  sessionId: string,
+  now: Date,
+  trace: Trace,
+): Promise<Done> {
+  const rows = await q.query<{ bank: Bank | null }>(
+    "SELECT context -> 'bank' AS bank FROM session WHERE id = $1",
+    [sessionId],
   );
+  const bank = rows[0]?.bank;
+  const fresh =
+    bank && last?.kind === "update" && now.getTime() - new Date(bank.at).getTime() < RECENT_MS;
+  const next = fresh ? bank.jobs[0] : undefined;
+  trace.bank = bank ?? null;
+  if (!bank || next === undefined)
+    return { intent: "other_one", outcome: errorOutcome(NO_OTHER), last: undefined };
+  const undone = await applyUndo(last, req, shop, now);
+  if (!undone.cleared) return { intent: "other_one", outcome: undone, last: undefined };
+  const out = await applyUpdate(
+    bank.u,
+    { kind: "job", job_id: next, chosen_by: "named" },
+    req,
+    bank.notes,
+    shop,
+    now,
+    { asks: false, create: false, page: null },
+  );
+  const rest = bank.jobs.slice(1);
+  return {
+    intent: "other_one",
+    outcome: out,
+    last: out.change ?? null,
+    touched: next,
+    bank: rest.length > 0 ? { ...bank, jobs: rest, at: now.toISOString() } : null,
+  };
 }

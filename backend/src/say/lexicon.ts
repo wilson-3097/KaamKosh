@@ -42,6 +42,11 @@ export function findPhrase(
 
 export const UNDO = phrases("hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए");
 export const NAHI_ALONE = phrases("nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है");
+/** "nahi, doosra wala": the same sentence, for the customer's next open job (Phase 4, quiet self-correction). */
+export const OTHER_ONE = phrases(
+  "doosra wala, dusra wala, doosra job, dusra job, doosra, dusra, doosri wali, doosri, other one, the other one, next one",
+  "दूसरा वाला, दूसरा जॉब, दूसरा, दूसरी वाली, दूसरी",
+);
 export const CORRECTION_START = phrases("nahi, nahin, nhi, galat", "नहीं, नही, गलत");
 export const NEW_JOB = phrases(
   "naya job, new job, job banao, job bana do, job card banao",

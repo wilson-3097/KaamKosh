@@ -249,3 +249,25 @@ CREATE TABLE IF NOT EXISTS held_save (
 );
 CREATE INDEX IF NOT EXISTS held_save_open ON held_save (created_at) WHERE state = 'held';
 ALTER TABLE held_save ENABLE ROW LEVEL SECURITY;
+
+-- Phase 4: one internal trace per sentence, for learning and debugging. Never sent to the phone. Unlike request_log
+-- it is not deleted with the session; it goes with its shop. "bank" holds the next choices (the other open jobs of
+-- the customer, the other numbers said) that a quiet "nahi, doosra wala" takes from.
+CREATE TABLE IF NOT EXISTS say_trace (
+  id bigserial PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id) ON DELETE CASCADE,
+  user_id integer NOT NULL,
+  client_id text NOT NULL,
+  source text NOT NULL,
+  heard text,
+  intent text,
+  outcome text,
+  model jsonb,
+  read jsonb,
+  checked jsonb,
+  notes jsonb,
+  bank jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS say_trace_shop ON say_trace (shop_id, created_at);
+ALTER TABLE say_trace ENABLE ROW LEVEL SECURITY;

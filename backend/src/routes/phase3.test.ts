@@ -96,3 +96,35 @@ test("a job made by mistake is removed by voice and 'undo' brings it back; a tec
   const no = await kit.say(raju, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
   assert.notEqual(no.receipt?.status, "done");
 });
+
+// ---------------------------------------------------------------- Phase 4: the trace and the quiet "doosra wala"
+
+test("'nahi, doosra wala' moves the last save to the customer's next open job; a trace is kept for each sentence", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  // A second open job for the same entry, so the first sentence has a choice to make.
+  const made = await kit.say(t, {
+    text: "naya job Sharma ji ki Swift, wheel alignment",
+    create: "true",
+  });
+  assert.equal(made.receipt?.status, "saved", made.reply?.en);
+  const a = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 800" });
+  assert.equal(a.receipt?.status, "saved", a.reply?.en);
+  const first = a.card?.kind === "saved" ? a.card.job.id : null;
+  const b = await kit.say(t, { text: "nahi, doosra wala" });
+  assert.equal(b.intent, "other_one", b.reply?.en);
+  const second = b.card?.kind === "saved" ? b.card.job.id : null;
+  assert.ok(second !== null && second !== first, JSON.stringify(b.card));
+  const total = async (id: number | null) =>
+    (await kit.db.query<{ total: number }>("SELECT total FROM job WHERE id = $1", [id]))[0]?.total;
+  assert.equal(await total(second), 800);
+  assert.notEqual(await total(first), 800);
+  const traces = await kit.db.query<{ heard: string; intent: string; bank: unknown }>(
+    "SELECT heard, intent, bank FROM say_trace ORDER BY id",
+  );
+  assert.ok(traces.some((r) => r.heard === "Sharma ji ki Swift ka brake pad laga 800" && r.bank));
+  assert.ok(traces.some((r) => r.intent === "other_one"));
+  // Nothing left in the bank: a second "doosra wala" says so and saves nothing.
+  const c = await kit.say(t, { text: "doosra wala" });
+  assert.match(c.reply?.en ?? "", /no other job/);
+});

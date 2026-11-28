@@ -26,6 +26,7 @@ export type ParseCtx = {
 export type Fast =
   | { kind: "undo" }
   | { kind: "undo_if_recent" }
+  | { kind: "other_one" }
   | { kind: "history_unnamed" }
   | null;
 

@@ -959,3 +959,7 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 - "yeh job galti se bana, hata do" → `intent: "remove_job"`: a soft delete, `receipt.status: "done"`, taken back by "undo" ("The job is back."). With no name and no job page, "yeh job" is the job this session just touched (the 2-minute rule). Not for a technician (403 reply), not for a job the manager has confirmed.
 - "yeh job mujhe do" / "mere naam kar do" → the speaker takes the job (a technician may only assign themselves).
 - "mera aaj ka kaam" / "my jobs" → `intent: "ask_mine"`: the speaker's own open jobs as an `answer` card (a solo shop: every open job).
+
+**Quiet self-correction and the sentence trace (Phase 4, slice 1).**
+- "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 2 minutes) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
+- Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and, unlike `request_log`, is not pruned or deleted with the session; it goes with its shop.
