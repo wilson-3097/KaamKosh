@@ -242,6 +242,51 @@ export type Card =
   /** doubt: true for "which job?" and "no job by that name" (D2, D3: an amber badge), false for errors (E1, E2: red). */
   | { kind: "error"; retry: boolean; doubt: boolean }
   | { kind: "open_chat"; text: string };
+/** What to do next, so the user is not asked to speak and confirm again and again. */
+export type NextAction =
+  | { action: "undo"; label: Line }
+  | { action: "commit" | "cancel"; label: Line; held_id: string }
+  /** Say this (an example sentence in `hint`) to carry on or fix it. */
+  | { action: "say"; label: Line; hint: Line }
+  /** A choice that answers a question: send `text` as `source: "choice"` with `job_id` / `create`. */
+  | { action: "choose"; label: Line; text: string; job_id?: number; create?: boolean }
+  | { action: "open_job"; label: Line; job_id: number }
+  | { action: "open_chat"; label: Line; text: string }
+  | { action: "retry" | "type" | "ask_manager" | "ok"; label: Line };
+
+/** Every reply says: what happened, what was updated, whether it worked, why not, and what to do next. */
+export type Receipt = {
+  /** saved: kept. held: read back, not saved yet. answered: a read. needs_input: asks a choice. done: an action
+   * finished (undo, the OK). failed: nothing was saved. */
+  status: "saved" | "held" | "answered" | "needs_input" | "done" | "failed";
+  /** true: it worked. false: it failed. null: waiting for the user's choice. */
+  ok: boolean | null;
+  /** Whether anything was written to the database. */
+  saved: boolean;
+  /** What happened, in both scripts (the reply). */
+  what: Line;
+  /** What was updated: each field with its old and new value (from is null for a new value). */
+  changes: { field: string; label: Line; from: string | number | null; to: string | number }[];
+  created: { type: "job" | "payment" | "items"; id: number | null; label: Line }[];
+  updated: { type: "job"; id: number; label: Line }[];
+  removed: { type: "job" | "update"; id: number | null; label: Line }[];
+  /** Why it failed: a stable code (no_open_job, not_understood, not_allowed, job_locked, undo_refused, ...). */
+  reason: { code: string; text: Line } | null;
+  /** The sentence was saved but something was not clear (amount_unclear, two_amounts). */
+  warnings: { code: string; text: Line }[];
+  next: NextAction[];
+  /** The job as it stands now, its line items and its money, when the reply is about a job. */
+  job: JobSummary | null;
+  items: { id: number; description: string; amount: number; minutes: number | null }[];
+  money: {
+    total: number;
+    paid: number;
+    advance: number;
+    due_amount: number;
+    payment: JobSummary["payment"];
+  } | null;
+};
+
 /** `screen` of POST /api/say: where the sentence was said. Only `job` changes what the server does (it needs `job_id`). */
 export type SayScreen = "jobs" | "job" | "home" | "summary" | "mywork";
 export type SayResponse = {
@@ -256,6 +301,8 @@ export type SayResponse = {
   /** Read back, then save: present only when the request sent `hold=true` and the sentence would change something.
    * Nothing is saved yet; `reply` is the read-back. Commit, cancel, or say nothing for `commit_after_ms`. */
   held?: { id: string; commit_after_ms: number };
+  /** The detailed answer: what happened, what changed, success or failure, why, and what to do next. */
+  receipt?: Receipt;
 };
 
 /** POST /api/held/:id/commit and /cancel. Safe to repeat: a second call answers what the first did. */

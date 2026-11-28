@@ -26,6 +26,7 @@ import {
   type SayInput,
   storeResponse,
 } from "../say/pipeline.ts";
+import { receiptOf } from "../say/receipt.ts";
 import { rulesDecide, withRulesFill } from "../say/reconcile.ts";
 import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
@@ -62,7 +63,7 @@ function plain(
   transcript: string | null,
   timing = { stt: 0, nlu: 0 },
 ): SayResponse {
-  return {
+  const res: SayResponse = {
     mode,
     transcript,
     intent: "unknown",
@@ -70,6 +71,8 @@ function plain(
     card: { kind: "error", retry, doubt: false },
     ms: { ...timing, total: timing.stt + timing.nlu },
   };
+  const receipt = receiptOf(res);
+  return receipt ? { ...res, receipt } : res;
 }
 
 /** The shop's names for the speech service: members first, then customers and vehicles, most recent first. */
@@ -273,6 +276,22 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
             card: { kind: "done", can_undo: false },
             ms: { ...timing, total: timing.stt + timing.nlu },
           };
+          const rc = receiptOf(res);
+          if (rc)
+            res.receipt = {
+              ...rc,
+              what: res.reply as Line,
+              next: [
+                {
+                  action: "say",
+                  label: { en: "Say it again", hi: "दोबारा बोलिए" },
+                  hint: {
+                    en: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    hi: "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500",
+                  },
+                },
+              ],
+            };
           await storeResponse(deps.db, claimed, res, input.source);
           return res;
         }

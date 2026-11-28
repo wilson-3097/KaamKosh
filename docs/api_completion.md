@@ -74,6 +74,20 @@ Fields and routes were only added. Nothing changes for an app that does not send
 - **If the app never calls back,** the server saves the held sentence after 20 seconds.
 - **`GET /api/jobs/:id` returns `earlier: { id, number, at, work, amount }[]`:** up to five other jobs of the same customer, newest first ("Earlier here" on the job page); empty when the job has no customer.
 
+## Changed on 28 Nov, late night (the receipt on every reply) — CONTRACT CHANGE for the frontend
+
+`POST /api/say`, `/api/undo`, `/api/held/:id/commit` and the other action routes that answer a `SayResponse` now carry **`receipt`** (added; nothing removed). It answers, in both scripts: what happened, what was updated, did it work, if not why, and what next, so the app does not have to ask the user to speak and confirm again.
+
+- `status`: `saved` (kept) | `held` (read back, not saved yet) | `answered` (a read) | `needs_input` (a choice is asked) | `done` (an undo, the OK) | `failed` (nothing saved).
+- `ok`: `true` worked, `false` failed, `null` waiting for the user's choice. `saved`: whether anything was written.
+- `what`: the reply. `changes[]`: `{ field, label, from, to }`, with the old amount in `from` for a correction. `created[]` (a job, the line items, a payment note), `updated[]`, `removed[]`.
+- `reason`: `{ code, text }` on failure. Codes: `no_open_job`, `job_unclear`, `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`, `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`, `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`.
+- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`.
+- `next[]`: what to do now. `action` is `undo`, `commit` / `cancel` (with `held_id`), `say` (with an example sentence in `hint`), `choose` (send `text` back with `source: "choice"`, `job_id`, `create`), `open_job`, `open_chat`, `retry`, `type`, `ask_manager` or `ok`.
+- `job`, `items`, `money`: the job as it stands now with its line items and `{ total, paid, advance, due_amount, payment }`, when the reply is about a job.
+
+Every voice state drawn in the web "voice panel, every state" screen has a receipt: saved, new job, no job for the name (`no_open_job` with a say hint to start one), several jobs fit, which job (`needs_input`), amount not clear (`warnings`), two amounts, correction (from and to), undo, nothing heard, no network, no mic, not understood, job closed, only the manager, not available yet, sab theek hai.
+
 ## Coming next, by phase (contract notes for the frontend)
 
 Shapes are final when the phase ships; each will move into the sections below in its push.

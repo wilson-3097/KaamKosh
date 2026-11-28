@@ -104,3 +104,7 @@ Wilson asked that every job be stored as listed fields a form can show: where, w
 ## 28 Nov, late night: read back, then save is opt-in and preview-by-rollback
 
 The held reply is built by running the real save inside a transaction that is rolled back, so the reply and card can never differ from what a commit saves. The app opts in with `hold=true`: the shipped frontend is unchanged until it sends it. The commit re-runs the stored understood reading (no model call). The server sweep lives in `server.ts`, not `buildApp`, so tests stay exact (`sweepHeld` is tested directly).
+
+## 28 Nov, late night: the receipt is derived from the response
+
+`say/receipt.ts` builds the receipt from the finished `SayResponse` (card, reply, intent), inside the same transaction so the job's items are current, and the reason code from the closed set of failure replies. No reply path can skip it: `execute`, the plain failures of the route, the spoken cancel and the held reply all pass through it. A held reply's receipt is the same facts with `commit` and `cancel` as the first next actions.

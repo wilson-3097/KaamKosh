@@ -39,6 +39,7 @@ import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
+import { heldReceipt, receiptOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
@@ -337,6 +338,9 @@ async function execute(
       card: done.outcome?.card ?? null,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
+    const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
+    const receipt = receiptOf(res, jobId === null ? [] : await shop.items(jobId));
+    if (receipt) res.receipt = receipt;
     // A preview builds the reply and the card, then rolls everything back: nothing is kept.
     if (preview) throw new Preview(res);
     await storeOn(
@@ -431,6 +435,7 @@ async function hold_(
     reply: readBack(res.reply),
     card: res.card?.kind === "saved" ? { ...res.card, can_undo: false } : res.card,
     held: { id, commit_after_ms: HELD_COMMIT_MS },
+    ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
   await deps.db.query(
     `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
