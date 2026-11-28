@@ -14,6 +14,7 @@ import {
   isFinalFailure,
   slowDownWords,
   useVoice,
+  VoiceContext,
   VoiceProvider,
 } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
@@ -51,7 +52,7 @@ const saved = {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup(permission = "granted") {
+function setup(permission = "granted", { kind = "recognition" } = {}) {
   const engine = fakeEngine();
   const speech = {
     speak: vi.fn(),
@@ -62,13 +63,13 @@ function setup(permission = "granted") {
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, "invalidateQueries");
   const caps = {
-    pickEngine: () => "recognition",
+    pickEngine: () => kind,
     micPermission: async () => (typeof permission === "function" ? permission() : permission),
   };
   const wrapper = ({ children }) => (
     <QueryClientProvider client={client}>
       <LanguageProvider initial="en">
-        <VoiceProvider engines={{ recognition: engine }} capabilities={caps} speech={speech}>
+        <VoiceProvider engines={{ [kind]: engine }} capabilities={caps} speech={speech}>
           {children}
         </VoiceProvider>
       </LanguageProvider>
@@ -113,7 +114,7 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.phase).toBe("reply");
     expect(hook.result.current.highlightJobId).toBe(7);
     expect(setMode).toHaveBeenCalled();
-    expect(invalidate).toHaveBeenCalledTimes(4);
+    expect(invalidate).toHaveBeenCalledTimes(6);
     expect(speech.speak).toHaveBeenCalledWith("Saved", "en");
     act(() => hook.result.current.dismiss());
     expect(hook.result.current.phase).toBe("idle");
@@ -246,7 +247,7 @@ describe("VoiceProvider", () => {
       await tick();
     });
     expect(hook.result.current.phase).toBe("idle");
-    expect(invalidate).toHaveBeenCalledTimes(4);
+    expect(invalidate).toHaveBeenCalledTimes(6);
   });
 
   it("present() closes an open mic so a new sentence can start after it", async () => {
@@ -269,7 +270,7 @@ describe("VoiceProvider", () => {
     const { hook, invalidate, speech } = setup();
     act(() => hook.result.current.present(saved, { show: false }));
     expect(hook.result.current.phase).toBe("idle");
-    expect(invalidate).toHaveBeenCalledTimes(4);
+    expect(invalidate).toHaveBeenCalledTimes(6);
     expect(speech.speak).not.toHaveBeenCalled();
   });
 
@@ -457,9 +458,78 @@ describe("VoiceProvider", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       expect(hook.result.current.phase).toBe("idle");
-      expect(invalidate).toHaveBeenCalledTimes(4);
+      expect(invalidate).toHaveBeenCalledTimes(6);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("is silent on a desktop-class pointer", async () => {
+    window.matchMedia = (query) => ({
+      matches: query === "(hover: hover) and (pointer: fine)",
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    try {
+      const { hook, speech } = setup();
+      apiMock.say.mockResolvedValue(saved);
+      await act(async () => {
+        hook.result.current.submitText("hello");
+      });
+      await act(async () => {});
+      expect(hook.result.current.phase).toBe("reply");
+      expect(speech.speak).not.toHaveBeenCalled();
+    } finally {
+      delete window.matchMedia;
+    }
+  });
+
+  it("refreshes hisaab and the customer page after a save", async () => {
+    const { hook, invalidate } = setup();
+    apiMock.say.mockResolvedValue(saved);
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["hisaab"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["customer"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["jobs"] });
+  });
+
+  it("says when a recording is kept for Retry", async () => {
+    const { hook, engine } = setup("granted", { kind: "recorder" });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    apiMock.say.mockRejectedValue({ code: "network", status: 0 });
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      engine.calls[0].resolve({
+        blob: new Blob(["x"], { type: "audio/webm" }),
+        filename: "speech.webm",
+        type: "audio/webm",
+      });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("network");
+    expect(hook.result.current.keptRecording).toBe(true);
+    act(() => hook.result.current.dismiss());
+    expect(hook.result.current.keptRecording).toBe(false);
+    await act(async () => {
+      hook.result.current.submitText("typed sentence");
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("network");
+    expect(hook.result.current.keptRecording).toBe(false);
+  });
+
+  it("hands its context to whoever supplies a value", () => {
+    const wrapper = ({ children }) => (
+      <VoiceContext.Provider value={{ phase: "reply" }}>{children}</VoiceContext.Provider>
+    );
+    const { result } = renderHook(() => useVoice(), { wrapper });
+    expect(result.current.phase).toBe("reply");
   });
 });

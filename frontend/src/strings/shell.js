@@ -1,22 +1,52 @@
-// Words of the app frame: the header, the top bar and the account menu.
-// "बंद करें" / "Close" is the canvas aria-label of the web menu's click-catcher (W16);
-// "टीम कोड" / "Team code" is the canvas label of the sign-up field (J5).
-// "shell.unreachable" is not drawn: the screen shown while a kept session cannot be checked.
+// Words of the shells: the phone header, the web top nav, both account menus, and the language
+// words every start page shares. From en/hi-imran-menu, en/hi-web-imran-menu, en/hi-web-meena-home,
+// en/hi-web-raju-jobs and en/hi-raju-jobs. Not drawn: shell.unreachable (the screen shown while a
+// kept session cannot be checked), shell.teamCode (ARCHITECTURE 10.12; the canvas's sign-up field
+// label), lang.choose, lang.hi.name, lang.en.name (the /language page, ARCHITECTURE 10.2).
+// "Account menu" stays English in hi, as the hi artboards draw it.
 export default {
   hi: {
-    "shell.sections": "हिस्से",
-    "shell.account": "खाता",
-    "shell.close": "बंद करें",
+    "nav.home": "Home",
+    "nav.jobs": "काम",
+    "nav.jobCards": "Job card",
+    "nav.hisaab": "हिसाब",
+    "nav.ask": "पूछिए",
+    "nav.mywork": "मेरा काम",
+    "shell.main": "मुख्य",
+    "shell.accountMenu": "Account menu",
     "shell.language": "भाषा",
-    "shell.teamCode": "टीम कोड",
+    "shell.mywork": "मेरा काम",
+    "shell.logout": "Logout करें",
+    "shell.worksAlone": "{trade} · अकेले",
+    "shell.teamCode": "Team code",
     "shell.unreachable": "सर्वर से बात नहीं हो पा रही।",
+    "shell.close": "बंद करें",
+    "lang.hi": "हिं",
+    "lang.en": "EN",
+    "lang.hi.name": "हिंदी",
+    "lang.en.name": "English",
+    "lang.choose": "भाषा चुनिए",
   },
   en: {
-    "shell.sections": "Sections",
-    "shell.account": "Account",
-    "shell.close": "Close",
+    "nav.home": "Home",
+    "nav.jobs": "Jobs",
+    "nav.jobCards": "Job cards",
+    "nav.hisaab": "Hisaab",
+    "nav.ask": "Ask",
+    "nav.mywork": "My work",
+    "shell.main": "Main",
+    "shell.accountMenu": "Account menu",
     "shell.language": "Language",
+    "shell.mywork": "My work",
+    "shell.logout": "Log out",
+    "shell.worksAlone": "{trade} · works alone",
     "shell.teamCode": "Team code",
     "shell.unreachable": "Cannot reach the server.",
+    "shell.close": "Close",
+    "lang.hi": "हिं",
+    "lang.en": "EN",
+    "lang.hi.name": "हिंदी",
+    "lang.en.name": "English",
+    "lang.choose": "Choose language",
   },
 };

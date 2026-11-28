@@ -1,0 +1,128 @@
+// The reads of the app, as hooks: each a thin `useQuery` on a seam call. A page does not write
+// its own, so a key, a poll and an option live in one place. Saves are the pages' own
+// `useMutation`s; after a save the voice provider invalidates these keys.
+
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { api } from "@/api/index.js";
+import { useSession } from "@/session/index.jsx";
+import { costRequestsOf } from "./derive.js";
+import { KEYS } from "./keys.js";
+
+/** How often a list or a job asks again, where the server says the screen refreshes (5 s). */
+export const REFRESH_MS = 5000;
+
+/** The poll of a read: on only when the account has the `refresh` feature. */
+function usePollMs() {
+  const { me } = useSession();
+  return (me?.features ?? []).includes("refresh") ? REFRESH_MS : false;
+}
+
+/** The shop's jobs. */
+export function useJobs() {
+  const refetchInterval = usePollMs();
+  return useQuery({ queryKey: KEYS.jobs, queryFn: () => api.jobs(), refetchInterval });
+}
+
+/** One job in full; waits for a whole-number id. */
+export function useJob(id) {
+  const refetchInterval = usePollMs();
+  const number = Number(id);
+  return useQuery({
+    queryKey: KEYS.job(number),
+    queryFn: () => api.job(number),
+    enabled: Number.isInteger(number) && number > 0,
+    refetchInterval,
+  });
+}
+
+/** The home page's numbers: a manager's counts and lists, or a solo worker's money. */
+export function useSummary() {
+  return useQuery({ queryKey: KEYS.summary, queryFn: () => api.summary() });
+}
+
+/** The person's finished work and the link they share. */
+export function useMyWork() {
+  return useQuery({ queryKey: KEYS.mywork, queryFn: () => api.myWork() });
+}
+
+/** The public page behind a shared link. */
+export function usePassport(token) {
+  return useQuery({
+    queryKey: KEYS.passport(token),
+    queryFn: () => api.passport(token),
+    enabled: Boolean(token),
+  });
+}
+
+/** The accounts of a month ("YYYY-MM"; this month when none). Switching month keeps the old page up. */
+export function useHisaab(month) {
+  return useQuery({
+    queryKey: KEYS.hisaab(month),
+    queryFn: () => api.hisaab({ month }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The accounts chat, fetched again every time its page opens. */
+export function useChat() {
+  return useQuery({ queryKey: KEYS.chat, queryFn: () => api.chat(), refetchOnMount: "always" });
+}
+
+/** A customer's page. */
+export function useCustomer(id) {
+  const number = Number(id);
+  return useQuery({
+    queryKey: KEYS.customer(number),
+    queryFn: () => api.customer(number),
+    enabled: Number.isInteger(number) && number > 0,
+  });
+}
+
+/** What the server offers before anyone is signed in (is sign-up one of them). */
+export function useHealth() {
+  return useQuery({
+    queryKey: KEYS.health,
+    queryFn: () => api.health(),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** The trade id of the passport's trade line, by its English label. */
+export function tradeIdOf(label) {
+  const en = String(label?.en ?? "").toLowerCase();
+  if (en === "electrician") return "electrician";
+  if (en === "vehicle technician") return "vehicle";
+  return "general";
+}
+
+/**
+ * A solo account's trade, which `Me` does not carry: read from the person's own passport.
+ * `{ label: Line | null, id: "electrician" | "vehicle" | "general" }`.
+ */
+export function useTrade() {
+  const { me } = useSession();
+  return useQuery({
+    queryKey: KEYS.trade,
+    queryFn: async () => {
+      const work = await api.myWork();
+      const passport = await api.passport(work.passport_token);
+      return { label: passport.trade ?? null, id: tradeIdOf(passport.trade) };
+    },
+    enabled: me?.shop?.kind === "solo",
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/**
+ * The cost requests a manager has not answered, found by reading every open job.
+ * @param {import("@/api/types.js").JobSummary[]} openJobs
+ */
+export function usePendingCostRequests(openJobs) {
+  return useQueries({
+    queries: (openJobs ?? []).map((job) => ({
+      queryKey: KEYS.job(job.id),
+      queryFn: () => api.job(job.id),
+    })),
+    combine: (results) => costRequestsOf(results.map((result) => result.data)),
+  });
+}

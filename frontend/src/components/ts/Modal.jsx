@@ -1,0 +1,66 @@
+import { Dialog } from "radix-ui";
+import { useLayoutEffect, useRef } from "react";
+
+/**
+ * Behaviour of a modal layer, no look of its own: a Radix Dialog portalled into `host` (the phone
+ * column or the web root element), with a focus trap, Escape to close and a scrim.
+ * `scrim` is a colour (SCRIM, SCRIM_WEB) or a style object for the scrim; `scrimTap` is "close"
+ * (a tap on the scrim calls `onClose`) or "none". Name the layer with `labelledBy` (the id of its
+ * heading) or with `label`. The children draw the sheet or the dialog themselves.
+ */
+export function Modal({
+  open,
+  onClose,
+  host,
+  label,
+  labelledBy,
+  scrim,
+  scrimTap = "close",
+  children,
+}) {
+  const returnTo = useRef(null);
+  // Radix has no Trigger here, so it cannot restore focus itself: remember the opener.
+  useLayoutEffect(() => {
+    if (open) returnTo.current = document.activeElement;
+  }, [open]);
+  const scrimStyle =
+    typeof scrim === "string" ? { position: "absolute", inset: "0", background: scrim } : scrim;
+  return (
+    <Dialog.Root
+      open={Boolean(open)}
+      onOpenChange={(next) => {
+        if (!next) onClose?.();
+      }}
+    >
+      <Dialog.Portal container={host ?? undefined}>
+        <Dialog.Overlay data-part="scrim" className="kk-fade-in" style={scrimStyle} />
+        <Dialog.Content
+          aria-describedby={undefined}
+          {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const el = returnTo.current;
+            if (el?.isConnected && el !== document.body) el.focus({ preventScroll: true });
+          }}
+          onPointerDownOutside={scrimTap === "none" ? (event) => event.preventDefault() : undefined}
+          style={{ display: "contents" }}
+        >
+          {labelledBy ? null : (
+            <Dialog.Title
+              style={{
+                position: "absolute",
+                width: "1px",
+                height: "1px",
+                overflow: "hidden",
+                clip: "rect(0 0 0 0)",
+              }}
+            >
+              {label}
+            </Dialog.Title>
+          )}
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

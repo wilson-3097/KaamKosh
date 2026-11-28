@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
+import { MemoryRouter, parsePath, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setToken } from "@/api";
-import { LanguageProvider } from "@/i18n/index.jsx";
-import AppRoutes, { sectionsFor } from "@/routes.jsx";
+import { LanguageProvider, translate } from "@/i18n/index.jsx";
+import AppRoutes from "@/routes.jsx";
 import { createQueryClient, SessionProvider } from "@/session/index.jsx";
+import { landingFor, sectionAt, sectionsFor } from "@/session/sections.js";
 
 vi.mock("@/api", () => {
   class ApiError extends Error {
@@ -23,39 +24,89 @@ vi.mock("@/api", () => {
   };
 });
 
-const view = vi.hoisted(() => ({ wide: false, jobsMounts: 0, go: null }));
-vi.mock("@/layouts/useIsWide.js", () => ({ useIsWide: () => view.wide }));
+const view = vi.hoisted(() => ({ wide: false, go: null }));
+vi.mock("@/layouts/useIsWide.js", () => ({
+  useIsWide: () => view.wide,
+  isWebNow: () => view.wide,
+  isDeskNow: () => view.wide,
+  WEB_QUERY: "",
+  DESK_QUERY: "",
+}));
 
-// The pages are other builders' work: each is replaced by its own name.
-vi.mock("@/features/start/LanguagePage.jsx", () => ({ default: () => "LanguagePage" }));
-vi.mock("@/features/start/LoginPage.jsx", () => ({ default: () => "LoginPage" }));
-vi.mock("@/features/start/OtpPage.jsx", () => ({ default: () => "OtpPage" }));
-vi.mock("@/features/start/SignupPage.jsx", () => ({ default: () => "SignupPage" }));
-vi.mock("@/features/start/SignupOtpPage.jsx", () => ({ default: () => "SignupOtpPage" }));
-vi.mock("@/features/start/SignupTeamPage.jsx", () => ({ default: () => "SignupTeamPage" }));
-vi.mock("@/features/jobs/JobsPage.jsx", async () => {
-  const { useEffect } = await import("react");
-  return {
-    default: () => {
-      useEffect(() => {
-        view.jobsMounts += 1;
-      }, []);
-      return "JobsPage";
-    },
-  };
-});
-vi.mock("@/features/job/JobPage.jsx", () => ({ default: () => "JobPage" }));
-vi.mock("@/features/summary/SummaryPage.jsx", () => ({ default: () => "SummaryPage" }));
-vi.mock("@/features/mywork/MyWorkPage.jsx", () => ({ default: () => "MyWorkPage" }));
-vi.mock("@/features/mywork/PassportPage.jsx", () => ({ default: () => "PassportPage" }));
+const queries = vi.hoisted(() => ({ customer: { data: undefined, error: null } }));
+vi.mock("@/data/queries.js", () => ({
+  useCustomer: () => queries.customer,
+  useTrade: () => ({ data: undefined }),
+}));
+
+vi.mock("@/features/voice/dev/PreviewVoice.jsx", () => ({ default: ({ children }) => children }));
+vi.mock("@/features/dev/DevRoutes.jsx", () => ({ default: () => "DevRoutes" }));
+vi.mock("@/features/voice/mobile/VoiceOverlay.jsx", () => ({ default: () => null }));
+vi.mock("@/features/start/web/WebSignup.jsx", () => ({
+  default: ({ step }) => `WebSignup ${step}`,
+}));
+// The leaf pages are other builders' work: each is replaced by its own name.
+vi.mock("@/features/mywork/mobile/MobilePassport.jsx", () => ({ default: () => "MobilePassport" }));
+vi.mock("@/features/mywork/web/WebPassport.jsx", () => ({ default: () => "WebPassport" }));
+vi.mock("@/features/start/mobile/MobileLanguage.jsx", () => ({ default: () => "MobileLanguage" }));
+vi.mock("@/features/start/mobile/MobileLogin.jsx", () => ({ default: () => "MobileLogin" }));
+vi.mock("@/features/start/mobile/MobileOtp.jsx", () => ({ default: () => "MobileOtp" }));
+vi.mock("@/features/start/mobile/MobileSignupName.jsx", () => ({
+  default: () => "MobileSignupName",
+}));
+vi.mock("@/features/start/mobile/MobileSignupOtp.jsx", () => ({
+  default: () => "MobileSignupOtp",
+}));
+vi.mock("@/features/start/mobile/MobileSignupKind.jsx", () => ({
+  default: () => "MobileSignupKind",
+}));
+vi.mock("@/features/start/web/WebLanguage.jsx", () => ({ default: () => "WebLanguage" }));
+vi.mock("@/features/start/web/WebLogin.jsx", () => ({ default: () => "WebLogin" }));
+vi.mock("@/features/jobs/mobile/MobileSoloJobs.jsx", () => ({ default: () => "MobileSoloJobs" }));
+vi.mock("@/features/jobs/mobile/MobileShopJobs.jsx", () => ({ default: () => "MobileShopJobs" }));
+vi.mock("@/features/jobs/web/WebSoloJobs.jsx", () => ({ default: () => "WebSoloJobs" }));
+vi.mock("@/features/jobs/web/WebShopJobs.jsx", () => ({ default: () => "WebShopJobs" }));
+vi.mock("@/features/job/mobile/MobileSoloJob.jsx", () => ({ default: () => "MobileSoloJob" }));
+vi.mock("@/features/job/mobile/MobileShopJob.jsx", () => ({ default: () => "MobileShopJob" }));
+vi.mock("@/features/job/web/WebShopJob.jsx", () => ({ default: () => "WebShopJob" }));
+vi.mock("@/features/job/web/WebSoloJob.jsx", () => ({ default: () => "WebSoloJob" }));
+vi.mock("@/features/pending/mobile/MobilePending.jsx", () => ({ default: () => "MobilePending" }));
+vi.mock("@/features/home/mobile/MobileHome.jsx", () => ({ default: () => "MobileHome" }));
+vi.mock("@/features/home/web/WebHome.jsx", () => ({ default: () => "WebHome" }));
+vi.mock("@/features/home/mobile/MobileTileList.jsx", () => ({ default: () => "MobileTileList" }));
+vi.mock("@/features/hisaab/mobile/MobileHisaab.jsx", () => ({ default: () => "MobileHisaab" }));
+vi.mock("@/features/hisaab/web/WebHisaab.jsx", () => ({ default: () => "WebHisaab" }));
+vi.mock("@/features/ask/mobile/MobileAsk.jsx", () => ({ default: () => "MobileAsk" }));
+vi.mock("@/features/ask/web/WebAsk.jsx", () => ({ default: () => "WebAsk" }));
+vi.mock("@/features/customer/web/WebCustomer.jsx", () => ({ default: () => "WebCustomer" }));
+vi.mock("@/features/mywork/mobile/MobileMyWork.jsx", () => ({ default: () => "MobileMyWork" }));
+vi.mock("@/features/mywork/web/WebMyWork.jsx", () => ({ default: () => "WebMyWork" }));
 
 const MODE = { speech: "none", nlu: "rules", limited: false };
-const FEATURES = ["new_job", "money", "manager", "my_work"];
-const person = (role) => ({
-  user: { id: 1, name: "Raju", name_hi: "राजू", role },
-  shop: { id: 1, name: "Shop", kind: role === "solo" ? "solo" : "team" },
+const ALL = [
+  "new_job",
+  "correct",
+  "manager",
+  "refresh",
+  "money",
+  "cost_request",
+  "hands_free",
+  "my_work",
+  "signup",
+  "hisaab",
+  "chat",
+];
+const TECH = ALL.filter((feature) => feature !== "hisaab" && feature !== "chat");
+const person = (role, features) => ({
+  user: { id: 1, name: "Raju", name_hi: "राजू", role, shop_name: "Shop" },
+  shop: {
+    id: 1,
+    name: "Shop",
+    kind: role === "solo" ? "solo" : "team",
+    team_code: role === "manager" ? "4WKPRX" : null,
+  },
   mode: MODE,
-  features: FEATURES,
+  features: features ?? (role === "technician" ? TECH : ALL),
 });
 
 function Where() {
@@ -64,12 +115,14 @@ function Where() {
   return (
     <>
       <output data-testid="path">{location.pathname}</output>
+      <output data-testid="search">{location.search}</output>
       <output data-testid="from">{location.state?.from ?? ""}</output>
     </>
   );
 }
 
-function open(path, { lang = "hi", me = null, state } = {}) {
+function open(path, { lang = "hi", me = null, state, wide = false } = {}) {
+  view.wide = wide;
   if (me) {
     localStorage.setItem("kk.token", JSON.stringify("t1"));
     api.me.mockResolvedValue(me);
@@ -79,7 +132,7 @@ function open(path, { lang = "hi", me = null, state } = {}) {
     <QueryClientProvider client={createQueryClient()}>
       <LanguageProvider>
         <SessionProvider>
-          <MemoryRouter initialEntries={[{ pathname: path, state }]}>
+          <MemoryRouter initialEntries={[{ ...parsePath(path), state }]}>
             <AppRoutes />
             <Where />
           </MemoryRouter>
@@ -90,12 +143,13 @@ function open(path, { lang = "hi", me = null, state } = {}) {
 }
 
 const path = () => screen.getByTestId("path").textContent;
+const search = () => screen.getByTestId("search").textContent;
 
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   view.wide = false;
-  view.jobsMounts = 0;
+  queries.customer = { data: undefined, error: null };
 });
 afterEach(cleanup);
 
@@ -103,7 +157,7 @@ describe("route guards", () => {
   it("sends a device with no language to /language", async () => {
     open("/", { lang: null });
     await waitFor(() => expect(path()).toBe("/language"));
-    expect(screen.getByText("LanguagePage")).toBeTruthy();
+    expect(screen.getByText("MobileLanguage")).toBeTruthy();
   });
 
   it("sends a signed-in page to /language first when no language is chosen", async () => {
@@ -114,50 +168,55 @@ describe("route guards", () => {
   it("sends someone signed out to /login", async () => {
     open("/");
     await waitFor(() => expect(path()).toBe("/login"));
+    expect(screen.getByText("MobileLogin")).toBeTruthy();
     expect(api.me).not.toHaveBeenCalled();
   });
 
-  it("keeps signed-in pages closed to someone signed out", async () => {
-    open("/summary");
+  it("keeps the month of a closed page in the address kept for the login", async () => {
+    open("/hisaab?month=2026-10");
     await waitFor(() => expect(path()).toBe("/login"));
+    expect(screen.getByTestId("from").textContent).toBe("/hisaab?month=2026-10");
   });
 
-  it("sends someone signed in to /jobs, from / and from a start page", async () => {
-    open("/", { me: person("solo") });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+  it("remembers the job a signed-out visitor asked for", async () => {
+    open("/jobs/7");
+    await waitFor(() => expect(path()).toBe("/login"));
+    expect(screen.getByTestId("from").textContent).toBe("/jobs/7");
+  });
+
+  it.each([
+    ["solo", "/jobs"],
+    ["manager", "/home"],
+    ["technician", "/jobs"],
+  ])("lands a %s on %s from /", async (role, expected) => {
+    open("/", { me: person(role) });
+    await waitFor(() => expect(path()).toBe(expected));
     expect(setToken).toHaveBeenCalledWith("t1");
-    cleanup();
-    open("/login", { me: person("solo") });
-    await waitFor(() => expect(path()).toBe("/jobs"));
   });
 
-  it("sends an unknown path home", async () => {
-    open("/nowhere", { me: person("manager") });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+  it.each([
+    ["solo", "/jobs"],
+    ["manager", "/home"],
+  ])("sends a signed-in %s away from /login to %s", async (role, expected) => {
+    open("/login", { me: person(role) });
+    await waitFor(() => expect(path()).toBe(expected));
   });
 
-  it("does not let a technician open /summary", async () => {
-    open("/summary", { me: person("technician") });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+  it.each([
+    ["/hisaab", "/hisaab"],
+    ["https://example.com", "/jobs"],
+    ["//evil.example", "/jobs"],
+  ])("sends a new login to the asked address %s (ends at %s)", async (from, expected) => {
+    open("/login", { me: person("solo"), state: { from } });
+    await waitFor(() => expect(path()).toBe(expected));
   });
 
-  it("lets a solo worker and a manager open /summary", async () => {
-    open("/summary", { me: person("solo") });
-    await waitFor(() => expect(screen.getByText("SummaryPage")).toBeTruthy());
-    cleanup();
-    open("/summary", { me: person("manager") });
-    await waitFor(() => expect(screen.getByText("SummaryPage")).toBeTruthy());
-  });
-
-  it.each(["technician", "solo", "manager"])("lets a %s open /my-work", async (role) => {
-    open("/my-work", { me: person(role) });
-    await waitFor(() => expect(screen.getByText("MyWorkPage")).toBeTruthy());
-    expect(path()).toBe("/my-work");
-  });
-
-  it("keeps /my-work closed when the server does not offer it", async () => {
-    open("/my-work", { me: { ...person("solo"), features: ["money"] } });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+  it.each([
+    ["manager", "/home"],
+    ["technician", "/jobs"],
+  ])("sends an unknown path of a %s to %s", async (role, expected) => {
+    open("/nowhere", { me: person(role) });
+    await waitFor(() => expect(path()).toBe(expected));
   });
 
   it("drops a refused token and ends at /login", async () => {
@@ -171,12 +230,12 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["/jobs", "hi", "सर्वर से बात नहीं हो पा रही।", "दोबारा"],
-    ["/", "en", "Cannot reach the server.", "Retry"],
-    ["/login", "en", "Cannot reach the server.", "Retry"],
+    ["/jobs", "hi", "सर्वर से बात नहीं हो पा रही।"],
+    ["/", "en", "Cannot reach the server."],
+    ["/login", "en", "Cannot reach the server."],
   ])(
     "keeps %s off the login while the kept session cannot be checked (%s)",
-    async (at, lang, line, retry) => {
+    async (at, lang, line) => {
       localStorage.setItem("kk.token", JSON.stringify("kept"));
       api.me
         .mockRejectedValueOnce(Object.assign(new Error("x"), { status: 0, code: "network" }))
@@ -184,62 +243,274 @@ describe("route guards", () => {
       open(at, { lang });
       expect((await screen.findByRole("alert")).textContent).toBe(line);
       expect(path()).toBe(at);
-      expect(screen.queryByText("LoginPage")).toBeNull();
+      expect(screen.queryByText("MobileLogin")).toBeNull();
       expect(localStorage.getItem("kk.token")).toBe(JSON.stringify("kept"));
       // Retry reaches the server: the person is where they were going, still signed in.
-      fireEvent.click(screen.getByRole("button", { name: retry }));
-      await waitFor(() => expect(screen.getByText("JobsPage")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: translate(lang, "action.retry") }));
+      await waitFor(() => expect(screen.getByText("MobileSoloJobs")).toBeTruthy());
       expect(path()).toBe("/jobs");
     },
   );
 
-  it("shows the public passport page with no session", async () => {
+  it("shows the unreachable line and Retry on the web too", async () => {
+    localStorage.setItem("kk.token", JSON.stringify("kept"));
+    api.me.mockRejectedValue(Object.assign(new Error("x"), { status: 0, code: "network" }));
+    open("/jobs", { lang: "en", wide: true });
+    expect((await screen.findByRole("alert")).textContent).toBe("Cannot reach the server.");
+    expect(screen.getByRole("button", { name: translate("en", "action.retry") })).toBeTruthy();
+  });
+
+  it("shows the public passport page with no session and no language", async () => {
     open("/p/abc", { lang: null });
-    await waitFor(() => expect(screen.getByText("PassportPage")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("MobilePassport")).toBeTruthy());
     expect(path()).toBe("/p/abc");
-  });
-
-  it("shows the job page on the phone", async () => {
-    open("/jobs/7", { me: person("technician") });
-    await waitFor(() => expect(screen.getByText("JobPage")).toBeTruthy());
-  });
-
-  it("keeps the Jobs page mounted on the web when a job is opened", async () => {
-    view.wide = true;
-    open("/jobs", { me: person("technician") });
-    await waitFor(() => expect(screen.getByText("JobsPage")).toBeTruthy());
-    act(() => view.go("/jobs/7"));
-    expect(path()).toBe("/jobs/7");
-    act(() => view.go("/jobs/8"));
-    act(() => view.go("/jobs"));
-    expect(screen.getByText("JobsPage")).toBeTruthy();
-    expect(view.jobsMounts).toBe(1);
-  });
-
-  it("remembers the address a signed-out visitor asked for", async () => {
-    open("/jobs/7");
-    await waitFor(() => expect(path()).toBe("/login"));
-    expect(screen.getByTestId("from").textContent).toBe("/jobs/7");
-  });
-
-  it("sends a new login back to that address, and ignores one that is not a path", async () => {
-    open("/login", { me: person("solo"), state: { from: "/summary" } });
-    await waitFor(() => expect(path()).toBe("/summary"));
     cleanup();
-    open("/login", { me: person("solo"), state: { from: "https://example.com" } });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+    open("/p/abc", { lang: null, wide: true });
+    await waitFor(() => expect(screen.getByText("WebPassport")).toBeTruthy());
+    expect(path()).toBe("/p/abc");
   });
 });
 
-describe("sectionsFor", () => {
-  it("gives each role its tabs", () => {
-    const keys = (me) => sectionsFor(me).map((item) => item.key);
-    expect(keys(person("solo"))).toEqual(["jobs", "summary", "mywork"]);
-    expect(keys(person("manager"))).toEqual(["jobs", "summary", "mywork"]);
+/** Opens `at` and waits for the text, or (when `expected` starts with "/") for the address. */
+async function expectAt(at, options, expected) {
+  open(at, options);
+  if (expected.startsWith("/")) {
+    const [pathname, query = ""] = expected.split("?");
+    await waitFor(() => expect(path()).toBe(pathname));
+    expect(search()).toBe(query ? `?${query}` : "");
+  } else {
+    expect(await screen.findByText(expected)).toBeTruthy();
+  }
+}
+
+describe("addresses", () => {
+  it.each([
+    ["solo", false, "MobileSoloJobs"],
+    ["technician", false, "MobileShopJobs"],
+    ["manager", false, "MobileShopJobs"],
+    ["solo", true, "WebSoloJobs"],
+    ["technician", true, "WebShopJobs"],
+  ])("/jobs of a %s (web %s) shows %s", async (role, wide, expected) => {
+    await expectAt("/jobs", { me: person(role), wide }, expected);
+  });
+
+  it.each([
+    ["solo", false, "MobileSoloJob"],
+    ["technician", false, "MobileShopJob"],
+    ["solo", true, "WebSoloJob"],
+    ["manager", true, "WebShopJob"],
+  ])("/jobs/7 of a %s (web %s) shows %s", async (role, wide, expected) => {
+    await expectAt("/jobs/7", { me: person(role), wide }, expected);
+  });
+
+  it.each(["/jobs/abc", "/jobs/0", "/jobs/-1", "/jobs/1.5"])("%s ends at /jobs", async (at) => {
+    await expectAt(at, { me: person("technician") }, "MobileShopJobs");
+    expect(path()).toBe("/jobs");
+  });
+
+  it("opens a job page of its own on the web", async () => {
+    open("/jobs", { me: person("technician"), wide: true });
+    expect(await screen.findByText("WebShopJobs")).toBeTruthy();
+    act(() => view.go("/jobs/7"));
+    expect(await screen.findByText("WebShopJob")).toBeTruthy();
+    expect(screen.queryByText("WebShopJobs")).toBeNull();
+  });
+
+  it.each([
+    ["solo", false, "MobilePending"],
+    ["manager", false, "MobilePending"],
+    ["solo", true, "/jobs?filter=pending"],
+    ["manager", true, "/home"],
+    ["technician", false, "/jobs"],
+  ])("/pending of a %s (web %s) gives %s", async (role, wide, expected) => {
+    await expectAt("/pending", { me: person(role), wide }, expected);
+  });
+
+  it("keeps /pending closed to a solo worker without money", async () => {
+    await expectAt("/pending", { me: person("solo", ["new_job"]) }, "/jobs");
+  });
+
+  it.each([
+    ["manager", false, "MobileHome"],
+    ["manager", true, "WebHome"],
+    ["solo", false, "/jobs"],
+    ["technician", false, "/jobs"],
+  ])("/home of a %s (web %s) gives %s", async (role, wide, expected) => {
+    await expectAt("/home", { me: person(role), wide }, expected);
+  });
+
+  it("keeps /home closed to a manager without the manager feature", async () => {
+    await expectAt("/home", { me: person("manager", ["new_job"]) }, "/jobs");
+  });
+
+  it.each([
+    ["/home/late", false, "MobileTileList"],
+    ["/home/nope", false, "/home"],
+    ["/home/late", true, "/jobs?view=table&filter=late"],
+    ["/home/parts", true, "/jobs?view=table&filter=waiting_parts"],
+    ["/home/open", true, "/jobs?view=table&filter=open"],
+    ["/home/awaiting", true, "/home"],
+  ])("%s (web %s) gives %s", async (at, wide, expected) => {
+    await expectAt(at, { me: person("manager"), wide }, expected);
+  });
+
+  it.each([
+    ["solo", false, "MobileHisaab"],
+    ["manager", false, "MobileHisaab"],
+    ["solo", true, "WebHisaab"],
+    ["manager", true, "WebHisaab"],
+    ["technician", false, "/jobs"],
+  ])("/hisaab of a %s (web %s) gives %s", async (role, wide, expected) => {
+    await expectAt("/hisaab", { me: person(role), wide }, expected);
+  });
+
+  it("keeps /hisaab closed to a solo worker without it", async () => {
+    await expectAt("/hisaab", { me: person("solo", TECH) }, "/jobs");
+  });
+
+  it.each([
+    ["solo", false, "MobileAsk"],
+    ["manager", false, "MobileAsk"],
+    ["solo", true, "WebAsk"],
+    ["manager", true, "WebAsk"],
+    ["technician", false, "/jobs"],
+  ])("/ask of a %s (web %s) gives %s", async (role, wide, expected) => {
+    await expectAt("/ask", { me: person(role), wide }, expected);
+  });
+
+  it("keeps /ask closed to a manager without chat", async () => {
+    await expectAt("/ask", { me: person("manager", TECH) }, "/jobs");
+  });
+
+  it.each([
+    ["/customers/8", "solo", "WebCustomer"],
+    ["/customers/8", "technician", "/jobs"],
+    ["/customers/8", "manager", "/jobs"],
+    ["/customers/abc", "solo", "/jobs"],
+  ])("%s of a %s on the web gives %s", async (at, role, expected) => {
+    await expectAt(at, { me: person(role), wide: true }, expected);
+  });
+
+  it("opens the job a phone customer address names", async () => {
+    await expectAt("/customers/8?job=5", { me: person("solo") }, "MobileSoloJob");
+    expect(path()).toBe("/jobs/5");
+  });
+
+  it.each([
+    [{ data: { jobs: [{ id: 11 }, { id: 3 }] }, error: null }, "/jobs/11"],
+    [{ data: { jobs: [] }, error: null }, "/jobs"],
+    [{ data: undefined, error: new Error("not_found") }, "/jobs"],
+  ])("opens the newest job of a phone customer (%#)", async (customer, expected) => {
+    queries.customer = customer;
+    await expectAt("/customers/8", { me: person("solo") }, expected);
+  });
+
+  it.each([
+    ["technician", false, "MobileMyWork"],
+    ["solo", false, "MobileMyWork"],
+    ["manager", false, "MobileMyWork"],
+    ["solo", true, "WebMyWork"],
+  ])("/my-work of a %s (web %s) shows %s", async (role, wide, expected) => {
+    await expectAt("/my-work", { me: person(role), wide }, expected);
+  });
+
+  it("keeps /my-work closed when the server does not offer it", async () => {
+    await expectAt("/my-work", { me: person("solo", ["money"]) }, "/jobs");
+  });
+
+  it.each([
+    ["manager", ALL, "/home"],
+    ["solo", ALL, "/hisaab"],
+    ["technician", TECH, "/jobs"],
+    ["solo", ["new_job"], "/jobs"],
+  ])("/summary of a %s goes to %s", async (role, features, expected) => {
+    await expectAt("/summary", { me: person(role, features) }, expected);
+  });
+
+  it.each([
+    ["/login", false, "MobileLogin"],
+    ["/login", true, "WebLogin"],
+    ["/login/otp", false, "MobileOtp"],
+    ["/login/otp", true, "WebLogin"],
+    ["/signup", false, "MobileSignupName"],
+    ["/signup", true, "WebSignup 1"],
+    ["/signup/otp", false, "MobileSignupOtp"],
+    ["/signup/otp", true, "WebSignup 2"],
+    ["/signup/team", false, "MobileSignupKind"],
+    ["/signup/team", true, "WebSignup 3"],
+    ["/language", true, "WebLanguage"],
+  ])("%s signed out (web %s) shows %s", async (at, wide, expected) => {
+    await expectAt(at, { wide }, expected);
+  });
+
+  it("sends /login/otp to /login on the web", async () => {
+    open("/login/otp", { wide: true });
+    await waitFor(() => expect(path()).toBe("/login"));
+  });
+
+  it("mounts the dev routes for a signed-in person", async () => {
+    await expectAt("/dev/anything", { me: person("technician") }, "DevRoutes");
+  });
+});
+
+describe("sections", () => {
+  const keys = (me) => sectionsFor(me).map((item) => item.key);
+
+  it("gives each person the sections they have", () => {
+    expect(keys(person("solo"))).toEqual([
+      "jobs",
+      "hisaab",
+      "ask",
+      "mywork",
+      "pending",
+      "customers",
+    ]);
+    expect(keys(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask", "mywork", "pending"]);
     expect(keys(person("technician"))).toEqual(["jobs", "mywork"]);
-    expect(keys({ ...person("solo"), features: [] })).toEqual(["jobs"]);
-    // My work goes by the feature alone, whatever the role.
-    expect(keys({ ...person("solo"), features: ["money"] })).toEqual(["jobs", "summary"]);
-    expect(keys({ ...person("manager"), features: ["my_work"] })).toEqual(["jobs", "mywork"]);
+    expect(keys(null)).toEqual(["jobs"]);
+    expect(keys(person("solo", []))).toEqual(["jobs", "customers"]);
+    expect(keys(person("manager", ["my_work"]))).toEqual(["jobs", "mywork"]);
+  });
+
+  it("shows these in the nav", () => {
+    const nav = (me) =>
+      sectionsFor(me)
+        .filter((item) => item.nav)
+        .map((item) => item.key);
+    expect(nav(person("solo"))).toEqual(["jobs", "hisaab", "ask", "mywork"]);
+    expect(nav(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask"]);
+    expect(nav(person("technician"))).toEqual(["jobs", "mywork"]);
+  });
+
+  it("labels Jobs by the shop and leaves pending and customers unlabelled", () => {
+    const label = (me) => sectionsFor(me).find((item) => item.key === "jobs").label;
+    expect(label(person("solo"))).toBe("nav.jobs");
+    expect(label(person("technician"))).toBe("nav.jobCards");
+    expect(label(person("manager"))).toBe("nav.jobCards");
+    for (const item of sectionsFor(person("solo")).filter((s) =>
+      ["pending", "customers"].includes(s.key),
+    )) {
+      expect(item.label).toBeNull();
+      expect(item.icon).toBeNull();
+    }
+  });
+
+  it("lands a manager on Home and everyone else on Jobs", () => {
+    expect(landingFor(person("manager"))).toBe("/home");
+    expect(landingFor(person("manager", ["new_job"]))).toBe("/jobs");
+    expect(landingFor(person("solo"))).toBe("/jobs");
+    expect(landingFor(person("technician"))).toBe("/jobs");
+    expect(landingFor(null)).toBe("/jobs");
+  });
+
+  it("finds the section of an address", () => {
+    expect(sectionAt("/jobs")).toBe("jobs");
+    expect(sectionAt("/jobs/7")).toBe("jobs");
+    expect(sectionAt("/customers/8")).toBe("jobs");
+    expect(sectionAt("/home/late")).toBe("home");
+    expect(sectionAt("/my-work")).toBe("mywork");
+    expect(sectionAt("/hisaab")).toBe("hisaab");
+    expect(sectionAt("/jobsx")).toBeNull();
+    expect(sectionAt("/p/abc")).toBeNull();
   });
 });

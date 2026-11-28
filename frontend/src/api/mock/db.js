@@ -5,7 +5,7 @@ import { istDay } from "@/lib/format.js";
 const IST_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 export const MEENA_TEAM_CODE = "MEENA2";
 
 const L = (hi, en) => ({ hi, en });
@@ -447,5 +447,6 @@ export function seed(nowDate = new Date()) {
     changes: [],
     sessions: {},
     signups: {},
+    chats: {},
   };
 }

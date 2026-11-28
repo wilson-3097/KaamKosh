@@ -155,8 +155,13 @@ export const api = {
    * @param {import("./types.js").SayRequest} request
    * @returns {Promise<import("./types.js").SayResponse>}
    */
-  say: ({ screen, source, text, audio, job_id, create, client_id }) =>
-    call("say", [{ screen, source, text, audio, job_id, create }], true, client_id),
+  say: ({ screen, source, text, audio, job_id, create, hold, in_cancel_window, client_id }) =>
+    call(
+      "say",
+      [{ screen, source, text, audio, job_id, create, hold, in_cancel_window }],
+      true,
+      client_id,
+    ),
   /** @returns {Promise<import("./types.js").SayResponse>} */
   undo: () => call("undo", [], true),
   /** @returns {Promise<import("./types.js").ManagerSummary | import("./types.js").SoloSummary>} */
@@ -174,6 +179,41 @@ export const api = {
   myWork: () => call("myWork", []),
   /** @returns {Promise<import("./types.js").Passport>} */
   passport: (passportToken) => call("passport", [passportToken]),
+  /**
+   * The accounts: a month ("YYYY-MM", this India month by default). Not for a technician.
+   * @param {{ month?: string }} [options]
+   * @returns {Promise<import("./types.js").Hisaab>}
+   */
+  hisaab: ({ month } = {}) => call("hisaab", [given({ month })]),
+  /** @returns {Promise<{ messages: import("./types.js").ChatMessage[] }>} oldest first */
+  chat: () => call("chat", []),
+  /**
+   * A question to the accounts chat: typed or recorded. Saves the question and the answer.
+   * @param {{ text?: string, audio?: Blob, client_id?: string }} request
+   * @returns {Promise<import("./types.js").AskResponse>}
+   */
+  ask: ({ text, audio, client_id }) => call("ask", [given({ text, audio })], true, client_id),
+  /** @returns {Promise<null>} */
+  clearChat: () => call("clearChat", []),
+  /** @returns {Promise<import("./types.js").CustomerPage>} */
+  customer: (id) => call("customer", [id]),
+  /** @returns {Promise<{ merged: true, into: number }>} */
+  mergeCustomer: (id, { into }) => call("mergeCustomer", [id, { into }]),
+  /**
+   * The shop's jobs as a CSV file: the whole shop, whatever the list shows.
+   * @returns {Promise<{ filename: string, blob: Blob }>}
+   */
+  exportJobs: async () => {
+    const file = await call("exportJobs", []);
+    return {
+      filename: file.filename,
+      blob: file.blob ?? new Blob([file.text ?? ""], { type: "text/csv;charset=utf-8" }),
+    };
+  },
+  /** No screen calls this in this pass. @returns {Promise<import("./types.js").HeldResult>} */
+  commitHeld: (id) => call("commitHeld", [id]),
+  /** No screen calls this in this pass. @returns {Promise<import("./types.js").HeldResult>} */
+  cancelHeld: (id) => call("cancelHeld", [id]),
   /** @returns {Promise<{ otp: string }>} */
   signup: ({ mobile, name }) => call("signup", [{ mobile, name }]),
   /** @returns {Promise<import("./types.js").LoginResponse>} */

@@ -240,4 +240,16 @@ describe("response helpers", () => {
     ).toBe(false);
     expect(changesData({ intent: "unknown", card: { kind: "error", retry: false } })).toBe(false);
   });
+
+  it("a receipt that says saved changes stored data", () => {
+    expect(changesData({ intent: "x", card: null, receipt: { saved: true } })).toBe(true);
+    expect(
+      changesData({
+        intent: "ask_count",
+        card: { kind: "answer", about: null, list: [] },
+        receipt: { saved: false },
+      }),
+    ).toBe(false);
+    expect(changesData({ intent: "x", card: null })).toBe(false);
+  });
 });

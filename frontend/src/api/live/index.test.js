@@ -163,7 +163,8 @@ describe("the reads", () => {
     const { result, path, init } = await sent("myWork", [], answer(200, work));
     expect([init.method, path]).toEqual(["GET", "/api/me/work"]);
     expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
-    expect(result).toEqual(work);
+    // The counts by stamp are worked out from the rows when the API sends none.
+    expect(result).toEqual({ ...work, counts: { employer: 0, self: 0, since: null } });
   });
 });
 
@@ -541,5 +542,202 @@ describe("the seam", () => {
       ["signupVerify", [{ mobile: "9111111111", otp: "7085", kind: "team", trade: "vehicle" }]],
       ["signupVerify", [{ mobile: "9111111111", otp: "7085", kind: "solo" }]],
     ]);
+  });
+});
+
+describe("the calls added for the redesign", () => {
+  const month = { month: "2026-11" };
+  const hisaab = {
+    month: "2026-11",
+    earned: { value: 6700, jobs: 7, average: null, last_month: 0 },
+    spent: { value: 0, kept: 6700 },
+    pending: { value: 0, jobs: 0 },
+    months: [],
+    work_types: [],
+    people: { kind: "customers", rows: [{ id: 1, name: "Sharma ji", jobs: 2, value: 900 }] },
+  };
+
+  it("hisaab: GET /api/hisaab, with the month in the query when given", async () => {
+    const now = await sent("hisaab", [{}], answer(200, hisaab));
+    expect([now.init.method, now.path]).toEqual(["GET", "/api/hisaab"]);
+    expect(bearer(now.init)).toBe(`Bearer ${TOKEN}`);
+    expect(now.result.people.rows[0].name_hi).toBe("Sharma ji");
+    const past = await sent("hisaab", [month], answer(200, hisaab));
+    expect(past.path).toBe("/api/hisaab?month=2026-11");
+  });
+
+  it("chat: GET /api/ask, messages always a list", async () => {
+    const empty = await sent("chat", [], answer(200, {}));
+    expect([empty.init.method, empty.path]).toEqual(["GET", "/api/ask"]);
+    expect(empty.result).toEqual({ messages: [] });
+    const full = await sent(
+      "chat",
+      [],
+      answer(200, { messages: [{ id: 1, role: "user", text: "hi", at: "2026-11-26T10:00:00Z" }] }),
+    );
+    expect(full.result.messages[0]).toMatchObject({ reply: null, result: null });
+  });
+
+  it("ask: a typed question is JSON with the client_id", async () => {
+    const { result, path, init, json } = await sent(
+      "ask",
+      [{ text: "Is mahine kitna kamaya?" }],
+      answer(200, ASK),
+    );
+    expect([init.method, path]).toEqual(["POST", "/api/ask"]);
+    expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(json).toEqual({ client_id: ID, text: "Is mahine kitna kamaya?" });
+    expect(result.reply).toEqual(ASK.reply);
+    expect(result.result).toBeNull();
+  });
+
+  it("ask: a recording is multipart with the client_id and a file named from its type", async () => {
+    const audio = new Blob(["x"], { type: "audio/mp4" });
+    const { init } = await sent("ask", [{ audio }], answer(200, ASK));
+    expect(init.body).toBeInstanceOf(FormData);
+    const fields = fieldsOf(init.body);
+    expect(fields.client_id).toBe(ID);
+    expect(fields.audio.name).toBe("speech.mp4");
+    expect(fields.text).toBeUndefined();
+  });
+
+  it("clearChat: DELETE /api/ask, null for the 204", async () => {
+    const { result, path, init } = await sent("clearChat", [], answer(204));
+    expect([init.method, path]).toEqual(["DELETE", "/api/ask"]);
+    expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
+    expect(result).toBeNull();
+  });
+
+  it("customer: GET /api/customers/:id, names and stats defaulted, latest read as a job", async () => {
+    const page = {
+      customer: { id: 8, name: "Sharma ji", name_hi: null, place: null, place_hi: null },
+      jobs: [{ ...JOB, customer_hi: null }],
+      stats: { jobs: 1 },
+      latest: { job: JOB, timeline: [{ ...TIMELINE_ITEM, decision: "approved" }], changes: [] },
+    };
+    const { result, path, init } = await sent("customer", [8], answer(200, page));
+    expect([init.method, path]).toEqual(["GET", "/api/customers/8"]);
+    expect(result.customer.name_hi).toBe("Sharma ji");
+    expect(result.jobs[0].customer_hi).toBe("Sharma ji");
+    expect(result.stats).toEqual({ jobs: 1, earned: 0, paid: 0, pending: 0 });
+    expect(result.latest.timeline[0].decision).toBe("yes");
+    expect(result.latest.neighbors).toEqual({ prev_id: null, next_id: null });
+  });
+
+  it("customer: a customer with no jobs has no latest", async () => {
+    const { result } = await sent(
+      "customer",
+      [8],
+      answer(200, { customer: { id: 8, name: "A" }, jobs: [], stats: {}, latest: null }),
+    );
+    expect(result.latest).toBeNull();
+  });
+
+  it("mergeCustomer: POST /api/customers/:id/merge with a number, no client_id", async () => {
+    const { result, path, init, json } = await sent(
+      "mergeCustomer",
+      [8, { into: "9" }],
+      answer(200, { merged: true, into: 9 }),
+    );
+    expect([init.method, path]).toEqual(["POST", "/api/customers/8/merge"]);
+    expect(json).toEqual({ into: 9 });
+    expect(result).toEqual({ merged: true, into: 9 });
+  });
+
+  it("mergeCustomer: a refusal is an ApiError", async () => {
+    stubFetch(answer(403, { error: "not_allowed" }));
+    await expect(
+      liveAdapter("mergeCustomer", { token: TOKEN, args: [8, { into: 9 }] }),
+    ).rejects.toMatchObject({ code: "not_allowed" });
+  });
+
+  it("exportJobs: GET /api/jobs/export.csv as text, the file name from the header", async () => {
+    const { result, path, init } = await sent(
+      "exportJobs",
+      [],
+      answer(200, "Job,Date\n", { "Content-Disposition": 'attachment; filename="shop.csv"' }),
+    );
+    expect([init.method, path]).toEqual(["GET", "/api/jobs/export.csv"]);
+    expect(init.headers.Accept).toBe("text/csv");
+    expect(result.filename).toBe("shop.csv");
+    expect(result.blob).toBeInstanceOf(Blob);
+    expect(result.blob.type).toBe("text/csv;charset=utf-8");
+    expect(await result.blob.text()).toBe("Job,Date\n");
+  });
+
+  it("exportJobs: kaamkosh-jobs.csv when the header has no name", async () => {
+    const { result } = await sent("exportJobs", [], answer(200, "Job\n"));
+    expect(result.filename).toBe("kaamkosh-jobs.csv");
+  });
+
+  it("commitHeld and cancelHeld: POST /api/held/:id/commit and /cancel, the response read as a say", async () => {
+    const held = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    const commit = await sent(
+      "commitHeld",
+      [held],
+      answer(200, { status: "committed", response: SAVED }),
+    );
+    expect([commit.init.method, commit.path]).toEqual(["POST", `/api/held/${held}/commit`]);
+    expect(commit.result.status).toBe("committed");
+    expect(commit.result.response.card.title).toEqual(SAVED_TITLE.saved);
+    const cancel = await sent(
+      "cancelHeld",
+      [held],
+      answer(200, { status: "cancelled", response: null }),
+    );
+    expect(cancel.path).toBe(`/api/held/${held}/cancel`);
+    expect(cancel.result).toEqual({ status: "cancelled", response: null });
+  });
+
+  it("say: hold and in_cancel_window go in the form only when true", async () => {
+    const base = { screen: "jobs", source: "typed", text: "x" };
+    const on = await sent(
+      "say",
+      [{ ...base, hold: true, in_cancel_window: true }],
+      answer(200, SAVED),
+    );
+    expect(fieldsOf(on.init.body)).toMatchObject({ hold: "true", in_cancel_window: "true" });
+    const off = await sent(
+      "say",
+      [{ ...base, hold: false, in_cancel_window: false }],
+      answer(200, SAVED),
+    );
+    const fields = fieldsOf(off.init.body);
+    expect(fields.hold).toBeUndefined();
+    expect(fields.in_cancel_window).toBeUndefined();
+  });
+
+  it("say: a receipt keeps its place and its job is read like any job", async () => {
+    const receipt = {
+      status: "saved",
+      ok: true,
+      saved: true,
+      what: SAVED.reply,
+      job: { ...JOB, customer_hi: null },
+      next: [{ action: "undo", label: { hi: "यह हटाइए", en: "Undo this" } }],
+    };
+    const { result } = await sent(
+      "say",
+      [{ screen: "jobs", source: "typed", text: "x" }],
+      answer(200, { ...SAVED, receipt }),
+    );
+    expect(result.receipt.job.customer_hi).toBe("Sharma ji");
+    expect(result.receipt.next).toHaveLength(1);
+    expect(result.receipt.warnings).toEqual([]);
+  });
+
+  it("say: the open_chat path is unchanged (a hidden POST /api/ask, card null, the answer as the reply)", async () => {
+    const fetch = stubFetch(answer(200, OPEN_CHAT), answer(200, ASK));
+    const result = await liveAdapter("say", {
+      token: TOKEN,
+      args: [{ screen: "jobs", source: "typed", text: "Is mahine kitna kamaya?" }],
+      clientId: ID,
+    });
+    expect(fetch.mock.calls.map(([path, init]) => [init.method, path])).toEqual([
+      ["POST", "/api/say"],
+      ["POST", "/api/ask"],
+    ]);
+    expect(result.card).toBeNull();
+    expect(result.reply).toEqual(ASK.reply);
   });
 });

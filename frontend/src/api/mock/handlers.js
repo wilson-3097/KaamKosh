@@ -10,13 +10,20 @@ import { parse, parseAmount } from "./parser.js";
 import * as R from "./replies.js";
 import { commit, getDb, memory, now } from "./store.js";
 import {
+  earlierOf,
+  hisaabOf,
+  insightOf,
   isLive,
+  isMonth,
+  jobsCsv,
   listJobs,
   managerSummary,
+  neighborsOf,
   soloSummary,
   summarize,
   timelineItem,
   updatesOf,
+  visitNumberOf,
   workLine,
   workRows,
 } from "./views.js";
@@ -31,7 +38,12 @@ const FEATURES = [
   "cost_request",
   "my_work",
   "signup",
+  "hisaab",
+  "chat",
 ];
+// A technician has no accounts and no chat, as on the real server.
+const TECHNICIAN_FEATURES = FEATURES.filter((f) => f !== "hisaab" && f !== "chat");
+const CHAT_KEPT = 50;
 const MAX_TEXT = 300;
 const LOGIN_TRIES = 5;
 const LOGIN_WINDOW_MS = 60 * 1000;
@@ -45,14 +57,32 @@ const EDIT_FIELDS = new Set(["customer", "vehicle", "complaint", "amount"]);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const PUBLIC = new Set(["health", "login", "passport", "signup", "signupVerify"]);
-const ONCE = new Set(["say", "undo", "editJob", "confirmAll", "confirmJob", "markPaid", "decide"]);
+const ONCE = new Set([
+  "say",
+  "undo",
+  "editJob",
+  "confirmAll",
+  "confirmJob",
+  "markPaid",
+  "decide",
+  "ask",
+]);
 
 // ---- Small helpers -----------------------------------------------------------------------------
 
 const byId = (list, id) => list.find((x) => x.id === id) ?? null;
 
 function respond(intent, transcript, reply, card) {
-  return { mode: MODE, transcript, intent, reply, card, ms: { stt: 0, nlu: 4, total: 4 } };
+  const response = {
+    mode: MODE,
+    transcript,
+    intent,
+    reply,
+    card,
+    ms: { stt: 0, nlu: 4, total: 4 },
+  };
+  const receipt = R.receiptOf(response);
+  return receipt ? { ...response, receipt } : response;
 }
 const errorCard = (doubt = false) => ({ kind: "error", retry: false, doubt });
 const fail = (intent, transcript, reply, doubt = false) =>
@@ -75,7 +105,7 @@ function meOf(db, user) {
       ...(shop.kind === "team" ? { team_code: shop.team_code } : {}),
     },
     mode: MODE,
-    features: FEATURES,
+    features: user.role === "technician" ? TECHNICIAN_FEATURES : FEATURES,
   };
 }
 
@@ -451,7 +481,9 @@ function job(ctx, id) {
       complaint_t: row.complaint,
       place: customer?.place ?? null,
       place_hi: customer ? (customer.place_hi ?? customer.place) : null,
+      visit_number: visitNumberOf(ctx.db, ctx.shop, row),
     },
+    neighbors: neighborsOf(ctx.db, ctx.shop, row),
     timeline: updatesOf(ctx.db, row.id)
       .reverse()
       .map((u) => timelineItem(ctx.db, u)),
@@ -459,6 +491,8 @@ function job(ctx, id) {
       .filter((c) => c.job_id === row.id)
       .sort((a, b) => b.id - a.id)
       .map(({ job_id: _job, ...rest }) => rest),
+    items: [],
+    earlier: earlierOf(ctx.db, ctx.shop, row, ctx.today),
   };
 }
 
@@ -469,8 +503,15 @@ function summary(ctx) {
 }
 
 function myWork(ctx) {
+  const rows = workRows(ctx.db, ctx.user, ctx.today);
   return {
-    rows: workRows(ctx.db, ctx.user, ctx.today),
+    count: rows.length,
+    counts: {
+      employer: rows.filter((row) => row.stamp === "employer").length,
+      self: rows.filter((row) => row.stamp !== "employer").length,
+      since: rows.at(-1)?.at ?? null,
+    },
+    rows,
     passport_url: `/p/${ctx.user.passport_token}`,
     passport_token: ctx.user.passport_token,
   };
@@ -1226,6 +1267,127 @@ function decide(ctx, updateId, body) {
   });
 }
 
+// ---- Hisaab, the chat, customers, export, held sentences ---------------------------------------
+
+/** The accounts and the chat are for a solo worker and a manager: a technician is refused. */
+function accountsOnly(ctx) {
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+}
+
+function hisaab(ctx, options) {
+  accountsOnly(ctx);
+  const current = ctx.today.slice(0, 7);
+  const month = options?.month ?? current;
+  if (!isMonth(month) || month > current) throw apiError("bad_request");
+  return hisaabOf(ctx.db, ctx.shop, ctx.today, month);
+}
+
+const chatOf = (ctx) => {
+  ctx.db.chats ??= {};
+  ctx.db.chats[ctx.user.id] ??= [];
+  return ctx.db.chats[ctx.user.id];
+};
+
+function chat(ctx) {
+  accountsOnly(ctx);
+  return { messages: chatOf(ctx).slice(-CHAT_KEPT) };
+}
+
+function ask(ctx, body) {
+  accountsOnly(ctx);
+  const hasText = typeof body?.text === "string";
+  const hasAudio = body?.audio !== null && body?.audio !== undefined;
+  if (hasText === hasAudio) throw apiError("bad_request");
+  // The mock has no speech service: a recording gets the "no mic here" line, and is not kept.
+  if (hasAudio) {
+    return {
+      mode: MODE,
+      transcript: null,
+      reply: R.noMic(),
+      result: null,
+      ms: { stt: 0, nlu: 0, total: 0 },
+    };
+  }
+  const text = body.text.trim();
+  if (!text) throw apiError("bad_request");
+  if ([...text].length > MAX_TEXT) throw apiError("too_large");
+  const { reply, result } = insightOf(ctx.db, ctx.shop, ctx.today, text);
+  const messages = chatOf(ctx);
+  const add = (fields) => {
+    ctx.db.seq.chat = (ctx.db.seq.chat ?? 0) + 1;
+    messages.push({ id: ctx.db.seq.chat, at: ctx.nowIso, ...fields });
+  };
+  add({ role: "user", text, reply: null, result: null });
+  add({ role: "app", text: reply.en, reply, result });
+  ctx.db.chats[ctx.user.id] = messages.slice(-CHAT_KEPT);
+  return { mode: MODE, transcript: null, reply, result, ms: { stt: 0, nlu: 4, total: 4 } };
+}
+
+function clearChat(ctx) {
+  accountsOnly(ctx);
+  ctx.db.chats ??= {};
+  ctx.db.chats[ctx.user.id] = [];
+  return null;
+}
+
+function customer(ctx, id) {
+  const wanted = jobId(id);
+  const row = ctx.db.customers.find((c) => c.id === wanted && c.shop_id === ctx.shop.id);
+  if (!row) throw apiError("not_found");
+  const jobs = listJobs(ctx.db, ctx.shop, ctx.today).filter((j) => j.customer_id === row.id);
+  const since = ctx.db.jobs
+    .filter((j) => j.shop_id === ctx.shop.id && !j.deleted && j.customer_id === row.id)
+    .map((j) => j.created_at)
+    .sort()[0];
+  const sum = (list, pick) => list.reduce((total, j) => total + pick(j), 0);
+  return {
+    customer: {
+      id: row.id,
+      name: row.name,
+      name_hi: row.name_hi ?? row.name,
+      place: row.place ?? null,
+      place_hi: row.place_hi ?? row.place ?? null,
+      phone: null,
+      since: since ?? null,
+    },
+    jobs,
+    stats: {
+      jobs: jobs.length,
+      earned: sum(
+        jobs.filter((j) => j.status === "completed"),
+        (j) => j.total,
+      ),
+      paid: sum(jobs, (j) => j.paid),
+      pending: sum(jobs, (j) => j.due_amount),
+    },
+    latest: jobs[0] ? job(ctx, jobs[0].id) : null,
+  };
+}
+
+function mergeCustomer(ctx, id, body) {
+  accountsOnly(ctx);
+  const from = jobId(id);
+  const into = Number(body?.into);
+  if (!Number.isInteger(into) || into < 1 || into > 2147483647) throw apiError("bad_request");
+  const mine = (cid) => ctx.db.customers.find((c) => c.id === cid && c.shop_id === ctx.shop.id);
+  if (from === into || !mine(from) || !mine(into)) throw apiError("not_found");
+  for (const row of ctx.db.jobs) if (row.customer_id === from) row.customer_id = into;
+  for (const vehicle of ctx.db.vehicles)
+    if (vehicle.customer_id === from) vehicle.customer_id = into;
+  ctx.db.customers = ctx.db.customers.filter((c) => c.id !== from);
+  return { merged: true, into };
+}
+
+const exportJobs = (ctx) => ({
+  filename: "kaamkosh-jobs.csv",
+  text: jobsCsv(ctx.db, ctx.shop, ctx.today),
+});
+
+/** The mock never holds a sentence (no screen asks it to), so there is nothing to commit or cancel. */
+function heldNothing() {
+  throw apiError("not_found");
+}
+
 // ---- The door ----------------------------------------------------------------------------------
 
 const HANDLERS = {
@@ -1245,6 +1407,15 @@ const HANDLERS = {
   decide,
   myWork,
   passport,
+  hisaab,
+  chat,
+  ask,
+  clearChat,
+  customer,
+  mergeCustomer,
+  exportJobs,
+  commitHeld: heldNothing,
+  cancelHeld: heldNothing,
   signup,
   signupVerify,
 };

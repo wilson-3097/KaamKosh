@@ -11,6 +11,7 @@ import {
 } from "react";
 import { api } from "@/api";
 import { pickLine, translate, useLang } from "@/i18n/index.jsx";
+import { isDeskNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -24,6 +25,7 @@ import {
   inputModeOf,
   voiceReducer,
 } from "@/speech/voiceReducer.js";
+import PreviewVoice from "./dev/PreviewVoice.jsx";
 
 export {
   changesData,
@@ -42,7 +44,7 @@ const SAY_TIMEOUT_MS = 30000;
 const BUSY_WAIT_MS = 1000;
 const BUSY_TRIES = 10;
 const LEVEL_EVERY_MS = 70;
-const CHANGED_KEYS = [["jobs"], ["job"], ["summary"], ["mywork"]];
+const CHANGED_KEYS = [["jobs"], ["job"], ["summary"], ["mywork"], ["hisaab"], ["customer"]];
 // What a "no such job" answer makes stale: the list, and every open job page (["job", id]).
 const GONE_KEYS = [["jobs"], ["job"]];
 const LOCAL_LINES = {
@@ -86,7 +88,11 @@ const DEFAULT_ENGINES = {
 const DEFAULT_CAPABILITIES = { pickEngine, micPermission };
 const DEFAULT_SPEECH = { speak, stopSpeaking, isSpeaking, onSpeakingChange };
 
-const VoiceContext = createContext(null);
+/** The voice loop's context. Exported for the DEV previews and for tests that supply their own value. */
+export const VoiceContext = createContext(null);
+
+// DEV server only: ?voice=<name> draws a fixture state (./dev/PreviewVoice.jsx). Never in a build, never in the tests.
+const PREVIEW = import.meta.env.DEV && import.meta.env.MODE !== "test";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -129,12 +135,6 @@ async function callAction(action, onLate) {
       await wait(BUSY_WAIT_MS);
     }
   }
-}
-
-function isWide() {
-  return (
-    typeof window !== "undefined" && window.matchMedia?.("(min-width: 1024px)").matches === true
-  );
 }
 
 /**
@@ -193,7 +193,8 @@ export function VoiceProvider({
 
   const say = useCallback((line) => {
     const { speech: voice, lang: now } = live.current;
-    if (!line || isWide()) return;
+    // Phones and tablets speak. A desktop-class pointer is silent, in either design.
+    if (!line || isDeskNow()) return;
     voice.speak(line, now);
   }, []);
 
@@ -557,6 +558,9 @@ export function VoiceProvider({
       localError: state.localError,
       waitMinutes: state.waitMinutes,
       speaking,
+      // True while Retry would send a recording again (the reply can then say "your recording is kept").
+      keptRecording:
+        lastAction.current?.kind === "say" && Boolean(lastAction.current.payload?.audio),
       highlightJobId: state.highlightJobId,
       context: state.context,
       attachDock,
@@ -597,7 +601,17 @@ export function VoiceProvider({
     ],
   );
 
-  return <VoiceContext.Provider value={value}>{children}</VoiceContext.Provider>;
+  return (
+    <VoiceContext.Provider value={value}>
+      {PREVIEW ? (
+        <PreviewVoice Context={VoiceContext} base={value}>
+          {children}
+        </PreviewVoice>
+      ) : (
+        children
+      )}
+    </VoiceContext.Provider>
+  );
 }
 
 /** The voice loop's state and actions. See the contract at the top of VoiceProvider's value. */

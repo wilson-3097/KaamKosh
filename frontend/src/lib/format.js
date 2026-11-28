@@ -29,13 +29,15 @@ const WORDS = {
   en: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
 };
 
-/** ₹1,500. Whole rupees, a thousands comma, digits 0 to 9 in both languages. */
+/** ₹1,500, ₹1,61,300: whole rupees with Indian grouping, digits 0 to 9 in both languages. */
 export function money(amount) {
   const n = Math.round(Number(amount) || 0);
   const sign = n < 0 ? "-" : "";
-  return `${sign}₹${Math.abs(n)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+  const digits = Math.abs(n).toString();
+  const last3 = digits.slice(-3);
+  const rest = digits.slice(0, -3);
+  const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${last3}` : last3;
+  return `${sign}₹${grouped}`;
 }
 
 /** A Date whose UTC fields read as India time. Accepts an ISO timestamp, a YYYY-MM-DD day, or a Date. */
@@ -130,4 +132,188 @@ export function initial(name) {
     return match ? match[0] : text[0];
   }
   return text[0].toUpperCase();
+}
+
+// ---- The redesign's formats. All India time. Words come from the same tables as above. ----
+
+const MONTHS_SHORT_HI = [
+  "जन",
+  "फ़र",
+  "मार्च",
+  "अप्रैल",
+  "मई",
+  "जून",
+  "जुलाई",
+  "अगस्त",
+  "सितं",
+  "अक्टू",
+  "नवं",
+  "दिसं",
+];
+const ORDINALS_HI = ["", "पहली", "दूसरी", "तीसरी", "चौथी"];
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+/** "11:40": the clock in India, 24 hours. */
+export function clock24(value) {
+  const d = istParts(value);
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** "Sat, Nov 28" or "शनि, 28 नवंबर". */
+export function weekdayDate(lang, value) {
+  const d = istParts(value);
+  const wd = WEEKDAYS[lang][d.getUTCDay()];
+  const day = d.getUTCDate();
+  const month = MONTHS[lang][d.getUTCMonth()];
+  return lang === "hi" ? `${wd}, ${day} ${month}` : `${wd}, ${month} ${day}`;
+}
+
+/** "Today · Sat, Nov 28", "Yesterday · Fri, Nov 27", else "Wed, Nov 25". */
+export function dayHeader(lang, value, now = new Date()) {
+  const diff = dayDiff(value, now);
+  const date = weekdayDate(lang, value);
+  if (diff === 0) return `${WORDS[lang].today} · ${date}`;
+  if (diff === -1) return `${WORDS[lang].yesterday} · ${date}`;
+  return date;
+}
+
+/** "Nov 27" or "27 नवंबर"; `short` gives "27 नवं" in Hindi (web tables). */
+export function monthDay(lang, value, { short = false } = {}) {
+  const d = istParts(value);
+  const day = d.getUTCDate();
+  if (lang === "hi") {
+    const names = short ? MONTHS_SHORT_HI : MONTHS.hi;
+    return `${day} ${names[d.getUTCMonth()]}`;
+  }
+  return `${MONTHS.en[d.getUTCMonth()]} ${day}`;
+}
+
+/** "Sat, Nov 28 · 11:40". */
+export function dateTime(lang, value) {
+  return `${weekdayDate(lang, value)} · ${clock24(value)}`;
+}
+
+/** "11:40" for today, else "Fri 16:05" ("शुक्र 16:05"). */
+export function whenShort(lang, value, now = new Date()) {
+  if (dayDiff(value, now) === 0) return clock24(value);
+  const d = istParts(value);
+  return `${WEEKDAYS[lang][d.getUTCDay()]} ${clock24(value)}`;
+}
+
+/** "Aug 2026", in Latin letters in both languages, as the Hindi artboards draw it. */
+export function monthYear(_lang, value) {
+  const d = istParts(value);
+  return `${MONTHS.en[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** "Nov 1 – 28, 2026" or "1 – 28 नवंबर 2026"; a range over two months names both. */
+export function rangeLabel(lang, from, to) {
+  const a = istParts(from);
+  const b = istParts(to);
+  const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
+  const sameMonth = sameYear && a.getUTCMonth() === b.getUTCMonth();
+  const year = b.getUTCFullYear();
+  const ad = a.getUTCDate();
+  const bd = b.getUTCDate();
+  const am = MONTHS[lang][a.getUTCMonth()];
+  const bm = MONTHS[lang][b.getUTCMonth()];
+  if (lang === "hi") {
+    if (sameMonth) return `${ad} – ${bd} ${bm} ${year}`;
+    if (sameYear) return `${ad} ${am} – ${bd} ${bm} ${year}`;
+    return `${ad} ${am} ${a.getUTCFullYear()} – ${bd} ${bm} ${year}`;
+  }
+  if (sameMonth) return `${am} ${ad} – ${bd}, ${year}`;
+  if (sameYear) return `${am} ${ad} – ${bm} ${bd}, ${year}`;
+  return `${am} ${ad}, ${a.getUTCFullYear()} – ${bm} ${bd}, ${year}`;
+}
+
+/** The month of a "YYYY-MM" key for a chart: "Jun"; Hindi "जून" (width "long") or "सितं" ("short"). */
+export function chartMonth(lang, key, width = "long") {
+  const index = Number(String(key).slice(5, 7)) - 1;
+  if (lang === "hi") return (width === "short" ? MONTHS_SHORT_HI : MONTHS.hi)[index] ?? "";
+  return MONTHS.en[index] ?? "";
+}
+
+/**
+ * When a job is due: "Today", "Tomorrow", a weekday within six days ("Mon"), else the date.
+ * `phrase` gives "Due today", "Due Mon" ("आज तक", "सोम तक"); `short` uses the short Hindi month.
+ * The caller colours an overdue date.
+ */
+export function dueText(lang, due, now = new Date(), { phrase = false, short = false } = {}) {
+  const diff = dayDiff(due, now);
+  const weekday = WEEKDAYS[lang][istParts(due).getUTCDay()];
+  let word;
+  if (diff === 0) word = phrase && lang === "en" ? "today" : WORDS[lang].today;
+  else if (diff === 1) word = phrase && lang === "en" ? "tomorrow" : WORDS[lang].tomorrow;
+  else if (diff >= 2 && diff <= 6) word = weekday;
+  else word = monthDay(lang, due, { short });
+  if (!phrase) return word;
+  return lang === "hi" ? `${word} तक` : `Due ${word}`;
+}
+
+/** "2 min ago", "1 hr ago" ("2 मिनट पहले", "1 घंटा पहले"). */
+export function ago(lang, value, now = new Date()) {
+  const minutes = Math.max(
+    0,
+    Math.floor((new Date(now).getTime() - new Date(value).getTime()) / 60000),
+  );
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (lang === "hi") {
+    if (minutes < 1) return "अभी";
+    if (minutes < 60) return `${minutes} मिनट पहले`;
+    if (hours < 24) return `${hours} ${hours === 1 ? "घंटा" : "घंटे"} पहले`;
+    return `${days} दिन पहले`;
+  }
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (hours < 24) return `${hours} hr ago`;
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+/** "1 job", "2 jobs"; Hindi is "2 job" as drawn. */
+export function jobsCount(lang, n) {
+  if (lang === "hi") return `${n} job`;
+  return n === 1 ? "1 job" : `${n} jobs`;
+}
+
+/** "₹1,450 · 2 jobs". */
+export function moneyJobs(lang, amount, n) {
+  return `${money(amount)} · ${jobsCount(lang, n)}`;
+}
+
+/** "3rd visit" or "तीसरी visit". */
+export function visitOrdinal(lang, n) {
+  if (lang === "hi") return `${ORDINALS_HI[n] ?? `${n}वीं`} visit`;
+  const tail = n % 100;
+  const suffix = tail >= 11 && tail <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix} visit`;
+}
+
+/** The ten digits of an Indian mobile number from what was typed or stored ("+91 ...", "0..."). */
+function tenDigits(mobile) {
+  const digits = String(mobile ?? "").replace(/\D/g, "");
+  if (digits.length > 10 && digits.startsWith("91")) return digits.slice(-10);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+}
+
+/** "90000 00001". */
+export function groupMobile(digits) {
+  const d = tenDigits(digits);
+  return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
+}
+
+/** "+91 90000 00001". */
+export function phoneLabel(mobile) {
+  const d = tenDigits(mobile);
+  return d ? `+91 ${groupMobile(d)}` : "";
+}
+
+/** "···· 1234": the plate as the API sends it (last four only). Empty when unknown. */
+export function plateLabel(last4) {
+  return last4 ? `···· ${last4}` : "";
 }

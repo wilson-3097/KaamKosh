@@ -67,6 +67,8 @@ const CHANGING_INTENTS = new Set(["undo", "confirm_jobs", "mark_paid", "decide"]
 export function changesData(response) {
   const kind = response?.card?.kind;
   if (kind === "saved" || kind === "done") return true;
+  // The receipt says so itself, whatever the card or the intent is called.
+  if (response?.receipt?.saved === true) return true;
   return CHANGING_INTENTS.has(response?.intent);
 }
 

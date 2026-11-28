@@ -125,10 +125,17 @@ export function normalizeJobDetail(detail) {
           complaint_t: job.complaint_t ?? null,
           place: job.place ?? null,
           place_hi: job.place_hi ?? job.place ?? null,
+          visit_number: job.visit_number ?? null,
         }
       : job,
+    neighbors: {
+      prev_id: detail.neighbors?.prev_id ?? null,
+      next_id: detail.neighbors?.next_id ?? null,
+    },
     timeline: listOf(detail.timeline).map(normalizeTimelineItem),
     changes: listOf(detail.changes),
+    items: listOf(detail.items),
+    earlier: listOf(detail.earlier),
   };
 }
 
@@ -257,11 +264,31 @@ export function normalizeCard(card, { team = false, replyParts = null } = {}) {
 /** A SayResponse (say, undo, the taps, a typed fix). `team`: the session is a service centre's. */
 export function normalizeSay(response, { team = false } = {}) {
   if (!isObject(response)) return response;
-  return {
+  const out = {
     ...response,
     transcript: response.transcript ?? null,
     reply: response.reply ?? null,
     card: normalizeCard(response.card, { team, replyParts: response.reply_parts ?? null }),
+  };
+  if (isObject(response.receipt)) out.receipt = normalizeReceipt(response.receipt);
+  return out;
+}
+
+/** A receipt: its job cleaned like any other job, its lists always lists. */
+export function normalizeReceipt(receipt) {
+  if (!isObject(receipt)) return receipt;
+  return {
+    ...receipt,
+    changes: listOf(receipt.changes),
+    created: listOf(receipt.created),
+    updated: listOf(receipt.updated),
+    removed: listOf(receipt.removed),
+    warnings: listOf(receipt.warnings),
+    next: listOf(receipt.next),
+    items: listOf(receipt.items),
+    reason: receipt.reason ?? null,
+    job: receipt.job ? normalizeJob(receipt.job) : null,
+    money: receipt.money ?? null,
   };
 }
 
@@ -279,9 +306,19 @@ export function normalizeSummary(summary) {
     to_confirm: awaiting.length,
     ...(isObject(summary.counts) ? summary.counts : {}),
   };
+  const lists = {
+    tiles: {
+      ...tiles,
+      open: jobsOf(tiles.open),
+      overdue: jobsOf(tiles.overdue),
+      waiting_parts: jobsOf(tiles.waiting_parts),
+      awaiting_ok: awaiting,
+    },
+  };
   if (summary.kind === "solo") {
     return {
       ...summary,
+      ...lists,
       counts,
       month: summary.month ?? "",
       received: summary.received ?? 0,
@@ -293,12 +330,14 @@ export function normalizeSummary(summary) {
   }
   return {
     ...summary,
+    ...lists,
     kind: "manager",
     counts,
     to_confirm: awaiting,
     by_technician: listOf(summary.by_technician).map((person) => ({
       ...person,
       name_hi: person.name_hi ?? person.name,
+      done_today: person.done_today ?? 0,
     })),
   };
 }
@@ -314,9 +353,15 @@ export function normalizeMyWork(work) {
   }));
   const url = typeof work.passport_url === "string" ? work.passport_url : "";
   const fromUrl = url.split("/").filter(Boolean).pop() ?? "";
+  const counts = isObject(work.counts) ? work.counts : {};
   return {
     ...work,
     count: work.count ?? rows.length,
+    counts: {
+      employer: counts.employer ?? rows.filter((row) => row.stamp === "employer").length,
+      self: counts.self ?? rows.filter((row) => row.stamp !== "employer").length,
+      since: counts.since ?? rows.at(-1)?.at ?? null,
+    },
     rows,
     passport_url: url,
     passport_token: work.passport_token || fromUrl,
@@ -333,5 +378,85 @@ export function normalizePassport(page) {
     trade: page.trade ?? null,
     count: page.count ?? rows.length,
     rows,
+  };
+}
+
+// ---- Hisaab, the chat, a customer's page, a held sentence ---------------------------------------
+
+/** GET /api/hisaab: the lists are always lists; the API has no Devanagari form of a name. */
+export function normalizeHisaab(answer) {
+  if (!isObject(answer)) return answer;
+  const earned = isObject(answer.earned) ? answer.earned : {};
+  const people = isObject(answer.people) ? answer.people : {};
+  return {
+    ...answer,
+    earned: {
+      ...earned,
+      value: earned.value ?? 0,
+      jobs: earned.jobs ?? 0,
+      average: earned.average ?? null,
+      last_month: earned.last_month ?? 0,
+    },
+    months: listOf(answer.months),
+    work_types: listOf(answer.work_types),
+    people: {
+      ...people,
+      rows: listOf(people.rows).map((row) => ({ ...row, name_hi: row.name })),
+    },
+  };
+}
+
+/** One message of the chat: a question has no reply and no result. */
+function normalizeMessage(message) {
+  if (!isObject(message)) return message;
+  return { ...message, reply: message.reply ?? null, result: message.result ?? null };
+}
+
+/** GET /api/ask. */
+export function normalizeChat(answer) {
+  return {
+    ...(isObject(answer) ? answer : {}),
+    messages: listOf(answer?.messages).map(normalizeMessage),
+  };
+}
+
+/** POST /api/ask. */
+export function normalizeAsk(answer) {
+  if (!isObject(answer)) return answer;
+  return { ...answer, transcript: answer.transcript ?? null, result: answer.result ?? null };
+}
+
+/** GET /api/customers/:id. */
+export function normalizeCustomer(page) {
+  if (!isObject(page)) return page;
+  const customer = isObject(page.customer) ? page.customer : {};
+  const stats = isObject(page.stats) ? page.stats : {};
+  return {
+    ...page,
+    customer: {
+      ...customer,
+      name_hi: customer.name_hi ?? customer.name,
+      place: customer.place ?? null,
+      place_hi: customer.place_hi ?? customer.place ?? null,
+      phone: customer.phone ?? null,
+      since: customer.since ?? null,
+    },
+    jobs: jobsOf(page.jobs),
+    stats: {
+      jobs: stats.jobs ?? 0,
+      earned: stats.earned ?? 0,
+      paid: stats.paid ?? 0,
+      pending: stats.pending ?? 0,
+    },
+    latest: page.latest ? normalizeJobDetail(page.latest) : null,
+  };
+}
+
+/** POST /api/held/:id/commit and /cancel. */
+export function normalizeHeld(result, { team = false } = {}) {
+  if (!isObject(result)) return result;
+  return {
+    ...result,
+    response: result.response ? normalizeSay(result.response, { team }) : null,
   };
 }

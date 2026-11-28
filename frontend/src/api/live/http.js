@@ -50,16 +50,11 @@ async function errorOf(response) {
 }
 
 /**
- * @param {"GET" | "POST" | "PATCH"} method
- * @param {string} path starts with "/api/"
- * @param {{ token?: string | null, json?: unknown, form?: FormData, timeoutMs?: number }} [options]
- *   `token`: sent as the Bearer token when set. `json`: a JSON body. `form`: a multipart body;
- *   the browser writes its Content-Type (with the boundary), so none is set here. `timeoutMs`:
- *   how long to wait before the request is given up as a network failure (60 s when not said).
- * @returns {Promise<unknown>} the answer's JSON, or null when it has no body (204, 304)
+ * Send one request and give back the response of a success. Anything else is thrown as the
+ * seam's ApiError. A 204 or 304 comes back as `null`.
  */
-export async function request(method, path, { token = null, json, form, timeoutMs } = {}) {
-  const headers = { Accept: "application/json" };
+async function exchange(method, path, { token, json, form, timeoutMs, accept }) {
+  const headers = { Accept: accept };
   if (token) headers.Authorization = `Bearer ${token}`;
   let body;
   if (form !== undefined) {
@@ -82,11 +77,72 @@ export async function request(method, path, { token = null, json, form, timeoutM
     }
     if (response.status === 204 || response.status === 304) return null;
     if (!response.ok) throw await errorOf(response);
-    const data = await bodyOf(response);
-    // A success that is not JSON is not the API (a proxy's page): say so, do not hand it on.
-    if (data === NOT_JSON) throw new ApiError(502, "server_error");
-    return data;
+    // The body is read before the timer is cleared: a stalled body is a network failure too.
+    return { response, body: await readBody(response, accept) };
   } finally {
     if (timer !== null) clearTimeout(timer);
   }
+}
+
+async function readBody(response, accept) {
+  if (accept === "text/csv") {
+    try {
+      return await response.text();
+    } catch {
+      throw new ApiError(0, "network");
+    }
+  }
+  return bodyOf(response);
+}
+
+/**
+ * @param {"GET" | "POST" | "PATCH" | "DELETE"} method
+ * @param {string} path starts with "/api/"
+ * @param {{ token?: string | null, json?: unknown, form?: FormData, timeoutMs?: number }} [options]
+ *   `token`: sent as the Bearer token when set. `json`: a JSON body. `form`: a multipart body;
+ *   the browser writes its Content-Type (with the boundary), so none is set here. `timeoutMs`:
+ *   how long to wait before the request is given up as a network failure (60 s when not said).
+ * @returns {Promise<unknown>} the answer's JSON, or null when it has no body (204, 304)
+ */
+export async function request(method, path, { token = null, json, form, timeoutMs } = {}) {
+  const sent = await exchange(method, path, {
+    token,
+    json,
+    form,
+    timeoutMs,
+    accept: "application/json",
+  });
+  if (sent === null) return null;
+  // A success that is not JSON is not the API (a proxy's page): say so, do not hand it on.
+  if (sent.body === NOT_JSON) throw new ApiError(502, "server_error");
+  return sent.body;
+}
+
+/** The file name of a `Content-Disposition: attachment; filename="x.csv"` header, or null. */
+function filenameOf(response) {
+  const raw = response.headers?.get?.("Content-Disposition");
+  if (!raw) return null;
+  const quoted = /filename\*?=(?:UTF-8'')?"([^"]+)"/i.exec(raw);
+  const bare = /filename\*?=(?:UTF-8'')?([^;\s]+)/i.exec(raw);
+  const name = (quoted?.[1] ?? bare?.[1] ?? "").trim();
+  if (!name) return null;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/**
+ * A text answer (the CSV export). Same headers, timeout and error mapping as `request`, with
+ * `Accept: text/csv`.
+ * @param {"GET"} method
+ * @param {string} path starts with "/api/"
+ * @param {{ token?: string | null, timeoutMs?: number }} [options]
+ * @returns {Promise<{ text: string, filename: string | null }>}
+ */
+export async function requestText(method, path, { token = null, timeoutMs } = {}) {
+  const sent = await exchange(method, path, { token, timeoutMs, accept: "text/csv" });
+  if (sent === null) return { text: "", filename: null };
+  return { text: sent.body, filename: filenameOf(sent.response) };
 }

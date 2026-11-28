@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   decisionBody,
+  normalizeAsk,
   normalizeCard,
+  normalizeChat,
+  normalizeCustomer,
   normalizeHealth,
+  normalizeHeld,
+  normalizeHisaab,
   normalizeJobDetail,
   normalizeJobs,
   normalizeMe,
   normalizeMyWork,
   normalizePassport,
+  normalizeReceipt,
   normalizeSay,
   normalizeSummary,
   normalizeTimelineItem,
@@ -522,7 +528,9 @@ describe("the summary", () => {
     expect(summary.kind).toBe("manager");
     expect(summary.counts).toEqual(base.counts);
     expect(summary.to_confirm).toEqual([JOB]);
-    expect(summary.by_technician).toEqual([{ id: 3, name: "Raju", name_hi: "राजू", open: 3 }]);
+    expect(summary.by_technician).toEqual([
+      { id: 3, name: "Raju", name_hi: "राजू", open: 3, done_today: 0 },
+    ]);
   });
 
   it("manager: missing lists are read from the tiles, or empty", () => {
@@ -580,7 +588,10 @@ describe("my work and the passport", () => {
       passport_url: "/p/Y-XVS4JTv3LcZ1VigQ4__6pc",
       passport_token: "Y-XVS4JTv3LcZ1VigQ4__6pc",
     };
-    expect(normalizeMyWork(work)).toEqual(work);
+    expect(normalizeMyWork(work)).toEqual({
+      ...work,
+      counts: { employer: 1, self: 0, since: row.at },
+    });
   });
 
   it("my work reads the token from the link when it is not sent", () => {
@@ -607,6 +618,176 @@ describe("my work and the passport", () => {
       trade: null,
       count: 0,
       rows: [],
+    });
+  });
+});
+
+describe("what the redesign added to the old shapes", () => {
+  it("a job detail always has neighbors, items, earlier and a visit number", () => {
+    const bare = normalizeJobDetail({ job: JOB, timeline: [], changes: [] });
+    expect(bare.neighbors).toEqual({ prev_id: null, next_id: null });
+    expect(bare.items).toEqual([]);
+    expect(bare.earlier).toEqual([]);
+    expect(bare.job.visit_number).toBeNull();
+    const full = normalizeJobDetail({
+      job: { ...JOB, visit_number: 3 },
+      neighbors: { prev_id: 36, next_id: null },
+      timeline: [],
+      changes: [],
+      items: [{ id: 1, description: "Pads", amount: 500, minutes: null }],
+      earlier: [{ id: 30, number: 120, at: "2026-10-01T05:00:00Z", work: "service", amount: 2100 }],
+    });
+    expect(full.job.visit_number).toBe(3);
+    expect(full.neighbors).toEqual({ prev_id: 36, next_id: null });
+    expect(full.items).toHaveLength(1);
+    expect(full.earlier[0].number).toBe(120);
+  });
+
+  it("a summary reads its tile lists as jobs and keeps today", () => {
+    const today = { open: 1, waiting_parts: 0, completed_today: 0, line: { hi: "", en: "" } };
+    const summary = normalizeSummary({
+      kind: "manager",
+      tiles: {
+        open: [{ ...JOB, customer_hi: null }],
+        overdue: [],
+        waiting_parts: [],
+        awaiting_ok: [],
+      },
+      today,
+      to_confirm: [],
+      by_technician: [{ id: 3, name: "Raju", open: 1, done_today: 2 }],
+    });
+    expect(summary.tiles.open[0].customer_hi).toBe("Sharma ji");
+    expect(summary.tiles.awaiting_ok).toEqual([]);
+    expect(summary.today).toBe(today);
+    expect(summary.by_technician[0]).toMatchObject({ name_hi: "Raju", done_today: 2 });
+  });
+
+  it("a summary with no tiles has empty tile lists", () => {
+    const summary = normalizeSummary({ kind: "solo" });
+    expect(summary.tiles).toEqual({ open: [], overdue: [], waiting_parts: [], awaiting_ok: [] });
+  });
+
+  it("my work counts its rows by stamp when the API sent no counts, and keeps sent ones", () => {
+    const rows = [
+      { job_id: 2, at: "2026-11-26T05:00:00Z", stamp: "employer" },
+      { job_id: 1, at: "2026-11-20T05:00:00Z", stamp: "self" },
+    ];
+    const worked = normalizeMyWork({ rows, passport_url: "/p/abc" });
+    expect(worked.counts).toEqual({ employer: 1, self: 1, since: "2026-11-20T05:00:00Z" });
+    const sent = normalizeMyWork({
+      rows,
+      counts: { employer: 9, self: 8, since: "2026-01-01T00:00:00Z" },
+      passport_url: "/p/abc",
+    });
+    expect(sent.counts).toEqual({ employer: 9, self: 8, since: "2026-01-01T00:00:00Z" });
+  });
+
+  it("a receipt has its lists, its reason and its job cleaned", () => {
+    const receipt = normalizeReceipt({
+      status: "failed",
+      ok: false,
+      saved: false,
+      what: { hi: "", en: "No network." },
+      job: { ...JOB, customer_hi: null },
+    });
+    expect(receipt).toMatchObject({
+      changes: [],
+      created: [],
+      updated: [],
+      removed: [],
+      warnings: [],
+      next: [],
+      items: [],
+      reason: null,
+      money: null,
+    });
+    expect(receipt.job.customer_hi).toBe("Sharma ji");
+    expect(normalizeReceipt({ status: "answered" }).job).toBeNull();
+  });
+
+  it("a say without a receipt stays without one", () => {
+    expect("receipt" in normalizeSay({ ...SAVED })).toBe(false);
+  });
+});
+
+describe("hisaab, the chat, a customer and a held sentence", () => {
+  it("hisaab defaults its lists and the average, and gives every person a Devanagari name", () => {
+    const hisaab = normalizeHisaab({
+      month: "2026-11",
+      earned: { value: 0, jobs: 0 },
+      spent: { value: 0, kept: 0 },
+      pending: { value: 0, jobs: 0 },
+      people: { kind: "customers", rows: [{ id: 1, name: "Sharma ji", jobs: 2, value: 900 }] },
+    });
+    expect(hisaab.earned).toEqual({ value: 0, jobs: 0, average: null, last_month: 0 });
+    expect(hisaab.months).toEqual([]);
+    expect(hisaab.work_types).toEqual([]);
+    expect(hisaab.people.rows[0].name_hi).toBe("Sharma ji");
+    expect(normalizeHisaab({ month: "2026-11" }).people.rows).toEqual([]);
+  });
+
+  it("hisaab does not change what it was given", () => {
+    const input = frozen({
+      month: "2026-11",
+      earned: { value: 1, jobs: 1, average: 1, last_month: 0 },
+      people: { kind: "technicians", rows: [{ id: 3, name: "Raju", jobs: 1, value: 1 }] },
+    });
+    expect(() => normalizeHisaab(input)).not.toThrow();
+  });
+
+  it("the chat is always a list of messages, each with a reply and a result or null", () => {
+    expect(normalizeChat(null)).toEqual({ messages: [] });
+    expect(normalizeChat({})).toEqual({ messages: [] });
+    const chat = normalizeChat({
+      messages: [
+        { id: 1, role: "user", text: "q", at: "t" },
+        {
+          id: 2,
+          role: "app",
+          text: "a",
+          reply: { hi: "अ", en: "a" },
+          result: { kind: "figures" },
+          at: "t",
+        },
+      ],
+    });
+    expect(chat.messages[0]).toMatchObject({ reply: null, result: null });
+    expect(chat.messages[1].result).toEqual({ kind: "figures" });
+  });
+
+  it("an answer of the chat has a transcript and a result or null", () => {
+    const out = normalizeAsk({ reply: { hi: "", en: "x" }, mode: MODE });
+    expect(out).toMatchObject({ transcript: null, result: null });
+    expect(normalizeAsk({ transcript: "t", result: { kind: "table" } })).toMatchObject({
+      transcript: "t",
+      result: { kind: "table" },
+    });
+  });
+
+  it("a customer page falls back for the Hindi name and place, defaults stats, reads its jobs", () => {
+    const page = normalizeCustomer({
+      customer: { id: 1, name: "Sharma ji", place: "Sector 12" },
+      jobs: [{ ...JOB, customer_hi: null }],
+      stats: { jobs: 4, earned: 500 },
+    });
+    expect(page.customer).toMatchObject({
+      name_hi: "Sharma ji",
+      place_hi: "Sector 12",
+      phone: null,
+      since: null,
+    });
+    expect(page.stats).toEqual({ jobs: 4, earned: 500, paid: 0, pending: 0 });
+    expect(page.jobs[0].customer_hi).toBe("Sharma ji");
+    expect(page.latest).toBeNull();
+  });
+
+  it("a held result reads its response as a say, or keeps it null", () => {
+    const committed = normalizeHeld({ status: "committed", response: SAVED }, { team: true });
+    expect(committed.response.card.title).toEqual(SAVED_TITLE.saved);
+    expect(normalizeHeld({ status: "cancelled", response: null })).toEqual({
+      status: "cancelled",
+      response: null,
     });
   });
 });

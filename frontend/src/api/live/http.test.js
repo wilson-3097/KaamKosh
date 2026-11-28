@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../errors.js";
-import { request } from "./http.js";
+import { request, requestText } from "./http.js";
 import { answer, stubFetch } from "./testkit.js";
 
 afterEach(() => {
@@ -179,5 +179,67 @@ describe("request", () => {
     expect(error).toBeNull();
     await vi.advanceTimersByTimeAsync(2 * 1000);
     expect(error).toMatchObject({ status: 0, code: "network" });
+  });
+});
+
+describe("request with DELETE", () => {
+  it("sends a DELETE with the Bearer token and no body, and a 204 is null", async () => {
+    const fetch = stubFetch(answer(204));
+    expect(await request("DELETE", "/api/ask", { token: "tok" })).toBeNull();
+    const [path, init] = fetch.mock.calls[0];
+    expect([init.method, path]).toEqual(["DELETE", "/api/ask"]);
+    expect(init.headers.Authorization).toBe("Bearer tok");
+    expect(init.body).toBeUndefined();
+  });
+});
+
+describe("requestText", () => {
+  it("asks for text/csv with the token and returns the text and the file name", async () => {
+    const fetch = stubFetch(
+      answer(200, "Job,Date\n1,2026-11-26\n", {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="kaamkosh-jobs.csv"',
+      }),
+    );
+    const out = await requestText("GET", "/api/jobs/export.csv", { token: "tok" });
+    expect(out).toEqual({ text: "Job,Date\n1,2026-11-26\n", filename: "kaamkosh-jobs.csv" });
+    const [path, init] = fetch.mock.calls[0];
+    expect([init.method, path]).toEqual(["GET", "/api/jobs/export.csv"]);
+    expect(init.headers.Accept).toBe("text/csv");
+    expect(init.headers.Authorization).toBe("Bearer tok");
+  });
+
+  it("has no file name when the header is missing", async () => {
+    stubFetch(answer(200, "a,b\n"));
+    expect((await requestText("GET", "/api/jobs/export.csv")).filename).toBeNull();
+  });
+
+  it("maps a refusal to the seam's ApiError, as request does", async () => {
+    stubFetch(answer(401, { error: "no_session" }));
+    const error = await failure(requestText("GET", "/api/jobs/export.csv", { token: "x" }));
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe("no_session");
+  });
+
+  it("maps a dropped connection to network", async () => {
+    stubFetch(new TypeError("offline"));
+    const error = await failure(requestText("GET", "/api/jobs/export.csv"));
+    expect([error.status, error.code]).toEqual([0, "network"]);
+  });
+
+  it("gives up after the timeout as a network failure", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_path, { signal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      ),
+    );
+    const pending = failure(requestText("GET", "/api/jobs/export.csv", { timeoutMs: 1000 }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await pending).code).toBe("network");
   });
 });

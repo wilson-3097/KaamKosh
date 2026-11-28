@@ -2,10 +2,15 @@
 // Methods, paths and bodies: docs/frontend-integration-notes.md section 1.
 
 import { apiError, toApiError } from "../errors.js";
-import { request } from "./http.js";
+import { request, requestText } from "./http.js";
 import {
   decisionBody,
+  normalizeAsk,
+  normalizeChat,
+  normalizeCustomer,
   normalizeHealth,
+  normalizeHeld,
+  normalizeHisaab,
   normalizeJobDetail,
   normalizeJobs,
   normalizeMe,
@@ -38,7 +43,10 @@ function clipName(blob) {
 }
 
 /** The multipart body of /api/say. A field the API would refuse as null or false is left out. */
-function sayForm(clientId, { screen, source, text, audio, job_id, create }) {
+function sayForm(
+  clientId,
+  { screen, source, text, audio, job_id, create, hold, in_cancel_window },
+) {
   const form = new FormData();
   form.append("client_id", clientId);
   form.append("screen", screen);
@@ -48,6 +56,16 @@ function sayForm(clientId, { screen, source, text, audio, job_id, create }) {
   else if (text !== undefined && text !== null) form.append("text", text);
   if (job_id !== null && job_id !== undefined) form.append("job_id", String(job_id));
   if (create === true) form.append("create", "true");
+  if (in_cancel_window === true) form.append("in_cancel_window", "true");
+  if (hold === true) form.append("hold", "true");
+  return form;
+}
+
+/** The multipart body of a recorded question to /api/ask. */
+function askForm(clientId, audio) {
+  const form = new FormData();
+  form.append("client_id", clientId);
+  form.append("audio", audio, clipName(audio));
   return form;
 }
 
@@ -161,6 +179,45 @@ const CALLS = {
   // Public: the page behind a shared link is opened by people who are not signed in.
   passport: async (_ctx, passportToken) =>
     normalizePassport(await request("GET", `/api/passport/${part(passportToken)}`)),
+  hisaab: async ({ token }, options) => {
+    const month = options?.month;
+    const path = month ? `/api/hisaab?month=${part(month)}` : "/api/hisaab";
+    return normalizeHisaab(await request("GET", path, { token }));
+  },
+  chat: async ({ token }) => normalizeChat(await request("GET", "/api/ask", { token })),
+  ask: async ({ token, clientId }, body) => {
+    const audio = body?.audio;
+    const answer = audio
+      ? await request("POST", "/api/ask", { token, form: askForm(clientId, audio) })
+      : await request("POST", "/api/ask", {
+          token,
+          json: { client_id: clientId, text: body?.text },
+        });
+    return normalizeAsk(answer);
+  },
+  clearChat: async ({ token }) => {
+    // 204 with no body.
+    await request("DELETE", "/api/ask", { token });
+    return null;
+  },
+  customer: async ({ token }, id) =>
+    normalizeCustomer(await request("GET", `/api/customers/${part(id)}`, { token })),
+  mergeCustomer: async ({ token }, id, body) => {
+    const into = Number(body?.into);
+    await request("POST", `/api/customers/${part(id)}/merge`, { token, json: { into } });
+    return { merged: true, into };
+  },
+  exportJobs: async ({ token }) => {
+    const { text, filename } = await requestText("GET", "/api/jobs/export.csv", { token });
+    return {
+      filename: filename ?? "kaamkosh-jobs.csv",
+      blob: new Blob([text], { type: "text/csv;charset=utf-8" }),
+    };
+  },
+  commitHeld: async ({ token }, heldId) =>
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/commit`, { token }), { team }),
+  cancelHeld: async ({ token }, heldId) =>
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/cancel`, { token }), { team }),
   signup: async (_ctx, body) =>
     request("POST", "/api/signup", { json: { name: body?.name, mobile: body?.mobile } }),
   signupVerify: async (_ctx, body) =>
