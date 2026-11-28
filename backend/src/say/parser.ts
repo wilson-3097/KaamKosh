@@ -1070,7 +1070,8 @@ function read(text: string, ctx: ParseCtx) {
     let g = 0;
     let said = false;
     let nahi = false;
-    for (let i = n.end; i < b.start; i++) {
+    // "1200 rupaye, matlab 1500": the rupee word of the first number is not a gap
+    for (let i = n.end + matchAt(tokens, n.end, CURRENCY); i < b.start; i++) {
       const w = tokens[i]?.norm ?? "";
       if (!MIND_FILLER.has(w)) return false;
       if (MIND_WORD.has(w)) said = true;

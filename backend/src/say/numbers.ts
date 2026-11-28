@@ -166,6 +166,8 @@ const UNIT = new Map([
   ["hajaar", 1000],
   ["hajar", 1000],
   ["हजार", 1000],
+  ["hundred", 100],
+  ["thousand", 1000],
   ["lakh", 100000],
   ["lakhs", 100000],
   ["lac", 100000],

@@ -1467,3 +1467,25 @@ test("'mera kaam' inside a completion is no list request; more ways to ask for o
   assert.equal(p("Sharma ji ki Swift ka is job ko hata do", TEAM_CTX).intent, "remove_job");
   assert.equal(p("Sharma ji ki Swift remove this job", TEAM_CTX).intent, "remove_job");
 });
+
+test("after the 29 Nov review: units, spellings, a change of mind beside a rupee word, and money not yet paid", () => {
+  const amount = (t: string) => findAmounts(t, TEAM_CTX);
+  assert.deepEqual(
+    amount("Sharma ji ki Swift 15000 km service, 3200"),
+    [3200],
+    "an odometer reading is no bill",
+  );
+  assert.deepEqual(amount("paanch hundred rupaye"), [500]);
+  assert.deepEqual(amount("2 thousand rupees"), [2000]);
+  assert.deepEqual(amount("dus hazaar"), [10000]);
+  assert.deepEqual(amount("savaa sau rupaye"), [125]);
+  assert.deepEqual(amount("adhai hazaar rupaye"), [2500]);
+  assert.deepEqual(amount("pach so rupaye"), [500]);
+  assert.deepEqual(amount("Sharma ji ka kaam 1200 rupaye, matlab 1500"), [1500]);
+  assert.deepEqual(money("Sharma ji ki Swift ka kaam 1500 rupaye, paise denge"), [
+    1500,
+    "charged",
+    "pending",
+    null,
+  ]);
+});

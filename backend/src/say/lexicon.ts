@@ -124,7 +124,7 @@ export const PAY_MODE = phrases(
   "जीपे से, जीपे, फोनपे से, फोनपे, पेटीएम से, पेटीएम, यूपीआई से, यूपीआई, ऑनलाइन, कैश में, कैश से, कैश, नकद, नकदी",
 );
 export const PENDING = phrases(
-  "baaki, baki, udhaar, udhar, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
+  "baaki, baki, udhaar, udhar, paise denge, paisa denge, payment denge, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
   "बाकी, उधार, बकाया, बचा है, बचे हैं",
 );
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
