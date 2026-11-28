@@ -77,11 +77,11 @@ export function check(
   }
   // A bill said as "500 liye, 200 baaki" is 700, a sum no one said: it stands when both parts were said.
   const found0 = findAmounts(text, ctx);
+  // Any two of the paid part, the due part and the whole were said, and the three add up.
   const split =
     out.paid_now !== undefined &&
-    found0.includes(out.paid_now) &&
     f.amount !== null &&
-    found0.includes(f.amount - out.paid_now);
+    [out.paid_now, f.amount - out.paid_now, f.amount].filter((x) => found0.includes(x)).length >= 2;
   // "fan 500, advance 300": an advance said, no more than the bill
   const advance =
     out.paid_now !== undefined &&

@@ -610,6 +610,14 @@ function readStatus(tokens: Tok[], labelEnds: Set<number>) {
   return { status, idx };
 }
 
+const BILL_NOUNS = new Set(
+  "kaam service bill total hua tha laga ban banaya kharcha repair kaam. काम सर्विस बिल हुआ था लगा बना".split(
+    " ",
+  ),
+);
+/** "500 ka discount": a ka, ki or ke between the amount and the discount word is skipped. */
+const discountAt = (tokens: Tok[], at: number): number =>
+  KI_KA_KE.has(tokens[at]?.norm ?? "") ? at + 1 : at;
 function pickAmounts(
   tokens: Tok[],
   nums: Num[],
@@ -620,7 +628,23 @@ function pickAmounts(
   const money = nums.filter(
     (n) => n.hasCurrencyMark || (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)),
   );
-  if (money.length > 0) return money;
+  if (money.length > 0) {
+    // "800 ka kaam hua, 500 mile" and "kul 2000, 500 baaki": the bill is said without a money word, and a payment
+    // word beside the other number says what it is. The bill joins, so the pair reads as a part payment.
+    const payWord = (n: Num) =>
+      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), RECEIVED) > 0 ||
+      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), PENDING) > 0;
+    const billish = (n: Num) =>
+      matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1 ||
+      (KI_KA_KE.has(tokens[n.end]?.norm ?? "") && BILL_NOUNS.has(tokens[n.end + 1]?.norm ?? ""));
+    if (money.length === 1 && payWord(money[0] as Num)) {
+      const bill = nums.find(
+        (n) => n !== money[0] && n.value > (money[0] as Num).value && billish(n),
+      );
+      if (bill) return [bill, ...money].sort((x, y) => x.start - y.start);
+    }
+    return money;
+  }
   const plates = new Set(ctx.entries.map((e) => e.plate_last4));
   return nums.filter((n) => {
     const norm = tokens[n.start]?.norm ?? "";
@@ -716,7 +740,10 @@ function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number }
   if (penA && recB) return { paid: b.value, due: a.value };
   // "700 ka kaam, 500 liye": the bill, then part of it paid
   const bare = matchAt(tokens, word(a), RECEIVED) === 0 && !penA;
-  return bare && recB && a.value > b.value ? { paid: b.value, due: a.value - b.value } : null;
+  if (bare && recB && a.value > b.value) return { paid: b.value, due: a.value - b.value };
+  // "kul 2000, 500 baaki": the bill, then what is still due
+  if (bare && penB && a.value > b.value) return { paid: a.value - b.value, due: b.value };
+  return null;
 }
 
 /** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
@@ -1106,7 +1133,11 @@ function read(text: string, ctx: ParseCtx) {
   const discount =
     lastAmount &&
     amounts.length <= 2 &&
-    matchAt(tokens, lastAmount.end + matchAt(tokens, lastAmount.end, CURRENCY), DISCOUNT) > 0
+    matchAt(
+      tokens,
+      discountAt(tokens, lastAmount.end + matchAt(tokens, lastAmount.end, CURRENCY)),
+      DISCOUNT,
+    ) > 0
       ? lastAmount.value
       : null;
   const visit = readVisitTime(tokens);
@@ -1395,7 +1426,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       if (r.split && (resolved === "update_job" || resolved === "new_job")) {
         u.paid_now = r.split.paid;
         f.amount = r.split.paid + r.split.due;
-        f.amount_kind = "charged";
+        f.amount_kind = r.kind === "total" ? "total" : "charged";
         f.payment = null;
       }
       // "fan 500, advance 300": the advance is money received now, and the bill is the amount said
@@ -1412,7 +1443,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.payment = null;
       }
       // Priced tasks: the items are kept, and the amount is their sum
-      if ((resolved === "update_job" || resolved === "new_job") && r.items) {
+      if ((resolved === "update_job" || resolved === "new_job") && r.items && !r.split) {
         u.items = r.items;
         f.amount = r.items.reduce((n, x) => n + x.amount, 0);
         f.amount_kind = r.kind ?? "charged";

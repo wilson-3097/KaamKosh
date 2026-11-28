@@ -1489,3 +1489,15 @@ test("after the 29 Nov review: units, spellings, a change of mind beside a rupee
     null,
   ]);
 });
+
+test("a bill said with no money word, then a payment or what is due, is a part payment", () => {
+  const u = (t: string) => p(t, TEAM_CTX);
+  const a = u("Sharma ji ki Swift ka 800 ka kaam hua, 500 mile");
+  assert.deepEqual([a.fields.amount, a.paid_now, a.fields.status], [800, 500, "completed"]);
+  const b = u("Sharma ji ki Swift kul 2000, 500 baaki");
+  assert.deepEqual([b.fields.amount, b.fields.amount_kind, b.paid_now], [2000, "total", 1500]);
+  const c = u("Sharma ji ki Swift ka 800 ka kaam hua, 300 pending");
+  assert.deepEqual([c.fields.amount, c.paid_now], [800, 500]);
+  assert.equal(u("Singh ji ki Bolero ka quotation 5000").fields.amount_kind, "estimate");
+  assert.equal(u("Sharma ji ki Swift ki delivery kar di").fields.status, "completed");
+});

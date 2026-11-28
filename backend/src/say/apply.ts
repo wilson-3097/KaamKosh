@@ -975,7 +975,11 @@ export async function jobOfFound(found: Found, shop: ShopDb): Promise<number | n
   return null;
 }
 
-export async function applyStatus(found: Found, shop: ShopDb): Promise<Outcome> {
+export async function applyStatus(
+  found: Found,
+  shop: ShopDb,
+  role?: Req["role"],
+): Promise<Outcome> {
   if (found.kind === "several") return severalOutcome(await severalJobs(shop, found.job_ids));
   const jobId = await jobOfFound(found, shop);
   if (jobId === null)
@@ -985,12 +989,14 @@ export async function applyStatus(found: Found, shop: ShopDb): Promise<Outcome> 
   const work = j.work;
   const who = j.customer ?? "";
   const money =
-    j.total > 0
-      ? {
-          en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
-          hi: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "कुछ बाकी नहीं"}।`,
-        }
-      : { en: " No amount yet.", hi: " अभी रकम नहीं है।" };
+    role === "technician"
+      ? { en: "", hi: "" } // the shop's money is the manager's
+      : j.total > 0
+        ? {
+            en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
+            hi: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "कुछ बाकी नहीं"}।`,
+          }
+        : { en: " No amount yet.", hi: " अभी रकम नहीं है।" };
   const line = {
     en: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.en}.${work ? ` ${work.en}.` : ""}${money.en}`,
     hi: `जॉब ${j.number}${j.customer_hi ? ` (${j.customer_hi})` : ""}: ${l.status.hi}।${work ? ` ${work.hi}।` : ""}${money.hi}`,

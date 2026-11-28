@@ -321,6 +321,20 @@ const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
 type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
 
+/** The saved card of a commit is not the one read back: the bill, the money received or the kind of card differ. */
+class Drift extends Error {
+  constructor() {
+    super("drift");
+  }
+}
+function drifted(held: SayResponse["card"], now: SayResponse["card"]): boolean {
+  if (held?.kind !== "saved") return false;
+  if (now?.kind !== "saved") return true;
+  const a = held.job;
+  const b = now.job;
+  return a.total !== b.total || a.paid !== b.paid || a.payment !== b.payment;
+}
+
 /** Thrown inside a transaction to roll it back while keeping the response it built (read back, then save). */
 class Preview extends Error {
   res: SayResponse;
@@ -350,6 +364,7 @@ async function execute(
   work: Work,
   known?: Mode,
   preview = false,
+  expect?: SayResponse["card"],
 ): Promise<SayResponse> {
   const started = performance.now();
   const mode = known ?? (await modeFor(deps, { id: auth.userId }));
@@ -398,6 +413,9 @@ async function execute(
     if (heard) res.heard = heard;
     const lang = replyLangOf(meta.transcript);
     if (lang) res.reply_lang = lang;
+    // A held sentence saved later must come to what was read back; if the books moved meanwhile (another phone added
+    // to the job, a name now fits two customers), nothing is saved and the speaker says it again.
+    if (expect !== undefined && drifted(expect, res.card)) throw new Drift();
     // A preview builds the reply and the card, then rolls everything back: nothing is kept.
     if (preview) throw new Preview(res);
     if (done.trace && done.outcome !== null) {
@@ -450,6 +468,7 @@ export async function runSentence(
   timing: { stt: number; nlu: number } = { stt: 0, nlu: 0 },
   mode?: Mode,
   hold = false,
+  expect?: SayResponse["card"],
 ): Promise<SayResponse> {
   const meta = {
     clientId: input.clientId,
@@ -487,7 +506,7 @@ export async function runSentence(
         return hold_(deps, auth, input, understood ?? null, err.res);
     }
   }
-  return execute(deps, auth, meta, timing, work, mode);
+  return execute(deps, auth, meta, timing, work, mode, false, expect);
 }
 
 // ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
@@ -531,29 +550,36 @@ async function hold_(
     held: { id, commit_after_ms: HELD_COMMIT_MS },
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
-  await deps.db.query(
-    `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [
-      id,
-      auth.sessionId,
-      auth.userId,
-      auth.shopId,
-      auth.role,
-      input.clientId,
-      input.claimedAt,
-      JSON.stringify(input),
-      understood === null ? null : JSON.stringify(understood),
-      JSON.stringify(held),
-      deps.now().toISOString(),
-    ],
-  );
-  await storeResponse(
-    deps.db,
-    { sessionId: auth.sessionId, clientId: input.clientId, token: input.claimedAt },
-    held,
-    input.source,
-  );
+  // The held row and the claim's response go in together, so a retry that takes the claim over never meets a
+  // held row with no response, and one client id holds one sentence only.
+  const stored = await deps.db.tx(null, async (q) => {
+    const made = await q.query(
+      `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (session_id, client_id) DO NOTHING RETURNING 1`,
+      [
+        id,
+        auth.sessionId,
+        auth.userId,
+        auth.shopId,
+        auth.role,
+        input.clientId,
+        input.claimedAt,
+        JSON.stringify(input),
+        understood === null ? null : JSON.stringify(understood),
+        JSON.stringify(held),
+        deps.now().toISOString(),
+      ],
+    );
+    if (made.length === 0) return false;
+    await storeResponse(
+      q,
+      { sessionId: auth.sessionId, clientId: input.clientId, token: input.claimedAt },
+      held,
+      input.source,
+    );
+    return true;
+  });
+  if (!stored) throw new ApiException(409, "in_progress");
   return held;
 }
 
@@ -623,8 +649,19 @@ export async function commitHeld(
       "UPDATE request_log SET response = NULL WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
       claimed,
     );
-    res = await runSentence(row.input, auth, deps, row.understood);
+    const held = JSON.parse(row.response) as SayResponse;
+    res = await runSentence(
+      row.input,
+      auth,
+      deps,
+      row.understood,
+      undefined,
+      undefined,
+      false,
+      held.card,
+    );
   } catch (err) {
+    if (err instanceof Drift) return driftedAway(deps, row, claimed);
     // The save rolled back: the sentence waits again, unless it has waited too long (a save that keeps failing,
     // such as one whose job is gone, is dropped rather than retried every second for ever).
     await deps.db.query(
@@ -645,6 +682,32 @@ export async function commitHeld(
       JSON.stringify(res),
     ]);
   await done().catch(done);
+  return { status: "committed", response: res };
+}
+
+/** The commit would have saved something other than what was read back: the sentence is dropped, the speaker asked. */
+async function driftedAway(deps: Deps, row: HeldRow, claimed: string[]): Promise<HeldResult> {
+  const held = JSON.parse(row.response) as SayResponse;
+  const res: SayResponse = {
+    ...held,
+    intent: "answer",
+    reply: {
+      hi: "इस बीच जॉब बदल गया, इसलिए कुछ सेव नहीं किया। फिर से बोलिए।",
+      en: "The job changed meanwhile, so nothing was saved. Please say it again.",
+    },
+    card: { kind: "error", retry: false, doubt: true },
+    held: undefined,
+  };
+  delete res.held;
+  delete res.receipt;
+  await deps.db.query(
+    "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+    [...claimed, JSON.stringify(res)],
+  );
+  await deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
+    row.id,
+    JSON.stringify(res),
+  ]);
   return { status: "committed", response: res };
 }
 
@@ -678,8 +741,31 @@ export async function newestHeld(deps: Deps, sessionId: string): Promise<string 
   return rows[0]?.id ?? null;
 }
 
+/**
+ * A commit that died half way (the process stopped) leaves a row "committing". If the save went through, its response
+ * is on the claim: the row is marked committed with it. If not, the row waits again to be saved (or dropped as stale).
+ */
+async function recoverStuck(deps: Deps): Promise<void> {
+  const old = new Date(deps.now().getTime() - 60_000).toISOString();
+  const rows = await deps.db.query<HeldRow & { saved: string | null }>(
+    `SELECT h.*, r.response AS saved FROM held_save h
+       LEFT JOIN request_log r ON r.session_id = h.session_id AND r.client_id = h.client_id
+      WHERE h.state = 'committing' AND h.created_at <= $1 LIMIT 20`,
+    [old],
+  );
+  for (const r of rows) {
+    // the claim's response is cleared at the start of a commit; a non-empty one that is not the held reply is the save
+    const done = r.saved !== null && r.saved !== r.response;
+    await deps.db.query(
+      "UPDATE held_save SET state = $2, result = $3 WHERE id = $1 AND state = 'committing'",
+      [r.id, done ? "committed" : "held", done ? r.saved : null],
+    );
+  }
+}
+
 /** The server's own sweep: saves every held sentence older than HELD_SWEEP_MS. Returns how many it saved. */
 export async function sweepHeld(deps: Deps): Promise<number> {
+  await recoverStuck(deps);
   const old = new Date(deps.now().getTime() - HELD_SWEEP_MS).toISOString();
   const rows = await deps.db.query<{ id: string }>(
     "SELECT id FROM held_save WHERE state = 'held' AND created_at <= $1 ORDER BY created_at LIMIT 50",
@@ -997,7 +1083,7 @@ async function decide(
     });
     return {
       intent: "ask_status",
-      outcome: await applyStatus(found, shop),
+      outcome: await applyStatus(found, shop, auth.role),
       last: undefined,
       touched: found.kind === "job" ? found.job_id : undefined,
     };

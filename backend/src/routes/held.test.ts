@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { HeldResult } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
+import { recomputeJob } from "../recompute.ts";
 import { sweepHeld } from "../say/pipeline.ts";
 import { closeTestDb, makeKit } from "../testkit.ts";
 
@@ -124,4 +125,49 @@ test("the read-back never says 'saved' in either script, and 'nahi nahi' or 'gal
     assert.equal(n.intent, "cancel_held", no);
   }
   assert.equal(await count(kit), before);
+});
+
+test("a held sentence is not saved if the job's money moved before the commit; the speaker is told", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000002", "2222");
+  const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500" });
+  const job = first.card?.kind === "saved" ? first.card.job.id : null;
+  assert.ok(job);
+  const held = await kit.say(t, {
+    screen: "job",
+    job_id: String(job),
+    text: "100 kam kiye",
+    hold: "true",
+  });
+  assert.ok(held.held, held.reply?.en);
+  // another phone adds work to the same job meanwhile
+  await kit.db.query(
+    `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, status, source)
+     VALUES ($1, 1, 'x', 500, 'charged', 'completed', 'typed')`,
+    [job],
+  );
+  await recomputeJob(kit.db, job as number);
+  const before = await count(kit);
+  const out = await post(kit, t, `/api/held/${held.held?.id}/commit`);
+  assert.equal(out.status, "committed");
+  assert.equal(out.response?.card?.kind, "error");
+  assert.match(out.response?.reply?.en ?? "", /changed meanwhile/);
+  assert.equal(await count(kit), before, "nothing was saved");
+});
+
+test("a row left 'committing' by a crash is recovered: held again when nothing was saved", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  await kit.say(t, { text: SAID, hold: "true" });
+  await kit.db.query("UPDATE held_save SET state = 'committing'");
+  const deps = {
+    db: kit.db,
+    now: () => new Date(kit.clock.get()),
+    env: {},
+    fetch,
+  } as unknown as Deps;
+  kit.clock.advance(70_000);
+  await sweepHeld(deps);
+  const rows = await kit.db.query<{ state: string }>("SELECT state FROM held_save");
+  assert.notEqual(rows[0]?.state, "committing");
 });

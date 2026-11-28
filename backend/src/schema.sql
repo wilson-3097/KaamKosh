@@ -252,6 +252,7 @@ CREATE TABLE IF NOT EXISTS held_save (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS held_save_open ON held_save (created_at) WHERE state = 'held';
+CREATE UNIQUE INDEX IF NOT EXISTS held_save_once ON held_save (session_id, client_id);
 ALTER TABLE held_save ENABLE ROW LEVEL SECURITY;
 
 -- Phase 4: one internal trace per sentence, for learning and debugging. Never sent to the phone. Unlike request_log

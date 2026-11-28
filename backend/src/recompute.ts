@@ -85,12 +85,14 @@ export function deriveJob(updates: LiveUpdate[]): Derived {
   const received = updates.filter(
     (u) => u.payment === "received" && u.amount_kind !== "estimate" && u.amount_kind !== "cost",
   );
-  const settled = received.some((u) => u.amount === null);
+  // "paise mil gaye" with no amount settles the bill as it stood then; work added after it is not covered
+  const settledAt = lastWhere(updates, (u) => u.payment === "received" && u.amount === null);
+  const settledTotal = settledAt >= 0 ? totalOf(updates.slice(0, settledAt + 1)) : 0;
   const sum = (list: LiveUpdate[]) => list.reduce((n, u) => n + (u.amount ?? 0), 0);
   const paid =
-    payment === "received" || settled
+    payment === "received" || settledAt >= 0
       ? total > 0
-        ? Math.min(total, Math.max(sum(received), settled ? total : 0))
+        ? Math.min(total, Math.max(sum(received), settledTotal))
         : 0
       : Math.min(total, sum(received));
   const done = withStatus.find((u) => u.status === "completed");

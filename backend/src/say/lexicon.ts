@@ -101,7 +101,7 @@ export const NEED_WORDS = phrases(
 export const ESTIMATE_WORDS = [
   ...NEED_WORDS,
   ...phrases(
-    "kharcha, kharch, estimate, estimated, andaza, andaja",
+    "kharcha, kharch, estimate, estimated, quotation, quote, bataya hai, bataya, bol diya hai, lagbhag, takriban, approx, andaza, andaja",
     "खर्चा, खर्च, एस्टीमेट, अंदाज़ा, अंदाजा",
   ),
 ];
@@ -130,8 +130,8 @@ export const PENDING = phrases(
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
 
 export const COMPLETED = phrases(
-  "complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
-  "काम हो गया, काम खत्म, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट",
+  "complete, completed, done, kaam ho gaya, kaam hua, kaam pura, kaam pura hua, pura hua, kaam khatam, delivery kar di, delivery ho gayi, utha li, utha le gaye, le gaye gaadi, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
+  "काम हो गया, काम हुआ, काम पूरा, काम पूरा हुआ, पूरा हुआ, काम खत्म, डिलीवरी कर दी, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट",
 );
 // Appendix B lists "de di" and "de diya" with the completed words, but only straight after gaadi
 // or a vehicle's label. Kept apart so that "bill de di" is not completed in either script.
@@ -156,7 +156,10 @@ export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
 export const DUE_DAYS = phrases("aaj, kal, parson, parso", "आज, कल, परसों");
-export const DUE_EVENING = phrases("shaam tak", "शाम तक");
+export const DUE_EVENING = phrases(
+  "shaam tak, subah tak, subah dena hai, shaam ko dena hai, subah milegi",
+  "शाम तक, सुबह तक",
+);
 export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
 export const ASSIGNEE = phrases(
   "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",

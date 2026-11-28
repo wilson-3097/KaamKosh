@@ -175,6 +175,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     "/api/customers/:id",
     { onRequest: authHook, onSend: etag },
     async (req): Promise<CustomerPage> => {
+      if (req.auth.role === "technician") throw notAllowed(); // the customer's money record is the manager's
       const shop = scoped(req.auth.shopId);
       const id = pathId(req);
       const customer = await shop.customer(id);
@@ -213,7 +214,10 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
 
   // P1 item 3: the manager's tiles and today's line.
   app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
-    return summaryOf(scoped(req.auth.shopId), deps.now());
+    const out = await summaryOf(scoped(req.auth.shopId), deps.now());
+    // the shop's money is not a technician's: the tiles and the OK list stay, the pending money goes
+    if (req.auth.role === "technician" && "pending" in out) out.pending = { total: 0, jobs: [] };
+    return out;
   });
 
   // P1 item 3: the OK by tap. ConfirmRequest in, SayResponse out, once only per client_id.
