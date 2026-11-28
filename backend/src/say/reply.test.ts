@@ -341,7 +341,48 @@ const CALLS: Record<string, unknown[][]> = {
   ],
   costNone: [[]],
   costAnswered: [[]],
+  costOtherAmount: [[1800]],
+  costWhy: [[]],
+  scheduled: [
+    [
+      {
+        customer: "Sharma ji",
+        customerSpoken: "शर्मा जी",
+        vehicle: "WagonR",
+        vehicleSpoken: "वैगन आर",
+        jobNumber: 140,
+      },
+      { name: "Raju", spoken: "राजू" },
+      "tomorrow",
+    ],
+    [
+      {
+        customer: "Sharma ji",
+        customerSpoken: "शर्मा जी",
+        vehicle: "WagonR",
+        vehicleSpoken: "वैगन आर",
+        jobNumber: 140,
+      },
+      null,
+      "day_after",
+    ],
+  ],
+  notByVoice: [[]],
 };
+
+test("a schedule said by voice reads back who and by when", () => {
+  const job = {
+    customer: "Sharma ji",
+    customerSpoken: "शर्मा जी",
+    vehicle: "WagonR",
+    vehicleSpoken: "वैगन आर",
+    jobNumber: 140,
+  };
+  assert.deepEqual(r.scheduled(job, { name: "Raju", spoken: "राजू" }, "tomorrow"), {
+    hi: "शर्मा जी, वैगन आर: राजू को दिया, कल तक।",
+    en: "Job 140 (Sharma ji, WagonR): given to Raju, due tomorrow.",
+  });
+});
 
 test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 rule 2)", () => {
   const lines: [string, Line][] = [

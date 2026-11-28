@@ -300,6 +300,30 @@ function readTerm(toks: Tok[], i: number): Term | null {
   return { value, unit, next: unit === 1 ? j : j + 1, ok: Number.isInteger(value) && value > 0 };
 }
 
+/** The largest amount a sentence can carry: nine digits, as a typed amount (routes/jobs.ts). A larger number is a
+ * phone, an id or a slip, never rupees, and would not fit the integer column. */
+export const MAX_AMOUNT = 999_999_999;
+
+const MOBILE = /^(?:91|0)?[6-9]\d{9}$/;
+/** An Indian mobile number, said in one piece or in groups ("98765 43210", "+91 98765 43210"): never an amount. */
+export function phoneSpans(tokens: Tok[]): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    let digits = "";
+    for (let j = i; j < Math.min(tokens.length, i + 4); j++) {
+      const t = tokens[j];
+      if (!t || t.clause !== tokens[i]?.clause || !/^\d+$/.test(t.norm)) break;
+      digits += t.norm;
+      if (MOBILE.test(digits)) {
+        out.push({ start: i, end: j + 1 });
+        i = j;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /** Every whole number above zero, with its token range (end exclusive). Never joins across a clause break. */
 export function findNumbers(tokens: Tok[]): Num[] {
   const out: Num[] = [];

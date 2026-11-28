@@ -1,5 +1,5 @@
 // The types of the sentence loop (design section 1, 4.2). Pure types, plus one constructor.
-import type { Card, JobStatus } from "@kaamkosh/shared/types";
+import type { Card, CostReason, JobStatus } from "@kaamkosh/shared/types";
 
 /** One vehicle or machine, or one customer who has none. ref is "v" + machine id, or "c" + customer id. */
 export type RefEntry = {
@@ -65,7 +65,12 @@ export type Intent =
   | "correct"
   | "ask_count"
   | "ask_today"
-  | "confirm_jobs";
+  | "confirm_jobs"
+  // Read by the rules alone, never asked of a model (voice-first plan, Phase 1a):
+  | "schedule" // who does the job, and by when ("Raju ko do", "kal shaam tak")
+  | "decide" // the manager's answer to a cost request
+  | "remove_job" // "galti se bana, hata do"
+  | "edit_field"; // the place, phone or plate of a customer or vehicle
 
 /** The free text that gets a translation pair (gap doc D1). */
 export const TEXT_KEYS = ["transcript", "complaint", "diagnosis", "work_done", "needs"] as const;
@@ -106,6 +111,10 @@ export type Understood = {
     value: string | number;
   } | null;
   count_type: "open" | "overdue" | "waiting_parts" | "awaiting_ok" | "payment_pending" | null;
+  /** `decide`: the answer said. A send-back with no reason said has reason null, and is not sent. */
+  decision?: { value: "approved" | "sent_back"; reason: CostReason | null };
+  /** `edit_field`: the field the sentence changes. */
+  edit?: "place" | "phone" | "plate";
   /** The model's Hindi and English for the transcript and each text field. Absent on the rules path. */
   translations?: Pairs;
 };

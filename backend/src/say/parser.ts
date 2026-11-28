@@ -1,5 +1,6 @@
 // The rules parser (design 4.4). The no-key path, the model's fallback, and the check on every amount.
 import {
+  APPROVE,
   ASSIGNEE,
   COMPLETED,
   CONFIRM_ALL,
@@ -31,22 +32,38 @@ import {
   MONEY_WORDS,
   matchAt,
   NEED_WORDS,
+  NEGATIONS,
   NEW_JOB,
   NO,
   PAST_WORDS,
   PAYMENT_CONTEXT,
   PAYMENT_PENDING_Q,
   PENDING,
+  PHONE_WORDS,
   type Phrase,
+  PLACE_WORDS,
+  PLATE_WORDS,
   QUESTION_WORDS,
+  REASON_AMOUNT,
+  REASON_NOT_NEEDED,
+  REASON_REFUSED,
   RECEIVED,
+  REMOVE_JOB,
   TODAY_Q,
   TOTAL_WORDS,
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
 import { sameStrict, toLatin } from "./names.ts";
-import { findNumbers, NUMBER_WORDS, type Num, type Tok, tokenize } from "./numbers.ts";
+import {
+  findNumbers,
+  MAX_AMOUNT,
+  NUMBER_WORDS,
+  type Num,
+  phoneSpans,
+  type Tok,
+  tokenize,
+} from "./numbers.ts";
 import {
   emptyUnderstood,
   type Intent,
@@ -431,21 +448,72 @@ function pickAmounts(
 /** Due phrase: a day word followed by tak, deni hai or dena hai, taking every such word that follows. */
 function readDue(tokens: Tok[]): { span: Span; due: string } | null {
   for (let i = 0; i < tokens.length; i++) {
-    const evening = matchAt(tokens, i, DUE_EVENING);
-    const day = evening > 0 ? 0 : matchAt(tokens, i, DUE_DAYS);
+    // "kal shaam tak" is the day said, by its evening; "shaam tak" alone is today's
+    const day = matchAt(tokens, i, DUE_DAYS);
+    const evening = matchAt(tokens, i + day, DUE_EVENING);
     if (evening + day === 0) continue;
-    let end = i + evening + day;
+    let end = i + day + evening;
     const first = end;
     for (let n = matchAt(tokens, end, DUE_TAIL); n > 0; n = matchAt(tokens, end, DUE_TAIL))
       end += n;
     if (evening > 0 || end > first)
       return {
         span: { start: i, end },
-        due: evening > 0 ? "today" : (DUE_VALUE.get(tokens[i]?.norm ?? "") ?? ""),
+        due: day > 0 ? (DUE_VALUE.get(tokens[i]?.norm ?? "") ?? "") : "today",
       };
   }
   return null;
 }
+
+// Indian number plates: a state code, the district, up to three series letters and four digits ("DL 3C AB 1234",
+// "MH12AB4521"). Two capitals and four digits that start no plate ("AC 2 ton 1500") are left alone.
+const STATES =
+  "an|ap|ar|as|br|cg|ch|dd|dl|dn|ga|gj|hp|hr|jh|jk|ka|kl|la|ld|mh|ml|mn|mp|mz|nl|od|or|pb|py|rj|sk|tn|tr|ts|uk|up|wb";
+const PLATE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${STATES})[\\s-]?\\d{1,2}[a-z]{0,3}(?:[\\s-][a-z]{1,3})?[\\s-]?\\d{4}(?![\\p{L}\\p{N}])`,
+  "giu",
+);
+function plateSpans(text: string, tokens: Tok[]): Span[] {
+  return [...text.matchAll(PLATE)].map((m) => {
+    const from = m.index ?? 0;
+    const to = from + m[0].length;
+    const inside = tokens.flatMap((t, i) => (t.start >= from && t.end <= to ? [i] : []));
+    return { start: inside[0] ?? 0, end: (inside[inside.length - 1] ?? -1) + 1 };
+  });
+}
+
+/** The field a sentence changes, when it names one with its value: "{name} ki jagah ...", a mobile number with a
+ * phone word, a plate with a number word. */
+function readEdit(
+  tokens: Tok[],
+  phones: Span[],
+  plates: Span[],
+): "place" | "phone" | "plate" | null {
+  if (phones.length > 0 && findPhrase(tokens, PHONE_WORDS)) return "phone";
+  if (plates.length > 0 && findPhrase(tokens, PLATE_WORDS)) return "plate";
+  const place = tokens.some(
+    (_, i) =>
+      i > 0 && matchAt(tokens, i, PLACE_WORDS) > 0 && KI_KA_KE.has(tokens[i - 1]?.norm ?? ""),
+  );
+  return place ? "place" : null;
+}
+
+/** A manager's answer to a cost request: "manzoor" (not "manzoor nahi"), or a leading "nahi" with a reason. */
+function readDecision(tokens: Tok[]): Understood["decision"] {
+  const reason = REASONS.find(([list]) => findPhrase(tokens, list) !== null)?.[1] ?? null;
+  const yes = findPhrase(tokens, APPROVE);
+  if (yes) {
+    const negated = matchAt(tokens, yes.end, NEGATIONS) > 0;
+    return negated ? { value: "sent_back", reason } : { value: "approved", reason: null };
+  }
+  if (reason && matchAt(tokens, 0, CORRECTION_START) > 0) return { value: "sent_back", reason };
+  return undefined;
+}
+const REASONS = [
+  [REASON_REFUSED, "customer_refused"],
+  [REASON_AMOUNT, "wrong_amount"],
+  [REASON_NOT_NEEDED, "not_needed"],
+] as const;
 
 /** "{member} ko do": the member's name, and the tokens of the phrase. */
 function readAssignee(tokens: Tok[], ctx: ParseCtx): { name: string; span: Span } | null {
@@ -510,7 +578,18 @@ function read(text: string, ctx: ParseCtx) {
   const newJob = findPhrase(tokens, NEW_JOB);
   const job = findJob(tokens) ?? leadingJob(tokens, ctx);
   const undo = findPhrase(tokens, UNDO);
-  const nums = findNumbers(tokens).filter((n) => !overlaps(n, job?.span) && !overlaps(n, undo));
+  // A phone number or a plate is never money, nor is a number too large to be rupees
+  const phones = phoneSpans(tokens);
+  const plates = plateSpans(text, tokens);
+  const nums = findNumbers(tokens).filter(
+    (n) =>
+      !overlaps(n, job?.span) &&
+      !overlaps(n, undo) &&
+      !phones.some((p) => overlaps(n, p)) &&
+      !plates.some((p) => overlaps(n, p)) &&
+      n.value <= MAX_AMOUNT,
+  );
+  const edit = readEdit(tokens, phones, plates);
   const tg = findTarget(text, tokens, ctx, job, newJob?.end ?? null, newJob !== null);
   const st = readStatus(tokens, tg.labelEnds);
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
@@ -623,6 +702,7 @@ function read(text: string, ctx: ParseCtx) {
     pay,
     due,
     who,
+    edit,
     kind,
     text: {
       complaint: joined("complaint"),
@@ -654,6 +734,18 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
     count = "payment_pending"; // 8
     return pick("ask_count");
   }
+  // Commands that act on the job are read before work, so that their words never become work (voice-first plan).
+  if (has(REMOVE_JOB)) return pick("remove_job");
+  if (readDecision(tokens)) return pick("decide");
+  const plain =
+    r.st.idx.size === 0 &&
+    r.amounts.length === 0 &&
+    r.costs.length === 0 &&
+    !has(NEED_WORDS) &&
+    !has(FINDING_WORDS);
+  if (r.edit && plain) return pick("edit_field");
+  const noText = Object.values(r.text).every((v) => v === null);
+  if ((r.who || r.due) && plain && noText && !r.pay) return pick("schedule");
   const nameThen = findPhrase(tokens, CONFIRM_NAME);
   if (whole(CONFIRM_ALL) || (nameThen && nameThen.start > 0 && nameThen.end === tokens.length))
     return pick("confirm_jobs"); // 9
@@ -674,9 +766,31 @@ export function parse(text: string, ctx: ParseCtx): Understood {
   const { intent: resolved, count } = pickIntent(r, ctx);
   const u = emptyUnderstood(resolved);
   u.count_type = count;
-  if (["ask_history", "confirm_jobs", "correct", "update_job", "new_job"].includes(resolved))
-    u.target = r.tg.target;
-  if (resolved === "update_job" || resolved === "new_job" || resolved === "correct") {
+  const targeted: Intent[] = [
+    "ask_history",
+    "confirm_jobs",
+    "correct",
+    "update_job",
+    "new_job",
+    "schedule",
+    "decide",
+    "remove_job",
+    "edit_field",
+  ];
+  if (targeted.includes(resolved)) u.target = r.tg.target;
+  if (resolved === "schedule") {
+    u.fields.due = r.due?.due ?? null;
+    u.fields.assignee_said = r.who?.name ?? null;
+  }
+  if (resolved === "edit_field") u.edit = r.edit ?? undefined;
+  // A decision keeps the update's reading too: from anyone but the manager it is an update (pipeline).
+  if (resolved === "decide") u.decision = readDecision(r.tokens);
+  if (
+    resolved === "update_job" ||
+    resolved === "new_job" ||
+    resolved === "correct" ||
+    resolved === "decide"
+  ) {
     const f = u.fields;
     const first = r.amounts[0];
     f.amount = first?.value ?? null;
@@ -688,7 +802,8 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       else if (f.status) u.correct = { field: "status", value: f.status };
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
-      if (resolved === "update_job") f.parts_cost = r.costs[0]?.num.value ?? null;
+      if (resolved === "update_job" || resolved === "decide")
+        f.parts_cost = r.costs[0]?.num.value ?? null;
     }
   }
   return u;

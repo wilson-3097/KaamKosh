@@ -2,6 +2,26 @@
 
 Deviations from the agreed docs, with the reason. Newest first.
 
+## 28 Nov, afternoon: the voice-first plan (Wilson)
+
+The plan is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`. Wilson decided:
+
+- **A part payment leaves the job partly paid** ("500 liye, 200 baaki"), with what was paid and what is due (Phase 1c).
+- **The same charge said again at hand-over restates the bill** and adds nothing: the same amount, completion words, no work (Phase 1c).
+- **A solo payment with an amount and no known customer still makes a new job.**
+- **Read back, then save.** A sentence that changes something is read aloud first; "haan" or a tap saves at once, "nahi" cancels, silence saves after 4 seconds (Phase 1b). This replaces "save at once, nahi undoes" of 27 Nov.
+- **The exact words are kept, not the audio recording.**
+- **Model accuracy is measured inside, later,** once the backend works and handles every case (Phase 8).
+- **Follow the recommendations that are right:** replace a wrong model amount when the sentence holds exactly one; a count that names someone answers for that person; Groq Whisper as the speech backup without a new `mode.speech` value.
+
+Calls made in Phase 1a, each reversible by saying so:
+
+- **Commands are read by the rules alone, before work, and never asked of a model:** who does a job and by when (`schedule`), the manager's answer to a cost request (`decide`), removing a job and changing a place, phone or plate. Their words are never saved as work.
+- **A technician can give a job only to themselves.** Giving it to someone else is the manager's.
+- **A spoken answer to a cost request is final, as the tap is,** until Phase 1b holds every save for its read-back. An amount said with "manzoor" must be the request's, and "manzoor nahi" with no reason asks for one of the three reasons.
+- **"theek hai, kar do" is not an approval:** a worker says it too.
+- **Removing a job and changing a place, phone or plate by voice save nothing yet** and say so; Phase 3 makes them work.
+
 ## 28 Nov, later: after the five-reviewer pass
 
 Five reviewers read commit `29db6c0` (sentence to record, security, data and operations, API contract, and a keyless-rules scenario walk). Every finding they proved was fixed, with a test that failed first wherever a test can see it; the rows are 72 to 91 in [`bug-log.md`](bug-log.md). What was decided on the way, so it can be reversed by saying so:

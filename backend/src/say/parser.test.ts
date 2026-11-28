@@ -1025,3 +1025,105 @@ test("R1 #5, R5: '1200 nahi 1500' is a correction to 1500", () => {
   // a nahi that is not between two numbers is not one
   assert.equal(p("Sharma ji ki Swift, brake nahi lag rahe, 500 liye").intent, "update_job");
 });
+
+test("a phone number is never an amount, and neither is a number too large to store", () => {
+  for (const s of [
+    "Verma ji ka phone number 9876543210 hai",
+    "Sharma ji ka number 98765 43210 hai",
+    "+91 98765 43210 pe call karna",
+    "mobile 919876543210",
+    "phone 09876543210",
+    "Khan sahab ka bill 1250000000 rupaye",
+  ])
+    assert.deepEqual(findAmounts(s, TEAM_CTX), [], s);
+  assert.deepEqual(findAmounts("1500 rupaye liye, number 9876543210", TEAM_CTX), [1500]);
+  assert.deepEqual(findAmounts("1,50,000 ka kaam", TEAM_CTX), [150000]);
+  assert.deepEqual(findAmounts("999999999 rupaye", TEAM_CTX), [999999999]);
+});
+
+test("a number plate is never an amount", () => {
+  assert.deepEqual(findAmounts("DL 3C AB 1234 wali gaadi ka brake theek kiya", TEAM_CTX), []);
+  assert.deepEqual(findAmounts("MH12 AB 4521 ka service kiya, 800 liye", TEAM_CTX), [800]);
+  // two capitals and four digits that are no plate stay money
+  assert.deepEqual(findAmounts("AC 2 ton ka 1500 laga", TEAM_CTX), [1500]);
+});
+
+test("'kal shaam tak' is tomorrow evening, 'shaam tak' today", () => {
+  assert.equal(parse("Sharma ji ki Swift kal shaam tak deni hai", TEAM_CTX).fields.due, "tomorrow");
+  assert.equal(parse("Sharma ji ki Swift shaam tak deni hai", TEAM_CTX).fields.due, "today");
+  assert.equal(parse("Sharma ji ki Swift kal tak", TEAM_CTX).fields.due, "tomorrow");
+});
+
+test("assigning a job or giving it a due day is a schedule, never work", () => {
+  const page = parse("yeh job Raju ko do", onPage(TEAM_CTX));
+  assert.deepEqual(
+    [page.intent, page.fields.assignee_said, page.fields.work_done],
+    ["schedule", "Raju", null],
+  );
+  const named = parse("Sharma ji ki Swift Raju ko de do", TEAM_CTX);
+  assert.deepEqual(
+    [named.intent, named.target.ref, named.fields.assignee_said],
+    ["schedule", REF.swift, "Raju"],
+  );
+  const due = parse("Sharma ji ki Swift kal shaam tak deni hai", TEAM_CTX);
+  assert.deepEqual(
+    [due.intent, due.fields.due, due.fields.work_done],
+    ["schedule", "tomorrow", null],
+  );
+  // work said with an assignee stays an update, and the assignee's words are not work
+  const mixed = parse("Sharma ji ki Swift, brake pad lagaye, 1500, Raju ko de do", TEAM_CTX);
+  assert.deepEqual(
+    [mixed.intent, mixed.fields.work_done, mixed.fields.amount, mixed.fields.assignee_said],
+    ["update_job", "brake pad lagaye", 1500, "Raju"],
+  );
+});
+
+test("removing a job and changing a place, phone or plate are commands, never work", () => {
+  for (const [text, ctx] of [
+    ["Sharma ji ki Swift wala job galti se bana, hata do", TEAM_CTX],
+    ["yeh job galti se bana hai, hata do", onPage(TEAM_CTX)],
+    ["yeh job delete kar do", onPage(TEAM_CTX)],
+  ] as const)
+    assert.equal(parse(text, ctx).intent, "remove_job", text);
+  for (const [text, field] of [
+    ["Sharma ji ki jagah Sector 9 hai", "place"],
+    ["Sharma ji ka phone number 9876543210 hai", "phone"],
+    ["Sharma ji ki Swift ka number DL 3C AB 1234 hai", "plate"],
+  ] as const) {
+    const u = parse(text, TEAM_CTX);
+    assert.deepEqual(
+      [u.intent, u.edit, u.fields.work_done, u.fields.amount],
+      ["edit_field", field, null, null],
+      text,
+    );
+  }
+  // look-alike work stays work
+  assert.equal(parse("purana part hata diya, naya lagaya", onPage(TEAM_CTX)).intent, "update_job");
+  assert.equal(parse("switch board sahi jagah lagaya", onPage(TEAM_CTX)).intent, "update_job");
+});
+
+test("a manager's 'manzoor' and 'nahi' with a reason answer a cost request, never a charge", () => {
+  const yes = parse("Khan sahab ka 1800 manzoor hai, kar do", TEAM_CTX);
+  assert.deepEqual(
+    [yes.intent, yes.decision, yes.target.ref, yes.fields.amount],
+    ["decide", { value: "approved", reason: null }, REF.splendor, 1800],
+  );
+  const no = parse("nahi, customer ne mana kar diya", onPage(TEAM_CTX));
+  assert.deepEqual(
+    [no.intent, no.decision],
+    ["decide", { value: "sent_back", reason: "customer_refused" }],
+  );
+  assert.deepEqual(parse("nahi, amount galat hai", onPage(TEAM_CTX)).decision, {
+    value: "sent_back",
+    reason: "wrong_amount",
+  });
+  assert.deepEqual(parse("nahi, zaroorat nahi hai", onPage(TEAM_CTX)).decision, {
+    value: "sent_back",
+    reason: "not_needed",
+  });
+  // "manzoor nahi" is not an approval
+  assert.deepEqual(parse("manzoor nahi hai", onPage(TEAM_CTX)).decision, {
+    value: "sent_back",
+    reason: null,
+  });
+});

@@ -20,8 +20,10 @@ import {
   applyHistory,
   applyNewJob,
   applyPayment,
+  applySchedule,
   applyUndo,
   applyUpdate,
+  applyVoiceDecision,
   type LastChange,
 } from "./apply.ts";
 import { check } from "./checks.ts";
@@ -56,6 +58,7 @@ const FEATURE_OF: Partial<Record<Intent, Feature>> = {
   ask_count: "manager",
   ask_today: "manager",
   confirm_jobs: "manager",
+  decide: "cost_request",
 };
 export const on = (f: Feature) => FEATURES.includes(f);
 const built = (u: Understood) => {
@@ -572,7 +575,7 @@ async function decide(
     return window ? DROPPED : history(emptyUnderstood("ask_history"));
 
   // Step 6: understand.
-  const u = given ?? parse(input.text, ctx);
+  let u = given ?? parse(input.text, ctx);
 
   // In the hands-free window only an undo or a correction counts (design 6.6, T9).
   if (window && u.intent !== "undo" && u.intent !== "correct") return DROPPED;
@@ -600,6 +603,12 @@ async function decide(
     const out = await applyConfirm(u, null, req, shop, now);
     return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
   }
+  // Voice-first plan, Phase 1a: removing a job and changing a place, phone or plate are not done by voice yet, and
+  // their words are never saved as work.
+  if (u.intent === "remove_job" || u.intent === "edit_field")
+    return { intent: u.intent, outcome: errorOutcome(reply.notByVoice()), last: undefined };
+  // An answer to a cost request is the manager's; anyone else's "manzoor" stays the update it always was.
+  if (u.intent === "decide" && auth.role !== "manager") u = { ...u, intent: "update_job" };
 
   // Step 7: checks.
   const checked = check(u, input.text, ctx);
@@ -636,6 +645,17 @@ async function decide(
     }
     return done;
   };
+  if (checked.u.intent === "schedule") {
+    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    return saved("schedule", await applySchedule(checked.u, found, req, shop, now));
+  }
+  if (checked.u.intent === "decide") {
+    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    const out = await applyVoiceDecision(checked.u, found, req, shop, now);
+    // Like the tap, a decision is not undone, so an undo just after it must not reach back to an older change.
+    const done = saved("decide", out);
+    return out.card.kind === "saved" ? { ...done, last: null } : done;
+  }
   if (checked.u.intent === "correct") {
     // Nothing named: the open page's job, else the job of the speaker's last change (design 5.4).
     // A solo account resolves to a customer, so this is also how a solo correction finds its job.

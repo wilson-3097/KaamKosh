@@ -18,6 +18,10 @@ export function rulesDecide(rules: Understood, text: string): boolean {
     intent === "ask_today" ||
     intent === "confirm_jobs" ||
     intent === "correct" ||
+    intent === "schedule" ||
+    intent === "decide" ||
+    intent === "remove_job" ||
+    intent === "edit_field" ||
     (intent === "unknown" && hasMeasure(text))
   );
 }

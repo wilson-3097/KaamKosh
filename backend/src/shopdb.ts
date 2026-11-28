@@ -112,6 +112,8 @@ export type ShopDb = {
     job_id: number;
     decision: "pending" | "approved" | "sent_back" | null;
   } | null>;
+  /** The shop's unanswered cost requests on live jobs, newest first (voice-first plan, Phase 1a). */
+  pendingCostRequests(): Promise<{ id: number; job_id: number; amount: number | null }[]>;
   /** Answers a pending request; false when it was not one. */
   decide(
     updateId: number,
@@ -130,7 +132,8 @@ export type Entity = "update" | "job" | "customer" | "machine";
 // The only columns a correction may write, per entity. Nothing else is ever interpolated into SQL.
 const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
   update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
-  job: { table: "job", fields: ["complaint"] },
+  // assigned_to and due_date: set by voice, "Raju ko do" and "kal tak" (voice-first plan, Phase 1a)
+  job: { table: "job", fields: ["complaint", "assigned_to", "due_date"] },
   customer: { table: "customer", fields: ["name", "name_spoken"] },
   machine: { table: "machine", fields: ["label", "label_spoken"] },
 };
@@ -824,6 +827,16 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [updateId, shopId],
       );
       return rows[0] ?? null;
+    },
+
+    async pendingCostRequests() {
+      return db.query<{ id: number; job_id: number; amount: number | null }>(
+        `SELECT u.id, u.job_id, u.amount
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND ${DECISION_SQL} = 'pending'
+          ORDER BY u.id DESC`,
+        [shopId],
+      );
     },
 
     async decide(updateId, decision, reason, byUserId, at) {

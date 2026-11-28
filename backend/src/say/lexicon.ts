@@ -141,9 +141,35 @@ export const FINDING_WORDS = phrases(
   "kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal",
   "खराब, टूटा, टूटी, घिस, आवाज़, बंद, बन्द, नहीं चल, लीक, ट्रिप",
 );
+// "yeh job", "Swift wala job": words that only point at the job are never work (voice-first plan, Phase 1a).
 export const LEFTOVER_WORDS = phrases(
-  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam",
-  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम",
+  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala",
+  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला",
 );
+
+// Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.
+export const REMOVE_JOB = phrases(
+  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do",
+  "गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
+);
+/** A manager's yes to a cost request. "theek hai, kar do" is left out: it is also a worker's "OK, I will". */
+export const APPROVE = phrases("manzoor, manjoor, manzur, approve, approved, sanction", "मंज़ूर, मंजूर");
+// The three reasons a cost request goes back with (shared REASONS), as said.
+export const REASON_REFUSED = phrases(
+  "customer ne mana kiya, customer ne mana kar diya, customer mana kar raha, customer nahi maan raha, customer nahi mana, customer refused, mana kar diya, mana kiya",
+  "कस्टमर ने मना किया, कस्टमर ने मना कर दिया, मना कर दिया, मना किया",
+);
+export const REASON_AMOUNT = phrases(
+  "amount galat, galat amount, zyada hai, jyada hai, bahut zyada, paise zyada, rate zyada, mehenga hai, wrong amount",
+  "अमाउंट गलत, ज़्यादा है, ज्यादा है, बहुत ज़्यादा, महंगा है",
+);
+export const REASON_NOT_NEEDED = phrases(
+  "zaroorat nahi, zarurat nahi, jarurat nahi, nahi chahiye, not needed, mat karo, mat lagao",
+  "ज़रूरत नहीं, जरूरत नहीं, नहीं चाहिए, मत करो, मत लगाओ",
+);
+// A field change: "{name} ki jagah ...", a mobile number with a phone word, a plate with a number word.
+export const PLACE_WORDS = phrases("jagah, address, pata", "जगह, पता");
+export const PHONE_WORDS = phrases("phone, mobile, number", "फोन, फ़ोन, मोबाइल, नंबर");
+export const PLATE_WORDS = phrases("number, plate", "नंबर, प्लेट");
 // Plan decision 14: with these, "pehle kya hua tha?" names nothing. Appendix B's left-over list has none of them.
 export const FILLER_WORDS = phrases("hua, hui, hue, kiya, kiye", "हुआ, हुई, हुए, किया, किए");

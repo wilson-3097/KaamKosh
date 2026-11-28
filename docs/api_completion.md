@@ -36,6 +36,26 @@ Nothing else is planned for the server in this release. What is still open is th
 
 ---
 
+## Changed on 28 Nov, afternoon (voice-first plan, Phase 1a)
+
+Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`.
+
+- **`POST /api/say` has four more `intent` values,** each read without the model:
+  - `schedule`: "yeh job Raju ko do", "Sharma ji ki WagonR kal shaam tak deni hai". It sets the job's assignee and due day and answers with a `saved` card whose `changes` hold `assignee` and/or `due` (the same fields as a new job's), `can_undo: true`. An undo puts the old values back. A technician may give a job only to themselves; anything else is reply "Only the manager can do this."
+  - `decide`: the manager's "1800 manzoor" or "nahi, customer ne mana kar diya" answers the waiting cost request of the job said (else of the open page, else the shop's only one), with the same `saved` card and reply as `POST /api/updates/:id/decision`. It is never a charge. An amount said must be the request's ("The request is for ₹1800. Nothing approved."), and a send-back needs one of the three reasons. From anyone but the manager the sentence stays the update it was.
+  - `remove_job` ("galti se bana, hata do") and `edit_field` (a customer's place, a mobile number, a number plate): nothing is saved, and the reply says "Nothing saved. This change can't be made by voice yet." Phase 3 makes them work.
+- **A mobile number or a number plate is never read as rupees,** and no amount above nine digits is read. "Verma ji ka phone number 9876543210 hai" used to fail with a 500.
+- **"kal shaam tak" is tomorrow** (it was today).
+
+## Coming next, by phase (contract notes for the frontend)
+
+Shapes are final when the phase ships; each will move into the sections below in its push.
+
+- **Phase 1b, read back, then save.** A sentence that would change something comes back **held**: `held: { id, commit_after_ms }` on the say reply, and nothing is written yet. The app reads the reply aloud, then listens for 4 seconds. "haan" or a tap calls `POST /api/held/:id/commit` (saved at once); "nahi" or cancel calls `POST /api/held/:id/cancel` (nothing saved); "nahi, X" sends a new sentence that replaces it; silence commits when the 4 seconds end. The server commits a held save itself after 20 seconds if the app never calls back. Both calls are safe to repeat.
+- **Phase 1c, part payments.** A job gets `paid` and `due`; `payment` can be `"partial"`. A timeline item gets `paid`; `amount_kind` can be `discount` or `due`. Hisaab's pending money is the sum of `due`, and insight rows grouped by payment can say `partial`.
+- **Phase 3, one mic.** A question on the main mic is answered in the say reply itself, with `result` (the same `InsightResult` as `/api/ask`), and the `open_chat` card goes. Place, plate and phone join the edit fields.
+- **Phase 4, the receipt.** Every say reply carries `receipt`: created, updated (before and after) and removed, a one-line "what I did", and what was fixed or skipped.
+
 ## Changed on 28 Nov (contract changes first, then behaviour)
 
 Fields were only added; nothing was renamed or removed. Two behaviours that an earlier version of this page described have changed, so read the first two items if you wrote code from it.

@@ -397,6 +397,54 @@ export const costNone = (): Line => ({
   hi: "इस पर फ़ैसला करने को कुछ नहीं है।",
   en: "Nothing to decide here.",
 });
+/** A spoken approval whose amount is not the one asked: nothing is approved. */
+export const costOtherAmount = (amount: number): Line => ({
+  hi: `माँग ${amount} रुपये की है। कुछ मंज़ूर नहीं हुआ।`,
+  en: `The request is for ₹${amount}. Nothing approved.`,
+});
+/** "manzoor nahi" with no reason: a send-back needs one of the three reasons. */
+export const costWhy = (): Line => ({
+  hi: "वापस नहीं भेजा। वजह बोलिए: कस्टमर ने मना किया, अमाउंट गलत है, या ज़रूरत नहीं।",
+  en: "Not sent back. Say why: the customer refused, the amount is wrong, or it is not needed.",
+});
+
+// ---------------------------------------------------------------- voice-first plan, Phase 1a
+
+const DUE_HI: Record<string, string> = { today: "आज", tomorrow: "कल", day_after: "परसों" };
+const DUE_EN: Record<string, string> = {
+  today: "today",
+  tomorrow: "tomorrow",
+  day_after: "the day after tomorrow",
+};
+/** Who does the job and by when, said by voice. `due` is the day as said (today, tomorrow, day_after). */
+export function scheduled(
+  f: Named & { jobNumber: number },
+  member: { name: string; spoken: string | null } | null,
+  due: string | null,
+): Line {
+  const whoHi = join([
+    spokenOr(f.customer, f.customerSpoken),
+    spokenOr(f.vehicle, f.vehicleSpoken),
+  ]);
+  const whoEn = join([f.customer, f.vehicle]);
+  const hi = join([
+    member && `${member.spoken ?? member.name} को दिया`,
+    due !== null && `${DUE_HI[due] ?? due} तक`,
+  ]);
+  const en = join([
+    member && `given to ${member.name}`,
+    due !== null && `due ${DUE_EN[due] ?? due}`,
+  ]);
+  return {
+    hi: `${whoHi ? `${whoHi}: ` : ""}${hi}।`,
+    en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: ${en}.`,
+  };
+}
+/** Removing a job, or changing a place, phone or plate, said by voice: not done yet, and nothing is saved. */
+export const notByVoice = (): Line => ({
+  hi: "कुछ सेव नहीं हुआ। यह बदलाव अभी बोलकर नहीं होता।",
+  en: "Nothing saved. This change can't be made by voice yet.",
+});
 export const costAnswered = (): Line => ({
   hi: "इस खर्चे का जवाब पहले ही दिया जा चुका है।",
   en: "This cost request is already answered.",

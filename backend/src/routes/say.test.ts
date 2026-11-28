@@ -4,6 +4,7 @@ import type { JobDetail, SayResponse } from "@kaamkosh/shared/types";
 import { MAX_AUDIO_BYTES, MODEL_COOL_MS } from "../config.ts";
 import { emptyUnderstood, type Understood } from "../say/types.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
+import { addDays, istDay } from "../time.ts";
 
 after(closeTestDb);
 
@@ -1171,4 +1172,158 @@ test("team shop: a new customer is saved with the place that was said, with a ve
   const second = await kit.say(raju, { text: "Wadhwa ji Sector 9 ka geyser kharab hai, naya job" });
   assert.equal(second.card?.kind === "saved" && second.card.is_new, true);
   assert.deepEqual(await placeOf("Wadhwa ji"), ["Sector 9"]);
+});
+
+// ---------------------------------------------------------------- voice-first plan, Phase 1a: commands are not work
+
+const MEENA = ["9000000002", "2222"] as const;
+const RAJU = ["9000000003", "3333"] as const;
+const jobIdOf = async (kit: Kit, number: number) =>
+  (
+    await kit.db.query<{ id: number }>(
+      `SELECT id FROM job WHERE number = $1 AND shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000002')`,
+      [number],
+    )
+  )[0]?.id as number;
+const updateCount = async (kit: Kit) =>
+  (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job_update"))[0]?.n as number;
+const jobRow = async (kit: Kit, id: number) =>
+  (
+    await kit.db.query<{ assigned_to: number | null; due: string | null; total: number }>(
+      "SELECT assigned_to, due_date::text AS due, total FROM job WHERE id = $1",
+      [id],
+    )
+  )[0];
+const userId = async (kit: Kit, name: string) =>
+  (await kit.db.query<{ id: number }>(`SELECT id FROM "user" WHERE name = $1`, [name]))[0]?.id;
+
+test("a spoken phone number is never rupees: nothing fails, and no amount is saved", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const before = await updateCount(kit);
+  const r = await kit.sayRaw(meena, { text: "Khan sahab ka phone number 9876543210 hai" });
+  assert.equal(r.status, 200);
+  assert.equal(body(r).reply?.en, "Nothing saved. This change can't be made by voice yet.");
+  assert.equal(await updateCount(kit), before);
+  // with the model on, a model that read the number as rupees is overruled by the check
+  const keyed = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const m = await keyed.login(...MEENA);
+  keyed.respond(() =>
+    modelSays(
+      fromModel(
+        "update_job",
+        { named: true, customer_said: "Khan sahab", vehicle_said: "Splendor" },
+        {
+          status: "completed",
+          amount: 9876543210,
+          amount_kind: "charged",
+        },
+      ),
+    ),
+  );
+  const said = await keyed.sayRaw(m, {
+    text: "Khan sahab ki Splendor ka kaam ho gaya, 9876543210",
+  });
+  assert.equal(said.status, 200);
+  assert.equal(change(body(said), "amount"), undefined);
+});
+
+test("assigning a job and giving it a due day by voice change the job, and an undo puts them back", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  // job 140, Sharma ji's WagonR, is Salim's and due today in the seed
+  const wagonr = await jobIdOf(kit, 140);
+  const before = await jobRow(kit, wagonr);
+  assert.equal(before?.assigned_to, await userId(kit, "Salim"));
+  const updates = await updateCount(kit);
+  const a = await kit.say(meena, {
+    text: "yeh job Raju ko do",
+    screen: "job",
+    job_id: String(wagonr),
+  });
+  assert.equal(a.intent, "schedule");
+  assert.equal(a.reply?.en, "Job 140 (Sharma ji, WagonR): given to Raju.");
+  assert.equal((await jobRow(kit, wagonr))?.assigned_to, await userId(kit, "Raju"));
+  assert.equal(await updateCount(kit), updates, "no work was saved");
+  const tomorrow = addDays(istDay(new Date(kit.clock.get())), 1);
+  assert.notEqual(before?.due, tomorrow);
+  const d = await kit.say(meena, { text: "Sharma ji ki WagonR kal shaam tak deni hai" });
+  assert.equal(d.reply?.en, "Job 140 (Sharma ji, WagonR): due tomorrow.");
+  assert.equal((await jobRow(kit, wagonr))?.due, tomorrow);
+  const undo = await kit.say(meena, { text: "undo" });
+  assert.equal(undo.intent, "undo");
+  assert.equal((await jobRow(kit, wagonr))?.due, before?.due);
+  assert.equal((await jobRow(kit, wagonr))?.assigned_to, await userId(kit, "Raju"));
+});
+
+test("a technician can give a job only to themselves", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const wagonr = await jobIdOf(kit, 140); // Salim's
+  const other = await kit.say(raju, { text: "Sharma ji ki WagonR Deepak ko do" });
+  assert.equal(other.reply?.en, "Only the manager can do this.");
+  assert.equal((await jobRow(kit, wagonr))?.assigned_to, await userId(kit, "Salim"));
+  await kit.say(raju, { text: "Sharma ji ki WagonR Raju ko do" });
+  assert.equal((await jobRow(kit, wagonr))?.assigned_to, await userId(kit, "Raju"));
+});
+
+test("the manager's 'manzoor' answers the cost request, never adds a charge; 'nahi' with a reason sends it back", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const raju = await kit.login(...RAJU);
+  const splendor = await jobIdOf(kit, 139);
+  const decisions = async () =>
+    (
+      await kit.db.query<{ amount: number; decision: string | null; reason: string | null }>(
+        "SELECT amount, decision, reason FROM job_update WHERE job_id = $1 AND amount_kind = 'estimate' ORDER BY id",
+        [splendor],
+      )
+    ).map((x) => [x.amount, x.decision, x.reason]);
+  const total = (await jobRow(kit, splendor))?.total;
+  // a different amount from the one asked approves nothing
+  const wrong = await kit.say(meena, { text: "Khan sahab ka 3000 manzoor hai" });
+  assert.equal(wrong.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.deepEqual(await decisions(), [[1800, null, null]]);
+  const yes = await kit.say(meena, { text: "Khan sahab ka 1800 manzoor hai, kar do" });
+  assert.equal(yes.intent, "decide");
+  assert.deepEqual(await decisions(), [[1800, "approved", null]]);
+  assert.equal((await jobRow(kit, splendor))?.total, total, "no charge was added");
+  // a new request, sent back from its page
+  await kit.say(raju, {
+    text: "Khan sahab ki Splendor, clutch plate badalni padegi, 3000 lagenge",
+  });
+  const unsure = await kit.say(meena, {
+    text: "manzoor nahi hai",
+    screen: "job",
+    job_id: String(splendor),
+  });
+  assert.equal(
+    unsure.reply?.en,
+    "Not sent back. Say why: the customer refused, the amount is wrong, or it is not needed.",
+  );
+  const no = await kit.say(meena, {
+    text: "nahi, customer ne mana kar diya",
+    screen: "job",
+    job_id: String(splendor),
+  });
+  assert.equal(no.intent, "decide");
+  assert.deepEqual(await decisions(), [
+    [1800, "approved", null],
+    [3000, "sent_back", "customer_refused"],
+  ]);
+  assert.equal((await jobRow(kit, splendor))?.total, total);
+});
+
+test("removing a job or changing a place by voice saves nothing, and says so", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const [jobs, updates] = [await jobCount(kit), await updateCount(kit)];
+  for (const text of [
+    "Sharma ji ki Swift wala job galti se bana, hata do",
+    "Sharma ji ki jagah Sector 9 hai",
+  ]) {
+    const r = await kit.say(meena, { text });
+    assert.equal(r.reply?.en, "Nothing saved. This change can't be made by voice yet.", text);
+  }
+  assert.deepEqual([await jobCount(kit), await updateCount(kit)], [jobs, updates]);
 });

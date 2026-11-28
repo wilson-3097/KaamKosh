@@ -1055,6 +1055,149 @@ export async function applyDecision(
   };
 }
 
+// ---------------------------------------------------------------- voice-first plan, Phase 1a: commands
+
+/** The job a command names, or the question or error to answer instead: several fit, or none. */
+async function commandJob(
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+): Promise<{ facts: JobFacts } | (Outcome & { change: null })> {
+  if (found.kind === "several") {
+    const jobs = await severalJobs(shop, found.job_ids.slice(0, 3));
+    if (jobs.length > 0)
+      return {
+        ...question(
+          reply.r28(),
+          jobs.map((j) => pickJob(j, req.transcript)),
+        ),
+        change: null,
+      };
+  }
+  if (found.kind !== "job")
+    return {
+      ...errorCard(found.kind === "none_named" ? reply.r14() : reply.r13(), true),
+      change: null,
+    };
+  const facts = await shop.jobFacts(found.job_id);
+  if (!facts) return { ...errorCard(reply.r16()), change: null };
+  return { facts };
+}
+
+/**
+ * `schedule`: who does the job ("Raju ko do") and by when ("kal shaam tak"), on a job that exists. Each is a
+ * change_log row, so an undo puts the old values back. A technician may give a job only to themselves.
+ */
+export async function applySchedule(
+  u: Understood,
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const at = await commandJob(found, req, shop);
+  if (!("facts" in at)) return at;
+  const { facts } = at;
+  if (locked(facts, req)) return closed();
+  const f = u.fields;
+  const member = f.assignee_said
+    ? (await shop.members()).find((m) =>
+        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
+      )
+    : undefined;
+  if (member && req.role === "technician" && member.id !== req.userId)
+    return { ...errorCard(reply.r33()), change: null };
+  const due = dueDate(f.due, now);
+  const logIds: number[] = [];
+  const changes: { field: string; value: string | number }[] = [];
+  if (member) {
+    logIds.push(
+      (await shop.setField("job", facts.id, "assigned_to", member.id, req.userId, now)).logId,
+    );
+    changes.push({ field: "assignee", value: member.name });
+  }
+  if (due) {
+    logIds.push((await shop.setField("job", facts.id, "due_date", due, req.userId, now)).logId);
+    changes.push({ field: "due", value: due });
+  }
+  if (logIds.length === 0) return { ...errorCard(reply.r19()), change: null };
+  return {
+    reply: reply.scheduled(
+      {
+        jobNumber: facts.number,
+        customer: facts.customer,
+        customerSpoken: facts.customer_spoken,
+        vehicle: facts.vehicle,
+        vehicleSpoken: facts.vehicle_spoken,
+      },
+      member ? { name: member.name, spoken: member.name_spoken } : null,
+      due ? f.due : null,
+    ),
+    card: {
+      kind: "saved",
+      is_new: false,
+      job: await shop.summary(facts.id),
+      changes,
+      line: null,
+      can_undo: true,
+      note: null,
+      old_amount: null,
+    },
+    change: {
+      kind: "badlav",
+      job_ids: [facts.id],
+      update_id: await shop.maxUpdateId(facts.id), // later updates block the undo
+      at: now.toISOString(),
+      made_job: false,
+      log_ids: logIds,
+    },
+  };
+}
+
+/**
+ * `decide` from the manager: "1800 manzoor" or "nahi, customer ne mana kiya" answers the waiting cost request of the
+ * job said (else of the open page, else the shop's only one), as the tap does. An amount said must be the one asked,
+ * and a send-back needs its reason. Never a charge.
+ */
+export async function applyVoiceDecision(
+  u: Understood,
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const d = u.decision;
+  if (!d) return { ...errorCard(reply.r19()), change: null };
+  const all = await shop.pendingCostRequests();
+  const ids =
+    found.kind === "job" ? [found.job_id] : found.kind === "several" ? found.job_ids : null;
+  if (ids === null && found.kind !== "none_named")
+    return { ...errorCard(reply.costNone()), change: null };
+  const pending = ids === null ? all : all.filter((r) => ids.includes(r.job_id));
+  const jobIds = [...new Set(pending.map((r) => r.job_id))];
+  if (jobIds.length === 0) return { ...errorCard(reply.costNone()), change: null };
+  if (jobIds.length > 1) {
+    const jobs = await severalJobs(shop, jobIds.slice(0, 3));
+    return {
+      ...question(
+        reply.r28(),
+        jobs.map((j) => pickJob(j, req.transcript)),
+      ),
+      change: null,
+    };
+  }
+  // one job: the request of the amount said, else its newest
+  const said = u.fields.amount;
+  const r =
+    pending.find((p) => said !== null && p.amount === said) ??
+    (pending[0] as (typeof pending)[number]);
+  if (said !== null && r.amount !== null && said !== r.amount)
+    return { ...errorCard(reply.costOtherAmount(r.amount)), change: null };
+  if (d.value === "sent_back" && d.reason === null)
+    return { ...errorCard(reply.costWhy()), change: null };
+  return { ...(await applyDecision(r.id, d.value, d.reason, req, shop, now)), change: null };
+}
+
 // ---------------------------------------------------------------- manager (P1 item 3)
 
 type Tiles = Summary["tiles"];
