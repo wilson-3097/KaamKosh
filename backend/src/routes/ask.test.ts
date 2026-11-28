@@ -370,7 +370,10 @@ test("on the Jobs mic a Hisaab question opens the chat; a technician hears it is
   });
   assert.equal(m.card?.kind, "open_chat");
   const raju = await kit.say(await kit.login(...RAJU), { text: "Pichhle mahine kitna kamaya?" });
-  assert.equal(raju.reply?.en, "Only the manager can do this.");
+  assert.equal(
+    raju.reply?.en,
+    "Only the manager can see the accounts. To see your own work, say: mera aaj ka kaam.",
+  );
   // the counts stay counts
   const c = await kit.say(await kit.login(...MEENA), {
     text: "Kitne job parts ke wait mein hain?",

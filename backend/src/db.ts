@@ -214,6 +214,11 @@ export async function purgeOld(db: Db, now: Date): Promise<void> {
   await db.query("DELETE FROM request_log WHERE created_at < $1", [ago(REQUEST_LOG_DAYS)]);
   // The sentence traces hold names and amounts: kept 30 days, enough to learn from and no longer.
   await db.query("DELETE FROM say_trace WHERE created_at < $1", [ago(30)]);
+  // A finished read-back is never asked for again; its copy of the sentence goes after a day.
+  await db.query(
+    "DELETE FROM held_save WHERE state IN ('committed', 'cancelled') AND created_at < $1",
+    [ago(1)],
+  );
   await db.query("DELETE FROM session WHERE last_seen_at < $1", [ago(SESSION_IDLE_DAYS)]);
   await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
     new Date(now.getTime() - SIGNUP_OTP_MS).toISOString(),

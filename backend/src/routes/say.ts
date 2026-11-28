@@ -274,9 +274,11 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const v = verdictOf(input.text);
         if (v === "yes") {
           const out = await commitHeld(deps, pending, auth.sessionId);
-          const res = out.response as SayResponse;
-          await storeResponse(deps.db, claimed, res, input.source);
-          return res;
+          // a cancel won the race: nothing was saved, and "haan" reads as a sentence of its own below
+          if (out.response) {
+            await storeResponse(deps.db, claimed, out.response, input.source);
+            return out.response;
+          }
         }
         if (v === "no") {
           await cancelHeld(deps, pending, auth.sessionId);

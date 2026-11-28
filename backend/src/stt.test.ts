@@ -162,7 +162,7 @@ const whisperJson = (text: string, noSpeech = 0.01) =>
 test("Sarvam failing, Whisper hears the audio, with the shop's names as its prompt", async () => {
   const { d, calls } = deps(
     (c) => (c.url === STT_URL ? json({}, 500) : whisperJson("शर्मा जी की Swift")),
-    BOTH,
+    { ...BOTH },
   );
   const r = await transcribe(audio, ["Sharma ji", "Swift"], d);
   assert.ok(r.ok && r.engine === "whisper" && r.text === "शर्मा जी की Swift");
@@ -171,6 +171,16 @@ test("Sarvam failing, Whisper hears the audio, with the shop's names as its prom
   const form = (calls[1] as Call).init.body as FormData;
   assert.equal(form.get("language"), "hi");
   assert.equal(form.get("prompt"), "Sharma ji, Swift");
+});
+
+test("after Sarvam fails and Whisper hears, the next sentence goes to Whisper at once", async () => {
+  const { d, calls } = deps((c) => (c.url === STT_URL ? json({}, 500) : whisperJson("haan")), {
+    ...BOTH,
+  });
+  await transcribe(audio, [], d);
+  const r = await transcribe(audio, [], d);
+  assert.ok(r.ok && r.engine === "whisper");
+  assert.equal(calls.filter((c) => c.url === STT_URL).length, 1);
 });
 
 test("with no Sarvam key, Whisper alone hears; with neither key nothing is called", async () => {

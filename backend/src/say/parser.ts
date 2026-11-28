@@ -1267,7 +1267,9 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (has(MINE_Q) && r.amounts.length === 0 && r.st.status === null) return pick("ask_mine");
   if (r.correction) return pick("correct"); // 2
   if (r.newJob) return pick("new_job"); // 3
-  if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
+  // "pichhle mahine kitna kharcha hua?" is an accounts question, not a job's history: a past word with "kitna" is not history
+  if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS) && !has(COUNT_WORDS)))
+    return pick("ask_history"); // 4
   if (has(TODAY_Q)) return pick("ask_today"); // 5
   if (has(STATUS_Q) && (r.tg.known || ctx.onJobPage) && r.amounts.length === 0)
     return pick("ask_status");

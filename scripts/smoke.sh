@@ -83,7 +83,7 @@ printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "Imran's Hisaab is not 
 [ "$(code -H "authorization: Bearer $raju" "$base/api/hisaab")" = "403" ] || fail "a technician's Hisaab is not 403"
 ask=$(curl -s -X POST -H "authorization: Bearer $imran" -H 'content-type: application/json' -d "{\"client_id\":\"smoke-$$-ask\",\"text\":\"Pichhle mahine kitna kamaya?\"}" "$base/api/ask")
 printf '%s' "$ask" | grep -q '"kind":"figures"' || fail "the chat did not answer a month's earnings: $ask"
-pending=$(getp "$imran" /api/summary | grep -oE '"pending_jobs":\[\{"id":[0-9]+' | grep -oE '[0-9]+$')
+pending=$(getp "$imran" /api/summary | grep -oE '"pending_jobs":\[\{"id":[0-9]+' | grep -oE '[0-9]+$' || true)
 if [ -n "$pending" ]; then
   tap=$(curl -s -X POST -H "authorization: Bearer $imran" -H 'content-type: application/json' -d "{\"client_id\":\"smoke-$$-pay\"}" "$base/api/jobs/$pending/payment")
   printf '%s' "$tap" | grep -q '"payment":"received"' || fail "the payment tap did not mark the job received: $tap"

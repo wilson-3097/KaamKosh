@@ -869,14 +869,22 @@ async function memberOf(shop: ShopDb, said: string | null, req: Req) {
   return members.find((m) => sameStrict(said, { name: m.name, spoken: m.name_spoken }));
 }
 
-/** "mera aaj ka kaam": the speaker's own open jobs (a solo shop: every open job). */
-export async function applyMine(shop: ShopDb, req: Req): Promise<Outcome> {
+/** "mera aaj ka kaam": the speaker's own open jobs (a solo shop: every open job), and how many of theirs were
+ * finished today, so a day of finished work never reads as "no jobs". */
+export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outcome> {
   const info = await shop.shop();
   const me = (await shop.members()).find((m) => m.id === req.userId)?.name ?? null;
-  const jobs = (await shop.listJobs()).filter(
-    (j) => j.status !== "completed" && (info.kind === "solo" || (me !== null && j.assignee === me)),
+  const mine = (await shop.listJobs()).filter(
+    (j) => info.kind === "solo" || (me !== null && j.assignee === me),
   );
-  const line =
+  const jobs = mine.filter((j) => j.status !== "completed");
+  const today = istDay(now);
+  const done = mine.filter(
+    (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
+  ).length;
+  const doneLine =
+    done === 0 ? { en: "", hi: "" } : { en: ` ${done} done today.`, hi: ` आज ${done} पूरे हुए।` };
+  const open =
     jobs.length === 0
       ? { en: "You have no open jobs.", hi: "आपके पास कोई खुला जॉब नहीं है।" }
       : {
@@ -889,6 +897,7 @@ export async function applyMine(shop: ShopDb, req: Req): Promise<Outcome> {
             .map((j) => `${j.number} ${j.customer_hi ?? j.customer ?? ""}`.trim())
             .join(", ")}${jobs.length > 3 ? "…" : ""}।`,
         };
+  const line = { en: open.en + doneLine.en, hi: open.hi + doneLine.hi };
   return { reply: line, card: { kind: "answer", about: null, list: jobRows(jobs) } };
 }
 

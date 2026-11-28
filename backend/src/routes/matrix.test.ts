@@ -176,7 +176,7 @@ add("accounts question", "hinglish", "manager", "is mahine kitna kamaya", { stat
 add("accounts question", "hinglish", "solo", "is mahine kitna kamaya", { status: "answered" });
 add("accounts question", "hinglish", "technician", "is mahine kitna kamaya", {
   status: "failed",
-  reply: ONLY_MANAGER,
+  reply: /Only the manager can see the accounts/,
 });
 
 for (const c of cells) {

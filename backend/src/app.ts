@@ -103,7 +103,7 @@ export function buildApp(
     reply.header("Vary", "Origin");
     reply.header("Access-Control-Expose-Headers", "Retry-After, ETag"); // a 429's wait, the poll's tag
     if (req.method === "OPTIONS") {
-      reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH");
+      reply.header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE");
       reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type, If-None-Match");
       return reply.code(204).send();
     }
@@ -123,7 +123,12 @@ export function buildApp(
 
   app.get("/api/health", async (_req, reply) => {
     try {
-      await deps.db.query("SELECT 1");
+      // A pool busy with saves is not a dead database: after 3 seconds of waiting the server says it is up, so the
+      // load balancer does not replace a busy task. A refused or broken connection still throws at once.
+      await Promise.race([
+        deps.db.query("SELECT 1"),
+        new Promise((ok) => setTimeout(ok, 3000).unref()),
+      ]);
     } catch (err) {
       app.log.error(err);
       return reply.code(503).send({ error: "server_error" });

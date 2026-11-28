@@ -321,6 +321,11 @@ export const r33 = (): Line => ({
   hi: "यह सिर्फ़ मैनेजर कर सकते हैं।",
   en: "Only the manager can do this.",
 });
+/** A technician's accounts question: the manager's, and what they can ask instead. */
+export const hisaabNotYours = (): Line => ({
+  hi: "हिसाब सिर्फ़ मैनेजर देख सकते हैं। अपना काम देखने के लिए बोलिए: मेरा आज का काम।",
+  en: "Only the manager can see the accounts. To see your own work, say: mera aaj ka kaam.",
+});
 
 // ---------------------------------------------------------------- P1 item 3: manager
 

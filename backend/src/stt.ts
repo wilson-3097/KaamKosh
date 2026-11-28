@@ -5,6 +5,8 @@ import {
   LLM_DEFAULT_BASE_URL,
   MAX_TEXT_CHARS,
   MIN_AUDIO_BYTES,
+  MODEL_COOL_MS,
+  PROVIDER_OFF_MS,
   STT_LANGUAGE,
   STT_MAX_KEYTERMS,
   STT_MODE,
@@ -209,6 +211,14 @@ export async function transcribe(
   }
   if (whisperKey(deps.env) && !isOff(deps, "whisper")) {
     const second = await whisper(audio, keyterms, deps, Math.min(timeoutMs, WHISPER_TIMEOUT_MS));
+    // Sarvam failed and Whisper heard: skip Sarvam (ten minutes after a refused key, a short while after a timeout
+    // or an error), so each sentence does not wait for it to fail again.
+    if (second.ok && first && !first.ok)
+      switchOff(
+        deps,
+        "sarvam",
+        first.why === "payment" || first.why === "auth" ? PROVIDER_OFF_MS : MODEL_COOL_MS,
+      );
     if (second.ok) return second;
     // A refused key is skipped for a while, as Sarvam's is (the route does that one).
     if (second.why === "payment" || second.why === "auth") switchOff(deps, "whisper");

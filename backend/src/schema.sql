@@ -227,8 +227,12 @@ ALTER TABLE job_item ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS advance integer NOT NULL DEFAULT 0;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS visit_time text;
-ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check;
-ALTER TABLE job ADD CONSTRAINT job_payment_check CHECK (payment IN ('received', 'pending', 'partial'));
+-- Replaced only when it lacks 'partial', so a restart does not lock and re-check every job row.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'job_payment_check'
+                 AND pg_get_constraintdef(oid) LIKE '%partial%') THEN
+    ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check; ALTER TABLE job ADD CONSTRAINT job_payment_check
+      CHECK (payment IN ('received', 'pending', 'partial')); END IF; END $$;
 
 -- Read back, then save (voice-first plan, Phase 1b): a sentence the app asked to hold waits here, understood and
 -- checked, until the app commits it, cancels it, or the server commits it after 20 seconds.

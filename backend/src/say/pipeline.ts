@@ -559,7 +559,11 @@ type HeldRow = {
   response: string;
   state: string;
   result: string | null;
+  created_at: string | Date;
 };
+
+/** A held sentence whose save still fails this long after it was said is dropped, not retried. */
+export const HELD_GIVE_UP_MS = 120_000;
 
 const stateOf = async (db: Db, id: string, sessionId: string | null) =>
   (
@@ -601,26 +605,36 @@ export async function commitHeld(
     role: row.role,
   };
   const claimed = [row.session_id, row.client_id, row.token];
+  let res: SayResponse;
   try {
     // The claim holds the held response; clear it so the real save can store its own on the same request.
     await deps.db.query(
       "UPDATE request_log SET response = NULL WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
       claimed,
     );
-    const res = await runSentence(row.input, auth, deps, row.understood);
-    await deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
-      id,
-      JSON.stringify(res),
-    ]);
-    return { status: "committed", response: res };
+    res = await runSentence(row.input, auth, deps, row.understood);
   } catch (err) {
+    // The save rolled back: the sentence waits again, unless it has waited too long (a save that keeps failing,
+    // such as one whose job is gone, is dropped rather than retried every second for ever).
     await deps.db.query(
       "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
       [...claimed, row.response],
     );
-    await deps.db.query("UPDATE held_save SET state = 'held' WHERE id = $1", [id]);
+    const stale = deps.now().getTime() - new Date(row.created_at).getTime() > HELD_GIVE_UP_MS;
+    await deps.db.query("UPDATE held_save SET state = $2 WHERE id = $1", [
+      id,
+      stale ? "cancelled" : "held",
+    ]);
     throw err;
   }
+  // The save is done: from here the row is never put back to held, or the sweep would save it a second time.
+  const done = () =>
+    deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
+      id,
+      JSON.stringify(res),
+    ]);
+  await done().catch(done);
+  return { status: "committed", response: res };
 }
 
 export async function cancelHeld(deps: Deps, id: string, sessionId: string): Promise<HeldResult> {
@@ -895,9 +909,9 @@ async function decide(
         last: undefined,
       };
     }
-    // A technician's Hisaab question is the manager's to ask.
+    // A technician's Hisaab question is the manager's to ask; the reply says what they can ask instead.
     if (auth.role === "technician" && hasMeasure(input.text))
-      return { intent: "unknown", outcome: errorOutcome(reply.r33()), last: undefined };
+      return { intent: "unknown", outcome: errorOutcome(reply.hisaabNotYours()), last: undefined };
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
       intent: "unknown",
@@ -907,7 +921,7 @@ async function decide(
   }
   if (u.intent === "undo") return undo();
   if (u.intent === "ask_mine")
-    return { intent: "ask_mine", outcome: await applyMine(shop, req), last: undefined };
+    return { intent: "ask_mine", outcome: await applyMine(shop, req, now), last: undefined };
   if (u.intent === "ask_count" || u.intent === "ask_today")
     return { intent: u.intent, outcome: await applyCount(u, shop, now, req), last: undefined };
   if (u.intent === "confirm_jobs") {
@@ -1094,13 +1108,19 @@ async function moveSave(
   last: LastChange | null,
   req: Req,
   shop: ShopDb,
+  q: Db,
   now: Date,
 ): Promise<Done | null> {
   const target = await firstOpen(shop, req, ids);
   if (!target) return null;
   const from = last?.job_ids[0];
+  // All or nothing: when the second job refuses the sentence (a payment just saved there, say), the first save stays.
+  await q.query("SAVEPOINT move_save");
   const undone = await applyUndo(last, req, shop, now);
-  if (!undone.cleared) return { intent: "other_one", outcome: undone, last: undefined };
+  if (!undone.cleared) {
+    await q.query("ROLLBACK TO SAVEPOINT move_save");
+    return { intent: "other_one", outcome: undone, last: undefined };
+  }
   const out = await applyUpdate(
     bank.u,
     { kind: "job", job_id: target.id, chosen_by: "named" },
@@ -1110,6 +1130,10 @@ async function moveSave(
     now,
     { asks: false, create: false, page: null },
   );
+  if (out.card.kind !== "saved") {
+    await q.query("ROLLBACK TO SAVEPOINT move_save");
+    return { intent: "other_one", outcome: { reply: out.reply, card: out.card }, last: undefined };
+  }
   return {
     intent: "other_one",
     outcome: out,
@@ -1130,7 +1154,7 @@ async function otherOne(
   trace: Trace,
 ): Promise<Done> {
   const bank = await readBank(q, sessionId, last, now);
-  const moved = bank ? await moveSave(bank, bank.jobs, last, req, shop, now) : null;
+  const moved = bank ? await moveSave(bank, bank.jobs, last, req, shop, q, now) : null;
   if (!bank || !moved)
     return { intent: "other_one", outcome: errorOutcome(NO_OTHER), last: undefined };
   trace.bank = bank;
@@ -1172,6 +1196,7 @@ async function otherName(
     last,
     req,
     shop,
+    q,
     now,
   );
   if (!moved) return null;

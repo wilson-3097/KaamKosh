@@ -306,6 +306,7 @@ const CALLS: Record<string, unknown[][]> = {
   ]),
   r32: [[]],
   r33: [[]],
+  hisaabNotYours: [[]],
   r34: counts.flatMap((t) => [
     [t, 0],
     [t, 1],

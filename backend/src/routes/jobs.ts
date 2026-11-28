@@ -201,8 +201,11 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const into = (req.body as { into?: unknown } | null)?.into;
     if (typeof into !== "number" || !Number.isInteger(into) || into < 1 || into > MAX_ID)
       throw badRequest();
-    const shop = scoped(req.auth.shopId);
-    if (!(await shop.mergeCustomers(from, into))) throw notFound();
+    // Under the shop lock, in one transaction: a sentence saved meanwhile never meets a half-merged customer.
+    const ok = await deps.db.tx(req.auth.shopId, (q) =>
+      shopDb(q, req.auth.shopId, deps.now).mergeCustomers(from, into),
+    );
+    if (!ok) throw notFound();
     return { merged: true, into };
   });
 

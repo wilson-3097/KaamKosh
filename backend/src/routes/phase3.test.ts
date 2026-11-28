@@ -192,7 +192,10 @@ test("a technician's money question is answered 'only the manager', not 'no answ
   const kit = await makeKit();
   const raju = await kit.login("9000000003", "3333");
   const r = await kit.say(raju, { text: "is mahine kitna kamaya" });
-  assert.equal(r.reply?.en, "Only the manager can do this.");
+  assert.equal(
+    r.reply?.en,
+    "Only the manager can see the accounts. To see your own work, say: mera aaj ka kaam.",
+  );
 });
 
 // ---------------------------------------------------------------- money safety: a payment said twice, and which job

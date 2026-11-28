@@ -59,7 +59,10 @@ export const STATUS_Q = phrases(
   "kya hua, kya hua tha, kya haal, kahan tak, kahan pahuncha, status, kab tak hogi, kab tak hoga, kab milegi, kab milega, ready hui, ready hua, tayyar hui, tayyar hua",
   "क्या हुआ, क्या हाल, कहाँ तक, कहां तक, स्टेटस, कब तक होगी, कब तक होगा, कब मिलेगी, कब मिलेगा, तैयार हुई, तैयार हुआ",
 );
-export const PAST_WORDS = phrases("pehle, pahle, pichhli", "पहले, पिछली");
+export const PAST_WORDS = phrases(
+  "pehle, pahle, pichhli, pichhle, pichla, pichhla",
+  "पहले, पिछली, पिछले, पिछला",
+);
 export const QUESTION_WORDS = phrases(
   "kya, kaun, kab, kahan, kyun, kitna, kitne, kitni",
   "क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी",
@@ -105,8 +108,8 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
-  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
+  "liye, mile, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "लिए, लिये, मिले, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई",
 );
 /** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
