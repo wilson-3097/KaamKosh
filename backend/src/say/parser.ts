@@ -961,8 +961,21 @@ function read(text: string, ctx: ParseCtx) {
   // A phone number or a plate is never money, nor is a number too large to be rupees
   const phones = phoneSpans(tokens, text, findPhrase(tokens, PHONE_WORDS) !== null);
   const plates = plateSpans(text, tokens);
+  // A phone word followed by digit groups that make 8 to 12 digits but no valid number ("98765 4321"): never a bill.
+  const junk = new Set<number>();
+  if (phones.length === 0) {
+    const w = findPhrase(tokens, PHONE_WORDS);
+    if (w) {
+      const run: number[] = [];
+      for (let k = w.end; k < tokens.length && /^\d+$/.test(tokens[k]?.text ?? ""); k++)
+        run.push(k);
+      const digits = run.reduce((n, k) => n + (tokens[k]?.text.length ?? 0), 0);
+      if (digits >= 8 && digits <= 12) for (const k of run) junk.add(k);
+    }
+  }
   const nums = findNumbers(tokens).filter(
     (n) =>
+      !junk.has(n.start) &&
       !overlaps(n, job?.span) &&
       !overlaps(n, undo) &&
       !phones.some((p) => overlaps(n, p)) &&
@@ -993,7 +1006,25 @@ function read(text: string, ctx: ParseCtx) {
         const words: string[] = [];
         for (let i = at + matchAt(tokens, at, PLACE_WORDS); i < tokens.length; i++) {
           const w = tokens[i]?.norm ?? "";
-          if (["hai", "hain", "है", "हैं", "ho", "kar", "do"].includes(w)) break;
+          if (
+            [
+              "hai",
+              "hain",
+              "है",
+              "हैं",
+              "ho",
+              "kar",
+              "do",
+              "mein",
+              "me",
+              "par",
+              "side",
+              "ke",
+              "में",
+              "पर",
+            ].includes(w)
+          )
+            break;
           words.push(tokens[i]?.text ?? "");
         }
         return words.join(" ").trim() || undefined;
@@ -1226,12 +1257,13 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   let count: Understood["count_type"] = null;
   const pick = (intent: Intent) => ({ intent, count });
   if (whole(UNDO)) return pick("undo"); // 1
-  if (has(MINE_Q) && r.amounts.length === 0) return pick("ask_mine");
+  if (has(MINE_Q) && r.amounts.length === 0 && r.st.status === null) return pick("ask_mine");
   if (r.correction) return pick("correct"); // 2
   if (r.newJob) return pick("new_job"); // 3
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS))) return pick("ask_history"); // 4
   if (has(TODAY_Q)) return pick("ask_today"); // 5
-  if (has(STATUS_Q) && r.tg.known && r.amounts.length === 0) return pick("ask_status");
+  if (has(STATUS_Q) && (r.tg.known || ctx.onJobPage) && r.amounts.length === 0)
+    return pick("ask_status");
   // A money question about a named customer, or "kitna aaya": the accounts chat answers it, not a count of jobs.
   if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))
     return pick("unknown");
@@ -1258,7 +1290,9 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   const negated = tokens.some((_, i) => matchAt(tokens, i, NEGATIONS) > 0);
   if (has(REMOVE_JOB) && plain && r.bare && !negated) return pick("remove_job");
   if (clean && r.amounts.length <= 1 && r.bare && readDecision(tokens)) return pick("decide");
-  if (r.edit && plain && (r.edit === "place" || r.bare)) return pick("edit_field");
+  // A place is said in one clause: another clause is work, which an edit would lose.
+  const oneClause = tokens.every((t) => t.clause === tokens[0]?.clause);
+  if (r.edit && plain && (r.edit === "place" ? oneClause : r.bare)) return pick("edit_field");
   const noText = Object.values(r.text).every((v) => v === null);
   if ((r.who || r.due) && plain && noText) return pick("schedule");
   const nameThen = findPhrase(tokens, CONFIRM_NAME);

@@ -1425,3 +1425,34 @@ test("'kaam kal complete karenge' and 'ho jayega' are said of tomorrow: due set,
     "completed",
   );
 });
+
+// ---------------------------------------------------------------- Phase 3 review: wrong data and missing phrases
+
+test("a Roman spelling of a Hindi number is read, and an unknown word is never a hundred", () => {
+  assert.equal(p("Gupta ji ka kaam unnaas sau", SOLO_CTX).fields.amount, 4900);
+  assert.equal(p("Gupta ji ka kaam tirasi rupaye", SOLO_CTX).fields.amount, 83);
+});
+
+test("digits that make no phone number, said beside the word number, are never a bill", () => {
+  const u = p("Sharma ji ka number 98765 4321 hai", TEAM_CTX);
+  assert.equal(u.fields.amount, null);
+  assert.notEqual(u.intent, "edit_field");
+});
+
+test("a place said with other words saves the work too; its value stops before mein, par, side", () => {
+  assert.notEqual(
+    p("Sharma ji ka address Rohini hai, brake pad badle", TEAM_CTX).intent,
+    "edit_field",
+  );
+  const u = p("Sharma ji ki jagah Rohini mein hai", TEAM_CTX);
+  assert.equal(u.intent, "edit_field");
+  assert.equal(u.edit_value, "Rohini");
+});
+
+test("'mera kaam' inside a completion is no list request; more ways to ask for one and to remove a job work", () => {
+  assert.notEqual(p("Sharma ji ki Swift ka mera kaam ho gaya", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("what are my jobs today", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("mere kaam", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("Sharma ji ki Swift ka is job ko hata do", TEAM_CTX).intent, "remove_job");
+  assert.equal(p("Sharma ji ki Swift remove this job", TEAM_CTX).intent, "remove_job");
+});

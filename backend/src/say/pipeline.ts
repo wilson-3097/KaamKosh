@@ -869,6 +869,9 @@ async function decide(
         last: undefined,
       };
     }
+    // A technician's Hisaab question is the manager's to ask.
+    if (auth.role === "technician" && hasMeasure(input.text))
+      return { intent: "unknown", outcome: errorOutcome(reply.r33()), last: undefined };
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
       intent: "unknown",
@@ -934,7 +937,10 @@ async function decide(
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);
   if (checked.u.intent === "ask_status") {
-    const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    const found = await resolve(checked.u, ctx, pageJobId, shop, {
+      choice,
+      recent: await justNow(),
+    });
     return {
       intent: "ask_status",
       outcome: await applyStatus(found, shop),
@@ -972,7 +978,7 @@ async function decide(
   };
   if (checked.u.intent === "schedule") {
     // A solo account resolves to a customer: on a job page that names nobody, the command is about that job.
-    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent: await justNow() });
     if (found.kind !== "job" && !checked.u.target.named && pageJobId !== null)
       found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
     return saved("schedule", await applySchedule(checked.u, found, req, shop, now));

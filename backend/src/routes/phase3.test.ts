@@ -157,3 +157,39 @@ test("'nahi, Verma ji' moves the last save to Verma ji's open job; more words th
   const c = await kit.say(t, { text: "nahi, 600" });
   assert.notEqual(c.intent, "other_one");
 });
+
+// ---------------------------------------------------------------- Phase 3 review: who may, and what a model cannot undo
+
+test("a technician cannot change a customer's place; a manager still can", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "3333");
+  const meena = await kit.login("9000000002", "2222");
+  const jobs = JSON.parse(
+    (
+      await kit.app.inject({
+        method: "GET",
+        url: "/api/jobs",
+        headers: { authorization: `Bearer ${meena}` },
+      })
+    ).body,
+  ).jobs as { id: number }[];
+  const id = jobs.find((j) => j)?.id as number;
+  const edit = (t: string, n: string) =>
+    kit.app.inject({
+      method: "PATCH",
+      url: `/api/jobs/${id}`,
+      headers: { authorization: `Bearer ${t}` },
+      payload: { field: "place", value: "Rohini", client_id: n },
+    });
+  const tech = JSON.parse((await edit(raju, "t1")).body);
+  assert.equal(tech.card?.kind ?? "error", "error");
+  const mgr = JSON.parse((await edit(meena, "m1")).body);
+  assert.notEqual(mgr.card?.kind, "error", mgr.reply?.en);
+});
+
+test("a technician's money question is answered 'only the manager', not 'no answer for that yet'", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "3333");
+  const r = await kit.say(raju, { text: "is mahine kitna kamaya" });
+  assert.equal(r.reply?.en, "Only the manager can do this.");
+});

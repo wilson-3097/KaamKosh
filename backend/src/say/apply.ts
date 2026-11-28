@@ -1163,6 +1163,10 @@ export async function applyEdit(
   const facts = await shop.jobFacts(jobId);
   if (!facts) return { ...errorCard(reply.r32()), change: null };
   if (isLocked(facts, req)) return closed();
+  // A phone or place is the customer's, across all of their jobs: the manager's or the owner's. A technician still fixes
+  // a misheard name or plate (W9).
+  if (req.role === "technician" && (edit.field === "phone" || edit.field === "place"))
+    return { ...errorCard(reply.r33()), change: null };
   const value = edit.value.trim();
   // a phone is ten digits starting 6 to 9, a plate is its last four digits: anything else is not saved
   if (edit.field === "phone" && !/^[6-9]\d{9}$/.test(value))

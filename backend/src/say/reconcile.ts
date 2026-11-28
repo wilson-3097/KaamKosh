@@ -19,6 +19,8 @@ export function rulesDecide(rules: Understood, text: string): boolean {
   return (
     intent === "ask_count" ||
     intent === "ask_today" ||
+    intent === "ask_status" ||
+    intent === "ask_mine" ||
     intent === "confirm_jobs" ||
     intent === "correct" ||
     intent === "schedule" ||

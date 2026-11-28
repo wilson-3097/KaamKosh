@@ -976,3 +976,11 @@ Still by tap only: removing a job by voice answers "Nothing saved. This change c
 - Speech key terms put the names that were misheard before first, once each.
 - "nahi, doosra wala" and "nahi, Verma ji" must be within 60 seconds of the save and need the "nahi"; a job that is gone or closed to the speaker leaves the first save as it was; the job the sentence came from stays one "doosra wala" away; a discount or part payment is never said again on another job. They also work when a model reads the sentence.
 - `say_trace` rows are deleted after 30 days.
+
+**Fixes after a fresh review of Phase 3.**
+- "mera aaj ka kaam", "kya hua?" and the other commands are read by the rules alone, so a model can no longer turn them into saved work. "Swift ka mera kaam ho gaya" is a completion, not a list request.
+- "yeh job ..." now also works for a due day or assignee ("yeh job Raju ko do") and for "kya hua?"; "kya hua?" also works on an open job page.
+- A technician can no longer change a customer's phone or place by voice or by `PATCH /api/jobs/:id` (reply "Only the manager can do this."); a misheard name or plate can still be fixed. A technician's accounts question gets the same reply.
+- A place said with other work in the sentence ("address Rohini hai, brake pad badle") is no longer saved as a place edit that loses the work; a place stops before "mein", "par", "side", "ke paas".
+- Digits that make 8 to 12 digits but no valid mobile number, after "number", are never read as a bill. Roman spellings of Hindi numbers 29 to 98 ("unnaas", "tirasi", "athattar") are read, so "unnaas sau" is 4900, not 100.
+- More phrases: remove ("is job ko hata do", "remove this job"), take ("main lunga"), own work ("mere kaam", "what are my jobs today").

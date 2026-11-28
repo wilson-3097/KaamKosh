@@ -155,12 +155,12 @@ export const ASSIGNEE = phrases(
 );
 /** "yeh job mujhe do": the speaker takes the job. */
 export const ASSIGN_SELF = phrases(
-  "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do",
+  "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do, main lunga, main le lunga, i will take this, ill take this, i take this",
   "मुझे दो, मुझे दे दो, मुझे देदो, मेरे नाम कर दो, मेरे नाम, मेरे को दो",
 );
 /** "mera aaj ka kaam": the speaker's own open jobs. */
 export const MINE_Q = phrases(
-  "mera kaam, mera aaj ka kaam, mere jobs, mere job, meri jobs, my work, my jobs, mera kya baaki hai, mujhe kya karna hai",
+  "mera kaam, mera aaj ka kaam, mere kaam, aaj mera kaam, mera aaj ka kaam kya hai, mere jobs, mere job, meri jobs, my work, my jobs, my jobs today, what are my jobs, mera kya baaki hai, mujhe kya karna hai",
   "मेरा काम, मेरा आज का काम, मेरे जॉब, मेरी जॉब",
 );
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
@@ -189,7 +189,7 @@ export const LEFTOVER_WORDS = phrases(
 
 // Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.
 export const REMOVE_JOB = phrases(
-  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do",
+  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai",
   "गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
 );
 /** A manager's no to a cost request, in one word ("namanzoor"). A "nahi" beside "manzoor" says the same (parser). */
