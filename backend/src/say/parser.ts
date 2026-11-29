@@ -684,7 +684,8 @@ function pickAmounts(
     // word beside the other number says what it is. The bill joins, so the pair reads as a part payment.
     const payWord = (n: Num) =>
       matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), RECEIVED) > 0 ||
-      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), PENDING) > 0;
+      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), PENDING) > 0 ||
+      matchAt(tokens, n.start - 1, PENDING) === 1;
     const billish = (n: Num) =>
       matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1 ||
       (KI_KA_KE.has(tokens[n.end]?.norm ?? "") && BILL_NOUNS.has(tokens[n.end + 1]?.norm ?? ""));
@@ -1077,6 +1078,12 @@ function readItems(
   remove: Set<number>,
 ): { description: string; amount: number }[] | null {
   if (amounts.length < 2) return null;
+  // an amount beside a payment word ("baaki 1200", "500 mile") is money paid or owed, not the price of an item
+  const payment = (a: Num) =>
+    matchAt(tokens, a.start - 1, PENDING) === 1 ||
+    matchAt(tokens, a.end, PENDING) > 0 ||
+    matchAt(tokens, a.end, RECEIVED) > 0;
+  if (amounts.some(payment)) return null;
   const part: number[] = [];
   let k = 0;
   for (const [i, t] of tokens.entries()) {

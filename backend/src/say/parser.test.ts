@@ -1669,3 +1669,9 @@ test("live run 29 Nov (3): 'abhi 350 diye', 'X ka kaam hata do' and 'X ka kaam u
   assert.equal(p("Malhotra sahab ka kaam undo", SOLO_CTX).intent, "undo");
   assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
 });
+
+test("live run 29 Nov (4): 'wiring 2000, baaki 1200' is one bill with a part due, not two priced items", () => {
+  const a = p("Tiwari ji ka wiring 2000, baaki 1200 kal denge", SOLO_CTX);
+  assert.equal(a.items ?? null, null);
+  assert.notEqual(a.fields.amount, 3200);
+});
