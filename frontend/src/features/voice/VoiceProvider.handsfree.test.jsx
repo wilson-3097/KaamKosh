@@ -146,6 +146,17 @@ describe("hands-free", () => {
     expect(hook.result.current.phase).toBe("held");
   });
 
+  it("words heard while listening do not tear the listener down (they would be lost in the restart)", async () => {
+    const { hook, wakes } = setup();
+    await turnOn(hook);
+    const before = wakes.length;
+    await act(async () => {
+      wakes[0].opts.onHeard("Hey");
+      await later(600);
+    });
+    expect(wakes).toHaveLength(before);
+  });
+
   it("the wake phrase alone opens the next sentence with the browser's recognition", async () => {
     const { hook, wakes, starts } = setup();
     await turnOn(hook);

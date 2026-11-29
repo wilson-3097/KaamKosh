@@ -755,6 +755,10 @@ export function VoiceProvider({
   }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the listener opens again when the screen language changes
+  // The callbacks are read through a ref: the listener must not be torn down and restarted by a re-render
+  // (each heard word re-renders), or the words after "Hey" are lost in the gap.
+  const handsFns = useRef({});
+  handsFns.current = { send, open, runHeld, say };
   useEffect(() => {
     if (!handsMode || speaking) return;
     let handle = null;
@@ -770,13 +774,27 @@ export function VoiceProvider({
           if (session.current) return;
           live.current.speech.stopSpeaking();
           setWakeHeard("");
-          if (rest) send({ source: "device_speech", text: rest }, rest);
-          // the wake listener is let go of first: a recogniser started in the same instant hears nothing
-          else setTimeout(() => open("recognition"), 400);
+          if (rest) {
+            handsFns.current.send({ source: "device_speech", text: rest }, rest);
+            return;
+          }
+          // Said alone: answer out loud so the person knows to go on, then listen for the sentence once the
+          // answer has finished (the wake listener is already let go of, and the mic must not hear the answer).
+          const tongue = live.current.lang === "en" ? "en" : "hi";
+          handsFns.current.say(tongue === "en" ? "Yes, go ahead" : "जी, बोलिए", tongue, true);
+          const began = Date.now();
+          const next = () => {
+            if (live.current.speech.isSpeaking?.() && Date.now() - began < 3000) {
+              setTimeout(next, 150);
+              return;
+            }
+            handsFns.current.open("recognition");
+          };
+          setTimeout(next, 350);
         },
         onCancel: () => {
           setWakeLive(false);
-          runHeld("cancel");
+          handsFns.current.runHeld("cancel");
         },
         onError: async (code) => {
           setWakeLive(false);
@@ -795,7 +813,7 @@ export function VoiceProvider({
       handle?.stop();
       setWakeLive(false);
     };
-  }, [handsMode, speaking, lang, send, open, runHeld]);
+  }, [handsMode, speaking, lang]);
 
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;

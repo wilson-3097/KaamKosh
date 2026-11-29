@@ -74,7 +74,7 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 
 const gate = createWakeGate();
 const SETTLE_MS = 1100; // a wake phrase with words after it waits this long for more before it is taken
-const RESTART_MS = 300;
+const RESTART_MS = 60;
 const MAX_RESTARTS = 8; // within RESTART_WINDOW_MS, then it gives up
 const RESTART_WINDOW_MS = 10000;
 const FATAL = { "not-allowed": "denied", "service-not-allowed": "denied" };
