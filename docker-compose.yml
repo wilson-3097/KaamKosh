@@ -31,7 +31,7 @@ services:
         condition: service_healthy
     environment:
       # Fixed here, not read from .env, whose DATABASE_URL points at localhost for `npm run dev`.
-      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_URL: postgres://kaamkosh:kaamkosh@db:5432/kaamkosh
       # Every key is optional: the app starts and shows its main screen with none set.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       # The model providers, tried in the order claude, groq, gemini (LLM_ORDER narrows or reorders it).

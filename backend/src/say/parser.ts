@@ -1731,9 +1731,14 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   return pick(update ? "update_job" : "unknown"); // 10, 11
 }
 
+// A refund is not built: saved as a charge it would raise the bill, so it is not understood and nothing is saved.
+const REFUND =
+  /\brefund\b|\b(?:wapas|vapas|waapas)\s+(?:kiye|kiya|kar|diye|diya|de)\b|रिफंड|वापस\s+(?:किए|किया|कर|दिए|दिया|दे)/i;
+
 export function parse(text: string, ctx: ParseCtx): Understood {
   const r = read(text, ctx);
   if (r.tokens.length === 0) return emptyUnderstood("unknown");
+  if (REFUND.test(text) && /\d|[०-९]/.test(text)) return emptyUnderstood("unknown");
   const { intent: resolved, count } = pickIntent(r, ctx);
   const u = emptyUnderstood(resolved);
   u.count_type = count;

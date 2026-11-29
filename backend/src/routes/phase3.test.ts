@@ -359,6 +359,23 @@ test("more than 40 sentences a minute from one user answers 429 with a wait", as
   assert.equal(last, 429);
 });
 
+test("a replay of a stored answer at the cap is answered, and costs no slot", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000001", "1111");
+  const fields = { client_id: "same-sentence-1", text: "aaj kitna kamaya" };
+  const first = await kit.sayRaw(t, fields);
+  assert.equal(first.status, 200);
+  for (let i = 0; i < 45; i++) await kit.sayRaw(t, { text: "aaj kitna kamaya" });
+  assert.equal(
+    (await kit.sayRaw(t, { text: "aaj kitna kamaya" })).status,
+    429,
+    "a new sentence is refused",
+  );
+  const again = await kit.sayRaw(t, fields);
+  assert.equal(again.status, 200, "the replay is not");
+  assert.deepEqual(again.body, first.body);
+});
+
 test("a spoken language the server does not know is a 400; a known one is accepted, and Kannada text is read", async () => {
   const kit = await makeKit();
   const t = await kit.login("9000000002", "2222");

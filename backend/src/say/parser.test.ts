@@ -1700,3 +1700,13 @@ test("'went to Wilson's house' names the customer Wilson, with or without ji", (
   assert.equal(said("Went to Wilson ji's place, fixed the fan, 500"), "Wilson ji");
   assert.equal(said("Fixed the fan, 500"), null);
 });
+
+test("a refund is never saved as a charge", () => {
+  for (const text of [
+    "Sharma ji ko 500 wapas kiye",
+    "Sharma ji ka refund 500",
+    "शर्मा जी को 500 रिफंड",
+  ])
+    assert.equal(p(text, SOLO_CTX).intent, "unknown", text);
+  assert.equal(p("Sharma ji ka kaam ho gaya, 500 liye", SOLO_CTX).intent, "update_job");
+});

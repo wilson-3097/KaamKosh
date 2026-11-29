@@ -194,8 +194,6 @@ export async function hear(
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const takeSay = limiterOf(deps.now, LIMITS.sayPerUser);
   app.post("/api/say", { onRequest: authHook }, async (req, reply) => {
-    // one slot per sentence, never given back: more than 40 a minute from one user answers 429 with Retry-After
-    takeSay(`u${req.auth.userId}`, reply);
     const { fields, audio } = await readForm(req);
     const auth = req.auth;
 
@@ -226,6 +224,9 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
     const said = await once(deps, auth, clientId, "say", async (token) => {
+      // one slot per new sentence, never given back: more than 40 a minute from one user answers 429 with
+      // Retry-After. A replay of a stored answer (same client_id) comes first and costs no slot.
+      takeSay(`u${auth.userId}`, reply);
       const input: SayInput = {
         text,
         screen,
