@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +35,11 @@ function show(ui, { name = "idle", value, lang = "en" } = {}) {
 }
 
 const box = () => screen.getByRole("textbox", { name: /sentence/i });
+// With a mic the panel has no text box until the person asks to type.
+const reveal = () =>
+  act(() => {
+    focusComposer();
+  });
 const press = (target, init) => fireEvent.keyDown(target, init);
 const SPACE = { key: " ", code: "Space" };
 
@@ -211,12 +216,10 @@ describe("VoicePanel", () => {
       "Replies are shown, not spoken, on a wide screen; the read-back before saving is spoken",
     );
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
-    const field = screen.getByRole("textbox", { name: "Sentence" });
-    expect(field.getAttribute("placeholder")).toBe(
-      "Say or type: whose job, what you did, how much",
-    );
-    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
-    for (const word of ["Space", "speak / stop", "/", "type", "Ctrl Z", "undo"]) {
+    // with a mic there is no text box and no "whose job" line
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText(/whose job/)).toBeNull();
+    for (const word of ["Space", "speak / stop", "Ctrl Z", "undo"]) {
       expect(screen.getByText(word)).toBeTruthy();
     }
   });
@@ -238,6 +241,7 @@ describe("VoicePanel", () => {
 
   it("asks for a count on the manager's home", () => {
     show(<VoicePanel screen="home" />);
+    reveal();
     expect(box().getAttribute("placeholder")).toBe("Ask a count, or say “Sab theek hai”");
   });
 
@@ -257,6 +261,7 @@ describe("VoicePanel", () => {
   it("sends what is typed", () => {
     const voice = { submitText: vi.fn() };
     show(<VoicePanel />, { value: voice });
+    reveal();
     fireEvent.change(box(), { target: { value: " brake pad 1500 " } });
     press(box(), { key: "Enter" });
     expect(voice.submitText).toHaveBeenCalledWith("brake pad 1500");
@@ -268,6 +273,7 @@ describe("VoicePanel", () => {
   it("still sends while a reply is on show", () => {
     const voice = { submitText: vi.fn() };
     show(<VoicePanel />, { name: "saved-shop", value: voice });
+    reveal();
     fireEvent.change(box(), { target: { value: "next one" } });
     press(box(), { key: "Enter" });
     expect(voice.submitText).toHaveBeenCalledWith("next one");
@@ -278,6 +284,7 @@ describe("VoicePanel", () => {
       cleanup();
       const voice = { startListening: vi.fn(), stopListening: vi.fn(), ...value };
       show(<VoicePanel />, { name, value: voice });
+      if (target === "box") reveal();
       press(target === "box" ? box() : target, { ...SPACE, ...init });
       return voice;
     };
@@ -323,15 +330,16 @@ describe("VoicePanel", () => {
     });
   });
 
-  it("/ focuses the text box", () => {
+  it("/ shows the text box and focuses it", async () => {
     const view = show(
       <>
         <input aria-label="other" />
         <VoicePanel />
       </>,
     );
+    expect(screen.queryByRole("textbox", { name: /sentence/i })).toBeNull();
     press(document.body, { key: "/" });
-    expect(document.activeElement).toBe(box());
+    await waitFor(() => expect(document.activeElement).toBe(box()));
     box().blur();
     const other = screen.getByLabelText("other");
     press(other, { key: "/" });
@@ -347,6 +355,7 @@ describe("VoicePanel", () => {
       cleanup();
       const voice = { undo: vi.fn() };
       show(<VoicePanel />, { name, value: voice });
+      if (target === "box") reveal();
       press(target === "box" ? box() : target, { key: "z", ...init });
       return voice.undo;
     };
@@ -393,15 +402,15 @@ describe("VoicePanel", () => {
   it("keeps the mic row under a reply", () => {
     const { container } = show(<VoicePanel />, { name: "saved-shop" });
     expect(container.querySelector('[data-panel-body="reply"][data-reply="saved"]')).not.toBeNull();
-    expect(box()).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
     expect(screen.getByText("Ctrl Z")).toBeTruthy();
   });
 
-  it("lets the mic dialog put the keyboard in the box", () => {
+  it("lets the mic dialog put the keyboard in the box", async () => {
     const view = show(<VoicePanel />);
     expect(focusComposer()).toBe(true);
-    expect(document.activeElement).toBe(box());
+    await waitFor(() => expect(document.activeElement).toBe(box()));
     view.unmount();
     expect(focusComposer()).toBe(false);
   });

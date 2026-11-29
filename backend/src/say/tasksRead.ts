@@ -15,11 +15,21 @@ export function tasksRead(
   const loss = margin !== null && margin < 0;
   const tail = (word: string, bill: string, result: string) =>
     margin === null ? "" : ` ${bill} ${money(total ?? 0)}, ${word} ${money(margin)}${result}`;
+  // a cost more than double the bill is more often a mis-heard number than a real loss: the speaker is asked to look
+  const big = loss && total !== null && sum >= 2 * total;
+  const ask = {
+    hi: ' रकम ठीक है? ग़लत हो तो "नहीं" बोलिए।',
+    en: ' Are the amounts right? Say "nahi" if not.',
+    kn: ' ಮೊತ್ತಗಳು ಸರಿಯೇ? ತಪ್ಪಿದ್ದರೆ "ನಹೀ" ಹೇಳಿ.',
+    bn: ' অঙ্কগুলো ঠিক? ভুল হলে "নাহি" বলুন।',
+    ta: ' தொகைகள் சரியா? தவறென்றால் "நஹி" சொல்லுங்கள்.',
+  };
+  const note = (l: keyof typeof ask) => (big ? ask[l] : "");
   return {
-    hi: `खर्च: ${list}, कुल ${money(sum)}।${tail(loss ? "नुकसान" : "मुनाफ़ा", "बिल", "।")}`,
-    en: `Cost: ${list}, ${money(sum)} in all.${tail(loss ? "loss" : "profit", "Charged", ".")}`,
-    kn: `ಖರ್ಚು: ${list}, ಒಟ್ಟು ${money(sum)}.${tail(loss ? "ನಷ್ಟ" : "ಲಾಭ", "ಬಿಲ್", ".")}`,
-    bn: `খরচ: ${list}, মোট ${money(sum)}।${tail(loss ? "ক্ষতি" : "লাভ", "বিল", "।")}`,
-    ta: `செலவு: ${list}, மொத்தம் ${money(sum)}.${tail(loss ? "நஷ்டம்" : "லாபம்", "பில்", ".")}`,
+    hi: `खर्च: ${list}, कुल ${money(sum)}।${tail(loss ? "नुकसान" : "मुनाफ़ा", "बिल", "।")}${note("hi")}`,
+    en: `Cost: ${list}, ${money(sum)} in all.${tail(loss ? "loss" : "profit", "Charged", ".")}${note("en")}`,
+    kn: `ಖರ್ಚು: ${list}, ಒಟ್ಟು ${money(sum)}.${tail(loss ? "ನಷ್ಟ" : "ಲಾಭ", "ಬಿಲ್", ".")}${note("kn")}`,
+    bn: `খরচ: ${list}, মোট ${money(sum)}।${tail(loss ? "ক্ষতি" : "লাভ", "বিল", "।")}${note("bn")}`,
+    ta: `செலவு: ${list}, மொத்தம் ${money(sum)}.${tail(loss ? "நஷ்டம்" : "லாபம்", "பில்", ".")}${note("ta")}`,
   };
 }

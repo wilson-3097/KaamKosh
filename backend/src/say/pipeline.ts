@@ -55,6 +55,7 @@ import { check } from "./checks.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { fastRule } from "./fastRules.ts";
 import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
+import { moneyWords } from "./moneyWords.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
 import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
@@ -967,7 +968,7 @@ async function decide(
   now: Date,
   trace: Trace = {},
 ): Promise<Done> {
-  input = { ...input, text: devaEnglish(input.text) };
+  input = { ...input, text: moneyWords(devaEnglish(input.text)) };
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
   if (input.declined)

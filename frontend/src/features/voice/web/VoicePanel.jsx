@@ -108,15 +108,31 @@ export default function VoicePanel({
         ? "reply"
         : null;
   const look = useReplyLook("web");
-  const focusComposer = useCallback(() => input.current?.focus(), []);
+  // With a microphone the panel has no text box until the person asks to type ("/", Type, the mic dialog's
+  // "Type instead"); without one the box is always there.
+  const [typed, setTyped] = useState(false);
+  const wantFocus = useRef(false);
+  const focusComposer = useCallback(() => {
+    if (input.current) input.current.focus();
+    else {
+      wantFocus.current = true;
+      setTyped(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (typed && wantFocus.current) {
+      wantFocus.current = false;
+      input.current?.focus();
+    }
+  }, [typed]);
   const { onAction: act, onRow, onChip } = useReplyActions(look, { focusComposer });
   // OK closes the reply: the keyboard goes back to the text box instead of the page body.
   const onAction = useCallback(
     (actionId) => {
       act(actionId);
-      if (actionId === "ok") focusComposer();
+      if (actionId === "ok") input.current?.focus();
     },
-    [act, focusComposer],
+    [act],
   );
   const micUsable = micAvailable && !micBlocked;
   // While listening and while saving the panel shows only its header and that block.
@@ -172,7 +188,7 @@ export default function VoicePanel({
       if (key === "/") {
         if (typing || now === "listening" || now === "thinking") return;
         event.preventDefault();
-        input.current?.focus();
+        focusComposer();
         return;
       }
       if (key === " " || event.code === "Space") {
@@ -185,7 +201,7 @@ export default function VoicePanel({
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [web]);
+  }, [web, focusComposer]);
 
   function send() {
     const sentence = text.trim();
@@ -254,16 +270,23 @@ export default function VoicePanel({
           {micUsable ? (
             <MicButton52 label={t("voice.panel.speak")} onClick={startListening} />
           ) : null}
-          <DarkComposer
-            value={text}
-            onChange={(next) => setText(textFrom(next))}
-            onSubmit={send}
-            placeholder={placeholder}
-            label={t("voice.panel.sentence")}
-            sendLabel={t("voice.panel.send")}
-            inputRef={input}
-            busy={phase === "thinking"}
-          />
+          {micUsable && !typed ? (
+            <span style={{ color: "var(--on-shell-muted)", fontSize: "15px" }}>
+              {t("voice.panel.speak")}
+            </span>
+          ) : null}
+          {!micUsable || typed ? (
+            <DarkComposer
+              value={text}
+              onChange={(next) => setText(textFrom(next))}
+              onSubmit={send}
+              placeholder={placeholder}
+              label={t("voice.panel.sentence")}
+              sendLabel={t("voice.panel.send")}
+              inputRef={input}
+              busy={phase === "thinking"}
+            />
+          ) : null}
         </div>
       )}
       {!quiet && micUsable ? (
@@ -271,10 +294,6 @@ export default function VoicePanel({
           <span style={HINT_ITEM}>
             <Kbd>{t("voice.kbd.space")}</Kbd>
             {t("voice.kbd.speakStop")}
-          </span>
-          <span style={HINT_ITEM}>
-            <Kbd>{t("voice.kbd.slash")}</Kbd>
-            {t("voice.kbd.type")}
           </span>
           <span style={HINT_ITEM}>
             <Kbd>{t("voice.kbd.undo")}</Kbd>

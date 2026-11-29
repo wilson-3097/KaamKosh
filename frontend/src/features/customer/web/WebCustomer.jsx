@@ -2,7 +2,7 @@
 // newest, or ?job=<id>), all their jobs (a row selects a job), the voice panel with the customer as
 // its context, and the totals card. Merge and rename open dialogs.
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -204,14 +204,6 @@ export default function WebCustomer() {
   const detail = isLatest ? latest : (other.data ?? null);
   // A row opens that job in a pane over the right side; Escape or the X closes it.
   const opened = asked !== null && selected?.id === asked;
-  const paneInput = useRef(null);
-  const [paneText, setPaneText] = useState("");
-  const sendPane = () => {
-    const sentence = paneText.trim();
-    if (!sentence || voice.phase === "thinking") return;
-    setPaneText("");
-    voice.submitText(sentence);
-  };
   const closeJob = () => navigate(`/customers/${customerId}`, { replace: true });
   // biome-ignore lint/correctness/useExhaustiveDependencies: closeJob is rebuilt each render and only navigates
   useEffect(() => {
@@ -439,7 +431,7 @@ export default function WebCustomer() {
                     key={detail.job.id}
                     detail={detail}
                     saved={voice.highlightJobId === detail.job.id}
-                    onAsk={() => paneInput.current?.focus()}
+                    onAsk={() => voice.startListening?.()}
                   />
                 ) : selected === null ? null : other.isError ? (
                   otherCode === "not_found" || otherCode === "not_allowed" ? (
@@ -456,43 +448,6 @@ export default function WebCustomer() {
                     <WebTimeline detail={detail} showRemoved={false} now={new Date()} />
                   </WCard>
                 ) : null}
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    sendPane();
-                  }}
-                  style={{
-                    position: "sticky",
-                    bottom: 0,
-                    marginTop: "auto",
-                    display: "flex",
-                    gap: "8px",
-                    padding: "10px",
-                    background: "#fff",
-                    border: "1px solid rgba(16,16,16,0.12)",
-                    borderRadius: "14px",
-                  }}
-                >
-                  <input
-                    ref={paneInput}
-                    value={paneText}
-                    onChange={(event) => setPaneText(event.target.value)}
-                    placeholder={t("voice.panel.placeholder")}
-                    aria-label={t("voice.panel.placeholder")}
-                    style={{
-                      flex: 1,
-                      border: 0,
-                      outline: 0,
-                      font: "inherit",
-                      background: "transparent",
-                    }}
-                  />
-                  <WIconButton
-                    icon="send"
-                    label={t("voice.panel.placeholder")}
-                    onClick={sendPane}
-                  />
-                </form>
               </aside>
             </>
           ) : null}

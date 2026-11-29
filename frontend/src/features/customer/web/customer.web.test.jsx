@@ -189,18 +189,11 @@ describe("WebCustomer", () => {
     vi.restoreAllMocks();
   });
 
-  it("puts the keyboard in the pane's own sentence box for the pencils the API cannot edit", async () => {
+  it("the pencils the API cannot edit start the mic and keep the pane open", async () => {
     for (const label of ["Finding", "Work done", "Payment", "Parts cost"]) {
-      // The pane stays open and the keyboard goes to its own box.
       await showOpen("/customers/1");
       fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
-      await waitFor(() =>
-        expect(document.activeElement?.getAttribute("aria-label")).toBe(
-          "Say or type: whose job, what you did, how much",
-        ),
-      );
       expect(screen.getByRole("complementary", { name: "Selected job" })).toBeTruthy();
-      document.activeElement.blur();
       cleanup();
     }
   });

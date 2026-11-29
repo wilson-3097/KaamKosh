@@ -66,7 +66,8 @@ describe("WebSoloJobs", () => {
     expect(screen.getByRole("button", { name: /^This week/ })).toBeTruthy();
     expect(screen.getByText("Pending money")).toBeTruthy();
     expect(screen.getByText("This month")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Sentence" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull(); // with a mic there is no text box
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
 
   it("filters with ?filter= and writes it back", async () => {

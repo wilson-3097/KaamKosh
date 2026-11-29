@@ -18,6 +18,7 @@ import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
 import { replyLook } from "@/features/voice/replyLook.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { focusComposer } from "./composerFocus.js";
 import { barsOf, ListeningBlock } from "./ListeningBlock.jsx";
 import MicPermissionDialog from "./MicPermissionDialog.jsx";
 import VoicePanel from "./VoicePanel.jsx";
@@ -318,8 +319,9 @@ describe("the reply card", () => {
     expect(voice.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("Type puts the keyboard in the text box", () => {
+  it("Type shows the text box and puts the keyboard in it", () => {
     show(<VoicePanel />, { name: "not_understood", value: { dismiss: vi.fn() } });
+    expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Type" }));
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Sentence" }));
   });
@@ -356,6 +358,9 @@ describe("the reply card", () => {
 
   it("leaves the keyboard alone while the person is typing", () => {
     const view = show(<VoicePanel />, { name: "idle" });
+    act(() => {
+      focusComposer();
+    });
     const box = screen.getByRole("textbox", { name: "Sentence" });
     box.focus();
     view.rerender(tree(<VoicePanel />, { name: "saved-shop" }));

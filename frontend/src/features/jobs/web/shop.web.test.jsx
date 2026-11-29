@@ -82,7 +82,8 @@ describe("WebShopJobs as a technician", () => {
     expect(screen.queryByRole("button", { name: /^Late/ })).toBeNull();
     expect(rows().sort()).toEqual(["135", "138", "141"]);
     expect(screen.queryByRole("group", { name: "Job cards" })).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Sentence" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull(); // with a mic there is no text box
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
 
   it("links every row to its job and hands the list address on", async () => {
