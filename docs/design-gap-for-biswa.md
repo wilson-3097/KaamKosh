@@ -1,6 +1,6 @@
-# Backend has it, design does not (29 Nov, for Biswa)
+# Backend has it, design does not (29 Nov, rechecked for Biswa)
 
-Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/artifact/8fbjnYfrVy2SffQxeP9Kaf, 54 screens: 29 phone, 24 web, English only) and the earlier v2 canvas (PYgB6E14JRC2acNES5XkbE). The new canvas already has: "Which job?" cards, "Several jobs fit", duplicate guard, "Manager only", Undo, no-network, nothing heard, Merge customer, Export, Ask chat, Hisaab, pending money, Hindi/English toggle in the account menu. Everything below is in the backend and in `shared/types.ts` but is **not drawn**. Section numbers are `api_completion.md`.
+Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/artifact/8fbjnYfrVy2SffQxeP9Kaf, 53 screens: 29 phone, 24 web, now in English and Hindi, file names `en-*` and `hi-*`) and the earlier v2 canvas (PYgB6E14JRC2acNES5XkbE). The new canvas already has: "Which job?" cards, "Several jobs fit", duplicate guard, "Manager only", Undo, no-network, nothing heard, Merge customer, Export, Ask chat, Hisaab, pending money, Hindi/English toggle in the account menu. Rechecked on 29 Nov against the published files: nothing in A, B or C has been drawn since the first list. The design has no Kannada, Bengali or Tamil, no held card, no receipt "before to after", no Advance, Discount or Balance rows, no Send bill, no Words I learned. Everything below is in the backend and in `shared/types.ts` but is **not drawn**. Section numbers are `api_completion.md`.
 
 ## A. Must draw before Monday (changes what the user sees on every sentence)
 
@@ -36,6 +36,10 @@ Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/ar
 | 23 | `GET /api/jobs?tab=&q=` (counts, day groups, search) | Tabs All / Pending / This week with counts; search box. Web has them; phone Jobs list has no search | 23 |
 | 24 | `GET /api/customers/:id` page and `POST …/merge` | Merge sheet exists on web; **phone** has no customer page at all | 23 |
 | 25 | Job as a form: `items` (line items), `advance`, `paid`, `due_amount`, change log | Job page rows for Advance, Paid, Due, Parts list, and the change log (who changed what, before to after) | 8 |
+| 26 | `POST /api/jobs/confirm` and `POST /api/jobs/:id/confirm` (the manager confirms finished jobs) | The design shows only the "Confirmed" chip and "completed, not confirmed" on web Home. Draw a **Confirm** button on the job page and a **Confirm all** on the list, with the count | 8 |
+| 27 | `visit_time` (`"HH:MM"`, said as "kal subah 10 baje") on the job | A "Visit 10:00" row on the job page and in the list row; the history screens only say "Visited 2 times" | 8 |
+| 28 | `PATCH /api/jobs/:id` field edits (pencil icons exist on the phone job page) | Edit sheets for Finding, Work, Amount, Payment; the web job page has no edit state, and a refused edit (technician, locked job) needs its error text | 8 |
+| 29 | `receipt.reason` for every refusal (locked job, technician, nothing pending, amount too large, job changed) | The design still has one generic "Not yet / This doesn't work yet" card. Replace it by drawing the receipt's own `reason.text`; one card, text from the server | 9 |
 
 ## C. Money states the screens cannot show yet
 
@@ -52,8 +56,11 @@ Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/ar
 - Recording shorter than 1,500 bytes is "Nothing heard" (drawn) but longer than 800 KB is `audio_too_big` (not drawn).
 - The 20 s sweep saving a held sentence while the app is closed: the Jobs list needs a "Saved while you were away" marker.
 - Replies exist only in Hindi and English. For Kannada, Bengali, Tamil speech the reply stays in English (`reply_lang: "en"`); the picker (item 8) should say so.
+- Kannada, Bengali and Tamil **fonts**: the design loads Inter and Noto Sans Devanagari only. The "As said" and "Heard" lines show the sentence in the script it was spoken in, so load Noto Sans Kannada, Bengali and Tamil too, or those lines show empty boxes.
+- A held sentence the server gave up on after 2 minutes (`HELD_GIVE_UP_MS`, a stuck commit): the held card must end in "Could not save, please say it again", never spin.
+- A payment said with "advance" and no bill ("advance 300 liya") is a payment note on the customer's open job and shows as "₹300 received, ₹N due"; the timeline already has "Payment note", but it must also show the due left.
 - Receipt text is already composed by the server in Hindi and English; the app must not translate or rebuild it.
 
 ## E. Status
 
-Draw A first (1 to 9). B 10 to 14 can follow. The backend contract for all of these is fixed and tested. See `docs/frontend-handoff.md` for the call list.
+Draw A first (1 to 9), then 26 and 29 (they change every job page and every refusal). B 10 to 14 can follow. The backend contract for all of these is fixed and tested. See `docs/frontend-handoff.md` for the call list.
