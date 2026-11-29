@@ -18,6 +18,8 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 
 [Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Run it](#run-it-locally) · [Deploy](#deploy) · [Docs](#documentation)
 
+<sub>**Built for** Indian tradespeople who run their work from a phone and a memory, at the **Wispr Flow voice hackathon**, by team **Shard Spartans**.</sub>
+
 <img src="docs/assets/s-hero.png" alt="KaamKosh on a phone: the jobs list with the Hands-free switch listening for Hey KaamKosh" width="240" />
 
 </div>
@@ -88,39 +90,36 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 
 The model never saves a rupee you did not say. A code check compares every amount, status and name against what the rules found in your words, and refuses what is not there. With no key at all the rules parser answers alone, so the app still works.
 
+## See it
+
+<table>
+<tr>
+<td align="center"><img src="docs/assets/s-hero.png" width="200" alt="Jobs list with the Hands-free switch"/><br/><sub><b>Hands-free</b><br/>say "Hey KaamKosh"</sub></td>
+<td align="center"><img src="docs/assets/s-bill.png" width="200" alt="A job's bill: tasks, charged, cost, profit"/><br/><sub><b>The bill</b><br/>tasks, cost, profit</sub></td>
+<td align="center"><img src="docs/assets/s-insights.png" width="200" alt="Insights"/><br/><sub><b>Insights</b><br/>ask about your money</sub></td>
+<td align="center"><img src="docs/assets/s-raju.png" width="200" alt="Technician: My work"/><br/><sub><b>Technician</b><br/>no shop money, ever</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/assets/s-manager.png" width="200" alt="Manager"/><br/><sub><b>Manager</b><br/>approvals, assign</sub></td>
+<td align="center"><img src="docs/assets/s-passport.png" width="200" alt="Work Passport"/><br/><sub><b>Work Passport</b><br/>proof of work</sub></td>
+<td align="center"><img src="docs/assets/hindi.png" width="200" alt="Hindi"/><br/><sub><b>Hindi</b></sub></td>
+<td align="center"><img src="docs/assets/kannada.png" width="200" alt="Kannada"/><br/><sub><b>Kannada</b></sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/assets/s-web-home.png" width="92%" alt="The web app: home for a service centre"/></p>
+
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph Phone["Phone or laptop (installable PWA)"]
-    UI["React 19 + Vite app<br/>draws what the API sends"]
-    WS["Browser Web Speech<br/>(Hey KaamKosh wake word,<br/>fallback speech to text)"]
-    REC["Mic recorder"]
-  end
-
-  subgraph Cloud["Cloud Run, Mumbai: one container"]
-    API["Fastify API<br/>routes: say, jobs, hisaab, ask, auth"]
-    SAY["Say pipeline<br/>(see the sequence below)"]
-    STT["Speech to text<br/>Sarvam saaras, Groq Whisper backup"]
-    LLM["Model readers<br/>Groq, then Gemini<br/>(Claude too, on a dev machine)"]
-  end
-
-  DB[("Supabase Postgres<br/>(Mumbai)")]
-
-  UI -->|text| API
-  WS -->|text heard on device| API
-  REC -->|audio| API
-  API --> STT
-  API --> SAY
-  SAY --> LLM
-  SAY -->|one transaction,<br/>per-shop lock| DB
-  API --> DB
-  API -->|reply, card, receipt, Undo| UI
-```
+<p align="center"><img src="docs/assets/charts/architecture.svg" alt="KaamKosh architecture: the phone or laptop app, the Cloud Run container with the API, speech to text, say pipeline and model readers, and Supabase Postgres" width="100%"/></p>
 
 The API and the built web app ship in **one container** from [`infra/Dockerfile`](infra/Dockerfile): the API serves the app, so there is one origin and no CORS. Locally, `docker compose` runs Postgres 17, the API and an nginx front; tests run on PGlite, so no database is needed to run them.
 
 ### One spoken sentence, end to end
+
+<p align="center"><img src="docs/assets/charts/sentence-flow.svg" alt="One spoken sentence: speak, hear, read, check, read back, save" width="100%"/></p>
+
+<details><summary>The full request sequence</summary>
 
 ```mermaid
 sequenceDiagram
@@ -153,6 +152,8 @@ sequenceDiagram
   S-->>A: saved card, receipt, Undo
 ```
 
+</details>
+
 **The server prepares everything the screens show**: Indian money grouping (`₹12,34,567`), dates in both scripts, status and payment labels, ready sentences. The frontend only draws.
 
 ## Tech stack
@@ -168,6 +169,11 @@ sequenceDiagram
 | Quality       | Biome, `tsc`, `node:test` for the API, Vitest for the app, a shell smoke test, GitHub Actions   |
 
 ## By the numbers
+
+<p align="center"><img src="docs/assets/charts/chart-tests.svg" alt="Tests by package" width="100%"/></p>
+<p align="center"><img src="docs/assets/charts/chart-corpus.svg" alt="Corpus by language" width="100%"/></p>
+<p align="center"><img src="docs/assets/charts/chart-categories.svg" alt="Corpus by category" width="100%"/></p>
+<p align="center"><img src="docs/assets/charts/chart-code.svg" alt="Source lines by package" width="60%"/></p>
 
 All measured from this repository (`npm run check`, and counts of the files named).
 
@@ -350,13 +356,5 @@ Everything is indexed in [`docs/README.md`](docs/README.md). The ones to open fi
 | [`docs/architecture/coverage-matrix.md`](docs/architecture/coverage-matrix.md)               | What can be said, by role and situation            |
 | [`docs/localisation/localisation-plan.md`](docs/localisation/localisation-plan.md)           | The five languages and what is still a draft       |
 | [`docs/pitch/KaamKosh-pitch-deck.html`](docs/pitch/KaamKosh-pitch-deck.html)                 | The pitch deck                                     |
-
-## Status
-
-Hindi and English are the reviewed languages. Kannada, Bengali and Tamil are drafts written by a model and still need a native speaker ([`docs/localisation/native-review/`](docs/localisation/native-review)). The sign-up OTP is a pretend one until SMS is wired.
-
-## Built for
-
-Indian tradespeople who run their work from a phone and a memory. Built for the **Wispr Flow voice hackathon** by team **Shard Spartans**.
 
 <div align="center"><sub>Hands busy. Just say it.</sub></div>
