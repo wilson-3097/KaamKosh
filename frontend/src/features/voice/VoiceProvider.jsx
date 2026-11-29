@@ -44,6 +44,7 @@ export {
 const ASKED_KEY = "kk.micAsked";
 const HANDS_FREE_KEY = "kk.handsFree"; // a saved `false` is the person's choice to switch hands-free off; else it is on
 const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
+const HANDS_FREE_LANG = "hi-IN"; // what hands-free listens in, on every screen language (see the listener)
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
 // with a second call, so the wait is longer than any of those together.
 const SAY_TIMEOUT_MS = 30000;
@@ -428,9 +429,12 @@ export function VoiceProvider({
     dispatch({ type: "blocked" });
   }, []);
 
-  /** `forceKind`: hands-free takes the next sentence with the browser's recognition, which ends on a pause. */
+  /**
+   * `forceKind`: hands-free takes the next sentence with the browser's recognition, which ends on a pause.
+   * `options.lang`: the recognition language to use instead of the screen's.
+   */
   const open = useCallback(
-    (forceKind) => {
+    (forceKind, options) => {
       const { engineKind, engines: all, lang: now, speech: voice } = live.current;
       const kind = typeof forceKind === "string" ? forceKind : engineKind;
       if (session.current || !kind || !all[kind]) return;
@@ -443,7 +447,7 @@ export function VoiceProvider({
       const handle = all[kind].start({
         // The browser's own recognition needs a language: English on an English screen, else Hindi. A recording is
         // sent without one and the server hears whichever language was spoken.
-        lang: now === "en" ? "en-IN" : "hi-IN",
+        lang: options?.lang ?? (now === "en" ? "en-IN" : "hi-IN"),
         onStart: () => {
           if (session.current !== current) return;
           current.started = true;
@@ -754,7 +758,6 @@ export function VoiceProvider({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the listener opens again when the screen language changes
   // The callbacks are read through a ref: the listener must not be torn down and restarted by a re-render
   // (each heard word re-renders), or the words after "Hey" are lost in the gap.
   const handsFns = useRef({});
@@ -763,9 +766,11 @@ export function VoiceProvider({
     if (!handsMode || speaking) return;
     let handle = null;
     const timer = setTimeout(() => {
+      // Always Hindi, whatever the screen says: Chrome's English-India model drops all but the first word of a
+      // Hinglish sentence, and the Hindi one hears English words as well.
       handle = live.current.engines.wake?.listen({
         mode: handsMode,
-        lang: live.current.lang === "en" ? "en-IN" : "hi-IN",
+        lang: HANDS_FREE_LANG,
         onStart: () => setWakeLive(true),
         onHeard: (text) => setWakeHeard(text.slice(-70)),
         // The sentence after the wake phrase: said in the same breath, or the next one up to a pause.
@@ -788,7 +793,7 @@ export function VoiceProvider({
               setTimeout(next, 150);
               return;
             }
-            handsFns.current.open("recognition");
+            handsFns.current.open("recognition", { lang: HANDS_FREE_LANG });
           };
           setTimeout(next, 350);
         },
@@ -813,7 +818,7 @@ export function VoiceProvider({
       handle?.stop();
       setWakeLive(false);
     };
-  }, [handsMode, speaking, lang]);
+  }, [handsMode, speaking]);
 
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;
@@ -960,6 +965,7 @@ export function VoiceProvider({
       saveHeld,
       cancelHeld,
       speechLang,
+      wakeHeard,
     ],
   );
 

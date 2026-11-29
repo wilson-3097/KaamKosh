@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWakeGate, isCancel, listen, matchWake } from "./wake.js";
+import { createWakeGate, isCancel, listen, matchWake, soundOf } from "./wake.js";
+
+describe("soundOf: a word as its consonants", () => {
+  it("brings the spellings of the brand word together", () => {
+    for (const word of ["कामकोश", "kaamkosh", "calm cash".replace(" ", ""), "comecosh", "कॉमकैश"])
+      expect(soundOf(word), word).toBe("kNkS");
+    expect(soundOf("calm")).toBe("kN");
+    expect(soundOf("cost")).toBe("kS");
+    expect(soundOf("कास्ट")).toBe("kS");
+    expect(soundOf("अंकुश")).toBe("NkS");
+    expect(soundOf("एकम")).toBe("kN");
+    expect(soundOf("है")).toBe("");
+  });
+});
 
 describe("matchWake: what a recogniser makes of the brand word", () => {
   it("accepts the common mishearings and the brand as one word", () => {
@@ -15,6 +28,47 @@ describe("matchWake: what a recogniser makes of the brand word", () => {
       expect(matchWake(text), text).not.toBeNull();
     expect(matchWake("hey come cash fan badla 500").rest).toBe("fan badla 500");
     expect(matchWake("come here for cash")).toBeNull();
+  });
+
+  it("accepts what Chrome's Hindi model really wrote for a spoken Hey KaamKosh", () => {
+    for (const text of [
+      "है काम कास्ट",
+      "हे कम कास्ट",
+      "है काम कोष",
+      "है कान कोष",
+      "एकम कोष",
+      "एकम घोष",
+      "एक अंकुश",
+      "एकांत कोष",
+      "ओ के काम कोश",
+    ])
+      expect(matchWake(text), text).not.toBeNull();
+  });
+
+  it("looks through the recogniser's other guesses", () => {
+    expect(matchWake(["है कानपुर", "है कान कोष"])).toEqual({ rest: "" });
+    expect(matchWake(["एकम कोर्स", "एक अंकुश", "एकम कोष"])).toEqual({ rest: "" });
+  });
+
+  it("is not fooled by words that merely sound close", () => {
+    for (const text of [
+      "है कानपुर",
+      "है कामकाज",
+      "काम हो गया है",
+      "hey there",
+      "hey calm",
+      "hey come here",
+      "Sharma ji ka kaam ho gaya",
+      "Sharma ji ka kaam cash me hua",
+      "ऐसा काम कैश में हुआ",
+      "hey kaamkoshal",
+    ])
+      expect(matchWake(text), text).toBeNull();
+  });
+
+  it("takes a customer called Ankush or Mukesh for a customer, not for the brand", () => {
+    for (const text of ["अंकुश जी का काम हो गया", "मुकेश जी के घर गया था", "Ankush ji ka fan badla"])
+      expect(matchWake(text), text).toBeNull();
   });
 });
 
@@ -42,6 +96,12 @@ describe("matchWake", () => {
       rest: "शर्मा जी का पंखा बदला 500 लिए",
     });
     expect(matchWake("um hey kaamkosh. wiring done")?.rest).toBe("wiring done");
+    expect(matchWake("एक अंकुश नायर जी के घर गया था 1500 लिए")?.rest).toBe(
+      "नायर जी के घर गया था 1500 लिए",
+    );
+    expect(matchWake("है काम कोष मेहता जी का काम हो गया 300 रुपए मिले")?.rest).toBe(
+      "मेहता जी का काम हो गया 300 रुपए मिले",
+    );
   });
 
   it("is not fooled by other words", () => {
@@ -75,22 +135,27 @@ describe("createWakeGate", () => {
   });
 });
 
-/** A browser recognition that can be fed results. */
-function fakeRecognition() {
+/** A browser recognition that can be fed results. A part is [text or [alternatives], isFinal]. */
+function fakeRecognition({ silentStart = false } = {}) {
   const made = [];
   class Fake {
     constructor() {
       made.push(this);
     }
     start() {
-      this.onstart?.();
+      if (!silentStart) this.onstart?.();
     }
     abort() {
       this.aborted = true;
     }
     say(parts) {
       this.onresult?.({
-        results: parts.map(([transcript, isFinal]) => Object.assign([{ transcript }], { isFinal })),
+        results: parts.map(([said, isFinal]) =>
+          Object.assign(
+            [].concat(said).map((transcript) => ({ transcript })),
+            { isFinal },
+          ),
+        ),
       });
     }
   }
@@ -100,6 +165,17 @@ function fakeRecognition() {
 describe("listen", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it("listens in Hindi, a sentence at a time, and keeps the alternatives", () => {
+    const { Fake, made } = fakeRecognition();
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    expect(made[0]).toMatchObject({
+      lang: "hi-IN",
+      continuous: false,
+      interimResults: true,
+      maxAlternatives: 5,
+    });
+  });
 
   it("wake: a phrase with words after it fires once with them, after the browser says final", () => {
     const { Fake, made } = fakeRecognition();
@@ -114,6 +190,15 @@ describe("listen", () => {
     expect(onWake).toHaveBeenCalledTimes(1);
     expect(onWake).toHaveBeenCalledWith("sharma ji fan 500 liye");
     expect(made[0].aborted).toBe(true);
+  });
+
+  it("wake: the phrase can be in the recogniser's second guess, and the rest is read from that guess", () => {
+    const { Fake, made } = fakeRecognition();
+    const onWake = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onWake });
+    made[0].say([[["है कानपुर नायर जी के घर", "है कान कोष नायर जी के घर"], true]]);
+    vi.advanceTimersByTime(10);
+    expect(onWake).toHaveBeenCalledWith("नायर जी के घर");
   });
 
   it("wake: the phrase alone waits for a pause, then fires with nothing after it", () => {
@@ -136,15 +221,70 @@ describe("listen", () => {
     expect(onWake).not.toHaveBeenCalled();
   });
 
-  it("starts again when the browser ends the session, and stops for good on stop()", () => {
+  it("shows what it heard, word by word", () => {
+    const { Fake, made } = fakeRecognition();
+    const onHeard = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn(), onHeard });
+    made[0].say([["है", false]]);
+    made[0].say([["है काम", false]]);
+    expect(onHeard.mock.calls.map(([text]) => text)).toEqual(["है", "है काम"]);
+  });
+
+  it("starts again at once when the browser ends the session, and stops for good on stop()", () => {
     const { Fake, made } = fakeRecognition();
     const handle = listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    made[0].say([["kuch bhi", true]]);
     made[0].onend();
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(100);
     expect(made).toHaveLength(2);
     handle.stop();
     made[1].onend();
     vi.advanceTimersByTime(1000);
+    expect(made).toHaveLength(2);
+  });
+
+  it("gives the browser a second after a network or microphone error", () => {
+    const { Fake, made } = fakeRecognition();
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    made[0].say([["kuch bhi", true]]);
+    made[0].onerror({ error: "network" });
+    made[0].onend();
+    vi.advanceTimersByTime(500);
+    expect(made).toHaveLength(1);
+    vi.advanceTimersByTime(600);
+    expect(made).toHaveLength(2);
+  });
+
+  it("gives up when sessions keep dying at once", () => {
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    for (let i = 0; i < 8 && !onError.mock.calls.length; i += 1) {
+      made.at(-1).onend();
+      vi.advanceTimersByTime(60);
+    }
+    expect(onError).toHaveBeenCalledWith("failed");
+  });
+
+  it("a noisy room is not a failure: sessions that heard something may end as often as they like", () => {
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    for (let i = 0; i < 12; i += 1) {
+      made.at(-1).say([["bol raha hai", true]]);
+      made.at(-1).onend();
+      vi.advanceTimersByTime(60);
+    }
+    expect(onError).not.toHaveBeenCalled();
+    expect(made).toHaveLength(13);
+  });
+
+  it("begins again when a session never starts", () => {
+    const { Fake, made } = fakeRecognition({ silentStart: true });
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    vi.advanceTimersByTime(5100);
+    expect(made[0].aborted).toBe(true);
+    vi.advanceTimersByTime(100);
     expect(made).toHaveLength(2);
   });
 

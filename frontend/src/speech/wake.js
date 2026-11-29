@@ -1,38 +1,128 @@
 // Hands-free: hear the wake phrase "Hey KaamKosh" and, while a read-back waits, a spoken "hata do".
-// The matching is pure (tested without a browser); `listen` wraps the browser's continuous recognition.
+// The matching is pure (tested without a browser); `listen` wraps the browser's speech recognition.
+//
+// What the browser does to the phrase, measured in Chrome with a spoken "Hey KaamKosh": the Hindi model
+// writes "है काम कास्ट", "एकम कोष" or "एक अंकुश"; the English-India model drops everything after the first
+// word of a Hinglish sentence. So listening is always Hindi, and the phrase is matched by its sounds.
 import { recognitionCtor } from "@/speech/capabilities.js";
 
-// "hey / okay / हे" then "kaam kosh", in the spellings a recogniser gives a word it does not know ("come cash",
-// "kam kosh", "काम कोश"). The brand said as one word ("kaamkosh") needs no "hey".
-const HEY = "(?:hey|hay|hi|hai|hello|ok|okay|ओके|ओ\\s?के|हे|हेय|हाय|है)";
-const KAAM = "(?:kaam|kam|kaan|kham|come|calm|com|cam|cum|kum|karm|karam|kamm|काम|कम|कॉम|कौम)";
-const KOSH =
-  "(?:kosh|kosha|koash|cosh|cash|kash|kush|gosh|kos|koss|koch|कोष|कोश|कोस|कॉश|कौश|कैश|कश|कुश)";
-const WAKE = new RegExp(
-  `(?:^|[\\s,.!?;:])(?:${HEY}[\\s,.-]*${KAAM}[\\s-]*${KOSH}|(?:kaamkosh|kamkosh|kaamkosha|कामकोष|कामकोश|काम\\s?कोष|काम\\s?कोश))(?=$|[\\s,.!?;:])`,
-  "iu",
-);
+// Each word becomes its consonants, in Devanagari and Latin alike: "काम कोश", "calm cash", "come cosh" and
+// "kaam kosh" all come to kNkS (N is any nasal, S is s or sh). Vowels, "h" and "y" are dropped.
+const table = (sounds) =>
+  Object.fromEntries(
+    Object.entries(sounds).flatMap(([sound, letters]) => [...letters].map((l) => [l, sound])),
+  );
+const DEVANAGARI = table({
+  k: "कखगघ",
+  N: "ङञणनमंँ",
+  C: "चछ",
+  j: "जझ",
+  t: "टठडढतथदध",
+  p: "पफ",
+  b: "बभ",
+  r: "र",
+  l: "ल",
+  v: "व",
+  S: "शषस",
+});
+const LATIN = table({
+  k: "cgkq",
+  N: "nm",
+  S: "s",
+  t: "td",
+  p: "pf",
+  b: "b",
+  v: "vw",
+  j: "jz",
+  r: "r",
+  l: "l",
+});
+
+/** The consonants of a word: "कामकोश" → "kNkS", "calm" → "kN", "cost" → "kS". */
+export function soundOf(word) {
+  const w = String(word).normalize("NFD").toLowerCase();
+  let out = "";
+  const put = (c) => {
+    if (out.at(-1) !== c) out += c;
+  };
+  for (let i = 0; i < w.length; i += 1) {
+    const ch = w[i];
+    const next = w[i + 1];
+    if (DEVANAGARI[ch]) put(DEVANAGARI[ch]);
+    else if (ch === "s" && next === "h") {
+      put("S");
+      i += 1;
+    } else if (ch === "c" && next === "h") {
+      put("C");
+      i += 1;
+    } else if (next === "h" && "kgtdpb".includes(ch)) {
+      put(LATIN[ch]); // kh, gh, th, dh, ph, bh
+      i += 1;
+    } else if (ch === "l" && next === "m" && "aeiou".includes(w[i - 1] ?? "")) {
+      // the silent l of "calm"
+    } else if (ch === "x") {
+      put("k");
+      put("S");
+    } else if (LATIN[ch]) put(LATIN[ch]);
+  }
+  return out.replace(/St$/, "S"); // "cast", "cost", "कास्ट" say kosh
+}
+
+// "KaamKosh" is kNkS. A recogniser may swallow the first k or add a t after the nasal ("ekant kosh").
+const BRAND = /^k?Nt?kS$/;
+// The "hey" before it, in the spellings a recogniser gives it. Only needed to tell the brand from a name.
+const HEY =
+  /^(?:hey|hay|hi|hai|hello|hallo|he|eh|ey|ay|ae|a|e|ok|okay|oh|o|हे|हेय|है|हाय|हाई|ए|ऐ|अरे|ओके|ओ|ओह|हेलो|हैलो)$/iu;
+const WORD = /[^\s,.!?;:।"“”()\-–—]+/gu;
 const EDGE = /^[\s,.!?;:\-–—।]+/u;
+const MAX_LEAD = 2; // the phrase starts within the first words: "um hey kaamkosh"
 const CANCEL_WORDS = new Set(
   "hata hatao hataiye undo nahi nahin nai cancel ruko galat रद्द हटा हटाओ हटाइए नहीं नही रुको गलत".split(
     " ",
   ),
 );
 
+function matchOne(heard) {
+  const text = String(heard ?? "").replace(/ओ\s+के/gu, "ओके");
+  const words = [...text.matchAll(WORD)].map((m) => ({
+    said: m[0],
+    end: m.index + m[0].length,
+    sound: soundOf(m[0]),
+  }));
+  for (let at = 0; at <= MAX_LEAD && at < words.length; at += 1) {
+    if (at > 0 && !HEY.test(words[at - 1].said)) continue;
+    // The brand as one word or as two or three ("kaam kosh", "ek ankush", "एक अं कुश").
+    for (let n = 1; n <= 3 && at + n <= words.length; n += 1) {
+      const sound = words
+        .slice(at, at + n)
+        .map((w) => w.sound)
+        .join("")
+        .replace(/(.)\1+/g, "$1");
+      if (!BRAND.test(sound)) continue;
+      // Without its first k it is a name (Ankush, Mukesh): only right after a "hey".
+      if (at === 0 && !sound.startsWith("k")) continue;
+      return {
+        rest: text
+          .slice(words[at + n - 1].end)
+          .replace(EDGE, "")
+          .trim(),
+      };
+    }
+  }
+  return null;
+}
+
 /**
- * The wake phrase in a heard text: `{ rest }` is whatever was said after it in the same breath ("" when
- * nothing), or null when the phrase was not said.
+ * The wake phrase in what was heard: `{ rest }` is whatever was said after it in the same breath ("" when
+ * nothing), or null when the phrase was not said. Give one text, or the recogniser's alternatives in order.
+ * @param {string | string[]} heard
  */
-export function matchWake(text) {
-  const said = String(text ?? "");
-  const m = WAKE.exec(said);
-  if (!m) return null;
-  return {
-    rest: said
-      .slice(m.index + m[0].length)
-      .replace(EDGE, "")
-      .trim(),
-  };
+export function matchWake(heard) {
+  for (const text of Array.isArray(heard) ? heard : [heard]) {
+    const hit = matchOne(text);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** A short spoken "hata do" / "undo" / "nahi": at most four words, one of them a cancel word. */
@@ -53,9 +143,9 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
   let armed = true;
   let last = Number.NEGATIVE_INFINITY;
   return {
-    accept(text) {
+    accept(heard) {
       if (!armed || now() - last < cooldownMs) return null;
-      const hit = matchWake(text);
+      const hit = matchWake(heard);
       if (!hit) return null;
       armed = false;
       last = now();
@@ -73,22 +163,35 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 }
 
 const gate = createWakeGate();
-const SETTLE_MS = 1100; // a wake phrase with words after it waits this long for more before it is taken
-const RESTART_MS = 60;
-const MAX_RESTARTS = 8; // within RESTART_WINDOW_MS, then it gives up
-const RESTART_WINDOW_MS = 10000;
+const SETTLE_MS = 1100; // a phrase that is not final yet waits this long for more words before it is taken
+const RESTART_MS = 40; // a session that ended on its own starts again at once
+const BACKOFF_MS = 1000; // after a network or microphone error the browser gets a moment
+const START_TIMEOUT_MS = 5000; // no "start" event by then: the browser is stuck, begin again
+const QUICK_MS = 600; // a session that ends sooner, having heard nothing, did not really listen
+const MAX_QUICK = 6; // this many of them within QUICK_WINDOW_MS and hands-free gives up
+const QUICK_WINDOW_MS = 10000;
+const ALTERNATIVES = 5;
 const FATAL = { "not-allowed": "denied", "service-not-allowed": "denied" };
 
+// The last events, for finding out why it did not hear (read `window.__kkWake` in the console).
+function trace(event, detail = null) {
+  globalThis.__kkWake ??= [];
+  globalThis.__kkWake.push([Date.now(), event, detail]);
+  if (globalThis.__kkWake.length > 200) globalThis.__kkWake.shift();
+}
+
 /**
- * Listen continuously. `mode` "wake" calls `onWake(rest)` once; "cancel" calls `onCancel()` once. Either way it
- * stops itself after the call. The browser ends a continuous session now and then: it is started again.
+ * Listen, one spoken sentence at a time. `mode` "wake" calls `onWake(rest)` once; "cancel" calls `onCancel()`
+ * once. Either way it stops itself after the call. The browser ends each sentence's session (and after a quiet
+ * stretch): the next one starts at once. Hindi by default: it hears Hinglish whole, the English model does not.
  * @param {{ mode: "wake" | "cancel", lang?: string, onWake?: (rest: string) => void, onCancel?: () => void,
- *   onError?: (code: "denied" | "failed") => void, onStart?: () => void, Recognition?: Function }} options
+ *   onError?: (code: "denied" | "failed") => void, onStart?: () => void, onHeard?: (text: string) => void,
+ *   Recognition?: Function }} options
  * @returns {{ stop: () => void }}
  */
 export function listen({
   mode,
-  lang = "en-IN",
+  lang = "hi-IN",
   onWake,
   onCancel,
   onError,
@@ -100,13 +203,15 @@ export function listen({
   let rec = null;
   let settle = null;
   let restart = null;
-  const starts = [];
+  let stuck = null;
+  const quick = [];
   if (mode === "wake") gate.reset();
 
   const quit = () => {
     done = true;
     clearTimeout(settle);
     clearTimeout(restart);
+    clearTimeout(stuck);
     try {
       rec?.abort();
     } catch {
@@ -115,63 +220,105 @@ export function listen({
   };
   const fire = (rest) => {
     if (done) return;
+    trace("wake", rest);
     quit();
     onWake?.(rest);
   };
 
   function begin() {
     if (done) return;
-    const at = Date.now();
-    starts.push(at);
-    while (starts.length && at - starts[0] > RESTART_WINDOW_MS) starts.shift();
-    if (starts.length > MAX_RESTARTS) {
-      quit();
-      onError?.("failed");
-      return;
-    }
-    rec = new Recognition();
-    rec.lang = lang;
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    rec.onstart = () => onStart?.();
-    rec.onresult = (event) => {
-      if (done) return;
-      let heard = "";
-      let isFinal = false;
-      for (let i = 0; i < event.results.length; i += 1) {
-        heard += `${event.results[i][0]?.transcript ?? ""} `;
-        isFinal = event.results[i].isFinal;
-      }
-      heard = heard.trim();
+    const opened = Date.now();
+    const mine = new Recognition();
+    rec = mine;
+    mine.lang = lang;
+    mine.continuous = false; // one sentence at a time; Android repeats results in continuous mode
+    mine.interimResults = true;
+    mine.maxAlternatives = ALTERNATIVES;
+    let heardSomething = false;
+    let count = 0;
+    let failure = null;
+    const current = () => !done && rec === mine;
+
+    mine.onstart = () => {
+      clearTimeout(stuck);
+      trace("start", lang);
+      onStart?.();
+    };
+    mine.onaudiostart = () => trace("audio");
+    mine.onspeechstart = () => trace("speech");
+    mine.onspeechend = () => trace("speech end");
+    mine.onresult = (event) => {
+      if (!current()) return;
+      heardSomething = true;
+      count += 1;
+      const results = Array.from(event.results);
+      const tops = results.map((r) => r[0]?.transcript ?? "");
+      const heard = tops.join(" ").replace(/\s+/g, " ").trim();
+      // The alternatives of the first result stand in for it; whatever follows is taken as heard.
+      const tail = tops.slice(1).join(" ");
+      const first = results[0] ? Array.from(results[0], (a) => a.transcript) : [];
+      const variants = first.length ? first.map((a) => `${a} ${tail}`.trim()) : [heard];
+      const isFinal = Boolean(results.at(-1)?.isFinal);
       onHeard?.(heard);
+      if (isFinal) trace("heard", variants);
       if (mode === "cancel") {
-        if (isCancel(heard)) {
+        if (variants.some(isCancel)) {
           quit();
           onCancel?.();
         }
         return;
       }
-      const hit = gate.accept(heard) ?? (settle !== null ? matchWake(heard) : null);
+      const hit = gate.accept(variants) ?? (settle !== null ? matchWake(variants) : null);
       if (!hit) return;
       clearTimeout(settle);
       // Final: the person stopped, go now. Else wait a moment for the rest of the sentence.
       settle = setTimeout(() => fire(hit.rest), isFinal ? 0 : SETTLE_MS);
     };
-    rec.onerror = (event) => {
-      const fatal = FATAL[event.error];
+    mine.onerror = (event) => {
+      if (!current()) return;
+      failure = event.error;
+      trace("error", failure);
+      const fatal = FATAL[failure];
       if (!fatal) return; // no-speech, aborted, network: the end event starts it again
       quit();
       onError?.(fatal);
     };
-    rec.onend = () => {
-      if (done || settle !== null) return;
-      restart = setTimeout(begin, RESTART_MS);
+    mine.onend = () => {
+      clearTimeout(stuck);
+      if (!current()) return;
+      trace("end", { ms: Date.now() - opened, results: count });
+      if (settle !== null) return; // a phrase is waiting to be taken
+      const now = Date.now();
+      if (now - opened < QUICK_MS && !heardSomething) {
+        quick.push(now);
+        while (quick.length && now - quick[0] > QUICK_WINDOW_MS) quick.shift();
+        if (quick.length > MAX_QUICK) {
+          quit();
+          onError?.("failed");
+          return;
+        }
+      }
+      restart = setTimeout(
+        begin,
+        failure === "network" || failure === "audio-capture" ? BACKOFF_MS : RESTART_MS,
+      );
     };
-    try {
-      rec.start();
-    } catch {
+
+    stuck = setTimeout(() => {
+      if (!current()) return;
+      trace("stuck");
+      mine.onend = null;
+      try {
+        mine.abort();
+      } catch {
+        // Already stopped.
+      }
       restart = setTimeout(begin, RESTART_MS);
+    }, START_TIMEOUT_MS);
+    try {
+      mine.start();
+    } catch {
+      restart = setTimeout(begin, 250);
     }
   }
 
