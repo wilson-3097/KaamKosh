@@ -2,7 +2,7 @@
 // newest, or ?job=<id>), all their jobs (a row selects a job), the voice panel with the customer as
 // its context, and the totals card. Merge and rename open dialogs.
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -32,6 +32,21 @@ import {
 import { ContactDialog, RenameDialog } from "./FieldEditor.jsx";
 import MergeDialog from "./MergeDialog.jsx";
 import SelectedJobCard from "./SelectedJobCard.jsx";
+
+/** A few facts about this customer from their jobs: average and biggest bill, paid share, last visit. */
+function insights(jobs, lang) {
+  const billed = jobs.reduce((sum, job) => sum + (job.total ?? 0), 0);
+  const priced = jobs.filter((job) => job.total > 0);
+  const biggest = priced.reduce((top, job) => (job.total > (top?.total ?? 0) ? job : top), null);
+  const rows = [];
+  if (priced.length > 0)
+    rows.push(["w.customer.avgJob", money(Math.round(billed / priced.length))]);
+  if (biggest) rows.push(["w.customer.biggestJob", money(biggest.total)]);
+  if (billed > 0)
+    rows.push(["w.customer.paidShare", `${Math.round(((billed - owedOf(jobs)) / billed) * 100)}%`]);
+  if (jobs[0]) rows.push(["w.customer.lastJob", monthDay(lang, jobs[0].at)]);
+  return rows;
+}
 
 const BillDialog = lazy(() => import("@/features/bill/web/BillDialog.jsx"));
 
@@ -103,6 +118,23 @@ export default function WebCustomer() {
   const isLatest = selected !== null && latest !== null && latest.job.id === selected.id;
   const other = useJob(selected && !isLatest ? selected.id : null);
   const detail = isLatest ? latest : (other.data ?? null);
+  // A row opens that job in a pane over the right side; Escape or the X closes it.
+  const opened = asked !== null && selected?.id === asked;
+  const closeJob = () => navigate(`/customers/${customerId}`, { replace: true });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closeJob is rebuilt each render and only navigates
+  useEffect(() => {
+    if (!opened) return;
+    const onKey = (event) => {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !event.target.closest?.("input, textarea, select")
+      )
+        closeJob();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [opened]);
 
   if (customerId === null) return <Navigate to="/jobs" replace />;
   const code = page.error?.code;
@@ -202,6 +234,17 @@ export default function WebCustomer() {
               </>
             )}
           </WStatGroup>
+          {jobs.length > 0 ? (
+            <WCard pad="20px" gap="6px">
+              <WCardHead title={t("w.customer.insights")} />
+              {insights(jobs, lang).map(([key, value]) => (
+                <div key={key} style={ROW}>
+                  <span style={{ ...ROW_LABEL, width: "160px" }}>{t(key)}</span>
+                  <span style={ROW_VALUE}>{value}</span>
+                </div>
+              ))}
+            </WCard>
+          ) : null}
           {soon.length > 0 ? (
             <WCard pad="20px" gap="14px">
               <WCardHead title={t("gap.customer.comingUp")} />
@@ -263,21 +306,56 @@ export default function WebCustomer() {
               </WTable>
             </WTableFrame>
           </WCard>
-          {detail ? (
-            <SelectedJobCard
-              key={detail.job.id}
-              detail={detail}
-              saved={voice.highlightJobId === detail.job.id}
-            />
-          ) : selected === null ? null : other.isError ? (
-            otherCode === "not_found" || otherCode === "not_allowed" ? (
-              <Navigate to={`/customers/${customerId}`} replace />
-            ) : (
-              <FailedLine onRetry={() => other.refetch()} />
-            )
-          ) : (
-            <LoadingBlock height={240} />
-          )}
+          {opened ? (
+            <>
+              <div
+                aria-hidden="true"
+                onClick={closeJob}
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  background: "rgba(16,16,16,0.28)",
+                  zIndex: 40,
+                }}
+              />
+              <aside
+                aria-label={t("w.customer.selected")}
+                style={{
+                  position: "fixed",
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: "min(560px, 100vw)",
+                  background: "var(--surface, #fff)",
+                  zIndex: 41,
+                  overflowY: "auto",
+                  padding: "16px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "12px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <WIconButton icon="x" label={t("w.customer.close")} onClick={closeJob} />
+                </div>
+                {detail ? (
+                  <SelectedJobCard
+                    key={detail.job.id}
+                    detail={detail}
+                    saved={voice.highlightJobId === detail.job.id}
+                  />
+                ) : selected === null ? null : other.isError ? (
+                  otherCode === "not_found" || otherCode === "not_allowed" ? (
+                    <Navigate to={`/customers/${customerId}`} replace />
+                  ) : (
+                    <FailedLine onRetry={() => other.refetch()} />
+                  )
+                ) : (
+                  <LoadingBlock height={240} />
+                )}
+              </aside>
+            </>
+          ) : null}
         </WMain>
         <WSide>
           {panel}

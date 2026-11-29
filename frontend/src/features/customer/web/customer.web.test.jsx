@@ -30,6 +30,11 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search}</output>;
 }
 
+async function showOpen(path, options) {
+  const page = await api.customer(1);
+  return show(`${path}?job=${page.jobs[0].id}`, options);
+}
+
 function show(path, { lang = "en", voice } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -77,7 +82,7 @@ describe("WebCustomer", () => {
   });
 
   it("draws the head, the selected job, the totals and the panel context", async () => {
-    show("/customers/1");
+    await showOpen("/customers/1");
     expect(await screen.findByRole("heading", { level: 1, name: "Sharma ji" })).toBeTruthy();
     expect(screen.getByText(/^Customer since /)).toBeTruthy();
     expect(
@@ -94,7 +99,7 @@ describe("WebCustomer", () => {
   });
 
   it("draws the five field cards with pencils and Not said for a missing one", async () => {
-    show("/customers/1");
+    await showOpen("/customers/1");
     await screen.findByText("Selected job");
     for (const label of ["Finding", "Work done", "Amount", "Payment", "Parts cost"]) {
       expect(screen.getByRole("button", { name: `Edit ${label}` })).toBeTruthy();
@@ -126,7 +131,7 @@ describe("WebCustomer", () => {
 
   it("edits the amount in place with Save and Cancel and hands the answer to the panel", async () => {
     const present = vi.fn();
-    show("/customers/1", { voice: { present } });
+    await showOpen("/customers/1", { voice: { present } });
     fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
     const field = screen.getByRole("textbox", { name: "Amount" });
     fireEvent.change(field, { target: { value: "777" } });
@@ -137,7 +142,7 @@ describe("WebCustomer", () => {
   });
 
   it("closes the amount editor on Cancel and rejects an empty amount", async () => {
-    show("/customers/1");
+    await showOpen("/customers/1");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Amount" }), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -185,7 +190,7 @@ describe("WebCustomer", () => {
   });
 
   it("puts the keyboard in the panel's Sentence box for the pencils the API cannot edit", async () => {
-    show("/customers/1");
+    await showOpen("/customers/1");
     for (const label of ["Finding", "Work done", "Payment", "Parts cost"]) {
       fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
       await waitFor(() =>
@@ -212,7 +217,7 @@ describe("WebCustomer", () => {
     vi.spyOn(api, "job").mockRejectedValue({ code: "not_found" });
     show(`/customers/1?job=${second.id}`);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/customers/1"));
-    expect(await screen.findByText("Selected job")).toBeTruthy();
+    expect(screen.queryByText("Selected job")).toBeNull();
     vi.restoreAllMocks();
   });
 
@@ -230,7 +235,7 @@ describe("WebCustomer", () => {
   });
 
   it("returns focus to the Amount pencil after the editor closes", async () => {
-    show("/customers/1");
+    await showOpen("/customers/1");
     fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Amount" }), { key: "Escape" });
     await waitFor(() =>
@@ -252,7 +257,7 @@ describe("WebCustomer", () => {
       const timeline = [{ ...first, diagnosis: diagnosis_t.en, diagnosis_t }, ...rest];
       return { ...page, latest: { ...page.latest, timeline } };
     });
-    show("/customers/1", { lang: "hi" });
+    await showOpen("/customers/1", { lang: "hi" });
     expect(await screen.findByText("चुना हुआ job")).toBeTruthy();
     expect(screen.getByText("यहाँ के job")).toBeTruthy();
     expect(screen.getByRole("button", { name: "बदलें Amount" })).toBeTruthy();
