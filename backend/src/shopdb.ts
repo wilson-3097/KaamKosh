@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // The shop-scoped accessor (design section 7). Every query about jobs, customers and updates goes through here
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
@@ -376,7 +377,7 @@ function toSummary(
       due: dueLine(row.due, today),
       status: STATUS_LINE[row.status],
       payment: row.payment ? PAYMENT_LINE[row.payment] : null,
-      late: row.overdue ? { en: "Late", hi: "लेट" } : null,
+      late: row.overdue ? { en: "Late", hi: "लेट", kn: "ತಡ", bn: "দেরি", ta: "தாமதம்" } : null,
       title: { en: title(true), hi: title(false) },
     },
     // The newest live update's {what}; a job with none shows its complaint (G1).

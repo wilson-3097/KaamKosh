@@ -4,6 +4,8 @@ import type { Line } from "@kaamkosh/shared/strings";
 import * as strings from "@kaamkosh/shared/strings";
 import * as r from "./reply.ts";
 
+// kn, bn, ta are checked in localise.test.ts; these tests compare the two original languages.
+const hiEn = (l: Line) => ({ hi: l.hi, en: l.en });
 const base: r.SaveFacts = {
   customer: "Sharma ji",
   vehicle: "Swift",
@@ -386,7 +388,7 @@ test("a schedule said by voice reads back who and by when", () => {
     vehicleSpoken: "वैगन आर",
     jobNumber: 140,
   };
-  assert.deepEqual(r.scheduled(job, { name: "Raju", spoken: "राजू" }, "tomorrow"), {
+  assert.deepEqual(hiEn(r.scheduled(job, { name: "Raju", spoken: "राजू" }, "tomorrow")), {
     hi: "शर्मा जी, वैगन आर: राजू को दिया, कल तक।",
     en: "Job 140 (Sharma ji, WagonR): given to Raju, due tomorrow.",
   });
@@ -428,10 +430,14 @@ test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 r
 });
 
 test("reply 12 comes in two parts too, drawn apart on D1", () => {
-  assert.deepEqual(r.r12Parts(2), {
-    title: { hi: "2 जॉब मिले", en: "2 jobs match" },
-    line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
-  });
+  const parts = r.r12Parts(2);
+  assert.deepEqual(
+    { title: hiEn(parts.title), line: hiEn(parts.line) },
+    {
+      title: { hi: "2 जॉब मिले", en: "2 jobs match" },
+      line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
+    },
+  );
   assert.equal(r.r12(2).hi, "2 जॉब मिले। जॉब खोलकर बोलिए।");
 });
 

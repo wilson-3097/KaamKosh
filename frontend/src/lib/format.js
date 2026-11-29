@@ -24,9 +24,28 @@ const MONTHS = {
   ],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
+// hi and en keep the tables above; kn, bn and ta come from Intl, always with Latin digits.
+const LOCALES = { kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
+const formatters = new Map();
+function intl(lang, d, options) {
+  const key = lang + JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(LOCALES[lang], {
+      ...options,
+      numberingSystem: "latn",
+      timeZone: "UTC",
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(d);
+}
 const WORDS = {
   hi: { today: "आज", yesterday: "कल", tomorrow: "कल" },
   en: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
+  kn: { today: "ಇಂದು", yesterday: "ನಿನ್ನೆ", tomorrow: "ನಾಳೆ" },
+  bn: { today: "আজ", yesterday: "গতকাল", tomorrow: "আগামীকাল" },
+  ta: { today: "இன்று", yesterday: "நேற்று", tomorrow: "நாளை" },
 };
 
 /** ₹1,500. Whole rupees, a thousands comma, digits 0 to 9 in both languages. */
@@ -62,12 +81,14 @@ export function dayDiff(value, now = new Date()) {
 /** "Tue, 24 Nov" or "मंगल, 24 नवंबर". */
 export function dateLabel(lang, value) {
   const d = istParts(value);
+  if (LOCALES[lang]) return intl(lang, d, { weekday: "short", day: "numeric", month: "short" });
   return `${WEEKDAYS[lang][d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`;
 }
 
 /** "24 Nov" or "24 नवंबर". */
 export function shortDate(lang, value) {
   const d = istParts(value);
+  if (LOCALES[lang]) return intl(lang, d, { day: "numeric", month: "short" });
   return `${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`;
 }
 
@@ -75,6 +96,7 @@ export function shortDate(lang, value) {
 export function monthLabel(lang, value = new Date()) {
   const d = istParts(value);
   if (lang === "hi") return MONTHS.hi[d.getUTCMonth()];
+  if (LOCALES[lang]) return intl(lang, d, { month: "long" });
   return [
     "January",
     "February",

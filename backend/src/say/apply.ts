@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -75,7 +76,7 @@ function isCostOnly(u: Understood): boolean {
 }
 
 /** `doubt`: the speaker should name or open the job (replies 11, 13, 14, 29), drawn amber, not red. */
-const errorCard = (line: { hi: string; en: string }, doubt = false): Outcome => ({
+const errorCard = (line: Line, doubt = false): Outcome => ({
   card: { kind: "error", retry: false, doubt },
   reply: line,
 });
@@ -149,7 +150,7 @@ function severalOutcome(jobs: JobSummary[]): Outcome {
 // A tap answers a question: the app sends the same sentence again with `job_id` and source "choice", or `create`.
 
 type Choice = Extract<Card, { kind: "question" }>["choices"][number];
-const question = (line: { hi: string; en: string }, choices: Choice[]): Outcome => ({
+const question = (line: Line, choices: Choice[]): Outcome => ({
   reply: line,
   card: { kind: "question", choices },
 });
@@ -162,7 +163,7 @@ const pickJob = (j: JobSummary, text: string): Choice => ({
 });
 const makeNew = (who: (string | null)[], text: string): Choice => ({
   title: "New job",
-  title_t: { hi: "नया जॉब", en: "New job" },
+  title_t: { hi: "नया जॉब", en: "New job", kn: "ಹೊಸ job", bn: "নতুন job", ta: "புதிய job" },
   subtitle: who.filter(Boolean).join(" · "),
   text,
   create: true,
@@ -252,13 +253,20 @@ export function dueDate(due: string | null, now: Date): string | null {
 
 /** A new job opens with no update, so an amount or work said with it is not saved: the reply says so, and the heard
  * spans in the response must not be read as saved. */
-function unsaved(line: { hi: string; en: string }, u: Understood): { hi: string; en: string } {
+function unsaved(line: Line, u: Understood): Line {
   const f = u.fields;
   if (f.amount === null && !f.work_done && !u.items) return line;
   const what = f.amount !== null ? `₹${grouped(f.amount)}` : "";
   return {
     hi: `${line.hi} ${what ? `${what} अभी सेव नहीं हुए` : "काम अभी सेव नहीं हुआ"}: जॉब खोलकर फिर बोलिए।`,
     en: `${line.en} ${what ? `${what} is not saved yet` : "The work is not saved yet"}: open the job and say it again.`,
+    ...(line.kn && line.bn && line.ta
+      ? {
+          kn: `${line.kn} ${what ? `${what} ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ` : "ಕೆಲಸ ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ"}: job ತೆರೆದು ಮತ್ತೆ ಹೇಳಿ.`,
+          bn: `${line.bn} ${what ? `${what} এখনো সেভ হয়নি` : "কাজ এখনো সেভ হয়নি"}: job খুলে আবার বলুন।`,
+          ta: `${line.ta} ${what ? `${what} இன்னும் சேவ் ஆகவில்லை` : "வேலை இன்னும் சேவ் ஆகவில்லை"}: job-ஐ திறந்து மீண்டும் சொல்லுங்கள்.`,
+        }
+      : {}),
   };
 }
 
@@ -743,7 +751,7 @@ export async function applyUpdate(
     cost: f.parts_cost,
   } as const;
   let line = solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
-  const extra: { hi: string; en: string }[] = [];
+  const extra: Line[] = [];
   if (hadPrice && !paymentNote && (kind === "charged" || kind === "total"))
     extra.push(reply.r3(summary.total));
   // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.
@@ -757,16 +765,25 @@ export async function applyUpdate(
         ? {
             hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
             en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
+            kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
+            bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
+            ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
           }
         : {
             hi: `₹${grouped(u.paid_now)} एडवांस मिले। बिल तैयार होने पर बोलिए।`,
             en: `₹${grouped(u.paid_now)} advance received. Say the bill when it is ready.`,
+            kn: `₹${grouped(u.paid_now)} advance ಬಂದಿದೆ. bill ಸಿದ್ಧವಾದಾಗ ಹೇಳಿ.`,
+            bn: `₹${grouped(u.paid_now)} advance পাওয়া গেছে। bill তৈরি হলে বলুন।`,
+            ta: `₹${grouped(u.paid_now)} advance வந்தது. bill தயாரானதும் சொல்லுங்கள்.`,
           },
     );
   if (u.paid_now !== undefined && f.amount !== null)
     extra.push({
       hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
       en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
+      kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
+      bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
+      ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
     });
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
@@ -774,7 +791,16 @@ export async function applyUpdate(
     extra.length === 0
       ? null
       : { hi: extra.map((e) => e.hi).join(" "), en: extra.map((e) => e.en).join(" ") };
-  if (note) line = { hi: `${line.hi} ${note.hi}`, en: `${line.en} ${note.en}` };
+  if (note) {
+    // kn, bn, ta join only when the whole line and every note has them: never half a sentence in one language
+    const all = [line, ...extra];
+    const three = Object.fromEntries(
+      (["kn", "bn", "ta"] as const)
+        .filter((l) => all.every((e) => e[l] !== undefined))
+        .map((l) => [l, all.map((e) => e[l]).join(" ")]),
+    );
+    line = { hi: `${line.hi} ${note.hi}`, en: `${line.en} ${note.en}`, ...three };
+  }
 
   const changes: { field: string; value: string | number }[] = [];
   const push = (field: string, value: string | number | null) => {
@@ -850,11 +876,7 @@ function historyRows(jobs: HistoryJob[]): Extract<Card, { kind: "answer" }>["lis
 
 type About = NonNullable<Extract<Card, { kind: "answer" }>["about"]>;
 
-function answer(
-  line: { hi: string; en: string },
-  about: About | null,
-  jobs: HistoryJob[],
-): Outcome {
+function answer(line: Line, about: About | null, jobs: HistoryJob[]): Outcome {
   return { reply: line, card: { kind: "answer", about, list: historyRows(jobs) } };
 }
 

@@ -1018,8 +1018,9 @@ When a sentence sets an amount and the job's resulting total is more than five t
 
 - `POST /api/say` takes an optional form field `lang`: `hi` (the default), `en`, `kn`, `bn` or `ta`. It names the language of the **audio**; Sarvam is asked for `kn-IN`, `bn-IN` or `ta-IN`, and Whisper for `kn`, `bn` or `ta`. Any other value is a `400`. It does nothing to typed text.
 - Typed or heard text in those scripts is read by the rules: their digits, number words (1 to 99, the tens and hundreds as one word, thousand, lakh), the rupee words (ರೂಪಾಯಿ, টাকা, ரூபாய்), and the words for received, due and done. The model reads the rest.
-- Replies are written in Hindi and English only. A sentence in these scripts answers with `reply_lang: "en"`; show `reply.en`, or `reply.hi` if the app's own language is Hindi.
-- Not yet: replies in these languages, names and work words in their scripts for the rules path, and per-user language setting.
+- Replies carry Kannada, Bengali and Tamil text too (section 34). `reply_lang` is still `hi` or `en`: a sentence in these scripts answers with `reply_lang: "en"`.
+- Tested 29 Nov with the real models: a sentence in these scripts is **not saved** ("1 job matches. Open one and say it again."), because the customer name written in that script does not match a Latin or Devanagari name; the same sentence with the name in Latin letters is saved. The app therefore listens in Hindi or English.
+- Not yet: names and work words in their scripts for the rules path, and per-user language setting.
 
 ---
 
@@ -1048,3 +1049,16 @@ Frontend: the sign-up OTP page shows the amber "test OTP" box only when the repl
 
 **Still needed before strangers can sign up:** a real way to deliver the code (an SMS provider). Until then only people who can read the server log can create accounts.
 
+---
+
+## 34. Kannada, Bengali and Tamil in every Line (29 Nov)
+
+Additive. A `Line` is `{ hi, en, kn?, bn?, ta? }`. The server fills `kn`, `bn` and `ta` on the lines it composes: replies, receipts and warnings, status and payment labels, due and date labels, summaries, insights, work types and trades. A reader shows `line[lang] ?? line.en ?? line.hi`. `Period` gains `label_kn?`, `label_bn?` and `label_ta?` the same way. Hindi and English are byte for byte what they were: checked over 1,150 answers (five logins, every GET route, 176 sentences each, questions and undo) against the build before the change.
+
+Not translated, and shown as stored: customer and vehicle names, work text the person typed or said, phone numbers. A line with no `kn` shows English.
+
+All three languages are a draft written by Claude, with no native review. Still English only on the server: the day summary, open-jobs list, "job removed", job status read and "job is back" in `say/apply.ts`; the hint and brief sentences in `routes/assist.ts`; the group labels in `routes/jobs.ts`.
+
+Cost: the same answers grew from 3.2 MB to 4.0 MB (job lists +23%, say replies +40%).
+
+Code: `backend/src/say/lang3.ts` (words per script) and the templates beside each line; test: `backend/src/say/localise.test.ts` (every reply function has all three languages, in their own script, with the English line's numbers).

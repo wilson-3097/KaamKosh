@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { api } from "@/api";
-import { pickLine, translate, useLang } from "@/i18n/index.jsx";
+import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -191,10 +191,11 @@ export function VoiceProvider({
     return () => document.removeEventListener("pointerdown", stop, true);
   }, [speaking]);
 
-  const say = useCallback((line) => {
+  /** `spokenIn`: the language the text is really in, which is English when the screen's language had no text. */
+  const say = useCallback((line, spokenIn) => {
     const { speech: voice, lang: now } = live.current;
     if (!line || isWide()) return;
-    voice.speak(line, now);
+    voice.speak(line, spokenIn ?? now);
   }, []);
 
   /** `retryAfter`: with "slow_down", the seconds the server said to wait. */
@@ -202,7 +203,8 @@ export function VoiceProvider({
     (error, retryAfter = null) => {
       const words = error === "slow_down" ? slowDownWords(retryAfter) : { key: LOCAL_LINES[error] };
       dispatch({ type: "fail", error, waitMinutes: words.vars?.n ?? null });
-      say(translate(live.current.lang, words.key, words.vars));
+      const { lang: now } = live.current;
+      say(translate(now, words.key, words.vars), keyLang(now, words.key));
     },
     [say],
   );
@@ -218,7 +220,7 @@ export function VoiceProvider({
       }
       if (!show) return;
       dispatch({ type: "reply", response });
-      say(pickLine(now, response.reply));
+      say(pickLine(now, response.reply), lineLang(now, response.reply));
     },
     [say],
   );

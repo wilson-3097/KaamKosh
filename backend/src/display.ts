@@ -1,8 +1,15 @@
+// kn, bn, ta: draft, needs native review.
 // Everything the screens show is made here, never in the frontend: money with Indian grouping, dates and times in
 // both scripts, and the labels of a status, a payment and a stamp. The frontend only displays these.
 import type { Line } from "@kaamkosh/shared/strings";
 import type { JobStatus } from "@kaamkosh/shared/types";
+import { MONTH_FULL_3, MONTH_SHORT_3, STATUS_3, type Tri, tri, WEEKDAY_3 } from "./say/lang3.ts";
 import { addDays } from "./time.ts";
+
+const w3 = (kn: string, bn: string, ta: string): Tri => ({ kn, bn, ta });
+const TODAY_3 = w3("ಇಂದು", "আজ", "இன்று");
+const TOMORROW_3 = w3("ನಾಳೆ", "কাল", "நாளை");
+const YESTERDAY_3 = w3("ನಿನ್ನೆ", "গতকাল", "நேற்று");
 
 /** 16900 is "16,900", 1234567 is "12,34,567" (lakh grouping, as the designs draw it). */
 export function grouped(n: number): string {
@@ -40,18 +47,29 @@ export const dateLine = (ymd: string): Line => {
   return {
     en: `${WD_EN[p.wd]}, ${MON_EN[p.m]} ${p.d}`,
     hi: `${WD_HI[p.wd]}, ${p.d} ${MON_HI[p.m]}`,
+    ...tri((l) => `${WEEKDAY_3[p.wd]?.[l]}, ${p.d} ${MONTH_SHORT_3[p.m]?.[l]}`),
   };
 };
 /** "Nov 28" / "28 नवं". */
 export const shortDate = (ymd: string): Line => {
   const p = dayParts(ymd);
-  return { en: `${MON_EN[p.m]} ${p.d}`, hi: `${p.d} ${MON_HI[p.m]}` };
+  return {
+    en: `${MON_EN[p.m]} ${p.d}`,
+    hi: `${p.d} ${MON_HI[p.m]}`,
+    ...tri((l) => `${p.d} ${MONTH_SHORT_3[p.m]?.[l]}`),
+  };
 };
 /** A day header: "Today · Sat, Nov 28", "Yesterday · Fri, Nov 27", else "Wed, Nov 25". */
 export function dayHeader(ymd: string, today: string): Line {
   const d = dateLine(ymd);
-  if (ymd === today) return { en: `Today · ${d.en}`, hi: `आज · ${d.hi}` };
-  if (ymd === addDays(today, -1)) return { en: `Yesterday · ${d.en}`, hi: `कल · ${d.hi}` };
+  if (ymd === today)
+    return { en: `Today · ${d.en}`, hi: `आज · ${d.hi}`, ...tri((l) => `${TODAY_3[l]} · ${d[l]}`) };
+  if (ymd === addDays(today, -1))
+    return {
+      en: `Yesterday · ${d.en}`,
+      hi: `कल · ${d.hi}`,
+      ...tri((l) => `${YESTERDAY_3[l]} · ${d[l]}`),
+    };
   return d;
 }
 /** The India day of a timestamp, "YYYY-MM-DD". */
@@ -62,25 +80,33 @@ export const clock = (iso: string): string => dayOf(iso).hm;
 /** A due day for a row: "Today", "Tomorrow", a weekday within the week, else "Nov 26". Null with no due day. */
 export function dueLine(due: string | null, today: string): Line | null {
   if (due === null) return null;
-  if (due === today) return { en: "Today", hi: "आज" };
-  if (due === addDays(today, 1)) return { en: "Tomorrow", hi: "कल" };
+  if (due === today) return { en: "Today", hi: "आज", ...TODAY_3 };
+  if (due === addDays(today, 1)) return { en: "Tomorrow", hi: "कल", ...TOMORROW_3 };
   if (due > today && due <= addDays(today, 6)) {
     const p = dayParts(due);
-    return { en: WD_EN[p.wd] as string, hi: WD_HI[p.wd] as string };
+    return {
+      en: WD_EN[p.wd] as string,
+      hi: WD_HI[p.wd] as string,
+      ...tri((l) => WEEKDAY_3[p.wd]?.[l] as string),
+    };
   }
   return shortDate(due);
 }
 
 export const STATUS_LINE: Record<JobStatus, Line> = {
-  new: { en: "New", hi: "नया" },
-  in_progress: { en: "In progress", hi: "काम चालू" },
-  waiting_parts: { en: "Waiting for parts", hi: "parts का wait" },
-  completed: { en: "Completed", hi: "Complete" },
+  new: { en: "New", hi: "नया", ...STATUS_3.new },
+  in_progress: { en: "In progress", hi: "काम चालू", ...STATUS_3.in_progress },
+  waiting_parts: { en: "Waiting for parts", hi: "parts का wait", ...STATUS_3.waiting_parts },
+  completed: { en: "Completed", hi: "Complete", ...STATUS_3.completed },
 };
 export const PAYMENT_LINE = {
-  received: { en: "Paid", hi: "मिले" },
-  pending: { en: "Pending", hi: "बाकी" },
-  partial: { en: "Part paid", hi: "कुछ मिले" },
+  received: { en: "Paid", hi: "मिले", ...w3("ಬಂದಿದೆ", "পাওয়া গেছে", "வந்தது") },
+  pending: { en: "Pending", hi: "बाकी", ...w3("ಬಾಕಿ", "বাকি", "பாக்கி") },
+  partial: {
+    en: "Part paid",
+    hi: "कुछ मिले",
+    ...w3("ಸ್ವಲ್ಪ ಬಂದಿದೆ", "কিছু পাওয়া গেছে", "கொஞ்சம் வந்தது"),
+  },
 } as const satisfies Record<string, Line>;
 
 const MONTH_FULL_EN = [
@@ -116,11 +142,13 @@ const monthIndex = (ym: string) => Number(ym.slice(5, 7)) - 1;
 export const monthLabel = (ym: string): Line => ({
   en: `${MONTH_FULL_EN[monthIndex(ym)]} ${ym.slice(0, 4)}`,
   hi: `${MONTH_FULL_HI[monthIndex(ym)]} ${ym.slice(0, 4)}`,
+  ...tri((l) => `${MONTH_FULL_3[monthIndex(ym)]?.[l]} ${ym.slice(0, 4)}`),
 });
 /** "2026-10" as "Oct" / "अक्टू" for a chart's axis. */
 export const monthShort = (ym: string): Line => ({
   en: MON_EN[monthIndex(ym)] as string,
   hi: MON_HI[monthIndex(ym)] as string,
+  ...tri((l) => MONTH_SHORT_3[monthIndex(ym)]?.[l] as string),
 });
 /** "Nov 1 – 28, 2026" for the days of a month so far (from and to are "YYYY-MM-DD"). */
 export function rangeLine(from: string, to: string): Line {
@@ -130,10 +158,14 @@ export function rangeLine(from: string, to: string): Line {
   return {
     en: `${MON_EN[a.m]} ${a.d} – ${a.m === b.m ? "" : `${MON_EN[b.m]} `}${b.d}, ${y}`,
     hi: `${a.d} ${MON_HI[a.m]} – ${b.d} ${MON_HI[b.m]} ${y}`,
+    ...tri((l) => `${a.d} ${MONTH_SHORT_3[a.m]?.[l]} – ${b.d} ${MONTH_SHORT_3[b.m]?.[l]} ${y}`),
   };
 }
 /** "21 jobs" / "1 job" and its Hindi. */
 export const jobsLine = (n: number): Line => ({
   en: `${n} ${n === 1 ? "job" : "jobs"}`,
   hi: `${n} जॉब`,
+  kn: `${n} job`,
+  bn: `${n}টা job`,
+  ta: `${n} job`,
 });

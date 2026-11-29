@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // The chat's steps of design 6.7 (P1 item 11): read the question (the model, else askRules.ts), check the query,
 // resolve its period, count it with metrics.ts, word the answer from replies 40 to 50, and check every number in
 // the line against the count. The model only reads: it never picks a chart, writes a number or words a reply.
@@ -15,6 +16,7 @@ import type { Deps } from "../app.ts";
 import { MODEL_TIMEOUT_MS } from "../config.ts";
 import { chat, type Why } from "../llm.ts";
 import type { Role } from "../routes/auth.ts";
+import { type L3, L3S, MONTH_FULL_3 } from "../say/lang3.ts";
 import * as reply from "../say/replyAsk.ts";
 import { addDays } from "../time.ts";
 import type { Read } from "./askRules.ts";
@@ -202,35 +204,62 @@ export function monday(day: string): string {
 
 /** The label of a span of days: "October", "28 Nov", "1–28 Nov", "3 Sep – 28 Nov"; "From 3 Sep" when the span was
  * cut at the shop's first record. The year shows only when it is not this year. */
-export function label(days: Days, today: string, cut = false): { hi: string; en: string } {
+export function label(
+  days: Days,
+  today: string,
+  cut = false,
+): { hi: string; en: string; kn: string; bn: string; ta: string } {
   const year = today.slice(0, 4);
   const part = (day: string, withMonth = true) => {
     const [y, m, d] = day.split("-").map(Number) as [number, number, number];
     const yy = String(y) === year ? "" : ` ${y}`;
+    const three = Object.fromEntries(
+      L3S.map((l) => [l, withMonth ? `${d} ${MONTH_FULL_3[m - 1]?.[l]}${yy}` : String(d)]),
+    ) as Record<L3, string>;
     return {
       en: withMonth ? `${d} ${MONTH_EN[m - 1]}${yy}` : String(d),
       hi: withMonth ? `${d} ${MONTH_HI[m - 1]}${yy}` : String(d),
+      ...three,
     };
   };
   const a = part(days.from);
   const b = part(days.to);
   if (cut) {
-    if (days.to === today) return { en: `From ${a.en}`, hi: `${a.hi} से` };
-    return { en: `${a.en} – ${b.en}`, hi: `${a.hi} से ${b.hi} तक` };
+    if (days.to === today)
+      return {
+        en: `From ${a.en}`,
+        hi: `${a.hi} से`,
+        kn: `${a.kn} ರಿಂದ`,
+        bn: `${a.bn} থেকে`,
+        ta: `${a.ta} முதல்`,
+      };
+    return {
+      en: `${a.en} – ${b.en}`,
+      hi: `${a.hi} से ${b.hi} तक`,
+      kn: `${a.kn} ರಿಂದ ${b.kn} ವರೆಗೆ`,
+      bn: `${a.bn} থেকে ${b.bn} পর্যন্ত`,
+      ta: `${a.ta} முதல் ${b.ta} வரை`,
+    };
   }
   const month = days.from.slice(0, 7);
   const full = days.from === `${month}-01` && days.to === addDays(`${addMonths(month, 1)}-01`, -1);
   if (full) {
     const m = Number(month.slice(5)) - 1;
     const yy = month.slice(0, 4) === year ? "" : ` ${month.slice(0, 4)}`;
-    return { en: `${MONTH_FULL_EN[m]}${yy}`, hi: `${MONTH_HI[m]}${yy}` };
+    const three = Object.fromEntries(L3S.map((l) => [l, `${MONTH_FULL_3[m]?.[l]}${yy}`])) as Record<
+      L3,
+      string
+    >;
+    return { en: `${MONTH_FULL_EN[m]}${yy}`, hi: `${MONTH_HI[m]}${yy}`, ...three };
   }
   if (days.from === days.to) return a;
   if (days.from.slice(0, 7) === days.to.slice(0, 7)) {
     const d = part(days.from, false);
-    return { en: `${d.en}–${b.en}`, hi: `${d.hi}–${b.hi}` };
+    const three = Object.fromEntries(L3S.map((l) => [l, `${d[l]}–${b[l]}`])) as Record<L3, string>;
+    return { en: `${d.en}–${b.en}`, hi: `${d.hi}–${b.hi}`, ...three };
   }
-  return { en: `${a.en} – ${b.en}`, hi: `${a.hi} – ${b.hi}` };
+  const three = Object.fromEntries(L3S.map((l) => [l, `${a[l]} – ${b[l]}`])) as Record<L3, string>;
+  return { en: `${a.en} – ${b.en}`, hi: `${a.hi} – ${b.hi}`, ...three };
 }
 
 /** Code turns a PeriodAsked into India days (design 6.7 step 3). Null for a period that fails a check: in the
@@ -277,7 +306,15 @@ export type Answer = { reply: Line; result: InsightResult | null; miss?: string;
 
 const period = (days: Days, today: string, cut = false): Period => {
   const l = label(days, today, cut);
-  return { from: days.from, to: days.to, label_hi: l.hi, label_en: l.en };
+  return {
+    from: days.from,
+    to: days.to,
+    label_hi: l.hi,
+    label_en: l.en,
+    label_kn: l.kn,
+    label_bn: l.bn,
+    label_ta: l.ta,
+  };
 };
 
 /** The buckets of a series: calendar months or Monday weeks, cut to the span. */
@@ -313,7 +350,14 @@ export async function answer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<
   // Pending with no period said counts any date (design 6.7).
   if (q.period === null && measure === "pending" && q.compare_to === null && !series) {
     const p = period({ from: first ?? today, to: today }, today, first !== null);
-    const labelled = { ...p, label_hi: "अब तक", label_en: "So far" };
+    const labelled = {
+      ...p,
+      label_hi: "अब तक",
+      label_en: "So far",
+      label_kn: "ಇಲ್ಲಿಯವರೆಗೆ",
+      label_bn: "এখন পর্যন্ত",
+      label_ta: "இதுவரை",
+    };
     if (q.group_by === "none") {
       const f = await m.figure("pending", null, filter);
       return {
@@ -476,6 +520,11 @@ async function table(
                   ? "बाकी"
                   : "बिना payment",
             en: top.label === "none" ? "no payment noted" : top.label,
+            ...(top.label === "received"
+              ? { kn: "ಬಂದಿರುವ", bn: "পাওয়া", ta: "வந்த" }
+              : top.label === "pending"
+                ? { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி" }
+                : { kn: "ಪಾವತಿ ಇಲ್ಲದ", bn: "পেমেন্ট ছাড়া", ta: "பேமெண்ட் இல்லாத" }),
           }
         : { hi: top.label, en: top.label };
   return { reply: reply.r43(p, name, top.value, top.jobs), result };
@@ -511,7 +560,8 @@ export function strayNumber(
   period?: Period,
 ): string | null {
   const ok = allowedNumbers(result, period);
-  for (const n of [...numbersIn(line.hi), ...numbersIn(line.en)]) if (!ok.has(n)) return String(n);
+  for (const text of [line.hi, line.en, line.kn, line.bn, line.ta])
+    for (const n of numbersIn(text ?? "")) if (!ok.has(n)) return String(n);
   return null;
 }
 
@@ -524,7 +574,16 @@ export async function checkedAnswer(q: InsightQuery, m: Metrics, ctx: AskCtx): P
   const ref = q.filter.customer_ref;
   const who = ref ? ctx.customers.find((c) => `c${c.id}` === ref)?.name : undefined;
   return who && a.result
-    ? { ...a, reply: { hi: `${who}: ${a.reply.hi}`, en: `${who}: ${a.reply.en}` } }
+    ? {
+        ...a,
+        reply: {
+          hi: `${who}: ${a.reply.hi}`,
+          en: `${who}: ${a.reply.en}`,
+          ...Object.fromEntries(
+            L3S.filter((l) => a.reply[l] !== undefined).map((l) => [l, `${who}: ${a.reply[l]}`]),
+          ),
+        },
+      }
     : a;
 }
 

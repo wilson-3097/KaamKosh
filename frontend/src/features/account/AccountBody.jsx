@@ -1,11 +1,9 @@
 import { LogOut, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, Button } from "@/components/kk";
-import { useLang, usePick, useT } from "@/i18n/index.jsx";
+import { LANG_NAMES, LANGS, useLang, usePick, useT } from "@/i18n/index.jsx";
 import { cn } from "@/lib/utils.js";
 import { useSession } from "@/session/index.jsx";
-
-const LANGS = ["hi", "en"];
 
 /** The 48px avatar and the name. `titleId` lets a sheet or menu name itself by it. */
 export function AccountIdentity({ titleId }) {
@@ -22,7 +20,7 @@ export function AccountIdentity({ titleId }) {
   );
 }
 
-/** The team code (team owner only), the हिंदी · English switch and Log out. */
+/** The team code (team owner only), the five-language switch and Log out. */
 export function AccountControls({ onDone }) {
   const { me, logout } = useSession();
   const { lang, setLang } = useLang();
@@ -45,11 +43,12 @@ export function AccountControls({ onDone }) {
           <span className="tabular text-strong font-semibold">{teamCode}</span>
         </div>
       ) : null}
-      {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a five-button switch, not a form fieldset */}
       <div
         role="group"
         aria-label={t("shell.language")}
-        className="flex h-[56px] items-center gap-[4px] rounded-[28px] bg-sunken p-[4px]"
+        // Five in a row; on a screen under 340px wide, three and two.
+        className="grid min-h-[56px] grid-cols-3 gap-[2px] rounded-[28px] bg-sunken p-[4px] min-[340px]:grid-cols-5"
       >
         {LANGS.map((code) => (
           <button
@@ -61,11 +60,11 @@ export function AccountControls({ onDone }) {
               if (lang !== code) setLang(code);
             }}
             className={cn(
-              "flex h-[48px] flex-1 items-center justify-center rounded-[24px] text-strong font-semibold",
+              "flex h-[48px] items-center justify-center rounded-[24px] px-[2px] text-small font-semibold",
               lang === code ? "bg-ink text-white" : "text-ink",
             )}
           >
-            {t(`lang.${code}`)}
+            {LANG_NAMES[code]}
           </button>
         ))}
       </div>

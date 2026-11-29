@@ -1,7 +1,10 @@
+// kn, bn, ta: draft, needs native review.
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
+
 import { randomUUID } from "node:crypto";
+import type { Line } from "@kaamkosh/shared/strings";
 import type {
   CostReason,
   Feature,
@@ -75,7 +78,7 @@ export type SayInput = {
   /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
   inCancelWindow?: boolean;
   /** P1 item 7: the open question was answered "nahi". Reply 30, nothing saved. */
-  declined?: { hi: string; en: string };
+  declined?: Line;
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -93,7 +96,7 @@ const built = (u: Understood) => {
   return f === undefined || on(f);
 };
 
-const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
+const errorOutcome = (line: Line): Outcome => ({
   card: { kind: "error", retry: false, doubt: false },
   reply: line,
 });
@@ -533,6 +536,10 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
       .replace(/\s*\bSaved\.?/gu, "")
       .replace(/\s+/gu, " ")
       .trim(),
+    // the closing "saved" of each script, so a read-back never claims a save that has not happened
+    ...(reply.kn !== undefined && { kn: reply.kn.replace(/\s*ಸೇವ್ ಆಯಿತು[.]?/gu, "").trim() }),
+    ...(reply.bn !== undefined && { bn: reply.bn.replace(/\s*সেভ হয়েছে[।.]?/gu, "").trim() }),
+    ...(reply.ta !== undefined && { ta: reply.ta.replace(/\s*சேவ் ஆனது[.]?/gu, "").trim() }),
   };
 }
 
@@ -695,6 +702,9 @@ async function driftedAway(deps: Deps, row: HeldRow, claimed: string[]): Promise
     reply: {
       hi: "इस बीच जॉब बदल गया, इसलिए कुछ सेव नहीं किया। फिर से बोलिए।",
       en: "The job changed meanwhile, so nothing was saved. Please say it again.",
+      kn: "ಈ ನಡುವೆ job ಬದಲಾಯಿತು, ಹಾಗಾಗಿ ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",
+      bn: "এর মধ্যে job বদলে গেছে, তাই কিছু সেভ হয়নি। আবার বলুন।",
+      ta: "இதற்கிடையில் job மாறிவிட்டது, அதனால் எதுவும் சேவ் ஆகவில்லை. மீண்டும் சொல்லுங்கள்.",
     },
     card: { kind: "error", retry: false, doubt: true },
     held: undefined,
@@ -1193,7 +1203,13 @@ async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
   return id === null ? found : { kind: "job", job_id: id, chosen_by: "named" };
 }
 
-const NO_OTHER = { hi: "दूसरा जॉब नहीं है।", en: "There is no other job to move it to." };
+const NO_OTHER: Line = {
+  hi: "दूसरा जॉब नहीं है।",
+  en: "There is no other job to move it to.",
+  kn: "ಸರಿಸಲು ಬೇರೆ job ಇಲ್ಲ.",
+  bn: "সরানোর মতো অন্য job নেই।",
+  ta: "மாற்ற வேறு job இல்லை.",
+};
 
 /** The longest a "nahi, doosra wala" or "nahi, Verma ji" may come after the save it corrects. */
 const MOVE_MS = 60_000;

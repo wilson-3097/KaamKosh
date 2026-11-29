@@ -1,4 +1,5 @@
 // The types of the sentence loop (design section 1, 4.2). Pure types, plus one constructor.
+import type { Line } from "@kaamkosh/shared/strings";
 import type { Card, CostReason, InsightResult, JobStatus } from "@kaamkosh/shared/types";
 
 /** One vehicle or machine, or one customer who has none. ref is "v" + machine id, or "c" + customer id. */
@@ -56,10 +57,10 @@ export type Req = {
 /** parts: a reply the screens draw in two pieces (reply 12 on D1), beside the whole line. */
 export type Outcome = {
   card: Card;
-  reply: { hi: string; en: string };
-  parts?: { title: { hi: string; en: string }; line: { hi: string; en: string } };
+  reply: Line;
+  parts?: { title: Line; line: Line };
   /** A Hisaab question answered in this reply: the chart-ready result the chat would have drawn. */
-  insight?: { reply: { hi: string; en: string }; result: InsightResult };
+  insight?: { reply: Line; result: InsightResult };
 };
 
 export type Intent =

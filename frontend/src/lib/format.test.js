@@ -7,6 +7,8 @@ import {
   initial,
   istDay,
   money,
+  monthLabel,
+  shortDate,
   timeLabel,
 } from "./format.js";
 
@@ -32,6 +34,18 @@ describe("format", () => {
     expect(dateLabel("en", "2026-11-24")).toBe("Tue, 24 Nov");
     expect(dueLabel("en", "2026-11-29", now)).toBe("Tomorrow");
     expect(dueLabel("hi", "2026-11-29", now)).toBe("कल");
+  });
+
+  it("writes dates in Kannada, Bengali and Tamil with Latin digits", () => {
+    const now = new Date("2026-11-28T06:00:00.000Z");
+    for (const lang of ["kn", "bn", "ta"]) {
+      expect(dateLabel(lang, "2026-11-24")).toMatch(/24/);
+      expect(shortDate(lang, "2026-11-24")).toMatch(/^[^0-9]*24\D+$|^\D+24$/);
+      expect(shortDate(lang, "2026-11-24")).not.toMatch(/[೦-೯০-৯௦-௯]/);
+      expect(monthLabel(lang, "2026-11-01").length).toBeGreaterThan(1);
+    }
+    expect(dayLabel("ta", "2026-11-28T03:00:00.000Z", now)).toBe("இன்று");
+    expect(dueLabel("bn", "2026-11-29", now)).toBe("আগামীকাল");
   });
 
   it("writes the clock without a suffix", () => {

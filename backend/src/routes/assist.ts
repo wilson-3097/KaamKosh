@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // What a voice-first screen needs around the mic: sentences to try, the morning line, the value strip, and the
 // bill or reminder to send a customer. All of it is made here; the app only draws it.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -100,15 +101,34 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
       parts.push({
         hi: `आज ${dueToday} जॉब देने हैं`,
         en: `${plural(dueToday, ["job", "jobs"])} due today`,
+        kn: `ಇಂದು ${dueToday} job ಕೊಡಬೇಕು`,
+        bn: `আজ ${dueToday}টা job দিতে হবে`,
+        ta: `இன்று ${dueToday} job கொடுக்க வேண்டும்`,
       });
-    if (late) parts.push({ hi: `${late} देर से हैं`, en: `${late} late` });
+    if (late)
+      parts.push({
+        hi: `${late} देर से हैं`,
+        en: `${late} late`,
+        kn: `${late} ತಡವಾಗಿವೆ`,
+        bn: `${late}টা দেরিতে`,
+        ta: `${late} தாமதம்`,
+      });
     if (pendingTotal)
       parts.push({
         hi: `${inr(pendingTotal)} बाकी है`,
         en: `${inr(pendingTotal)} pending`,
+        kn: `${inr(pendingTotal)} ಬಾಕಿ ಇದೆ`,
+        bn: `${inr(pendingTotal)} বাকি`,
+        ta: `${inr(pendingTotal)} பாக்கி`,
       });
     const line = parts.length
-      ? { hi: parts.map((p) => p.hi).join(", "), en: parts.map((p) => p.en).join(", ") }
+      ? {
+          hi: parts.map((p) => p.hi).join(", "),
+          en: parts.map((p) => p.en).join(", "),
+          kn: parts.map((p) => p.kn).join(", "),
+          bn: parts.map((p) => p.bn).join(", "),
+          ta: parts.map((p) => p.ta).join(", "),
+        }
       : null;
     return {
       line,
@@ -159,6 +179,9 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const say = (x: { sentences: number; jobs: number; money: number | null }): Line => ({
       hi: `${x.sentences} वाक्य, ${x.jobs} जॉब${x.money ? `, ${inr(x.money)} मिले` : ""}`,
       en: `${plural(x.sentences, ["sentence", "sentences"])}, ${plural(x.jobs, ["job", "jobs"])}${x.money ? `, ${inr(x.money)} received` : ""}`,
+      kn: `${x.sentences} ವಾಕ್ಯ, ${x.jobs} job${x.money ? `, ${inr(x.money)} ಬಂದಿದೆ` : ""}`,
+      bn: `${x.sentences}টা বাক্য, ${x.jobs}টা job${x.money ? `, ${inr(x.money)} পাওয়া গেছে` : ""}`,
+      ta: `${x.sentences} வாக்கியம், ${x.jobs} job${x.money ? `, ${inr(x.money)} வந்தது` : ""}`,
     });
     return {
       sentences: d.sentences,

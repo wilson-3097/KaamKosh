@@ -53,6 +53,7 @@ Owner: **W** Wilson, **B** Biswa, **C** Claude can do it on request.
 | 24 | Draw everything in `docs/design-gap-for-biswa.md`: A (every sentence: read-back, receipt, warnings), B (calls with no screen), C (money states), D, F (languages), G (the Filter sheet), H | B |
 | 25 | Tell Biswa the contract changes since his last pull: jobs filters (`docs/api_completion.md` section 32), `groups` with one empty-label group under an amount sort, pending money meaning, `RATE_LIMIT_FACTOR` is server only | W |
 | 26 | Merge Biswa's frontend, run `npm run check`, rebuild the image (the Dockerfile builds `frontend/dist` into the image) | C |
+| 27 | Kannada, Bengali and Tamil: have a native speaker per language read every screen and reply (`docs/localisation-plan.md`); until then the three are drafts, label them beta. Merge Biswa's redesign with `docs/localisation-for-biswa.md` | W with friends, B |
 
 ## 6. Known gaps, decide ship or fix
 
@@ -66,6 +67,7 @@ From `docs/bug-log.md` rows 132, 137 and 138. None blocks a demo.
 - The rate limit is checked before the repeat-sentence check; a held sentence can be overtaken by a later one.
 - Limits and the 20 s sweep are in memory, so Cloud Run stays at one instance (`--max-instances=1`). Scaling out needs them moved to the database first.
 - Not verified with a real key: Claude as a model provider (the live link never uses it), AWS (dropped), CI on GitHub, installing the PWA.
+- Kannada, Bengali and Tamil: the text is a draft; a few server sentences are still English (`docs/localisation-plan.md`, Open); a sentence spoken or typed in those scripts is not saved (names in those scripts do not match), so the mic listens in Hindi or English.
 - Honorific and spelling variants of a name ("Iyer sahab", "Iyer ji") match; a very short name (one consonant) needs the same first letter.
 
 ## 7. Submission day

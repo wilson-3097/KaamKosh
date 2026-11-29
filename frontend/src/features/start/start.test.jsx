@@ -77,11 +77,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("LanguagePage", () => {
-  it("shows both languages in their own script and nothing else", () => {
+  it("shows the five languages in their own script and nothing else", () => {
     open("/language", { lang: null });
-    expect(button("हिंदी")).toBeTruthy();
-    expect(button("English")).toBeTruthy();
-    expect(screen.getAllByRole("button")).toHaveLength(2);
+    for (const name of ["हिंदी", "English", "ಕನ್ನಡ", "বাংলা", "தமிழ்"])
+      expect(button(name)).toBeTruthy();
+    expect(screen.getAllByRole("button")).toHaveLength(5);
+  });
+
+  it("sets Tamil and goes to login", () => {
+    open("/language", { lang: null });
+    fireEvent.click(button("தமிழ்"));
+    expect(where()).toBe("/login|ta|out|");
   });
 
   it("sets the language and goes to login", () => {
@@ -91,7 +97,7 @@ describe("LanguagePage", () => {
     has("KaamKosh");
   });
 
-  it("draws the same two buttons on the web", () => {
+  it("draws the same buttons on the web", () => {
     view.wide = true;
     open("/language", { lang: null });
     fireEvent.click(button("हिंदी"));

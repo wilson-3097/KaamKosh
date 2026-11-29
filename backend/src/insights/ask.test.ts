@@ -22,6 +22,9 @@ const Q: InsightQuery = {
   limit: null,
 };
 
+// kn, bn, ta are checked in say/localise.test.ts; these tests compare the two original languages.
+const hiEn = (l: { hi: string; en: string }) => ({ hi: l.hi, en: l.en });
+
 test("the no-key rules read the plain forms of Appendix B", () => {
   const rules = {
     trade: "electrician",
@@ -135,7 +138,7 @@ test("periods resolve in India days; a future range or one over 24 months fails"
   assert.equal(r({ kind: "range", from: "2026-11-01", to: "2026-11-29" }), null);
   assert.equal(r({ kind: "range", from: "2024-10-01", to: "2026-11-01" }), null);
   assert.equal(r({ kind: "month", month: 12, year: 2026 }), null);
-  assert.deepEqual(label({ from: "2026-10-01", to: "2026-10-31" }, TODAY), {
+  assert.deepEqual(hiEn(label({ from: "2026-10-01", to: "2026-10-31" }, TODAY)), {
     en: "October",
     hi: "अक्टूबर",
   });

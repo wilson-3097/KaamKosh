@@ -1,10 +1,107 @@
+// kn, bn, ta: draft, needs native review.
 // The receipt of every reply (voice-first plan, Phase 4): what happened, what was updated, whether it worked, why
 // not, and what to do next. Built from the response itself, so no reply can lack one.
 import type { Line } from "@kaamkosh/shared/strings";
 import type { Heard, JobSummary, NextAction, Receipt, SayResponse } from "@kaamkosh/shared/types";
 import { findNumbers, phoneSpans, tokenize } from "./numbers.ts";
 
-const L = (en: string, hi: string): Line => ({ en, hi });
+// kn, bn, ta of a label, by its English text. A text with no entry here (an example sentence to say, which stays in
+// the romanised words the parser reads) is carried over in English.
+const T3: Record<string, [string, string, string]> = {
+  Finding: ["ದೋಷ", "সমস্যা", "கோளாறு"],
+  "Work done": ["ಮಾಡಿದ ಕೆಲಸ", "করা কাজ", "செய்த வேலை"],
+  Needs: ["ಬೇಕಾದದ್ದು", "দরকার", "தேவை"],
+  Amount: ["ಮೊತ್ತ", "অঙ্ক", "தொகை"],
+  "Amount type": ["ಮೊತ್ತದ ವಿಧ", "অঙ্কের ধরন", "தொகை வகை"],
+  Payment: ["ಪಾವತಿ", "পেমেন্ট", "பேமெண்ட்"],
+  Status: ["ಸ್ಥಿತಿ", "অবস্থা", "நிலை"],
+  With: ["ಯಾರ ಬಳಿ", "কার কাছে", "யாரிடம்"],
+  Due: ["ಗಡುವು", "শেষ দিন", "கெடு"],
+  Customer: ["ಗ್ರಾಹಕ", "কাস্টমার", "வாடிக்கையாளர்"],
+  Vehicle: ["ವಾಹನ", "গাড়ি", "வாகனம்"],
+  Complaint: ["ದೂರು", "অভিযোগ", "புகார்"],
+  "Say it again": ["ಮತ್ತೆ ಹೇಳಿ", "আবার বলুন", "மீண்டும் சொல்லுங்கள்"],
+  "Type it instead": ["ಟೈಪ್ ಮಾಡಿ", "লিখে জানান", "தட்டச்சு செய்யுங்கள்"],
+  "Start a new job": ["ಹೊಸ job ಮಾಡಿ", "নতুন job বানান", "புதிய job உருவாக்குங்கள்"],
+  "Open the job, or say the customer's name": [
+    "job ತೆರೆಯಿರಿ, ಅಥವಾ ಗ್ರಾಹಕರ ಹೆಸರು ಹೇಳಿ",
+    "job খুলুন, অথবা কাস্টমারের নাম বলুন",
+    "job-ஐ திறக்கவும், அல்லது வாடிக்கையாளர் பெயரைச் சொல்லுங்கள்",
+  ],
+  "Say the customer's name": ["ಗ್ರಾಹಕರ ಹೆಸರು ಹೇಳಿ", "কাস্টমারের নাম বলুন", "வாடிக்கையாளர் பெயரைச் சொல்லுங்கள்"],
+  "Say the customer or the vehicle": [
+    "ಗ್ರಾಹಕ ಅಥವಾ ವಾಹನ ಹೇಳಿ",
+    "কাস্টমার বা গাড়ি বলুন",
+    "வாடிக்கையாளர் அல்லது வாகனத்தைச் சொல்லுங்கள்",
+  ],
+  "Try again, closer to the mic": [
+    "ಮೈಕ್ ಹತ್ತಿರ ಹೇಳಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "মাইকের কাছে বলে আবার চেষ্টা করুন",
+    "மைக் அருகில் பேசி மீண்டும் முயற்சி செய்யுங்கள்",
+  ],
+  "Retry when the network is back": [
+    "ನೆಟ್ವರ್ಕ್ ಬಂದಾಗ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "নেটওয়ার্ক এলে আবার চেষ্টা করুন",
+    "நெட்வொர்க் வந்ததும் மீண்டும் முயற்சி செய்யுங்கள்",
+  ],
+  "Ask the manager": ["ಮ್ಯಾನೇಜರ್ ಬಳಿ ಕೇಳಿ", "ম্যানেজারকে বলুন", "மேனேஜரிடம் கேளுங்கள்"],
+  "You can still note a payment": ["ಪಾವತಿ ಬರೆಯಬಹುದು", "পেমেন্ট নোট করতে পারেন", "பேமெண்ட் குறிப்பிடலாம்"],
+  "Ask the manager to change it": [
+    "ಬದಲಾಯಿಸಲು ಮ್ಯಾನೇಜರ್ ಬಳಿ ಹೇಳಿ",
+    "বদলাতে ম্যানেজারকে বলুন",
+    "மாற்ற மேனேஜரிடம் சொல்லுங்கள்",
+  ],
+  "Say a new update": ["ಹೊಸ ಅಪ್ಡೇಟ್ ಹೇಳಿ", "নতুন আপডেট বলুন", "புதிய அப்டேட் சொல்லுங்கள்"],
+  "Nothing to do": ["ಏನೂ ಮಾಡಬೇಕಿಲ್ಲ", "কিছু করার নেই", "ஒன்றும் செய்ய வேண்டியதில்லை"],
+  "Open the job and edit it by tap": [
+    "job ತೆರೆದು ಟ್ಯಾಪ್ ಮಾಡಿ ಬದಲಾಯಿಸಿ",
+    "job খুলে ট্যাপ করে বদলান",
+    "job-ஐ திறந்து தட்டி மாற்றுங்கள்",
+  ],
+  "Ask about earnings, spending or pending money": [
+    "ಗಳಿಕೆ, ಖರ್ಚು ಅಥವಾ ಬಾಕಿ ಹಣ ಕೇಳಿ",
+    "আয়, খরচ বা বাকি টাকার কথা জিজ্ঞেস করুন",
+    "வருமானம், செலவு அல்லது பாக்கி பணத்தைப் பற்றி கேளுங்கள்",
+  ],
+  "Nothing more to do": ["ಇನ್ನೇನೂ ಮಾಡಬೇಕಿಲ್ಲ", "আর কিছু করার নেই", "வேறு எதுவும் செய்ய வேண்டியதில்லை"],
+  "Say why": ["ಕಾರಣ ಹೇಳಿ", "কারণ বলুন", "காரணம் சொல்லுங்கள்"],
+  "Nothing waits for you": [
+    "ನಿಮಗೆ ಯಾವುದೂ ಬಾಕಿ ಇಲ್ಲ",
+    "আপনার জন্য কিছু বাকি নেই",
+    "உங்களுக்கு எதுவும் பாக்கி இல்லை",
+  ],
+  "The amount was not clear, so none was saved.": [
+    "ಮೊತ್ತ ಸ್ಪಷ್ಟವಿರಲಿಲ್ಲ, ಹಾಗಾಗಿ ಮೊತ್ತ ಸೇವ್ ಆಗಿಲ್ಲ.",
+    "অঙ্কটা পরিষ্কার ছিল না, তাই অঙ্ক সেভ হয়নি।",
+    "தொகை தெளிவாக இல்லை, அதனால் தொகை சேவ் ஆகவில்லை.",
+  ],
+  "Two amounts were said; the first was kept.": [
+    "ಎರಡು ಮೊತ್ತ ಹೇಳಿದ್ದೀರಿ; ಮೊದಲನೆಯದನ್ನು ಇಟ್ಟಿದ್ದೇನೆ.",
+    "দুটো অঙ্ক বলেছেন; প্রথমটা রাখা হয়েছে।",
+    "இரண்டு தொகை சொன்னீர்கள்; முதலாவது வைக்கப்பட்டது.",
+  ],
+  "Undo this": ["ಇದನ್ನು ತೆಗೆಯಿರಿ", "এটা সরান", "இதை நீக்குங்கள்"],
+  "Say the amount again": ["ಮೊತ್ತ ಮತ್ತೆ ಹೇಳಿ", "অঙ্ক আবার বলুন", "தொகையை மீண்டும் சொல்லுங்கள்"],
+  "To change it, say the right amount": [
+    "ಬದಲಾಯಿಸಲು ಸರಿಯಾದ ಮೊತ್ತ ಹೇಳಿ",
+    "বদলাতে সঠিক অঙ্ক বলুন",
+    "மாற்ற சரியான தொகையைச் சொல்லுங்கள்",
+  ],
+  "Say more for this job, no name needed": [
+    "ಈ job ಬಗ್ಗೆ ಇನ್ನಷ್ಟು ಹೇಳಿ, ಹೆಸರು ಬೇಡ",
+    "এই job নিয়ে আরও বলুন, নাম লাগবে না",
+    "இந்த job பற்றி மேலும் சொல்லுங்கள், பெயர் தேவையில்லை",
+  ],
+  "A payment note": ["ಪಾವತಿ ಟಿಪ್ಪಣಿ", "পেমেন্ট নোট", "பேமெண்ட் குறிப்பு"],
+  "See the answer": ["ಉತ್ತರ ನೋಡಿ", "উত্তর দেখুন", "பதிலைப் பாருங்கள்"],
+  "Try again": ["ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ", "আবার চেষ্টা করুন", "மீண்டும் முயற்சி செய்யுங்கள்"],
+  "Save it": ["ಸೇವ್ ಮಾಡಿ", "সেভ করুন", "சேவ் செய்யுங்கள்"],
+  Cancel: ["ರದ್ದು ಮಾಡಿ", "বাতিল করুন", "ரத்து செய்யுங்கள்"],
+};
+function L(en: string, hi: string, three?: [string, string, string]): Line {
+  const [kn, bn, ta] = three ?? T3[en] ?? [en, en, en];
+  return { en, hi, kn, bn, ta };
+}
 const FIELD_LABEL: Record<string, Line> = {
   diagnosis: L("Finding", "समस्या"),
   work_done: L("Work done", "काम"),
@@ -216,6 +313,9 @@ const WARNINGS: [RegExp, string][] = [
 ];
 
 const jobLabel = (j: JobSummary): Line => ({
+  kn: `job ${j.number}${j.customer ? ` · ${j.customer}` : ""}${j.vehicle ? ` · ${j.vehicle}` : ""}`,
+  bn: `job ${j.number}${j.customer ? ` · ${j.customer}` : ""}${j.vehicle ? ` · ${j.vehicle}` : ""}`,
+  ta: `job ${j.number}${j.customer ? ` · ${j.customer}` : ""}${j.vehicle ? ` · ${j.vehicle}` : ""}`,
   en: `Job ${j.number}${j.customer ? ` · ${j.customer}` : ""}${j.vehicle ? ` · ${j.vehicle}` : ""}`,
   hi: `जॉब ${j.number}${j.customer_hi ? ` · ${j.customer_hi}` : ""}${j.vehicle_hi ? ` · ${j.vehicle_hi}` : ""}`,
 });
@@ -296,6 +396,11 @@ export function receiptOf(res: SayResponse, items: Receipt["items"] = []): Recei
         label: L(
           `₹${j.due_amount} is due: say when it is received`,
           `₹${j.due_amount} बाकी है: मिलने पर बोलिए`,
+          [
+            `₹${j.due_amount} ಬಾಕಿ ಇದೆ: ಬಂದಾಗ ಹೇಳಿ`,
+            `₹${j.due_amount} বাকি: পেলে বলুন`,
+            `₹${j.due_amount} பாக்கி: வந்ததும் சொல்லுங்கள்`,
+          ],
         ),
         hint: L(`${j.due_amount} rupaye liye`, `${j.due_amount} रुपये लिए`),
       });
@@ -317,7 +422,11 @@ export function receiptOf(res: SayResponse, items: Receipt["items"] = []): Recei
               {
                 type: "items" as const,
                 id: null,
-                label: L(`${items.length} priced tasks`, `${items.length} काम कीमत के साथ`),
+                label: L(`${items.length} priced tasks`, `${items.length} काम कीमत के साथ`, [
+                  `${items.length} ಕೆಲಸ ಬೆಲೆಯೊಂದಿಗೆ`,
+                  `${items.length}টা কাজ দামসহ`,
+                  `${items.length} வேலை விலையுடன்`,
+                ]),
               },
             ]
           : []),
@@ -349,7 +458,11 @@ export function receiptOf(res: SayResponse, items: Receipt["items"] = []): Recei
       ok: null,
       next: card.choices.map((c) => ({
         action: "choose" as const,
-        label: L(c.title_t?.en ?? c.title, c.title_t?.hi ?? c.title),
+        label: L(c.title_t?.en ?? c.title, c.title_t?.hi ?? c.title, [
+          c.title_t?.kn ?? c.title_t?.en ?? c.title,
+          c.title_t?.bn ?? c.title_t?.en ?? c.title,
+          c.title_t?.ta ?? c.title_t?.en ?? c.title,
+        ]),
         text: c.text,
         ...(c.job_id !== undefined && { job_id: c.job_id }),
         ...(c.create !== undefined && { create: c.create }),

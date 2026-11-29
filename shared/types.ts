@@ -328,7 +328,7 @@ export type SayResponse = {
   mode: Mode;
   transcript: string | null;
   intent: string;
-  reply: { hi: string; en: string } | null;
+  reply: Line | null;
   /** Only for a reply drawn in two parts (reply 12: "2 जॉब मिले" then "जॉब खोलकर बोलिए।"); reply is still whole. */
   reply_parts?: { title: Line; line: Line };
   card: Card | null;
@@ -370,12 +370,12 @@ type SummaryBase = {
     open: number;
     waiting_parts: number;
     completed_today: number;
-    line: { hi: string; en: string };
+    line: Line;
     /** Manager only: updates saved today and jobs opened today, and the sentence "2 jobs completed, 6 updates, 1 new
      * job." made from them. */
     updates?: number;
     new_jobs?: number;
-    day_line?: { hi: string; en: string };
+    day_line?: Line;
   };
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
@@ -565,7 +565,16 @@ export type InsightQuery = {
   limit: number | null;
 };
 /** India days, both ends included, with the label every answer names. */
-export type Period = { from: string; to: string; label_hi: string; label_en: string };
+export type Period = {
+  from: string;
+  to: string;
+  label_hi: string;
+  label_en: string;
+  /** kn, bn, ta: draft, needs native review. A reader falls back to label_en. */
+  label_kn?: string;
+  label_bn?: string;
+  label_ta?: string;
+};
 /** table rows: label is a customer's or member's name, a work type id of shared/workTypes.ts, or a payment
  * ("received", "pending", "none"); value is money, also when measure is "jobs" (rows are then ordered by jobs). */
 export type InsightResult =
@@ -599,7 +608,7 @@ export type InsightResult =
 export type AskResponse = {
   mode: Mode;
   transcript: string | null;
-  reply: { hi: string; en: string };
+  reply: Line;
   result: InsightResult | null;
   ms: { stt: number; nlu: number; total: number };
 };
@@ -609,7 +618,7 @@ export type ChatMessage = {
   id: number;
   role: "user" | "app";
   text: string;
-  reply: { hi: string; en: string } | null;
+  reply: Line | null;
   result: InsightResult | null;
   at: string;
 };

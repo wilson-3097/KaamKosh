@@ -1,15 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { AppMark, Button } from "@/components/kk";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { LANG_NAMES, LANGS, useLang } from "@/i18n/index.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import { cn } from "@/lib/utils.js";
 
-const LANGS = ["hi", "en"];
-
-/** The first screen: the app mark and the two languages, each written in its own script. */
+/** The first screen: the app mark and the five languages, each written in its own script. */
 export default function LanguagePage() {
   const { setLang } = useLang();
-  const t = useT();
   const navigate = useNavigate();
   const wide = useIsWide();
 
@@ -32,7 +29,7 @@ export default function LanguagePage() {
           onClick={() => choose(code)}
           className="border-line-strong text-heading font-semibold"
         >
-          {t(`lang.${code}`)}
+          {LANG_NAMES[code]}
         </Button>
       ))}
     </>

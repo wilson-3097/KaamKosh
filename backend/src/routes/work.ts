@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // P1 item 8: "Mera kaam" (GET /api/me/work) and the public Work Passport (GET /api/passport/:token).
 import { randomBytes } from "node:crypto";
 import type { Line } from "@kaamkosh/shared/strings";
@@ -6,7 +7,7 @@ import type { MyWork, Passport, Stamp } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
 import type { Db } from "../db.ts";
-import { dayKey, monthLabel } from "../display.ts";
+import { dayKey, monthLabel, monthShort } from "../display.ts";
 import { notFound } from "../errors.ts";
 import type { Pairs } from "../say/types.ts";
 import { lineOf } from "../shopdb.ts";
@@ -59,18 +60,34 @@ const workOf = (r: WorkRow): Line | null =>
 /** "Today" or "Nov 28" for a row's completion day. */
 const dateLabel = (at: string, now: Date): Line => {
   const day = dayKey(at);
-  return day === dayKey(now.toISOString()) ? { en: "Today", hi: "आज" } : shortLabel(day);
+  return day === dayKey(now.toISOString())
+    ? { en: "Today", hi: "आज", kn: "ಇಂದು", bn: "আজ", ta: "இன்று" }
+    : shortLabel(day);
 };
 const shortLabel = (ymd: string): Line => {
   const m = monthLabel(ymd.slice(0, 7));
   const d = Number(ymd.slice(8, 10));
-  return { en: `${m.en.slice(0, 3)} ${d}`, hi: `${d} ${m.hi.split(" ")[0]}` };
+  const s = monthShort(ymd.slice(0, 7));
+  return {
+    en: `${m.en.slice(0, 3)} ${d}`,
+    hi: `${d} ${m.hi.split(" ")[0]}`,
+    kn: `${d} ${s.kn}`,
+    bn: `${d} ${s.bn}`,
+    ta: `${d} ${s.ta}`,
+  };
 };
 const sinceLabel = (rows: WorkRow[]): Line | null => {
   const first = rows[rows.length - 1];
   if (!first) return null;
   const m = monthLabel(dayKey(first.at).slice(0, 7));
-  return { en: `since ${m.en.replace(/^(\w{3})\w*/, "$1")}`, hi: `${m.hi} से` };
+  const s = monthShort(dayKey(first.at).slice(0, 7));
+  return {
+    en: `since ${m.en.replace(/^(\w{3})\w*/, "$1")}`,
+    hi: `${m.hi} से`,
+    kn: `${s.kn} ರಿಂದ`,
+    bn: `${s.bn} থেকে`,
+    ta: `${s.ta} முதல்`,
+  };
 };
 const stampOf = (r: WorkRow): Stamp => (r.attested ? "employer" : "self");
 

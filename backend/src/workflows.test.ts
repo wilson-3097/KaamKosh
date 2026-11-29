@@ -15,6 +15,9 @@ import { closeTestDb, IST_0001, IST_2359, type Kit, makeKit } from "./testkit.ts
 
 after(closeTestDb);
 
+// kn, bn, ta are checked in say/localise.test.ts; these tests compare the two original languages.
+const hiEn = (l: { hi: string; en: string }) => ({ hi: l.hi, en: l.en });
+
 const S = (n: number) => SAMPLES[n - 1] as (typeof SAMPLES)[number];
 const IMRAN = ["9000000001", "1111"] as const;
 const RAJU = ["9000000003", "3333"] as const;
@@ -150,10 +153,13 @@ test("D1: reply 12 comes whole and in its two parts", async () => {
     text: "Sharma ji ki gaadi mein pehle kya kiya tha?",
   });
   assert.equal(r.reply?.en, "2 jobs match. Open one and say it again.");
-  assert.deepEqual(r.reply_parts, {
-    title: { hi: "2 जॉब मिले", en: "2 jobs match" },
-    line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
-  });
+  assert.deepEqual(
+    r.reply_parts && { title: hiEn(r.reply_parts.title), line: hiEn(r.reply_parts.line) },
+    {
+      title: { hi: "2 जॉब मिले", en: "2 jobs match" },
+      line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
+    },
+  );
 });
 
 test("Cards carry what the v2 screens draw: notes, old amounts, job rows, history marks, doubt", async () => {
@@ -175,7 +181,7 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
   assert.ok(choicesOf(g2).every((c) => c.job?.id === c.job_id && c.job?.vehicle_hi));
   const g3 = await kit.say(raju, { text: "Verma ji ki Activa, kaam ho gaya" });
   assert.deepEqual(
-    choicesOf(g3).map((c) => [c.job, c.title_t]),
+    choicesOf(g3).map((c) => [c.job, c.title_t && hiEn(c.title_t)]),
     [[undefined, { hi: "नया जॉब", en: "New job" }]],
   );
   // D2, D3: a doubt is drawn amber; E1: an error is red.
@@ -1399,7 +1405,10 @@ test("W14: a 'which?' question is answered by voice: a vehicle word, a position 
   const choices = choicesOf(q);
   if (q.card?.kind === "question") {
     assert.equal(q.card.expires_at, new Date(Date.parse(kit.clock.get()) + 60_000).toISOString());
-    assert.deepEqual(q.card.timeout_reply, { hi: `सेव नहीं हुआ: ${sentence}`, en: "Not saved." });
+    assert.deepEqual(q.card.timeout_reply && hiEn(q.card.timeout_reply), {
+      hi: `सेव नहीं हुआ: ${sentence}`,
+      en: "Not saved.",
+    });
   }
   const r = await kit.say(t, { text: "WagonR wali" });
   assert.equal(r.reply?.en, "Saved on job 140 (Sharma ji, WagonR): in progress.");
@@ -1439,7 +1448,7 @@ test("W14: 'haan' makes the new job; 'nahi' closes the question with reply 30 an
   const count = (await jobsOf(kit, t)).length;
   await kit.say(t, { text: "Kapoor ji ki Creta, AC kharab hai" });
   const no = await kit.say(t, { text: "nahi" });
-  assert.deepEqual(no.reply, {
+  assert.deepEqual(no.reply && hiEn(no.reply), {
     hi: "सेव नहीं हुआ: Kapoor ji ki Creta, AC kharab hai",
     en: "Not saved.",
   });

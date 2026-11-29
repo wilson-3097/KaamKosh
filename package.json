@@ -21,6 +21,7 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "build": "npm run build --workspaces --if-present",
     "seed:reset": "npm run seed:reset -w backend",
+    "i18n:report": "node frontend/scripts/i18n-report.mjs",
     "deploy:aws": "node infra/aws/deploy.mjs",
     "deploy:gcp": "node infra/gcp/deploy.mjs"
   },

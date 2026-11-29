@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // Every measure of design 6.7, the one place Hisaab and the chat count from (P1 items 10 and 11).
 // This is the shop-filtered accessor for these counts: every query starts from `job j WHERE j.shop_id = $1`, leaves
 // out removed jobs and removed updates, and binds every value as a parameter. The only text put into SQL comes
@@ -299,10 +300,16 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
       summary: {
         en: `${jobsLine(earned.jobs).en}${average === null ? "" : ` · ${inr(average)} per job`}`,
         hi: `${jobsLine(earned.jobs).hi}${average === null ? "" : ` · ${inr(average)} प्रति जॉब`}`,
+        kn: `${jobsLine(earned.jobs).kn}${average === null ? "" : ` · ಪ್ರತಿ job ${inr(average)}`}`,
+        bn: `${jobsLine(earned.jobs).bn}${average === null ? "" : ` · প্রতি job ${inr(average)}`}`,
+        ta: `${jobsLine(earned.jobs).ta}${average === null ? "" : ` · ஒரு job ${inr(average)}`}`,
       },
       last_month_line: {
         en: `${lastMonthName.en.split(" ")[0]} ${inr(lastValue)}`,
         hi: `${lastMonthName.hi.split(" ")[0]} ${inr(lastValue)}`,
+        kn: `${lastMonthName.kn?.split(" ")[0]} ${inr(lastValue)}`,
+        bn: `${lastMonthName.bn?.split(" ")[0]} ${inr(lastValue)}`,
+        ta: `${lastMonthName.ta?.split(" ")[0]} ${inr(lastValue)}`,
       },
     },
     spent: {

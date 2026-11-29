@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
 // step 2 (once only) is `once`; the rest is the pipeline.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -67,7 +68,7 @@ type Parsed = { fields: Record<string, string>; audio: Audio | null };
 /** A response that comes from no sentence: a speech failure, no microphone, nothing heard. */
 function plain(
   mode: Mode,
-  line: { hi: string; en: string },
+  line: Line,
   retry: boolean,
   transcript: string | null,
   timing = { stt: 0, nlu: 0 },
@@ -304,7 +305,13 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
             mode,
             transcript: input.text,
             intent: "cancel_held",
-            reply: { hi: "ठीक है, कुछ सेव नहीं किया।", en: "Okay, nothing saved." },
+            reply: {
+              hi: "ठीक है, कुछ सेव नहीं किया।",
+              en: "Okay, nothing saved.",
+              kn: "ಸರಿ, ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.",
+              bn: "ঠিক আছে, কিছু সেভ হয়নি।",
+              ta: "சரி, எதுவும் சேவ் ஆகவில்லை.",
+            },
             card: { kind: "done", can_undo: false },
             ms: { ...timing, total: timing.stt + timing.nlu },
           };
@@ -316,10 +323,20 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               next: [
                 {
                   action: "say",
-                  label: { en: "Say it again", hi: "दोबारा बोलिए" },
+                  label: {
+                    en: "Say it again",
+                    hi: "दोबारा बोलिए",
+                    kn: "ಮತ್ತೆ ಹೇಳಿ",
+                    bn: "আবার বলুন",
+                    ta: "மீண்டும் சொல்லுங்கள்",
+                  },
                   hint: {
                     en: "Sharma ji ki Swift, brake pad lagaye, 1500",
                     hi: "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500",
+                    // an example to say stays in the words the parser reads
+                    kn: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    bn: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    ta: "Sharma ji ki Swift, brake pad lagaye, 1500",
                   },
                 },
               ],

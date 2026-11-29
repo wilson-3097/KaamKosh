@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // Login, me, logout, and the token hook every other route uses (design section 9).
 
 import { randomBytes } from "node:crypto";
@@ -61,11 +62,29 @@ function subtitleOf(trade: string, role: Role): Line {
   const t = tradeOf(trade).label;
   const r: Line =
     role === "solo"
-      ? { en: "works alone", hi: "अकेले काम करते हैं" }
+      ? {
+          en: "works alone",
+          hi: "अकेले काम करते हैं",
+          kn: "ಒಬ್ಬರೇ ಕೆಲಸ ಮಾಡುತ್ತಾರೆ",
+          bn: "একা কাজ করেন",
+          ta: "தனியாக வேலை செய்கிறார்",
+        }
       : role === "manager"
-        ? { en: "manager", hi: "मैनेजर" }
-        : { en: "technician", hi: "टेक्नीशियन" };
-  return { en: `${t.en} · ${r.en}`, hi: `${t.hi} · ${r.hi}` };
+        ? { en: "manager", hi: "मैनेजर", kn: "ಮ್ಯಾನೇಜರ್", bn: "ম্যানেজার", ta: "மேனேஜர்" }
+        : {
+            en: "technician",
+            hi: "टेक्नीशियन",
+            kn: "ಟೆಕ್ನಿಷಿಯನ್",
+            bn: "টেকনিশিয়ান",
+            ta: "டெக்னீஷியன்",
+          };
+  return {
+    en: `${t.en} · ${r.en}`,
+    hi: `${t.hi} · ${r.hi}`,
+    kn: `${t.kn} · ${r.kn}`,
+    bn: `${t.bn} · ${r.bn}`,
+    ta: `${t.ta} · ${r.ta}`,
+  };
 }
 
 async function meOf(deps: Deps, u: UserRow): Promise<Me> {
