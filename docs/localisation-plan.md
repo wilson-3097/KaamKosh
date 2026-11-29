@@ -50,8 +50,12 @@ dates are placed into the template as parameters and are never translated.
 
 ## Open
 
-1. **Server sentences still English only:** the day summary, open-jobs list, "job removed", job status read and "job is
-   back" in `say/apply.ts`; the hint and brief sentences in `routes/assist.ts`; group labels in `routes/jobs.ts`.
+1. **Server sentences with no kn/bn/ta (second pass, 29 Nov: done for the interface).** The day's open jobs, "job removed",
+   "job is back", a job's status read, the payment-tap, advance and parts-cost rows of the job page, and the "why" line
+   of every hint now carry all five. What stays hi/en on purpose: the sentence a hint tells the user to *say* (the mic
+   listens in Hindi or English), text a person said (work done, complaint, names), the seeded demo texts in
+   `seed.ts` and `seedHistory.ts`, and the empty group label of a money-sorted list. Rows saved before this pass keep
+   hi/en only and show English.
 2. **Names and speech in these scripts.** Match a Kannada, Bengali or Tamil name to a customer (transliterate to Latin
    for matching only), then let the mic listen in `kn-IN`, `bn-IN`, `ta-IN`. `POST /api/say` already takes `lang` for
    audio (section 31 of `api_completion.md`); the app does not send it yet.

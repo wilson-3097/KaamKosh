@@ -676,6 +676,9 @@ export async function applyUpdate(
             transcript: {
               hi: `सामान ${f.parts_cost} का आया`,
               en: `Parts cost ${f.parts_cost.toLocaleString("en-IN")} rupees`,
+              kn: `ಪಾರ್ಟ್ಸ್ ಖರ್ಚು ${f.parts_cost.toLocaleString("en-IN")} ರೂಪಾಯಿ`,
+              bn: `পার্টসের খরচ ${f.parts_cost.toLocaleString("en-IN")} টাকা`,
+              ta: `பார்ட்ஸ் செலவு ${f.parts_cost.toLocaleString("en-IN")} ரூபாய்`,
             },
           },
           "",
@@ -707,6 +710,9 @@ export async function applyUpdate(
             transcript: {
               hi: `₹${grouped(u.paid_now)} मिले`,
               en: `₹${grouped(u.paid_now)} received`,
+              kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ`,
+              bn: `₹${grouped(u.paid_now)} পাওয়া গেছে`,
+              ta: `₹${grouped(u.paid_now)} வந்தது`,
             },
           },
         })
@@ -979,10 +985,28 @@ export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outc
     (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
   ).length;
   const doneLine =
-    done === 0 ? { en: "", hi: "" } : { en: ` ${done} done today.`, hi: ` आज ${done} पूरे हुए।` };
+    done === 0
+      ? { en: "", hi: "", kn: "", bn: "", ta: "" }
+      : {
+          en: ` ${done} done today.`,
+          hi: ` आज ${done} पूरे हुए।`,
+          kn: ` ಇಂದು ${done} ಮುಗಿದಿವೆ.`,
+          bn: ` আজ ${done}টা শেষ হয়েছে।`,
+          ta: ` இன்று ${done} முடிந்தன.`,
+        };
+  const openList = jobs
+    .slice(0, 3)
+    .map((j) => `${j.number} ${j.customer ?? ""}`.trim())
+    .join(", ");
   const open =
     jobs.length === 0
-      ? { en: "You have no open jobs.", hi: "आपके पास कोई खुला जॉब नहीं है।" }
+      ? {
+          en: "You have no open jobs.",
+          hi: "आपके पास कोई खुला जॉब नहीं है।",
+          kn: "ನಿಮಗೆ ಯಾವುದೇ ತೆರೆದ job ಇಲ್ಲ.",
+          bn: "আপনার কোনো খোলা job নেই।",
+          ta: "உங்களுக்கு திறந்த job எதுவும் இல்லை.",
+        }
       : {
           en: `You have ${jobs.length} open job${jobs.length === 1 ? "" : "s"}: ${jobs
             .slice(0, 3)
@@ -992,8 +1016,18 @@ export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outc
             .slice(0, 3)
             .map((j) => `${j.number} ${j.customer_hi ?? j.customer ?? ""}`.trim())
             .join(", ")}${jobs.length > 3 ? "…" : ""}।`,
+          // names stay as stored; the numbers and the list are the same in every script
+          kn: `ನಿಮಗೆ ${jobs.length} job ತೆರೆದಿವೆ: ${openList}${jobs.length > 3 ? "…" : ""}.`,
+          bn: `আপনার ${jobs.length}টা job খোলা আছে: ${openList}${jobs.length > 3 ? "…" : ""}।`,
+          ta: `உங்களுக்கு ${jobs.length} job திறந்திருக்கின்றன: ${openList}${jobs.length > 3 ? "…" : ""}.`,
         };
-  const line = { en: open.en + doneLine.en, hi: open.hi + doneLine.hi };
+  const line = {
+    en: open.en + doneLine.en,
+    hi: open.hi + doneLine.hi,
+    kn: open.kn + doneLine.kn,
+    bn: open.bn + doneLine.bn,
+    ta: open.ta + doneLine.ta,
+  };
   return { reply: line, card: { kind: "answer", about: null, list: jobRows(jobs) } };
 }
 
@@ -1026,6 +1060,9 @@ export async function applyRemove(
     reply: {
       en: `Job ${facts.number}${who ? ` (${who})` : ""} removed. Say undo to bring it back.`,
       hi: `जॉब ${facts.number}${spoken ? ` (${spoken})` : ""} हटा दिया। वापस लाने के लिए undo बोलिए।`,
+      kn: `Job ${facts.number}${who ? ` (${who})` : ""} ತೆಗೆದಿದೆ. ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ.`,
+      bn: `Job ${facts.number}${who ? ` (${who})` : ""} সরানো হয়েছে। ফিরিয়ে আনতে undo বলুন।`,
+      ta: `Job ${facts.number}${who ? ` (${who})` : ""} நீக்கப்பட்டது. மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்.`,
     },
     card: { kind: "done", can_undo: true },
     change: {
@@ -1068,16 +1105,29 @@ export async function applyStatus(
   const who = j.customer ?? "";
   const money =
     role === "technician"
-      ? { en: "", hi: "" } // the shop's money is the manager's
+      ? { en: "", hi: "", kn: "", bn: "", ta: "" } // the shop's money is the manager's
       : j.total > 0
         ? {
             en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
             hi: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "कुछ बाकी नहीं"}।`,
+            kn: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} ಬಂದಿದೆ` : ""}, ${j.due_amount > 0 ? `${l.due_amount} ಬಾಕಿ` : "ಬಾಕಿ ಇಲ್ಲ"}.`,
+            bn: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} পাওয়া গেছে` : ""}, ${j.due_amount > 0 ? `${l.due_amount} বাকি` : "কিছু বাকি নেই"}।`,
+            ta: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} வந்தது` : ""}, ${j.due_amount > 0 ? `${l.due_amount} பாக்கி` : "பாக்கி இல்லை"}.`,
           }
-        : { en: " No amount yet.", hi: " अभी रकम नहीं है।" };
+        : {
+            en: " No amount yet.",
+            hi: " अभी रकम नहीं है।",
+            kn: " ಇನ್ನೂ ಮೊತ್ತ ಇಲ್ಲ.",
+            bn: " এখনো কোনো পরিমাণ নেই।",
+            ta: " இன்னும் தொகை இல்லை.",
+          };
   const line = {
     en: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.en}.${work ? ` ${work.en}.` : ""}${money.en}`,
     hi: `जॉब ${j.number}${j.customer_hi ? ` (${j.customer_hi})` : ""}: ${l.status.hi}।${work ? ` ${work.hi}।` : ""}${money.hi}`,
+    // the work is text a person said: it is placed as stored (English, or what the line has), never translated
+    kn: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.kn ?? l.status.en}.${work ? ` ${work.kn ?? work.en}.` : ""}${money.kn}`,
+    bn: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.bn ?? l.status.en}।${work ? ` ${work.bn ?? work.en}।` : ""}${money.bn}`,
+    ta: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.ta ?? l.status.en}.${work ? ` ${work.ta ?? work.en}.` : ""}${money.ta}`,
   };
   return { reply: line, card: { kind: "answer", about: null, list: jobRows([j]) } };
 }
@@ -1144,7 +1194,13 @@ export async function applyUndo(
       await shop.revertChange(id, req.userId, now);
     return {
       card: { kind: "done", can_undo: false },
-      reply: { en: "The job is back.", hi: "जॉब वापस आ गया।" },
+      reply: {
+        en: "The job is back.",
+        hi: "जॉब वापस आ गया।",
+        kn: "job ಮರಳಿ ಬಂದಿದೆ.",
+        bn: "job ফিরে এসেছে।",
+        ta: "job திரும்ப வந்துவிட்டது.",
+      },
       cleared: true,
     };
   }
@@ -1397,8 +1453,20 @@ export async function applyPayment(
   u.translations = {
     transcript:
       j.total > 0
-        ? { hi: `${grouped(j.total)} रुपये मिले`, en: `₹${grouped(j.total)} received` }
-        : { hi: "पैसे मिले", en: "Payment received" },
+        ? {
+            hi: `${grouped(j.total)} रुपये मिले`,
+            en: `₹${grouped(j.total)} received`,
+            kn: `₹${grouped(j.total)} ಬಂದಿದೆ`,
+            bn: `₹${grouped(j.total)} পাওয়া গেছে`,
+            ta: `₹${grouped(j.total)} வந்தது`,
+          }
+        : {
+            hi: "पैसे मिले",
+            en: "Payment received",
+            kn: "ಪೇಮೆಂಟ್ ಬಂದಿದೆ",
+            bn: "পেমেন্ট পাওয়া গেছে",
+            ta: "பேமெண்ட் வந்தது",
+          },
   };
   return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);
 }
