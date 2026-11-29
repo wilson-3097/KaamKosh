@@ -1,374 +1,362 @@
 <div align="center">
 
-# 🎙️ KaamKosh
+# KaamKosh
 
-### _Manage Work. Remember Work. Prove Work._
+### Hands busy. Just say it.
 
-**A voice-first job register for Indian trade shops.**
-Say one sentence in Hindi, Hinglish or English. The job, the priced tasks, the bill, the advance and the balance are saved.
+**The job and money register for India's small repair shops, by voice.**
+Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, the advance and the balance are saved.
 
-![Node](https://img.shields.io/badge/Node-24-339933?logo=node.js&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Fastify](https://img.shields.io/badge/API-Fastify-000000?logo=fastify&logoColor=white)
-![Postgres](https://img.shields.io/badge/DB-Postgres-4169E1?logo=postgresql&logoColor=white)
-![React](https://img.shields.io/badge/App-React%20%2B%20Vite-61DAFB?logo=react&logoColor=black)
-![Voice](https://img.shields.io/badge/Voice-Sarvam%20STT-7d52f4)
-![Tests](https://img.shields.io/badge/backend%20tests-659%20passing-brightgreen)
-![Languages](https://img.shields.io/badge/हिं%20%7C%20EN-both%20scripts-orange)
+![Node 24](https://img.shields.io/badge/Node-24-0f766e?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-0f766e?logo=typescript&logoColor=white)
+![Fastify](https://img.shields.io/badge/API-Fastify-0b1110?logo=fastify&logoColor=white)
+![Postgres](https://img.shields.io/badge/DB-Postgres%2017-0f766e?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/App-React%2019%20PWA-0b1110?logo=react&logoColor=2dd4bf)
+![Tests](https://img.shields.io/badge/tests-2%2C784%20passing-15803d)
+![Languages](https://img.shields.io/badge/languages-5-0f766e)
+![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
-[The idea](#-the-idea) · [Try it](#-try-it-in-2-minutes) · [How it works](#-how-it-works) · [Features](#-what-it-does) · [API](#-api-at-a-glance) · [Run it](#-run-it) · [Docs](#-documentation) · [Roadmap](#-status-and-roadmap)
+[Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Run it](#run-it-locally) · [Deploy](#deploy) · [Docs](#documentation)
+
+<img src="docs/assets/s-hero.png" alt="KaamKosh on a phone: the jobs list with the Hands-free switch listening for Hey KaamKosh" width="240" />
 
 </div>
 
 ---
 
-## 💡 The idea
+## Why
 
-A mechanic, an electrician or an AC repairer finishes a job with oily hands. They will not fill a form. They _will_ say:
+A mechanic, an electrician or an AC repairer finishes a job with oily hands. They will not fill a form. They will say:
 
 > **"Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila."**
 
-KaamKosh turns that sentence into a job record: the customer, the vehicle, the work, the bill, the advance and the **₹1,000 still due**. It then reads the facts back, saves them, and tells the user what to do next. The result is a register that remembers every job, shows who still owes money, and gives each technician a **Work Passport** they can show to the next employer.
+KaamKosh turns that sentence into a record: the customer, the vehicle, the work, the bill, the advance and the **₹1,000 still due**. It reads the facts back, saves them, and keeps a register that shows who still owes money, what each job really earned, and a **Work Passport** a technician can show to the next employer.
 
-| Before (notebook, memory, WhatsApp)            | With KaamKosh                                      |
-| ---------------------------------------------- | -------------------------------------------------- |
-| Jobs forgotten, money lost                     | Every sentence becomes a record                    |
-| "Kitna baaki hai?" means digging through pages | Ask the mic and hear the answer                    |
-| A technician's skill cannot be proved          | A shareable Work Passport, stamped by the employer |
-| Typing in English on a small screen            | Speak in your own language                         |
+| The need                                                   | The number                       |
+| ---------------------------------------------------------- | -------------------------------- |
+| People in electrical, electronic and vehicle-repair trades | **70 lakh** (52 lakh + 18 lakh+) |
+| Indians who do not speak English                           | **89 in 100**                    |
+| Scheduled languages                                        | **22**                           |
+| Where the books live today                                 | A notebook, a voice note, memory |
 
-## 🚀 Try it in 2 minutes
+_Sources of the first three rows: ILO, NCAER, Census 2011, as cited in the [pitch deck](docs/pitch/KaamKosh-pitch-deck.html)._
 
-```bash
-cp .env.example .env          # keys are optional: with none, typing and the rules parser still work
-docker compose up -d --build  # db + api + web
-open http://localhost:8080
-```
+Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCredit, Vyapar) ask for typing, in English. KaamKosh is the one where you say it once and get **profit and dues** back.
 
-Seeded logins (mobile / OTP):
+<div align="center">
+<img src="docs/assets/s-bill.png" alt="A saved job card with tasks, charged, parts and profit" width="200" />
+<img src="docs/assets/s-manager.png" alt="Manager home: waiting for OK, cost requests" width="200" />
+<img src="docs/assets/s-insights.png" alt="Insights: money by month" width="200" />
+<img src="docs/assets/hindi.png" alt="The same app in Hindi" width="200" />
+</div>
 
-| Who           | Role                                    | Mobile                     | OTP            |
-| ------------- | --------------------------------------- | -------------------------- | -------------- |
-| **Imran**     | Solo owner (money first)                | `9000000001`               | `1111`         |
-| **Meena**     | Shop manager (approvals, cost requests) | `9000000002`               | `2222`         |
-| **Raju**      | Technician (My work, Work Passport)     | `9000000003`               | `3333`         |
-| Salim, Deepak | Team technicians                        | `9000000004`, `9000000005` | `4444`, `5555` |
+## What it does
 
-**New sign-ups.** No SMS is wired, so a new person's code goes to the server log (`sign-up OTP issued`). For a demo build where people sign up themselves, start the server with `SIGNUP_OTP_IN_REPLY=true`: the code then shows on the sign-up screen. Never set it on a public link.
+### Solo owner: money first
 
-**A 30-second demo** (type it or say it, as Imran):
+- **Say a job, it is saved.** Customer, tasks with prices, parts cost, advance, discount, visit day.
+- **Charge, cost, profit or loss** on every job card and in every list.
+- **Pending money**: who owes what, a bill or a reminder ready for WhatsApp, a UPI link.
+- **Ask your books** in your own language: "kiska paisa baaki hai?", "is mahine kitna kamaya?".
+- **Insights**: earned, spent, kept and pending, month by month; PDF and CSV export.
+- **Fix or undo by voice**: "nahi, 1200", "hata do".
 
-1. `Michael ke ghar TV repair 1000, fan 500, advance 300` → three tasks, a total of ₹1,500, ₹300 advance, ₹1,200 due, chip _Part paid_.
-2. `Michael ne 500 aur diye` → ₹800 received, ₹700 due.
-3. `kiska paisa baaki hai?` → who still owes, with the total; each row has a ready WhatsApp reminder from `GET /api/jobs/:id/bill?kind=remind`.
-4. `nahi, 1200` → the amount is corrected and the old value is kept in the change log. **Undo** is one tap.
+### Manager of a service centre
 
-## 🧠 How it works
+- **Waiting for OK**: technicians' finished jobs, confirmed one by one or all at once.
+- **Cost requests** ("needs a battery, 4,500") approved or declined without stopping the work.
+- **Team today**: who has what open, what is late, what is pending.
+- **Team code** so technicians join the shop at sign-up.
+
+### Technician: no shop money, ever
+
+- **My work**: just the technician's own jobs. No prices, totals or Hisaab; the server refuses them (403).
+- **Work Passport**: a public page of jobs the employer confirmed, work types and since-when. It never shows a customer, a price or a phone number.
+
+### Everyone
+
+- **Five languages** in the app: हिन्दी, English, ಕನ್ನಡ, বাংলা, தமிழ். Hindi is the default.
+- **Installs from the browser** on a phone, works full screen, updates itself.
+- **Safe to retry**: the same sentence sent twice saves once.
+
+## How one sentence becomes a job
+
+1. **Hands-free**: say "Hey KaamKosh" and keep talking, or press the mic once.
+2. **Speak the job**, in one breath. Names, amounts, how it was paid, a change of mind inside the sentence all work: _"1200, matlab 1500"_ saves 1500.
+3. **Hear it read back.** The reply comes in the script you spoke, and the sentence is shown with the amounts, names and numbers it heard marked, so a wrong one is caught at a glance.
+4. **It saves itself** after 4 seconds of silence. Say "haan" to save now, "nahi" to cancel, "hata do" to take it back.
+
+The model never saves a rupee you did not say. A code check compares every amount, status and name against what the rules found in your words, and refuses what is not there. With no key at all the rules parser answers alone, so the app still works.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  A[🎙️ Voice or text] --> B[Speech to text<br/>Sarvam, Whisper backup]
-  B --> C{Fast rule?}
-  C -- yes --> F
-  C -- no --> D[Rules parser<br/>the ceiling]
-  D --> E[Model reads it<br/>Claude → Groq → Gemini]
-  E --> G[Checks by code<br/>no invented rupees]
-  D --> G
-  G --> F[Resolve the job<br/>customer, vehicle, plate]
-  F --> H[(Postgres<br/>one transaction,<br/>shop lock)]
-  H --> I[Receipt + reply<br/>both scripts]
-  I --> J[📱 App draws it]
+  subgraph Phone["Phone or laptop (installable PWA)"]
+    UI["React 19 + Vite app<br/>draws what the API sends"]
+    WS["Browser Web Speech<br/>(Hey KaamKosh wake word,<br/>fallback speech to text)"]
+    REC["Mic recorder"]
+  end
+
+  subgraph Cloud["Cloud Run, Mumbai: one container"]
+    API["Fastify API<br/>routes: say, jobs, hisaab, ask, auth"]
+    SAY["Say pipeline<br/>(see the sequence below)"]
+    STT["Speech to text<br/>Sarvam saaras, Groq Whisper backup"]
+    LLM["Model readers<br/>Groq, then Gemini<br/>(Claude too, on a dev machine)"]
+  end
+
+  DB[("Supabase Postgres<br/>(Mumbai)")]
+
+  UI -->|text| API
+  WS -->|text heard on device| API
+  REC -->|audio| API
+  API --> STT
+  API --> SAY
+  SAY --> LLM
+  SAY -->|one transaction,<br/>per-shop lock| DB
+  API --> DB
+  API -->|reply, card, receipt, Undo| UI
 ```
 
-**Rules are the ceiling.** The model may help read a sentence, but a **code check** compares every amount, status and name against what the rules saw in the words. A model can never save a rupee the speaker did not say. With no key at all, the rules parser answers alone.
+The API and the built web app ship in **one container** from [`infra/Dockerfile`](infra/Dockerfile): the API serves the app, so there is one origin and no CORS. Locally, `docker compose` runs Postgres 17, the API and an nginx front; tests run on PGlite, so no database is needed to run them.
 
-**Read back, then save.** With `hold=true` the server previews the save by running it in a transaction and rolling it back, replies with the read-back, and waits: "haan" or a tap saves at once, "nahi" cancels, the app commits after 4 seconds of silence (the server saves it after 20 s if the app never calls).
-
-**One reply that answers everything.** Every response carries a `receipt`: _what happened, what changed (before → after), success or failure and why, and the next actions_. The user never has to ask "did that work?".
-
-**The server prepares everything the screens show.** Indian money grouping (`₹12,34,567`), dates and times in both scripts, status and payment labels, ready sentences. The frontend only draws.
+### One spoken sentence, end to end
 
 ```mermaid
 sequenceDiagram
-  participant App
-  participant API as POST /api/say
-  participant DB as Postgres
-  App->>API: audio or text + client_id + hold=true
-  API->>API: claim client_id (once only)
-  API->>API: STT → rules → model → checks
-  API->>DB: preview (BEGIN … ROLLBACK)
-  API-->>App: held + receipt + heard spans
-  App->>API: POST /api/held/:id/commit (or "haan")
-  API->>DB: save (one tx, advisory lock)
-  API-->>App: saved card + receipt + Undo
+  autonumber
+  participant U as Shop owner
+  participant A as App (PWA)
+  participant S as API: POST /api/say
+  participant T as Speech to text
+  participant M as Model reader
+  participant D as Postgres
+
+  U->>A: "Hey KaamKosh, Michael ke ghar TV repair 1000, fan 500, advance 300"
+  A->>S: audio or text, client_id, hold=true
+  S->>S: claim client_id (a retry replays, never saves twice)
+  opt audio
+    S->>T: Sarvam saaras (Whisper if it fails)
+    T-->>S: transcript
+  end
+  S->>S: fast rules, then the rules parser (the ceiling)
+  S->>M: Groq, then Gemini, only if the rules need help
+  M-->>S: a reading of the sentence
+  S->>S: checks by code: no invented rupees, names or statuses
+  S->>S: resolve customer, vehicle, job
+  S->>D: preview inside BEGIN ... ROLLBACK
+  S-->>A: held: read-back, heard spans, receipt
+  A-->>U: reads it back aloud
+  U-->>A: silence for 4 s (or "haan")
+  A->>S: commit the held save
+  S->>D: save: one transaction under the shop's advisory lock
+  S-->>A: saved card, receipt, Undo
 ```
 
-## ✨ What it does
+**The server prepares everything the screens show**: Indian money grouping (`₹12,34,567`), dates in both scripts, status and payment labels, ready sentences. The frontend only draws.
 
-<table>
-<tr><td width="50%" valign="top">
+## Tech stack
 
-### 🎙️ Voice-first
+| Layer         | Choice                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| App           | React 19, Vite 8, Tailwind 4, React Router 7, TanStack Query, installable PWA                   |
+| API           | Node 24, Fastify, TypeScript (strict), one workspace shared with the app (`shared/`)            |
+| Database      | Postgres 17 (Supabase in production, a container locally, PGlite in tests)                      |
+| Speech        | Browser Web Speech for the wake word and a keyless fallback; Sarvam saaras; Groq Whisper backup |
+| Understanding | Rules parser first; Groq then Gemini (Claude too on a developer machine); checks by code        |
+| Hosting       | Google Cloud Run in Mumbai; an AWS ECS Express Mode deploy script is also in the repo           |
+| Quality       | Biome, `tsc`, `node:test` for the API, Vitest for the app, a shell smoke test, GitHub Actions   |
 
-- Hindi, Hinglish and English, in Devanagari or Latin script
-- Indian numbers: _dedh hazaar_, _sava do hazaar_, _saadhe aath sau_, `₹1,500/-`, `2.5k`, `1.5 lakh`, _fifteen hundred_
-- A change of mind inside a sentence: _"1200, matlab 1500"_ → 1500
-- Places and landmarks: _Sector 12_, _Block C Rohini_, _mandir ke paas_
-- How it was paid (GPay, PhonePe, UPI, cash) is read, never filed as work
-- Spoken _haan / nahi_ answers a read-back; a question on the mic is answered by the mic
-- The reply comes back in the script the speaker used (`reply_lang`)
+## By the numbers
 
-</td><td width="50%" valign="top">
+All measured from this repository (`npm run check`, and counts of the files named).
 
-### 💰 Money that adds up
+| What                                         | Number                                                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Tests passing in `npm run check`             | **2,784** (backend 963, frontend 1,790, shared 3, infra 28); 5 more backend tests need a real Postgres and run in CI |
+| Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                           |
+| Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                    |
+| Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                               |
+| Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                    |
+| Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                 |
+| Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                    |
+| API routes                                   | **36**                                                                                                               |
+| Roles                                        | **3** (solo owner, manager, technician)                                                                              |
+| Source lines                                 | **about 115,000** (frontend 71.9k, backend 40.2k, infra 1.9k, shared 1.2k), tests included                           |
+| Tracked files                                | **840+**                                                                                                             |
 
-- Priced tasks as line items with a total and per-task minutes
-- Advance, part payment, discount, restatement and **due**, always derived
-- `Paid`, `Part paid`, `Pending` chips with icon and colour
-- A visit day and time (`kal subah 10 baje`)
-- Hisaab: earned, spent, kept, pending, average, by month
-- Customer page with totals; merge a duplicate customer
-- Export to CSV
+## Using it well
 
-</td></tr>
-<tr><td valign="top">
+### Voice tips
 
-### 🧾 A reply that says what happened
+- **Say the whole job in one breath**: who, what, how much, and what you got. Names are matched to your own customers and vehicles, and the app learns the spelling you correct.
+- **Say amounts any way**: _1500_, _pandrah sau_, _dedh hazaar_, _sava do hazaar_, _saadhe aath sau_, _2.5k_, _1.5 lakh_, _fifteen hundred_.
+- **Say how it was paid** (cash, GPay, PhonePe, UPI). It is read as a payment, never filed as work.
+- **Change your mind mid-sentence**: "1200, matlab 1500" keeps 1500.
+- **A question on the mic is answered on the mic**: "kiska paisa baaki hai?" is a question, not a job.
+- A wrong guess is never lost: the old value stays in the job's change log.
 
-- `receipt`: status, changes (before → after), reason, warnings, next actions
-- `heard`: the sentence with amounts, phone numbers and names marked, so a wrong one is caught at a glance
-- Undo, Commit, Cancel, Choose, Open job, Retry, Ask the manager, as ready chips
-- Safe offline retry: the same `client_id` saves once
+### Sentences that really work
 
-</td><td valign="top">
+These are from the project's golden set and sample lines, all read correctly by the rules.
 
-### 🤝 Around the mic
+| You say                                                        | What you get                                        |
+| -------------------------------------------------------------- | --------------------------------------------------- |
+| `Michael ke ghar TV repair 1000, fan 500, advance 300`         | Three tasks, ₹1,500 total, ₹300 advance, ₹1,200 due |
+| `Michael ne 500 aur diye`                                      | A payment of ₹500 on the same job                   |
+| `Sharma ji ki Swift, brake pad badle, pandrah sau rupaye`      | A ₹1,500 charge on Sharma ji's Swift                |
+| `Sharma ji ki WagonR ka kaam ho gaya, 1800 ka bill, 1000 mile` | Job done, ₹1,800 billed, ₹1,000 received, ₹800 due  |
+| `Iyer ji ki i20 ka AC compressor kharab hai, 8000 lagega`      | An estimate of ₹8,000 on the job                    |
+| `Khan sahab ki Splendor ke 800 cash mil gaye`                  | ₹800 received in cash                               |
+| `Mehta ji ke ghar MCB badli ₹350`                              | A job at Mehta ji's home                            |
+| `kiska paisa baaki hai?`                                       | Who owes you, with the total                        |
+| `kitne job late hain?` (manager)                               | A count, answered in the same reply                 |
+| `mera aaj ka kaam` (technician)                                | Today's own jobs                                    |
+| `nahi, 1200`                                                   | Corrects the amount of the job just saved           |
 
-- **Hints**: "try saying" sentences by screen and role
-- **Morning brief**: _2 jobs due today, ₹1,450 pending_
-- **Today strip**: sentences, jobs and money noted, taps saved
-- **Bill and reminder**: a ready message, a `wa.me` link and a UPI link
-- First-run sentences for a new user
+The app also shows a "Try saying" line for the screen you are on.
 
-</td></tr>
-<tr><td valign="top">
+### Shortcuts
 
-### 👥 Three roles
+| On the web app         | Does                                    |
+| ---------------------- | --------------------------------------- |
+| **Space**              | Start talking; press again to stop      |
+| **/**                  | Jump to the text box to type a sentence |
+| **Ctrl Z** (**Cmd Z**) | Undo the save just shown                |
+| **Esc**                | Close the reply                         |
 
-- **Solo owner**: jobs, money, Hisaab, Ask
-- **Manager**: approvals ("OK"), cost requests, late jobs, team view
-- **Technician**: _My work_ and the public **Work Passport** (no customer, price or phone ever shown)
+### Hands-free
 
-</td><td valign="top">
+Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for **"Hey KaamKosh"**, takes the sentence that follows in the same breath, reads it back and saves it. While a read-back waits, say **"hata do"** to cancel. It works in Chrome on Android and on desktop, and keeps listening only while the app is open. Notes for demoing it: [`docs/demo/hands-free-demo.md`](docs/demo/hands-free-demo.md).
 
-### 🛡️ Built to be trusted
+### Undo
 
-- One transaction per sentence under a per-shop advisory lock
-- Every query scoped by shop; a technician gets 403 on money
-- Rate limits on login and passport probes
-- Keys only in `.env`; never in a commit, a log or the client
-- 659 backend tests, plus a frontend suite and a smoke script
+- **Before it saves**: say "nahi" or "hata do" during the read-back.
+- **After it saves**: press **Ctrl Z** / **Cmd Z**, tap Undo on the reply, or say "nahi, 1200" to correct the amount. Every change keeps its old value in the change log.
 
-</td></tr>
-</table>
+## Try it: sign up with any number
 
-## 🔌 API at a glance
+There are no shared logins. Open the app and sign up with **any 10-digit mobile number**. No SMS is sent: the sign-up screen **shows a pretend OTP** on the next step, and you type it back. That same code logs you in later, and the login screen shows it again for your number.
 
-Full reference with every field: [`docs/api_completion.md`](docs/api_completion.md). Types: [`shared/types.ts`](shared/types.ts).
+This is the default build. To hide the codes (a real launch, once SMS is wired), start the server with `SHOW_OTP=false`: the code then goes only to the server log. `SIGNUP_OTP_IN_REPLY=false` hides it on the sign-up screen alone.
 
-| Area               | Endpoints                                                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Session**        | `POST /api/login` · `POST /api/signup` · `POST /api/signup/verify` · `GET /api/me` · `POST /api/logout` · `GET /api/health`                                                         |
-| **The mic**        | `POST /api/say` (audio or text, `hold`, `client_id`) · `POST /api/undo` · `POST /api/held/:id/commit` · `POST /api/held/:id/cancel`                                                 |
-| **Jobs**           | `GET /api/jobs` · `GET /api/jobs/:id` · `PATCH /api/jobs/:id` · `POST /api/jobs/:id/payment` · `POST /api/jobs/:id/confirm` · `POST /api/jobs/confirm` · `GET /api/jobs/export.csv` |
-| **Customers**      | `GET /api/customers/:id` · `POST /api/customers/:id/merge`                                                                                                                          |
-| **Learned words**  | `GET /api/words` · `DELETE /api/words?entity=&id=&alias=` (manager or solo)                                                                                                         |
-| **Manager**        | `GET /api/summary` · `POST /api/updates/:id/decision` (cost requests)                                                                                                               |
-| **Money**          | `GET /api/hisaab?month=` · `POST /api/ask` · `GET/DELETE /api/ask` (chat)                                                                                                           |
-| **Around the mic** | `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` · `GET /api/jobs/:id/bill?kind=bill\|remind`                                                                         |
-| **Work Passport**  | `GET /api/me/work` · `GET /api/passport/:token` (public)                                                                                                                            |
+A fresh account starts empty. Locally, `npm run seed:reset` wipes the database and loads the sample shops.
 
-Every `/api/say` reply has this shape:
+## Run it locally
 
-```jsonc
-{
-  "mode": { "speech": "sarvam", "nlu": "model", "limited": false },
-  "transcript": "Michael ke ghar TV repair 1000, fan 500, advance 300",
-  "reply": { "hi": "…", "en": "Saved. ₹1,500, ₹300 received, ₹1,200 due." },
-  "card": { "kind": "saved", "job": { "labels": { "total": "₹1,500", "due_amount": "₹1,200" } } },
-  "receipt": {
-    "status": "saved",
-    "ok": true,
-    "changes": [
-      /* before → after */
-    ],
-    "next": [
-      /* chips */
-    ]
-  },
-  "heard": { "text": "…", "spans": [{ "kind": "money", "value": 1000 }] },
-  "reply_lang": "en"
-}
-```
-
-## 🗂️ Repository layout
-
-| Folder                  | What it holds                                                                                                                    |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [`backend/`](backend)   | The API (Fastify, Postgres/PGlite). `say/` is the understanding pipeline, `routes/` the HTTP surface, `insights/` Hisaab and Ask |
-| [`frontend/`](frontend) | The installable web app (React, Vite, PWA). Draws what the API sends                                                             |
-| [`shared/`](shared)     | Types, labels and sample sentences used by every app                                                                             |
-| [`canvas/`](canvas)     | The screen designs (one HTML file per screen, mobile and web, हिं and EN)                                                         |
-| [`docs/`](docs)         | Specs, system design, API reference, decisions, bug log, plans                                                                   |
-| [`infra/`](infra)       | Dockerfiles, nginx, the AWS and Google Cloud deploys                                                                             |
-| [`scripts/`](scripts)   | `smoke.sh`, the end-to-end check run by CI and before a release                                                                  |
-| `mobile/`               | React Native app (not started)                                                                                                   |
-
-## ⚙️ Run it
-
-Node 24 (`nvm use`) and Docker Desktop (not Podman).
+Node 24 (`nvm use`) and Docker Desktop.
 
 ```bash
-cp .env.example .env
-docker compose up -d db
-npm install
-npm run dev:backend          # API on http://localhost:8080 (compose: 8081)
-npm run dev:frontend         # app on http://localhost:5173
+cp .env.example .env          # every key is optional: with none, typing and the rules parser still work
+docker compose up -d --build  # db + api + web
+open http://localhost:8080    # the app, with /api passed to the API: one origin
 ```
 
-The whole app as judges run it: `docker compose up`, then http://localhost:8080 (`web`, with `/api` passed to `api`; one origin, no CORS). The API alone is on http://localhost:8081.
+Or run the pieces for development:
 
-| Variable (in `.env`, never committed)                       | What it does                                                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)                                                                    |
-| `SARVAM_API_KEY`                                            | Speech to text. Empty: Groq's Whisper hears (needs `LLM_API_KEY`); none of the two: the mic is hidden, typing still works |
-| `WHISPER_MODEL`                                             | Optional. Overrides the Whisper backup model                                                                              |
-| `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone                                                         |
-| `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                |
-| `LIVE_URL`                                                  | Base of the Work Passport link                                                                                            |
-| `API_BIND`, `WEB_PORT`, `API_PORT`                          | Network exposure and ports                                                                                                |
+```bash
+docker compose up -d db
+npm install
+npm run dev:backend           # API on http://localhost:8080
+npm run dev:frontend          # app on http://localhost:5173
+VITE_API=mock npm run dev:frontend   # the app alone, answered by an in-browser mock
+```
 
-Frontend with no backend: `VITE_API=mock npm run dev:frontend`.
+| Variable (in `.env`, never committed)                       | What it does                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)                                                                                                       |
+| `SARVAM_API_KEY`                                            | Speech to text. Empty: Groq's Whisper hears (needs `LLM_API_KEY`); neither: the mic falls back to the browser's own speech, or hides, and typing still works |
+| `WHISPER_MODEL`                                             | Optional. Overrides the Whisper backup model                                                                                                                 |
+| `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone                                                                                            |
+| `LLM_ORDER`                                                 | Optional. Narrows or reorders the providers (the live link uses `groq,gemini`)                                                                               |
+| `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                                                   |
+| `LIVE_URL`                                                  | Base of the Work Passport link                                                                                                                               |
+| `SHOW_OTP`, `SIGNUP_OTP_IN_REPLY`                           | `false` hides the pretend OTP (see above). Default: shown                                                                                                    |
+| `API_BIND`, `WEB_PORT`, `API_PORT`                          | Network exposure and ports                                                                                                                                   |
+
+Where to get each key and what it costs: [`docs/architecture/infra-setup.md`](docs/architecture/infra-setup.md).
 
 ### Test
 
 ```bash
-DATABASE_URL=postgres://kaamkosh:kaamkosh@localhost:5442/kaamkosh_test npm run check   # lint + types + all tests
-scripts/smoke.sh                                                                          # end-to-end against a running stack
+npm run check          # Biome, types, and every test (API, app, shared, infra scripts)
+scripts/smoke.sh       # end-to-end against a running stack
 ```
 
-## 🚢 Deploy changes
+Set `DATABASE_URL` to a Postgres (as CI does) to run the 5 tests that need a real one.
 
-The live app is one container on **Google Cloud Run**: the API and the built web app together, from [`infra/Dockerfile`](infra/Dockerfile). Pushing a branch whose name starts with `release-` builds that image and puts it live ([`infra/gcp/cloudbuild.yaml`](infra/gcp/cloudbuild.yaml)). The one-time setup (project, keys, first deploy, the trigger) is in [`infra/gcp/README.md`](infra/gcp/README.md).
+## Deploy
 
-**1. Get the change onto `main`** and wait for CI to pass. The release build does not run the tests and does not wait for CI.
-
-**2. Cut a release branch and push it.** The push is the deploy.
+The live app is one container on **Google Cloud Run** (Mumbai): the API and the built web app together. Pushing a branch whose name starts with `release-` builds the image and puts it live ([`infra/gcp/cloudbuild.yaml`](infra/gcp/cloudbuild.yaml)). The release build does not run the tests: get the change onto `main` and wait for CI first.
 
 ```bash
 git checkout main && git pull
 git checkout -b release-v1.0.2
-git push -u origin release-v1.0.2
+git push -u origin release-v1.0.2          # the push is the deploy
+curl https://<your-address>/api/health      # 200, with the mode and the features
+scripts/smoke.sh https://<your-address>     # optional: saves a few lines and undoes each one
 ```
 
-A fix for a release that is already out: commit it on that release branch and push. Every push to a `release-*` branch deploys.
-
-**3. Watch the build** in the Google Cloud console under Cloud Build, History. It takes a few minutes: check, build, push, deploy. The new version takes the traffic only once it has started, so a build that fails leaves the old version serving.
-
-**4. Check the live app.**
-
-```bash
-curl https://<your-address>/api/health          # 200, with the mode and the features
-scripts/smoke.sh https://<your-address>         # optional: saves a few lines and undoes each one
-```
-
-Then open the app, log in and say one sentence. An installed app picks the new version up by itself the next time it is opened.
-
-**5. Roll back** if something is wrong: in the console open Cloud Run, the `kaamkosh` service, Revisions, and send all traffic to the previous revision. Or:
+Roll back by sending all traffic to the previous revision in the Cloud Run console, or:
 
 ```bash
 gcloud run revisions list --service=kaamkosh --region=asia-south1
 gcloud run services update-traffic kaamkosh --region=asia-south1 --to-revisions=<revision>=100
 ```
 
-Traffic then stays on that revision, also after later deploys, until you send it back to the newest one with `gcloud run services update-traffic kaamkosh --region=asia-south1 --to-latest`.
-
 | What changed                                                  | What to do                                                            |
 | ------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Code, in `frontend/`, `backend/` or `shared/`                 | Push a `release-*` branch                                             |
+| Code in `frontend/`, `backend/` or `shared/`                  | Push a `release-*` branch                                             |
 | The database schema (`backend/src/schema.sql`)                | Nothing extra: the server applies it when it starts                   |
 | A key in `.env`                                               | `npm run deploy:gcp -- secrets`, then `npm run deploy:gcp -- service` |
 | A setting in `infra/gcp/deploy.env` (`LIVE_URL`, `LLM_ORDER`) | `npm run deploy:gcp -- service`                                       |
 | Anything, without Cloud Build                                 | `npm run deploy:gcp -- all` builds on this machine and deploys        |
 
-Try the exact image on this machine before a risky release: [`infra/gcp/README.md`](infra/gcp/README.md#try-the-image-on-this-machine-first).
+Details and a local image test: [`infra/gcp/README.md`](infra/gcp/README.md). The same app can go to AWS (ECS Express Mode) with `npm run deploy:aws -- all`: see [`infra/aws/README.md`](infra/aws/README.md).
 
-## 📲 Install it on a phone
+### Install it on a phone
 
-KaamKosh is a web app that installs from the browser, with no app store. Open the live address (the `https://...run.app` one, or your own domain) on the phone and follow the steps for it. The address must be the HTTPS one: the mic and the install both need it.
+KaamKosh installs from the browser, with no app store. Use the HTTPS address: the mic and the install both need it.
 
-**Android (Chrome)**
+- **Android (Chrome)**: open the address, tap the **⋮** menu, then **Add to Home screen** or **Install app**.
+- **iPhone and iPad (Safari)**: tap **Share**, then **Add to Home Screen**, then **Add**.
+- **Allow the microphone** when asked, or the mic cannot hear. It stays logged in for 30 days of use.
+- Updates arrive by themselves the next time the app opens online. With no connection it opens but cannot save.
 
-1. Open the live address in Chrome.
-2. Tap the **⋮** menu at the top right.
-3. Tap **Add to Home screen**, then **Install**. Some versions of Chrome show **Install app** in the menu instead, or offer the install in a bar at the bottom of the page.
-4. KaamKosh is now on the home screen and in the app list. Open it from there: it runs full screen, without the browser's bars.
+## Repository layout
 
-Samsung Internet, Edge and Firefox have the same thing in their own menus, usually as **Add to Home screen** or **Install**.
+| Folder                  | What it holds                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [`backend/`](backend)   | The API (Fastify, Postgres/PGlite). `src/say/` is the understanding pipeline, `routes/` the HTTP surface, `insights/` Hisaab and Ask |
+| [`frontend/`](frontend) | The installable web app (React, Vite, PWA). It draws what the API sends                                                              |
+| [`shared/`](shared)     | Types, labels, trades and sample sentences used by every app                                                                         |
+| [`canvas/`](canvas)     | The screen designs, one HTML file per screen, mobile and web, Hindi and English                                                      |
+| [`docs/`](docs)         | Product, architecture, design, engineering, localisation and demo documents ([index](docs/README.md))                                |
+| [`infra/`](infra)       | Dockerfiles, nginx, the Google Cloud and AWS deploys                                                                                 |
+| [`scripts/`](scripts)   | `smoke.sh`, the end-to-end check run by CI and before a release                                                                      |
 
-**iPhone and iPad (Safari)**
+## Documentation
 
-1. Open the live address in Safari.
-2. Tap the **Share** button (the square with an arrow pointing up).
-3. Scroll down and tap **Add to Home Screen**, then **Add**.
-4. Open KaamKosh from the home screen.
+Everything is indexed in [`docs/README.md`](docs/README.md). The ones to open first:
 
-iOS never offers the install by itself; it is always through Share. On iOS 16.4 and later the same Share step works from Chrome and Edge too.
+| Doc                                                                                          | What it is                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [`docs/architecture/api_completion.md`](docs/architecture/api_completion.md)                 | **The API reference**, with a typical client flow  |
+| [`docs/architecture/kaamkosh-system-design.md`](docs/architecture/kaamkosh-system-design.md) | System design: pipeline, rules, state, data model  |
+| [`docs/product/kaamkosh-specs.md`](docs/product/kaamkosh-specs.md)                           | Product specs per screen                           |
+| [`docs/engineering/frontend-handoff.md`](docs/engineering/frontend-handoff.md)               | What changed in the backend, for the frontend team |
+| [`docs/engineering/bug-log.md`](docs/engineering/bug-log.md)                                 | Every bug found, and the rule it left              |
+| [`docs/engineering/golden-set.md`](docs/engineering/golden-set.md)                           | The sentence set the models are measured with      |
+| [`docs/architecture/coverage-matrix.md`](docs/architecture/coverage-matrix.md)               | What can be said, by role and situation            |
+| [`docs/localisation/localisation-plan.md`](docs/localisation/localisation-plan.md)           | The five languages and what is still a draft       |
+| [`docs/pitch/KaamKosh-pitch-deck.html`](docs/pitch/KaamKosh-pitch-deck.html)                 | The pitch deck                                     |
 
-**After installing**
+## Status
 
-- **Allow the microphone** the first time the app asks, or the mic button cannot hear. If it was refused on Android: long-press the icon, App info, Permissions. On iPhone the app asks again the next time the mic is used; if it does not, remove the app and add it again.
-- **Log in once.** The app stays logged in on that phone until it has gone unused for 30 days.
-- **Updates need nothing from you.** After a deploy the app fetches the new version the next time it is opened with a connection.
-- **With no connection** the app still opens, but it cannot save or load work until the phone is back online.
-- **To remove it**, long-press the icon and choose Uninstall (Android) or Remove App (iPhone). The work stays on the server.
+Hindi and English are the reviewed languages. Kannada, Bengali and Tamil are drafts written by a model and still need a native speaker ([`docs/localisation/native-review/`](docs/localisation/native-review)). The sign-up OTP is a pretend one until SMS is wired.
 
-## 📚 Documentation
-
-| Doc                                                                                                                      | What it is                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| [`docs/frontend-handoff.md`](docs/frontend-handoff.md)                                                                   | **Frontend team: start here.** What changed, what to read                             |
-| [`docs/api_completion.md`](docs/api_completion.md)                                                                       | **The API reference**, with a typical client flow                                     |
-| [`docs/kaamkosh-system-design.md`](docs/kaamkosh-system-design.md)                                                       | System design: pipeline, rules, state, data model                                     |
-| [`docs/kaamkosh-specs.md`](docs/kaamkosh-specs.md)                                                                       | Product specs per screen                                                              |
-| [`docs/frontend-integration-notes.md`](docs/frontend-integration-notes.md)                                               | How the app maps the server's shapes                                                  |
-| [`docs/design-decisions.md`](docs/design-decisions.md) · [`docs/bug-log.md`](docs/bug-log.md)                            | Why things are the way they are; every bug found                                      |
-| [`docs/design-critique-2026-11-28.md`](docs/design-critique-2026-11-28.md)                                               | Product-design critique that shaped the backend                                       |
-| [`docs/design-vs-api-audit-2026-11-28.md`](docs/design-vs-api-audit-2026-11-28.md)                                       | Screen-by-screen audit of the API against the designs                                 |
-| [`docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`](docs/superpowers/plans/2026-11-28-voice-first-accuracy.md) | The phased plan for voice accuracy                                                    |
-| [`docs/coverage-matrix.md`](docs/coverage-matrix.md) · [`docs/golden-set.md`](docs/golden-set.md)                        | What can be said by role and situation; the sentence set the models are measured with |
-| [`docs/designs/phase5-shop-word-memory.md`](docs/designs/phase5-shop-word-memory.md)                                     | Design of the per-shop word memory                                                    |
-| [`docs/infra-setup.md`](docs/infra-setup.md)                                                                             | Keys, providers, hosting                                                              |
-
-## 🧭 Status and roadmap
-
-| Phase          | What                                                              | Status                            |
-| -------------- | ----------------------------------------------------------------- | --------------------------------- |
-| 1              | Read-back, receipt, money model, display-ready data               | ✅ done                           |
-| Around the mic | Hints, brief, today strip, bill/remind, `heard`, `reply_lang`     | ✅ done                           |
-| 2              | **Reading India**: numbers, places, payment words, change of mind | ✅ done                           |
-| 3              | One mic for every action (questions answered in the same reply)   | ✅ done                           |
-| 4              | Receipt, quiet repair ("nahi, doosra wala"), sentence trace       | ✅ done                           |
-| 5              | A memory of each shop's words (`/api/words`)                      | ✅ done                           |
-| 6              | Hearing: Whisper backup, exact words kept                         | ✅ done                           |
-| 7              | Coverage matrix and the review fixes                              | ✅ done (reviews go on)           |
-| 8              | Golden set that measures the models                               | ✅ done; a real-model run is left |
-| Deploy         | AWS deploy, final reseed, smoke run on the live link              | ⏳ Monday afternoon               |
-
-The hackathon build is due **Mon 30 Nov 2026**.
-
-## 🙌 Built for
+## Built for
 
 Indian tradespeople who run their work from a phone and a memory. Built for the **Wispr Flow voice hackathon** by team **Shard Spartans**.
 
-<div align="center"><sub>Say it once. KaamKosh remembers.</sub></div>
+<div align="center"><sub>Hands busy. Just say it.</sub></div>

@@ -2,7 +2,7 @@
 
 ## Canvas
 
-**Newer canvas (29 Nov): "KaamKosh webapp design", https://claude.ai/artifact/8fbjnYfrVy2SffQxeP9Kaf, 54 English screens. What it still lacks is in [design-gap-for-biswa.md](design-gap-for-biswa.md).**
+**Newer canvas (29 Nov): "KaamKosh webapp design", https://claude.ai/artifact/8fbjnYfrVy2SffQxeP9Kaf, 54 English screens. What it still lacks is in [design-gap-for-biswa.md](../product/design-gap-for-biswa.md).**
 
 **v2:** "KaamKosh · Final screens v2", https://claude.ai/artifact/PYgB6E14JRC2acNES5XkbE. Private to Biswa until he shares it. 150 artboards on four pages: Phone · हिंदी (57 screens and 2 app icons), Phone · English (57), Web · हिंदी (17), Web · English (17). Every screen is drawn once in each language. The main path plays as a click-through from the language screen.
 

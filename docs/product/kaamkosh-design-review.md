@@ -31,7 +31,7 @@ This is what to design. Sections 1 to 7 are the brief. Section 8 has the message
 | Decision | What it means for the design |
 |---|---|
 | **A full app, with no demo mode** | Everyone logs in with a mobile number and an OTP. No demo label, no sample chips, no user switch, no Reset, no reviewer guide inside the app. A demo shows each person by logging in as them |
-| **Login with a mock OTP** | Five sample users, each with a fixed number and OTP. The screen never shows the OTP; the README lists them |
+| **Login with a mock OTP** | Five sample users, each with a fixed number and OTP. The screen never shows the OTP; the team keeps them privately |
 | **One shared database** | Everyone logged in as one user sees the same jobs, as in a real app |
 | **One language at a time** | The user picks हिं or EN in the account menu. Each screen shows only that language. Draw every screen in Hindi, and the main ones again in English |
 | **Voice first, balanced** | The mic is the main control on every screen. Short words and clear icons together: never an icon alone where meaning matters, never a paragraph |
@@ -272,11 +272,11 @@ Use the real seed so the design matches the app (system design, section 10).
 
 | Login | Number | OTP | Lands on |
 |---|---|---|---|
-| Imran, electrician | 90000 00001 | 1111 | His jobs |
-| Meena, manager | 90000 00002 | 2222 | Meena Service Centre |
-| Raju, technician | 90000 00003 | 3333 | Meena Service Centre |
-| Salim, technician | 90000 00004 | 4444 | Meena Service Centre |
-| Deepak, technician | 90000 00005 | 5555 | Meena Service Centre |
+| Imran, electrician | (seeded) | (private) | His jobs |
+| Meena, manager | (seeded) | (private) | Meena Service Centre |
+| Raju, technician | (seeded) | (private) | Meena Service Centre |
+| Salim, technician | (seeded) | (private) | Meena Service Centre |
+| Deepak, technician | (seeded) | (private) | Meena Service Centre |
 
 The numbers and OTPs are a proposal. Hisaab's numbers in mockup 11 are samples; the seed decides the real ones: about 90 jobs for Imran over six months and older job cards 61 to 116 for the shop, with parts costs. **Imran's customers:** Sharma ji (Sector 12) twice before, the last "पंखे का regulator बदला"; Gupta ji once; Mehta, Yadav, Bose, Nair and Rao ji; two jobs बाकी. **Job cards:** 141 Sharma ji, Swift (1234), नया, Raju, due कल, complaint "brake से आवाज़ आ रही है", no updates; 140 Sharma ji, WagonR (4321), काम चालू, Salim, आज; 139 Khan sahab, Splendor (2468), parts का wait, Deepak, late, needs chain set, ₹1,800 खर्चा; 138 Iyer ji, i20 (7788), parts का wait, Raju, कल, battery ₹4,500 खर्चा; 137 Joshi ji, Pulsar (9090), parts का wait, Salim; 136 Patel ji, Alto (3141), काम चालू, Deepak, late; 135 Singh ji, Bolero (5566), काम चालू, Raju, आज; 133 and 134 completed today.
 

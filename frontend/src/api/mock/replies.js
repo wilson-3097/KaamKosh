@@ -1,6 +1,6 @@
 // The lines the app says, in Hindi (Devanagari only) and English.
-// Wording: docs/kaamkosh_design_system.md "Lines the app says", then the backend's reply templates
-// after the Devanagari pass of docs/screens-vs-api-gap.md.
+// Wording: docs/design/kaamkosh_design_system.md "Lines the app says", then the backend's reply templates
+// after the Devanagari pass of docs/architecture/screens-vs-api-gap.md.
 
 import { money } from "@/lib/format.js";
 

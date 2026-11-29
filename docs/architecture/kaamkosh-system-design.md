@@ -11,7 +11,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Decision | What it changes here |
 |---|---|
 | No demo mode. It is a full app | No demo label, no "key not set" or "today's limit reached" line, no visitor copies or their codes, no 14-day cleanup, no Reset, no user switch, no `POST /api/session`, no sample chips, no reviewer's guide in the app, no joining a copy with a code (2, 8, 9, 12) |
-| Login with a mobile number and a mock OTP | The team's five seeded users, listed in the README and the deck, and four judge kits of three users each, listed in the deck and the submission notes. All have fixed numbers and OTPs, never shown on screen. No SMS. `POST /api/login`, `GET /api/me` with a token, `POST /api/logout` (8, 9). Login is P0 |
+| Login with a mobile number and a mock OTP | The team's five seeded users, kept privately by the team, and four judge kits of three users each, also private. All have fixed numbers and OTPs, never shown on screen. No SMS. `POST /api/login`, `GET /api/me` with a token, `POST /api/logout` (8, 9). Login is P0 |
 | One shared database | Within one world (the team's, or a judge kit's), everyone logged in as Imran sees the same data. The seed runs once, on an empty database. The team reseeds with `npm run seed:reset`, never from the app (9, 10, 12) |
 | Judge kits (27 Nov night) | Four more copies of the sample world, one per judge kit, each with Imran, Raju and Meena logins. Isolation is by shop, so nothing new is needed beyond the seed (9, 10) |
 | Reloading and limits (27 Nov night) | Reseed once, just before submitting, never during judging. Login tries are counted per number and IP address. A daily voice cap of 100 sentences per user, a proposal; the providers' daily counters guard spending (9). Nothing limits a judge (Wilson, 27 Nov night): judge-kit users have no voice cap, and the provider counters and key balances are sized so judging cannot reach them |
@@ -19,7 +19,7 @@ The backend is one API with no UI code in it. The installable web app uses it no
 | Sign-up stays P1 item 9, built last | Unchanged |
 | First screen | `docker compose up` with no keys shows the login screen. CI logs in as Imran, then finds "Sharma" (12) |
 | Laptop | The same phone-width column, centred, with nothing beside it (8) |
-| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Supabase's free Postgres in Mumbai on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs on AWS (Amazon ECS Express Mode) in Mumbai, one task kept running (hosting moved from Google Cloud Run to AWS on 28 Nov). Neon was dropped for Supabase: no Mumbai region, and its free plan sleeps after 5 idle minutes. Providers, costs and setup: `docs/infra-setup.md`. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
+| Postgres and serverless (27 Nov night) | Postgres instead of a SQLite file: Supabase's free Postgres in Mumbai on the live link, a Postgres container in `docker compose`, PGlite in tests. The same Docker image runs on AWS (Amazon ECS Express Mode) in Mumbai, one task kept running (hosting moved from Google Cloud Run to AWS on 28 Nov). Neon was dropped for Supabase: no Mumbai region, and its free plan sleeps after 5 idle minutes. Providers, costs and setup: `docs/architecture/infra-setup.md`. Trade fields sit in `jsonb` for future professions. Firebase was dropped: Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys (1, 7, 12) |
 | Hisaab and chat (27 Nov night) | P1 item 10: a Hisaab screen of six insights, a parts cost amount and work types. P1 item 11, after it: a chat for questions about one's own work and money. The model only reads the question into a fixed query; code counts; templates word the answer (6.7) |
 | Kept from earlier today | One language on screen, picked with the हिं · EN switch in the account menu |
 | Screens | The design brief, `kaamkosh-design-review.md`, with its mockups: short words and icons together. The reply sheet shows a badge, a title, the reply line, what was saved, Undo and OK; the line is also spoken on a phone. Typing is behind a Type button beside the mic (6.6, 8) |
@@ -661,7 +661,7 @@ Every say reply also carries `heard` (the sentence with amounts, phone numbers a
 
 ### 6.9 One mic for every action, receipts, quiet repair (Phases 3 and 4)
 
-**One mic.** Every action has a sentence (sections 4.1 and the coverage matrix in `docs/coverage-matrix.md`). A question is answered in the say reply itself: a Hisaab question carries `insight` (the same chart-ready result as `/api/ask`), "kya hua?" reads the job back, "mera aaj ka kaam" lists the speaker's open jobs. "Yeh job ..." with no name and no job page means the job this session just touched in the last two minutes (the 2-minute rule), for removing, editing, scheduling and "kya hua?". The commands that a model reads badly (counts, today, status, own work, removal, edits, scheduling, decisions) are decided by the rules alone: `rulesDecide` in `say/reconcile.ts` skips the model call for them.
+**One mic.** Every action has a sentence (sections 4.1 and the coverage matrix in `docs/architecture/coverage-matrix.md`). A question is answered in the say reply itself: a Hisaab question carries `insight` (the same chart-ready result as `/api/ask`), "kya hua?" reads the job back, "mera aaj ka kaam" lists the speaker's open jobs. "Yeh job ..." with no name and no job page means the job this session just touched in the last two minutes (the 2-minute rule), for removing, editing, scheduling and "kya hua?". The commands that a model reads badly (counts, today, status, own work, removal, edits, scheduling, decisions) are decided by the rules alone: `rulesDecide` in `say/reconcile.ts` skips the model call for them.
 
 **Roles.** A technician may fix a misheard name or a plate, set a due day, take a job for themselves and add work; the customer's phone and place, removing a job and the accounts are the manager's or the owner's, and each refusal says "Only the manager can do this." (reply 33).
 
@@ -675,7 +675,7 @@ Every say reply also carries `heard` (the sentence with amounts, phone numbers a
 
 ### 6.10 A memory of each shop's words (Phase 5)
 
-`customer.aliases` and `machine.aliases` hold up to five spellings the speech service gave that the shop then fixed ("Sharman ji" for "Sharma ji"). They are learned in the same transaction as the fix, from a typed rename and from "nahi, Verma ji", only when the old name sounds like the new (`aliasWorthKeeping` in `say/names.ts`: loose-equal, not equal, four letters or more, no digit) and is not another entry's exact name. They live on the row, so they go with it, and `mergeCustomers` unions them. `sameStrict` matches an alias as it matches the name, so the rules path, the checks and the model path (where an entry's alias counts as its name said, and each entry carries `heard_as`) find the customer. If an alias also equals another entry's name, both entries match and the existing "Which job?" question is asked. Sarvam's key terms list the names that were misheard first, once each. `GET /api/words` and `DELETE /api/words` let the owner or manager see and remove them. Design and reviews: `docs/designs/phase5-shop-word-memory.md`.
+`customer.aliases` and `machine.aliases` hold up to five spellings the speech service gave that the shop then fixed ("Sharman ji" for "Sharma ji"). They are learned in the same transaction as the fix, from a typed rename and from "nahi, Verma ji", only when the old name sounds like the new (`aliasWorthKeeping` in `say/names.ts`: loose-equal, not equal, four letters or more, no digit) and is not another entry's exact name. They live on the row, so they go with it, and `mergeCustomers` unions them. `sameStrict` matches an alias as it matches the name, so the rules path, the checks and the model path (where an entry's alias counts as its name said, and each entry carries `heard_as`) find the customer. If an alias also equals another entry's name, both entries match and the existing "Which job?" question is asked. Sarvam's key terms list the names that were misheard first, once each. `GET /api/words` and `DELETE /api/words` let the owner or manager see and remove them. Design and reviews: `docs/design/designs/phase5-shop-word-memory.md`.
 
 ### 6.11 Hearing: Sarvam, Whisper, the exact words (Phase 6)
 
@@ -890,24 +890,24 @@ An example of `saved`, as the app writes it:
 
 ## 9. Users, login and sessions
 
-The team's five users are seeded (10), each with a fixed mobile number and a fixed mock OTP, and so are four judge kits (below). **The numbers are a proposal; Wilson may change them.** The team's logins are listed in the README and the deck, the kits in the deck and the submission notes. None is ever shown on screen.
+The team's five users are seeded (10), each with a fixed mobile number and a fixed mock OTP, and so are four judge kits (below). **The numbers are a proposal; Wilson may change them.** The logins are kept privately by the team and are not published. None is ever shown on screen.
 
 | User | Mobile number | OTP | Role |
 |---|---|---|---|
-| Imran | 90000 00001 | 1111 | Solo electrician |
-| Meena | 90000 00002 | 2222 | Manager, Meena Service Centre |
-| Raju | 90000 00003 | 3333 | Technician |
-| Salim | 90000 00004 | 4444 | Technician |
-| Deepak | 90000 00005 | 5555 | Technician |
+| Imran | (seeded) | (private) | Solo electrician |
+| Meena | (seeded) | (private) | Manager, Meena Service Centre |
+| Raju | (seeded) | (private) | Technician |
+| Salim | (seeded) | (private) | Technician |
+| Deepak | (seeded) | (private) | Technician |
 
 Each judge kit is its own copy of the sample world (10), in shops of its own, with three logins. Salim and Deepak are members there with no login.
 
 | Kit | Imran, solo | Raju, technician | Meena, manager |
 |---|---|---|---|
-| Judge 1 | 90000 10001 · 7101 | 90000 20001 · 7201 | 90000 30001 · 7301 |
-| Judge 2 | 90000 10002 · 7102 | 90000 20002 · 7202 | 90000 30002 · 7302 |
-| Judge 3 | 90000 10003 · 7103 | 90000 20003 · 7203 | 90000 30003 · 7303 |
-| Judge 4 | 90000 10004 · 7104 | 90000 20004 · 7204 | 90000 30004 · 7304 |
+| Judge 1 | (private) | (private) | (private) |
+| Judge 2 | (private) | (private) | (private) |
+| Judge 3 | (private) | (private) | (private) |
+| Judge 4 | (private) | (private) | (private) |
 
 | Matter | Rule |
 |---|---|
@@ -987,7 +987,7 @@ The time is in the two network calls, not in the database: an in-process file da
 
 | Matter | Rule |
 |---|---|
-| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5442, since 5432 and 5433 are often taken by other Postgres servers), and shows the login screen on port 8080. Imran's number and OTP open his Jobs screen. The README lists the five logins |
+| Start | `docker compose up` on a fresh clone, with no keys and no uncommitted file, starts two services, `api` and `db` (Postgres 17, data on a named volume, its port bound to localhost only, on 5442, since 5432 and 5433 are often taken by other Postgres servers), and shows the login screen on port 8080. Imran's seeded login (kept privately) opens his Jobs screen |
 | Keys | All optional in compose (`${SARVAM_API_KEY:-}`, `${ANTHROPIC_API_KEY:-}`, `${LLM_API_KEY:-}`, `${GEMINI_API_KEY:-}`). `DATABASE_URL` defaults to compose's `db`; on AWS it is Supabase's session pooler connection string (IPv4, port 5432), kept in AWS Secrets Manager with the other keys. API clients are created per request, never at start. `LIVE_URL` is not a secret: its value is committed in `docker-compose.yml`. It builds `passport_url` (P1 item 8) and nothing else. `CORS_ORIGINS` is empty by default. `LIVE_URL` is the web app's address; while the API container serves the web files it is also the API's address |
 | Image | Debian-slim Node image, not Alpine. Dependencies and the web app are installed and built inside the image, and the API serves the built files from `WEB_DIR` (leave it empty to run the API alone). `WEB_DIR` is set in the Dockerfile to the folder the web build was copied to. With it set, a GET outside `/api` returns the matching file, or `index.html` when there is none. Everything under `/api` is the API only: an unknown path there answers 404 `not_found` as JSON; `.dockerignore` excludes `node_modules`. The database driver is plain JavaScript, so the image needs no compiler |
 | Server | Listens on `0.0.0.0`. The seed needs no manual step: it runs by itself on an empty database (10) |
@@ -995,7 +995,7 @@ The time is in the two network calls, not in the database: an in-process file da
 | CI | On every push: `docker compose up`; fetch `/` and check that it answers 200 with HTML, and that the first script the page names also answers 200; check that `GET /api/me` with no token answers 401; call `POST /api/login` with Imran's number and OTP, then `/api/jobs` with the token it returned, and find "Sharma". Then the automated tests (14) |
 | Secrets | Never in the repo or in any app. `.env.example` only. Keys live in the host's settings |
 | Spending | A cap at each provider from the day the key is made, the counters in section 9, and a look at the balance every morning |
-| Hosting | AWS in Mumbai (`ap-south-1`): Amazon ECS Express Mode, deployed from a team laptop with `npm run deploy:aws -- all` (`infra/aws/`): one Fargate task behind a managed load balancer, always running (`minTaskCount` and `maxTaskCount` 1), so no judge waits for a cold start, and login tries are counted in memory. Express Mode gives HTTPS on its own address. The team's AWS credits pay for it; set a budget alert on day one. Keys and `DATABASE_URL` live in AWS Secrets Manager, one secret each, read when a task starts. Supabase's Postgres in Mumbai (`ap-south-1`) holds the data: always on, paused only after a week with no activity. Setup: `docs/infra-setup.md` and `infra/aws/README.md` |
+| Hosting | AWS in Mumbai (`ap-south-1`): Amazon ECS Express Mode, deployed from a team laptop with `npm run deploy:aws -- all` (`infra/aws/`): one Fargate task behind a managed load balancer, always running (`minTaskCount` and `maxTaskCount` 1), so no judge waits for a cold start, and login tries are counted in memory. Express Mode gives HTTPS on its own address. The team's AWS credits pay for it; set a budget alert on day one. Keys and `DATABASE_URL` live in AWS Secrets Manager, one secret each, read when a task starts. Supabase's Postgres in Mumbai (`ap-south-1`) holds the data: always on, paused only after a week with no activity. Setup: `docs/architecture/infra-setup.md` and `infra/aws/README.md` |
 | Cold start | One ECS task stays running and Supabase does not sleep, so no request waits for a wake-up. Measure the first request on the live link anyway |
 | The database | On Supabase. Take a `pg_dump` before a risky change; a reseed rebuilds the sample data. Every table has row-level security on with no policies: the app's role owns the tables and is unaffected, and Supabase's web API sees nothing. Avoid table changes once Sunday's tests have begun: a table change needs a reseed, which wipes everything testers and judges did |
 | Uptime | An outside check (UptimeRobot's free plan) calls `/api/health` every 5 minutes until the finale. `/api/health` runs `SELECT 1`, so the check also keeps Supabase active |
@@ -1049,8 +1049,8 @@ These rough figures add up to about 64 hours. Three people working Friday evenin
 | Chat (P1 item 11) | The no-key rules read the plain forms of Appendix B. A query with an unknown enum, a ref from another shop, a future range or a range over 24 months gets reply 47. Every chat answer equals `metrics.ts` for the same query, and so Hisaab's figure. Each query shape gets its `kind`. Every number in a reply is in its result. A period wholly before the shop's first record gets reply 49; one that starts before it is labelled from that day; a comparison with an empty side and an average with no jobs get reply 50. No chat template, in either language, contains "is not", "isn't", "nahi hai" or "नहीं है". A follow-up reuses the last query. No table but `chat_message` and `request_log` changes. A work sentence gets reply 48 |
 | Model limits (4.6) | A fake model returns hostile output: a ref from another shop, a `shop_id` field, SQL text in `work_done`, an amount that was not said, an unknown intent. No row of another shop changes, the amount is dropped with reply 4, and the saved update holds only the transcript's words. The same output on `/api/ask` gets reply 47 and changes no table but `chat_message` and `request_log` |
 | Daily cap | A user over the cap gets `speech: "none"` and `limited: true`, typed sentences still save, and another user keeps the mic. A judge-kit user is never capped |
-| Golden set (Phase 8) | `say/golden.ts`: 124 sentences of five trades in three scripts, read by the rules in every `npm run check`, with a ratchet against `golden.baseline.json` (`docs/golden-set.md`) |
-| Coverage matrix (Phase 7) | `routes/matrix.test.ts`: every action for each role that has it, in each script it is said in; 70 cells (`docs/coverage-matrix.md`) |
+| Golden set (Phase 8) | `say/golden.ts`: 124 sentences of five trades in three scripts, read by the rules in every `npm run check`, with a ratchet against `golden.baseline.json` (`docs/engineering/golden-set.md`) |
+| Coverage matrix (Phase 7) | `routes/matrix.test.ts`: every action for each role that has it, in each script it is said in; 70 cells (`docs/architecture/coverage-matrix.md`) |
 | Model test set | About 20 real sentences with the expected output, used to pick the model and to catch prompt changes |
 
 ## 15. Test first on a real Android phone

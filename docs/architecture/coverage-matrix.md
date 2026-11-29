@@ -1,6 +1,6 @@
 # The coverage matrix (Phase 7)
 
-Every action, said by every role that has it, in each script it is commonly said in, run against a fresh sample world. The source of truth is [`backend/src/routes/matrix.test.ts`](../backend/src/routes/matrix.test.ts): 70 cells, all passing in every `npm run check`. A cell is one sentence, an optional sentence said first, and what the reply must be (`receipt.status`, and for a refusal the words). Solo is Imran's one-person shop, manager is Meena, technician is Raju.
+Every action, said by every role that has it, in each script it is commonly said in, run against a fresh sample world. The source of truth is [`backend/src/routes/matrix.test.ts`](../../backend/src/routes/matrix.test.ts): 70 cells, all passing in every `npm run check`. A cell is one sentence, an optional sentence said first, and what the reply must be (`receipt.status`, and for a refusal the words). Solo is Imran's one-person shop, manager is Meena, technician is Raju.
 
 | Action | Example sentence (Hinglish) | Solo | Manager | Technician | Scripts tested |
 |---|---|---|---|---|---|

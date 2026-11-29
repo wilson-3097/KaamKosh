@@ -8,7 +8,7 @@ Researched 27 Nov 2026 from each provider's official pages (sources at the end),
 |---|---|---|---|---|
 | Speech to text | **Sarvam `saaras:v4`**, `language_code=hi-IN`, up to 50 `keyterms`; `mode` is `codemix` (Hindi words in Devanagari) or `translit` (all Latin), picked by phone test T1 | ₹100 credit (about 1,200 clips of 10 s), then ₹0.49 a minute | Built for Indian languages and code-mixing; the only one checked with a setting for Latin-letter Hinglish (the rules parser reads both scripts); takes customer and vehicle names as key terms; 60 requests a minute on the lowest plan | Typing, as designed. Optional: Deepgram Nova-3, $200 free with no card, but its Hindi script output is unconfirmed |
 | AI model | **Groq, `openai/gpt-oss-20b`**, strict JSON schema, `reasoning_effort: "low"` | The free tier is enough only for a first try: at our prompt size it allows about 3 sentences a minute and 70 a day per model, for the whole team. The Developer tier (card): 1,000 requests a minute, under $2 for the whole judging window (estimate). Upgrade at sign-up if a card is at hand | The fastest option checked; OpenAI-compatible; strict JSON schema; data not kept by default | **Gemini `gemini-3.5-flash-lite`** (28 Nov) takes over when Groq fails or is rate limited; its free tier trains on data, so it stays the fallback. **Claude `claude-haiku-5-5`** goes first on a developer's own machine only (`LLM_ORDER` leaves it out of the deployed link). T5 also tries `openai/gpt-oss-120b` (same key) and Sarvam's `sarvam-105b-conversations`. The rules parser answers whenever every provider fails or is throttled |
-| Host | **AWS, Amazon ECS Express Mode, Mumbai (`ap-south-1`)**, one task kept running | Paid by the team's AWS credits; about $1.5 to $2 a day (estimate from list prices, not checked) | The team already has the account. Express Mode runs our Docker image as is (Fargate behind a managed load balancer, HTTPS and an address included), keys sit in Secrets Manager, and `npm run deploy:aws -- all` does the whole deploy ([infra/aws/README.md](../infra/aws/README.md)) | Google Cloud Run (the pick until 28 Nov), or an AWS Lightsail container |
+| Host | **AWS, Amazon ECS Express Mode, Mumbai (`ap-south-1`)**, one task kept running | Paid by the team's AWS credits; about $1.5 to $2 a day (estimate from list prices, not checked) | The team already has the account. Express Mode runs our Docker image as is (Fargate behind a managed load balancer, HTTPS and an address included), keys sit in Secrets Manager, and `npm run deploy:aws -- all` does the whole deploy ([infra/aws/README.md](../../infra/aws/README.md)) | Google Cloud Run (the pick until 28 Nov), or an AWS Lightsail container |
 | Database | **Supabase, Mumbai (`ap-south-1`)**, created there on 28 Nov | Free: 500 MB, always on | Same city as the app; does not sleep every 5 minutes as Neon's free plan does (Neon has no Mumbai region either). Pauses only after a week with no activity, which the uptime check should prevent | Neon free, Singapore, with a first-request wake-up delay |
 | Uptime check | **UptimeRobot free** (not researched), every 5 minutes on `/api/health` | Free | Keeps Supabase active and tells us within minutes if the link is down | Any free checker |
 
@@ -71,7 +71,7 @@ Keys go into `.env` straight from each console; the deploy script then copies th
    3. Make sure `.env` holds the live keys: `SUPABASE_DATABASE_URL`, `SARVAM_API_KEY`, `LLM_API_KEY` and `GEMINI_API_KEY`. The Claude key never goes to AWS.
    4. Run `npm run deploy:aws -- check`, then `all --dry-run` to read what it would do. Claude runs the real `all` only on your go-ahead. It makes two IAM roles, one secret per key, an ECR repository and the Express Mode service, with one task and `TRUST_PROXY=true`.
    5. The first deploy takes 5 to 10 minutes. `status` prints the address, `https://<name>.ecs.ap-south-1.on.aws`. Make `infra/aws/deploy.env` (`cp infra/aws/deploy.env.example infra/aws/deploy.env`; git ignores it, and it does not exist until you do), put the address in it as `LIVE_URL` and run `service` again.
-   Everything about it, and what is still unverified: [infra/aws/README.md](../infra/aws/README.md).
+   Everything about it, and what is still unverified: [infra/aws/README.md](../../infra/aws/README.md).
 5. **UptimeRobot**: add a 5-minute HTTP check on `https://<the AWS address>/api/health` once the link exists.
 6. **Deepgram** (optional, no card): sign up at https://console.deepgram.com. Only if Sarvam fails phone test T1.
 7. **Gemini** (no card): create a key at https://aistudio.google.com/apikey and paste it into `.env` as `GEMINI_API_KEY`. It answers when Groq fails or is rate limited, and the deployed link uses it.
@@ -81,7 +81,7 @@ Keys go into `.env` straight from each console; the deploy script then copies th
 
 | Change | Where |
 |---|---|
-| Database on Supabase Mumbai, not Neon; the host on AWS (ECS Express Mode) in Mumbai, not Google Cloud Run (28 Nov) | Specs and system design §12, plan decisions 18 and 21, `docs/design-decisions.md` |
+| Database on Supabase Mumbai, not Neon; the host on AWS (ECS Express Mode) in Mumbai, not Google Cloud Run (28 Nov) | Specs and system design §12, plan decisions 18 and 21, `docs/product/design-decisions.md` |
 | `/api/health` runs `SELECT 1`, so the uptime check keeps Supabase active; one ECS task stays running | System design §12 "Uptime" and "Cold start" |
 | The model adapter sends `response_format` (strict JSON schema) and `reasoning_effort: "low"`; the default model is `openai/gpt-oss-20b`; T5 compares it with `openai/gpt-oss-120b` and Sarvam's model | Plan decision 11 and Task D2 |
 | T1 also compares Sarvam's `codemix` and `translit` modes | System design §15 |
@@ -98,7 +98,7 @@ Keys go into `.env` straight from each console; the deploy script then copies th
 - The TLS settings the live `DATABASE_URL` needs with node-postgres: checked at the first connection.
 - Whether the uptime check counts as activity for Supabase, and UptimeRobot's free plan itself.
 - Sarvam's top-up methods beyond "QR or card", and its data policy.
-- That ECS Express Mode runs in `ap-south-1`, that AWS accepts the deploy script's calls, and the real daily cost: [infra/aws/README.md](../infra/aws/README.md), "Not yet verified".
+- That ECS Express Mode runs in `ap-south-1`, that AWS accepts the deploy script's calls, and the real daily cost: [infra/aws/README.md](../../infra/aws/README.md), "Not yet verified".
 - Claude against its real API: the request shape follows Anthropic's documentation and is tested against a fake only.
 
 ## Sources

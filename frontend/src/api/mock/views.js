@@ -232,7 +232,7 @@ export function lastFourWeeks(today) {
 }
 
 /**
- * Money for a solo worker (decision D3 of docs/screens-vs-api-gap.md). The three figures are
+ * Money for a solo worker (decision D3 of docs/architecture/screens-vs-api-gap.md). The three figures are
  * the work completed in the month of `month` (India time): received, pending and the count.
  * The bars are the last four Monday to Sunday weeks, which may reach into the month before.
  * `pending_jobs` is everyone who still owes, of any month: money owed does not vanish on the 1st.

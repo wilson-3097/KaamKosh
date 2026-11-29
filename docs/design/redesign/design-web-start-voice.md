@@ -61,7 +61,7 @@ textarea::placeholder,input::placeholder{color:#707070}
   `.dk` is the class on the text input inside the dark voice panel. `#0c615a` is `primaryText` written as a literal; `#0a4f49` has no hole.
 - All icons: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none">` with `width`/`height`/`stroke`/`stroke-width` per use (section 4).
 
-Product framing (from `Main.dc.html`): "Round 2 web app · design · Nov 28, 2026". "One sentence in, one line back, *saved*." Five steps: Tap the mic, Say one sentence, Tap to stop, Filed and saved, One line back. Personas: Imran, solo electrician (90000 00001 · OTP 1111): says a finished job, it is saved under the customer; Raju, technician at Meena Service Centre (90000 00003 · OTP 3333): adds updates to job cards; Meena, manager and owner (90000 00002 · OTP 2222). Built on Tessera. On the web the voice is a permanently open panel in the right column and is silent ("Replies are shown, not spoken, on a wide screen").
+Product framing (from `Main.dc.html`): "Round 2 web app · design · Nov 28, 2026". "One sentence in, one line back, *saved*." Five steps: Tap the mic, Say one sentence, Tap to stop, Filed and saved, One line back. Personas: Imran, solo electrician (90000 00001): says a finished job, it is saved under the customer; Raju, technician at Meena Service Centre (90000 00003): adds updates to job cards; Meena, manager and owner (90000 00002). Built on Tessera. On the web the voice is a permanently open panel in the right column and is silent ("Replies are shown, not spoken, on a wide screen").
 
 ---
 

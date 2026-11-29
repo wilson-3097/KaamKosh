@@ -1627,7 +1627,7 @@ For galleries and tests: `StaticVoice({ name = "idle", value, children })` from 
 There is NO shared render helper file for components: each test file builds its own wrapper (the foundation tests do the same). What exists:
 
 - vitest 5, `environment: "jsdom"` for every test (set in `vite.config.js`; the `// @vitest-environment jsdom` first line is allowed and used), `include: ["src/**/*.test.{js,jsx}"]`, NO globals and NO setup file. NOTE: because there are no globals, `@testing-library/react` does NOT clean up by itself: every file needs `afterEach(cleanup)`. Import `describe, it, expect, vi, beforeEach, afterEach` from `"vitest"`. Run from `frontend/`: `npx vitest run <path>`; whole suite `npm test` (in `frontend/`) or `npm run check` at the repo root (biome, typecheck, tests).
-- The MOCK WORLD: `@/api/mock/testkit.js` (`freshWorld`, `loginAs`, `type`, `failure`, `CANVAS_NOW`, `PEOPLE`). Under vitest `API_KIND` is always `"mock"` (the in-browser mock answers; no server). `freshWorld(at = CANVAS_NOW)` pins the mock's clock to `at`, re-seeds the world and clears the token. `await loginAs("imran" | "meena" | "raju" | "salim" | "deepak")` logs in through `api.login`, sets the seam's token and returns the `LoginResponse` (`{ ...me, token }`). Seeded people: Imran (solo electrician) `9000000001:1111`, Meena (manager) `9000000002:2222`, Raju (technician) `9000000003:3333`, Salim (technician) `9000000004:4444`, Deepak `9000000005:5555`. `type(text, extra)` = `api.say({ screen: "jobs", source: "typed", text, ...extra })`. `failure(promise)` awaits a call that must fail and returns its `ApiError`. `setMockDelay(0)` from `@/api` (already 0 under vitest). The mock keeps its world in `localStorage` (`kk.mock.v1`), so call `freshWorld()` in `beforeEach`.
+- The MOCK WORLD: `@/api/mock/testkit.js` (`freshWorld`, `loginAs`, `type`, `failure`, `CANVAS_NOW`, `PEOPLE`). Under vitest `API_KIND` is always `"mock"` (the in-browser mock answers; no server). `freshWorld(at = CANVAS_NOW)` pins the mock's clock to `at`, re-seeds the world and clears the token. `await loginAs("imran" | "meena" | "raju" | "salim" | "deepak")` logs in through `api.login`, sets the seam's token and returns the `LoginResponse` (`{ ...me, token }`). Seeded people: Imran (solo electrician) `<mobile>:<otp>`, Meena (manager) `<mobile>:<otp>`, Raju (technician) `<mobile>:<otp>`, Salim (technician) `<mobile>:<otp>`, Deepak `<mobile>:<otp>`. `type(text, extra)` = `api.say({ screen: "jobs", source: "typed", text, ...extra })`. `failure(promise)` awaits a call that must fail and returns its `ApiError`. `setMockDelay(0)` from `@/api` (already 0 under vitest). The mock keeps its world in `localStorage` (`kk.mock.v1`), so call `freshWorld()` in `beforeEach`.
 - `CANVAS_NOW = new Date("2026-11-26T10:30:00Z")` = Thu 26 Nov 2026, 4:00 pm India: the "today" of the DATA tests and of the mock world. NOTE: `FIXTURE_NOW` of the voice fixtures is a different day (Sat 28 Nov 2026 12:00 IST). Pass a `now` prop or argument wherever a component or a derive function takes one (`MJobCard now`, `derive.*(…, now)`), so a test does not depend on the real clock.
 - Providers a page needs: `QueryClientProvider` (use a fresh `new QueryClient({ defaultOptions: { queries: { retry: false } } })` per render), `LanguageProvider initial="en"|"hi"`, `MemoryRouter`. The session and the voice loop are replaced (below), not rendered: `SessionProvider` needs the whole `api.me` dance and `VoiceProvider` the real speech engines.
 - Mock the session: `vi.mock("@/session/index.jsx", () => ({ useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }) }))` with `me` = the `loginAs` result without `token` (the shells, `useSections`, `useIdentity`, the account menus and `useTrade` read `me`; `useLogout` reads `logout`). A hook test of `@/data/queries.js` does the same with `{ me: { features: ["refresh"] } }`.
@@ -1745,7 +1745,7 @@ Biome (`biome check .`) is strict about the ORDER of the names inside an import 
 
 ## 13. Verification recipes
 
-Tools: `T=<scratch>/tools` (see `$T/README.md`). The canvas (4310), the app dev server (5173, live API behind `/api`) and the API (8080) are already running: never start, stop or rebuild them. Write captures only under `…/scratchpad/tmp/<your-unit>/`. Logins: Imran `9000000001:1111`, Meena `9000000002:2222`, Raju `9000000003:3333`, Salim `9000000004:4444`.
+Tools: `T=<scratch>/tools` (see `$T/README.md`). The canvas (4310), the app dev server (5173, live API behind `/api`) and the API (8080) are already running: never start, stop or rebuild them. Write captures only under `…/scratchpad/tmp/<your-unit>/`. Logins: Imran `<mobile>:<otp>`, Meena `<mobile>:<otp>`, Raju `<mobile>:<otp>`, Salim `<mobile>:<otp>`.
 
 `fidelity.mjs compare` writes `<out>/artboard.png`, `app.png`, `diff.png`, `artboard.json`, `app.json`, `report.txt`. Read the two PNGs with the Read tool side by side, then `report.txt`. The report prints the layout-mode media seen by the app (`{"web":false,…}` on the phone, `{"web":true,…}` on the web): check it says the mode you meant. Differences that are ancestors of the artboard's own frame (the board is 980 wide or the artboard is on a black canvas: `size: 980x844 | 390x844`, `borderTopColor: rgb(0, 0, 0)`) are board noise, not app differences; texts present only on the artboard that are SAMPLE DATA (names, amounts, dates) are expected because the live data differs.
 
@@ -1754,34 +1754,34 @@ Flags: `--file <canvas file>` (`en-…` or `hi-…`), `--url <app url>`, `--logi
 Phone artboard, English (solo Jobs; `--touch` so the phone design and touch behaviour apply):
 
 ```
-node $T/fidelity.mjs compare --file en-imran-jobs.dc.html --url http://localhost:5173/jobs --login 9000000001:1111 --lang en --touch --out $S/tmp/<unit>/imran-jobs-en
+node $T/fidelity.mjs compare --file en-imran-jobs.dc.html --url http://localhost:5173/jobs --login <mobile>:<otp> --lang en --touch --out $S/tmp/<unit>/imran-jobs-en
 ```
 
 Phone artboard, Hindi, in a state the dock opens (checked: the Hindi text box label is found):
 
 ```
-node $T/fidelity.mjs compare --file hi-type-mode.dc.html --url http://localhost:5173/jobs --login 9000000001:1111 --lang hi --touch --do 'click:role=button[name="लिखें"]' --do wait:300 --out $S/tmp/<unit>/type-mode-hi
+node $T/fidelity.mjs compare --file hi-type-mode.dc.html --url http://localhost:5173/jobs --login <mobile>:<otp> --lang hi --touch --do 'click:role=button[name="लिखें"]' --do wait:300 --out $S/tmp/<unit>/type-mode-hi
 ```
 
 A voice state by preview name (see 11.7; phone sheets, dock states):
 
 ```
-node $T/fidelity.mjs compare --file en-type-mode.dc.html --url "http://localhost:5173/jobs?voice=type" --login 9000000001:1111 --lang en --touch --do wait:300 --out $S/tmp/<unit>/type-en
+node $T/fidelity.mjs compare --file en-type-mode.dc.html --url "http://localhost:5173/jobs?voice=type" --login <mobile>:<otp> --lang en --touch --do wait:300 --out $S/tmp/<unit>/type-en
 ```
 
 Web artboard, Hindi, whole page (1440 wide, no `--touch`):
 
 ```
-node $T/fidelity.mjs compare --file hi-web-imran-jobs.dc.html --url http://localhost:5173/jobs --login 9000000001:1111 --lang hi --full --out $S/tmp/<unit>/web-imran-jobs-hi
+node $T/fidelity.mjs compare --file hi-web-imran-jobs.dc.html --url http://localhost:5173/jobs --login <mobile>:<otp> --lang hi --full --out $S/tmp/<unit>/web-imran-jobs-hi
 ```
 
 Web voice panel in a state (the board is 1600 wide; `?voice=<name>` needs a signed-in page that has a `VoicePanel`):
 
 ```
-node $T/fidelity.mjs compare --file en-web-voice-states.dc.html --url "http://localhost:5173/jobs?voice=listening18" --login 9000000001:1111 --lang en --out $S/tmp/<unit>/panel-listening
+node $T/fidelity.mjs compare --file en-web-voice-states.dc.html --url "http://localhost:5173/jobs?voice=listening18" --login <mobile>:<otp> --lang en --out $S/tmp/<unit>/panel-listening
 ```
 
-(where `S=<scratch>`). Other examples that work against the code as built: a team phone page `--login 9000000003:3333 --url http://localhost:5173/jobs --file en-raju-jobs.dc.html --touch`; a manager page `--login 9000000002:2222 --url http://localhost:5173/home --file en-meena-home.dc.html --touch`; a manager web page `--url http://localhost:5173/jobs?view=board --file en-web-meena-board.dc.html`; the public passport (no login) `--url http://localhost:5173/p/<token> --file en-raju-passport.dc.html --touch` (the token is `passport_token` of `api.myWork()`); a pushed phone job `--url http://localhost:5173/jobs/141`. Use `node $T/artboard.mjs jsx|texts|skeleton-diff|links` to read the artboard (`texts <name>` pairs EN and HI strings; start every screen from `jsx`).
+(where `S=<scratch>`). Other examples that work against the code as built: a team phone page `--login <mobile>:<otp> --url http://localhost:5173/jobs --file en-raju-jobs.dc.html --touch`; a manager page `--login <mobile>:<otp> --url http://localhost:5173/home --file en-meena-home.dc.html --touch`; a manager web page `--url http://localhost:5173/jobs?view=board --file en-web-meena-board.dc.html`; the public passport (no login) `--url http://localhost:5173/p/<token> --file en-raju-passport.dc.html --touch` (the token is `passport_token` of `api.myWork()`); a pushed phone job `--url http://localhost:5173/jobs/141`. Use `node $T/artboard.mjs jsx|texts|skeleton-diff|links` to read the artboard (`texts <name>` pairs EN and HI strings; start every screen from `jsx`).
 
 DEV galleries to compare with their boards: `http://localhost:5173/dev/kit` (every kit part in every variant), `/dev/replies` (phone reply sheets, board `en-replies`), `/dev/voice-states` (web panel, board `en-web-voice-states`, 1600 wide), `/dev/dock` (the phone dock; needs a signed-in session; `?voice=type|nomic|idle`).
 

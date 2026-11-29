@@ -673,7 +673,7 @@ test("solo job page: the page's customer among what the model read is the custom
 });
 
 // The English place stays "dukaan": the place is matched against what is said, and a seeded "Shop" made the model
-// path start a second Gupta ji (docs/design-decisions.md, 28 Nov).
+// path start a second Gupta ji (docs/product/design-decisions.md, 28 Nov).
 test("Gupta ji's place reads dukaan / दुकान, and 'dukaan' said finds him, by rules and by the model", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
   const imran = await kit.login("9000000001", "1111");

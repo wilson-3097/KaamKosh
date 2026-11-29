@@ -1,6 +1,6 @@
 # Screens v2 against the API: gaps (27 Nov)
 
-> **Note, 29 Nov:** this is the 27 Nov snapshot. Most gaps below are now closed on the backend; see `docs/frontend-handoff.md` and `docs/api_completion.md` for the current contract.
+> **Note, 29 Nov:** this is the 27 Nov snapshot. Most gaps below are now closed on the backend; see `docs/engineering/frontend-handoff.md` and `docs/architecture/api_completion.md` for the current contract.
 
 Text of all 150 artboards against `shared/`, `backend/src` and design 4.5, 6.7 and 8. Ranked by how much each blocks the frontend.
 
@@ -56,7 +56,7 @@ Spoken-only replies (r1, r2, r3, r6, r17, r24) still carry Latin (`Save`, `Total
 
 ## 3. New endpoints per remaining P1 item
 
-> **Built (28 Nov).** Every endpoint in this table exists and is tested. The shapes below are the 27 Nov plan and some changed while building (for example `GET /api/summary` has a `kind`, a sign-up OTP has four digits, `PATCH` also takes `amount`). The reference is [`api_completion.md`](api_completion.md), and what the frontend must map is in [`frontend-integration-notes.md`](frontend-integration-notes.md). Read this table for why, not for what.
+> **Built (28 Nov).** Every endpoint in this table exists and is tested. The shapes below are the 27 Nov plan and some changed while building (for example `GET /api/summary` has a `kind`, a sign-up OTP has four digits, `PATCH` also takes `amount`). The reference is [`api_completion.md`](api_completion.md), and what the frontend must map is in [`frontend-integration-notes.md`](../engineering/frontend-integration-notes.md). Read this table for why, not for what.
 
 | Item | Screens | Endpoint and shape |
 |---|---|---|

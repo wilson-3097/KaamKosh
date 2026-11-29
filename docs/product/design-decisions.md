@@ -4,7 +4,7 @@ Deviations from the agreed docs, with the reason. Newest first.
 
 ## 28 Nov, afternoon: the voice-first plan (Wilson)
 
-The plan is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`. Wilson decided:
+The plan is `docs/plans/2026-11-28-voice-first-accuracy.md`. Wilson decided:
 
 - **A part payment leaves the job partly paid** ("500 liye, 200 baaki"), with what was paid and what is due (Phase 1c).
 - **The same charge said again at hand-over restates the bill** and adds nothing: the same amount, completion words, no work (Phase 1c).
@@ -26,7 +26,7 @@ Calls made in Phase 1a, each reversible by saying so:
 
 ## 28 Nov, later: after the five-reviewer pass
 
-Five reviewers read commit `29db6c0` (sentence to record, security, data and operations, API contract, and a keyless-rules scenario walk). Every finding they proved was fixed, with a test that failed first wherever a test can see it; the rows are 72 to 91 in [`bug-log.md`](bug-log.md). What was decided on the way, so it can be reversed by saying so:
+Five reviewers read commit `29db6c0` (sentence to record, security, data and operations, API contract, and a keyless-rules scenario walk). Every finding they proved was fixed, with a test that failed first wherever a test can see it; the rows are 72 to 91 in [`bug-log.md`](../engineering/bug-log.md). What was decided on the way, so it can be reversed by saying so:
 
 - **Start-up is safe to repeat and to run twice at once.** `schema.sql` is applied only when its hash differs from the one in the new table `schema_version` (the thirteenth table). Applying it takes an advisory lock on a connection of its own and gives up after 10 s of waiting for a table lock, so a start that cannot get the lock fails, instead of stalling the traffic of the task that is already serving. The seed runs under the same lock, so two tasks starting on an empty database take turns. A transaction for one shop queues in the process before it takes a pool connection (five saves for one shop used to hold the whole pool).
 - **A database on another host is encrypted by default.** TLS (certificate not checked, as `sslmode=require` means in libpq) unless the URL says `sslmode` itself; `localhost` and a compose service name stay plain. Docker publishes the API on `127.0.0.1` only (`API_BIND` opens it), because the container holds the model keys.
@@ -111,13 +111,13 @@ The held reply is built by running the real save inside a transaction that is ro
 
 ## 29 Nov: backend follows the design critique
 
-Wilson accepted the product-designer critique (docs/design-critique-2026-11-28.md); the design will be redrawn later, so the backend supports it first. Added: hints, brief, today strip, bill/remind message, `heard` spans, `reply_lang`. Decisions: taps saved is an estimate (four a sentence), labelled as such; the server never sends a WhatsApp message, it returns a link for the app to open; the UPI id is server config (`UPI_ID`), not stored per shop; reply language follows the script of the sentence (Devanagari means hi, otherwise en). Already built before the critique: held read-back, receipt with next actions, line items, advance and part payment, Indian grouping, idempotent retry for offline.
+Wilson accepted the product-designer critique (docs/product/design-critique-2026-11-28.md); the design will be redrawn later, so the backend supports it first. Added: hints, brief, today strip, bill/remind message, `heard` spans, `reply_lang`. Decisions: taps saved is an estimate (four a sentence), labelled as such; the server never sends a WhatsApp message, it returns a link for the app to open; the UPI id is server config (`UPI_ID`), not stored per shop; reply language follows the script of the sentence (Devanagari means hi, otherwise en). Already built before the critique: held read-back, receipt with next actions, line items, advance and part payment, Indian grouping, idempotent retry for offline.
 
 ## 29 Nov: phases 3 to 8, what was decided
 
 - **Rules are the ceiling, commands are rules-only.** A model never reads a command (list, status, remove, assign), and every amount, status and name it returns is checked against what the rules saw.
 - **A payment is never split or guessed.** Several unpaid jobs get the payment only when one due equals the amount; otherwise the speaker is asked "Which job?". The same payment inside two minutes is refused unless "phir se" is said.
-- **Word memory lives on the customer or vehicle** (`aliases`, up to five), not in a pair table, so merges and deletes cannot leave dangling references. Details: `docs/designs/phase5-shop-word-memory.md`.
+- **Word memory lives on the customer or vehicle** (`aliases`, up to five), not in a pair table, so merges and deletes cannot leave dangling references. Details: `docs/design/designs/phase5-shop-word-memory.md`.
 - **Whisper is a backup, not a second opinion.** Sarvam first; Whisper only when Sarvam is missing, off or failing. No audio is kept; `say_trace` keeps the words (30 days).
 - **A bill far from the usual is a warning, not a refusal.** More than 5 times or under a fifth of the median of five or more similar jobs adds `receipt.warnings`.
 - **Golden set as a ratchet.** `golden.baseline.json` lists known misses; a new miss fails the test, a fix must be removed from the baseline (`UPDATE_GOLDEN=1`).

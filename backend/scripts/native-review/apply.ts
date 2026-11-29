@@ -1,4 +1,4 @@
-// Run: node backend/scripts/native-review/apply.ts docs/native-review/kn.csv [--write]
+// Run: node backend/scripts/native-review/apply.ts docs/localisation/native-review/kn.csv [--write]
 // Reads the "corrected" column of a reviewed sheet and puts each correction into the source file where the text was.
 // Without --write it only reports. A correction is refused when:
 //  - the text at that place is no longer the "current" one (the sheet is out of date),

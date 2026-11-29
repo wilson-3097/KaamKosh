@@ -823,7 +823,7 @@ The canvas is served at `http://localhost:4310`, the app at `http://localhost:51
 
 ```
 node $T/fidelity.mjs compare --file en-imran-jobs.dc.html --url "http://localhost:5173/jobs" \
-  --login 9000000001:1111 --lang en --do "eval:document.documentElement.dataset.still=1" \
+  --login <mobile>:<otp> --lang en --do "eval:document.documentElement.dataset.still=1" \
   --out $SP/tmp/<unit>/en-imran-jobs
 ```
 
@@ -837,7 +837,7 @@ It renders both pages in the same headless Chrome at the artboard's frame (390x8
 
 The phone-width app has two wrapper elements the artboard lacks (`MobileFrame`), so reports may list two extra ancestors: expected. Tablet and frame checks: `--touch --w 1024 --h 768` and `--touch --w 820 --h 1180` must give the phone-width design inside the 390px column on `#f5f5fc` with the 1px ring (as `en-laptop`), and `--w 1280 --h 860` without `--touch` must give the web design. Compare `en-laptop` / `hi-laptop` with `--w 1024 --h 860` (a narrow desktop window: phone-width design, silent).
 
-Logins: Imran (solo) `9000000001:1111`, Meena (manager) `9000000002:2222`, Raju `9000000003:3333`, Salim `9000000004:4444`. Signed-out artboards need no login. Captures go under `$SP/tmp/<unit>/` only.
+Logins: Imran (solo) `<mobile>:<otp>`, Meena (manager) `<mobile>:<otp>`, Raju `<mobile>:<otp>`, Salim `<mobile>:<otp>`. Signed-out artboards need no login. Captures go under `$SP/tmp/<unit>/` only.
 
 ### 9.2 States that the live data or a headless browser cannot reach
 
@@ -845,7 +845,7 @@ Logins: Imran (solo) `9000000001:1111`, Meena (manager) `9000000002:2222`, Raju 
 - The two documentation boards: `/dev/replies` and `/dev/voice-states` (4.3). `/dev/voice-states` is compared with `--w 1600 --full` and must match.
 - Menus and local state: `--do "click:role=button[name=\"Account menu\"]"` (imran-menu, web-imran-menu), `--do "click:text=No"` (web-meena-cost), router state for meena-job137 (`--do` click the home card's No).
 - Screens whose drawn state needs data the seed lacks (Imran has no open job; nobody has a partial payment; job 141 is "New" in the live data but "Completed" on its artboard): compare structure on the nearest live record (for the shop job page use a completed and confirmed job, e.g. id 14 = job 118, and job 37 = 141 for the removed updates), and cover the exact drawn state in the unit's vitest file on the mock world. Typed sentences through `POST /api/say` are allowed for reaching a state (the running API has `speech: "none"`, `nlu: "rules"`); they change live data, so say so in the hand-over.
-- Error screens (wrong OTP is live: OTP `1121` for `9000000001`), slow down, network: vitest with a failing adapter; one capture with DevTools offline where cheap.
+- Error screens (wrong OTP is live), slow down, network: vitest with a failing adapter; one capture with DevTools offline where cheap.
 
 ### 9.3 Kit gallery (F1)
 

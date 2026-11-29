@@ -7,7 +7,7 @@ All style strings below are copied verbatim from the artboards with the `{{holes
 ## 0. Shared facts
 
 ### 0.1 Product framing (Main.dc.html)
-"KaamKosh — One sentence in, one line back, *saved*." Five steps: 1 Tap the mic, 2 Say one sentence, 3 Tap to stop, 4 Filed and saved, 5 One line back. Personas: Imran (solo electrician, 90000 00001 · OTP 1111), Raju (technician, Meena Service Centre, 90000 00003 · OTP 3333), Meena (manager and owner, 90000 00002 · OTP 2222). Footer note: "Two versions on this canvas: the English page and the हिंदी page. Phone-width screens, 390 px; a wide screen shows the same column centred. Built on the Tessera design system." The canvas row these artboards sit in is titled "Voice loop: tap, speak, stop, saved, hear" (row 2) and "Every reply, and the wide screen" (row 6).
+"KaamKosh — One sentence in, one line back, *saved*." Five steps: 1 Tap the mic, 2 Say one sentence, 3 Tap to stop, 4 Filed and saved, 5 One line back. Personas: Imran (solo electrician, 90000 00001), Raju (technician, Meena Service Centre, 90000 00003), Meena (manager and owner, 90000 00002). Footer note: "Two versions on this canvas: the English page and the हिंदी page. Phone-width screens, 390 px; a wide screen shows the same column centred. Built on the Tessera design system." The canvas row these artboards sit in is titled "Voice loop: tap, speak, stop, saved, hear" (row 2) and "Every reply, and the wide screen" (row 6).
 
 ### 0.2 Fonts and global CSS (identical `<helmet>` in every artboard)
 ```html

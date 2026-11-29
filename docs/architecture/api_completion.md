@@ -2,7 +2,7 @@
 
 For the people building the web and mobile apps. Every endpoint below is built, tested and verified, and was pushed to `main`. An endpoint is added here in the same push that ships it, so if it is not on this page, it is not ready to integrate. Last updated with the fixes from the five-reviewer pass of 28 Nov (see "Changed on 28 Nov" below).
 
-The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../canvas/). Writing the live adapter for the frontend? [`frontend-integration-notes.md`](frontend-integration-notes.md) lists where the frontend mock and this API differ, with the exact mapping. Product rules are in [`kaamkosh-specs.md`](kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
+The exact types are in [`shared/types.ts`](../../shared/types.ts) (import them: `import type { SayResponse } from "@kaamkosh/shared/types"`). The screens are in [`canvas/`](../../canvas/). Writing the live adapter for the frontend? [`frontend-integration-notes.md`](../engineering/frontend-integration-notes.md) lists where the frontend mock and this API differ, with the exact mapping. Product rules are in [`kaamkosh-specs.md`](../product/kaamkosh-specs.md) and the design in [`kaamkosh-system-design.md`](kaamkosh-system-design.md).
 
 **Fields are only ever added, never renamed or removed.** If a field you use goes missing, that is a bug: tell Wilson.
 
@@ -39,13 +39,13 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/jobs/:id/bill?kind=bill\|remind&lang=` | The bill or reminder message and its WhatsApp and UPI links (section 22) | Ready |
 | `GET /api/words` · `DELETE /api/words` | The spellings a shop has taught the app: list and delete (section 27) | Ready |
 
-The change list for the frontend team, in one page, is [`frontend-handoff.md`](frontend-handoff.md). Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
+The change list for the frontend team, in one page, is [`frontend-handoff.md`](../engineering/frontend-handoff.md). Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
 ## Changed on 28 Nov, afternoon (voice-first plan, Phase 1a)
 
-Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`.
+Fields were only added. The plan this follows is `docs/plans/2026-11-28-voice-first-accuracy.md`.
 
 - **`POST /api/say` has four more `intent` values,** each read without the model:
   - `schedule`: "yeh job Raju ko do", "Sharma ji ki WagonR kal shaam tak deni hai". It sets the job's assignee and due day and answers with a `saved` card whose `changes` hold `assignee` and/or `due` (the same fields as a new job's), `can_undo: true`. An undo puts the old values back. A technician may give a job only to themselves; anything else is reply "Only the manager can do this."
@@ -115,7 +115,7 @@ Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only add
 
 ## Changed on 28 Nov, late night (display-ready data: the frontend only displays) — CONTRACT CHANGE for the frontend
 
-Decision: all processing happens in the backend. The audit is `docs/design-vs-api-audit-2026-11-28.md`; this is its first slice.
+Decision: all processing happens in the backend. The audit is `docs/product/design-vs-api-audit-2026-11-28.md`; this is its first slice.
 
 - **Money in every reply uses Indian grouping:** "₹1,500", "₹1,42,600", Hindi "1,500 रुपये" (it was "₹1500"). The frontend's own `money()` must not regroup it.
 - **Every `JobSummary` carries `labels`** (list rows, job page, cards, answer rows): `total`, `paid`, `due_amount` ("₹1,200"), `day` ("Today · Sat, Nov 28" / "आज · शनि, 28 नवं"), `time` ("11:40", 24 hour, India time), `due` ("Today", "Tomorrow", "Mon", "Nov 26"; null with none), `status` (`{hi,en}`), `payment` ("Paid", "Pending", "Part paid"; null before any), `late` ("Late" when overdue), `title` ("141 Sharma ji · Swift"). Display them as they are; no formatting, no mapping of `status` or `payment` to words in the frontend.
@@ -123,17 +123,17 @@ Decision: all processing happens in the backend. The audit is `docs/design-vs-ap
 
 ## Status of the planned phases
 
-Every phase below shipped to `main`; its shapes are in the numbered sections named here. The plan is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`.
+Every phase below shipped to `main`; its shapes are in the numbered sections named here. The plan is `docs/plans/2026-11-28-voice-first-accuracy.md`.
 
 - **Phase 1b, read back, then save:** section 9 and the 28 Nov late-night note above (`hold=true`, `held`, commit and cancel).
 - **Phase 1c, part payments:** `paid`, `due`, `payment: "partial"`, `amount_kind` `discount` and `due`.
-- **Phase 2, reading India:** numbers, places, payment words, change of mind (README, `docs/golden-set.md`).
+- **Phase 2, reading India:** numbers, places, payment words, change of mind (README, `docs/engineering/golden-set.md`).
 - **Phase 3, one mic:** section 25. The `open_chat` card is still sent for older apps; the answer is in `insight`.
 - **Phase 4, the receipt, the bank and quiet repair:** every reply has `receipt` (section 9); quiet corrections are in section 26 and the fixes after review in 28.
 - **Phase 5, a memory of each shop's words:** section 27.
 - **Phase 6, hearing:** section 29.
 - **After the coverage review:** money safety and the usual-bill warning, section 30.
-- **Phase 7, the coverage matrix:** `docs/coverage-matrix.md`. **Phase 8, the golden set:** `docs/golden-set.md`.
+- **Phase 7, the coverage matrix:** `docs/architecture/coverage-matrix.md`. **Phase 8, the golden set:** `docs/engineering/golden-set.md`.
 
 ## Changed on 28 Nov (contract changes first, then behaviour)
 
@@ -179,11 +179,11 @@ That also ends every session, so log in again.
 
 | Who | Mobile | OTP | Role | Sees |
 |---|---|---|---|---|
-| Imran | 9000000001 | 1111 | solo | His own 83 jobs (a solo list; 7 recent ones in the last weeks, the older ones are six months of history, all completed) |
-| Meena | 9000000002 | 2222 | manager | The shop's 81 jobs, numbers 61 to 141, and the summary |
-| Raju | 9000000003 | 3333 | technician | The same shop |
-| Salim | 9000000004 | 4444 | technician | The same shop |
-| Deepak | 9000000005 | 5555 | technician | The same shop |
+| Imran | (seeded) | (private) | solo | His own 83 jobs (a solo list; 7 recent ones in the last weeks, the older ones are six months of history, all completed) |
+| Meena | (seeded) | (private) | manager | The shop's 81 jobs, numbers 61 to 141, and the summary |
+| Raju | (seeded) | (private) | technician | The same shop |
+| Salim | (seeded) | (private) | technician | The same shop |
+| Deepak | (seeded) | (private) | technician | The same shop |
 
 Imran, Meena and the shop team share one sample world. Anything one of them saves shows for the others, so use `npm run seed:reset` to start clean.
 
@@ -250,7 +250,7 @@ No token. Use it to check the server is up.
 ## 4. `POST /api/login`
 
 ```json
-{ "mobile": "9000000003", "otp": "3333" }
+{ "mobile": "<ten digits>", "otp": "<code>" }
 ```
 
 `mobile` can have spaces, hyphens, `+91` or a leading `0`: it is cleaned to ten digits.
@@ -544,7 +544,7 @@ Draw nothing for `ignored`. This is the only case where `reply` and `card` are b
 
 ### Sentences to try (no keys needed)
 
-From [`shared/samples.ts`](../shared/samples.ts), as Imran (solo) and Raju (shop):
+From [`shared/samples.ts`](../../shared/samples.ts), as Imran (solo) and Raju (shop):
 
 | As | Say or type | Result |
 |---|---|---|
@@ -720,7 +720,7 @@ Two lines the app can show for the errors, ready in `shared/strings.ts` (`SIGNUP
 | `mobile_taken` | इस नंबर का खाता पहले से है, लॉग इन कीजिए। | This number already has an account. Log in. |
 | `bad_team_code` | यह टीम कोड नहीं मिला, दोबारा देखिए। | No team has this code. Check it again. |
 
-**Try it:** log in as Meena (9000000002 / 2222) and read `shop.team_code` from the response; use it as the `team_code` for a team sign-up. The sample team's code is random and changes whenever the data is reseeded.
+**Try it:** log in as Meena (a seeded login) and read `shop.team_code` from the response; use it as the `team_code` for a team sign-up. The sample team's code is random and changes whenever the data is reseeded.
 
 ---
 
@@ -783,7 +783,7 @@ Work never waits for the answer: the technician can keep saving updates on the j
 ```
 
 - `spent` is parts costs; `kept` is earned minus spent. `earned.average` is null when there are no jobs.
-- `work_types[].type` is an id from [`shared/workTypes.ts`](../shared/workTypes.ts); it also has the Hindi and English labels. `"other"` is other work.
+- `work_types[].type` is an id from [`shared/workTypes.ts`](../../shared/workTypes.ts); it also has the Hindi and English labels. `"other"` is other work.
 - `people.kind` is `customers` for a solo worker (the three regular customers) and `technicians` for a manager (this month's jobs per technician).
 
 ---
@@ -849,7 +849,7 @@ Needs the token. The person's own finished jobs, newest first, and the link they
 
 - `rows`: the completed jobs that are the person's: assigned to them, or not assigned and finished by their own update (a solo worker: all their completed jobs). `count` is the number of rows. A new account has `count: 0` and `rows: []`.
 - `at` is when the job was completed. `work` is the newest work done, else the finding (never the complaint or the need), as a `{hi, en}` pair, or null when none was said. `job_id` opens the job (`GET /api/jobs/:id`).
-- `stamp`: `self` while only the worker said so, `employer` once the manager's OK is on that team job. The two labels, in both languages, are `STAMPS` in [`shared/strings.ts`](../shared/strings.ts).
+- `stamp`: `self` while only the worker said so, `employer` once the manager's OK is on that team job. The two labels, in both languages, are `STAMPS` in [`shared/strings.ts`](../../shared/strings.ts).
 - `passport_url` is the share link: the server's `LIVE_URL` plus `/p/<token>`, or only `/p/<token>` when the server has no `LIVE_URL` (local). `passport_token` is the token alone, for an app that builds the link on its own origin (`${location.origin}/p/${passport_token}`). The token is made the first time the person opens My work and is the same every time after.
 
 ### `GET /api/passport/:token`
@@ -1040,7 +1040,7 @@ Additive. `GET /api/jobs` and `GET /api/jobs/export.csv` take these optional que
 - `repeat=1|0`, `confirmed=1|0`
 - `sort=newest|oldest|amount_high|amount_low|due_high`. With an amount sort `groups` is one group with an empty label (no day headers).
 
-Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The design list and screens are in `docs/design-gap-for-biswa.md`, section G.
+Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The design list and screens are in `docs/product/design-gap-for-biswa.md`, section G.
 
 ---
 

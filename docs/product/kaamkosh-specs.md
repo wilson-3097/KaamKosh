@@ -191,7 +191,7 @@ This is the product view. The design's section 3 is the full version and decides
 | Step | What happens | Detail |
 | --- | --- | --- |
 | 1. Record | The app records until the speaker taps stop, or for 25 seconds at most | Small mono audio. The upload starts at the stop tap |
-| 2. Transcribe | Sarvam returns the words. The shop's customer names, member names and vehicle models go with the request as key terms | Model saaras:v4, a Hindi hint, up to 50 key terms; `codemix` mode (Hindi words in Devanagari) or `translit` (all Latin letters), picked by phone test T1. Checked against Sarvam's documentation on 27 Nov (`docs/infra-setup.md`); unconfirmed until phone tests T1 and T4 pass |
+| 2. Transcribe | Sarvam returns the words. The shop's customer names, member names and vehicle models go with the request as key terms | Model saaras:v4, a Hindi hint, up to 50 key terms; `codemix` mode (Hindi words in Devanagari) or `translit` (all Latin letters), picked by phone test T1. Checked against Sarvam's documentation on 27 Nov (`docs/architecture/infra-setup.md`); unconfirmed until phone tests T1 and T4 pass |
 | 3. Fast rules | A whole-sentence command needs no model: "hata do", "nahi", a history question on a job page. In P1 also the counts and "sab theek hai" | No model call |
 | 4. Understand | One model call returns the intent, the fields and which job. With no key, or when the model fails, the rules parser does it | The model sits behind one adapter and is picked by a 20-sentence test (T5). Groq's `openai/gpt-oss-20b` is the default; T5 also tries `openai/gpt-oss-120b` and Sarvam's `sarvam-105b-conversations` |
 | 5. Check | Code checks the result: the job it chose is named in the words said, the amount equals a number in the words said, each text field is made of words that were said | A failed check never saves a guess |
@@ -267,16 +267,16 @@ KaamKosh is a full app with no demo mode. Everyone logs in with a mobile number 
 ### Logging in
 
 1. **Mobile number.** Ten digits, typed.
-2. **OTP.** No SMS is sent in this round. Each sample user has a fixed mock OTP. The login screen never shows it. The README lists the team's logins; the judges' logins are in the deck and the submission notes.
+2. **OTP.** No SMS is sent in this round. Each sample user has a fixed mock OTP. The login screen never shows it. The team and judge logins are kept privately and are not published.
 3. **Home.** Imran lands on his Jobs screen. Raju, Salim, Deepak and Meena land on Meena Service Centre's job cards.
 
 | User | Mobile number | Mock OTP | Account |
 | --- | --- | --- | --- |
-| Imran | 90000 00001 | 1111 | Solo electrician |
-| Meena | 90000 00002 | 2222 | Manager, Meena Service Centre |
-| Raju | 90000 00003 | 3333 | Technician, Meena Service Centre |
-| Salim | 90000 00004 | 4444 | Technician, Meena Service Centre |
-| Deepak | 90000 00005 | 5555 | Technician, Meena Service Centre |
+| Imran | (seeded) | (private) | Solo electrician |
+| Meena | (seeded) | (private) | Manager, Meena Service Centre |
+| Raju | (seeded) | (private) | Technician, Meena Service Centre |
+| Salim | (seeded) | (private) | Technician, Meena Service Centre |
+| Deepak | (seeded) | (private) | Technician, Meena Service Centre |
 
 The numbers and OTPs are a proposal; Wilson may change them. They are not real numbers.
 
@@ -286,10 +286,10 @@ Each judge gets a kit: three logins on their own copy of the sample data. Judges
 
 | Kit | Imran, solo | Raju, technician | Meena, manager |
 | --- | --- | --- | --- |
-| Judge 1 | 90000 10001 · 7101 | 90000 20001 · 7201 | 90000 30001 · 7301 |
-| Judge 2 | 90000 10002 · 7102 | 90000 20002 · 7202 | 90000 30002 · 7302 |
-| Judge 3 | 90000 10003 · 7103 | 90000 20003 · 7203 | 90000 30003 · 7303 |
-| Judge 4 | 90000 10004 · 7104 | 90000 20004 · 7204 | 90000 30004 · 7304 |
+| Judge 1 | (private) | (private) | (private) |
+| Judge 2 | (private) | (private) | (private) |
+| Judge 3 | (private) | (private) | (private) |
+| Judge 4 | (private) | (private) | (private) |
 
 - Salim and Deepak are in each kit's service centre, with no login there.
 - Meena's login shows the job cards, like Raju's, until the manager home (P1.3) is in.
@@ -1090,7 +1090,7 @@ The video follows one path. It may run 3 minutes at most; aim for 2:45.
 
 - The deck says what was tested and what was not. It gives speed as measured for voice requests only: the median, the count, and that it is server time.
 - Round 1's accuracy targets were that "85% of read backs are saved uncorrected" and that "managers send back under 10% of drafts". With no confirm step and no drafts, the measure becomes "saves that stand with no Undo and no correction".
-- The README covers: what it is, the commands to run, what works with no keys, the live link, the sample users' numbers and OTPs, the sample lines with English, how keys are set, and what was tested. The judge kits are not in the README: they go in the deck and the submission notes.
+- The README covers: what it is, the commands to run, what works with no keys, the live link, how to sign up (the sign-up screen shows a pretend OTP), the sample lines with English, how keys are set, and what was tested. The judge kits are not in the README: they go in the deck and the submission notes.
 
 ## 14. Risks and open decisions
 
@@ -1140,7 +1140,7 @@ These settle the main differences between the first draft of this spec and the s
 | Work Passport | Public Work Passport page in P1 | "Mera kaam" list first. The public page last, under the first draft's privacy rules | Hours |
 | When recording stops | A tap stops it, with a 25-second cap | The same: a tap stops it, with a hard stop at 25 s. Auto-stop only after a workshop test | It is saved at once, so a cut at a pause would save half a sentence |
 | Cancelling | "Nahi" on the confirm card | The Undo button always. "Hata do" or "nahi" after a mic tap. Hands-free "nahi" only if the phone test passes | Listening straight after the app speaks is untested, and a bystander's word could cancel |
-| First screen | Imran | The login screen; Imran's number is first in the README | The solo path is the least code, so it is the safest thing the organisers will run. One constant changes it |
+| First screen | Imran | The login screen; Imran's seeded login is the first one the team tries | The solo path is the least code, so it is the safest thing the organisers will run. One constant changes it |
 | Scope | Two hero paths in P0, with approvals. Opening a job card was already P1 | A smaller P0 (section 13), with no approval in it. Correction by voice and the manager's screen move to P1. New job by voice in a shop stays in P1, and live refresh across phones is new there. The P1 order is new job, correction, manager, second phone | By rough estimate P0 is about 64 hours of work, and three people have about 50 before Saturday 9 pm. Section 13 names what is cut first |
 | Example trades | An electrician and a vehicle service centre | The same, in place of Round 1's washing machine lines | The first draft's sample world is fuller and matches the impact numbers |
 | Script | Speech is shown in the script Sarvam returns. What the app says and the sample lines are in the user's script, Devanagari for Hindi. Labels are short English words with icons | The same for replies and sample lines. Labels are in Hindi too. Typed sentences may come in either script, so the parser reads two | A Hindi voice reads it properly. The risk is in the table above |
@@ -1157,7 +1157,7 @@ These settle the main differences between the first draft of this spec and the s
 | Judges' logins | Not covered | Four judge kits, each its own copy of the sample data with Imran, Raju and Meena logins, listed in the deck and the submission notes, not the README | Judges never collide or see each other's saves, and the team's data stays clean for the video; Wilson, 27 Nov night |
 | Reloading and limits | Not covered | Reload once, just before submitting, never during judging. Login tries are counted per number and device. A generous daily voice cap per user, none for judge kits; the providers' daily caps guard spending and sit above what judging can reach | One judge cannot lock out or silence another, and nothing limits a judge; Wilson, 27 Nov night |
 | Stack and database | Open | TypeScript. Node with Fastify, Postgres, React with Vite. Shared fields are relational; trade fields are JSON | Wilson's choice, 27 Nov night: Postgres instead of a SQLite file, so the backend can run serverless with its data apart from it, and future professions fit without new tables |
-| Hosting | Open | The same Docker image on AWS (Amazon ECS Express Mode) in Mumbai, one task kept running; the database on Supabase's Postgres in Mumbai; the AI model on Groq, with Gemini as the fallback (and Claude first on a developer's own machine); speech on Sarvam (`docs/infra-setup.md`). Neon was dropped: no Mumbai region, and its free plan sleeps after 5 idle minutes. Firebase was considered and dropped: its Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys | Free or nearly so, no server to look after, and the organisers' Docker rule still holds; Wilson, 27 Nov night. The host moved to AWS and Gemini joined as the fallback on 28 Nov (`docs/design-decisions.md`) |
+| Hosting | Open | The same Docker image on AWS (Amazon ECS Express Mode) in Mumbai, one task kept running; the database on Supabase's Postgres in Mumbai; the AI model on Groq, with Gemini as the fallback (and Claude first on a developer's own machine); speech on Sarvam (`docs/architecture/infra-setup.md`). Neon was dropped: no Mumbai region, and its free plan sleeps after 5 idle minutes. Firebase was considered and dropped: its Functions need the paid Blaze plan, and a Firebase backend would not start with `docker compose up` and no keys | Free or nearly so, no server to look after, and the organisers' Docker rule still holds; Wilson, 27 Nov night. The host moved to AWS and Gemini joined as the fallback on 28 Nov (`docs/product/design-decisions.md`) |
 | Backend and apps | One installable web app | One backend with no UI code in it. The installable web app uses it now, and a React Native app would use the same calls. Never two backends | Wilson, 27 Nov: both apps must share one backend |
 | How the web app is served | Not covered | The backend's container also hands out the built web app. The alternative is two services in the compose file, which is a change of configuration and not of code | The organisers' check is one command and one address |
 

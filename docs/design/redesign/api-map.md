@@ -1,6 +1,6 @@
 # KaamKosh API map (backend at HEAD ed608ab, read 2026-11-28)
 
-Sources read in full: `backend/src/app.ts`, `server.ts`, `config.ts`, `switches.ts`, `mode.ts`, `errors.ts`, `routes/{auth,signup,jobs,hisaab,work,say,ask}.ts`, `shopdb.ts`, `recompute.ts`, `insights/metrics.ts`, `say/{types,receipt,reply,replyAsk}.ts`, the dispatch of `say/pipeline.ts` and `summaryOf`/`tilesOf`/`moneyOf` in `say/apply.ts`, `seed.ts`, `seedHistory.ts`, `shared/{types,strings,trades,workTypes}.ts`, `docs/api_completion.md`, `docs/frontend-integration-notes.md`, `frontend/src/api/{index.js,types.js,errors.js}`, `frontend/src/api/live/{index.js,normalize.js,http.js}`.
+Sources read in full: `backend/src/app.ts`, `server.ts`, `config.ts`, `switches.ts`, `mode.ts`, `errors.ts`, `routes/{auth,signup,jobs,hisaab,work,say,ask}.ts`, `shopdb.ts`, `recompute.ts`, `insights/metrics.ts`, `say/{types,receipt,reply,replyAsk}.ts`, the dispatch of `say/pipeline.ts` and `summaryOf`/`tilesOf`/`moneyOf` in `say/apply.ts`, `seed.ts`, `seedHistory.ts`, `shared/{types,strings,trades,workTypes}.ts`, `docs/architecture/api_completion.md`, `docs/engineering/frontend-integration-notes.md`, `frontend/src/api/{index.js,types.js,errors.js}`, `frontend/src/api/live/{index.js,normalize.js,http.js}`.
 
 Live check: `http://localhost:8081` (api container, image built 2026-11-28T16:21:01Z, i.e. after HEAD) and `http://localhost:8080` (nginx `web` container, image built 2026-11-28T09:37Z: it proxies `/api` fine but still serves the OLD frontend build).
 
@@ -274,7 +274,7 @@ Routes that answer a `SayResponse`: `POST /api/say`, `/api/undo`, `PATCH /api/jo
 
 ### 2.1 Intents actually sent (`pipeline.ts`, `say.ts`)
 
-`update_job`, `new_job`, `correct`, `schedule`, `decide` (spoken decision), `cost_decision` (tapped decision), `ask_history`, `ask_count`, `ask_today`, `ask_hisaab` (with card `open_chat`), `confirm_jobs`, `undo`, `remove_job`, `edit_field` (both: error "can't be made by voice yet"), `answer` (a spoken "nahi" to a question: error card "Not saved."), `cancel_held` ("nahi" to a held sentence: done card, reply "Okay, nothing saved."), `ignored` (hands-free window: `reply: null`, `card: null`, no receipt), `unknown`. (`docs/frontend-integration-notes.md` and `frontend/src/api/types.js` list only 13 of these.)
+`update_job`, `new_job`, `correct`, `schedule`, `decide` (spoken decision), `cost_decision` (tapped decision), `ask_history`, `ask_count`, `ask_today`, `ask_hisaab` (with card `open_chat`), `confirm_jobs`, `undo`, `remove_job`, `edit_field` (both: error "can't be made by voice yet"), `answer` (a spoken "nahi" to a question: error card "Not saved."), `cancel_held` ("nahi" to a held sentence: done card, reply "Okay, nothing saved."), `ignored` (hands-free window: `reply: null`, `card: null`, no receipt), `unknown`. (`docs/engineering/frontend-integration-notes.md` and `frontend/src/api/types.js` list only 13 of these.)
 
 ### 2.2 Cards (verbatim)
 
@@ -459,13 +459,13 @@ Changes to existing calls:
 
 | Persona | Login | `user` | `shop` | `features` | May do |
 |---|---|---|---|---|---|
-| Imran | 9000000001 / 1111 | id 1, role `solo`, name_hi इमरान | id 1 "Imran Electricals", kind `solo`, team_code null | all 11 | everything on his own shop: jobs, job, say, undo, edit, payment tap, summary (`kind: "solo"`, money), hisaab, chat, customer page, merge, export, my work, passport. No OK step exists (awaiting_ok always empty); a cost request never exists in a solo shop (decision stays null) |
-| Meena | 9000000002 / 2222 | id 2, role `manager`, name_hi मीना | id 2 "Meena Service Centre", kind `team`, team_code `"4WKPRX"` (random per seed) | all 11 | everything; the OK (`confirm`, "All good"), cost decisions, summary (`kind: "manager"`), hisaab (people = technicians), chat, merge, export. Her My work is empty (`count: 0`) |
-| Raju | 9000000003 / 3333 | id 3, role `technician`, name_hi राजू | same shop, team_code null | 9 (no `hisaab`, no `chat`) | jobs, job, say, undo, edit, payment tap, my work, passport, customer page (200), export (200), summary (200, same body as Meena's: hide it). 403 on hisaab, chat (GET/POST/DELETE), merge. Confirm / decision: 200 with error card "Only the manager can do this." Cannot add to a confirmed job except a payment note ("This job is closed. Ask the manager.") |
-| Salim | 9000000004 / 4444 | id 4, role `technician`, name_hi सलीम | same shop | same 9 | same as Raju |
-| (Deepak | 9000000005 / 5555 | id 5, technician | same shop | same 9 | same) |
+| Imran | (seeded login) | id 1, role `solo`, name_hi इमरान | id 1 "Imran Electricals", kind `solo`, team_code null | all 11 | everything on his own shop: jobs, job, say, undo, edit, payment tap, summary (`kind: "solo"`, money), hisaab, chat, customer page, merge, export, my work, passport. No OK step exists (awaiting_ok always empty); a cost request never exists in a solo shop (decision stays null) |
+| Meena | (seeded login) | id 2, role `manager`, name_hi मीना | id 2 "Meena Service Centre", kind `team`, team_code `"4WKPRX"` (random per seed) | all 11 | everything; the OK (`confirm`, "All good"), cost decisions, summary (`kind: "manager"`), hisaab (people = technicians), chat, merge, export. Her My work is empty (`count: 0`) |
+| Raju | (seeded login) | id 3, role `technician`, name_hi राजू | same shop, team_code null | 9 (no `hisaab`, no `chat`) | jobs, job, say, undo, edit, payment tap, my work, passport, customer page (200), export (200), summary (200, same body as Meena's: hide it). 403 on hisaab, chat (GET/POST/DELETE), merge. Confirm / decision: 200 with error card "Only the manager can do this." Cannot add to a confirmed job except a payment note ("This job is closed. Ask the manager.") |
+| Salim | (seeded login) | id 4, role `technician`, name_hi सलीम | same shop | same 9 | same as Raju |
+| (Deepak | (seeded login) | id 5, technician | same shop | same 9 | same) |
 
-Four judge kits also exist (`JUDGE_KITS`: phones `9000010001..4` solo, `9000020001..4` technician, `9000030001..4` manager), each with its own two shops and `no_voice_cap`.
+Four judge kits also exist (`JUDGE_KITS`), each with its own two shops and `no_voice_cap`.
 
 ---
 
@@ -520,7 +520,7 @@ Live figures today: summary counts `open 7, overdue 2, waiting_parts 3, to_confi
 
 Non-seed rows present in the live DB: job 141 has two **removed** timeline rows (ids 1247, 1248, Raju, written and undone at 09:40:10Z, raw Latin text on both sides of every `_t` pair), and Imran's chat holds one question and answer ("Pichhle mahine kitna kamaya?"). These look like a post-seed smoke test; they are useful samples for "Show removed" and the Ask thread.
 
-### 5.3 Differences from `docs/api_completion.md`
+### 5.3 Differences from `docs/architecture/api_completion.md`
 
 - The sample-login table says Imran has "7 recent ones in the last weeks"; the seed makes 12 recent jobs (7 fall in November). All of Imran's jobs are completed: his `tiles` and `today` are all zero.
 - Section 7's `JobSummary` example lacks `customer_id`, `paid`, `advance`, `due_amount`, `visit_time`; section 8's `JobDetail` example lacks `items`, `earlier`, `neighbors`, `visit_number`; section 11's `by_technician` example lacks `done_today`; section 19's `MyWork` example lacks `counts`. The "Changed on 28 Nov, late night" notes do describe them.

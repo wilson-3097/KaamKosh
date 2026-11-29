@@ -1,5 +1,5 @@
 // Run: node backend/scripts/native-review/pack.ts
-// Writes docs/native-review/{kn,bn,ta}.csv: every Kannada, Bengali and Tamil text of the app, with the English and
+// Writes docs/localisation/native-review/{kn,bn,ta}.csv: every Kannada, Bengali and Tamil text of the app, with the English and
 // Hindi beside it, for a native speaker to read. They fill the "corrected" column only where the text is wrong, stiff
 // or too long for a button; apply.ts puts the corrections into the source and refuses any that lose a {placeholder}.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { scan } from "./scan.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
-const OUT = join(ROOT, "docs/native-review");
+const OUT = join(ROOT, "docs/localisation/native-review");
 mkdirSync(OUT, { recursive: true });
 
 // The frontend tables are keyed by the English key: the English and Hindi texts come from the Hindi/English files.

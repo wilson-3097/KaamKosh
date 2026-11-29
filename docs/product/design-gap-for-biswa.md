@@ -126,4 +126,4 @@ Other screens, product view (draw as chips, not sheets):
 
 ## E. Status
 
-Draw A first (1 to 9), then 26 and 29 (they change every job page and every refusal). Then G (the Filter sheet, one screen and one chip row), then B 10 to 14. The backend contract for all of these is fixed and tested. See `docs/frontend-handoff.md` for the call list.
+Draw A first (1 to 9), then 26 and 29 (they change every job page and every refusal). Then G (the Filter sheet, one screen and one chip row), then B 10 to 14. The backend contract for all of these is fixed and tested. See `docs/engineering/frontend-handoff.md` for the call list.

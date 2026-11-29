@@ -69,7 +69,7 @@ The first five save wrong data or crash, so they are fixed before anything new i
 4. **Ask only when the evidence cannot decide.** Then ask one short question with choices, learn the answer, and never ask the same thing twice.
 5. **Checks run inside the process,** in milliseconds. The happy path adds no model call. A repair call runs only after a failure, and only inside the time budget.
 6. **The words are kept as said.** Corrections and learned spellings sit beside them, never over them.
-7. **Each phase ends the same way.** Tests that fail first, the golden set, the real server with real keys, a reviewer who did not write the code, then the push. `docs/api_completion.md` changes in the same push as any contract change.
+7. **Each phase ends the same way.** Tests that fail first, the golden set, the real server with real keys, a reviewer who did not write the code, then the push. `docs/architecture/api_completion.md` changes in the same push as any contract change.
 
 ## Phases
 
@@ -81,7 +81,7 @@ This is a fix for what is on main now, so it ships on its own, before any migrat
 - **A command is not work.** Assign ("Raju ko do"), due date ("kal tak"), remove ("galti se bana, hata do"), approve ("manzoor") and "change the place, plate or phone" are recognized before any work text is taken, on both paths. Their words never become work done. Until Phase 3 makes each of them work, nothing is saved and the reply says so.
 - **Approve and send back by voice.** A manager's "manzoor", "theek hai, kar do" or "approve" on a job with a waiting cost request approves it, never adds a charge. "nahi" with a reason ("customer ne mana kiya", "amount galat hai", "zaroorat nahi") sends it back. The code for both already runs behind the tap.
 - **What "nahi" means, in order.** A question on screen: "nahi" declines it. A cost request on screen and a reason said: it is sent back. "nahi, X": X corrects the last save. "nahi" alone, inside the window: the last save is undone. A spoken decision gets the same "nahi" window as a save, because a voice can be misheard; a tapped decision stays final, as now.
-- **The contract, written once for Biswa.** Every contract change of this plan is described in `docs/api_completion.md` in this push, each marked with the phase that fills it (see "Contract notes" at the end).
+- **The contract, written once for Biswa.** Every contract change of this plan is described in `docs/architecture/api_completion.md` in this push, each marked with the phase that fills it (see "Contract notes" at the end).
 
 **Done when** the five wrong saves above, said again on the real server and on the rules path, save nothing wrong.
 
@@ -157,7 +157,7 @@ Found on the real server while verifying Phase 1a, and first in this phase:
 
 ### Phase 3. One mic for every action
 
-**Status, 29 Nov:** built and reviewed (`docs/api_completion.md` sections 25 and 28).
+**Status, 29 Nov:** built and reviewed (`docs/architecture/api_completion.md` sections 25 and 28).
 
 Everything a worker or a manager does can be said as a sentence.
 
@@ -202,7 +202,7 @@ The app shows the created, updated and removed parts as a small card and reads t
 
 ### Phase 5. A memory of each shop's words
 
-**Status, 29 Nov:** built as aliases on the customer or vehicle (`docs/designs/phase5-shop-word-memory.md`, section 27).
+**Status, 29 Nov:** built as aliases on the customer or vehicle (`docs/design/designs/phase5-shop-word-memory.md`, section 27).
 
 A per-shop dictionary of what was heard and what was meant. It borrows from Wispr Flow's personal dictionary, AWS Transcribe's "sounds like / display as", and the phrase hints of Google, Deepgram and Sarvam.
 
@@ -224,13 +224,13 @@ A per-shop dictionary of what was heard and what was meant. It borrows from Wisp
 
 ### Phase 7. The review, and every case
 
-**Status, 29 Nov:** coverage matrix test (70 cells) and `docs/coverage-matrix.md` done; fresh-reviewer passes done for phases 3 to 6 and the coverage review; more review is welcome.
+**Status, 29 Nov:** coverage matrix test (70 cells) and `docs/architecture/coverage-matrix.md` done; fresh-reviewer passes done for phases 3 to 6 and the coverage review; more review is welcome.
 
 A principal-engineer and product-lead review, by reviewers who did not write the code. It covers data, money, the path from sentence to record, voice coverage, speed and security. The output is the coverage matrix with every cell working or explained, then the fixes, then the push.
 
 ### Phase 8. Measuring the models, inside
 
-**Status, 29 Nov:** golden set and ratchet built (`docs/golden-set.md`); the run with real models is left.
+**Status, 29 Nov:** golden set and ratchet built (`docs/engineering/golden-set.md`); the run with real models is left.
 
 Only once the backend works, is fast, and handles every case (Wilson, 28 Nov).
 
@@ -288,4 +288,4 @@ If time runs short, the later phases are cut first. Phases 1 to 4 and the deploy
 
 ## Contract notes written in Phase 1a
 
-`docs/api_completion.md` gets a section "Coming next, by phase" with every shape above. `shared/types.ts` changes only in the push that fills a field, so the types never promise what the server does not send yet.
+`docs/architecture/api_completion.md` gets a section "Coming next, by phase" with every shape above. `shared/types.ts` changes only in the push that fills a field, so the types never promise what the server does not send yet.

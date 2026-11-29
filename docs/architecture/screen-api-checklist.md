@@ -7,14 +7,14 @@ The final screen designs live here. The backend is built against them: every scr
 ## Adding designs
 
 - Export each board as a PNG (and the source file, if the tool has one).
-- Name it by its number in the design brief (`docs/kaamkosh-design-review.md`, section 5): `03-jobs-imran.png`, `08-job-141.png`.
+- Name it by its number in the design brief (`docs/product/kaamkosh-design-review.md`, section 5): `03-jobs-imran.png`, `08-job-141.png`.
 - English versions end in `-en`: `03-jobs-imran-en.png`.
 - P1 screens go in `p1/`.
 - No real names, phone numbers or customer details: the repo will be public.
 
 ## Screen to API checklist
 
-When a design shows a number, a word or a button that no field below supplies, raise it before building. The types are in `shared/types.ts` and section 8 of `docs/kaamkosh-system-design.md`.
+When a design shows a number, a word or a button that no field below supplies, raise it before building. The types are in `shared/types.ts` and section 8 of `docs/architecture/kaamkosh-system-design.md`.
 
 ### P0
 
@@ -53,7 +53,7 @@ When a design shows a number, a word or a button that no field below supplies, r
 
 ### Added after the first design (28 to 29 Nov)
 
-These have a call but no final screen yet; draw them from the fields named. Details in `docs/frontend-handoff.md`.
+These have a call but no final screen yet; draw them from the fields named. Details in `docs/engineering/frontend-handoff.md`.
 
 | Item | Screen | API |
 |---|---|---|

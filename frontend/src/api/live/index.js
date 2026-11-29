@@ -1,5 +1,5 @@
 // The live adapter: the same contract as the mock's, answered by the real API over HTTP.
-// Methods, paths and bodies: docs/frontend-integration-notes.md section 1.
+// Methods, paths and bodies: docs/engineering/frontend-integration-notes.md section 1.
 
 import { apiError, toApiError } from "../errors.js";
 import { filterQuery } from "../filters.js";

@@ -1,6 +1,6 @@
 # Localisation: what the new screens need (for Biswa, 29 Nov)
 
-The app now speaks five languages: `hi`, `en`, `kn`, `bn`, `ta` (plan and status: `docs/localisation-plan.md`). It is on
+The app now speaks five languages: `hi`, `en`, `kn`, `bn`, `ta` (plan and status: `docs/localisation/localisation-plan.md`). It is on
 `main` for the current screens. Your redesign (`redesign/tessera-frontend`) is not on `main` yet, so these rules are what
 keeps your new screens working in all five from the first commit. Hindi and English stay exactly as you write them.
 

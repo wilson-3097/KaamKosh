@@ -15,7 +15,7 @@ are byte for byte what they were.
 | Server lines | `Line` is `{ hi, en, kn?, bn?, ta? }`. 66% of the lines in a 1,150-answer test run carry all three; the rest are job text people typed or said, and a few interface sentences (below) |
 | Speaking a reply | The voice reads a text in the language the text is in. A line with no Kannada falls back to English and is read as English |
 | Listening | Stays Hindi or English on every screen (see Decisions) |
-| New screens (Biswa's redesign, `redesign/tessera-frontend`) | Not on main yet. Adapted and tested in a scratch merge (branch `integration/localisation-on-redesign`); its 191 new keys are translated and in `strings/locales/*`; steps in `docs/localisation-for-biswa.md` |
+| New screens (Biswa's redesign, `redesign/tessera-frontend`) | Not on main yet. Adapted and tested in a scratch merge (branch `integration/localisation-on-redesign`); its 191 new keys are translated and in `strings/locales/*`; steps in `docs/localisation/localisation-for-biswa.md` |
 | Native review | Not done |
 
 ## How it works
@@ -60,7 +60,7 @@ dates are placed into the template as parameters and are never translated.
    for matching only), then let the mic listen in `kn-IN`, `bn-IN`, `ta-IN`. `POST /api/say` already takes `lang` for
    audio (section 31 of `api_completion.md`); the app does not send it yet.
 3. **The new screens.** Done in a trial merge (pickers, voice, formats, fonts, the 191 keys); lands when his branch does. See
-   `docs/localisation-for-biswa.md`. His jobs, login and language pages are placeholders, so Tamil and Kannada widths there are unchecked.
+   `docs/localisation/localisation-for-biswa.md`. His jobs, login and language pages are placeholders, so Tamil and Kannada widths there are unchecked.
 4. **Native review** of every Kannada, Bengali and Tamil text, in this order: words a shop owner sees every day (status,
    payment, buttons), then replies, then the rest. Until then label the three languages "beta" in the picker.
 5. **Size.** Responses carry three more texts per line: job lists are about 23% larger, say replies about 40%.

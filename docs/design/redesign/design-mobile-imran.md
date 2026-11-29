@@ -1,7 +1,7 @@
 # Design spec: mobile-imran (Imran, solo electrician, phone and tablet)
 
 Source: `<repo>/canvas/{en,hi}-imran-{jobs,saved,history,job,pending,menu,hisaab,chat}.dc.html`.
-Canvas row title (canvas.json annotation `en-row3`): "Imran · solo electrician". Overview card (Main.dc.html): "Imran, Solo electrician, 90000 00001 · OTP 1111. Says a finished job; it is saved under the customer. Asks what was done before. Hisaab and Ask for his money. Jobs, job page, reply sheet P0 · money P1.5 · Hisaab P1.10 · Ask P1.11". Overview footnote: "Phone-width screens, 390 px; a wide screen shows the same column centred. Built on the Tessera design system."
+Canvas row title (canvas.json annotation `en-row3`): "Imran · solo electrician". Overview card (Main.dc.html): "Imran, Solo electrician, 90000 00001. Says a finished job; it is saved under the customer. Asks what was done before. Hisaab and Ask for his money. Jobs, job page, reply sheet P0 · money P1.5 · Hisaab P1.10 · Ask P1.11". Overview footnote: "Phone-width screens, 390 px; a wide screen shows the same column centred. Built on the Tessera design system."
 
 All style strings below are copied verbatim from the artboards with `{{holes}}` resolved to the shipping teal default (`primary` prop default `#0f766e`).
 

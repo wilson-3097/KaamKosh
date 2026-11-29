@@ -74,7 +74,7 @@ Everything else with a fixed size either has no padding/border or states `box-si
 
 ## 1. Screens
 
-All five: persona **Meena, manager and owner of "Meena Service Centre"** (team shop; demo login 90000 00002, OTP 2222 per `Main.dc.html`). Signed in, desktop browser. Root is a **fluid page** (`min-height: 100vh`, no fixed width); the frame is 1440 wide in the canvas with `"expand": "fill"`. Nothing is pinned or fixed: the whole document scrolls (dark shell, header and white sheet scroll together); the only inner scrollers are the horizontal `overflow-x: auto` table frames. `canvas.json` marks all five `is_interactive: true`.
+All five: persona **Meena, manager and owner of "Meena Service Centre"** (team shop; demo login 90000 00002 per `Main.dc.html`). Signed in, desktop browser. Root is a **fluid page** (`min-height: 100vh`, no fixed width); the frame is 1440 wide in the canvas with `"expand": "fill"`. Nothing is pinned or fixed: the whole document scrolls (dark shell, header and white sheet scroll together); the only inner scrollers are the horizontal `overflow-x: auto` table frames. `canvas.json` marks all five `is_interactive: true`.
 
 | # | Files | Canvas title | Frame (EN / HI) | What it is, exact state | Proposed route + state |
 |---|---|---|---|---|---|

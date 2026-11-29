@@ -1,6 +1,6 @@
 # KaamKosh on AWS
 
-One script, `deploy.mjs`, puts the app on **Amazon ECS Express Mode**: one Fargate task behind a managed load balancer, with HTTPS, a public address (`https://<name>.ecs.<region>.on.aws`) and CloudWatch logs. It reads the keys from `.env` and stores them in **AWS Secrets Manager**, so nothing secret is ever typed into a console or a command line. The accounts and keys themselves are in [docs/infra-setup.md](../../docs/infra-setup.md).
+One script, `deploy.mjs`, puts the app on **Amazon ECS Express Mode**: one Fargate task behind a managed load balancer, with HTTPS, a public address (`https://<name>.ecs.<region>.on.aws`) and CloudWatch logs. It reads the keys from `.env` and stores them in **AWS Secrets Manager**, so nothing secret is ever typed into a console or a command line. The accounts and keys themselves are in [docs/architecture/infra-setup.md](../../docs/architecture/infra-setup.md).
 
 Status: **written and tested offline, not yet run against a real AWS account.** The tests (`npm run test:infra`) drive every command with a fake AWS and check the exact calls; `--dry-run` prints them. The flags come from AWS's CLI reference for `create-express-gateway-service` and `update-express-gateway-service`. What no one has seen yet is AWS accepting them. The list of open points is at the end.
 

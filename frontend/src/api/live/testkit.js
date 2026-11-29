@@ -1,5 +1,5 @@
 // Shared by the live adapter's tests: a fetch that answers from a list, and real-shaped samples
-// (taken from docs/api_completion.md).
+// (taken from docs/architecture/api_completion.md).
 
 import { vi } from "vitest";
 

@@ -9,7 +9,7 @@ REPO = <repo>
 FE   = <repo>/frontend
 SP   = <scratch>
 T    = <scratch>/tools
-A    = docs/redesign/briefs/F1M-files
+A    = docs/design/redesign/briefs/F1M-files
 OUT  = <scratch>/tmp/F1M
 ```
 

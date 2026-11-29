@@ -8,8 +8,8 @@ Owner: **W** Wilson, **B** Biswa, **C** Claude can do it on request.
 | # | Do | Why | Owner |
 |---|---|---|---|
 | 1 | Set `RATE_LIMIT_FACTOR` empty or `1` in `infra/gcp/deploy.env`, then `npm run deploy:gcp -- service` | The test link runs every limit 10 times higher (sign-ups 100 an hour, 400 sentences a minute per user). Public needs 10 sign-ups an hour per address, 40 sentences a minute | W |
-| 2 | **Done 29 Nov:** the OTP is no longer in the reply; it goes to the server log (`docs/api_completion.md` section 33). Testers use the seeded logins in `docs/test-logins.md`; real OTP delivery (SMS) is left for later by decision | Anyone could create an account for any number | later |
-| 3 | The seeded logins (`docs/test-logins.md`) are the way in for testers and judges. Before a truly public launch, remove them or change their OTPs, and add real OTP delivery | Published OTPs let anyone in | W |
+| 2 | **Done 29 Nov:** the OTP is no longer in the reply; it goes to the server log (`docs/architecture/api_completion.md` section 33). Testers use the seeded logins the team keeps privately; real OTP delivery (SMS) is left for later by decision | Anyone could create an account for any number | later |
+| 3 | The seeded logins (kept privately, not in the repo) are the way in for testers and judges. Before a truly public launch, remove them or change their OTPs, and add real OTP delivery | Published OTPs let anyone in | W |
 | 4 | Confirm `TRUST_PROXY=true` is set on Cloud Run | Without it every visitor shares one sign-up and login limit | C |
 | 5 | Set `CORS_ORIGINS` only if the web app is ever served from another origin. One container serving both needs none | An open origin list lets other sites call the API from a browser | C |
 
@@ -20,7 +20,7 @@ Owner: **W** Wilson, **B** Biswa, **C** Claude can do it on request.
 | 6 | Scan the whole git history for keys before the repo goes public (prefixes `gsk_`, `sk-`, `AIza`, Sarvam's first characters, the Supabase password). `.env`, `infra/gcp/deploy.env` and `graphify-out/` must stay untracked (they are ignored now) | C |
 | 7 | Rotate every key after the finale: Sarvam, Groq, Gemini, Supabase database password. The keys were shared across the team | W |
 | 8 | Set a spend limit or prepaid balance on each provider, auto-recharge off. Groq's free tier throttles at about 3 sentences a minute, so the Developer tier is needed for judging. Check balances every morning to 13 Dec | W |
-| 9 | Sarvam balance covers the judges' sentences plus yours (see `docs/infra-setup.md`) | W |
+| 9 | Sarvam balance covers the judges' sentences plus yours (see `docs/architecture/infra-setup.md`) | W |
 | 10 | Put a Google Cloud budget alert on the project (Billing, Budgets) | W |
 | 11 | Never put a key in `deploy.env`, a commit, chat, a screenshot or a `VITE_` variable | all |
 
@@ -50,14 +50,14 @@ Owner: **W** Wilson, **B** Biswa, **C** Claude can do it on request.
 
 | # | Do | Owner |
 |---|---|---|
-| 24 | Draw everything in `docs/design-gap-for-biswa.md`: A (every sentence: read-back, receipt, warnings), B (calls with no screen), C (money states), D, F (languages), G (the Filter sheet), H | B |
-| 25 | Tell Biswa the contract changes since his last pull: jobs filters (`docs/api_completion.md` section 32), `groups` with one empty-label group under an amount sort, pending money meaning, `RATE_LIMIT_FACTOR` is server only | W |
+| 24 | Draw everything in `docs/product/design-gap-for-biswa.md`: A (every sentence: read-back, receipt, warnings), B (calls with no screen), C (money states), D, F (languages), G (the Filter sheet), H | B |
+| 25 | Tell Biswa the contract changes since his last pull: jobs filters (`docs/architecture/api_completion.md` section 32), `groups` with one empty-label group under an amount sort, pending money meaning, `RATE_LIMIT_FACTOR` is server only | W |
 | 26 | Merge Biswa's frontend, run `npm run check`, rebuild the image (the Dockerfile builds `frontend/dist` into the image) | C |
-| 27 | Kannada, Bengali and Tamil: have a native speaker per language read every screen and reply (`docs/localisation-plan.md`); until then the three are drafts, label them beta. Merge Biswa's redesign with `docs/localisation-for-biswa.md` | W with friends, B |
+| 27 | Kannada, Bengali and Tamil: have a native speaker per language read every screen and reply (`docs/localisation/localisation-plan.md`); until then the three are drafts, label them beta. Merge Biswa's redesign with `docs/localisation/localisation-for-biswa.md` | W with friends, B |
 
 ## 6. Known gaps, decide ship or fix
 
-From `docs/bug-log.md` rows 132, 137 and 138. None blocks a demo.
+From `docs/engineering/bug-log.md` rows 132, 137 and 138. None blocks a demo.
 
 - A priced list said in words ("ek 600 ka ek 800 ka") is not summed.
 - Refunds and cancel-with-refund are not supported.
@@ -67,7 +67,7 @@ From `docs/bug-log.md` rows 132, 137 and 138. None blocks a demo.
 - The rate limit is checked before the repeat-sentence check; a held sentence can be overtaken by a later one.
 - Limits and the 20 s sweep are in memory, so Cloud Run stays at one instance (`--max-instances=1`). Scaling out needs them moved to the database first.
 - Not verified with a real key: Claude as a model provider (the live link never uses it), AWS (dropped), CI on GitHub, installing the PWA.
-- Kannada, Bengali and Tamil: the text is a draft; a few server sentences are still English (`docs/localisation-plan.md`, Open); a sentence spoken or typed in those scripts is not saved (names in those scripts do not match), so the mic listens in Hindi or English.
+- Kannada, Bengali and Tamil: the text is a draft; a few server sentences are still English (`docs/localisation/localisation-plan.md`, Open); a sentence spoken or typed in those scripts is not saved (names in those scripts do not match), so the mic listens in Hindi or English.
 - Honorific and spelling variants of a name ("Iyer sahab", "Iyer ji") match; a very short name (one consonant) needs the same first letter.
 
 ## 7. Submission day

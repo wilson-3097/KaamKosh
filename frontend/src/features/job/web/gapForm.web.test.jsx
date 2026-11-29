@@ -69,7 +69,7 @@ function artboardJob(over = {}) {
   };
 }
 
-// The edit/delete/assign calls (docs/api-job-edit.md) may land after these tests: spy on them either way.
+// The edit/delete/assign calls (docs/architecture/api-job-edit.md) may land after these tests: spy on them either way.
 function spyApi(name) {
   if (!(name in api)) api[name] = () => Promise.reject(new Error(`${name} is not in the seam yet`));
   return vi.spyOn(api, name);

@@ -1,6 +1,6 @@
 // From the real API's answers (shared/types.ts) to the shapes the screens read (../types.js).
 // Small pure functions, one per shape. Each one copies: nothing that came in is changed.
-// The differences are listed in docs/frontend-integration-notes.md.
+// The differences are listed in docs/engineering/frontend-integration-notes.md.
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const listOf = (value) => (Array.isArray(value) ? value : []);

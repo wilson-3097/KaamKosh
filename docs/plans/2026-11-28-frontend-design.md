@@ -1,6 +1,6 @@
 # KaamKosh frontend: design (28 Nov 2026)
 
-The installable web app in `frontend/`. It draws the 150 artboards in `canvas/` (design system: `docs/kaamkosh_design_system.md`) against a mock API that lives in the browser. The live API is wired in later, in one pass.
+The installable web app in `frontend/`. It draws the 150 artboards in `canvas/` (design system: `docs/design/kaamkosh_design_system.md`) against a mock API that lives in the browser. The live API is wired in later, in one pass.
 
 ## Decided by Biswa
 
@@ -74,7 +74,7 @@ myWork()  passport(token)
 signup({mobile, name})  signupVerify({mobile, otp, kind, team_code})
 ```
 
-`client_id` is made inside the seam, one per action, reused for that action's retries. Shapes follow `shared/types.ts` plus the v2 additions in `docs/screens-vs-api-gap.md` sections 2 and 3 (`_hi` fields, `work`, `at`, `text`, `saved.line`, `saved.note`, `saved.old_amount`, `error.doubt`, `job` on answer rows and choices). `src/api/types.js` is the written contract.
+`client_id` is made inside the seam, one per action, reused for that action's retries. Shapes follow `shared/types.ts` plus the v2 additions in `docs/architecture/screens-vs-api-gap.md` sections 2 and 3 (`_hi` fields, `work`, `at`, `text`, `saved.line`, `saved.note`, `saved.old_amount`, `error.doubt`, `job` on answer rows and choices). `src/api/types.js` is the written contract.
 
 ## The voice loop
 
