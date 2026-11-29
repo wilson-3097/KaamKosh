@@ -9,7 +9,7 @@
 // and confirmed, with a parts cost on about three in four, at 20 to 50% of the price. Every older job is paid. A few
 // of the existing recent jobs (none of Sharma, Verma, Gupta, or 133 and 134) get a parts cost too, so this month's
 // spending is not empty on the day of the seed. Imran's jobs are then renumbered by date, so his numbers follow time.
-// docs/video/demo-data.md lists every job and the numbers they give.
+// docs/video/DEMO-VIDEO-PLAYBOOK.md lists the jobs the demo video uses and the numbers they give.
 import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";

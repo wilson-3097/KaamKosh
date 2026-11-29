@@ -1,0 +1,515 @@
+# KaamKosh demo video: the playbook
+
+One file for the whole video: the rules it must obey, the data it is filmed on, every sentence to say, the shot list,
+the pre-flight and the recording order. It replaces `script.md` and `demo-data.md` (their still-good parts are folded in
+below). Written and checked on **30 Nov 2026** against the running app: every spoken line in section 6 was sent
+to the real backend (`POST /api/say`, `/api/ask`) on a freshly reseeded database, in recording order, and the replies
+quoted here are what came back. What was **not** checked is listed in section 12.
+
+## 1. The rules the video must obey
+
+Source: `~/hackathon/kaamkosh-team-brief.md` (the team's reading of the organisers' site and dashboard, 27 Nov).
+
+| Rule | Quoted | Where |
+|---|---|---|
+| What, how long, where | "Demo video on YouTube (required) ... Public or unlisted (but see "Video visibility" in 3.9). 3 minutes or less (the form's limit is 180 seconds). It must show the product working. Only YouTube links are accepted." | brief 3.2, row 2 |
+| It must show the product working | "The video must show the product working." | brief 3.6 |
+| Visibility | "publishing the video as public is the safe choice." | brief 3.9 |
+| The form field | "YouTube demo: A YouTube link (watch, shorts, live or youtu.be)" | brief 3.3 |
+| Final | "Submitting is final. It can be done once, and no changes are accepted afterwards." | brief 3.4 |
+| Stays up | "change nothing (visibility, the repository's name, the video, the hosting) until results are out, and at least through 3 Dec." | brief 3.2 |
+| Checklist | "On YouTube. Public is the safe choice / 3 minutes or less / Shows the product working, with real speech / Plays in a signed-out browser, and stays up until results are out" | brief section 8 |
+| Same rule in the specs | "A YouTube demo of at most 3 minutes ... Published as Public" | `kaamkosh-specs.md` rules table |
+
+What this means for the file: **at most 180 s**, so the master cut is **2:50 (170 s)** with 10 s of slack, and the length
+is checked on the exported file, not the timeline. It must show the real app working with real speech (not a mock-up).
+Nothing in the rules says what must be spoken: there is no required sentence. The deck, not the video, carries the four
+required topics.
+
+Things that are **not** rules, so do not treat them as such:
+- No scoring rubric for Round 2 is published (brief 3.6). Do not claim to match one.
+- Brief 6.8 ("aim for 2 minutes 45 seconds ... Narrate in English and put English captions on the Hinglish speech ...
+  record a full backup take") and the "video path" in specs section 13 are **team proposals**. This playbook follows the
+  English-narration and caption advice and the 2:45 to 2:50 target, and it supersedes the older path (see section 3).
+- Masterclass advice (brief 3.6): cut most features, have a backup, explain the mic permission. Advice only.
+- The "5 minute demo video" in `~/hackathon/click-a-thon-2026/InMobi/README_START_HERE.md` belongs to a **different
+  event** (the ClickHouse click-a-thon). It does not apply.
+
+## 2. The plan in one screen
+
+- **Length:** 2:50 master. Two roles on two devices: Imran (solo electrician) and Raju (technician) on a **phone**,
+  Meena (service-centre manager) on the **web** (laptop).
+- **From the first second it is voice:** the first thing heard after a 5 s hook is the hero sentence, said hands-free
+  ("Hey KaamKosh, ...").
+- **Live vs pre-done:** live = spoken on camera, saved in front of the viewer. Pre-done = already in the data, shown by
+  scrolling or opening it (jobs that need no performance: waiting parts, an estimate, a loss job, part paid).
+- **Honest limits to keep in mind:** replies on a desktop-class pointer are **silent** (only the read-back before a save
+  is spoken), so web beats carry the narrator's voice-over; hands-free is **off** until the switch is turned on; the
+  model is on, so wording that is not in this file can misread (section 8).
+
+### Coverage table (every requested workflow, where it is shown)
+
+| Workflow | Live or pre-done | Device / role | Master beat (time) |
+|---|---|---|---|
+| New customer, multi-task, per-task costs, profit | LIVE (hero) | phone, Imran | 2 (0:05) |
+| New customer, single amount, no cost | LIVE | phone, Imran | 3 (0:31) |
+| Edit (correct an amount) | LIVE | phone, Imran | 4 (0:38) |
+| Delete, then undo | LIVE | phone, Imran | 5 (0:42) |
+| Part payment, money still due | LIVE (Rane ji) + pre-done (Joglekar ji) | phone, Imran | 6 (0:50), 9 |
+| Who owes me | LIVE question | phone, Imran | 7 (0:56) |
+| Insights and Ask (profit, last month's loss) | pre-done screen + LIVE questions | phone, Imran | 8 (1:03) |
+| Repeat customer (history read out) | LIVE, reserve beat | phone, Imran | section 6, I-10 (cut-first) |
+| Multi-task with a loss | pre-done (Dalal ji) | phone, Imran | 9 (1:13) |
+| No cost said | pre-done (Iqbal ji, Gupta ji) and live Iqbal | phone | 3, 9 |
+| Waiting for parts, estimate waiting | pre-done (Patil ji) and Hira ji (live, reserve) | phone | 9, I-11 |
+| Languages (hi, en, kn, bn, ta) | pre-done flip, one typed line | phone | 9 (1:13) |
+| Hands-free ("Hey KaamKosh") | LIVE, used in every phone beat | phone | 1 to 9 |
+| Technician: My work, no money, cost request | LIVE | phone, Raju | 10 (1:21) |
+| Manager: approve a cost request by voice | LIVE | web, Meena | 11a (1:42) |
+| Manager: assign a new job, assign an unassigned job in progress | LIVE | web, Meena | 11b, 11c (1:48, 1:53) |
+| Manager: new job with assignee and due day in one sentence | LIVE | web, Meena | 11d (1:58) |
+| Manager: voice edit, voice delete with undo | LIVE | web, Meena | 11e, 11f (2:06, 2:10) |
+| Manager: "To approve" and "Sab theek hai" | pre-done list + LIVE | web, Meena | 11a, 11g (2:17) |
+| Manager Insights, Ask, search | pre-done + LIVE question + typed search | web, Meena | 12 (2:22) |
+| Work Passport | pre-done | phone, Raju | 13 (2:32) |
+| Sign-up with the pretend OTP | pre-done (screen recording) | phone | 13 (2:32) |
+
+## 3. What changed from the old plan, and what was kept
+
+Kept: the Imran-then-Meena story; "Hands busy. Just say it."; the Verma ji four-task sentence; the October loss month; the
+rule that the caption number is read from the screen, not from a document; cutting the read-back countdown in the edit
+but keeping the spoken read-back audible once; the recording tool list (QuickTime or OBS, CapCut or DaVinci Resolve,
+export MP4 H.264 1920 x 1080 30 fps).
+
+Changed: (1) the old plan assumed "Deshmukh ji ka kaam ho gaya, 3000 liye" would finish Imran's open job. It does **not**:
+in a solo shop every sentence about a customer **makes a new job** (checked on the job page too). Open solo jobs are
+shown, not updated by voice; updating an open job by voice is the technician's and manager's flow. (2) Prices
+(Rs 99 and Rs 399) are left out: the deck review calls the price a hypothesis. (3) The old line "he had never seen that
+before" is dropped: it was an invented claim. (4) The old 2:50 had no live sentence in the manager's assign, edit and
+delete flows; they are in now. (5) "docker compose up" and a technician-test clip from specs section 13 are optional:
+if the team wants them, they replace beat 13 (10 s) and nothing else moves.
+
+## 4. Pre-flight checklist
+
+**Day and data (do this first)**
+1. Film on **30 Nov, IST**. Dates in the seed are relative to the day it runs: "this month" is November until midnight.
+   After midnight "this month" would be December and empty, and "last month" would be November.
+2. Reseed once: `cd ~/hackathon/KaamKosh && npm run seed:reset` (local Docker database on localhost:5442, takes about a
+   second). It wipes every session, so log in again afterwards. Do **not** reseed the live Supabase database for filming:
+   the specs allow one reload, just before submitting, never during judging.
+3. Do not touch the data between takes unless you reseed again. A saved line cannot be re-said (a second "Verma ji ke
+   yahan..." makes a second Verma ji job). Re-take = reseed + log in again.
+4. Check the numbers once after the reseed (section 9, "Numbers to expect"). They move with the seed day; caption from
+   the screen.
+
+**Servers and keys**
+5. Backend on :8080 and the frontend on :5173 (`npm run dev:backend`, `npm run dev:frontend` at the repo root). Check
+   `http://localhost:5173/api/health` shows `"speech":"sarvam"` and `"nlu":"model"`: that is real speech and the real
+   model. (If it says `"none"`, the keys are not loaded: there is no mic.)
+6. Wi-Fi, not mobile data. Quiet room, mic 20 to 30 cm from the mouth, fan and AC off for speech shots.
+
+**Logins (from `backend/src/config.ts`, `TEAM_LOGINS`). The login screen shows the pretend OTP; you only type it.**
+
+| Who | Mobile | OTP | Device | Role |
+|---|---|---|---|---|
+| Imran | 9000000001 | 1111 | phone | solo |
+| Raju | 9000000003 | 3333 | phone | technician |
+| Meena | 9000000002 | 2222 | web (laptop) | manager |
+| Salim / Deepak (not needed on camera) | 9000000004 / 9000000005 | 4444 / 5555 | | technicians |
+
+**Phone setup**
+7. Use **Chrome**. Hands-free needs Chrome (desktop or Android); iPhone Safari shows "Not available here. Use the mic."
+   Easiest and retakeable: desktop Chrome with DevTools device mode at **390 x 844** (the phone design shows below 1025 px
+   wide, and device mode reports a touch pointer, so replies are spoken). A real Android phone on the laptop's address
+   (or the deployed link) is the alternative. Film a real hand and phone only for beat 1 and the end card.
+8. Allow the microphone once, and tap the page once so it can listen. **Switch Hands-free ON** (the switch under the
+   mic: "Off. Switch on to start by voice"; it is **off** by default, `hands-free-demo.md` says otherwise). Wait for
+   "Listening for "Hey KaamKosh"" before speaking. Screen language Hindi or English (speech recognition is hi-IN either way).
+9. Do Not Disturb on, battery above 50 percent, one tab, tab in front, no other app using the mic.
+
+**Laptop (web) setup**
+10. Chrome, one window, **1366 x 800 or larger** (the web design needs a window wider than 1024 px and a mouse),
+    browser zoom 100 percent (110 if captions need it), bookmarks bar hidden, no other tabs. Meena's side is silent
+    ("Silent here" under the mic), so there is no audio to match. Space = speak or stop; Ctrl Z = undo.
+11. Allow the mic, switch Hands-free ON, or just hold the habit of pressing Space.
+
+**Rehearse before recording (5 minutes)**
+12. Say every line of section 6 once, then reseed. Check that "haan" saves a held sentence by voice. If it does not,
+    tap "Save now", or let the 10 s countdown run and cut it (section 10).
+13. Recording limit: speech stops by itself at 30 s ("stops by itself at 30"), and a tap stops it. Keep every line short.
+14. Rate limit: 40 sentences per user per minute. No problem at normal speed.
+
+## 5. The exact words: what to say so it is generated properly
+
+Rules the parser follows (all checked):
+
+1. **Name first, then the work, then the money.** "Verma ji ke yahan ... 2500 lunga".
+2. **Per-task costs:** say "<task> ke <amount> lage" once per task, then the bill: "... 2500 lunga". The costs add up;
+   the bill is what he charges; profit = bill minus costs. A bill below the costs prints **Loss**.
+3. **Money words:** "liye" / "mile" / "mil gaye" = received now. "lunga" / "dena hai" / "baaki" = a bill that is still due.
+   "ne <n> de diye" or "<n> aur de diye" = a payment on a job that is still owed.
+4. **Solo shop (Imran): every sentence about a customer is a NEW job.** A known name starts another job for that customer.
+   The exceptions that act on an old job: payments ("ne 1500 aur de diye"), "nahi, <amount>" (right after a save),
+   "yeh job galti se bana, hata do", "undo", a phone or place edit, a cost said alone ("saamaan 200 ka aaya").
+5. **Team shop (Raju, Meena): "<customer> ki <vehicle>" picks the job.** A customer with two open jobs gets "Which job?":
+   say the vehicle word, or tap a choice (Sharma ji has a Swift job and a WagonR job on purpose).
+6. **Wake phrase:** say "Hey KaamKosh" and then the sentence in one breath. The app drops the wake phrase on the device.
+   **Never type "Hey KaamKosh"** in the text box: it is read as part of the customer's name.
+7. **Language:** Hinglish (Hindi grammar, English nouns) is the language the app is built for and what was verified.
+   Devanagari works (name spelling aside). **English money sentences are not reliable**: see the "do not say" list.
+8. Numbers: digits or words both work ("2500", "ढाई हज़ार", "saadhe teen hazaar" = 3,500). Say numbers plainly.
+
+**Do not say (checked, they misread or fail):**
+
+| Do not say | What happens |
+|---|---|
+| "Naya job Kamat ji ... 5500 ka estimate" (a solo shop) | the amount is not saved ("open the job and say it again") |
+| "... ka saamaan laga" / "... ke 200 ka saamaan laga" | read as a charge, not a cost. Say "saamaan 200 ka aaya" |
+| Anything about a discount ("100 kam kiye") | misread as a total |
+| "Kamat ji ke yahan ... 5500 ka estimate", "Bhide ji ... switch ka wait hai" in the solo shop | the job saves as completed. Only "... parts ka wait hai" gave waiting-for-parts, and only that |
+| "Patil ji ka inverter aa gaya, kaam shuru", "Joshi ji ki Pulsar ka kaam kal tak karna hai" | not understood |
+| English money lines: "Approve Kohli ji's 3500", "Rane ji gave 1500 more", "I will take 2500", "Confirm all done jobs" | **wrong saves** (a charge of 3,500 on top of the estimate, a 1,500 charge, a wrong total, a job completed). Not for camera |
+| Sending a send-back with a reason by voice | saves as a plain note. Use the "No" button and pick the reason |
+| "Hey KaamKosh ..." typed into the box | corrupts the customer name |
+| Names in Devanagari for a new customer in the solo shop | becomes an odd Latin spelling ("Ikabal Ji"). Use Latin names for new customers |
+
+**English lines that did work (queries and assignment), usable if the narrator wants an English clip:** "Whose money is
+pending?", "My work today", "What did we do for Sharma ji before?", "Give Rathod ji's Ecosport to Salim", "Give Singh ji's
+Bolero to Deepak", "How much profit this month?", "How much did I earn last month?".
+
+## 6. The live lines, step by step
+
+How to read a step: **Who / device** is who is logged in and where; **Say** is the sentence (primary Hinglish, then other
+scripts where verified); **Screen** is what appears; **Point out** is what the narrator draws attention to; **Next** is
+the cut; **Fallback** is what to do if the speech is misheard (every step also has the general fallbacks in section 10).
+"Capture" is real time to record; "On screen" is the length in the master cut. The reply wording is exactly what the
+backend returned.
+
+### 6.1 Imran on the phone (log in once: 9000000001 / 1111, hands-free ON)
+
+Imran's shop before filming: 41 jobs, **Pending money ₹10,800 on 4 jobs** (Rane ji ₹5,500, Mehta ji ₹2,400, Joglekar ji
+₹1,500, Bose ji ₹1,400). Customers who do **not** exist (so they are new on camera): Verma ji, Iqbal ji, Hira ji, Pawar ji,
+Kamat ji, Nikam ji, Sen ji, Mani ji. Keep it that way.
+
+**I-1. The hero: four tasks with their costs (beat 2, capture ~35 s, on screen 26 s)**
+- **Say:** "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga."
+  Devanagari (verified): "वर्मा जी के यहाँ फैन के 400 लगे, मिक्सर के 250 लगे, स्विच के 60 लगे, गीज़र के 900 लगे, 2500 लूंगा" (the name
+  then saves as "Varma ji"; prefer the Latin spelling). Word-numbers also work ("चार सौ ... ढाई हज़ार").
+- **Screen:** the dock shows "Heard: ..." then the read-back sheet: "For Verma ji: work done, ₹2,500 charged, ₹1,610 parts
+  cost. Cost: fan ₹400, mixer ₹250, switch ₹60, geyser ₹900, ₹1,610 in all. Charged ₹2,500, profit ₹890." with "Saving in 10 s",
+  "Say "haan" to save now, "nahi" to cancel", Cancel and Save now. After the save: the Jobs list shows **Verma ji, ₹2,500,
+  Profit ₹890**; the job page lists each task with its cost.
+- **Point out:** one sentence became a customer, four tasks, what each cost (₹1,610), the bill (₹2,500), the profit (₹890).
+  Verma ji now owes ₹2,500.
+- **Next:** I-2. **Fallback:** if a number is wrong in the read-back say "nahi" (or tap Cancel) and say it again slower;
+  spell the numbers as words ("chaar sau"). Typed fallback (Type button), without the wake phrase: the same sentence.
+
+**I-2. New customer, one amount, no cost (beat 3, capture ~20 s, on screen 7 s)**
+- **Say:** "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." (Devanagari: "इक़बाल जी के घर सीलिंग फैन लगाया, 700 लिए".)
+- **Screen:** read-back "For Iqbal ji: work done, ₹700 charged, received." then **Iqbal ji ₹700 Paid** (no Profit tag: no cost was said).
+- **Point out:** "liye" means the money is in; no cost said, no profit shown.
+- **Fallback:** if the model asks "Which job?" choose the Iqbal ji row, or reseed and use Hira ji.
+
+**I-3. Edit: "nahi, barah sau" (beat 4, capture ~8 s, on screen 4 s)**
+- **Say, right after I-2 saves:** "nahi, barah sau." (Devanagari: "नहीं, बारह सौ".)
+- **Screen:** "Job 43 (Iqbal ji): amount changed from ₹700 to ₹1,200." The old amount is shown struck through.
+- **Point out:** a correction by voice, no form. **Fallback:** the job page, amount, edit.
+
+**I-4 and I-5. Delete, then undo (beat 5, capture ~15 s, on screen 8 s)**
+- **Say:** "yeh job galti se bana, hata do." Then: "undo."
+- **Screen:** "Job 43 (Iqbal ji) removed. Say undo to bring it back." then "The job is back."
+- **Point out:** a soft delete: nothing is lost. Distinguish: "hata do" alone, right after a save, only takes back the last
+  change ("Removed the last change on Iqbal ji.").
+- **Fallback:** Ctrl Z on the web, or the Undo button on the reply sheet.
+
+**I-6. Part payment on a job that is still owed (beat 6, capture ~20 s, on screen 6 s)**
+- **Say:** "Hey KaamKosh, Rane ji ne 1500 aur de diye."
+- **Screen:** read-back, then "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." The Rane ji row shows **Part paid**;
+  the Pending money card drops.
+- **Point out:** it goes to Rane ji's old job (₹7,500 bill, ₹2,000 advance earlier, ₹3,500 paid now, ₹4,000 still due).
+  Same-day repeat of the same amount is refused ("₹1,500 was just saved. To add it again, say "phir se"."), so do not say it twice.
+- **Fallback:** the "Received" button on the job.
+
+**I-7. Who owes me (beat 7, capture ~6 s, on screen 7 s)**
+- **Say:** "Hey KaamKosh, kiska paisa baaki hai?" (also fine: "paisa baaki kitna hai?")
+- **Screen:** "5 jobs unpaid, ₹11,800 in all." and the Pending money list with Verma ji ₹2,500 on it.
+  (Not "Whose money is pending?" on the Ask page: that gives a misleading "most from ..." line.)
+- **Point out:** the live sentence from I-1 already shows as money owed.
+
+**I-8. Insights and Ask (beat 8, capture ~25 s, on screen 10 s)**
+- **Screen first:** tap **Insights**: Total billed, cost, profit; "Month by month" bars with **October** red; "At a glance":
+  "Weakest month (Oct) ₹1,820".
+- **Then say on the Ask page** (or the Jobs mic): "Pichhle mahine kitna kamaya?" -> "October: billed ₹4,150 across 6 jobs. My cost
+  ₹5,970, loss ₹1,820." And: "is mahine ka profit kitna hai?" -> "November: billed ₹24,550 across 13 jobs. My cost ₹14,900,
+  profit ₹9,650." (at that point in the recording order). Devanagari verified: "पिछले महीने कितना कमाया?", "इस महीने का प्रॉफिट कितना है?".
+- **Point out:** code does the counting, the model only reads the question; October is a loss because a battery was bought
+  for a job. **Fallback:** tap an example card ("Last month's billing", "Who owes me money", "Profit each month", "My best customers").
+
+**I-9. Pre-done jobs and languages (beat 9, on screen 8 s)** see section 7.
+
+**I-10 (reserve, cut first). Repeat customer.** Say "Sharma ji ke yahan pehle kya kiya tha?" -> "2 earlier jobs. The last one is
+read out." (English also works: "What did we do for Sharma ji before?") Sharma ji has two earlier jobs (a switchboard
+job and a fan regulator). Mehta ji also: "Mehta ji ka pehle kya hua tha?" -> "2 earlier jobs." (Mehta ji's later job is a loss.)
+
+**I-11 (reserve). Waiting for parts.** Say "Hey KaamKosh, Hira ji ke yahan parts ka wait hai." -> "Saved for Hira ji." and the job lands in
+**Waiting for parts**. This is the only wording that gave waiting-for-parts for a new solo customer; judge it by the row, not the reply.
+
+### 6.2 Raju on the phone (log out of Imran, log in 9000000003 / 3333)
+
+Raju's shop is Meena's. His job cards: **Mine 3** (141 Sharma ji Swift, 143 Kohli ji XUV700, 138 Iyer ji i20) and All 47.
+There is no money anywhere on his screens: "Totals and pending money are hidden for technicians." Ask him a money question
+and the app answers "Only the manager can do this."
+
+**R-1. My work (beat 10, capture ~6 s, on screen 5 s)**
+- **Say:** "Hey KaamKosh, mera aaj ka kaam." (also "mere kaam"; English "My work today".)
+- **Screen:** "You have 3 open jobs: 141 Sharma ji, 143 Kohli ji, 138 Iyer ji." The Job cards show only his three, no totals.
+
+**R-2. A cost request to the manager (beat 10, capture ~30 s, on screen 12 s)**
+- **Say:** "Hey KaamKosh, Kohli ji ki XUV700, steering rack kharab hai, naya lagana padega, saadhe teen hazaar ka kharcha hai."
+- **Screen:** read-back "On job 143 (Kohli ji, XUV700): finding, need.", then the same with "Saved on". On the job: a **cost
+  request of ₹3,500, pending** the manager's answer.
+- **Point out:** he says what is wrong, what is needed and the cost; it goes to the manager; **work never waits**.
+- **Fallback:** the job page, mic, same sentence; or reseed if it asks "Which job?" (the job named is 143).
+
+**Optional R-3 (not in the master, 5 s):** "Hey KaamKosh, Sharma ji ki Swift ka kaam ho gaya, 1500 liye" -> "Saved on job 141 (Sharma
+ji, Swift): work done, received, completed." Adds a third item under **To approve** at Meena's, and "Sab theek hai" then confirms 3.
+Without R-3 it confirms 2. Pick one before recording so the caption matches.
+
+### 6.3 Meena on the web (log in 9000000002 / 2222 on the laptop)
+
+Her Home before the beats: Done today 2, Billed today ₹0, **Pending ₹2,800 (3 jobs: Dubey ji ₹1,500, Naik ji ₹700, Thomas ji
+₹600)**; **To approve 2** (134 Thomas ji ₹600 by Deepak, 133 Dubey ji ₹1,500 by Salim) with "Confirm all (2)" and a Confirm
+button each; **Cost requests**: 138 Iyer ji ₹4,500 (Raju), 139 Khan sahab ₹1,800 (Deepak, late), and after R-2, 143 Kohli ji
+₹3,500 (Raju). Team today: Raju 3 open, Deepak 2, Salim 1. Job cards: New 2 (142 Rathod ji Ecosport, **unassigned**; 141),
+In progress 4, Waiting for parts 3, Completed today 2. Unassigned: 142 (new), 135 Singh ji Bolero (in progress), 137 Joshi ji Pulsar.
+The web design says "Silent here": replies are shown, not spoken.
+
+**M-1. Home (beat 11a, on screen 4 s, pre-done).** Point out **To approve**, **Cost requests**, **Pending money** and **Team today** in one pass.
+
+**M-2. Approve a cost request by voice (beat 11a, capture ~25 s, on screen 6 s)**
+- **Say:** "Kohli ji ka 3500 manzoor hai, kar do." (Devanagari: "कोहली जी का 3500 मंज़ूर है, कर दो". Also "Kohli ji ka 3500 approved hai".)
+  Backup if R-2 was not recorded: "Khan sahab ka 1800 manzoor hai, kar do" -> "Job 139 (Khan sahab, Splendor): ₹1,800 estimate approved."
+- **Screen:** "Job 143 (Kohli ji, XUV700): ₹3,500 estimate approved." The request leaves the Cost requests card.
+- **Point out:** Raju's request arrived, Meena answered by voice. (A refusal is the **No** button, then a reason:
+  customer refused, wrong amount, not needed; shown on Iyer ji's 4,500 if there is time, not by voice.)
+
+**M-3. Assign a new job (beat 11b, capture ~20 s, on screen 5 s)**
+- **Say:** "Rathod ji ki Ecosport Salim ko do." (Devanagari: "राठौड़ जी की इकोस्पोर्ट सलीम को दे दो"; English: "Give Rathod ji's Ecosport to Salim".)
+- **Screen:** "Job 142 (Rathod ji, Ecosport): given to Salim." The New card now shows Salim's initial.
+
+**M-4. Assign an unassigned job that is already in progress (beat 11c, capture ~10 s, on screen 5 s)**
+- **Say:** "Singh ji ki Bolero Deepak ko do." (Devanagari: "सिंह जी की बोलेरो दीपक को दे दो"; also "... Salim ko de do".)
+- **Screen:** "Job 135 (Singh ji, Bolero): given to Deepak." Team today: Deepak 3 open.
+
+**M-5. New job, assignee and due day in one sentence (beat 11d, capture ~25 s, on screen 8 s)**
+- **Say:** "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai."
+- **Screen:** "New job 144 for Verma ji." The card has a **Repeat** tag (Verma ji's Activa was serviced before), Raju, Due tomorrow.
+- **Fallback:** if it says "A job is already open for Verma ji's Activa. Add to it?" you reused a dirty database: reseed.
+
+**M-6. Voice edit (beat 11e, capture ~8 s, on screen 4 s)**
+- **Say:** "Singh ji ka number 9876543210 hai." (use the phone number as digits; Singh ji has only one job.)
+- **Screen:** "Job 135 (Singh ji, Bolero): phone number changed from - to 9876543210." Place works the same way:
+  "Singh ji ki jagah Rohini hai".
+
+**M-7. Voice delete with undo (beat 11f, capture ~20 s, on screen 7 s)**
+- **Say:** "Verma ji ki Activa ka job galti se bana, hata do." Then: "undo."
+- **Screen:** "Job 144 (Verma ji, Activa) removed. Say undo to bring it back." then "The job is back."
+- Only the manager (and the solo owner) can delete; a technician gets "Only the manager can do this."
+
+**M-8. To approve, all at once (beat 11g, capture ~6 s, on screen 5 s)**
+- **Say:** "Sab theek hai." (Devanagari "सब ठीक है".)
+- **Screen:** "2 jobs confirmed." (3 with R-3.) Dubey ji and Thomas ji leave **To approve**; the confirmed job is stamped
+  "Employer attested" in the technician's passport.
+
+**M-9. Insights, Ask and search (beat 12, capture ~25 s, on screen 10 s)**
+- **Say (Ask or the voice panel):** "Is mahine kitna kamaya?" -> "November: billed ₹11,950 across 10 jobs. My cost ₹2,770,
+  profit ₹9,180." Then "Is mahine kisne kitne job kiye?" -> "November: most from Deepak, ₹6,600 from 4 jobs."
+  Then, on the Jobs mic: "Kiska paisa baaki hai?" -> "3 jobs unpaid, ₹2,800 in all."
+- **Search (typed, 3 s):** in Job cards, "Search name, plate or number": type **Sharma** (4 jobs: 140, 141, 128, 120), **Swift**
+  (3 jobs), **brake**, **battery**. Do not search a bare number such as "141": it also matches other jobs.
+- **Point out:** Ask examples on screen: "Is mahine kitna kamaya?", "Is mahine kisne kitne job kiye?", "Kiska paisa baaki hai?",
+  "Har mahine kitna bacha?".
+
+## 7. Pre-done examples (already in the data, shown, not performed)
+
+| Scenario | Where | What it shows |
+|---|---|---|
+| Multi-task job with per-task costs and a **loss** | Imran, **Dalal ji**, job 35 | Did the fan, geyser and switch: billed ₹1,750, costs fan ₹400 + geyser ₹1,800 + switch ₹60 = ₹2,260, **Loss ₹510**, paid. Open the job page: the "Bill" table lists each task with its cost |
+| Loss job, small | Imran, Sharma ji (fan regulator, ₹300, cost ₹450) and Mehta ji (kitchen wiring ₹2,400, cost ₹2,900, unpaid) | **Loss ₹150**, **Loss ₹500** tags in the Jobs list |
+| The loss month | Imran, October | billed ₹4,150, cost ₹5,970, **loss ₹1,820** (a battery bought for a job, Bose ji, ₹600 bill, ₹5,200 cost) |
+| Estimate waiting | Imran, Patil ji | waiting for parts, ₹5,500 estimate, not billed |
+| Open job | Imran, Deshmukh ji | in progress, no bill |
+| Advance and part payment | Imran, Rane ji (₹7,500 bill, ₹2,000 paid), Joglekar ji (₹3,500, ₹2,000 paid, ₹1,500 due) | **Part paid** |
+| Big job, thin margin | Imran, Kapadia ji | ₹7,800 billed, ₹5,400 cost, profit ₹2,400 |
+| No cost said | Imran, Gupta ji (₹1,800), Mehra ji (₹1,100) | paid, no Profit tag |
+| Customer with one job / several | Imran: Gupta ji (one job), Sharma ji and Mehta ji (several) | Mehra ji sounds like Mehta ji: avoid both in one take |
+| Money due | Imran: ₹10,800 on 4 jobs; Meena: ₹2,800 on 3 jobs | **Pending money** card |
+| Awaiting the manager's OK | Meena, 133 Dubey ji (₹1,500), 134 Thomas ji (₹600) | **To approve** |
+| Cost requests waiting | Meena, 138 Iyer ji (₹4,500, Raju), 139 Khan sahab (₹1,800, Deepak, late) | **Cost requests**, "Work never waits" |
+| Unassigned jobs | Meena, 142 Rathod ji (new), 135 Singh ji (in progress), 137 Joshi ji (waiting parts) | to assign by voice |
+| In progress with Raju | Meena, 143 Kohli ji XUV700 | Raju's "Mine" list |
+| Late | Meena, 136 Patel ji, 139 Khan sahab | **Late** tags |
+| Loss job (team) | Meena, 119 Chopra ji (Creta battery, billed ₹3,200, cost ₹9,500) and 130 Naik ji (₹700, cost ₹1,400, unpaid) | loss tags, the October loss (billed ₹10,950, cost ₹11,600) |
+| Repeat vehicle | Sharma ji's Swift (jobs 120, 128, 141) | **Repeat** tag, history question |
+| Work Passport | Raju, My work | Completed 15, Attested 15, Self 0, "Share my work page" ("Employer attested" on each row) |
+| Several jobs for one name | Sharma ji in Meena's shop (Swift 141, WagonR 140) | "Which job?" choice, a feature to show if it happens |
+
+**Languages (beat 9, 4 s of the 8):** open the account menu (top right on the phone) and flip the screen language
+Hindi, English, then Kannada, Bengali, Tamil on the same Jobs screen, one second each. Caption: "Hindi, English, Kannada,
+Bengali, Tamil". The app **listens** in Hindi and English best. Kannada, Bengali and Tamil sentences were verified only
+as **typed** text with the customer's name in Latin letters, and they were flaky (the same line saved once and asked
+"Which job?" the next time):
+
+| Language | Typed line (new name each time) | Result when it worked |
+|---|---|---|
+| Kannada | "Nikam ji ke ghar ಫ್ಯಾನ್ ರಿಪೇರಿ ಮಾಡಿದೆ, ಐನೂರು ರೂಪಾಯಿ ಬಂತು" | "Saved for Nikam ji: work done, ₹500 charged, received." |
+| Bengali | "Sen ji এর বাড়িতে পাখা ঠিক করেছি, পাঁচশো টাকা পেয়েছি" | "Saved for Sen ji: work done, ₹500 charged, received." |
+| Tamil | "Mani ji வீட்டில் ஃபேன் சரி செய்தேன், ஐநூறு ரூபாய் வந்தது" | "Saved for Mani ji: work done, ₹500 charged, received." |
+
+If these are filmed, take the first good one and caption it honestly: "Kannada, Bengali, Tamil: first version". A spoken
+sentence in these languages needs the language chosen in the dock's language picker first.
+
+**Hands-free (beats 1 to 9):** state it once in the voice-over, show the switch and the line "Listening for "Hey KaamKosh"" in
+beat 1. It is Chrome-only, so the caption stays "Hands-free works in Chrome".
+
+**Sign-up with the pretend OTP (beat 13, 5 s, screen recording at 2x):** log out, tap **Sign up**, a new name, a fresh mobile
+number (for example 9876500001; a number that exists is refused), the next screen shows **"Your pretend OTP" with the code
+and a "pretend" badge** and "No SMS is sent": type it, choose the first card (works alone), land on the empty Jobs screen: "No jobs yet. Just say it:
+whose job, what you did, how much." The number keeps working until the next reseed. Do this **last** on the phone.
+
+## 8. Voice-over and captions (English narration, English captions on the Hinglish speech)
+
+Speak slowly. Record the voice-over last, in one pass, in the same quiet room. Captions: white on a dark band, at least
+36 px at 1080p, 3 to 7 words, burned in.
+
+| Beat | Voice-over (VO) | Caption (on screen) |
+|---|---|---|
+| 1 hook | "Imran is an electrician. His hands are full of wire, so he just says it." | "Hands busy? Just say it." / "KaamKosh" |
+| 2 hero | "One sentence: the customer, four jobs, what each cost him, what he charged, and his profit. Saved." | "4 tasks, cost ₹1,610, charged ₹2,500, profit ₹890" |
+| 3 | "A new customer, one amount, no parts: just the money." | "New customer, ₹700" |
+| 4 | "A wrong number? Say the right one." | "Fixed by voice: ₹700 to ₹1,200" |
+| 5 | "A job made by mistake? Gone, and one word brings it back." | "Delete. Undo." |
+| 6 | "Part payment goes to the right old job." | "₹1,500 received, ₹4,000 still due" |
+| 7 | "Who owes him money? He just asks." | "Who owes me? 5 jobs, ₹11,800" |
+| 8 | "Profit, and the month he lost money: a battery bought for a job. Counted by code, not guessed." | "October: loss ₹1,820" |
+| 9 | "Jobs waiting for parts, estimates, losses, part payments: all in one list. In Hindi, English, Kannada, Bengali, Tamil." | "5 languages" |
+| 10 | "Raju is a technician. He sees only his work, never the shop's money. He needs a part: he says so, and it goes to the manager." | "Technicians never see shop money" |
+| 11a | "Meena runs the service centre, on the web. She approves Raju's request by voice." | "Approved by voice: ₹3,500" |
+| 11b-c | "She gives new and running jobs to technicians, by voice." | "Assign by voice" |
+| 11d | "A new job, with who and when, in one sentence." | "New job + technician + due day" |
+| 11e-f | "She fixes a detail, removes a job, and undoes it." | "Edit. Delete. Undo." |
+| 11g | "And approves finished work in one word." | "Sab theek hai: jobs approved" |
+| 12 | "Questions about the shop's money: answered from the real jobs." | "Insights and Ask" |
+| 13 | "Every technician builds a Work Passport, stamped by the employer. Sign-up needs no SMS in this demo." | "Work Passport" / "Sign up: pretend OTP" |
+| 14 | "KaamKosh. Hands busy. Just say it." | "KaamKosh · Team Shard Spartans" |
+
+Nothing in the narration claims results, users, prices or partners that are not in the repository.
+
+## 9. Shot list (master, 2:50 = 170 s)
+
+Running clock is the position in the **exported** video. "Cap" is how long it takes to record the beat live.
+
+| # | Clock | Dur | Screen | Device | Role | Say (live) | Show |
+|---|---|---|---|---|---|---|---|
+| 1 | 0:00-0:05 | 5 | Imran's hands, phone on a shelf, then the Jobs screen | phone | Imran | none (VO) | Hands-free switch on, "Listening for "Hey KaamKosh"" |
+| 2 | 0:05-0:31 | 26 | Jobs, voice sheet, job page | phone | Imran | I-1 Verma ji, four tasks | read-back (audio kept), countdown cut, saved tasks, cost ₹1,610, profit ₹890 |
+| 3 | 0:31-0:38 | 7 | Jobs | phone | Imran | I-2 Iqbal ji, 700 liye | Iqbal ji ₹700, Paid |
+| 4 | 0:38-0:42 | 4 | Job reply | phone | Imran | I-3 "nahi, barah sau" | ₹700 to ₹1,200 |
+| 5 | 0:42-0:50 | 8 | Job reply | phone | Imran | I-4 hata do, I-5 undo | removed, "The job is back." |
+| 6 | 0:50-0:56 | 6 | Jobs | phone | Imran | I-6 Rane ji ne 1500 aur de diye | payment note, Part paid |
+| 7 | 0:56-1:03 | 7 | Pending money | phone | Imran | I-7 kiska paisa baaki hai? | 5 jobs unpaid, ₹11,800 |
+| 8 | 1:03-1:13 | 10 | Insights, Ask | phone | Imran | pichhle mahine kitna kamaya? | October loss ₹1,820; this month profit ₹9,650 |
+| 9 | 1:13-1:21 | 8 | Jobs list, Dalal ji job page, language flip | phone | Imran | none | Waiting parts, Part paid, Loss tags; per-task costs; 5 languages |
+| 10 | 1:21-1:38 | 17 | My work, Job cards, voice sheet | phone | Raju | R-1 mera aaj ka kaam; R-2 Kohli ji steering rack ... 3500 | 3 open jobs; no money; cost request ₹3,500 |
+| 11a | 1:38-1:48 | 10 | Home | web | Meena | M-2 Kohli ji ka 3500 manzoor hai, kar do | To approve, Cost requests, approval |
+| 11b | 1:48-1:53 | 5 | Job cards | web | Meena | M-3 Rathod ji ki Ecosport Salim ko do | New job given to Salim |
+| 11c | 1:53-1:58 | 5 | Job cards | web | Meena | M-4 Singh ji ki Bolero Deepak ko do | in-progress job given to Deepak |
+| 11d | 1:58-2:06 | 8 | Job cards | web | Meena | M-5 Naya job, Verma ji ki Activa ... Raju ko do, kal tak deni hai | job 144, Repeat, Raju, due tomorrow |
+| 11e | 2:06-2:10 | 4 | Job page | web | Meena | M-6 Singh ji ka number 9876543210 hai | phone number changed |
+| 11f | 2:10-2:17 | 7 | Job cards | web | Meena | M-7 Verma ji ki Activa ka job galti se bana, hata do; undo | removed, back |
+| 11g | 2:17-2:22 | 5 | Home | web | Meena | M-8 Sab theek hai | 2 jobs confirmed |
+| 12 | 2:22-2:32 | 10 | Insights, Ask, search | web | Meena | M-9 is mahine kitna kamaya?; kisne kitne job kiye? | ₹11,950 / profit ₹9,180; Deepak 4 jobs ₹6,600; typed search "Sharma" |
+| 13 | 2:32-2:42 | 10 | My work, passport page, sign-up | phone | Raju, new user | none | Completed 15, Attested 15; pretend OTP card |
+| 14 | 2:42-2:50 | 8 | End card | | | none | "Hands busy. Just say it." Team Shard Spartans |
+
+Sum: 5 + 26 + 7 + 4 + 8 + 6 + 7 + 10 + 8 + 17 + 10 + 5 + 5 + 8 + 4 + 7 + 5 + 10 + 10 + 8 = **170 s**.
+
+If it runs long in the edit, cut in this order: 13 (sign-up), the language flip in 9, 11e, 11c, 8's second question, 4.
+If a beat will not record, the replacement is a pre-done shot of the same screen with the caption and VO unchanged.
+
+**Numbers to expect (30 Nov seed, then the master sequence):** read them from the screen before captioning.
+Imran: Pending money ₹10,800 on 4 jobs before filming; after I-1 and I-6: ₹11,800 on 5 jobs. This month: billed ₹24,550, 13 jobs,
+cost ₹14,900, profit ₹9,650 (before the sequence ₹20,850, 11 jobs, cost ₹13,290, profit ₹7,560). October: billed ₹4,150, 6 jobs,
+cost ₹5,970, loss ₹1,820. Meena: this month billed ₹11,950, 10 jobs, cost ₹2,770, profit ₹9,180; October billed ₹10,950, cost ₹11,600 (loss
+₹650); pending ₹2,800 on 3 jobs; Deepak most jobs (4, ₹6,600). These are the figures at the clock and day of the seed;
+a reseed on another day moves the months.
+
+## 10. Fallbacks and the edit
+
+| What went wrong | Do this |
+|---|---|
+| Wake phrase not heard | Say "Hey KaamKosh", wait one second, then the sentence. Check "Listening for "Hey KaamKosh"". Still failing: tap Speak (works everywhere) and say the sentence without the wake phrase |
+| Heard, but a number or name is wrong in the read-back | Say "nahi" or tap Cancel before the countdown ends, re-say slower, numbers as words ("chaar sau") |
+| "Which job?" | Tap the right row (it is a feature); or reseed and use a name that is not in the data yet |
+| The same customer is already saved from an earlier take | Reseed, or use the next name in the pool: Iqbal ji -> Hira ji -> Pawar ji -> Kamat ji |
+| Speech service slow or down | The app falls back to Groq Whisper, then to browser speech; or use the Type box with the same sentence **without** the wake phrase; caption "No network? Type it." |
+| Mic blocked | Click the lock icon, allow the microphone, reload, wait for "Listening" |
+| Hands-free not available (iPhone Safari) | Use Chrome on Android or desktop device mode |
+| The model misreads an otherwise tested line | Re-say it once; if it fails twice use the typed fallback; never publish a take with a wrong total |
+| A caption number differs from the screen | Re-take the caption, never the screen |
+
+**Edit rules.** Keep the read-back audio of beat 2 whole (it is the proof the app speaks); cut the 10 s countdown to about
+2 s with a visible cut mark and the caption "saves in 10 s unless you say hata do" (or say "haan" / tap Save now if that works).
+Every other read-back is trimmed to its first 3 s. Trim silence at the start of each take. No music in beats 2 to 5.
+Export MP4, H.264, 1920 x 1080, 30 fps; **check the exported length is at most 3:00 (aim 2:50)** before uploading to YouTube
+as **Public**, then open it signed out.
+
+## 11. Recording order (fewest re-logins)
+
+One reseed at the start; each session logs in once. A saved line cannot be re-said, so a retake of any beat means: reseed,
+redo the sessions that come before it in this order.
+
+| # | Session | Device and login | Beats recorded | Why this order |
+|---|---|---|---|---|
+| A | Imran | phone, 9000000001 | 1 to 9 (I-1 to I-8, pre-done, languages) | Imran's shop is separate: no dependency on the others |
+| B | Raju | phone, log out then 9000000003 | 10 (R-1, R-2, optional R-3), then 13 first half (My work, passport) | his cost request (R-2) must exist before Meena answers it |
+| C | Meena | laptop, 9000000002 | 11a to 11g, 12 | needs R-2 (and R-3) to exist |
+| D | Sign-up | phone, log out, then sign up | 13 second half | creates an account; do it after everything else |
+| E | Hook and end card | real hands, or title cards | 1 (B-roll), 14 | no data needed |
+| F | Voice-over | quiet room | all VO in section 8, in one pass | last, so the VO matches the final cut |
+
+One reseed gives one take of the whole sequence. If one beat fails, you can still re-record any single beat that does not
+depend on earlier saves by **using a different name from the pool** (section 6.1) instead of reseeding.
+
+## 12. What this playbook did not verify
+
+- **Real speech through a microphone.** Every line was sent as text to the real backend. Sarvam's hi-IN transcription of
+  the same sentence may differ in spelling or digits (Devanagari, number words); rehearse each line aloud once.
+- **Whether "haan" said aloud saves a held sentence.** The server accepts "haan" (checked); the browser's hands-free loop
+  only documents "hata do" while the read-back waits. Test it in pre-flight 12.
+- **The spoken read-back on desktop device mode** (code says read-backs are always spoken, and hands-free speaks on
+  desktop), and the Android phone path.
+- **Kannada, Bengali and Tamil by voice.** Only typed text was run, and it was flaky.
+- **The deployed (Cloud Run) link.** Everything above ran on the local dev server with the local database.
+- The **web layout and the phone layout** were seen on a real render (Imran Jobs, Insights, Ask; Meena Home, Job cards, a
+  job page; Raju My work, Job cards); the web Insights and Ask pages, the passport public page and the sign-up screens were
+  read from source and the API, not looked at.
+
+## 13. Data reference: what the seed holds (and what the video changes)
+
+`backend/src/seed.ts` and `seedHistory.ts` build five worlds (the team and four judge kits). Reseed with
+`npm run seed:reset`. The judge kits (Imran 9000010001..4 / 710x, Raju 9000020001..4 / 720x, Meena 9000030001..4 / 730x) get
+the same data in their own shops.
+
+- **Imran (solo, 41 jobs):** history Jun to Oct (jobs 1 to about 25: the October loss), then the staged recent jobs: Mehta ji
+  (kitchen wiring, loss, unpaid), Bose ji (two fans, unpaid), Sharma ji (fan regulator, loss), Kapadia ji (inverter and
+  battery), Joglekar ji (part paid), **Dalal ji (three tasks, loss)**, Rane ji (advance, ₹5,500 due), Patil ji (estimate, waiting for
+  parts), Deshmukh ji (in progress), Mehra ji, Nair ji, Gupta ji, Yadav ji, Rao ji.
+- **Meena's shop (47 jobs, 97 to 143):** history jobs 97 to 116 (Jun to Sep), jobs 117 to 132 confirmed and paid, **133, 134 to
+  approve**, **135 Singh ji Bolero (in progress, unassigned)**, 136 Patel ji (late), **137 Joshi ji (waiting parts, unassigned)**,
+  **138 Iyer ji and 139 Khan sahab (cost requests)**, 140 Sharma ji WagonR (Salim), 141 Sharma ji Swift (Raju, new, repeat),
+  **142 Rathod ji Ecosport (new, unassigned)**, **143 Kohli ji XUV700 (in progress, Raju)**.
+- **Absent on purpose, so the live sentences create them:** Imran: Verma ji, Iqbal ji, Hira ji, Pawar ji, Kamat ji, Nikam ji,
+  Sen ji, Mani ji. Meena's shop: Reddy ji and any Baleno. (Verma ji **exists** in Meena's shop with an old Activa, which is why M-5
+  shows Repeat.)
+- Tests that hard-code the seed were updated for the new numbers (jobs 142 and 143, Dalal ji, new counts): see the backend tests.
