@@ -57,6 +57,8 @@ The image sends compressed files and long-lived cache headers for hashed files i
 `infra/gcp/cloudbuild.yaml` builds the image, pushes it and gives it to the service. A trigger runs it on every push
 to a branch whose name starts with `release-`, the first push included. It only swaps the image: the settings and
 secrets stay as `npm run deploy:gcp` left them, so deploy once by hand (the steps above) before the first build.
+That first deploy makes the Artifact Registry repository, the secrets and the service; until it is done the build
+stops at its first step and says so.
 
 1. **APIs.** `gcloud services enable cloudbuild.googleapis.com --project=<project>`.
 2. **Connect the repository.** In the console: Cloud Build, Repositories, 2nd gen, Create host connection, GitHub,

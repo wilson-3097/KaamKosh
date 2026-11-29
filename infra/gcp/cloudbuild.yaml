@@ -5,6 +5,24 @@
 # This file only hands it a new image. Cloud Run carries the settings and secrets over to the new revision,
 # so nothing here repeats them and no key is ever read by a build.
 steps:
+  # Stops in a few seconds, saying what is missing, when the first deploy by hand has not been done.
+  # Without the repository the push fails; without the service a deploy would make one with no settings.
+  - id: check
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        hint="Deploy once by hand first: npm run deploy:gcp -- all (infra/gcp/README.md)."
+        gcloud artifacts repositories describe "${_AR_REPO}" --location="${_REGION}" --format="value(name)" || {
+          echo "Cannot read the Artifact Registry repository ${_AR_REPO} in ${_REGION}. $$hint"
+          exit 1
+        }
+        gcloud run services describe "${_SERVICE}" --region="${_REGION}" --format="value(status.url)" || {
+          echo "Cannot read the Cloud Run service ${_SERVICE} in ${_REGION}. $$hint"
+          exit 1
+        }
+
   - id: build
     name: gcr.io/cloud-builders/docker
     # BuildKit reads infra/Dockerfile.dockerignore. Without it the whole checkout is copied into the build.
