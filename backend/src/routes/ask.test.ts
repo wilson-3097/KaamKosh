@@ -74,7 +74,7 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
   assert.equal(a.result.jobs, oct.jobs);
   assert.equal(
     a.reply.en,
-    `October: billed ₹5,250 across ${oct.jobs} jobs. My cost ₹1,270, profit ₹3,980.`,
+    `October: billed ₹5,250 across ${oct.jobs} jobs. My cost ₹6,470, loss ₹1,220.`,
   );
   assert.equal(a.mode.nlu, "rules");
 

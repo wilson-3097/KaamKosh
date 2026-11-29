@@ -8,6 +8,9 @@ export default {
   hi: {
     "nav.home": "Home",
     "profile.title": "मेरी प्रोफ़ाइल",
+    "profile.section.about": "आपके बारे में",
+    "profile.profession.choose": "पेशा चुनिए",
+    "profile.section.work": "आपका काम",
     "profile.subtitle": "अपने बारे में बताइए",
     "profile.menu": "मेरी प्रोफ़ाइल",
     "profile.name": "नाम",
@@ -48,6 +51,9 @@ export default {
   en: {
     "nav.home": "Home",
     "profile.title": "My profile",
+    "profile.section.about": "About you",
+    "profile.profession.choose": "Choose your profession",
+    "profile.section.work": "Your work",
     "profile.subtitle": "Tell people about yourself",
     "profile.menu": "My profile",
     "profile.name": "Name",

@@ -381,10 +381,10 @@ const IMRAN_RECENT: Rec[] = [
   recent(53, 850, "appliance", "Mehta ji", 300),
   recent(48, 1200, "switch_socket", "Yadav ji", 350),
   recent(42, 900, "wiring", "Sharma ji"),
-  recent(37, 600, "inverter_battery", "Bose ji"),
+  recent(37, 600, "inverter_battery", "Bose ji", 5200),
   recent(31, 250, "fan", "Nair ji"),
   recent(26, 450, "mcb_fuse", "Rao ji", 180),
-  recent(21, 2400, "wiring", "Mehta ji", 650, "pending"),
+  recent(21, 2400, "wiring", "Mehta ji", 2900, "pending"),
   recent(16, 150, "lights", "Yadav ji"),
   recent(12, 1800, "switch_socket", "Gupta ji"),
   recent(9, 1400, "fan", "Bose ji", 500, "pending"),
@@ -395,7 +395,7 @@ const IMRAN_RECENT: Rec[] = [
 const SHOP_RECENT: Rec[] = [
   recent(54, 900, "engine_oil", "Raju"),
   recent(50, 1400, "brakes", "Salim", 600),
-  recent(47, 3200, "battery_electrical", "Deepak", 2100),
+  recent(47, 3200, "battery_electrical", "Deepak", 9500),
   recent(44, 1100, "engine_oil", "Raju"),
   recent(40, 650, "chain_tyres", "Salim"),
   recent(37, 400, "clutch_gears", "Deepak"),
@@ -406,7 +406,7 @@ const SHOP_RECENT: Rec[] = [
   recent(20, 350, "other", "Salim", 120),
   recent(17, 3600, "clutch_gears", "Deepak"),
   recent(14, 1200, "engine_oil", "Raju", 300),
-  recent(10, 700, "other", "Salim"),
+  recent(10, 700, "other", "Salim", 1400),
   recent(7, 600, "other", "Deepak", 250),
   recent(4, 1100, "engine_oil", "Raju"),
   { ...recent(0, 1500, "engine_oil", "Salim"), done: NOW.toISOString() }, // 133, completed at the seed's now
@@ -513,7 +513,7 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   assert.deepEqual(h, handCount(recs, "solo", ids));
   // Pinned by hand from seed.ts: November is the seven newest jobs of the twelve.
   assert.deepEqual(h.earned, { value: 6700, jobs: 7, average: 957, last_month: 5250 });
-  assert.deepEqual(h.spent, { value: 1330, kept: 5370 });
+  assert.deepEqual(h.spent, { value: 3580, kept: 3120 });
   assert.deepEqual(h.pending, { value: 3800, jobs: 2 });
   assert.deepEqual(h.work_types, [
     { type: "wiring", jobs: 1, value: 2400 },
@@ -530,8 +530,8 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
       ["2026-07", 13900, 4450],
       ["2026-08", 7350, 2370],
       ["2026-09", 11200, 2780],
-      ["2026-10", 5250, 1270],
-      ["2026-11", 6700, 1330],
+      ["2026-10", 5250, 6470],
+      ["2026-11", 6700, 3580],
     ],
   );
   assert.deepEqual(
@@ -573,11 +573,11 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
       ["2026-07", 19900, 5000],
       ["2026-08", 13500, 5010],
       ["2026-09", 15700, 6000],
-      ["2026-10", 10800, 4200],
-      ["2026-11", 11950, 1370],
+      ["2026-10", 10800, 11600],
+      ["2026-11", 11950, 2770],
     ],
   );
-  assert.deepEqual(h.spent, { value: 1370, kept: 10580 });
+  assert.deepEqual(h.spent, { value: 2770, kept: 9180 });
   // two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
   assert.deepEqual(h.pending, { value: 2100, jobs: 2 });
   assert.deepEqual(h.work_types, [
@@ -612,7 +612,7 @@ test("a correction of the amount changes the price, never the job's parts cost",
   );
   assert.deepEqual(rows, [
     { amount: 2500, amount_kind: "charged" },
-    { amount: 650, amount_kind: "cost" },
+    { amount: 2900, amount_kind: "cost" },
   ]);
 });
 

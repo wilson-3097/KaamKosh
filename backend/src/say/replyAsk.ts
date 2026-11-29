@@ -31,13 +31,18 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
   return {
     hi:
       `${p.label_hi} में ${rupees(earned)} का बिल, ${n} जॉब।` +
-      (spent === null ? "" : ` मेरी लागत ${rupees(spent)}, मुनाफ़ा ${rupees(kept ?? 0)}।`),
+      (spent === null
+        ? ""
+        : ` मेरी लागत ${rupees(spent)}, ${(kept ?? 0) < 0 ? "नुकसान" : "मुनाफ़ा"} ${rupees(Math.abs(kept ?? 0))}।`),
     en:
       `${p.label_en}: billed ${rupees(earned)} across ${jobsEn(n)}.` +
-      (spent === null ? "" : ` My cost ${rupees(spent)}, profit ${rupees(kept ?? 0)}.`),
+      (spent === null
+        ? ""
+        : ` My cost ${rupees(spent)}, ${(kept ?? 0) < 0 ? "loss" : "profit"} ${rupees(Math.abs(kept ?? 0))}.`),
     ...tri((l) => {
       const s2 = rupees(spent ?? 0);
-      const k2 = rupees(kept ?? 0);
+      const k2 = rupees(Math.abs(kept ?? 0));
+      const loss = (kept ?? 0) < 0;
       return (
         pick(
           l,
@@ -49,9 +54,9 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
           ? ""
           : pick(
               l,
-              ` ಪಾರ್ಟ್ಸ್ ಮೇಲೆ ${s2} ಖರ್ಚು, ${k2} ಉಳಿದಿದೆ.`,
-              ` পার্টসে ${s2} খরচ, ${k2} থেকেছে।`,
-              ` பார்ட்ஸுக்கு ${s2} செலவு, ${k2} மீதம்.`,
+              ` ಪಾರ್ಟ್ಸ್ ಮೇಲೆ ${s2} ಖರ್ಚು, ${k2} ${loss ? "ನಷ್ಟ" : "ಉಳಿದಿದೆ"}.`,
+              ` পার্টসে ${s2} খরচ, ${k2} ${loss ? "লোকসান" : "থেকেছে"}।`,
+              ` பார்ட்ஸுக்கு ${s2} செலவு, ${k2} ${loss ? "நஷ்டம்" : "மீதம்"}.`,
             ))
       );
     }),

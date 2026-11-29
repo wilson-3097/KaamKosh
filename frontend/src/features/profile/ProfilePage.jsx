@@ -19,6 +19,7 @@ import { readMobile } from "@/lib/device.js";
 import { phoneLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { smallPhoto } from "./photo.js";
+import { PROFESSIONS } from "./professions.js";
 
 const FORM = { display: "flex", flexDirection: "column", gap: "16px", maxWidth: "560px" };
 const FIELD = { display: "flex", flexDirection: "column", gap: "6px" };
@@ -38,6 +39,29 @@ const INPUT = {
 const READONLY = { ...INPUT, background: "var(--surface-subtle)", color: "var(--ink-muted)" };
 const PHOTO_ROW = { display: "flex", alignItems: "center", gap: "16px" };
 const PHOTO_BUTTONS = { display: "flex", gap: "8px", flexWrap: "wrap" };
+const WIDE = {
+  display: "grid",
+  gridTemplateColumns: "minmax(240px, 300px) 1fr",
+  gap: "20px",
+  alignItems: "start",
+};
+const SIDE = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: "10px",
+  padding: "28px 20px",
+  border: "1px solid var(--line)",
+  borderRadius: "16px",
+  background: "var(--surface)",
+  textAlign: "center",
+};
+const BIG = { width: "120px", height: "120px", fontSize: "48px" };
+const MAIN = { display: "flex", flexDirection: "column", gap: "16px", minWidth: "0" };
+const GRID = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" };
+const SECTION = { fontSize: "16px" };
+const SAVE = { display: "flex", alignItems: "center", gap: "16px" };
+const SPAN2 = new Set(["address", "expertise", "areas"]);
 const ROUND = { width: "88px", height: "88px", fontSize: "36px" };
 const MESSAGE = { fontSize: "14px", margin: "0" };
 
@@ -114,11 +138,118 @@ function ProfileForm({ wide }) {
     }
   }
   const Button = wide ? WButton : MButton;
+  const field = ([key, label, max, hint]) => (
+    <div key={key} style={wide && SPAN2.has(key) ? { ...FIELD, gridColumn: "1 / -1" } : FIELD}>
+      <label htmlFor={`profile-${key}`} style={LABEL}>
+        {t(label)}
+      </label>
+      {key === "profession" ? (
+        <select
+          id={`profile-${key}`}
+          value={draft[key]}
+          onChange={(e) => set(key, e.target.value)}
+          style={INPUT}
+        >
+          <option value="">{t("profile.profession.choose")}</option>
+          {(PROFESSIONS.includes(draft[key]) || !draft[key]
+            ? PROFESSIONS
+            : [draft[key], ...PROFESSIONS]
+          ).map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      ) : key === "expertise" ? (
+        <textarea
+          id={`profile-${key}`}
+          rows={3}
+          maxLength={max}
+          value={draft[key]}
+          onChange={(e) => set(key, e.target.value)}
+          style={INPUT}
+        />
+      ) : (
+        <input
+          id={`profile-${key}`}
+          maxLength={max}
+          value={draft[key]}
+          onChange={(e) => set(key, e.target.value)}
+          style={INPUT}
+          required={key === "name"}
+        />
+      )}
+      {hint ? <span style={HINT}>{t(hint)}</span> : null}
+    </div>
+  );
+  const byKey = (keys) => keys.map((k) => TEXTS.find(([key]) => key === k)).map(field);
+
   const message = {
     saved: "profile.saved",
     failed: "err.tryAgain",
     photoFailed: "profile.photoFailed",
   }[state];
+
+  if (wide) {
+    return (
+      <form onSubmit={save} style={WIDE}>
+        <aside style={SIDE}>
+          <Avatar name={draft.name} photo={draft.photo} size={40} style={BIG} />
+          <b style={{ fontSize: "18px" }}>{draft.name || me?.user?.name}</b>
+          {draft.profession ? <span style={HINT}>{draft.profession}</span> : null}
+          <div style={PHOTO_BUTTONS}>
+            <Button type="button" onClick={() => file.current?.click()}>
+              {t(draft.photo ? "profile.photo.change" : "profile.photo.add")}
+            </Button>
+            {draft.photo ? (
+              <Button type="button" variant="ghost" onClick={() => set("photo", null)}>
+                {t("profile.photo.remove")}
+              </Button>
+            ) : null}
+          </div>
+          <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
+          <div style={{ ...FIELD, alignSelf: "stretch", textAlign: "left" }}>
+            <label htmlFor="profile-mobile" style={LABEL}>
+              {t("profile.mobile")}
+            </label>
+            <input
+              id="profile-mobile"
+              readOnly
+              value={draft.mobile ? phoneLabel(draft.mobile) : ""}
+              style={READONLY}
+            />
+            <span style={HINT}>{t("profile.mobile.hint")}</span>
+          </div>
+        </aside>
+        <div style={MAIN}>
+          <WCard pad="24px" gap="16px">
+            <b style={SECTION}>{t("profile.section.about")}</b>
+            <div style={GRID}>{byKey(["name", "profession", "address"])}</div>
+          </WCard>
+          <WCard pad="24px" gap="16px">
+            <b style={SECTION}>{t("profile.section.work")}</b>
+            <div style={GRID}>{byKey(["expertise", "areas"])}</div>
+          </WCard>
+          <div style={SAVE}>
+            <Button type="submit" variant="primary" busy={state === "saving"}>
+              {t("profile.save")}
+            </Button>
+            {message ? (
+              <p
+                role="status"
+                style={{
+                  ...MESSAGE,
+                  color: state === "saved" ? "var(--success-text)" : "var(--danger-text)",
+                }}
+              >
+                {t(message)}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={save} style={FORM}>
@@ -136,33 +267,7 @@ function ProfileForm({ wide }) {
         </div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
       </div>
-      {TEXTS.map(([key, label, max, hint]) => (
-        <div key={key} style={FIELD}>
-          <label htmlFor={`profile-${key}`} style={LABEL}>
-            {t(label)}
-          </label>
-          {key === "expertise" ? (
-            <textarea
-              id={`profile-${key}`}
-              rows={3}
-              maxLength={max}
-              value={draft[key]}
-              onChange={(e) => set(key, e.target.value)}
-              style={INPUT}
-            />
-          ) : (
-            <input
-              id={`profile-${key}`}
-              maxLength={max}
-              value={draft[key]}
-              onChange={(e) => set(key, e.target.value)}
-              style={INPUT}
-              required={key === "name"}
-            />
-          )}
-          {hint ? <span style={HINT}>{t(hint)}</span> : null}
-        </div>
-      ))}
+      {TEXTS.map(field)}
       <div style={FIELD}>
         <label htmlFor="profile-mobile" style={LABEL}>
           {t("profile.mobile")}
@@ -202,9 +307,7 @@ export default function ProfilePage() {
       <WebShell>
         <WPageHead title={t("profile.title")} subtitle={t("profile.subtitle")} />
         <WMain>
-          <WCard>
-            <ProfileForm wide />
-          </WCard>
+          <ProfileForm wide />
         </WMain>
       </WebShell>
     );

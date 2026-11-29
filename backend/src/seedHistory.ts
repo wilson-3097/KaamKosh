@@ -209,15 +209,17 @@ const IMRAN_RECENT_COSTS: [number, number][] = [
   [1, 300], // Mehta ji, geyser element
   [2, 350], // Yadav ji, switch board
   [6, 180], // Rao ji, MCB
-  [7, 650], // Mehta ji, kitchen wiring
+  [4, 5200], // Bose ji, inverter battery: a bought-in battery cost more than was billed (October runs at a loss)
+  [7, 2900], // Mehta ji, kitchen wiring: billed 2,400, still unpaid, and a loss
   [10, 500], // Bose ji, two fans
 ];
 const SHOP_RECENT_COSTS: [number, number][] = [
   [118, 600],
-  [119, 2100],
+  [119, 9500], // an ECU bought for a 3,200 bill (October runs at a loss)
   [123, 1500],
   [125, 700],
   [127, 120],
+  [130, 1400], // a 700 job with 1,400 of parts: a loss
   [129, 300],
   [131, 250],
 ];
