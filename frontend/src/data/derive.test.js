@@ -57,6 +57,20 @@ describe("a solo worker's jobs (Imran)", () => {
     expect(pending.total).toBe(650);
   });
 
+  it("pendingOf counts a part-paid job by its balance", () => {
+    const part = {
+      ...jobs[0],
+      id: 999,
+      number: 999,
+      payment: "partial",
+      total: 1500,
+      due_amount: 700,
+    };
+    const out = pendingOf([...jobs, part]);
+    expect(out.count).toBe(3);
+    expect(out.total).toBe(650 + 700);
+  });
+
   it("pendingOf ignores due_amount: a pending job with a stale zero due is still pending", () => {
     const stale = jobs.map((j) => ({ ...j, due_amount: j.payment === "received" ? j.total : 0 }));
     expect(numbers(pendingOf(stale).jobs)).toEqual([8, 6]);

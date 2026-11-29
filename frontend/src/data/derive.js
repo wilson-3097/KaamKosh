@@ -38,14 +38,20 @@ function matches(q, fields) {
 
 // ---- Money ------------------------------------------------------------------------------------
 
+/** What a not-fully-paid job still owes: the whole bill when nothing came, the balance when part did. */
+export const owedOf = (job) =>
+  job.payment === "partial" ? (job.due_amount ?? 0) : (job.total ?? 0);
+
 /**
- * The jobs that still wait for money: `payment === "pending"`, newest first.
+ * The jobs that still wait for money (pending or part paid), newest first; total is what is owed.
  * @param {import("@/api/types.js").JobSummary[]} jobs
  * @returns {{ jobs: import("@/api/types.js").JobSummary[], total: number, count: number }}
  */
 export function pendingOf(jobs) {
-  const pending = (jobs ?? []).filter((job) => job.payment === "pending").sort(newestFirst);
-  return { jobs: pending, total: sum(pending, (job) => job.total ?? 0), count: pending.length };
+  const owing = (jobs ?? [])
+    .filter((job) => job.payment === "pending" || job.payment === "partial")
+    .sort(newestFirst);
+  return { jobs: owing, total: sum(owing, owedOf), count: owing.length };
 }
 
 // ---- A solo worker's jobs ---------------------------------------------------------------------

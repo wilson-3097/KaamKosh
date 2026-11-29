@@ -6,7 +6,7 @@ import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MetricLg } from "@/components/ts/m/MMetric.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
-import { pendingOf } from "@/data/derive.js";
+import { owedOf, pendingOf } from "@/data/derive.js";
 import { useJobs } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import {
@@ -49,7 +49,7 @@ export default function MobilePending() {
   const hint = t(
     "voice.hint.pending",
     first?.customer
-      ? { name: first.customer, amount: first.total }
+      ? { name: first.customer, amount: owedOf(first) }
       : { name: "Khanna ji", amount: 650 },
   );
 

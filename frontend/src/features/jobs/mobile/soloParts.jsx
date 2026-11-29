@@ -9,6 +9,7 @@ import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { SERIF } from "@/components/ts/tokens.js";
+import { owedOf } from "@/data/derive.js";
 import { usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 
@@ -228,7 +229,7 @@ export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid, o
           <span style={PENDING_LINE}>{pick.line(job.work)}</span>
           <span style={PENDING_LINE}>{dateText}</span>
         </div>
-        <span style={ROW_AMOUNT}>{money(job.total)}</span>
+        <span style={ROW_AMOUNT}>{money(owedOf(job))}</span>
       </div>
       <MButton
         variant="secondary"

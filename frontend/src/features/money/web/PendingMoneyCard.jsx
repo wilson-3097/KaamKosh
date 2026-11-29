@@ -5,7 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@/api/index.js";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { pendingOf } from "@/data/derive.js";
+import { owedOf, pendingOf } from "@/data/derive.js";
 import { useSummary } from "@/data/queries.js";
 import { FailedLine, failedWords, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
@@ -70,7 +70,7 @@ export default function PendingMoneyCard() {
               <div key={job.id} style={ROW} data-pending={job.id}>
                 <div style={ROW_TEXT}>
                   <span style={ROW_TITLE}>
-                    {`${job.customer || t("reply.noCustomer")} · ${money(job.total)}`}
+                    {`${job.customer || t("reply.noCustomer")} · ${money(owedOf(job))}`}
                   </span>
                   <span style={ROW_SUB}>
                     {[monthDay(lang, job.at), work].filter(Boolean).join(" · ")}

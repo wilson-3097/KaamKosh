@@ -1126,6 +1126,19 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
   );
 });
 
+test("W12: the मिले tap also clears the rest of a part-paid job", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  await kit.say(imran, { text: "Zed ji ka kaam 1000, advance 300" });
+  const job = (await jobsOf(kit, imran)).find(
+    (j) => j.customer === "Zed ji" && j.payment === "partial",
+  ) as JobSummary;
+  assert.ok(job);
+  const paid = await tapJob(kit, imran, `/api/jobs/${job.id}/payment`, "pp1");
+  assert.equal(paid.body?.card?.kind, "saved");
+  assert.equal((await jobsOf(kit, imran)).find((j) => j.id === job.id)?.payment, "received");
+});
+
 test("W12: a payment said for an old job, or tapped on a confirmed one, lands on it", async () => {
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
