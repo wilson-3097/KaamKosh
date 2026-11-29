@@ -220,7 +220,7 @@ Every `/api/say` reply has this shape:
 | [`shared/`](shared)     | Types, labels and sample sentences used by every app                                                                             |
 | [`canvas/`](canvas)     | The screen designs (one HTML file per screen, mobile and web, हिं and EN)                                                         |
 | [`docs/`](docs)         | Specs, system design, API reference, decisions, bug log, plans                                                                   |
-| [`infra/`](infra)       | Dockerfiles, nginx, the AWS deploy                                                                                               |
+| [`infra/`](infra)       | Dockerfiles, nginx, the AWS and Google Cloud deploys                                                                             |
 | [`scripts/`](scripts)   | `smoke.sh`, the end-to-end check run by CI and before a release                                                                  |
 | `mobile/`               | React Native app (not started)                                                                                                   |
 
@@ -256,6 +256,52 @@ Frontend with no backend: `VITE_API=mock npm run dev:frontend`.
 DATABASE_URL=postgres://kaamkosh:kaamkosh@localhost:5442/kaamkosh_test npm run check   # lint + types + all tests
 scripts/smoke.sh                                                                          # end-to-end against a running stack
 ```
+
+## 🚢 Deploy changes
+
+The live app is one container on **Google Cloud Run**: the API and the built web app together, from [`infra/Dockerfile`](infra/Dockerfile). Pushing a branch whose name starts with `release-` builds that image and puts it live ([`infra/gcp/cloudbuild.yaml`](infra/gcp/cloudbuild.yaml)). The one-time setup (project, keys, first deploy, the trigger) is in [`infra/gcp/README.md`](infra/gcp/README.md).
+
+**1. Get the change onto `main`** and wait for CI to pass. The release build does not run the tests and does not wait for CI.
+
+**2. Cut a release branch and push it.** The push is the deploy.
+
+```bash
+git checkout main && git pull
+git checkout -b release-v1.0.2
+git push -u origin release-v1.0.2
+```
+
+A fix for a release that is already out: commit it on that release branch and push. Every push to a `release-*` branch deploys.
+
+**3. Watch the build** in the Google Cloud console under Cloud Build, History. It takes a few minutes: check, build, push, deploy. The new version takes the traffic only once it has started, so a build that fails leaves the old version serving.
+
+**4. Check the live app.**
+
+```bash
+curl https://<your-address>/api/health          # 200, with the mode and the features
+scripts/smoke.sh https://<your-address>         # optional: saves a few lines and undoes each one
+```
+
+Then open the app, log in and say one sentence. An installed app picks the new version up by itself the next time it is opened.
+
+**5. Roll back** if something is wrong: in the console open Cloud Run, the `kaamkosh` service, Revisions, and send all traffic to the previous revision. Or:
+
+```bash
+gcloud run revisions list --service=kaamkosh --region=asia-south1
+gcloud run services update-traffic kaamkosh --region=asia-south1 --to-revisions=<revision>=100
+```
+
+Traffic then stays on that revision, also after later deploys, until you send it back to the newest one with `gcloud run services update-traffic kaamkosh --region=asia-south1 --to-latest`.
+
+| What changed                                                  | What to do                                                            |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Code, in `frontend/`, `backend/` or `shared/`                 | Push a `release-*` branch                                             |
+| The database schema (`backend/src/schema.sql`)                | Nothing extra: the server applies it when it starts                   |
+| A key in `.env`                                               | `npm run deploy:gcp -- secrets`, then `npm run deploy:gcp -- service` |
+| A setting in `infra/gcp/deploy.env` (`LIVE_URL`, `LLM_ORDER`) | `npm run deploy:gcp -- service`                                       |
+| Anything, without Cloud Build                                 | `npm run deploy:gcp -- all` builds on this machine and deploys        |
+
+Try the exact image on this machine before a risky release: [`infra/gcp/README.md`](infra/gcp/README.md#try-the-image-on-this-machine-first).
 
 ## 📚 Documentation
 
