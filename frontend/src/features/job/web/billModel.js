@@ -1,6 +1,8 @@
 // What the Bill card and the stat strip of the web job page draw, read from a JobDetail. Nothing is
 // invented: a discount is there only when the API's items add up to more than the total.
 
+import { breakdownModel } from "@/lib/breakdown.js";
+
 const MAX_PRICE = 999999999;
 
 const num = (value) => Number(value) || 0;
@@ -29,6 +31,7 @@ export function billModel(detail) {
     cost: num(job.cost),
     profit: job.profit ?? null,
     costItems: detail?.cost_items ?? [],
+    breakdown: breakdownModel(detail),
     state: job.payment_state ?? { received: "paid", partial: "partial" }[job.payment] ?? "unpaid",
     hasTotal: total > 0,
   };

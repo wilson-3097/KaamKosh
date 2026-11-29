@@ -503,6 +503,7 @@ function job(ctx, id) {
       .map(({ job_id: _job, ...rest }) => rest),
     items: [],
     cost_items: [],
+    breakdown: [],
     earlier: earlierOf(ctx.db, ctx.shop, row, ctx.today),
   };
 }

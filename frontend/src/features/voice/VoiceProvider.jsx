@@ -437,7 +437,7 @@ export function VoiceProvider({
    */
   const open = useCallback(
     (forceKind, options) => {
-      const { engineKind, engines: all, lang: now, speech: voice } = live.current;
+      const { engineKind, engines: all, speech: voice } = live.current;
       const kind = typeof forceKind === "string" ? forceKind : engineKind;
       if (session.current || !kind || !all[kind]) return;
       voice.stopSpeaking();
@@ -447,9 +447,9 @@ export function VoiceProvider({
       session.current = current;
 
       const handle = all[kind].start({
-        // The browser's own recognition needs a language: English on an English screen, else Hindi. A recording is
+        // The browser's own recognition needs a language: Hindi on every screen, because en-IN cuts Hinglish off after a word or two. A recording is
         // sent without one and the server hears whichever language was spoken.
-        lang: options?.lang ?? (now === "en" ? "en-IN" : "hi-IN"),
+        lang: options?.lang ?? HANDS_FREE_LANG,
         onStart: () => {
           if (session.current !== current) return;
           current.started = true;

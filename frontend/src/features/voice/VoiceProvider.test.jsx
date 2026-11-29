@@ -125,7 +125,7 @@ describe("VoiceProvider", () => {
       await hook.result.current.startListening();
     });
     expect(engine.calls).toHaveLength(1);
-    expect(engine.calls[0].opts.lang).toBe("en-IN");
+    expect(engine.calls[0].opts.lang).toBe("hi-IN");
     act(() => engine.calls[0].opts.onStart());
     expect(hook.result.current.phase).toBe("listening");
     apiMock.say.mockResolvedValue(saved);

@@ -12,6 +12,7 @@ import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { useConfirmJob } from "@/data/mutations.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { breakdownModel } from "@/lib/breakdown.js";
 import {
   clock24,
   dayDiff,
@@ -85,6 +86,47 @@ function BillRow({ label, value, kind, style }) {
   );
 }
 
+const BD_ROW = {
+  display: "grid",
+  gap: "12px",
+  padding: "10px 0",
+  borderTop: "1px solid var(--line)",
+  fontSize: "16px",
+};
+
+/** The tasks with what each was charged and what it cost, then a Total row (the Charged column only when said). */
+function BreakdownRows({ model, total }) {
+  const t = useT();
+  const cols = model.hasCharged ? "1fr auto auto" : "1fr auto";
+  const cell = (key, node, right = true) => (
+    <span key={key} style={right ? AMOUNT : undefined}>
+      {node}
+    </span>
+  );
+  const dash = (value) => (value === null ? "–" : money(value));
+  const line = (kind, task, charged, cost, style) => (
+    <div data-row={kind} style={{ ...BD_ROW, gridTemplateColumns: cols, ...style }}>
+      {cell("task", task, false)}
+      {model.hasCharged ? cell("charged", charged) : null}
+      {cell("cost", cost)}
+    </div>
+  );
+  return (
+    <div data-part="breakdown">
+      {line("bd-head", t("bd.task"), t("bd.charged"), t("bd.cost"), {
+        color: "var(--ink-muted)",
+        fontSize: "14px",
+      })}
+      {model.rows.map((row) => (
+        <div key={row.task}>{line("bd-task", row.task, dash(row.charged), dash(row.cost))}</div>
+      ))}
+      {line("bd-total", t("bd.total"), money(total ?? model.charged ?? 0), money(model.cost), {
+        fontWeight: "600",
+      })}
+    </div>
+  );
+}
+
 /**
  * The money of the job: item lines, subtotal and discount (only when the API worked a discount
  * out), total, advance, what else was received, and the balance due. Nothing when there is no
@@ -93,6 +135,7 @@ function BillRow({ label, value, kind, style }) {
 export function BillCard({ detail }) {
   const t = useT();
   const { job, items = [], items_total: itemsTotal, cost_items: costItems = [] } = detail;
+  const breakdown = breakdownModel(detail);
   const estimateOnly = job.amount_kind === "estimate" && job.estimate;
   if (items.length === 0 && !(job.total > 0) && !estimateOnly && !(job.cost > 0)) return null;
   const received = Math.max(0, (job.paid ?? 0) - (job.advance ?? 0));
@@ -107,9 +150,13 @@ export function BillCard({ detail }) {
           </span>
         ) : null}
       </div>
-      {items.map((item) => (
-        <BillRow key={item.id} kind="item" label={item.description} value={money(item.amount)} />
-      ))}
+      {breakdown.show ? (
+        <BreakdownRows model={breakdown} total={job.total > 0 ? job.total : null} />
+      ) : (
+        items.map((item) => (
+          <BillRow key={item.id} kind="item" label={item.description} value={money(item.amount)} />
+        ))
+      )}
       {job.discount != null ? (
         <>
           <BillRow
@@ -162,7 +209,7 @@ export function BillCard({ detail }) {
       ) : null}
       {job.cost > 0 ? (
         <>
-          {costItems.map((item) => (
+          {(breakdown.show ? [] : costItems).map((item) => (
             <BillRow
               key={`cost-${item.id}`}
               kind="cost-item"

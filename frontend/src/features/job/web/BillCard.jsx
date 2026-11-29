@@ -7,6 +7,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useEditJob } from "@/data/mutations.js";
+import BreakdownTable from "@/features/job/web/BreakdownTable.jsx";
 import { billModel, parsePrice, totalAfterEdit } from "@/features/job/web/billModel.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
@@ -190,7 +191,9 @@ export default function BillCard({ detail }) {
           ) : null
         }
       />
-      {model.items.length > 0 ? (
+      {model.breakdown.show ? (
+        <BreakdownTable model={model.breakdown} total={model.total > 0 ? model.total : null} />
+      ) : model.items.length > 0 ? (
         <WTableFrame>
           <WTable minWidth={560} label={t("gap.pw.bill")}>
             <WTHead>
@@ -252,7 +255,7 @@ export default function BillCard({ detail }) {
       ) : null}
       {model.cost > 0 ? (
         <>
-          {model.costItems.length > 0 ? (
+          {model.costItems.length > 0 && !model.breakdown.show ? (
             <WTableFrame>
               <WTable minWidth={420} label={t("job.cost.title")}>
                 <WTHead>

@@ -10,7 +10,7 @@ import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
 import { LISTEN_SECONDS, useVoice } from "@/features/voice/VoiceProvider.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { readStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -58,7 +58,6 @@ const showMessage = (message) =>
 /** /ask on a phone: the thread oldest first, then the chips, with the composer pinned below. */
 export default function MobileAsk() {
   const t = useT();
-  const { lang } = useLang();
   const { me } = useSession();
   const queryClient = useQueryClient();
   const chat = useChat();
@@ -148,7 +147,7 @@ export default function MobileAsk() {
       return;
     }
     setMicFailed(null);
-    const handle = ENGINES[kind]({ lang: lang === "en" ? "en-IN" : "hi-IN" });
+    const handle = ENGINES[kind]({ lang: "hi-IN" });
     recording.current = handle;
     setListening(true);
     // A recorder keeps recording until told: the mic stops itself after the voice loop's limit.

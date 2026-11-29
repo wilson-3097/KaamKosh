@@ -7,9 +7,11 @@ import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WIconButton } from "@/components/ts/w/WIconButton.jsx";
 import { isPartsCost } from "@/features/job/meta.js";
+import BreakdownTable from "@/features/job/web/BreakdownTable.jsx";
 import { PayBadge } from "@/features/jobs/web/soloTable.jsx";
 import { focusComposer } from "@/features/voice/web/composerFocus.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { breakdownModel } from "@/lib/breakdown.js";
 import { dateTime, money } from "@/lib/format.js";
 import { AmountEditor } from "./FieldEditor.jsx";
 
@@ -125,6 +127,7 @@ export default function SelectedJobCard({ detail, saved = false, onAsk }) {
   const amount = t("reply.fact.amount");
   const payment = t("reply.fact.payment");
   const parts = t("w.customer.partsCost");
+  const breakdown = breakdownModel(detail);
 
   return (
     <WCard pad="20px" gap="14px" data-selected-job={job.id}>
@@ -182,12 +185,17 @@ export default function SelectedJobCard({ detail, saved = false, onAsk }) {
         <FieldCard label={payment} onEdit={ask}>
           {job.payment || job.total > 0 ? <PayBadge payment={job.payment ?? "pending"} /> : notSaid}
         </FieldCard>
-        <FieldCard label={parts} onEdit={ask}>
-          {(facts.partsCost ?? (job.cost > 0 ? job.cost : null)) === null
-            ? notSaid
-            : money(facts.partsCost ?? job.cost)}
-        </FieldCard>
+        {breakdown.show ? null : (
+          <FieldCard label={parts} onEdit={ask}>
+            {(facts.partsCost ?? (job.cost > 0 ? job.cost : null)) === null
+              ? notSaid
+              : money(facts.partsCost ?? job.cost)}
+          </FieldCard>
+        )}
       </div>
+      {breakdown.show ? (
+        <BreakdownTable model={breakdown} total={job.total > 0 ? job.total : null} />
+      ) : null}
     </WCard>
   );
 }

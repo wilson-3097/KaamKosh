@@ -12,7 +12,7 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { ErrorLine, LoadFailed, StillBlocks } from "@/features/hisaab/web/hisaabParts.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
@@ -73,7 +73,6 @@ const showMessage = (message) =>
 /** The Ask page. */
 export default function WebAsk() {
   const t = useT();
-  const { lang } = useLang();
   const { me } = useSession();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -188,7 +187,7 @@ export default function WebAsk() {
     }
     if (ask.isPending) return;
     setMicFailed(null);
-    const handle = ENGINES[kind]({ lang: lang === "en" ? "en-IN" : "hi-IN" });
+    const handle = ENGINES[kind]({ lang: "hi-IN" });
     recording.current = handle;
     setListening(true);
     handle.result.then(
