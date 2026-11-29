@@ -1,0 +1,42 @@
+# Google Cloud Build: builds the one-container image (infra/Dockerfile) and gives it to the Cloud Run service.
+# Meant for a trigger on pushes to release-* branches; infra/gcp/README.md says how to make one.
+#
+# The service must exist already: `npm run deploy:gcp -- all` makes it, with its settings and its secrets.
+# This file only hands it a new image. Cloud Run carries the settings and secrets over to the new revision,
+# so nothing here repeats them and no key is ever read by a build.
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    # BuildKit reads infra/Dockerfile.dockerignore. Without it the whole checkout is copied into the build.
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "-f", "infra/Dockerfile", "-t", "${_IMAGE}", "."]
+
+  # `images:` below pushes only after the last step, and the deploy needs the image first.
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}"]
+
+  # A new revision takes the traffic only once it has started and listens on its port.
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "${_SERVICE}", "--image=${_IMAGE}", "--region=${_REGION}", "--quiet"]
+
+# Shows the image on the build's page.
+images: ["${_IMAGE}"]
+
+# The same names as infra/gcp/deploy.env.example. A trigger can set its own values.
+substitutions:
+  _REGION: asia-south1
+  _SERVICE: kaamkosh
+  _AR_REPO: kaamkosh
+  # A new tag for every build, with the commit in it.
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/app:ci-${SHORT_SHA}-${BUILD_ID}
+
+options:
+  # A trigger runs as a service account you name, and such a build must say where its log goes.
+  logging: CLOUD_LOGGING_ONLY
+  # Lets _IMAGE be built from the other values.
+  dynamicSubstitutions: true
+
+timeout: 1200s

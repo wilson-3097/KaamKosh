@@ -4,14 +4,16 @@
 backend/src/testkit.ts
 .git
 .github
-.env
-.env.*
+# At any depth: a frontend/.env.local with VITE_API=mock must never reach the build.
+**/.env
+**/.env.*
 !.env.example
 data
 docs
 mobile
 *.db*
 *.log
-.DS_Store
+**/.DS_Store
 graphify-out
 canvas
+.claude

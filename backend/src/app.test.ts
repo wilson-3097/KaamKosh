@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { brotliCompressSync } from "node:zlib";
 import { buildApp } from "./app.ts";
 import { closeTestDb, makeKit, testDb } from "./testkit.ts";
 
@@ -127,6 +128,86 @@ test("the web app: files, the fallback to index.html, and never a file outside t
     assert.ok(!r.body.includes("secret"), evil);
   }
   assert.equal((await get(env, "/api/nope")).status, 404);
+});
+
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+test("the web app: hashed assets are cached for a year, everything else is no-cache", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  mkdirSync(join(root, "assets"));
+  writeFileSync(join(root, "index.html"), "<html>home</html>");
+  writeFileSync(join(root, "assets", "a.js"), "console.log(1)");
+  const env = { WEB_DIR: root };
+  assert.equal((await get(env, "/assets/a.js")).headers["cache-control"], IMMUTABLE);
+  assert.equal((await get(env, "/index.html")).headers["cache-control"], "no-cache");
+  assert.equal((await get(env, "/jobs/12")).headers["cache-control"], "no-cache");
+  assert.equal((await get(env, "/p/abc")).headers["cache-control"], "no-cache");
+});
+
+test("the web app: a missing script or manifest is a 404, never the page", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  writeFileSync(join(root, "index.html"), "<html>home</html>");
+  const env = { WEB_DIR: root };
+  for (const url of [
+    "/assets/nope-123.js",
+    "/assets/nope.js?v=1",
+    "/sw.js",
+    "/registerSW.js",
+    "/workbox-x.js",
+    "/manifest.webmanifest",
+  ]) {
+    const r = await get(env, url);
+    assert.equal(r.status, 404, url);
+    assert.deepEqual(JSON.parse(r.body), { error: "not_found" }, url);
+  }
+  // Only those names are strict: a screen with a dot or a nested workbox path is still the page.
+  assert.equal((await get(env, "/workbox/x.js")).body, "<html>home</html>");
+  assert.equal((await get(env, "/jobs/1.5")).body, "<html>home</html>");
+});
+
+test("the web app: a precompressed .br file is sent when the request accepts br", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  mkdirSync(join(root, "assets"));
+  const js = "console.log('hello hello hello hello hello hello');";
+  const page = "<html>home home home home home home</html>";
+  writeFileSync(join(root, "assets", "a.js"), js);
+  writeFileSync(join(root, "assets", "a.js.br"), brotliCompressSync(js));
+  writeFileSync(join(root, "index.html"), page);
+  writeFileSync(join(root, "index.html.br"), brotliCompressSync(page));
+  const env = { WEB_DIR: root };
+  const kit = await makeKit({ env, seed: false });
+  const ask = (url: string, headers: Record<string, string>) =>
+    kit.app.inject({ method: "GET", url, headers });
+
+  const br = await ask("/assets/a.js", { "accept-encoding": "br" });
+  assert.equal(br.headers["content-encoding"], "br");
+  assert.match(String(br.headers["content-type"]), /javascript/);
+  assert.match(String(br.headers.vary), /accept-encoding/i);
+  assert.equal(br.headers["cache-control"], IMMUTABLE);
+  assert.deepEqual(br.rawPayload, brotliCompressSync(js));
+
+  const plain = await ask("/assets/a.js", {});
+  assert.equal(plain.headers["content-encoding"], undefined);
+  assert.equal(plain.body, js);
+
+  const fallback = await ask("/jobs/12", { "accept-encoding": "br" });
+  assert.equal(fallback.headers["content-encoding"], "br");
+  assert.match(String(fallback.headers["content-type"]), /html/);
+  assert.equal(fallback.headers["cache-control"], "no-cache");
+  const home = await ask("/", { "accept-encoding": "br" });
+  assert.equal(home.headers["content-encoding"], "br");
+  // HEAD answers like GET: "/" through its own route, a screen through the fallback.
+  for (const url of ["/", "/jobs/12"]) {
+    const head = await kit.app.inject({
+      method: "HEAD",
+      url,
+      headers: { "accept-encoding": "gzip, br" },
+    });
+    assert.equal(head.statusCode, 200, url);
+    assert.equal(head.headers["content-encoding"], "br", url);
+    assert.equal(head.headers["cache-control"], "no-cache", url);
+  }
+  assert.equal((await kit.app.inject({ method: "HEAD", url: "/sw.js" })).statusCode, 404);
 });
 
 test("with WEB_DIR unset a GET outside /api is 404", async () => {

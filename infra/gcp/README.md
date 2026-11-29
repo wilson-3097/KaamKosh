@@ -36,6 +36,56 @@ One container (`infra/Dockerfile`) serves the API and the built web app on port 
 Single commands: `check`, `enable`, `secrets`, `image`, `service`, `status`, `delete --yes`.
 After a key changes in `.env`: `secrets`, then `service`.
 
+## Try the image on this machine first
+
+```bash
+docker build --platform linux/amd64 -f infra/Dockerfile -t kaamkosh .
+```
+
+```bash
+docker run --rm --platform linux/amd64 -p 127.0.0.1:8090:8080 -e DATABASE_URL=postgres://kaamkosh:kaamkosh@host.docker.internal:5442/kaamkosh kaamkosh
+```
+
+Then open `http://localhost:8090`. The address above is the compose database (`docker compose up -d db`); port 8090
+keeps clear of the compose app on 8080. For the mic and the model add `--env-file .env` before the `-e`, so no key is
+typed on a command line.
+
+The image sends compressed files and long-lived cache headers for hashed files itself, so it needs no nginx in front.
+
+## Deploy on every release branch (Cloud Build)
+
+`infra/gcp/cloudbuild.yaml` builds the image, pushes it and gives it to the service. A trigger runs it on every push
+to a branch whose name starts with `release-`, the first push included. It only swaps the image: the settings and
+secrets stay as `npm run deploy:gcp` left them, so deploy once by hand (the steps above) before the first build.
+
+1. **APIs.** `gcloud services enable cloudbuild.googleapis.com --project=<project>`.
+2. **Connect the repository.** In the console: Cloud Build, Repositories, 2nd gen, Create host connection, GitHub,
+   region `asia-south1`. It opens GitHub to install the Cloud Build app on the repository, which only an owner or
+   admin of the repository can do. Then link the repository to the connection.
+3. **An account for the builds.** A trigger must name the service account it runs as.
+
+   ```bash
+   gcloud iam service-accounts create kaamkosh-deployer --project=<project>
+   ```
+
+   Give `kaamkosh-deployer@<project>.iam.gserviceaccount.com` these roles on the project:
+   `roles/artifactregistry.writer` (push the image), `roles/run.admin` (deploy), `roles/logging.logWriter` (the
+   build log). And on the account the service runs as (`<project number>-compute@developer.gserviceaccount.com`):
+   `roles/iam.serviceAccountUser`, so a build may deploy a revision that runs as it.
+4. **The trigger.**
+
+   ```bash
+   gcloud builds triggers create github --name=kaamkosh-release --project=<project> --region=asia-south1 --repository=projects/<project>/locations/asia-south1/connections/<connection>/repositories/<repository> --branch-pattern='^release-' --build-config=infra/gcp/cloudbuild.yaml --service-account=projects/<project>/serviceAccounts/kaamkosh-deployer@<project>.iam.gserviceaccount.com
+   ```
+
+   The pattern is a search, so the `^` matters: without it `my-release-test` would match too. The connection,
+   the repository and the trigger must be in the same region.
+5. **Try it.** Push a branch such as `release-v1.0.1` and watch Cloud Build, History. A build takes a few minutes.
+
+The build does not run the tests: GitHub Actions checks every push on its own, and the trigger does not wait for it.
+Cut a release branch from a commit whose checks passed. A new revision takes the traffic only once it has started,
+so a build that breaks the start leaves the old revision serving.
+
 ## A domain (optional)
 
 The `.run.app` address is already HTTPS. For your own name:
