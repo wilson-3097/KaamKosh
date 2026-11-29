@@ -184,7 +184,7 @@ const MONTHS_SHORT_HI = [
 ];
 // Words kn, bn and ta add around a day, a count or a time. Digits stay Latin.
 const DUE = {
-  kn: (word) => `${word}ವರೆಗೆ`,
+  kn: (word) => `${word} ವರೆಗೆ`,
   bn: (word) => `${word} পর্যন্ত`,
   ta: (word) => `${word} வரை`,
 };
@@ -313,7 +313,7 @@ export function rangeLabel(lang, from, to) {
 export function chartMonth(lang, key, width = "long") {
   const index = Number(String(key).slice(5, 7)) - 1;
   if (lang === "hi") return (width === "short" ? MONTHS_SHORT_HI : MONTHS.hi)[index] ?? "";
-  return MONTHS.en[index] ?? "";
+  return MONTHS[lang][index] ?? "";
 }
 
 /**

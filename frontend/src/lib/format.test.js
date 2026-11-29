@@ -240,6 +240,12 @@ describe("format in Kannada, Bengali and Tamil", () => {
     expect(weekdayDate("bn", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Bengali}+/u);
     expect(weekdayDate("ta", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Tamil}+/u);
     expect(dueInline("ta", "2026-11-27", now)).toMatch(/\p{Script=Tamil}/u);
+    expect(chartMonth("kn", "2026-11", "long")).toMatch(/^\p{Script=Kannada}+$/u);
+    expect(chartMonth("bn", "2026-11", "short")).toMatch(/^\p{Script=Bengali}+$/u);
+    // 29 Nov 2026 is a Sunday: the names are read in UTC, so the device's time zone cannot shift them.
+    expect(weekdayDate("ta", "2026-11-29")).toMatch(/^ஞாயி/u);
+    expect(weekdayDate("bn", "2026-11-29")).toMatch(/^রবি/u);
+    expect(weekdayDate("kn", "2026-11-29")).toMatch(/^ಭಾನು/u);
     expect(ago("kn", "2026-11-28T09:00:00+05:30", now)).toMatch(/^1 \p{Script=Kannada}+/u);
   });
 });
