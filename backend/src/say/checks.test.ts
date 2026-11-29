@@ -728,3 +728,15 @@ test("filler with no name, amount or anything else is rejected, not saved as a j
   const named = check(update({ work_done: "kar diya" }), "Sharma ji ka kar diya", SOLO_CTX);
   assert.ok("u" in named || "reject" in named);
 });
+
+test("model: a filler word ('aur') is not the customer 'Rao ji' (live, 29 Nov)", () => {
+  const t = target(
+    checkModelOutput(
+      raw({ ref: "c6", customer_said: "Nair ji" }),
+      "Nair ji ne 150 aur diye",
+      SOLO_CTX,
+    ),
+  );
+  assert.equal(t?.ref, "c6");
+  assert.deepEqual(t?.alternatives, []);
+});

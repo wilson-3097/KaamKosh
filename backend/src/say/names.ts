@@ -139,6 +139,8 @@ export function sameLoose(a: string, b: string): boolean {
   const x = noVowels(a);
   const y = noVowels(b);
   if (x === "" || y === "") return false;
+  // a skeleton of one consonant fits too much ("aur" and "Rao" both reduce to "r"): the first letters must agree
+  if (x === y && x.length < 2 && nameKey(a).charAt(0) !== nameKey(b).charAt(0)) return false;
   return x === y || (Math.min(x.length, y.length) >= 4 && oneOff(x, y));
 }
 

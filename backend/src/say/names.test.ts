@@ -84,3 +84,10 @@ test("empty strings never throw and never match", () => {
   assert.equal(sameLoose("Sharma", ""), false);
   assert.equal(sameLoose("aeiou", "aeiou"), false);
 });
+
+test("sameLoose: a one-consonant skeleton is no match ('aur' is not 'Rao ji')", () => {
+  assert.equal(sameLoose("aur", "Rao ji"), false);
+  assert.equal(sameLoose("ek", "Ali"), false);
+  assert.equal(sameLoose("Rao", "Rai"), true);
+  assert.equal(sameLoose("Sharma", "Sharmaa"), true);
+});
