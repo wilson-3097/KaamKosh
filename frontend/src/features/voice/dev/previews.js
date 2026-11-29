@@ -27,7 +27,7 @@ const REST = {
   inputMode: "voice",
   micAvailable: true,
   micBlocked: false,
-  secondsLeft: 25,
+  secondsLeft: 30,
   levels: Array(38).fill(0),
   heard: null,
   response: null,

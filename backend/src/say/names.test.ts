@@ -91,3 +91,8 @@ test("sameLoose: a one-consonant skeleton is no match ('aur' is not 'Rao ji')", 
   assert.equal(sameLoose("Rao", "Rai"), true);
   assert.equal(sameLoose("Sharma", "Sharmaa"), true);
 });
+
+test("sameLoose: one consonant off also needs the vowels to agree (Madhuri is not Mishra)", () => {
+  assert.equal(sameLoose("Madhuri", "Mishra"), false);
+  assert.equal(sameLoose("Kamran", "Kamraz"), true);
+});

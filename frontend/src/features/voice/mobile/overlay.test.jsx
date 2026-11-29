@@ -139,10 +139,10 @@ describe("listening", () => {
   it("shows the timer, the track and the caption", () => {
     const { container } = show("listening18");
     expect(screen.getByText("0:18")).toBeTruthy();
-    expect(screen.getByText("18 seconds left · stops by itself at 25")).toBeTruthy();
+    expect(screen.getByText("18 seconds left · stops by itself at 30")).toBeTruthy();
     expect(screen.getByText("Tap anywhere to stop")).toBeTruthy();
     const fill = container.ownerDocument.querySelector(".kk-progress");
-    expect(fill.style.width).toBe("72%");
+    expect(fill.style.width).toBe("60%");
   });
 
   it("the stop button and a scrim tap both stop and send", async () => {

@@ -378,7 +378,12 @@ export function sameLoose(a: string, b: string): boolean {
   if (x === "" || y === "") return false;
   // a skeleton of one consonant fits too much ("aur" and "Rao" both reduce to "r"): the first letters must agree
   if (x === y && x.length < 2 && nameKey(a).charAt(0) !== nameKey(b).charAt(0)) return false;
-  return x === y || (Math.min(x.length, y.length) >= 4 && oneOff(x, y));
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 4 || !oneOff(x, y)) return false;
+  // one consonant off also needs the vowels to agree (or be one off): "Madhuri" (aui) is not "Mishra" (ia)
+  const va = nameKey(a).replace(/[^aeiou]/g, "");
+  const vb = nameKey(b).replace(/[^aeiou]/g, "");
+  return va === vb || oneOff(va, vb);
 }
 
 /**

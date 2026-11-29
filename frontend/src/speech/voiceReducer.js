@@ -1,7 +1,7 @@
 // The voice loop as a pure state machine: idle -> permission -> listening -> thinking -> reply.
 // It imports nothing, so it can be tested without a browser, a session or the API.
 
-export const LISTEN_SECONDS = 25;
+export const LISTEN_SECONDS = 30;
 export const LEVEL_BARS = 38;
 
 const NO_LEVELS = Object.freeze(Array(LEVEL_BARS).fill(0));
@@ -15,7 +15,7 @@ const ENDINGS = new Set(["cancelled", "no_answer", "gave_up", "drifted"]);
  * @property {"idle" | "permission" | "listening" | "thinking" | "held" | "reply"} phase
  * @property {boolean} typing the user tapped Type: show the text box
  * @property {boolean} micBlocked the browser refused the microphone
- * @property {number} secondsLeft 25..0 while listening
+ * @property {number} secondsLeft 30..0 while listening
  * @property {readonly number[]} levels 38 numbers 0..1, the newest last
  * @property {string | null} heard the sentence shown while thinking
  * @property {object | null} response the SayResponse on show

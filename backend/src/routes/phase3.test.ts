@@ -383,3 +383,14 @@ test("a spoken language the server does not know is a 400; a known one is accept
   const r = await kit.say(t, { text: "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ", lang: "kn" });
   assert.ok(r.reply_lang === undefined || r.reply_lang === "en" || r.reply_lang === "kn");
 });
+
+test("a new customer whose name only sounds a little like an old one is a new job, and a similar name offers New job", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000001", "1111");
+  const r = await kit.say(t, {
+    text: "Madhuri ke ghar gaya tha, ek TV theek kiya 500 lage, ek pankha theek kiya 300 lage, total 1000 liye",
+  });
+  assert.equal(r.card?.kind, "saved", r.reply?.en);
+  assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Madhuri");
+  assert.equal(r.card?.kind === "saved" && r.card.job.total, 1000);
+});

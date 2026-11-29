@@ -57,7 +57,7 @@ const COLUMNS = [
     ["S10", "Job locked after the OK · P1.3", "job_closed"],
   ],
   [
-    ["S11", "Listening, 25 s cap · P0", "listening18"],
+    ["S11", "Listening, 30 s cap · P0", "listening18"],
     ["S12", "Several jobs fit · P0: nothing saved", "matches"],
     ["S13", "Amount not clear · P0", "no_amount"],
     ["S14", "Nothing heard · P0", "not_heard"],

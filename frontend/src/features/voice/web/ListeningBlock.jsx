@@ -102,7 +102,7 @@ function query() {
 /**
  * ListeningBlock({ levels, secondsLeft, onStop })
  * The mic is open: red dot and "Listening", 28 level bars (the last 28 of the 38 the loop keeps),
- * the countdown, a track that empties over the 25 seconds, the cap line and the 72px Stop button.
+ * the countdown, a track that empties over the 30 seconds, the cap line and the 72px Stop button.
  */
 export function ListeningBlock({ levels, secondsLeft, onStop }) {
   const t = useT();

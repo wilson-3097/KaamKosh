@@ -48,10 +48,10 @@ const STOP = {
 };
 const HINT = { fontSize: "17px", fontWeight: "500" };
 
-/** The inside of the sheet while the mic is open. Props: secondsLeft (25 down to 0), onStop(). */
+/** The inside of the sheet while the mic is open. Props: secondsLeft (30 down to 0), onStop(). */
 export default function ListeningSheet({ secondsLeft, onStop }) {
   const t = useT();
-  const left = Math.max(0, Math.min(25, secondsLeft));
+  const left = Math.max(0, Math.min(30, secondsLeft));
   return (
     <div style={BODY}>
       <div style={TITLE_ROW}>
@@ -66,7 +66,7 @@ export default function ListeningSheet({ secondsLeft, onStop }) {
           <div
             className="kk-progress"
             style={{
-              width: `${(left / 25) * 100}%`,
+              width: `${(left / 30) * 100}%`,
               height: "100%",
               borderRadius: "999px",
               background: "var(--primary)",

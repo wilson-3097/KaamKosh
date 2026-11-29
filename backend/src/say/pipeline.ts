@@ -1133,11 +1133,14 @@ async function decide(
       done.question = questionOf(out.card.choices, sentence, now);
       done.outcome = {
         ...out,
-        card: {
-          ...out.card,
-          expires_at: new Date(now.getTime() + QUESTION_MS).toISOString(),
-          timeout_reply: reply.r30(said),
-        },
+        // a question that offers a New job is the person's to decide: no timer runs out on it
+        card: out.card.choices.some((c) => c.create)
+          ? out.card
+          : {
+              ...out.card,
+              expires_at: new Date(now.getTime() + QUESTION_MS).toISOString(),
+              timeout_reply: reply.r30(said),
+            },
       };
     }
     return done;

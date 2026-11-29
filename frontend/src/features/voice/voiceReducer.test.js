@@ -33,7 +33,7 @@ describe("voiceReducer", () => {
 
     state = voiceReducer(state, { type: "listen" });
     expect(state.phase).toBe("listening");
-    expect(state.secondsLeft).toBe(25);
+    expect(state.secondsLeft).toBe(30);
 
     state = voiceReducer(state, { type: "think", heard: "sharma ji ka kaam" });
     expect(state.phase).toBe("thinking");
@@ -48,7 +48,7 @@ describe("voiceReducer", () => {
 
   it("counts down each second and stays at 0", () => {
     let state = run([{ type: "listen" }, { type: "tick" }, { type: "tick" }]);
-    expect(state.secondsLeft).toBe(23);
+    expect(state.secondsLeft).toBe(28);
     state = run(Array(40).fill({ type: "tick" }), state);
     expect(state.secondsLeft).toBe(0);
   });
@@ -78,7 +78,7 @@ describe("voiceReducer", () => {
       { type: "cancel" },
     ]);
     expect(state.phase).toBe("idle");
-    expect(state.secondsLeft).toBe(25);
+    expect(state.secondsLeft).toBe(30);
     expect(state.levels.every((level) => level === 0)).toBe(true);
     expect(state.heard).toBeNull();
   });

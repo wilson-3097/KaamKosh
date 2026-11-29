@@ -489,16 +489,26 @@ export async function applyUpdate(
       }
     }
   }
+  // "Make it a new job" was tapped on a question whose jobs were only similar: the person decided, so the
+  // customer said is a new one and this update starts their job.
+  if (opts.create && found.kind === "several" && u.target.customer_said)
+    found = solo
+      ? { kind: "customer", customer_id: null, new_name: u.target.customer_said }
+      : { kind: "none_fit" };
   if (found.kind === "several") {
     const jobs = await severalJobs(shop, found.job_ids);
-    if (asks && jobs.length > 0)
+    if ((asks || (solo && u.target.customer_said)) && jobs.length > 0) {
+      // Similar is not the same: a named customer can always be a new one, so a New job choice goes with them,
+      // and the person (not a timer) decides.
+      const said = u.target.customer_said;
       return {
-        ...question(
-          reply.r28(),
-          jobs.slice(0, 3).map((j) => pickJob(j, req.transcript)),
-        ),
+        ...question(reply.r28(), [
+          ...jobs.slice(0, 3).map((j) => pickJob(j, req.transcript)),
+          ...(said ? [makeNew([said, u.target.vehicle_said], req.transcript)] : []),
+        ]),
         change: null,
       };
+    }
     return { ...severalOutcome(jobs), change: null };
   }
   // "Naya job banaoon?" answered by a tap: the job is made with this update.

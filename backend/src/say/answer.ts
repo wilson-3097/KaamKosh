@@ -46,7 +46,8 @@ export function questionOf(
   return {
     at: at.toISOString(),
     ...sentence,
-    yes_no: choices.some((c) => c.create),
+    // "Naya job banaoon?" and "Add to it?" (one job or none, and a New job) are answered by a yes; several jobs and a New job is "which?"
+    yes_no: choices.some((c) => c.create) && choices.filter((c) => !c.create).length <= 1,
     choices: choices.map((c) => ({
       ...(c.job_id !== undefined && { job_id: c.job_id }),
       ...(c.create && { create: true }),
@@ -91,6 +92,9 @@ export function answerOf(q: OpenQuestion, text: string): Answer | null {
   // of the save made just before it.
   if (whole(NO) || whole(NAHI_ALONE)) return "no";
   if (q.yes_no) return whole(YES) ? pick(q.choices[0]) : null;
+  const make = q.choices.find((c) => c.create);
+  if (make && /^(naya|nayi|new)( job)?$/i.test(toks.map((t) => t.norm).join(" ")))
+    return pick(make);
   // The words that are not filler: a position alone, or words that all describe exactly one choice.
   const said: Tok[] = [];
   for (let i = 0; i < toks.length; ) {

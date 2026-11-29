@@ -180,7 +180,12 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
     );
   // G2: a choice that is a job carries it; "New job" (G3) carries its title in both scripts.
   const g2 = await kit.say(raju, { text: "Sharma ji ki gaadi, kaam ho gaya" });
-  assert.ok(choicesOf(g2).every((c) => c.job?.id === c.job_id && c.job?.vehicle_hi));
+  assert.ok(
+    choicesOf(g2)
+      .filter((c) => !c.create)
+      .every((c) => c.job?.id === c.job_id && c.job?.vehicle_hi),
+  );
+  assert.ok(choicesOf(g2).at(-1)?.create, "similar jobs always come with a New job choice");
   const g3 = await kit.say(raju, { text: "Verma ji ki Activa, kaam ho gaya" });
   assert.deepEqual(
     choicesOf(g3).map((c) => [c.job, c.title_t && hiEn(c.title_t)]),
@@ -231,7 +236,7 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   // From P1 item 1 these ask, by a tap, instead of asking the speaker to say it again.
   const several = await kit.say(t, { text: "Sharma ji ki gaadi, kaam ho gaya" });
   assert.equal(several.reply?.en, "Which job?");
-  assert.equal(several.card?.kind === "question" && several.card.choices.length, 2);
+  assert.equal(several.card?.kind === "question" && several.card.choices.length, 3); // two jobs and New job
   assert.equal(
     (await kit.say(t, { text: "Reddy ji ki Baleno, kaam ho gaya" })).reply?.en,
     "Not found. Start a new job for Reddy ji?",
@@ -1486,12 +1491,10 @@ test("W14: a 'which?' question is answered by voice: a vehicle word, a position 
   const q = await kit.say(t, { text: sentence });
   assert.equal(q.reply?.en, "Which job?");
   const choices = choicesOf(q);
+  // the person decides whether it is one of these jobs or a new one: no timer runs out on the card
   if (q.card?.kind === "question") {
-    assert.equal(q.card.expires_at, new Date(Date.parse(kit.clock.get()) + 60_000).toISOString());
-    assert.deepEqual(q.card.timeout_reply && hiEn(q.card.timeout_reply), {
-      hi: `सेव नहीं हुआ: ${sentence}`,
-      en: "Not saved.",
-    });
+    assert.equal(q.card.expires_at, undefined);
+    assert.equal(q.card.timeout_reply, undefined);
   }
   const r = await kit.say(t, { text: "WagonR wali" });
   assert.equal(r.reply?.en, "Saved on job 140 (Sharma ji, WagonR): in progress.");

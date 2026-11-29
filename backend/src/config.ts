@@ -18,7 +18,7 @@ export const FEATURES: Feature[] = [
 export const MAX_ID = 2_147_483_647; // a Postgres integer: a bigger id is no row
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)
-export const MAX_AUDIO_BYTES = 800_000; // a 25 s clip from Safari (audio/mp4) can pass 300 KB; nginx allows 1m
+export const MAX_AUDIO_BYTES = 800_000; // a 30 s clip from Safari (audio/mp4) can pass 300 KB; nginx allows 1m
 export const AUDIO_TYPES = {
   "audio/webm": ".webm",
   "audio/mp4": ".m4a",

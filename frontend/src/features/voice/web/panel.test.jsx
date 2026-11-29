@@ -158,7 +158,7 @@ describe("the listening block", () => {
     const { container } = show(<ListeningBlock levels={LEVELS} secondsLeft={18} onStop={stop} />);
     expect(screen.getByText("Listening")).toBeTruthy();
     expect(screen.getByText("0:18")).toBeTruthy();
-    expect(screen.getByText("18 s left · stops by itself at 25 s")).toBeTruthy();
+    expect(screen.getByText("18 s left · stops by itself at 30 s")).toBeTruthy();
     expect(screen.getByText("Space").tagName).toBe("KBD");
     expect(
       container.querySelectorAll('[data-part="listening"] span[style*="width: 4px"]'),
@@ -175,10 +175,10 @@ describe("the listening block", () => {
       );
       return container.querySelector(".kk-progress").style.width;
     };
-    expect(track(18)).toBe("72%");
-    expect(track(25)).toBe("100%");
-    expect(track(0)).toBe("0%");
+    expect(track(18)).toBe("60%");
     expect(track(30)).toBe("100%");
+    expect(track(0)).toBe("0%");
+    expect(track(40)).toBe("100%");
   });
 
   it("makes the panel show only the block: no mic row, no hints", () => {
@@ -196,7 +196,7 @@ describe("the listening block", () => {
   it("speaks Hindi", () => {
     show(<VoicePanel />, { name: "listening18", lang: "hi" });
     expect(screen.getByText("सुन रहा है")).toBeTruthy();
-    expect(screen.getByText("18 सेकंड बाकी · 25 पर अपने-आप रुकेगा")).toBeTruthy();
+    expect(screen.getByText("18 सेकंड बाकी · 30 पर अपने-आप रुकेगा")).toBeTruthy();
     expect(screen.getByRole("button", { name: "रोकें" })).toBeTruthy();
   });
 });
