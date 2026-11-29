@@ -13,7 +13,7 @@ Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/ar
 | 5 | **Repeat-payment guard** ("Same payment already saved"; "phir se" adds it) | A reply card with an "Add again" button | 30 |
 | 6 | **Slow down** (429 `slow_down`, `Retry-After`, 40 sentences a minute per user) | A toast "Too fast, try again in N s" | 29 |
 | 7 | **Heard text with underlined spans** (`heard.spans`) and `reply_lang` (speak the reply in this language) | The "Heard" bubble underlines what was understood (job, amount, customer); speech voice follows `reply_lang` | 22 |
-| 8 | **Language of speech**: `lang` field `hi`, `en`, `kn`, `bn`, `ta` | A language picker (five choices) on the mic screen or in the account menu. Today the menu has only the Hindi/English toggle for the UI | 31 |
+| 8 | **Language of speech**: `lang` field `hi`, `en`, `kn`, `bn`, `ta` | A language picker (five choices) on the mic screen or in the account menu. Today the menu has only the Hindi/English toggle for the UI. Full spec in section F below | 31 |
 | 9 | **Technician refusals**: no phone or place edit, no job removal, no discount, no "manzoor" as charge, no accounts (`hisaabNotYours`), no export, no customer page, pending money hidden (`/api/summary` zero, voice status without money) | "Only the manager can do this" is drawn once; the technician's Jobs, Hisaab and Customer screens need the hidden-money and 403 states | 5, 28 |
 
 ## B. Calls that have no screen yet
@@ -60,6 +60,25 @@ Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/ar
 - A held sentence the server gave up on after 2 minutes (`HELD_GIVE_UP_MS`, a stuck commit): the held card must end in "Could not save, please say it again", never spin.
 - A payment said with "advance" and no bill ("advance 300 liya") is a payment note on the customer's open job and shows as "₹300 received, ₹N due"; the timeline already has "Payment note", but it must also show the due left.
 - Receipt text is already composed by the server in Hindi and English; the app must not translate or rebuild it.
+
+## F. Kannada, Bengali and Tamil: what to add to the design (item 8 in detail)
+
+Replies stay Hindi and English. Only speech changes. Add these four things and the five languages work.
+
+1. **Account menu, a second group "I speak in".** Under the existing हिं / EN screen toggle, add five rows, each written in its own script: हिंदी `hi`, English `en`, ಕನ್ನಡ `kn`, বাংলা `bn`, தமிழ் `ta`. One is selected (default `hi`). A hint under the list: "Replies stay in Hindi or English. Your words are saved as you say them." Store the choice on the device.
+2. **Mic dock, a language chip beside the mic.** It shows the current choice (for example "ಕನ್ನಡ ▾") and opens the same five rows as a bottom sheet. On web, put the same chip at the top of the voice panel. Hide it when `mode.speech` is `none`.
+3. **Heard line in the speaker's script.** Show `heard.text` as received (Kannada, Bengali or Tamil letters, never transliterated) with `heard.spans` underlined: name in blue, money in amber. The reply under it is the server's English text, with one small line "Reply is in English because you spoke Kannada" (`reply_lang` is `"en"` for these three).
+4. **"Didn't understand" card gets a second line:** "Wrong language? Change it here", with the chip. A wrong `lang` is the usual cause of that card for these scripts.
+
+Also: load Noto Sans Kannada, Noto Sans Bengali and Noto Sans Tamil beside Inter and Noto Sans Devanagari, and allow a line height of 1.5 for these scripts. Send `lang` as a form field on every `POST /api/say` that carries audio; typed sentences need none. Amounts said as a hundreds word plus tens ("দুইশো পঞ্চাশ", "ಇನ್ನೂರು ಐವತ್ತು", "இருநூறு ஐம்பது") now read as 250, so show the amount, not the words, in the saved card.
+
+Sample lines for the mockups (all give ₹500 received or ₹250 pending, the reply is English):
+
+| Language | Said | Reads as |
+|---|---|---|
+| Kannada | ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್, ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ, ಐನೂರು ರೂಪಾಯಿ ಬಂತು | Sharma ji, brake pad, ₹500 received |
+| Bengali | শর্মা জি, দুইশো পঞ্চাশ টাকা বাকি | Sharma ji, ₹250 pending |
+| Tamil | ஷர்மா ஜி, இருநூறு ஐம்பது ரூபாய் கிடைத்தது | Sharma ji, ₹250 received |
 
 ## E. Status
 
