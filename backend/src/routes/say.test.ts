@@ -842,8 +842,10 @@ test("a model that took the amount but not the finding or the need gets both fro
     ),
   );
   const r = await kit.say(raju, { text });
-  assert.equal(change(r, "amount"), 1500);
-  assert.equal(change(r, "amount_kind"), "estimate");
+  // a technician's answer carries no amount: the saved row does
+  assert.equal(change(r, "amount"), undefined);
+  assert.deepEqual((await savedRows(kit, await jobIdOf(kit, 141))).at(-1)?.amount, 1500);
+  assert.equal((await savedRows(kit, await jobIdOf(kit, 141))).at(-1)?.kind, "estimate");
   assert.equal(change(r, "diagnosis"), "अगले ब्रेक पैड घिस गए हैं");
   assert.equal(change(r, "needs"), "नए लगाने पड़ेंगे");
 });
@@ -854,7 +856,7 @@ test("a model that gave up on a sentence the rules can read leaves it to the rul
   kit.respond(() => modelSays(fromModel("unknown", {})));
   const r = await kit.say(raju, { text: `Sharma ji ki Swift, ${LINE}` });
   assert.equal(r.card?.kind, "saved");
-  assert.equal(change(r, "amount"), 1500);
+  assert.equal((await savedRows(kit, await jobIdOf(kit, 141))).at(-1)?.amount, 1500);
 });
 
 test("Groq rate-limited: Gemini reads the sentence, the next one goes straight to Gemini, and the mode stays model", async () => {
@@ -1346,14 +1348,15 @@ test("review: 'ka 25000' and 'ka 20 ft 1200' keep their amounts, by the rules an
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);
   const swift = await jobIdOf(kit, 141);
-  const a = await kit.say(raju, { text: "Sharma ji ki Swift engine ka 25000 laga" });
-  assert.equal(change(a, "amount"), 25000);
-  const b = await kit.say(raju, {
+  await kit.say(raju, { text: "Sharma ji ki Swift engine ka 25000 laga" });
+  const rowsOf = async () => (await savedRows(kit, swift)).map((x) => x.amount);
+  assert.ok((await rowsOf()).includes(25000));
+  await kit.say(raju, {
     text: "pipe ka 20 ft 1200 laga",
     screen: "job",
     job_id: String(swift),
   });
-  assert.equal(change(b, "amount"), 1200);
+  assert.ok((await rowsOf()).includes(1200));
   // a model that read 25000 is not overruled by a plate that is not one
   const keyed = await makeKit({ env: { LLM_API_KEY: "l" } });
   const r = await keyed.login(...RAJU);
@@ -1366,12 +1369,12 @@ test("review: 'ka 25000' and 'ka 20 ft 1200' keep their amounts, by the rules an
       ),
     ),
   );
-  const m = await keyed.say(r, {
+  await keyed.say(r, {
     text: "engine ka 25000 laga",
     screen: "job",
     job_id: String(await jobIdOf(keyed, 141)),
   });
-  assert.equal(change(m, "amount"), 25000);
+  assert.ok((await savedRows(keyed, await jobIdOf(keyed, 141))).some((x) => x.amount === 25000));
 });
 
 test("review: a manager's 'nahi manzoor hai' approves nothing, and 'Khan sahab ka 15000 manzoor' is not read as a plate", async () => {
@@ -1414,7 +1417,6 @@ test("review: 'approve' or 'cancel' with work and money saved is the update it a
     text: "Sharma ji ki Swift, customer ne job cancel kar diya, checking ke 200 liye",
   });
   assert.equal(c.intent, "update_job");
-  assert.equal(change(c, "amount"), 200);
   assert.ok((await savedRows(kit, swift)).some((x) => x.amount === 200));
 });
 

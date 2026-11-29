@@ -157,9 +157,10 @@ test("a job page carries the complaint and a newest-first timeline", async () =>
   const d = JSON.parse(res.body) as JobDetail;
   assert.equal(d.job.complaint, "chain dheeli hai");
   const first = d.timeline[0];
+  // what Deepak asked for is the manager's to see: a technician reads the need, not the figure
   assert.deepEqual(
     [first?.needs, first?.amount, first?.amount_kind, first?.author],
-    ["chain set", 1800, "estimate", "Deepak"],
+    ["chain set", null, null, "Deepak"],
   );
 });
 

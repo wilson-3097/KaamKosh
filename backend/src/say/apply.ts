@@ -1307,6 +1307,7 @@ async function changed(
   value: string,
   logIds: number[],
   now: Date,
+  money: boolean,
 ): Promise<Outcome & { change: LastChange }> {
   await shop.recompute(facts.id);
   return {
@@ -1321,6 +1322,7 @@ async function changed(
       field,
       old,
       value,
+      money,
     ),
     card: {
       kind: "saved",
@@ -1378,7 +1380,7 @@ export async function applyCorrect(
     return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), change: null };
   if (target.value === value) return none;
   const { logId, old } = await shop.setField("update", target.id, c.field, value, req.userId, now);
-  return changed(shop, facts, c.field, old, value, [logId], now);
+  return changed(shop, facts, c.field, old, value, [logId], now, req.role !== "technician");
 }
 
 /**
@@ -1465,7 +1467,7 @@ export async function applyEdit(
     await set(entity, spoken, n.spoken);
     await learnSpelling(shop, entity, id, old, n.name);
   }
-  return changed(shop, facts, edit.field, old, value, logIds, now);
+  return changed(shop, facts, edit.field, old, value, logIds, now, req.role !== "technician");
 }
 
 // ---------------------------------------------------------------- money (P1 item 5)

@@ -10,6 +10,7 @@ import type {
   SoloSummary,
   Summary,
 } from "@kaamkosh/shared/types";
+import { stripMoney } from "./noMoney.ts";
 import { shopDb } from "./shopdb.ts";
 import { closeTestDb, IST_0001, IST_2359, type Kit, makeKit } from "./testkit.ts";
 
@@ -81,12 +82,12 @@ for (const deva of [false, true]) {
     assert.equal((await kit.say(t, { text: script(S(3), deva) })).reply?.en, S(3).en);
 
     const finding = await kit.say(t, { text: script(S(4), deva) });
-    assert.equal(finding.reply?.en, S(4).en);
+    assert.equal(finding.reply?.en, stripMoney(S(4).en)); // a technician is told no money
     const j141 = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.equal(j141?.status, "in_progress");
 
     const work = await kit.say(t, { text: script(S(5), deva) });
-    assert.equal(work.reply?.en, S(5).en);
+    assert.equal(work.reply?.en, stripMoney(S(5).en));
     const after = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.deepEqual([after?.status, after?.total], ["completed", 1500]);
 
@@ -96,10 +97,7 @@ for (const deva of [false, true]) {
       screen: "job",
       job_id: String(page.id),
     });
-    assert.equal(
-      pay.reply?.en,
-      "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.",
-    );
+    assert.equal(pay.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note.");
     const afterPay = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.deepEqual([afterPay?.total, afterPay?.payment], [1500, "received"]);
 
@@ -213,7 +211,7 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
 
   // D5: replies 3 to 5 come apart from the box as well as in the reply.
   const d5 = await kit.say(raju, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
-  assert.equal(d5.card?.kind === "saved" && d5.card.note?.en, "Two amounts heard. Kept ₹500.");
+  assert.equal(d5.card?.kind === "saved" && d5.card.note?.en, "Two amounts heard.");
   assert.equal(d5.card?.kind === "saved" && d5.card.old_amount, null);
   const plain = await kit.say(raju, { text: "Sharma ji ki Swift, kaam chalu hai" });
   assert.equal(plain.card?.kind === "saved" && plain.card.note, null);
@@ -250,7 +248,7 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
     before,
   );
   const two = await kit.say(t, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
-  assert.match(two.reply?.en ?? "", /Two amounts heard\. Kept ₹500\.$/);
+  assert.match(two.reply?.en ?? "", /Two amounts heard\.$/);
   const j = (await jobsOf(kit, t, true)).find((x) => x.number === 141);
   assert.deepEqual(
     [j?.total, j?.payment],
@@ -417,7 +415,7 @@ test("W8: the 2-minute rule sends an update that names nothing to the job just t
   await kit.say(t, { text: S(4).latin });
   kit.clock.advance(60_000);
   const r = await kit.say(t, { text: "1500 rupaye liye" });
-  assert.equal(r.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.");
+  assert.equal(r.reply?.en, "Saved on job 141 (Sharma ji, Swift): payment note.");
   kit.clock.advance(121_000);
   const late = await kit.say(t, { text: "1500 rupaye liye" });
   assert.equal(late.reply?.en, "Which job?");
@@ -458,12 +456,10 @@ for (const deva of [false, true]) {
     const t = await kit.login(...RAJU);
     await kit.say(t, { text: script(S(5), deva) });
     const r = await kit.say(t, { text: script(S(8), deva) });
-    assert.equal(r.reply?.en, S(8).en);
+    assert.equal(r.reply?.en, "Job 141 (Sharma ji, Swift): amount changed.");
     assert.equal(r.intent, "correct");
     assert.equal((await pageOf(kit, t, 141, true)).detail.job.total, 1200);
-    assert.deepEqual(r.card?.kind === "saved" && r.card.changes, [
-      { field: "amount", value: 1200 },
-    ]);
+    assert.deepEqual(r.card?.kind === "saved" && r.card.changes, []); // no amount for a technician
     const { detail } = await pageOf(kit, t, 141, true);
     assert.equal(detail.timeline[0]?.amount, 1200);
     assert.deepEqual(
@@ -690,13 +686,10 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
   const first = await patch(kit, raju, id, { client_id: "a1", field: "amount", value: 1200 });
   assert.equal(first.statusCode, 200);
   const card = (await res(first)).card;
-  assert.equal(
-    (await res(first)).reply?.en,
-    "Job 141 (Sharma ji, Swift): amount changed from ₹1,500 to ₹1,200.",
-  );
+  assert.equal((await res(first)).reply?.en, "Job 141 (Sharma ji, Swift): amount changed.");
   assert.deepEqual(
     card?.kind === "saved" && [card.old_amount, card.changes, card.can_undo, card.job.total],
-    [null, [{ field: "amount", value: 1200 }], true, 0], // a technician is told no money
+    [null, [], true, 0], // a technician is told no money
   );
   assert.equal(
     (await patch(kit, raju, id, { client_id: "a1", field: "amount", value: 1200 })).body,
@@ -1234,7 +1227,7 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
 
   // Verma ji's Activa has no active job: its newest completed job, with no question.
   const shop = await kit.say(raju, { text: "Verma ji ki Activa, 750 rupaye mile" });
-  assert.equal(shop.reply?.en, "Saved on job 124 (Verma ji, Activa): payment note, ₹750 received.");
+  assert.equal(shop.reply?.en, "Saved on job 124 (Verma ji, Activa): payment note.");
 
   // A technician may still note a payment on a confirmed job, by tap too.
   await kit.say(raju, { text: "job 133, 1500 rupaye baaki" });
@@ -1256,7 +1249,7 @@ test("W13: a need with an estimate is a request; only the manager answers it, on
   const deepak = await kit.login(...DEEPAK);
   const imran = await kit.login(...IMRAN);
   // I1: Deepak's chain set on job 139, as seeded.
-  const { id, detail } = await pageOf(kit, deepak, 139);
+  const { id, detail } = await pageOf(kit, deepak, 139, true);
   const ask = detail.timeline[0];
   assert.deepEqual(
     [ask?.decision, ask?.needs_t?.en, ask?.amount, ask?.amount_kind],
@@ -1467,8 +1460,8 @@ test("W17: the MCB sentence adds 450 to earned and 180 to spent; a cost alone is
     screen: "job",
     job_id: String(id),
   });
-  assert.equal(alone.reply?.en, "Saved on job 141 (Sharma ji, Swift): ₹300 parts cost.");
-  assert.match(alone.reply?.hi ?? "", /: सामान 300 रुपये। सेव हो गया।$/);
+  assert.equal(alone.reply?.en, "Saved on job 141 (Sharma ji, Swift).");
+  assert.doesNotMatch(alone.reply?.hi ?? "", /300/);
   assert.equal(alone.card?.kind === "saved" && alone.card.job.total, 0);
   assert.deepEqual(
     (await costRows(kit, "saamaan 300 ka laga")).map((x) => [x.amount, x.amount_kind]),

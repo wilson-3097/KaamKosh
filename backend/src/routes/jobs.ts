@@ -5,6 +5,7 @@ import type { Deps } from "../app.ts";
 import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { dayHeader, dayKey } from "../display.ts";
 import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
+import { hideJobMoney, hideMoney, hideSummaryMoney, noMoney } from "../noMoney.ts";
 import { pdfTable } from "../pdfTable.ts";
 import { summaryOf } from "../say/apply.ts";
 import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
@@ -61,38 +62,6 @@ function clientIdOf(req: { body: unknown }): string {
   return clientId;
 }
 
-/** The shop's money is not a technician's: a job summary with every figure of it zeroed. */
-export const noMoney = (j: JobSummary): JobSummary => ({
-  ...j,
-  total: 0,
-  payment: null,
-  paid: 0,
-  advance: 0,
-  due_amount: 0,
-  cost: 0,
-  profit: null,
-  owed: false,
-  labels: { ...j.labels, total: "", paid: "", due_amount: "", payment: null },
-});
-
-/** A technician is never told the shop's money: a saved card keeps its words and loses its figures. */
-export function hideMoney(res: SayResponse): SayResponse {
-  const card = res.card;
-  if (card?.kind !== "saved") return res;
-  const { parts_cost: _cost, ...rest } = card;
-  return { ...res, card: { ...rest, job: noMoney(card.job), old_amount: null } };
-}
-
-/** Every job summary inside a response (the summary's tiles, OK list, cost requests) without its money. */
-function scrubJobs<T>(x: T): T {
-  if (Array.isArray(x)) return x.map(scrubJobs) as T;
-  if (x === null || typeof x !== "object") return x;
-  const o = x as Record<string, unknown>;
-  if ("labels" in o && "due_amount" in o && "cost" in o)
-    return noMoney(o as unknown as JobSummary) as T;
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, scrubJobs(v)])) as T;
-}
-
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
   /** A tap route's once-only rule, keyed on its route. */
@@ -115,7 +84,11 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const today = istDay(deps.now());
     const tech = req.auth.role === "technician";
     const filter = readFilter(query, today);
-    if (tech) filter.sort = "newest"; // a money order would tell a technician what each job paid
+    if (tech) {
+      // a money order or a money filter would tell a technician what each job billed and what was paid
+      filter.sort = "newest";
+      filter.minAmount = filter.maxAmount = filter.payment = null;
+    }
     const all = await scoped(req.auth.shopId).listJobs();
     const me = req.auth.name;
     const weekFrom = addDays(today, -6);
@@ -257,20 +230,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {
     const job = await scoped(req.auth.shopId).getJob(pathId(req));
     if (!job) throw notFound();
-    if (req.auth.role !== "technician") return job;
-    return {
-      ...job,
-      job: { ...job.job, ...noMoney(job.job) },
-      items: job.items.map((i) => ({ ...i, amount: 0 })),
-      cost_items: [],
-      breakdown: [],
-      // what the technician asked for (an estimate) stays; bills, payments and parts costs go
-      timeline: job.timeline.map((t) =>
-        t.amount_kind === "estimate" ? t : { ...t, amount: null, old_amount: null },
-      ),
-      changes: job.changes.filter((c) => c.field !== "amount"),
-      earlier: job.earlier.map((e) => ({ ...e, amount: 0 })),
-    };
+    return req.auth.role === "technician" ? hideJobMoney(job) : job;
   });
 
   // The web customer page: every job here, the totals, the newest job in full.
@@ -319,10 +279,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
     const out = await summaryOf(scoped(req.auth.shopId), deps.now());
     // the shop's money is not a technician's: the tiles and the OK list stay, the pending money goes
-    if (req.auth.role !== "technician") return out;
-    const safe = scrubJobs(out);
-    if ("pending" in safe) safe.pending = { total: 0, jobs: [] };
-    return safe;
+    return req.auth.role === "technician" ? hideSummaryMoney(out) : out;
   });
 
   // P1 item 3: the OK by tap. ConfirmRequest in, SayResponse out, once only per client_id.

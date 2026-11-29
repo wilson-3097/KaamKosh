@@ -495,12 +495,19 @@ export function r31(
   field: string,
   old: string | null,
   now: string,
+  /** false for a technician: an amount changed is said without either figure (en and hi only; the rest fall back). */
+  money = true,
 ): Line {
   const whoHi = join([
     spokenOr(f.customer, f.customerSpoken),
     spokenOr(f.vehicle, f.vehicleSpoken),
   ]);
   const whoEn = join([f.customer, f.vehicle]);
+  if (field === "amount" && !money)
+    return {
+      hi: `${whoHi ? `${whoHi}: ` : ""}रकम बदल दी गई।`,
+      en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: amount changed.`,
+    };
   return {
     hi: `${whoHi ? `${whoHi}: ` : ""}${FIELD_HI[field] ?? field} ${shown(field, old, false)} से ${shown(field, now, false)} कर दिया।`,
     en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: ${FIELD_EN[field] ?? field} changed from ${shown(field, old, true)} to ${shown(field, now, true)}.`,

@@ -17,6 +17,7 @@ import {
 } from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
+import { hideMoney } from "../noMoney.ts";
 import { answerOf } from "../say/answer.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
@@ -45,7 +46,6 @@ import { type Audio, transcribe } from "../stt.ts";
 import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
 import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
-import { hideMoney } from "./jobs.ts";
 
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
@@ -392,9 +392,12 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       async (req) => {
         const id = req.params.id;
         if (!/^[0-9a-f-]{36}$/.test(id)) throw badRequest();
-        return act === "commit"
+        const out = await (act === "commit"
           ? commitHeld(deps, id, req.auth.sessionId)
-          : cancelHeld(deps, id, req.auth.sessionId);
+          : cancelHeld(deps, id, req.auth.sessionId));
+        return req.auth.role === "technician" && out.response
+          ? { ...out, response: hideMoney(out.response) }
+          : out;
       },
     );
 
