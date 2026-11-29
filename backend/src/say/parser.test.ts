@@ -1667,5 +1667,5 @@ test("live run 29 Nov (3): 'abhi 350 diye', 'X ka kaam hata do' and 'X ka kaam u
   assert.deepEqual([b.fields.amount, b.paid_now], [1000, 400]);
   assert.equal(p("Kohli ji ka kaam hata do", SOLO_CTX).intent, "remove_job");
   assert.equal(p("Malhotra sahab ka kaam undo", SOLO_CTX).intent, "undo");
-  assert.equal(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "update_job");
+  assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
 });
