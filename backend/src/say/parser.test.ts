@@ -1634,3 +1634,19 @@ test("real run 29 Nov: 'amount 1500 kar do' sets the bill, '200 kam kar do' lowe
   assert.deepEqual([set.intent, set.correct], ["correct", { field: "amount", value: 1500 }]);
   assert.equal(p("Gupta ji ka 200 kam kar do", SOLO_CTX).discount, 200);
 });
+
+test("real run 29 Nov (live): a pay mode after the received number, 'poora mil gaya', and 'X ka hata do'", () => {
+  const a = p("Patel ji ka geyser ka element badla, 1200 total, abhi 1200 UPI se mile", SOLO_CTX);
+  assert.deepEqual([a.fields.amount, a.paid_now], [1200, 1200]);
+  const b = p("Rao ji 1200 total, 500 UPI se mile", SOLO_CTX);
+  assert.deepEqual([b.fields.amount, b.paid_now], [1200, 500]);
+  const c = p("Rao ji ka geyser badla 1200, 500 cash mila", SOLO_CTX);
+  assert.deepEqual([c.fields.amount, c.paid_now], [1200, 500]);
+  const d = p("Sharma ji ka kaam 2500, poora mil gaya", SOLO_CTX);
+  assert.deepEqual([d.fields.amount, d.fields.payment], [2500, "received"]);
+  const e = p("शर्मा जी 2500, पूरा मिल गया", SOLO_CTX);
+  assert.deepEqual([e.fields.amount, e.fields.payment], [2500, "received"]);
+  assert.equal(p("Joshi ji ka hata do", SOLO_CTX).intent, "remove_job");
+  assert.equal(p("hata do", SOLO_CTX).intent, "undo");
+  assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
+});

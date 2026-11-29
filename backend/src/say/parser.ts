@@ -30,6 +30,7 @@ import {
   ESTIMATE_WORDS,
   FILLER_WORDS,
   FINDING_WORDS,
+  FULL_PAID,
   findPhrase,
   GAADI,
   HISTORY,
@@ -576,7 +577,10 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
       // "UPI se aaya", "gpay kar diya", "cash mila": a pay mode in the phrase says it was money, wherever it stands
       const selfPay =
         rec > 0 &&
-        Array.from({ length: rec }, (_, k) => matchAt(tokens, i + k, PAY_MODE)).some((m) => m > 0);
+        (Array.from({ length: rec }, (_, k) => matchAt(tokens, i + k, PAY_MODE)).some(
+          (m) => m > 0,
+        ) ||
+          matchAt(tokens, i, FULL_PAID) > 0);
       if (notPaid && (follows || context.length > 0 || selfPay))
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (!cancelled && !afterKe && (follows || context.length > 0 || selfPay)) {
@@ -662,6 +666,10 @@ function pickAmounts(
   const money = nums.filter(
     (n) =>
       n.hasCurrencyMark ||
+      // "500 UPI se mile", "500 cash mila": a received phrase right after the number, in its clause
+      (matchAt(tokens, n.end, RECEIVED) > 0 &&
+        matchAt(tokens, n.end, PAY_MODE) > 0 &&
+        tokens[n.end]?.clause === tokens[n.start]?.clause) ||
       (matchAt(tokens, n.end, MONEY_WORDS) > 0 &&
         !o.stolen.has(n.end) &&
         // the money word belongs to its own clause: "service 500, total 9000" does not make 500 a total
@@ -684,6 +692,16 @@ function pickAmounts(
         (n) => n !== money[0] && n.value > (money[0] as Num).value && billish(n),
       );
       if (bill) return [bill, ...money].sort((x, y) => x.start - y.start);
+      // "geyser badla 1200, 500 cash mila": one bigger number ends an earlier clause, with no label at all
+      const m = money[0] as Num;
+      const lone = nums.filter(
+        (n) =>
+          n !== m &&
+          n.value >= 300 &&
+          n.value > m.value &&
+          tokens[n.start]?.clause !== tokens[m.start]?.clause,
+      );
+      if (lone.length === 1 && lone[0]) return [lone[0], m].sort((x, y) => x.start - y.start);
     }
     return money;
   }
@@ -838,7 +856,7 @@ function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number }
   if (penA && recB) return { paid: b.value, due: a.value };
   // "700 ka kaam, 500 liye": the bill, then part of it paid
   const bare = matchAt(tokens, word(a), RECEIVED) === 0 && !penA;
-  if (bare && recB && a.value > b.value) return { paid: b.value, due: a.value - b.value };
+  if (bare && recB && a.value >= b.value) return { paid: b.value, due: a.value - b.value };
   // "kul 2000, 500 baaki": the bill, then what is still due
   if (bare && penB && a.value > b.value) return { paid: a.value - b.value, due: b.value };
   return null;
@@ -1514,6 +1532,16 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (has(REMOVE_JOB) && plain && r.bare && !negated) return pick("remove_job");
   // "job 141 hata do": a job number said with the words of an undo
   if (has(UNDO) && findJob(tokens) !== null && r.amounts.length === 0 && !negated)
+    return pick("remove_job");
+  // "Joshi ji ka hata do": a customer's name, then the words of an undo, and nothing else
+  const undoAt = tokens.findIndex((_, i) => matchAt(tokens, i, UNDO) > 0);
+  if (
+    undoAt >= 2 &&
+    plain &&
+    !negated &&
+    tokens.length <= 5 &&
+    ["ka", "ki", "ke", "का", "की", "के"].includes(tokens[undoAt - 1]?.norm ?? "")
+  )
     return pick("remove_job");
   if (clean && r.amounts.length <= 1 && r.bare && readDecision(tokens)) return pick("decide");
   // A place is said in one clause: another clause is work, which an edit would lose.
