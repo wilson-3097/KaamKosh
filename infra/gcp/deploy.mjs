@@ -66,6 +66,7 @@ export function settings(file = {}) {
     ["GEMINI_MODEL", ""],
     ["CORS_ORIGINS", ""],
     ["LIVE_URL", ""],
+    ["RATE_LIMIT_FACTOR", ""], // 1 when empty; a private test deployment sets e.g. 10
   ])
     if (pick(k, d) !== "") app[k] = pick(k, d);
   return {

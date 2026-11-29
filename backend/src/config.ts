@@ -25,18 +25,23 @@ export const AUDIO_TYPES = {
   "audio/wav": ".wav",
 } as const;
 
-export const LOGIN_TRIES = 5;
+// RATE_LIMIT_FACTOR multiplies every tries limit below (sign-up, login, wrong codes, sentences). 1 by default; a
+// private test deployment sets it higher. A bad or missing value is 1.
+const factor = Number(process.env.RATE_LIMIT_FACTOR);
+const FACTOR = Number.isInteger(factor) && factor >= 1 && factor <= 1000 ? factor : 1;
+
+export const LOGIN_TRIES = 5 * FACTOR;
 export const LOGIN_WINDOW_MS = 60_000;
 // Tries limits beside the per-(number, address) one above, each as [tries, window]. Proposals.
 const HOUR = 3_600_000;
 export const LIMITS = {
-  numberWrong: [20, HOUR], // wrong OTPs per number, from any address
-  addressWrong: [30, HOUR], // wrong OTPs per address, over every number (login and sign-up verify)
-  signupAddress: [10, HOUR], // sign-up OTPs asked per address, a taken number included
-  signupAll: [200, HOUR], // sign-up OTPs asked in all
-  teamCodeAddress: [10, HOUR], // wrong team codes per address
-  teamCodeAll: [50, HOUR], // wrong team codes in all
-  sayPerUser: [40, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
+  numberWrong: [20 * FACTOR, HOUR], // wrong OTPs per number, from any address
+  addressWrong: [30 * FACTOR, HOUR], // wrong OTPs per address, over every number (login and sign-up verify)
+  signupAddress: [10 * FACTOR, HOUR], // sign-up OTPs asked per address, a taken number included
+  signupAll: [200 * FACTOR, HOUR], // sign-up OTPs asked in all
+  teamCodeAddress: [10 * FACTOR, HOUR], // wrong team codes per address
+  teamCodeAll: [50 * FACTOR, HOUR], // wrong team codes in all
+  sayPerUser: [40 * FACTOR, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
 } as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later
