@@ -1139,6 +1139,15 @@ async function decide(
       if (pageJobId !== null) found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
       else if (lastJob !== undefined) found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
     }
+    // A solo customer (or a shop's entry with no open job) named in the sentence: the correction is for that
+    // customer's newest job ("Mehta ji ka bill 3000 tha, galti se 2400 likha"), never a new one.
+    if (found.kind === "customer" && found.customer_id !== null) {
+      const id = await shop.newestJobOf(`c${found.customer_id}`, "completed");
+      if (id !== null) found = { kind: "job", job_id: id, chosen_by: "named" };
+    } else if (found.kind === "no_active") {
+      const id = await shop.newestJobOf(found.ref, "completed");
+      if (id !== null) found = { kind: "job", job_id: id, chosen_by: "named" };
+    }
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {

@@ -216,3 +216,11 @@ test("real run 29 Nov: 'kitna kaam hua', 'kitna paisa aaya' and 'ka hisaab' are 
   assert.deepEqual(read("is mahine kitna paisa aaya").query?.measures, ["earned"]);
   assert.deepEqual(read("is mahine ka hisaab").query?.measures, ["earned"]);
 });
+
+test("'kis technician ne sabse zyada kaam kiya' groups the job count by technician (29 Nov)", () => {
+  const rules = { trade: "vehicle", shopKind: "team" as const, customers: [] };
+  for (const t of ["kis technician ne sabse zyada kaam kiya", "sabse zyada kaam kisne kiya"]) {
+    const q = readByRules(t, rules).query;
+    assert.deepEqual([q?.measures, q?.group_by], [["jobs"], "technician"], t);
+  }
+});

@@ -67,7 +67,10 @@ export const QUESTION_WORDS = phrases(
   "kya, kaun, kab, kahan, kyun, kitna, kitne, kitni",
   "क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी",
 );
-export const COUNT_WORDS = phrases("kitna, kitne, kitni", "कितना, कितने, कितनी");
+export const COUNT_WORDS = phrases(
+  "kitna, kitne, kitni, kaun se, kaun sa, kaunse, kaunsa, which",
+  "कितना, कितने, कितनी, कौन से, कौन सा, कौनसे",
+);
 // the count pairs of 4.4 row 6, in the order they are tried
 export const COUNT_WAIT = phrases("parts, wait");
 export const COUNT_OK = phrases("OK, confirm");

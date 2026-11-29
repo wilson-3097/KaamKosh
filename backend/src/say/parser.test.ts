@@ -1606,3 +1606,10 @@ test("real run 29 Nov: 'total 9000' after 'service 500' is the amount; 'paid in 
     assert.deepEqual([x.fields.amount, x.fields.payment], [450, "received"], text);
   }
 });
+
+test("'kaun se job late hain' is a question about late jobs, like 'kitne job late hain' (29 Nov)", () => {
+  for (const text of ["kaun se job late hain", "kaun sa job late hai", "kitne job late hain"]) {
+    const u = p(text);
+    assert.deepEqual([u.intent, u.count_type], ["ask_count", "overdue"], text);
+  }
+});

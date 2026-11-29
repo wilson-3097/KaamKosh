@@ -513,6 +513,11 @@ const DISCOUNT_NOUNS = new Set(["discount", "rebate", "डिस्काउं�
 const ADVANCE_DONE = new Set(
   "liya liye mila mile diya diye aaya aaye लिया लिए मिला मिले दिया दिए आया आए".split(" "),
 );
+const MISTAKE_WORDS = new Set(["galti", "galat", "ghalat", "गलती", "गलत"]);
+/** "2400 likha", "2400 daal diya": the amount that was written down wrongly. */
+const WROTE_WORDS = new Set(
+  "likha likhi likhe likh daala dala daal bhara bhar लिखा लिखी लिखे लिख डाला डाल भरा भर".split(" "),
+);
 const ADVANCE_WORDS = new Set(["advance", "एडवांस"]);
 const TIME_UNITS = new Set(
   "din dino ghante ghanta minute min mins hafte hafta mahine mahina saal baje days day hours hour weeks week दिन घंटे घंटा मिनट हफ्ते हफ्ता महीने साल बजे".split(
@@ -1194,10 +1199,18 @@ function read(text: string, ctx: ParseCtx) {
     swapNahi = nahi;
     return said && g > 0;
   });
-  const right = swapped ? priced[priced.indexOf(swapped) + 1] : undefined;
+  // "bill 3000 tha, galti se 2400 likha": the amount written by mistake, and the one it should have been
+  const mistaken = tokens.some((t) => MISTAKE_WORDS.has(t.norm))
+    ? priced.find((n) => WROTE_WORDS.has(tokens[n.end]?.norm ?? ""))
+    : undefined;
+  const others = mistaken ? priced.filter((n) => n !== mistaken && n.value >= 50) : [];
+  const fixRight = others.length === 1 ? others[0] : undefined;
+  const right = swapped ? priced[priced.indexOf(swapped) + 1] : fixRight;
   // starts with nahi or galat and carries a value: a number, or a status word
   const correction =
-    (startsNahi && (priced.length > 0 || st.idx.size > 0)) || (right !== undefined && swapNahi);
+    (startsNahi && (priced.length > 0 || st.idx.size > 0)) ||
+    (right !== undefined && swapNahi) ||
+    fixRight !== undefined;
   const picked = right
     ? [right]
     : pickAmounts(tokens, priced, ctx, {

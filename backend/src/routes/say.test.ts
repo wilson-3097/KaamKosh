@@ -1749,3 +1749,24 @@ test("a solo customer's bill after an advance lands on the advance's job, so the
   const mine = jobs.find((j) => j.total === 7500);
   assert.equal(mine?.paid, 5000, "the advance and the bill are one job");
 });
+
+test("a solo 'bill 3000 tha, galti se 2400 likha' edits that customer's job instead of making a new one (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Verma ji ke yahan switchboard badla, 2400 rupaye" });
+  const before = (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job"))[0]?.n;
+  const r = await kit.say(imran, {
+    text: "Verma ji ka bill 3000 tha galti se 2400 likha, sahi karo",
+  });
+  assert.equal(r.card?.kind, "saved");
+  assert.equal(
+    (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job"))[0]?.n,
+    before,
+  );
+  const job = (
+    await kit.db.query<{ total: number }>(
+      `SELECT total FROM job WHERE customer_id = (SELECT id FROM customer WHERE name = 'Verma ji' ORDER BY id DESC LIMIT 1) ORDER BY id DESC LIMIT 1`,
+    )
+  )[0];
+  assert.equal(job?.total, 3000);
+});
