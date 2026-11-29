@@ -175,6 +175,13 @@ describe("jobs", () => {
     expect(gupta.timeline[0]).toMatchObject({ author: "Imran", author_hi: "इमरान", amount: 650 });
   });
 
+  it("a timeline row carries the diagnosis in both scripts", async () => {
+    await loginAs("deepak");
+    const row = (await api.job(136)).timeline[0];
+    expect(row.diagnosis_t).toEqual({ hi: "गैस लीक मिली", en: "Found a gas leak" });
+    expect(row.transcript_t).toBeNull();
+  });
+
   it("answers 404 for another shop's job and 400 for a bad id", async () => {
     await loginAs("imran");
     expect((await failure(api.job(141))).code).toBe("not_found");
@@ -350,9 +357,9 @@ describe("summary", () => {
       [133, "Dubey ji", "Dzire", 2200],
     ]);
     expect(s.by_technician).toEqual([
-      { id: 3, name: "Raju", name_hi: "राजू", open: 3 },
-      { id: 4, name: "Salim", name_hi: "सलीम", open: 2 },
-      { id: 5, name: "Deepak", name_hi: "दीपक", open: 2 },
+      { id: 3, name: "Raju", name_hi: "राजू", open: 3, done_today: 0 },
+      { id: 4, name: "Salim", name_hi: "सलीम", open: 2, done_today: 1 },
+      { id: 5, name: "Deepak", name_hi: "दीपक", open: 2, done_today: 1 },
     ]);
   });
 
@@ -623,5 +630,380 @@ describe("sign-up", () => {
     const taken = await failure(api.signup({ mobile: "9000000001", name: "A" }));
     expect(taken.code).toBe("mobile_taken");
     expect(taken.status).toBe(409);
+  });
+});
+
+// ---- Added for the redesign: hisaab, the chat, a customer, merge, export, receipts --------------
+
+describe("features by role", () => {
+  it("everyone but a technician has the accounts and the chat", async () => {
+    const imran = await loginAs("imran");
+    expect(imran.features).toEqual(expect.arrayContaining(["hisaab", "chat"]));
+    const meena = await loginAs("meena");
+    expect(meena.features).toEqual(expect.arrayContaining(["hisaab", "chat"]));
+    const raju = await loginAs("raju");
+    expect(raju.features).not.toContain("hisaab");
+    expect(raju.features).not.toContain("chat");
+    expect(raju.features).toContain("my_work");
+    expect((await api.me()).features).toEqual(raju.features);
+    expect((await api.health()).features).toEqual(expect.arrayContaining(["hisaab", "chat"]));
+  });
+});
+
+describe("job summaries and details carry the added fields", () => {
+  it("a received job is paid in full, a pending one is not, whatever the due says", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const received = jobs.find((j) => j.payment === "received");
+    const pending = jobs.find((j) => j.payment === "pending");
+    expect(received).toMatchObject({ paid: received.total, advance: 0, due_amount: 0 });
+    expect(pending).toMatchObject({ paid: 0, due_amount: pending.total, visit_time: null });
+    expect(typeof received.customer_id).toBe("number");
+  });
+
+  it("a team job has neighbours by number, earlier visits and a visit number", async () => {
+    await loginAs("meena");
+    const detail = await api.job(126);
+    expect(detail.neighbors).toEqual({ prev_id: 124, next_id: 129 });
+    expect(detail.job.visit_number).toBe(2);
+    expect(detail.earlier.map((e) => e.number)).toEqual([120]);
+    expect(detail.earlier[0]).toEqual({
+      id: 120,
+      number: 120,
+      at: expect.any(String),
+      work: "Serviced",
+      amount: 2100,
+    });
+    expect(detail.items).toEqual([]);
+    const first = await api.job(120);
+    expect(first.neighbors.prev_id).toBeNull();
+    expect(first.earlier).toEqual([]);
+  });
+
+  it("a solo job has no vehicle: no visit number, no earlier visits", async () => {
+    await loginAs("imran");
+    const detail = await api.job(1);
+    expect(detail.job.visit_number).toBeNull();
+    expect(detail.earlier).toEqual([]);
+    expect(detail.neighbors).toEqual({ prev_id: null, next_id: 2 });
+  });
+
+  it("the summary has the tile lists and the line of today; my work has its counts", async () => {
+    await loginAs("meena");
+    const s = await api.summary();
+    expect(s.tiles.open).toHaveLength(7);
+    expect(s.tiles.overdue.map((j) => j.number).sort()).toEqual([136, 139]);
+    expect(s.tiles.awaiting_ok.map((j) => j.number)).toEqual([134, 133]);
+    expect(s.today).toMatchObject({ open: 7, waiting_parts: 3, completed_today: 2 });
+    expect(s.today.line.en).toBe("7 open, 3 waiting for parts, 2 completed today.");
+    await loginAs("raju");
+    const work = await api.myWork();
+    expect(work.count).toBe(work.rows.length);
+    expect(work.counts.employer + work.counts.self).toBe(work.count);
+    expect(work.counts.since).toBe(work.rows.at(-1).at);
+    await loginAs("imran");
+    const solo = await api.summary();
+    expect(solo.tiles.awaiting_ok).toEqual([]);
+    expect(solo.tiles.open).toEqual([]);
+  });
+});
+
+describe("receipts", () => {
+  it("a save has a receipt: saved, ok, what changed, undo then say more", async () => {
+    await loginAs("imran");
+    const saved = await type("Gupta ji ke yahan pankha lagaya, 500 rupaye mile");
+    const r = saved.receipt;
+    expect(r).toMatchObject({ status: "saved", ok: true, saved: true, reason: null, warnings: [] });
+    expect(r.created).toHaveLength(1);
+    expect(r.changes.map((c) => c.field)).toContain("amount");
+    expect(r.next.map((n) => n.action)).toEqual(["undo", "say"]);
+    expect(r.job.id).toBe(saved.card.job.id);
+  });
+
+  it("a refusal has a reason code and a next step; a choice has one per row", async () => {
+    await loginAs("raju");
+    const refused = await api.confirmAll();
+    expect(refused.receipt).toMatchObject({
+      status: "failed",
+      ok: false,
+      saved: false,
+      reason: { code: "not_allowed" },
+    });
+    expect(refused.receipt.next.map((n) => n.action)).toEqual(["ask_manager"]);
+    const unclear = await type("hello there");
+    expect(unclear.receipt.reason.code).toBe("not_understood");
+  });
+
+  it("an answer lists the jobs it can open; a done card can be undone", async () => {
+    await loginAs("meena");
+    const count = await type("kitne job late hain");
+    expect(count.receipt.status).toBe("answered");
+    expect(count.receipt.next.every((n) => n.action === "open_job")).toBe(true);
+    expect(count.receipt.next.length).toBeGreaterThan(0);
+    const done = await api.confirmAll();
+    expect(done.receipt).toMatchObject({ status: "done", ok: true });
+    expect(done.receipt.next.map((n) => n.action)).toEqual(["undo"]);
+  });
+});
+
+describe("hisaab", () => {
+  it("answers the month, the last month, the pending money and the people (a solo worker's customers)", async () => {
+    await loginAs("imran");
+    const h = await api.hisaab();
+    expect(h.month).toBe("2026-11");
+    expect(h.earned).toMatchObject({ value: 3950, jobs: 8, average: 494, last_month: 800 });
+    expect(h.spent).toEqual({ value: 0, kept: 3950 });
+    expect(h.pending).toEqual({ value: 650, jobs: 2 });
+    expect(h.months.map((m) => m.month)).toEqual(["2026-10", "2026-11"]);
+    expect(h.work_types.at(-1).type).toBe("other");
+    expect(h.work_types.length).toBeLessThanOrEqual(5);
+    expect(h.people.kind).toBe("customers");
+    expect(h.people.rows).toHaveLength(3);
+    expect(h.people.rows[0].jobs).toBeGreaterThanOrEqual(h.people.rows[1].jobs);
+  });
+
+  it("a past month: its own figures, today's pending money, months before the first job left out", async () => {
+    await loginAs("imran");
+    const h = await api.hisaab({ month: "2026-10" });
+    expect(h.earned).toMatchObject({ value: 800, jobs: 1, average: 800, last_month: 0 });
+    expect(h.pending.jobs).toBe(2);
+    expect(h.months.map((m) => m.month)).toEqual(["2026-10"]);
+    const none = await api.hisaab({ month: "2026-09" });
+    expect(none.earned).toMatchObject({ value: 0, jobs: 0, average: null });
+    expect(none.months).toEqual([]);
+  });
+
+  it("a team's people are its technicians", async () => {
+    await loginAs("meena");
+    const h = await api.hisaab();
+    expect(h.people.kind).toBe("technicians");
+    expect(h.people.rows.map((r) => r.name)).toEqual(["Raju", "Salim", "Deepak"]);
+    expect(h.people.rows[0]).toMatchObject({ id: 3, jobs: 3, value: 5700 });
+  });
+
+  it("refuses a future or malformed month, and a technician", async () => {
+    await loginAs("imran");
+    expect((await failure(api.hisaab({ month: "2026-12" }))).code).toBe("bad_request");
+    expect((await failure(api.hisaab({ month: "2026-13" }))).code).toBe("bad_request");
+    expect((await failure(api.hisaab({ month: "nov" }))).code).toBe("bad_request");
+    await loginAs("raju");
+    expect((await failure(api.hisaab())).code).toBe("not_allowed");
+  });
+});
+
+describe("the chat", () => {
+  beforeEach(async () => {
+    await loginAs("imran");
+  });
+
+  it("starts empty", async () => {
+    expect(await api.chat()).toEqual({ messages: [] });
+  });
+
+  it("'kitna kamaya' answers the figures of last month, and both lines are kept", async () => {
+    const answer = await api.ask({ text: "Pichhle mahine kitna kamaya?" });
+    expect(answer.result).toMatchObject({
+      kind: "figures",
+      period: { from: "2026-10-01", to: "2026-10-31", label_en: "October" },
+      jobs: 1,
+    });
+    expect(answer.result.figures.map((f) => [f.measure, f.value])).toEqual([
+      ["earned", 800],
+      ["spent", 0],
+      ["kept", 800],
+    ]);
+    expect(answer.reply.en).toBe("October: earned ₹800 from 1 job.");
+    const { messages } = await api.chat();
+    expect(messages.map((m) => m.role)).toEqual(["user", "app"]);
+    expect(messages[0]).toMatchObject({
+      text: "Pichhle mahine kitna kamaya?",
+      reply: null,
+      result: null,
+    });
+    expect(messages[1].text).toBe(answer.reply.en);
+    expect(messages[1].result.kind).toBe("figures");
+  });
+
+  it("'which work' is a table and 'each month' is a series", async () => {
+    const table = await api.ask({ text: "Which work earned the most?" });
+    expect(table.result.kind).toBe("table");
+    expect(table.result.rows[0]).toEqual({ label: "Wiring", jobs: 1, value: 800 });
+    const series = await api.ask({ text: "Har mahine kitna?" });
+    expect(series.result).toMatchObject({
+      kind: "series",
+      unit: "month",
+      measures: ["earned", "spent"],
+    });
+    expect(series.result.rows.map((r) => r.label)).toEqual(["Oct", "Nov"]);
+  });
+
+  it("anything else is a line with no result", async () => {
+    const answer = await api.ask({ text: "Weather today?" });
+    expect(answer.result).toBeNull();
+    expect(answer.reply.en).toBe(
+      "That information is unavailable here. Try: how much did I earn last month?",
+    );
+    expect((await api.chat()).messages).toHaveLength(2);
+  });
+
+  it("keeps the last 50 messages, oldest first", async () => {
+    for (let i = 0; i < 30; i += 1) await api.ask({ text: `question ${i}` });
+    const { messages } = await api.chat();
+    expect(messages).toHaveLength(50);
+    expect(messages[0].id).toBeLessThan(messages[49].id);
+    expect(messages[49].role).toBe("app");
+  });
+
+  it("is one's own: another account's chat is empty", async () => {
+    await api.ask({ text: "kitna kamaya" });
+    await loginAs("meena");
+    expect(await api.chat()).toEqual({ messages: [] });
+  });
+
+  it("clear empties the list", async () => {
+    await api.ask({ text: "kitna kamaya" });
+    expect(await api.clearChat()).toBeNull();
+    expect(await api.chat()).toEqual({ messages: [] });
+  });
+
+  it("a recording gets the no-mic line and is not kept", async () => {
+    const answer = await api.ask({ audio: new Blob(["x"], { type: "audio/webm" }) });
+    expect(answer.reply.en).toBe("No microphone here. Type instead.");
+    expect(answer.result).toBeNull();
+    expect((await api.chat()).messages).toEqual([]);
+  });
+
+  it("refuses an empty question, one over 300 characters, and both text and audio", async () => {
+    expect((await failure(api.ask({ text: "   " }))).code).toBe("bad_request");
+    expect((await failure(api.ask({ text: "a".repeat(301) }))).code).toBe("too_large");
+    expect((await failure(api.ask({}))).code).toBe("bad_request");
+    expect(
+      (await failure(api.ask({ text: "x", audio: new Blob(["x"], { type: "audio/webm" }) }))).code,
+    ).toBe("bad_request");
+  });
+
+  it("is once-only: the same client_id answers the stored answer and adds nothing", async () => {
+    const first = await api.ask({ text: "kitna kamaya", client_id: "ask-1" });
+    const again = await api.ask({ text: "kitna kamaya", client_id: "ask-1" });
+    expect(again).toEqual(first);
+    expect((await api.chat()).messages).toHaveLength(2);
+  });
+
+  it("is for a solo worker and a manager only", async () => {
+    await loginAs("raju");
+    expect((await failure(api.chat())).code).toBe("not_allowed");
+    expect((await failure(api.ask({ text: "kitna kamaya" }))).code).toBe("not_allowed");
+    expect((await failure(api.clearChat())).code).toBe("not_allowed");
+    await loginAs("meena");
+    expect((await api.ask({ text: "kitna kamaya" })).result.kind).toBe("figures");
+  });
+});
+
+describe("a customer's page", () => {
+  it("has the customer, the jobs, the stats and the latest job in full", async () => {
+    await loginAs("imran");
+    const page = await api.customer(1);
+    expect(page.customer).toMatchObject({
+      id: 1,
+      name: "Sharma ji",
+      name_hi: "शर्मा जी",
+      place: "Sector 12",
+      place_hi: "सेक्टर 12",
+      phone: null,
+    });
+    expect(page.customer.since).toEqual(expect.any(String));
+    expect(page.jobs.map((j) => j.number)).toEqual([4, 1]);
+    expect(page.stats).toEqual({ jobs: 2, earned: 1100, paid: 1100, pending: 0 });
+    expect(page.latest.job.id).toBe(page.jobs[0].id);
+    expect(page.latest.timeline.length).toBeGreaterThan(0);
+  });
+
+  it("a team's customer, pending money counted from the jobs", async () => {
+    await loginAs("meena");
+    const page = await api.customer(8);
+    expect(page.jobs.every((j) => j.customer_id === 8)).toBe(true);
+    expect(page.stats.jobs).toBe(page.jobs.length);
+    expect(page.stats.pending).toBe(page.jobs.reduce((sum, j) => sum + j.due_amount, 0));
+  });
+
+  it("a foreign or unknown customer is not found; a technician may read one", async () => {
+    await loginAs("imran");
+    expect((await failure(api.customer(8))).code).toBe("not_found");
+    expect((await failure(api.customer(999))).code).toBe("not_found");
+    expect((await failure(api.customer("x"))).code).toBe("bad_request");
+    await loginAs("raju");
+    expect((await api.customer(8)).customer.name).toBe("Sharma ji");
+  });
+});
+
+describe("merging customers", () => {
+  it("moves the jobs to the other customer and removes the first", async () => {
+    await loginAs("imran");
+    const before = (await api.customer(6)).jobs.length;
+    const into = (await api.customer(7)).jobs.length;
+    expect(await api.mergeCustomer(6, { into: 7 })).toEqual({ merged: true, into: 7 });
+    expect((await failure(api.customer(6))).code).toBe("not_found");
+    const merged = await api.customer(7);
+    expect(merged.jobs).toHaveLength(before + into);
+    expect((await api.jobs()).jobs.filter((j) => j.customer_id === 6)).toEqual([]);
+  });
+
+  it("accepts a numeric string for into, as the live adapter does", async () => {
+    await loginAs("imran");
+    expect(await api.mergeCustomer(6, { into: String(7) })).toEqual({ merged: true, into: 7 });
+  });
+
+  it("the same, a foreign or an unknown id is not found; a bad body is a bad request", async () => {
+    await loginAs("imran");
+    expect((await failure(api.mergeCustomer(6, { into: 6 }))).code).toBe("not_found");
+    expect((await failure(api.mergeCustomer(6, { into: 8 }))).code).toBe("not_found");
+    expect((await failure(api.mergeCustomer(999, { into: 6 }))).code).toBe("not_found");
+    expect((await failure(api.mergeCustomer(6, { into: "x" }))).code).toBe("bad_request");
+  });
+
+  it("a technician is not allowed", async () => {
+    await loginAs("raju");
+    expect((await failure(api.mergeCustomer(8, { into: 9 }))).code).toBe("not_allowed");
+  });
+});
+
+describe("export", () => {
+  it("is the shop's CSV: the header and one line per job", async () => {
+    await loginAs("imran");
+    const { filename, blob } = await api.exportJobs();
+    expect(filename).toBe("kaamkosh-jobs.csv");
+    expect(blob.type).toBe("text/csv;charset=utf-8");
+    const lines = (await blob.text()).trimEnd().split("\n");
+    expect(lines[0]).toBe("Job,Date,Customer,Vehicle,Work,Status,Total,Paid,Due,Payment");
+    expect(lines).toHaveLength(1 + (await api.jobs()).jobs.length);
+    expect(lines[1]).toBe(
+      "9,2026-11-25,Gupta ji,,Replaced the geyser thermostat,completed,650,650,0,received",
+    );
+  });
+
+  it("makes a cell a formula could start into plain text, and quotes a comma", async () => {
+    await loginAs("meena");
+    await api.editJob(141, { field: "customer", value: "=HYPERLINK" });
+    await api.editJob(137, { field: "customer", value: "Verma, Sons" });
+    const text = await (await api.exportJobs()).blob.text();
+    expect(text).toContain(",'=HYPERLINK,");
+    expect(text).toContain(',"Verma, Sons",');
+  });
+
+  it("a technician may not export (the real API refuses too)", async () => {
+    await loginAs("raju");
+    expect((await failure(api.exportJobs())).code).toBe("not_allowed");
+  });
+});
+
+describe("held sentences", () => {
+  it("the mock holds nothing", async () => {
+    await loginAs("raju");
+    expect((await failure(api.commitHeld("0f8fad5b-d9cb-469f-a165-70867728950e"))).code).toBe(
+      "not_found",
+    );
+    expect((await failure(api.cancelHeld("0f8fad5b-d9cb-469f-a165-70867728950e"))).code).toBe(
+      "not_found",
+    );
   });
 });

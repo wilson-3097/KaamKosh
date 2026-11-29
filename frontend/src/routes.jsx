@@ -1,75 +1,58 @@
-import { RotateCw, WifiOff } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { Button } from "@/components/kk";
+import AskPage from "@/features/ask/AskPage.jsx";
+import CustomerPage from "@/features/customer/CustomerPage.jsx";
+import HisaabPage from "@/features/hisaab/HisaabPage.jsx";
+import HomePage from "@/features/home/HomePage.jsx";
+import TilePage from "@/features/home/TilePage.jsx";
 import JobPage from "@/features/job/JobPage.jsx";
 import JobsPage from "@/features/jobs/JobsPage.jsx";
 import MyWorkPage from "@/features/mywork/MyWorkPage.jsx";
 import PassportPage from "@/features/mywork/PassportPage.jsx";
+import PendingPage from "@/features/pending/PendingPage.jsx";
 import LanguagePage from "@/features/start/LanguagePage.jsx";
 import LoginPage from "@/features/start/LoginPage.jsx";
+import { afterLogin } from "@/features/start/logic.js";
 import OtpPage from "@/features/start/OtpPage.jsx";
-import { afterLogin } from "@/features/start/parts.jsx";
 import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
-import { useIsWide } from "@/layouts/useIsWide.js";
+import WordsPage from "@/features/words/WordsPage.jsx";
+import { useLang } from "@/i18n/index.jsx";
+import Quiet from "@/layouts/Quiet.jsx";
+import Unreachable from "@/layouts/Unreachable.jsx";
 import { useSession } from "@/session/index.jsx";
-import { sectionsFor, useSections } from "@/session/sections.js";
+import { landingFor, useSections } from "@/session/sections.js";
 
-export { sectionsFor, useSections };
+// The kit gallery (DEV only). Vite drops the import from a production build.
+const KitGallery = import.meta.env.DEV
+  ? lazy(() => import("@/components/ts/gallery/KitGallery.jsx"))
+  : null;
 
-/** Shown while the stored session is being checked: paper, nothing else. */
-function Quiet() {
-  return <div aria-busy="true" className="h-dvh bg-paper" />;
-}
-
-/**
- * The kept session could not be checked (no network, the server is restarting). The person is
- * still signed in, so this is not the login: one line, and Retry. The check also goes on by itself.
- */
-function Unreachable() {
-  const { retry, checking } = useSession();
-  const t = useT();
-  return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-[20px] bg-paper px-[20px] pt-safe text-body text-ink">
-      <p role="alert" className="m-0 flex items-center gap-2 text-center text-body">
-        <WifiOff aria-hidden="true" size={22} className="flex-none text-late" />
-        {t("shell.unreachable")}
-      </p>
-      <Button
-        variant="outline"
-        icon={RotateCw}
-        onClick={retry}
-        disabled={checking}
-        aria-busy={checking ? true : undefined}
-      >
-        {t("action.retry")}
-      </Button>
-    </div>
-  );
-}
+// The other DEV galleries (/dev/*), also lazy and outside every guard.
+const DevRoutes = import.meta.env.DEV ? lazy(() => import("@/features/dev/DevRoutes.jsx")) : null;
 
 /** "/" and unknown paths. */
 function Home() {
-  const { status } = useSession();
+  const { status, me } = useSession();
   const { chosen } = useLang();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
   if (!chosen) return <Navigate to="/language" replace />;
-  return <Navigate to={status === "in" ? "/jobs" : "/login"} replace />;
+  return <Navigate to={status === "in" ? landingFor(me) : "/login"} replace />;
 }
 
 /** Start pages: for someone signed out. `needsLang` sends to /language first. */
 function StartOnly({ needsLang = false }) {
-  const { status } = useSession();
+  const { status, me } = useSession();
   const { chosen } = useLang();
   const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (status === "in" && chosen) return <Navigate to={afterLogin(location.state)} replace />;
+  if (status === "in" && chosen) {
+    return <Navigate to={afterLogin(location.state, landingFor(me))} replace />;
+  }
   if (needsLang && !chosen) return <Navigate to="/language" replace />;
   return <Outlet />;
 }
@@ -81,9 +64,17 @@ function SignedIn({ wrap: Wrap }) {
   const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (!chosen) return <Navigate to="/language" replace />;
-  // The address is kept, so the login ends where the person was going.
-  if (status !== "in") return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!chosen) {
+    return (
+      <Navigate to="/language" replace state={{ from: `${location.pathname}${location.search}` }} />
+    );
+  }
+  // The address (with its view, filter and month) is kept, so the login ends where the person was going.
+  if (status !== "in") {
+    return (
+      <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+    );
+  }
   return (
     <Wrap>
       <Outlet />
@@ -98,52 +89,129 @@ function Section({ name, children }) {
   return children;
 }
 
-/**
- * /jobs and /jobs/:id. A job is a pushed page on the phone and the right-hand panel of Jobs on the
- * web. One route holds both addresses, so on the web the list stays mounted (its scroll and the
- * typed text survive) when a job is opened.
- */
-function JobRoute() {
-  const { id } = useParams();
-  const wide = useIsWide();
-  return wide || id === undefined ? <JobsPage /> : <JobPage />;
+/** A page for the owner (manager or solo worker) only: a technician is sent to the jobs. */
+function OwnerOnly({ children }) {
+  const { me } = useSession();
+  const role = me?.user?.role;
+  if (role !== "manager" && role !== "solo") return <Navigate to="/jobs" replace />;
+  return children;
 }
 
-/** Every route. `wrap` is a component put around the signed-in pages only. */
+/** /jobs/:id with a positive whole number, else back to the list. */
+function JobRoute() {
+  const { id } = useParams();
+  const number = Number(id);
+  if (!Number.isInteger(number) || number <= 0) return <Navigate to="/jobs" replace />;
+  return <JobPage />;
+}
+
+/** Every route (ARCHITECTURE 4.1). `wrap` is put around the signed-in pages only. */
 export default function AppRoutes({ wrap = Fragment }) {
   return (
-    <Routes>
-      <Route path="/p/:token" element={<PassportPage />} />
-      <Route element={<StartOnly />}>
-        <Route path="/language" element={<LanguagePage />} />
-      </Route>
-      <Route element={<StartOnly needsLang />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/login/otp" element={<OtpPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/signup/otp" element={<SignupOtpPage />} />
-        <Route path="/signup/team" element={<SignupTeamPage />} />
-      </Route>
-      <Route element={<SignedIn wrap={wrap} />}>
-        <Route path="/jobs/:id?" element={<JobRoute />} />
-        <Route
-          path="/summary"
-          element={
-            <Section name="summary">
-              <SummaryPage />
-            </Section>
-          }
-        />
-        <Route
-          path="/my-work"
-          element={
-            <Section name="mywork">
-              <MyWorkPage />
-            </Section>
-          }
-        />
-      </Route>
-      <Route path="*" element={<Home />} />
-    </Routes>
+    <Suspense fallback={<Quiet />}>
+      <Routes>
+        <Route path="/p/:token" element={<PassportPage />} />
+        {import.meta.env.DEV ? (
+          <Route
+            path="/dev/kit"
+            element={
+              <Suspense fallback={null}>
+                <KitGallery />
+              </Suspense>
+            }
+          />
+        ) : null}
+        {import.meta.env.DEV ? (
+          <Route
+            path="/dev/*"
+            element={
+              <Suspense fallback={null}>
+                <DevRoutes />
+              </Suspense>
+            }
+          />
+        ) : null}
+        <Route element={<StartOnly />}>
+          <Route path="/language" element={<LanguagePage />} />
+        </Route>
+        <Route element={<StartOnly needsLang />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/otp" element={<OtpPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/signup/otp" element={<SignupOtpPage />} />
+          <Route path="/signup/team" element={<SignupTeamPage />} />
+        </Route>
+        <Route element={<SignedIn wrap={wrap} />}>
+          <Route path="/jobs" element={<JobsPage />} />
+          <Route path="/jobs/:id" element={<JobRoute />} />
+          <Route
+            path="/pending"
+            element={
+              <Section name="pending">
+                <PendingPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/home"
+            element={
+              <Section name="home">
+                <HomePage />
+              </Section>
+            }
+          />
+          <Route
+            path="/home/:tile"
+            element={
+              <Section name="home">
+                <TilePage />
+              </Section>
+            }
+          />
+          <Route
+            path="/hisaab"
+            element={
+              <Section name="hisaab">
+                <HisaabPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/ask"
+            element={
+              <Section name="ask">
+                <AskPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/customers/:id"
+            element={
+              <Section name="customers">
+                <CustomerPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/my-work"
+            element={
+              <Section name="mywork">
+                <MyWorkPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/words"
+            element={
+              <OwnerOnly>
+                <WordsPage />
+              </OwnerOnly>
+            }
+          />
+          <Route path="/summary" element={<SummaryPage />} />
+        </Route>
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </Suspense>
   );
 }

@@ -1,0 +1,434 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const flag = vi.hoisted(() => ({ web: true }));
+vi.mock("@/layouts/useIsWide.js", async (original) => ({
+  ...(await original()),
+  useIsWide: () => flag.web,
+}));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({
+    status: "in",
+    me: { user: { id: 3, name: "Raju" }, shop: { kind: "team" } },
+  }),
+}));
+
+import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { LanguageProvider } from "@/i18n/index.jsx";
+import RepliesGallery from "./mobile/RepliesGallery.jsx";
+import Dock from "./mobile/VoiceDock.jsx";
+import { focusComposer } from "./web/composerFocus.js";
+import StatesGallery from "./web/StatesGallery.jsx";
+import VoicePanel from "./web/VoicePanel.jsx";
+
+function show(ui, { name = "idle", value, lang = "en" } = {}) {
+  return render(
+    <LanguageProvider initial={lang}>
+      <MemoryRouter initialEntries={["/jobs"]}>
+        <StaticVoice name={name} value={value}>
+          {ui}
+        </StaticVoice>
+      </MemoryRouter>
+    </LanguageProvider>,
+  );
+}
+
+const box = () => screen.getByRole("textbox", { name: /sentence/i });
+const press = (target, init) => fireEvent.keyDown(target, init);
+const SPACE = { key: " ", code: "Space" };
+
+afterEach(cleanup);
+
+beforeEach(() => {
+  flag.web = true;
+  vi.clearAllMocks();
+});
+
+describe("VoiceDock", () => {
+  it("rests with Type and Speak", () => {
+    const { container, rerender } = show(<Dock />);
+    expect(screen.getByRole("button", { name: "Type" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
+    expect(screen.getByText("Say: whose job, what you did, how much")).toBeTruthy();
+    expect(container.querySelector('[data-dock="voice"]')).not.toBeNull();
+    rerender(
+      <LanguageProvider initial="en">
+        <MemoryRouter>
+          <StaticVoice name="idle">
+            <Dock hint="Speak here, no name needed" />
+          </StaticVoice>
+        </MemoryRouter>
+      </LanguageProvider>,
+    );
+    expect(screen.getByText("Speak here, no name needed")).toBeTruthy();
+    expect(screen.queryByText("Say: whose job, what you did, how much")).toBeNull();
+  });
+
+  it("tells the loop its context and attaches", () => {
+    const detach = vi.fn();
+    const voice = { setContext: vi.fn(), attachDock: vi.fn(() => detach) };
+    const view = show(<Dock screen="job" jobId="37" />, { value: voice });
+    expect(voice.setContext).toHaveBeenCalledWith({ screen: "job", jobId: 37 });
+    expect(voice.attachDock).toHaveBeenCalledTimes(1);
+    expect(detach).not.toHaveBeenCalled();
+    view.unmount();
+    expect(detach).toHaveBeenCalledTimes(1);
+    for (const jobId of ["abc", null]) {
+      const loop = { setContext: vi.fn(), attachDock: vi.fn(() => () => {}) };
+      show(<Dock screen="job" jobId={jobId} />, { value: loop });
+      expect(loop.setContext).toHaveBeenCalledWith({ screen: "job", jobId: null });
+    }
+  });
+
+  it("Type and Speak call the loop", () => {
+    const voice = { openTyping: vi.fn(), startListening: vi.fn() };
+    show(<Dock />, { value: voice });
+    fireEvent.click(screen.getByRole("button", { name: "Type" }));
+    expect(voice.openTyping).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    expect(voice.startListening).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the text box when the person chose to type", () => {
+    const { container } = show(<Dock />, { name: "type" });
+    const field = screen.getByRole("textbox", { name: "Type one sentence" });
+    expect(field.getAttribute("placeholder")).toBe("Whose job, what you did, how much");
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("button", { name: "Speak instead" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    expect(screen.queryByText(/Mic won’t work here/)).toBeNull();
+    expect(container.querySelector('[data-dock="type"]')).not.toBeNull();
+  });
+
+  it("sends on Enter and on Send, trimmed", () => {
+    const voice = { submitText: vi.fn() };
+    show(<Dock />, { name: "type", value: voice });
+    fireEvent.change(box(), { target: { value: "  sharma ji 300  " } });
+    press(box(), { key: "Enter" });
+    expect(voice.submitText).toHaveBeenCalledWith("sharma ji 300");
+    expect(box().value).toBe("");
+    fireEvent.change(box(), { target: { value: " brake pad " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(voice.submitText).toHaveBeenLastCalledWith("brake pad");
+    expect(box().value).toBe("");
+  });
+
+  it("keeps Shift+Enter and composing Enter for the box", () => {
+    const voice = { submitText: vi.fn() };
+    show(<Dock />, { name: "type", value: voice });
+    fireEvent.change(box(), { target: { value: "hello" } });
+    press(box(), { key: "Enter", shiftKey: true });
+    press(box(), { key: "Enter", isComposing: true });
+    expect(voice.submitText).not.toHaveBeenCalled();
+    expect(box().value).toBe("hello");
+  });
+
+  it("never sends an empty box and puts the keyboard back", () => {
+    const voice = { submitText: vi.fn() };
+    show(<Dock />, { name: "type", value: voice });
+    press(box(), { key: "Enter" });
+    expect(voice.submitText).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "Send" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(voice.submitText).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("goes back to the dock when focus leaves the empty box", () => {
+    const voice = { closeTyping: vi.fn() };
+    show(<Dock />, { name: "type", value: voice });
+    fireEvent.blur(box(), { relatedTarget: null });
+    expect(voice.closeTyping).toHaveBeenCalledTimes(1);
+    voice.closeTyping.mockClear();
+    fireEvent.change(box(), { target: { value: "x" } });
+    fireEvent.blur(box(), { relatedTarget: null });
+    expect(voice.closeTyping).not.toHaveBeenCalled();
+    fireEvent.change(box(), { target: { value: "" } });
+    fireEvent.blur(box(), { relatedTarget: screen.getByRole("button", { name: "Send" }) });
+    expect(voice.closeTyping).not.toHaveBeenCalled();
+  });
+
+  it("Speak instead closes the box then listens", () => {
+    const voice = { closeTyping: vi.fn(), startListening: vi.fn() };
+    show(<Dock />, { name: "type", value: voice });
+    fireEvent.click(screen.getByRole("button", { name: "Speak instead" }));
+    expect(voice.closeTyping.mock.invocationCallOrder[0]).toBeLessThan(
+      voice.startListening.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("is busy while the answer is awaited", () => {
+    const voice = { phase: "thinking", submitText: vi.fn() };
+    show(<Dock />, { name: "nomic", value: voice });
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send.getAttribute("aria-busy")).toBe("true");
+    fireEvent.change(box(), { target: { value: "hello" } });
+    press(box(), { key: "Enter" });
+    fireEvent.click(send);
+    expect(voice.submitText).not.toHaveBeenCalled();
+  });
+
+  it("draws the no-mic dock", () => {
+    const voice = { closeTyping: vi.fn() };
+    show(<Dock />, { name: "nomic", value: voice });
+    expect(screen.getByText("Mic won’t work here, please type.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Speak instead" })).toBeNull();
+    expect(document.activeElement).not.toBe(box());
+    fireEvent.blur(box(), { relatedTarget: null });
+    expect(voice.closeTyping).not.toHaveBeenCalled();
+  });
+
+  it("draws the same dock when the browser blocks the mic", () => {
+    show(<Dock />, {
+      name: "idle",
+      value: { micAvailable: true, micBlocked: true, inputMode: "text" },
+    });
+    expect(screen.getByText("Mic won’t work here, please type.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Speak instead" })).toBeNull();
+  });
+
+  it("speaks Hindi", () => {
+    const view = show(<Dock />, { lang: "hi" });
+    expect(screen.getByRole("button", { name: "लिखें" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "बोलिए" })).toBeTruthy();
+    expect(screen.getByText("बोलिए: किसका काम, क्या किया, कितने पैसे")).toBeTruthy();
+    view.unmount();
+    show(<Dock />, { name: "nomic", lang: "hi" });
+    expect(screen.getByText("Mic यहाँ नहीं चलेगा, लिखिए।")).toBeTruthy();
+    expect(screen.getByText("एक वाक्य लिखें")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "भेजें" })).toBeTruthy();
+  });
+});
+
+describe("VoicePanel", () => {
+  it("draws the ready panel", () => {
+    show(<VoicePanel />);
+    expect(screen.getByRole("region", { name: "Voice" })).toBeTruthy();
+    expect(screen.getByText("Speak or type")).toBeTruthy();
+    const silent = screen.getByText("Silent here");
+    expect(silent.closest("[title]").getAttribute("title")).toBe(
+      "Replies are shown, not spoken, on a wide screen",
+    );
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: "Sentence" });
+    expect(field.getAttribute("placeholder")).toBe(
+      "Say or type: whose job, what you did, how much",
+    );
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    for (const word of ["Space", "speak / stop", "/", "type", "Ctrl Z", "undo"]) {
+      expect(screen.getByText(word)).toBeTruthy();
+    }
+  });
+
+  it("names the job on a job page", () => {
+    show(<VoicePanel context="Job 141 · Sharma ji · Swift" />);
+    expect(screen.getByText("Job 141 · Sharma ji · Swift")).toBeTruthy();
+    expect(screen.getByText(/· no name needed/)).toBeTruthy();
+  });
+
+  it("is text only without a mic", () => {
+    show(<VoicePanel />, { name: "nomic" });
+    expect(screen.getByText("Mic won’t work here, please type.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Speak" })).toBeNull();
+    for (const word of ["Space", "speak / stop", "Ctrl Z"])
+      expect(screen.queryByText(word)).toBeNull();
+    expect(box()).toBeTruthy();
+  });
+
+  it("asks for a count on the manager's home", () => {
+    show(<VoicePanel screen="home" />);
+    expect(box().getAttribute("placeholder")).toBe("Ask a count, or say “Sab theek hai”");
+  });
+
+  it("tells the loop its context and attaches", () => {
+    const detach = vi.fn();
+    const voice = { setContext: vi.fn(), attachDock: vi.fn(() => detach) };
+    const view = show(<VoicePanel screen="job" jobId="37" />, { value: voice });
+    expect(voice.setContext).toHaveBeenCalledWith({ screen: "job", jobId: 37 });
+    expect(voice.attachDock).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(detach).toHaveBeenCalledTimes(1);
+    const loop = { setContext: vi.fn(), attachDock: vi.fn(() => () => {}) };
+    show(<VoicePanel screen="job" jobId="abc" />, { value: loop });
+    expect(loop.setContext).toHaveBeenCalledWith({ screen: "job", jobId: null });
+  });
+
+  it("sends what is typed", () => {
+    const voice = { submitText: vi.fn() };
+    show(<VoicePanel />, { value: voice });
+    fireEvent.change(box(), { target: { value: " brake pad 1500 " } });
+    press(box(), { key: "Enter" });
+    expect(voice.submitText).toHaveBeenCalledWith("brake pad 1500");
+    expect(box().value).toBe("");
+    press(box(), { key: "Enter" });
+    expect(voice.submitText).toHaveBeenCalledTimes(1);
+  });
+
+  it("still sends while a reply is on show", () => {
+    const voice = { submitText: vi.fn() };
+    show(<VoicePanel />, { name: "saved-shop", value: voice });
+    fireEvent.change(box(), { target: { value: "next one" } });
+    press(box(), { key: "Enter" });
+    expect(voice.submitText).toHaveBeenCalledWith("next one");
+  });
+
+  describe("Space", () => {
+    const run = (name, init = {}, { target = document.body, value } = {}) => {
+      cleanup();
+      const voice = { startListening: vi.fn(), stopListening: vi.fn(), ...value };
+      show(<VoicePanel />, { name, value: voice });
+      press(target === "box" ? box() : target, { ...SPACE, ...init });
+      return voice;
+    };
+
+    it("starts and stops", () => {
+      expect(run("idle").startListening).toHaveBeenCalledTimes(1);
+      const stopping = run("listening18");
+      expect(stopping.stopListening).toHaveBeenCalledTimes(1);
+      expect(stopping.startListening).not.toHaveBeenCalled();
+      const waiting = run("thinking");
+      expect(waiting.startListening).not.toHaveBeenCalled();
+      expect(waiting.stopListening).not.toHaveBeenCalled();
+      expect(run("saved-shop").startListening).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the key alone where it has a meaning of its own", () => {
+      const none = (voice) => {
+        expect(voice.startListening).not.toHaveBeenCalled();
+        expect(voice.stopListening).not.toHaveBeenCalled();
+      };
+      none(run("idle", {}, { target: "box" }));
+      const button = document.createElement("button");
+      document.body.append(button);
+      none(run("idle", {}, { target: button }));
+      button.remove();
+      for (const init of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { altKey: true },
+        { shiftKey: true },
+        { repeat: true },
+      ]) {
+        none(run("idle", init));
+      }
+      none(run("nomic"));
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      document.body.append(dialog);
+      none(run("idle"));
+      dialog.remove();
+      flag.web = false;
+      none(run("idle"));
+    });
+  });
+
+  it("/ focuses the text box", () => {
+    const view = show(
+      <>
+        <input aria-label="other" />
+        <VoicePanel />
+      </>,
+    );
+    press(document.body, { key: "/" });
+    expect(document.activeElement).toBe(box());
+    box().blur();
+    const other = screen.getByLabelText("other");
+    press(other, { key: "/" });
+    expect(document.activeElement).not.toBe(box());
+    view.unmount();
+    show(<VoicePanel />, { name: "listening18" });
+    press(document.body, { key: "/" });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  describe("Ctrl+Z", () => {
+    const run = (name, init, target = document.body) => {
+      cleanup();
+      const voice = { undo: vi.fn() };
+      show(<VoicePanel />, { name, value: voice });
+      press(target === "box" ? box() : target, { key: "z", ...init });
+      return voice.undo;
+    };
+    it("undoes the save on show", () => {
+      expect(run("saved-shop", { ctrlKey: true })).toHaveBeenCalledTimes(1);
+      expect(run("saved-shop", { metaKey: true })).toHaveBeenCalledTimes(1);
+    });
+    it("is left alone otherwise", () => {
+      expect(run("removed", { ctrlKey: true })).not.toHaveBeenCalled();
+      expect(run("saved-shop", { ctrlKey: true }, "box")).not.toHaveBeenCalled();
+      expect(run("idle", { ctrlKey: true })).not.toHaveBeenCalled();
+      expect(run("saved-shop", { ctrlKey: true, shiftKey: true })).not.toHaveBeenCalled();
+    });
+  });
+
+  it("Escape dismisses a reply only", () => {
+    const run = (name) => {
+      cleanup();
+      const voice = { dismiss: vi.fn(), stopListening: vi.fn() };
+      show(<VoicePanel />, { name, value: voice });
+      press(document.body, { key: "Escape" });
+      return voice;
+    };
+    expect(run("saved-shop").dismiss).toHaveBeenCalledTimes(1);
+    expect(run("idle").dismiss).not.toHaveBeenCalled();
+    const listening = run("listening18");
+    expect(listening.dismiss).not.toHaveBeenCalled();
+    expect(listening.stopListening).not.toHaveBeenCalled();
+  });
+
+  it("shows only the header and the listening block while listening", () => {
+    const { container } = show(<VoicePanel context="Job 141 · Sharma ji · Swift" />, {
+      name: "listening18",
+    });
+    const region = screen.getByRole("region", { name: "Voice" });
+    expect(region.querySelector('[data-panel-body="listening"]')).not.toBeNull();
+    expect(container.querySelector("input")).toBeNull();
+    expect(screen.queryByText("speak / stop")).toBeNull();
+    expect(screen.queryByText("Ctrl Z")).toBeNull();
+    expect(screen.getAllByText("Space")).toHaveLength(1);
+    expect(screen.queryByText("Job 141 · Sharma ji · Swift")).toBeNull();
+  });
+
+  it("keeps the mic row under a reply", () => {
+    const { container } = show(<VoicePanel />, { name: "saved-shop" });
+    expect(container.querySelector('[data-panel-body="reply"][data-reply="saved"]')).not.toBeNull();
+    expect(box()).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
+    expect(screen.getByText("Ctrl Z")).toBeTruthy();
+  });
+
+  it("lets the mic dialog put the keyboard in the box", () => {
+    const view = show(<VoicePanel />);
+    expect(focusComposer()).toBe(true);
+    expect(document.activeElement).toBe(box());
+    view.unmount();
+    expect(focusComposer()).toBe(false);
+  });
+
+  it("speaks Hindi", () => {
+    show(<VoicePanel />, { lang: "hi" });
+    expect(screen.getByText("बोलिए या लिखिए")).toBeTruthy();
+    expect(screen.getByText("यहाँ आवाज़ बंद")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "आवाज़" })).toBeTruthy();
+    expect(screen.getByText("बोलें / रोकें")).toBeTruthy();
+    expect(screen.getByText("हटाएँ")).toBeTruthy();
+    expect(screen.getByText("Space")).toBeTruthy();
+    expect(screen.getByText("Ctrl Z")).toBeTruthy();
+  });
+});
+
+describe("galleries", () => {
+  it("draws the 20 states of the web board", () => {
+    const { container } = show(<StatesGallery />);
+    expect(container.querySelectorAll("[data-state]")).toHaveLength(20);
+    expect(screen.getAllByRole("region", { name: "Voice" })).toHaveLength(20);
+  });
+
+  it("lists every reply", () => {
+    const { container } = show(<RepliesGallery />);
+    const items = container.querySelectorAll("[data-reply]");
+    expect(items).toHaveLength(39);
+    for (const item of items) expect(item.getAttribute("data-reply")).not.toBe("");
+  });
+});

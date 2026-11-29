@@ -11,7 +11,7 @@ let db = null;
 let clock = null;
 
 /** Things that live for this page only, as on the real server: login tries and once-only answers. */
-export const memory = { tries: new Map(), replays: new Map() };
+export const memory = { tries: new Map(), replays: new Map(), held: new Map() };
 
 /** The current moment. Tests can pin it with setMockNow. */
 export function now() {
@@ -74,6 +74,7 @@ function reseed(old, keep) {
   if (usable && keep === "accounts") keepSignedUp(db, usable);
   if (usable && keep) db.sessions = keptSessions(usable, db.users);
   memory.replays.clear();
+  memory.held.clear();
   writeStored(STORE_KEY, db);
   return db;
 }

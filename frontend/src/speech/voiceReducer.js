@@ -7,10 +7,12 @@ export const LEVEL_BARS = 38;
 const NO_LEVELS = Object.freeze(Array(LEVEL_BARS).fill(0));
 // The failures the app words itself. Anything else that fails is shown as no network.
 const LOCAL_ERRORS = new Set(["network", "not_heard", "slow_down", "too_large", "not_saved"]);
+// How a read-back ended when what is shown is not the saved answer itself.
+const ENDINGS = new Set(["cancelled", "no_answer", "gave_up", "drifted"]);
 
 /**
  * @typedef {object} VoiceState
- * @property {"idle" | "permission" | "listening" | "thinking" | "reply"} phase
+ * @property {"idle" | "permission" | "listening" | "thinking" | "held" | "reply"} phase
  * @property {boolean} typing the user tapped Type: show the text box
  * @property {boolean} micBlocked the browser refused the microphone
  * @property {number} secondsLeft 25..0 while listening
@@ -19,6 +21,10 @@ const LOCAL_ERRORS = new Set(["network", "not_heard", "slow_down", "too_large", 
  * @property {object | null} response the SayResponse on show
  * @property {null | "network" | "not_heard" | "slow_down" | "too_large" | "not_saved" | "mic_blocked"} localError
  * @property {number | null} waitMinutes with "slow_down": the minutes the server said to wait, when more than one
+ * @property {number | null} waitSeconds with "slow_down": the seconds the server said to wait (up to a minute)
+ * @property {null | { id: string, line: object, response: object, commitAfterMs: number, endsAt: number, msLeft: number, status: "waiting" | "saving" | "cancelling" }} held
+ *   the read-back on show (phase "held"): the sentence is NOT saved yet
+ * @property {null | "cancelled" | "no_answer" | "gave_up" | "drifted"} ending how a read-back ended, with the reply
  * @property {number | null} highlightJobId the job just saved, while the reply is open
  * @property {{ screen: string, jobId: number | null }} context
  */
@@ -34,6 +40,9 @@ export const initialVoiceState = Object.freeze({
   response: null,
   localError: null,
   waitMinutes: null,
+  waitSeconds: null,
+  held: null,
+  ending: null,
   highlightJobId: null,
   context: Object.freeze({ screen: "jobs", jobId: null }),
 });
@@ -50,6 +59,9 @@ function rest(state) {
     highlightJobId: null,
     localError: state.micBlocked ? "mic_blocked" : null,
     waitMinutes: null,
+    waitSeconds: null,
+    held: null,
+    ending: null,
   };
 }
 
@@ -61,12 +73,25 @@ export function savedJobId(response) {
 }
 
 // Intents that change stored data whatever card they come with (names as in api/types.js).
-const CHANGING_INTENTS = new Set(["undo", "confirm_jobs", "mark_paid", "decide"]);
+const CHANGING_INTENTS = new Set([
+  "undo",
+  "confirm_jobs",
+  "mark_paid",
+  "decide",
+  "edit_field",
+  "schedule",
+  "remove_job",
+  "other_one",
+]);
 
 /** True when a response changed stored data, so lists must be fetched again. */
 export function changesData(response) {
+  // A read-back is not saved yet.
+  if (response?.receipt?.status === "held" || response?.held) return false;
   const kind = response?.card?.kind;
   if (kind === "saved" || kind === "done") return true;
+  // The receipt says so itself, whatever the card or the intent is called.
+  if (response?.receipt?.saved === true) return true;
   return CHANGING_INTENTS.has(response?.intent);
 }
 
@@ -84,7 +109,7 @@ export function inputModeOf(state, micAvailable) {
 /**
  * Actions:
  * `context` {screen, jobId} · `permission` · `listen` · `tick` · `level` {value} ·
- * `think` {heard?} · `reply` {response} · `fail` {error: "network" | "not_heard" | ..., waitMinutes?} ·
+ * `think` {heard?} · `reply` {response, ending?} · `hold` {response, now} · `holdTick` {now} · `holdBusy` {status} · `fail` {error: "network" | "not_heard" | ..., waitMinutes?} ·
  * `blocked` · `unblocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
  * @param {VoiceState} state
  * @param {{ type: string, [key: string]: unknown }} action
@@ -121,6 +146,9 @@ export function voiceReducer(state, action) {
         response: null,
         localError: null,
         waitMinutes: null,
+        waitSeconds: null,
+        held: null,
+        ending: null,
         highlightJobId: null,
         levels: NO_LEVELS,
       };
@@ -131,9 +159,50 @@ export function voiceReducer(state, action) {
         response: action.response ?? null,
         localError: null,
         waitMinutes: null,
+        waitSeconds: null,
+        held: null,
+        ending: ENDINGS.has(action.ending) ? action.ending : null,
         highlightJobId: savedJobId(action.response),
         levels: NO_LEVELS,
       };
+    // The sentence was read back and waits: `response` is the held reply, `now` the clock.
+    case "hold": {
+      const held = action.response?.held;
+      if (!held) return state;
+      const total = Number.isFinite(held.commit_after_ms) ? held.commit_after_ms : 4000;
+      return {
+        ...state,
+        phase: "held",
+        response: action.response,
+        localError: null,
+        waitMinutes: null,
+        waitSeconds: null,
+        ending: null,
+        highlightJobId: null,
+        levels: NO_LEVELS,
+        held: {
+          id: held.id,
+          line: held.line,
+          response: action.response,
+          commitAfterMs: total,
+          endsAt: action.now + total,
+          msLeft: total,
+          status: "waiting",
+        },
+      };
+    }
+    case "holdTick": {
+      const held = state.held;
+      if (held?.status !== "waiting") return state;
+      const msLeft = Math.max(0, held.endsAt - action.now);
+      return msLeft === held.msLeft ? state : { ...state, held: { ...held, msLeft } };
+    }
+    // The save or the cancel of the read-back is on its way.
+    case "holdBusy": {
+      const held = state.held;
+      if (!held || held.status === action.status) return state;
+      return { ...state, held: { ...held, status: action.status, msLeft: held.msLeft } };
+    }
     // Held by the app itself: no network, nothing heard, asked to wait, too long to take, or
     // refused for good (not saved).
     case "fail":
@@ -143,6 +212,9 @@ export function voiceReducer(state, action) {
         response: null,
         localError: LOCAL_ERRORS.has(action.error) ? action.error : "network",
         waitMinutes: action.error === "slow_down" ? (action.waitMinutes ?? null) : null,
+        waitSeconds: action.error === "slow_down" ? (action.waitSeconds ?? null) : null,
+        held: null,
+        ending: null,
         highlightJobId: null,
         levels: NO_LEVELS,
       };

@@ -1,0 +1,392 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const world = vi.hoisted(() => ({ team: true }));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({
+    status: "in",
+    me: {
+      user: { id: 3, name: "Raju" },
+      shop: { kind: world.team ? "team" : "solo" },
+    },
+  }),
+}));
+
+import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
+import { replyLook } from "@/features/voice/replyLook.js";
+import { LanguageProvider } from "@/i18n/index.jsx";
+import RepliesGallery from "./RepliesGallery.jsx";
+import VoiceOverlay from "./VoiceOverlay.jsx";
+
+afterEach(() => {
+  cleanup();
+  world.team = true;
+});
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.pathname}</output>;
+}
+
+function tree(name, value, lang) {
+  return (
+    <LanguageProvider initial={lang}>
+      <MemoryRouter initialEntries={["/jobs"]}>
+        <StaticVoice name={name} value={value}>
+          <Routes>
+            <Route
+              path="*"
+              element={
+                <>
+                  <VoiceOverlay />
+                  <Where />
+                </>
+              }
+            />
+          </Routes>
+        </StaticVoice>
+      </MemoryRouter>
+    </LanguageProvider>
+  );
+}
+
+function show(name, { value = {}, lang = "en", team = true } = {}) {
+  world.team = team;
+  return render(tree(name, value, lang));
+}
+
+const button = (name) => screen.getByRole("button", { name });
+// Radix listens for outside presses from the next tick on.
+const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+// A press on the scrim is a pointer down followed by the click (Radix defers it to the click).
+async function tapScrim() {
+  await tick();
+  const el = document.querySelector('[data-part="scrim"]');
+  fireEvent.pointerDown(el, { button: 0 });
+  fireEvent.click(el);
+}
+
+describe("one sheet across the loop", () => {
+  it("keeps the same dialog from the explainer to the reply", () => {
+    const view = show("permission");
+    const dialog = screen.getByRole("dialog");
+    for (const name of ["listening18", "thinking", "saved-shop"]) {
+      view.rerender(tree(name, {}, "en"));
+      expect(screen.getByRole("dialog")).toBe(dialog);
+    }
+    expect(screen.getByText("Saved")).toBeTruthy();
+  });
+
+  it("draws nothing at rest", () => {
+    show("idle");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is named by its title and focus lands inside, then returns", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const view = show("idle");
+    view.rerender(tree("listening18", {}, "en"));
+    const dialog = screen.getByRole("dialog", { name: "Listening" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    view.rerender(tree("idle", {}, "en"));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
+
+  it("returns to the dock's Speak button when the opener is gone (Send, then OK)", async () => {
+    const speak = document.createElement("button");
+    speak.setAttribute("data-dock-primary", "");
+    const send = document.createElement("button");
+    document.body.append(speak, send);
+    send.focus();
+    const view = show("idle");
+    view.rerender(tree("saved-shop", {}, "en"));
+    screen.getByRole("dialog");
+    send.remove();
+    view.rerender(tree("idle", {}, "en"));
+    await waitFor(() => expect(document.activeElement).toBe(speak));
+    speak.remove();
+  });
+});
+
+describe("mic explainer", () => {
+  it("Allow mic asks, Type instead closes and opens the text box, scrim does nothing", async () => {
+    const voice = { allowMic: vi.fn(), dismiss: vi.fn(), typeInstead: vi.fn() };
+    show("permission", { value: voice });
+    expect(screen.getByText("KaamKosh needs your mic")).toBeTruthy();
+    expect(screen.getByText("Your browser will ask next.")).toBeTruthy();
+    await tapScrim();
+    expect(voice.dismiss).not.toHaveBeenCalled();
+    fireEvent.click(button("Allow mic"));
+    expect(voice.allowMic).toHaveBeenCalledTimes(1);
+    fireEvent.click(button("Type instead"));
+    expect(voice.typeInstead).toHaveBeenCalledTimes(1);
+  });
+
+  it("speaks Hindi", () => {
+    show("permission", { lang: "hi" });
+    expect(screen.getByText("KaamKosh को आपका mic चाहिए")).toBeTruthy();
+    expect(button("Mic चालू करें")).toBeTruthy();
+  });
+});
+
+describe("listening", () => {
+  it("shows the timer, the track and the caption", () => {
+    const { container } = show("listening18");
+    expect(screen.getByText("0:18")).toBeTruthy();
+    expect(screen.getByText("18 seconds left · stops by itself at 25")).toBeTruthy();
+    expect(screen.getByText("Tap anywhere to stop")).toBeTruthy();
+    const fill = container.ownerDocument.querySelector(".kk-progress");
+    expect(fill.style.width).toBe("72%");
+  });
+
+  it("the stop button and a scrim tap both stop and send", async () => {
+    const voice = { stopListening: vi.fn(), dismiss: vi.fn(), cancel: vi.fn() };
+    show("listening18", { value: voice });
+    fireEvent.click(button("Stop recording"));
+    expect(voice.stopListening).toHaveBeenCalledTimes(1);
+    await tapScrim();
+    expect(voice.stopListening).toHaveBeenCalledTimes(2);
+    expect(voice.dismiss).not.toHaveBeenCalled();
+    expect(voice.cancel).not.toHaveBeenCalled();
+  });
+
+  it("names the scrim Close in English and बंद करें in Hindi", () => {
+    show("listening18");
+    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("Close");
+    cleanup();
+    show("listening18", { lang: "hi" });
+    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("बंद करें");
+  });
+
+  it("has no scrim name while thinking or asking for the mic", () => {
+    show("thinking");
+    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
+    cleanup();
+    show("permission");
+    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("animations are the stylesheet's, so reduced motion switches them off", () => {
+    show("listening18");
+    expect(document.querySelector(".kk-rec")).not.toBeNull();
+    expect(document.querySelector(".kk-progress")).not.toBeNull();
+    cleanup();
+    show("thinking");
+    expect(document.querySelectorAll(".kk-dot").length).toBe(3);
+    expect(document.querySelector('[data-part="sheet"]').classList.contains("kk-sheet-up")).toBe(
+      true,
+    );
+  });
+});
+
+describe("thinking", () => {
+  it("shows Saving and what was heard, and cannot be closed", async () => {
+    const voice = { dismiss: vi.fn(), stopListening: vi.fn() };
+    show("thinking", { value: voice });
+    expect(screen.getByText("Saving…")).toBeTruthy();
+    expect(screen.getByText("Heard")).toBeTruthy();
+    expect(screen.getByText(/pandrah sau ka kharcha hai/)).toBeTruthy();
+    expect(screen.getByText("About 2 seconds")).toBeTruthy();
+    await tapScrim();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(voice.dismiss).not.toHaveBeenCalled();
+    expect(voice.stopListening).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("leaves the Heard box out for a recording", () => {
+    show("thinking", { value: { heard: null } });
+    expect(screen.queryByText("Heard")).toBeNull();
+  });
+});
+
+describe("every reply", () => {
+  const lookOf = (name, lang) => {
+    const item = FIXTURES[name];
+    return replyLook({
+      response: item.response,
+      localError: item.localError,
+      waitMinutes: item.waitMinutes,
+      lang,
+      team: item.team,
+      platform: "phone",
+      keptRecording: item.keptRecording,
+      meName: item.meName,
+      now: FIXTURE_NOW,
+    });
+  };
+
+  for (const lang of ["en", "hi"]) {
+    for (const name of Object.keys(FIXTURES)) {
+      it(`draws ${name} in ${lang}: head, line and buttons`, () => {
+        const look = lookOf(name, lang);
+        show(name, { lang, team: FIXTURES[name].team });
+        const dialog = screen.getByRole("dialog", { name: look.title });
+        expect(within(dialog).getByText(look.title)).toBeTruthy();
+        if (look.line) expect(dialog.textContent).toContain(look.line);
+        for (const action of look.actions) {
+          expect(within(dialog).getByRole("button", { name: action.label })).toBeTruthy();
+        }
+        for (const row of look.rows) expect(dialog.textContent).toContain(row.title);
+      });
+    }
+  }
+
+  it("lists all of them in the gallery", () => {
+    const { container } = render(
+      <LanguageProvider initial="en">
+        <RepliesGallery />
+      </LanguageProvider>,
+    );
+    expect(container.querySelectorAll("[data-reply]")).toHaveLength(Object.keys(FIXTURES).length);
+  });
+});
+
+describe("buttons call the voice loop", () => {
+  it("Undo and OK", () => {
+    const voice = { undo: vi.fn(), dismiss: vi.fn() };
+    show("saved-shop", { value: voice });
+    fireEvent.click(button("Undo"));
+    expect(voice.undo).toHaveBeenCalledTimes(1);
+    fireEvent.click(button("OK"));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("Yes sends the first choice, No dismisses", () => {
+    const voice = { choose: vi.fn(), dismiss: vi.fn() };
+    show("new_job_q", { value: voice });
+    fireEvent.click(button("Yes"));
+    expect(voice.choose).toHaveBeenCalledWith(FIXTURES.new_job_q.response.card.choices[0]);
+    fireEvent.click(button("No"));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("Type opens the text box, Speak listens again", () => {
+    const voice = { dismiss: vi.fn(), openTyping: vi.fn(), startListening: vi.fn() };
+    show("not_heard", { value: voice });
+    fireEvent.click(button("Type"));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(voice.openTyping).toHaveBeenCalledTimes(1);
+    fireEvent.click(button("Speak"));
+    expect(voice.startListening).toHaveBeenCalledTimes(1);
+  });
+
+  it("Retry resends", () => {
+    const voice = { retry: vi.fn() };
+    show("network", { value: voice });
+    expect(
+      screen.getByText("Your recording is kept. Retry sends the same recording again."),
+    ).toBeTruthy();
+    fireEvent.click(button("Retry"));
+    expect(voice.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("a scrim tap closes a reply", async () => {
+    const voice = { dismiss: vi.fn() };
+    show("saved-shop", { value: voice });
+    await tapScrim();
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pick rows", () => {
+  it("a matching job opens that job", () => {
+    const voice = { dismiss: vi.fn() };
+    show("matches", { value: voice });
+    const row = lookRows("matches")[0];
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(row.title) }));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("where").textContent).toBe(`/jobs/${row.jobId}`);
+  });
+
+  it("which job chooses", () => {
+    const voice = { choose: vi.fn(), dismiss: vi.fn() };
+    show("which_job", { value: voice });
+    const row = lookRows("which_job")[1];
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(row.title) }));
+    expect(voice.choose).toHaveBeenCalledWith(row.choice);
+    expect(screen.getByTestId("where").textContent).toBe("/jobs");
+  });
+
+  function lookRows(name) {
+    const item = FIXTURES[name];
+    return replyLook({
+      response: item.response,
+      localError: item.localError,
+      lang: "en",
+      team: item.team,
+      platform: "phone",
+      meName: item.meName,
+      now: FIXTURE_NOW,
+    }).rows;
+  }
+});
+
+describe("Speaking row", () => {
+  it("shows only while speaking and stops on tap", () => {
+    const voice = { stopSpeaking: vi.fn() };
+    const view = show("saved-shop", { value: { ...voice, speaking: true } });
+    fireEvent.click(button("Speaking · tap to stop"));
+    expect(voice.stopSpeaking).toHaveBeenCalledTimes(1);
+    view.rerender(tree("saved-shop", { speaking: false }, "en"));
+    expect(screen.queryByText("Speaking · tap to stop")).toBeNull();
+  });
+});
+
+describe("saved facts", () => {
+  it("a shop save: job, finding, need, estimate with its suffix, status badge", () => {
+    show("saved-shop");
+    expect(screen.getByText("141 · Sharma ji · Swift")).toBeTruthy();
+    expect(screen.getByText("aage ke brake pad ghis gaye hain")).toBeTruthy();
+    expect(screen.getByText("naye lagane padenge")).toBeTruthy();
+    expect(screen.getByText("· not added to total")).toBeTruthy();
+    expect(screen.getByText("In progress")).toBeTruthy();
+  });
+
+  it("a solo save: customer, finding, work, amount, Paid badge", () => {
+    show("saved-solo", { team: false });
+    expect(screen.getByText("Customer")).toBeTruthy();
+    expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
+    expect(screen.getByText("Paid")).toBeTruthy();
+    expect(screen.queryByText("Job")).toBeNull();
+  });
+
+  it("a new job draws chips", () => {
+    show("new_job");
+    expect(screen.getByText("Job 142 made")).toBeTruthy();
+    expect(screen.getByText("New")).toBeTruthy();
+  });
+});
+
+describe("history sheets", () => {
+  it("solo: the heard line, visits and OK", () => {
+    show("history-solo", { team: false });
+    expect(screen.getByText("“Sharma ji ke yahan pehle kya kiya tha?”")).toBeTruthy();
+    expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
+    expect(screen.getByText("pankhe ka regulator badla", { selector: "span" })).toBeTruthy();
+    expect(screen.queryByText(/Earlier visits/)).toBeNull();
+    expect(button("OK")).toBeTruthy();
+  });
+
+  it("shop: Job 141, the latest update, earlier visits", () => {
+    show("history-shop");
+    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
+    expect(screen.getByText("Job 141")).toBeTruthy();
+    expect(screen.getByText("Earlier visits · 2")).toBeTruthy();
+    expect(screen.getByText("clutch plate badli")).toBeTruthy();
+    expect(button("OK")).toBeTruthy();
+  });
+});
+
+describe("a sentence that is not a reply", () => {
+  it("mic_blocked is the dock's banner and opens no sheet", () => {
+    show("idle", { value: { phase: "reply", response: null, localError: "mic_blocked" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

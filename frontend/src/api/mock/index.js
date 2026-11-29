@@ -3,6 +3,17 @@
 // The real API is behind ../live/index.js.
 
 import { apiError } from "../errors.js";
+import {
+  finishSay,
+  normalizeBill,
+  normalizeBrief,
+  normalizeHeld,
+  normalizeHints,
+  normalizeJobDetail,
+  normalizeJobs,
+  normalizeToday,
+  normalizeWords,
+} from "../live/normalize.js";
 import { handle } from "./handlers.js";
 import { resetMock } from "./store.js";
 
@@ -24,6 +35,36 @@ function wait() {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// The mock answers in the shape the live adapter hands the screens: the same normalisers run
+// over its answers, so the two cannot drift apart.
+const SAYING = new Set([
+  "say",
+  "undo",
+  "editJob",
+  "editContact",
+  "confirmAll",
+  "confirmJob",
+  "markPaid",
+  "decide",
+]);
+const SHAPED = {
+  jobs: normalizeJobs,
+  job: normalizeJobDetail,
+  hints: normalizeHints,
+  brief: normalizeBrief,
+  today: normalizeToday,
+  words: normalizeWords,
+  bill: normalizeBill,
+  commitHeld: (answer) => normalizeHeld(answer, { call: "commit" }),
+  cancelHeld: (answer) => normalizeHeld(answer, { call: "cancel" }),
+};
+
+function shaped(name, result) {
+  if (result === null || result === undefined) return result;
+  if (SAYING.has(name)) return finishSay(result);
+  return SHAPED[name] ? SHAPED[name](result) : result;
+}
+
 const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /**
@@ -34,7 +75,7 @@ export async function mockAdapter(name, request) {
   if (offline()) throw apiError("network");
   await wait();
   if (offline()) throw apiError("network");
-  const result = handle(name, request);
+  const result = shaped(name, handle(name, request));
   // A copy, as if it had crossed the wire: callers can never reach into the stored world.
   return result === null || result === undefined ? null : JSON.parse(JSON.stringify(result));
 }

@@ -2,10 +2,19 @@
 // Methods, paths and bodies: docs/frontend-integration-notes.md section 1.
 
 import { apiError, toApiError } from "../errors.js";
-import { request } from "./http.js";
+import { filterQuery } from "../filters.js";
+import { request, requestText } from "./http.js";
 import {
   decisionBody,
+  normalizeAsk,
+  normalizeBill,
+  normalizeBrief,
+  normalizeChat,
+  normalizeCustomer,
   normalizeHealth,
+  normalizeHeld,
+  normalizeHints,
+  normalizeHisaab,
   normalizeJobDetail,
   normalizeJobs,
   normalizeMe,
@@ -13,6 +22,8 @@ import {
   normalizePassport,
   normalizeSay,
   normalizeSummary,
+  normalizeToday,
+  normalizeWords,
 } from "./normalize.js";
 
 const part = (value) => encodeURIComponent(String(value));
@@ -38,21 +49,31 @@ function clipName(blob) {
 }
 
 /** The multipart body of /api/say. A field the API would refuse as null or false is left out. */
-function sayForm(clientId, { screen, source, text, audio, job_id, create, lang, hold }) {
+function sayForm(
+  clientId,
+  { screen, source, text, audio, job_id, create, hold, in_cancel_window, lang },
+) {
   const form = new FormData();
   form.append("client_id", clientId);
   form.append("screen", screen);
   form.append("source", source);
   // Exactly one of the two: a recorded clip wins over any text beside it.
-  if (audio) {
-    form.append("audio", audio, clipName(audio));
-    // the language the clip is spoken in: the server's speech service listens for it
-    if (lang) form.append("lang", lang);
-  } else if (text !== undefined && text !== null) form.append("text", text);
+  if (audio) form.append("audio", audio, clipName(audio));
+  else if (text !== undefined && text !== null) form.append("text", text);
   if (job_id !== null && job_id !== undefined) form.append("job_id", String(job_id));
   if (create === true) form.append("create", "true");
-  // read the sentence back first: the server holds it, and the app saves it after a few seconds unless it is cancelled
+  if (in_cancel_window === true) form.append("in_cancel_window", "true");
   if (hold === true) form.append("hold", "true");
+  // The language of the audio only: typed text needs none (the API reads it as it is).
+  if (audio && typeof lang === "string" && lang) form.append("lang", lang);
+  return form;
+}
+
+/** The multipart body of a recorded question to /api/ask. */
+function askForm(clientId, audio) {
+  const form = new FormData();
+  form.append("client_id", clientId);
+  form.append("audio", audio, clipName(audio));
   return form;
 }
 
@@ -121,7 +142,12 @@ const CALLS = {
     await request("POST", "/api/logout", { token });
     return null;
   },
-  jobs: async ({ token }) => normalizeJobs(await request("GET", "/api/jobs", { token })),
+  jobs: async ({ token }, filters) => {
+    const query = filterQuery(filters);
+    return normalizeJobs(
+      await request("GET", query ? `/api/jobs?${query}` : "/api/jobs", { token }),
+    );
+  },
   job: async ({ token }, id) =>
     normalizeJobDetail(await request("GET", `/api/jobs/${part(id)}`, { token })),
   editJob: async ({ token, clientId }, id, edit) =>
@@ -131,6 +157,18 @@ const CALLS = {
         json: { client_id: clientId, field: edit?.field, value: edit?.value },
       }),
     ),
+  // A customer's phone or place has no PATCH field: the server reads it from a sentence said
+  // on the job's page ("number 98765 43210 hai", "jagah Rohini hai"), as the voice does.
+  editContact: async ({ token, clientId }, jobId, edit) => {
+    const value = String(edit?.value ?? "").trim();
+    const text = edit?.field === "phone" ? `number ${value} hai` : `jagah ${value} hai`;
+    return said(
+      await request("POST", "/api/say", {
+        token,
+        form: sayForm(clientId, { screen: "job", source: "typed", text, job_id: jobId }),
+      }),
+    );
+  },
   say: async ({ token, clientId }, payload) => {
     const response = await request("POST", "/api/say", {
       token,
@@ -138,14 +176,6 @@ const CALLS = {
     });
     if (response?.card?.kind === "open_chat") return answerFromChat(response, token, clientId);
     return said(response);
-  },
-  commitHeld: async ({ token }, id) => {
-    const out = await request("POST", `/api/held/${part(id)}/commit`, { token, json: {} });
-    return out?.response ? said(out.response) : null;
-  },
-  cancelHeld: async ({ token }, id) => {
-    const out = await request("POST", `/api/held/${part(id)}/cancel`, { token, json: {} });
-    return out?.response ? said(out.response) : null;
   },
   undo: async ({ token, clientId }) =>
     said(await request("POST", "/api/undo", { token, json: { client_id: clientId } })),
@@ -177,6 +207,77 @@ const CALLS = {
   // Public: the page behind a shared link is opened by people who are not signed in.
   passport: async (_ctx, passportToken) =>
     normalizePassport(await request("GET", `/api/passport/${part(passportToken)}`)),
+  hisaab: async ({ token }, options) => {
+    const month = options?.month;
+    const path = month ? `/api/hisaab?month=${part(month)}` : "/api/hisaab";
+    return normalizeHisaab(await request("GET", path, { token }));
+  },
+  chat: async ({ token }) => normalizeChat(await request("GET", "/api/ask", { token })),
+  ask: async ({ token, clientId }, body) => {
+    const audio = body?.audio;
+    const answer = audio
+      ? await request("POST", "/api/ask", { token, form: askForm(clientId, audio) })
+      : await request("POST", "/api/ask", {
+          token,
+          json: { client_id: clientId, text: body?.text },
+        });
+    return normalizeAsk(answer);
+  },
+  clearChat: async ({ token }) => {
+    // 204 with no body.
+    await request("DELETE", "/api/ask", { token });
+    return null;
+  },
+  customer: async ({ token }, id) =>
+    normalizeCustomer(await request("GET", `/api/customers/${part(id)}`, { token })),
+  mergeCustomer: async ({ token }, id, body) => {
+    const into = Number(body?.into);
+    await request("POST", `/api/customers/${part(id)}/merge`, { token, json: { into } });
+    return { merged: true, into };
+  },
+  exportJobs: async ({ token }, filters) => {
+    const query = filterQuery(filters);
+    const { text, filename } = await requestText(
+      "GET",
+      query ? `/api/jobs/export.csv?${query}` : "/api/jobs/export.csv",
+      { token },
+    );
+    return {
+      filename: filename ?? "kaamkosh-jobs.csv",
+      blob: new Blob([text], { type: "text/csv;charset=utf-8" }),
+    };
+  },
+  commitHeld: async ({ token }, heldId) =>
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/commit`, { token }), {
+      team,
+      call: "commit",
+    }),
+  cancelHeld: async ({ token }, heldId) =>
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/cancel`, { token }), {
+      team,
+      call: "cancel",
+    }),
+  hints: async ({ token }, screen) =>
+    normalizeHints(await request("GET", `/api/hints?screen=${part(screen)}`, { token })),
+  brief: async ({ token }) => normalizeBrief(await request("GET", "/api/brief", { token })),
+  today: async ({ token }) => normalizeToday(await request("GET", "/api/today", { token })),
+  words: async ({ token }) => normalizeWords(await request("GET", "/api/words", { token })),
+  deleteWord: async ({ token }, word) => {
+    const params = new URLSearchParams({
+      entity: String(word?.entity),
+      id: String(word?.id),
+      alias: String(word?.alias),
+    });
+    await request("DELETE", `/api/words?${params}`, { token });
+    return { ok: true };
+  },
+  bill: async ({ token }, jobId, kind, options) => {
+    const params = new URLSearchParams({ kind: kind === "remind" ? "remind" : "bill" });
+    if (options?.lang) params.set("lang", options.lang);
+    return normalizeBill(
+      await request("GET", `/api/jobs/${part(jobId)}/bill?${params}`, { token }),
+    );
+  },
   signup: async (_ctx, body) =>
     request("POST", "/api/signup", { json: { name: body?.name, mobile: body?.mobile } }),
   signupVerify: async (_ctx, body) =>

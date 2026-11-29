@@ -164,6 +164,8 @@ const FIELD = {
   vehicle: L("गाड़ी", "vehicle"),
   complaint: L("शिकायत", "complaint"),
   payment: L("पैसे", "payment"),
+  phone: L("फ़ोन नंबर", "phone number"),
+  place: L("जगह", "place"),
 };
 const PAYMENT_WORD = {
   hi: { received: "मिले", pending: "बाकी" },
@@ -264,3 +266,208 @@ export const decided = (decision, amount) =>
   decision === "yes"
     ? L(`खर्चा ठीक है: ${amount ?? 0} रुपये।`, `Cost approved: ${money(amount ?? 0)}.`)
     : L("खर्चा मना कर दिया।", "Cost refused.");
+
+// ---- The receipt -------------------------------------------------------------------------------
+// What a reply did, as the real API words it (say/receipt.ts), cut down to what a screen draws:
+// the status, whether it worked, why not, the warnings and the next actions.
+
+const FIELD_LABEL = {
+  diagnosis: L("समस्या", "Finding"),
+  work_done: L("काम", "Work done"),
+  needs: L("ज़रूरत", "Needs"),
+  amount: L("रकम", "Amount"),
+  amount_kind: L("रकम का प्रकार", "Amount type"),
+  payment: L("पेमेंट", "Payment"),
+  status: L("स्थिति", "Status"),
+  assignee: L("किसके पास", "With"),
+  due: L("कब तक", "Due"),
+  customer: L("ग्राहक", "Customer"),
+  vehicle: L("गाड़ी", "Vehicle"),
+  complaint: L("शिकायत", "Complaint"),
+  phone: L("फ़ोन नंबर", "Phone number"),
+  place: L("जगह", "Place"),
+};
+
+/** The reason codes, matched on the English reply as the API does; the first pattern that fits. */
+const REASONS = [
+  ["no_open_job", /^No open job/i],
+  ["job_unclear", /^Which job/i],
+  ["name_missing", /^Say the customer|^Whose\?/i],
+  ["not_understood", /^Not understood/i],
+  ["no_audio", /^Nothing heard/i],
+  ["no_network", /^No network/i],
+  ["no_mic", /^No microphone/i],
+  ["not_allowed", /^Only the manager/i],
+  ["job_locked", /^This job is closed/i],
+  ["undo_refused", /changed since/i],
+  ["nothing_to_undo", /^Nothing to remove/i],
+  ["nothing_to_change", /^Nothing to change/i],
+  ["not_available", /^No answer for that yet|^Not available/i],
+  ["nothing_to_decide", /^Nothing is waiting/i],
+];
+
+export function reasonCode(reply) {
+  const english = String(reply?.en ?? "");
+  return REASONS.find(([, pattern]) => pattern.test(english))?.[0] ?? "failed";
+}
+
+const NEXT = {
+  undo: { action: "undo", label: L("यह हटाइए", "Undo this") },
+  say: {
+    action: "say",
+    label: L("दोबारा बोलिए", "Say it again"),
+    hint: L(
+      "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500 लिए",
+      "Sharma ji ki Swift, brake pad lagaye, 1500 liye",
+    ),
+  },
+  more: {
+    action: "say",
+    label: L("इसी जॉब के बारे में और बोलिए, नाम नहीं चाहिए", "Say more for this job, no name needed"),
+    hint: L("", ""),
+  },
+  type: { action: "type", label: L("लिखकर बताइए", "Type it instead") },
+  retry: { action: "retry", label: L("फिर कोशिश कीजिए", "Try again") },
+  askManager: { action: "ask_manager", label: L("मैनेजर से कहिए", "Ask the manager") },
+};
+
+const NEXT_FOR_REASON = {
+  no_network: ["retry", "type"],
+  no_mic: ["type"],
+  not_allowed: ["askManager"],
+  job_locked: ["askManager"],
+};
+
+/**
+ * The receipt of a reply that carries a card (a reply with no card has none).
+ * @param {{ reply: {hi:string,en:string}|null, card: object|null }} response
+ */
+export function receiptOf({ reply, card }, froms = {}) {
+  if (!card) return undefined;
+  const what = reply ?? L("", "");
+  const base = {
+    what,
+    changes: [],
+    created: [],
+    updated: [],
+    removed: [],
+    reason: null,
+    warnings: [],
+    next: [],
+    job: null,
+    items: [],
+    money: null,
+  };
+  if (card.kind === "saved") {
+    const label = (job) =>
+      L(
+        [`जॉब ${job.number}`, job.customer_hi, job.vehicle_hi].filter(Boolean).join(" · "),
+        [`Job ${job.number}`, job.customer, job.vehicle].filter(Boolean).join(" · "),
+      );
+    const job = card.job ?? null;
+    const note = card.note;
+    const warnings = [];
+    if (note && /^Amount not understood/.test(note.en)) {
+      warnings.push({ code: "amount_unclear", text: note });
+    } else if (note) {
+      warnings.push({ code: "two_amounts", text: note });
+    }
+    const next = [];
+    if (card.can_undo) next.push(NEXT.undo);
+    next.push(NEXT.more);
+    return {
+      ...base,
+      status: "saved",
+      ok: true,
+      saved: true,
+      changes: (card.changes ?? []).map((change) => ({
+        field: change.field,
+        label: FIELD_LABEL[change.field] ?? L(change.field, change.field),
+        from: change.field === "amount" ? (card.old_amount ?? null) : (froms[change.field] ?? null),
+        to: change.value,
+      })),
+      created: card.is_new && job ? [{ type: "job", id: job.id, label: label(job) }] : [],
+      updated: !card.is_new && job ? [{ type: "job", id: job.id, label: label(job) }] : [],
+      warnings,
+      next,
+      job,
+      money: job
+        ? {
+            total: job.total,
+            paid: job.paid ?? 0,
+            advance: job.advance ?? 0,
+            due_amount: job.due_amount ?? 0,
+            payment: job.payment,
+          }
+        : null,
+    };
+  }
+  if (card.kind === "answer") {
+    return {
+      ...base,
+      status: "answered",
+      ok: true,
+      saved: false,
+      next: (card.list ?? [])
+        .filter((row) => row.job_id !== null && row.job_id !== undefined)
+        .slice(0, 5)
+        .map((row) => ({
+          action: "open_job",
+          label: L(row.title, row.title),
+          job_id: row.job_id,
+        })),
+    };
+  }
+  if (card.kind === "question") {
+    return {
+      ...base,
+      status: "needs_input",
+      ok: null,
+      saved: false,
+      next: (card.choices ?? []).map((choice) => ({
+        action: "choose",
+        label: choice.title_t ?? L(choice.title, choice.title),
+        text: choice.text,
+        ...(choice.job_id !== undefined ? { job_id: choice.job_id } : {}),
+        ...(choice.create ? { create: true } : {}),
+      })),
+    };
+  }
+  if (card.kind === "done") {
+    return {
+      ...base,
+      status: "done",
+      ok: true,
+      saved: false,
+      next: card.can_undo ? [NEXT.undo] : [],
+    };
+  }
+  const code = reasonCode(what);
+  const next = (NEXT_FOR_REASON[code] ?? ["say"]).map((name) => NEXT[name]);
+  if (card.retry && !next.includes(NEXT.retry)) next.unshift(NEXT.retry);
+  return {
+    ...base,
+    status: "failed",
+    ok: false,
+    saved: false,
+    reason: { code, text: what },
+    next,
+  };
+}
+
+/** A phone that is not ten digits, or a place left empty, when it is edited from the job page. */
+export const badContact = () => L("नंबर दस अंकों का होना चाहिए।", "A phone number has ten digits.");
+
+/** A held sentence whose job changed before it was saved (the commit-time refusal). */
+export const jobChangedMeanwhile = () =>
+  L(
+    "इस बीच जॉब बदल गया, इसलिए कुछ सेव नहीं किया। फिर से बोलिए।",
+    "The job changed meanwhile, so nothing was saved. Please say it again.",
+  );
+
+/** A payment said twice a moment apart: nothing is added unless the speaker says "phir se". */
+export const paymentAgain = (amount) =>
+  L(
+    `${money(amount)} अभी सेव हुए हैं। फिर से जोड़ने के लिए "फिर से" बोलिए।`,
+    `${money(amount)} was just saved. To add it again, say "phir se".`,
+  );

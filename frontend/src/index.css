@@ -1,193 +1,403 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+/* biome-ignore-all lint/complexity/noImportantStyles: state, scroll and safe-area classes must beat the inline styles of the artboards */
+/* biome-ignore-all lint/style/noDescendingSpecificity: the artboards' own helmet rules come first, as drawn */
 
-/* The design tokens of docs/kaamkosh_design_system.md. Flat colour, six text sizes, two weights. */
-@theme {
-  --color-paper: #faf7f0;
-  --color-surface: #ffffff;
-  --color-sunken: #f1ede3;
-  --color-line: #e8e2d5;
-  --color-line-strong: #8c8576;
-  --color-ink: #1b1b18;
-  --color-ink-2: #55524a;
-  --color-voice: #2b3fb5;
-  --color-voice-tint: #e7eaf9;
-  --color-rec: #ff6b5e;
-  --color-ok: #176b3d;
-  --color-ok-tint: #e1f1e6;
-  --color-wait: #8a4b00;
-  --color-wait-tint: #fdedc8;
-  --color-late: #b3261e;
-  --color-late-tint: #fae6e3;
-  --color-scrim: rgba(27, 27, 24, 0.28);
+/* KaamKosh stylesheet: tokens, fonts and a short list of kk- classes. Everything else is inline style. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
-  --font-sans:
-    "Roboto", "Noto Sans Devanagari", "Noto Sans Kannada", "Noto Sans Bengali", "Noto Sans Tamil",
-    system-ui, -apple-system, "Segoe UI", sans-serif;
-
-  /* Sizes 32, 28, 22, 18, 16 and nothing smaller. */
-  --text-figure: 32px;
-  --text-figure--line-height: 38px;
-  --text-figure--font-weight: 600;
-  --text-title: 28px;
-  --text-title--line-height: 34px;
-  --text-title--font-weight: 600;
-  --text-heading: 22px;
-  --text-heading--line-height: 28px;
-  --text-strong: 18px;
-  --text-strong--line-height: 24px;
-  --text-strong--font-weight: 600;
-  --text-body: 18px;
-  --text-body--line-height: 26px;
-  --text-small: 16px;
-  --text-small--line-height: 22px;
-
-  --radius-mark: 8px;
-  --radius-card: 14px;
-  --radius-sheet: 24px;
-
-  --shadow-sheet: 0 -8px 32px rgba(27, 27, 24, 0.12);
-  --shadow-popup: 0 12px 40px rgba(27, 27, 24, 0.16);
-
-  --animate-sheet-up: sheet-up 200ms ease-out;
-  --animate-fade-in: fade-in 200ms ease-out;
-  --animate-ring: ring-spin 1s linear infinite;
-  --animate-tick: tick-draw 320ms ease-out 80ms both;
-
-  @keyframes sheet-up {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes ring-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes tick-draw {
-    from {
-      stroke-dashoffset: 24;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
+/* The Inter paths below assume the workspace hoists @fontsource-variable/inter to the repository root node_modules. */
+/* Fonts: the same families the artboards load, self-hosted. Noto Sans Devanagari and Instrument Serif
+   are registered from main.jsx; Inter's package names its family "Inter Variable", so it is aliased here. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* shadcn/ui reads these names. They point at the tokens above, so its parts come out in the app's look. */
+/* Tessera tokens (canvas/ds/tessera/tokens.json), light theme. Generated: do not edit by hand. */
+/* The primary family is the artboards' teal (#0f766e) and the values their script derives from it, not Tessera's violet. */
 :root {
-  --radius: 14px;
-  --background: var(--color-paper);
-  --foreground: var(--color-ink);
-  --card: var(--color-surface);
-  --card-foreground: var(--color-ink);
-  --popover: var(--color-surface);
-  --popover-foreground: var(--color-ink);
-  --primary: var(--color-ink);
-  --primary-foreground: #ffffff;
-  --secondary: var(--color-sunken);
-  --secondary-foreground: var(--color-ink);
-  --muted: var(--color-sunken);
-  --muted-foreground: var(--color-ink-2);
-  --accent: var(--color-sunken);
-  --accent-foreground: var(--color-ink);
-  --destructive: var(--color-late);
-  --border: var(--color-line);
-  --input: var(--color-line-strong);
-  --ring: var(--color-ink);
+  --surface-page: #f5f5fc;
+  --surface: #ffffff;
+  --surface-subtle: #f7f7f7;
+  --surface-hover: #f0f0f0;
+  --shell: #101010;
+  --shell-raised: #181818;
+  --shell-overlay: #222222;
+  --shell-high: #303030;
+  --shell-line: #2a2a2a;
+  --line: #ebebeb;
+  --line-strong: #8f8f8f;
+  --ink: #141414;
+  --ink-muted: #5c5c5c;
+  --ink-subtle: #707070;
+  --ink-display: #1d1a39;
+  --on-shell: #ffffff;
+  --on-shell-muted: #a6a6a6;
+  --primary: #0f766e;
+  --primary-hover: #0e6a63;
+  --primary-pressed: #0c5e58;
+  --on-primary: #ffffff;
+  --primary-soft: #ecf4f3;
+  --primary-text: #0c615a;
+  --focus: #0f766e;
+  --data-violet: #8b71f5;
+  --data-blue: #68cdff;
+  --data-yellow: #f6b51e;
+  --data-orange: #f97316;
+  --data-coral: #ff6779;
+  --data-blue-strong: #36b7eb;
+  --data-blue-soft: #ebf9ff;
+  --on-data: #101010;
+  --heat-0: #f7f7f7;
+  --heat-1: #cbc0ff;
+  --heat-2: #a998ff;
+  --heat-3: #8a73f3;
+  --heat-4: #7d52f4;
+  --success-soft: #edfac5;
+  --success-line: #d5e5a3;
+  --success-text: #3b5b00;
+  --warning-soft: #fdf1ca;
+  --warning-line: #ebd9a0;
+  --warning-text: #8f5200;
+  --info-soft: #e8e8fb;
+  --info-line: #d2d6f5;
+  --info-text: #1f149e;
+  --danger-soft: #fff1f0;
+  --danger-line: #f9d0d0;
+  --danger-text: #c22f48;
+  --danger-solid: #d4354f;
+  --on-danger: #ffffff;
+  --trend-up: #137a54;
+  --trend-up-soft: #e2fff7;
+  --trend-down: var(--danger-text);
+  --trend-down-soft: var(--danger-soft);
+  --fill-rest: #dbdbdb;
+  --tint-lavender: #d4ccfe;
+  --tint-cream: #f8f8dc;
+  --tint-mist: #f3f3ff;
+
+  /* Derived from the primary by the artboards' own mix(): towards white, black or the dark surface. */
+  --primary-line: #c3dddb;
+  --primary-mid: #3f918b;
+  --primary-light: #6fada8;
+  --primary-pale: #9fc8c5;
+  --primary-tint: #cfe4e2;
+  --primary-mist: #f3f8f8;
+  --primary-dark-soft: #142b29;
+  --primary-dark-line: #13413e;
+  --primary-dark-text: #87bbb7;
+  --link: #0c615a;
+  --link-hover: #0a4f49;
+
+  /* Dark-theme values, used as drawn on the always-dark shell (the web voice panel). */
+  --surface-page-dark: #0a0a0a;
+  --surface-dark: #161616;
+  --surface-subtle-dark: #1f1f1f;
+  --surface-hover-dark: #272727;
+  --line-dark: #2b2b2b;
+  --line-strong-dark: #7a7a7a;
+  --ink-dark: #f5f5f5;
+  --ink-muted-dark: #a8a8a8;
+  --ink-subtle-dark: #8c8c8c;
+  --ink-display-dark: #ece9ff;
+  --data-blue-soft-dark: #10303f;
+  --heat-0-dark: #232323;
+  --heat-1-dark: #3b2f7a;
+  --heat-2-dark: #5642b5;
+  --heat-3-dark: #7357e6;
+  --success-soft-dark: #26330f;
+  --success-line-dark: #3f5318;
+  --success-text-dark: #c6e77e;
+  --warning-soft-dark: #3a2e0e;
+  --warning-line-dark: #5c4a1a;
+  --warning-text-dark: #f5cc6b;
+  --info-soft-dark: #1e1d4a;
+  --info-line-dark: #33317a;
+  --info-text-dark: #b9b7ff;
+  --danger-soft-dark: #3a1620;
+  --danger-line-dark: #5e2433;
+  --danger-text-dark: #ff9aa8;
+  --trend-up-dark: #5ad6a6;
+  --trend-up-soft-dark: #0f2e24;
+  --fill-rest-dark: #4a4a4a;
+  --tint-lavender-dark: #2a2456;
+  --tint-cream-dark: #34341a;
+  --tint-mist-dark: #1b1a2b;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 999px;
+  --control-sm: 32px;
+  --control-md: 40px;
+  --table-head: 36px;
+  --table-row: 48px;
+  --nav-height: 64px;
+  --icon-sm: 16px;
+  --icon-md: 20px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 16, 16, 0.05);
+  --shadow-sm: 0 1px 2px rgba(16, 16, 16, 0.06), 0 2px 6px rgba(16, 16, 16, 0.04);
+  --shadow-md: 0 4px 12px rgba(16, 16, 16, 0.06), 0 16px 32px rgba(16, 16, 16, 0.08);
+  --shadow-primary:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(15, 118, 110, 0.36),
+    0 4px 10px rgba(15, 118, 110, 0.22);
+
+  --font-sans:
+    "Inter", "Noto Sans Devanagari", "Noto Sans Kannada", "Noto Sans Bengali", "Noto Sans Tamil",
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --text-display-xl: 400 72px / 68px var(--font-display);
+  --text-display-lg: 400 48px / 48px var(--font-display);
+  --text-display-md: 400 32px / 36px var(--font-display);
+  --text-display-sm: 400 24px / 28px var(--font-display);
+  --text-title-lg: 600 24px / 32px var(--font-sans);
+  --text-title-md: 600 18px / 24px var(--font-sans);
+  --text-title-sm: 500 16px / 24px var(--font-sans);
+  --text-body-md: 400 14px / 20px var(--font-sans);
+  --text-body-md-strong: 500 14px / 20px var(--font-sans);
+  --text-body-sm: 400 12px / 16px var(--font-sans);
+  --text-body-sm-strong: 600 12px / 16px var(--font-sans);
+  --text-metric-lg: 600 36px / 40px var(--font-sans);
+  --text-metric-md: 600 24px / 32px var(--font-sans);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-shell: var(--shell);
+  --color-danger-text: var(--danger-text);
+  --font-sans: var(--font-sans);
 }
 
-@layer base {
-  * {
-    border-color: var(--color-line);
-  }
-  /* Kannada, Bengali and Tamil glyphs are tall: give them room. */
-  :lang(kn),
-  :lang(bn),
-  :lang(ta) {
-    line-height: 1.5;
-  }
-  html {
-    -webkit-text-size-adjust: 100%;
-    -webkit-tap-highlight-color: transparent;
-  }
-  body {
-    margin: 0;
-    background: var(--color-paper);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
-    font-size: 18px;
-    line-height: 26px;
-    font-weight: 400;
-    overscroll-behavior-y: none;
-  }
-  button,
-  a,
-  [role="button"] {
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  :focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 2px;
-  }
-  input::placeholder,
-  textarea::placeholder {
-    color: var(--color-ink-2);
-    opacity: 1;
-  }
+/* The artboards' own helmet rules. */
+body {
+  margin: 0;
+}
+a {
+  color: #0c615a;
+}
+a:hover {
+  color: #0a4f49;
+}
+textarea::placeholder,
+input::placeholder {
+  color: #707070;
+}
+.dk::placeholder {
+  color: #a6a6a6;
 }
 
-@utility tabular {
-  font-variant-numeric: tabular-nums;
+/* Document rules that draw nothing. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  background: var(--shell);
+  font-family: var(--font-sans);
+  color: var(--ink);
+  overscroll-behavior-y: none;
+}
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
-/* Room for the phone's home bar and notch when the app is installed. */
-@utility pb-safe {
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
-}
-@utility pt-safe {
-  padding-top: env(safe-area-inset-top);
+/* A drawn link or div that must be a button. */
+.kk-btn-reset {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
 }
 
+/* The one focus ring the canvas draws. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.kk-field:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.kk-field :is(input, select, textarea):focus-visible {
+  outline: none;
+}
+
+/* Hover and pressed states. */
+@media (hover: hover) {
+  .kk-hover-primary:not(.kk-disabled):not(:disabled):hover {
+    background-color: var(--primary-hover) !important;
+    border-color: var(--primary-hover) !important;
+  }
+}
+.kk-hover-primary:not(.kk-disabled):not(:disabled):active {
+  background-color: var(--primary-pressed) !important;
+  border-color: var(--primary-pressed) !important;
+}
+@media (hover: hover) {
+  .kk-hover-surface:not(.kk-disabled):not(:disabled):hover {
+    background-color: var(--surface-hover) !important;
+  }
+}
+.kk-hover-surface:not(.kk-disabled):not(:disabled):active {
+  background-color: var(--surface-hover) !important;
+}
+@media (hover: hover) {
+  .kk-hover-dark:not(.kk-disabled):not(:disabled):hover {
+    background-color: var(--shell-high) !important;
+  }
+}
+.kk-hover-dark:not(.kk-disabled):not(:disabled):active {
+  background-color: var(--shell-high) !important;
+}
+
+/* Disabled and busy. */
+.kk-disabled,
+[aria-disabled="true"].kk-can-disable,
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Scrolling and safe areas. */
+.kk-scroll {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.kk-scroll::-webkit-scrollbar {
+  display: none;
+}
+.kk-scroll > * {
+  flex-shrink: 0;
+}
+.kk-safe-top {
+  padding-top: calc(var(--pt) + env(safe-area-inset-top)) !important;
+}
+.kk-safe-bottom {
+  padding-bottom: max(var(--pb), env(safe-area-inset-bottom)) !important;
+}
+
+/* Motion. */
+.kk-sheet-up {
+  animation: kk-sheet-up 200ms ease-out;
+}
+.kk-fade-in {
+  animation: kk-fade-in 200ms ease-out;
+}
+.kk-dot {
+  animation: kk-dot 1.2s ease-in-out infinite;
+}
+.kk-dot-2 {
+  animation-delay: 0.2s;
+}
+.kk-dot-3 {
+  animation-delay: 0.4s;
+}
+.kk-rec {
+  animation: kk-rec 1s steps(2, jump-none) infinite;
+}
+.kk-bar {
+  transition: height 70ms linear;
+}
+.kk-progress {
+  transition: width 1s linear;
+}
+html[data-still] *,
+html[data-still] *::before,
+html[data-still] *::after {
+  animation: none !important;
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
   }
+}
+
+@keyframes kk-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes kk-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes kk-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes kk-rec {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Kannada, Bengali and Tamil letters are taller than Latin: give them room so lines do not collide. */
+:lang(kn),
+:lang(bn),
+:lang(ta) {
+  line-height: 1.5;
 }

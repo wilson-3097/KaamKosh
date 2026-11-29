@@ -42,9 +42,24 @@
 /** @typedef {Me & { token: string }} LoginResponse */
 
 /**
+ * @typedef {object} JobLabels The display strings of a job row, made by the server.
+ * @property {string} total "₹1,200" (Indian grouping): also `paid` and `due_amount`
+ * @property {string} paid
+ * @property {string} due_amount
+ * @property {Line} day "Today · Sat, Nov 28"
+ * @property {string} time "11:40", 24 hours
+ * @property {Line | null} due "Today", "Tomorrow", "Mon", "Nov 26"
+ * @property {Line} status
+ * @property {Line | null} payment "Paid", "Pending", "Part paid"
+ * @property {Line | null} late "Late"
+ * @property {Line} title "141 Sharma ji · Swift"
+ */
+
+/**
  * @typedef {object} JobSummary
  * @property {number} id
  * @property {number} number
+ * @property {number | null} customer_id
  * @property {string | null} customer
  * @property {string | null} customer_hi same as `customer` when there is no Devanagari form
  * @property {string | null} vehicle
@@ -52,7 +67,12 @@
  * @property {string | null} plate_last4
  * @property {JobStatus} status
  * @property {number} total whole rupees; estimates never count
- * @property {"received" | "pending" | null} payment
+ * @property {"received" | "pending" | "partial" | null} payment the mark to draw: read this, never
+ *   `due_amount > 0` (the money columns of an older database are stale)
+ * @property {number} paid
+ * @property {number} advance
+ * @property {number} due_amount
+ * @property {string | null} visit_time "HH:MM", 24 hours
  * @property {string | null} due "YYYY-MM-DD", India calendar day
  * @property {boolean} is_repeat
  * @property {string | null} assignee
@@ -65,6 +85,7 @@
  * @property {string | null} completed_at ISO time
  * @property {Line | null} work the job's latest "what was done" line
  * @property {string} at ISO time of the latest activity (for day groups)
+ * @property {JobLabels} labels
  */
 
 /**
@@ -82,6 +103,9 @@
  * @property {string | null} diagnosis
  * @property {string | null} work_done
  * @property {string | null} needs
+ * @property {Line | null} transcript_t both scripts; null when the API has no pair
+ * @property {Line | null} diagnosis_t both scripts; null when the API has no pair
+ * @property {Line | null} work_done_t both scripts; null when the API has no pair
  * @property {Line | null} work the short line: work done or finding, then the need
  * @property {number | null} amount
  * @property {"charged" | "estimate" | "total" | "payment" | "cost" | null} amount_kind
@@ -115,15 +139,42 @@
  */
 
 /**
+ * @typedef {object} JobForm What the job page draws beside the summary (added by the adapter).
+ * @property {"unpaid" | "partial" | "paid"} payment_state
+ * @property {{ amount: number, update_id: number, at: string } | null} estimate the newest live estimate
+ * @property {"total" | "estimate" | null} amount_kind "estimate" when only an estimate is said
+ * @property {number | null} discount items add up to more than the total (null: not known)
+ * @property {{ state: "confirmed" | "awaiting" | "not_ready", by: string | null, by_hi: string | null, at: string | null }} confirm
+ */
+
+/**
  * @typedef {object} JobDetail
- * @property {JobSummary & { complaint: string | null, complaint_t: Line | null, place: string | null, place_hi: string | null }} job
+ * @property {JobSummary & JobForm & { complaint: string | null, complaint_t: Line | null, place: string | null, place_hi: string | null, visit_number: number | null }} job
+ *   `visit_number`: the nth visit of this vehicle; null with no vehicle
+ * @property {{ id: number, update_id: number | null, field: string, before: string | null, after: string | null, by: string | null, by_hi: string | null, at: string }[]} log
+ *   the change log, newest first (`changes` holds the API's rows: old_value, new_value)
+ * @property {number} items_total the sum of `items`
+ * @property {{ prev_id: number | null, next_id: number | null }} neighbors by job number in the shop
  * @property {TimelineItem[]} timeline every update, newest first, removed ones included
  * @property {ChangeItem[]} changes newest first
+ * @property {{ id: number, description: string, amount: number, minutes: number | null }[]} items
+ * @property {{ id: number, number: number, at: string, work: string | null, amount: number }[]} earlier
+ *   the vehicle's earlier jobs, at most five; `work` is plain text as said
  */
 
 /**
  * @typedef {{ field: "customer" | "vehicle" | "complaint" | "amount", value: string | number }} JobEdit
  * An `amount` is whole rupees, 1 to 999999999, as a number or as digits.
+ */
+
+/**
+ * @typedef {object} CustomerPage
+ * @property {{ id: number, name: string, name_hi: string, place: string | null, place_hi: string | null, phone: string | null, since: string | null }} customer
+ *   `since`: ISO time of the first job
+ * @property {JobSummary[]} jobs in the shop's list order
+ * @property {{ jobs: number, earned: number, paid: number, pending: number }} stats as sent: an older
+ *   database's `paid` and `pending` are stale
+ * @property {JobDetail | null} latest the first of `jobs`, in full; null with no jobs
  */
 
 /**
@@ -136,7 +187,7 @@
  * @property {Line | null} note a line drawn apart from the box (amount not understood, two amounts)
  * @property {number | null} amount the amount this save carries (an estimate is here, not in job.total)
  * @property {"charged" | "estimate" | "total" | "payment" | null} amount_kind
- * @property {"received" | "pending" | null} payment
+ * @property {"received" | "pending" | "partial" | null} payment
  * @property {JobStatus | null} status the status this save set, if any
  * @property {number | null} old_amount the amount before a correction
  * @property {number} [parts_cost] a parts cost said in the sentence, saved as its own row
@@ -151,7 +202,7 @@
  * @property {string} title
  * @property {string} subtitle
  * @property {number | null} amount
- * @property {"received" | "pending" | null} payment
+ * @property {"received" | "pending" | "partial" | null} payment
  * @property {number | null} job_id
  * @property {JobSummary} [job] the full job, for rows drawn as job cards and for the Paid button
  * @property {string} [at] ISO time (history and pending rows)
@@ -187,6 +238,8 @@
 /**
  * @typedef {object} QuestionCard
  * @property {"question"} kind
+ * @property {string} [expires_at] ISO time: hands-free, the question is dropped after 60 s
+ * @property {Line} [timeout_reply] what is said when it is dropped
  * @property {"jobs" | "yes_no"} form "jobs": tap one of the rows. "yes_no": the reply line is the
  *   question; choices[0] is what Yes sends, No only closes.
  * @property {Choice[]} choices
@@ -197,7 +250,82 @@
 /**
  * @typedef {SavedCard | AnswerCard | QuestionCard | DoneCard | ErrorCard} Card
  * The API's `open_chat` card (an accounts question) never reaches a screen: the live adapter
- * asks the chat and hands back its answer as `reply` with `card: null`.
+ * asks the chat and hands back its answer as `reply` with `card: null`. The receipt of that
+ * reply keeps the "See the answer" action (`open_chat`).
+ */
+
+/**
+ * @typedef {{ action: "undo", label: Line }
+ *   | { action: "commit" | "cancel", label: Line, held_id: string }
+ *   | { action: "say", label: Line, hint: Line }
+ *   | { action: "choose", label: Line, text: string, job_id?: number, create?: boolean }
+ *   | { action: "open_job", label: Line, job_id: number }
+ *   | { action: "open_chat", label: Line, text: string }
+ *   | { action: "retry" | "type" | "ask_manager" | "ok", label: Line }} NextAction
+ */
+
+/**
+ * @typedef {object} Receipt What a reply did, in a form a screen can draw without reading words.
+ * @property {"saved" | "held" | "answered" | "needs_input" | "done" | "failed"} status
+ * @property {boolean | null} ok true worked, false failed, null waiting for a choice
+ * @property {boolean} saved whether anything was written
+ * @property {Line} what the reply
+ * @property {{ field: string, label: Line, from: string | number | null, to: string | number, before: string | number | null, after: string | number }[]} changes `before` and `after` are `from` and `to`
+ * @property {{ type: "job" | "payment" | "items", id: number | null, label: Line }[]} created
+ * @property {{ type: "job", id: number, label: Line }[]} updated
+ * @property {{ type: "job" | "update", id: number | null, label: Line }[]} removed
+ * @property {{ code: string, text: Line } | null} reason why it failed: `no_open_job`, `job_unclear`,
+ *   `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`,
+ *   `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`,
+ *   `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`
+ * @property {{ code: string, text: Line }[]} warnings `amount_unclear`, `two_amounts`, `amount_unusual`
+ * @property {NextAction[]} next
+ * @property {JobSummary | null} job
+ * @property {{ id: number, description: string, amount: number, minutes: number | null }[]} items
+ * @property {{ total: number, paid: number, advance: number, due_amount: number, payment: JobSummary["payment"] } | null} money
+ */
+
+/** @typedef {{ id: string, line: Line, commit_after_ms: number }} Held a sentence read back and not yet saved; `line` is the read-back (the reply) */
+
+/**
+ * @typedef {object} HeldResult
+ * @property {"committed" | "cancelled"} status
+ * @property {"saved" | "drifted" | "cancelled" | "gave_up"} outcome "drifted": the job changed
+ *   meanwhile, nothing saved; "gave_up": a commit that finds the sentence dropped (nothing saved)
+ * @property {SayResponse | null} response
+ */
+
+/** @typedef {{ start: number, end: number, kind: "money" | "phone" | "name", value: number | null }} HeardSpan offsets into `heard.text` */
+/** @typedef {{ text: string, spans: HeardSpan[] }} Heard */
+/** @typedef {{ say: Line, why: Line | null }} Hint */
+/** @typedef {{ screen: string, hints: Hint[] }} Hints */
+/**
+ * @typedef {object} Brief
+ * @property {Line | null} line null when there is nothing to say
+ * @property {number} due_today
+ * @property {number} late
+ * @property {number | null} pending_total null for a technician
+ * @property {{ job_id: number, title: Line, due_amount: string }[]} pending_jobs up to three
+ * @property {Hint[]} say follow-up chips
+ */
+/**
+ * @typedef {object} TodayStrip
+ * @property {number} sentences
+ * @property {number} jobs_saved
+ * @property {number | null} money null for a technician
+ * @property {number} taps_saved
+ * @property {Line} line
+ * @property {{ sentences: number, jobs: number, money: number | null, line: Line }} month
+ */
+/** @typedef {{ kind: "bill" | "remind", text: Line, phone: string | null, wa_url: string | null, upi_url: string | null, due: number }} BillMessage */
+/** @typedef {{ entity: "customer" | "vehicle", id: number, name: string, alias: string }} LearnedWord */
+/**
+ * @typedef {object} JobList
+ * @property {JobSummary[]} jobs the rows shown
+ * @property {Record<"all" | "open" | "new" | "in_progress" | "waiting_parts" | "late" | "completed_today" | "pending" | "this_week" | "mine", number>} counts the whole shop's, whatever the filters
+ * @property {{ day: string, label: Line, ids: number[] }[]} groups by India day; with an amount sort one group with an empty label
+ * @property {number} shown jobs.length
+ * @property {boolean} flat one group with an empty label: draw a plain list, no day headers
  */
 
 /**
@@ -208,6 +336,9 @@
  * @property {Blob} [audio]
  * @property {number} [job_id] required when screen is "job", unless `create` is true
  * @property {boolean} [create] a "New job" tap: it wins over `job_id`
+ * @property {boolean} [hold] read a sentence that would save back, and do not save it yet
+ * @property {"hi" | "en" | "kn" | "bn" | "ta"} [lang] the language of the audio (not of typed text); Hindi when absent
+ * @property {boolean} [in_cancel_window] hands-free: the sentence was said inside a cancel window
  * @property {string} [client_id] the caller's own id for this action; the seam makes one when absent
  */
 
@@ -215,26 +346,41 @@
  * @typedef {object} SayResponse
  * @property {Mode} mode
  * @property {string | null} transcript null for a tap action
- * @property {"update_job" | "new_job" | "correct" | "ask_history" | "ask_count" | "ask_today" | "ask_hisaab" | "confirm_jobs" | "cost_decision" | "undo" | "answer" | "ignored" | "unknown"} intent
- *   A payment tap is "update_job", "paisa baaki" is "ask_count", a decision is "cost_decision",
- *   a spoken "nahi" to a question is "answer".
+ * @property {"update_job" | "new_job" | "correct" | "schedule" | "decide" | "cost_decision" | "ask_history" | "ask_count" | "ask_today" | "ask_hisaab" | "ask_status" | "ask_mine" | "confirm_jobs" | "undo" | "remove_job" | "edit_field" | "other_one" | "answer" | "cancel_held" | "ignored" | "unknown"} intent
+ *   A payment tap is "update_job", "paisa baaki" is "ask_count", a tapped decision is
+ *   "cost_decision" and a spoken one "decide", a spoken "nahi" to a question is "answer", and
+ *   to a held sentence "cancel_held".
  * @property {Line | null} reply
  * @property {{ title: Line, line: Line }} [reply_parts] only for "several jobs match"
  * @property {Card | null} card
  * @property {{ stt: number, nlu: number, total: number }} ms
+ * @property {Held | null} held only with `hold`: the sentence waits to be saved
+ * @property {Receipt} [receipt] present whenever `card` is not null
+ * @property {Heard | null} heard the sentence with its marked spans
+ * @property {"hi" | "en" | null} reply_lang the script the speaker used; "en" for kn, bn, ta
+ * @property {{ reply: Line, result: InsightResult } | null} insight a Hisaab question answered in this reply
+ * @property {{ code: string, text: Line } | null} refused the receipt's reason when nothing was saved
+ * @property {boolean} repeatPayment a payment said twice: nothing added, say "phir se" to add it
  */
 
 /**
- * @typedef {object} ManagerSummary
- * @property {"manager"} kind
+ * @typedef {object} SummaryBase
  * @property {{ open: number, overdue: number, waiting_parts: number, to_confirm: number }} counts
- * @property {JobSummary[]} to_confirm
- * @property {{ id: number, name: string, name_hi: string, open: number }[]} by_technician
+ * @property {{ open: JobSummary[], overdue: JobSummary[], waiting_parts: JobSummary[], awaiting_ok: JobSummary[] }} tiles
+ *   `awaiting_ok` is always empty for a solo worker
+ * @property {{ open: number, waiting_parts: number, completed_today: number, line: Line }} today
  */
 
 /**
- * @typedef {object} SoloSummary
- * @property {"solo"} kind
+ * @typedef {SummaryBase & { kind: "manager", to_confirm: JobSummary[], by_technician: { id: number, name: string, name_hi: string, open: number, done_today: number }[] }} ManagerSummary
+ */
+
+/**
+ * @typedef {SummaryBase & SoloMoney & { kind: "solo" }} SoloSummary
+ */
+
+/**
+ * @typedef {object} SoloMoney
  * @property {string} month "YYYY-MM", the month of today in India
  * @property {number} received money of the work completed in `month` and paid
  * @property {number} pending money of every job not yet paid, of any month
@@ -246,6 +392,8 @@
 /**
  * @typedef {object} MyWork
  * @property {number} count
+ * @property {{ employer: number, self: number, since: string | null }} counts rows by stamp, and
+ *   the ISO time of the oldest row
  * @property {{ job_id: number, at: string, customer: string | null, customer_hi: string | null, vehicle: string | null, vehicle_hi: string | null, work: Line | null, stamp: "self" | "employer" }[]} rows
  * @property {string} passport_url "/p/<token>"
  * @property {string} passport_token
@@ -258,6 +406,49 @@
  * @property {Line | null} trade
  * @property {number} count
  * @property {{ at: string, work: Line | null, stamp: "self" | "employer" }[]} rows
+ */
+
+/**
+ * @typedef {object} Hisaab
+ * @property {string} month "YYYY-MM"
+ * @property {{ value: number, jobs: number, average: number | null, last_month: number }} earned
+ * @property {{ value: number, kept: number }} spent
+ * @property {{ value: number, jobs: number }} pending today's figure, also for a past month
+ * @property {{ month: string, earned: number, spent: number }[]} months up to six, oldest first
+ * @property {{ type: string, jobs: number, value: number }[]} work_types top four, then "other";
+ *   `type` is an id, labelled by the screen
+ * @property {{ kind: "customers" | "technicians", rows: { id: number, name: string, name_hi: string, jobs: number, value: number }[] }} people
+ *   `name_hi` equals `name`: the API has no Devanagari form here
+ */
+
+/** @typedef {"earned" | "spent" | "kept" | "pending" | "jobs" | "average"} Measure */
+/** @typedef {{ from: string, to: string, label_hi: string, label_en: string }} Period */
+
+/**
+ * @typedef {{ kind: "figures", period: Period, figures: { measure: Measure, value: number | null }[], jobs: number }
+ *   | { kind: "table", period: Period, measure: Measure, rows: { label: string, jobs: number, value: number }[] }
+ *   | { kind: "series", period: Period, unit: "month" | "week", measures: Measure[], rows: { label: string, values: number[] }[] }
+ *   | { kind: "compare", measure: Measure, now: { period: Period, value: number }, before: { period: Period, value: number } }} InsightResult
+ * What an accounts question answers besides its line. Table row labels are plain text.
+ */
+
+/**
+ * @typedef {object} ChatMessage
+ * @property {number} id
+ * @property {"user" | "app"} role
+ * @property {string} text what was asked; for an app message the English reply
+ * @property {Line | null} reply the answer line (app messages only)
+ * @property {InsightResult | null} result
+ * @property {string} at ISO time
+ */
+
+/**
+ * @typedef {object} AskResponse
+ * @property {Mode} mode
+ * @property {string | null} transcript the words of a recorded question
+ * @property {Line} reply
+ * @property {InsightResult | null} result null: a line only
+ * @property {{ stt: number, nlu: number, total: number }} ms
  */
 
 /** @typedef {{ mobile: string, name: string }} SignupRequest */

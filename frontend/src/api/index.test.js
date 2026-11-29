@@ -188,3 +188,105 @@ describe("api.me", () => {
     ]);
   });
 });
+
+describe("the calls added for the redesign", () => {
+  /** An adapter that records each call and answers with what `reply` makes of it. */
+  function recorder(reply = () => null) {
+    const calls = [];
+    setAdapter(async (name, request) => {
+      calls.push({ name, ...request });
+      return reply(name, request);
+    });
+    return calls;
+  }
+  afterEach(() => setAdapter(null));
+
+  it("hisaab sends the month only when one is given", async () => {
+    const calls = recorder();
+    await api.hisaab();
+    await api.hisaab({ month: "2026-10" });
+    await api.hisaab({ month: "" });
+    expect(calls.map((c) => [c.name, c.args, c.clientId])).toEqual([
+      ["hisaab", [{}], undefined],
+      ["hisaab", [{ month: "2026-10" }], undefined],
+      ["hisaab", [{}], undefined],
+    ]);
+  });
+
+  it("chat, clearChat, customer, mergeCustomer, commitHeld and cancelHeld carry no client_id", async () => {
+    const calls = recorder();
+    await api.chat();
+    await api.clearChat();
+    await api.customer(8);
+    await api.mergeCustomer(8, { into: 9 });
+    await api.commitHeld("h1");
+    await api.cancelHeld("h1");
+    expect(calls.map((c) => [c.name, c.args, c.clientId])).toEqual([
+      ["chat", [], undefined],
+      ["clearChat", [], undefined],
+      ["customer", [8], undefined],
+      ["mergeCustomer", [8, { into: 9 }], undefined],
+      ["commitHeld", ["h1"], undefined],
+      ["cancelHeld", ["h1"], undefined],
+    ]);
+  });
+
+  it("ask is once-only: a client_id is made, or the caller's own is used", async () => {
+    const calls = recorder();
+    await api.ask({ text: "kitna kamaya" });
+    await api.ask({ text: "kitna kamaya", client_id: "mine-1" });
+    expect(calls[0].clientId).toEqual(expect.any(String));
+    expect(calls[0].clientId.length).toBeGreaterThan(0);
+    expect(calls[0].args).toEqual([{ text: "kitna kamaya" }]);
+    expect(calls[1].clientId).toBe("mine-1");
+  });
+
+  it("ask keeps its id for a retry after a network failure, then makes a new one", async () => {
+    let fail = true;
+    const calls = recorder(() => {
+      if (fail) throw new ApiError(0, "network");
+      return null;
+    });
+    await expect(api.ask({ text: "q" })).rejects.toMatchObject({ code: "network" });
+    fail = false;
+    await api.ask({ text: "q" });
+    await api.ask({ text: "q" });
+    expect(calls[1].clientId).toBe(calls[0].clientId);
+    expect(calls[2].clientId).not.toBe(calls[0].clientId);
+  });
+
+  it("say passes hold and in_cancel_window on", async () => {
+    const calls = recorder();
+    await api.say({
+      screen: "jobs",
+      source: "typed",
+      text: "x",
+      hold: true,
+      in_cancel_window: true,
+    });
+    expect(calls[0].args[0]).toMatchObject({ hold: true, in_cancel_window: true });
+  });
+
+  it("exportJobs gives the file name and a blob, whether the adapter sends a blob or text", async () => {
+    recorder(() => ({ filename: "a.csv", blob: new Blob(["x"], { type: "text/csv" }) }));
+    const fromBlob = await api.exportJobs();
+    expect(fromBlob.filename).toBe("a.csv");
+    expect(await fromBlob.blob.text()).toBe("x");
+    recorder(() => ({ filename: "b.csv", text: "y,z\n" }));
+    const fromText = await api.exportJobs();
+    expect(fromText.blob.type).toBe("text/csv;charset=utf-8");
+    expect(await fromText.blob.text()).toBe("y,z\n");
+  });
+
+  it("answers from the mock world end to end", async () => {
+    setAdapter(null);
+    freshWorld();
+    setMockDelay(0);
+    await loginAs("imran");
+    expect((await api.hisaab()).month).toBe("2026-11");
+    expect((await api.customer(1)).stats.jobs).toBe(2);
+    await api.ask({ text: "kitna kamaya" });
+    expect((await api.chat()).messages).toHaveLength(2);
+    expect((await api.exportJobs()).filename).toBe("kaamkosh-jobs.csv");
+  });
+});

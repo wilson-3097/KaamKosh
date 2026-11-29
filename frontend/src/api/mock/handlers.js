@@ -1,22 +1,30 @@
 // The mock API: every call of the seam, answered from the world in the browser.
 // It mirrors the real backend's rules (sessions, once-only requests, roles) in the v2 shape.
 
-import { istDay } from "@/lib/format.js";
+import { istDay, money } from "@/lib/format.js";
 import { newId } from "@/lib/ids.js";
 import { apiError } from "../errors.js";
 import { blankJob, blankUpdate, dayPlus } from "./db.js";
+import { jobList, labelsOf } from "./jobList.js";
 import { isDevanagari, key, latinName } from "./lexicon.js";
 import { parse, parseAmount } from "./parser.js";
 import * as R from "./replies.js";
 import { commit, getDb, memory, now } from "./store.js";
 import {
+  csvOfJobs,
+  earlierOf,
+  hisaabOf,
+  insightOf,
   isLive,
+  isMonth,
   listJobs,
   managerSummary,
+  neighborsOf,
   soloSummary,
   summarize,
   timelineItem,
   updatesOf,
+  visitNumberOf,
   workLine,
   workRows,
 } from "./views.js";
@@ -31,7 +39,12 @@ const FEATURES = [
   "cost_request",
   "my_work",
   "signup",
+  "hisaab",
+  "chat",
 ];
+// A technician has no accounts and no chat, as on the real server.
+const TECHNICIAN_FEATURES = FEATURES.filter((f) => f !== "hisaab" && f !== "chat");
+const CHAT_KEPT = 50;
 const MAX_TEXT = 300;
 const LOGIN_TRIES = 5;
 const LOGIN_WINDOW_MS = 60 * 1000;
@@ -41,18 +54,42 @@ const SCREENS = new Set(["jobs", "job", "home", "summary", "mywork"]);
 const SOURCES = new Set(["typed", "choice", "voice", "device_speech"]);
 const REASONS = new Set(["customer_refused", "wrong_amount", "not_needed"]);
 const EDIT_FIELDS = new Set(["customer", "vehicle", "complaint", "amount"]);
+const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
+const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
+const HOLD_MS = 4000;
+const HELD_GIVE_UP_MS = 120 * 1000;
+const MAX_AUDIO_BYTES = 800000;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const PUBLIC = new Set(["health", "login", "passport", "signup", "signupVerify"]);
-const ONCE = new Set(["say", "undo", "editJob", "confirmAll", "confirmJob", "markPaid", "decide"]);
+const ONCE = new Set([
+  "say",
+  "undo",
+  "editJob",
+  "confirmAll",
+  "confirmJob",
+  "markPaid",
+  "decide",
+  "ask",
+  "editContact",
+]);
 
 // ---- Small helpers -----------------------------------------------------------------------------
 
 const byId = (list, id) => list.find((x) => x.id === id) ?? null;
 
-function respond(intent, transcript, reply, card) {
-  return { mode: MODE, transcript, intent, reply, card, ms: { stt: 0, nlu: 4, total: 4 } };
+function respond(intent, transcript, reply, card, froms = {}) {
+  const response = {
+    mode: MODE,
+    transcript,
+    intent,
+    reply,
+    card,
+    ms: { stt: 0, nlu: 4, total: 4 },
+  };
+  const receipt = R.receiptOf(response, froms);
+  return receipt ? { ...response, receipt } : response;
 }
 const errorCard = (doubt = false) => ({ kind: "error", retry: false, doubt });
 const fail = (intent, transcript, reply, doubt = false) =>
@@ -75,7 +112,7 @@ function meOf(db, user) {
       ...(shop.kind === "team" ? { team_code: shop.team_code } : {}),
     },
     mode: MODE,
-    features: FEATURES,
+    features: user.role === "technician" ? TECHNICIAN_FEATURES : FEATURES,
   };
 }
 
@@ -439,19 +476,24 @@ function signupVerify(ctx, body) {
 
 // ---- Reading -----------------------------------------------------------------------------------
 
-const jobs = (ctx) => ({ jobs: listJobs(ctx.db, ctx.shop, ctx.today) });
+const jobs = (ctx, filters) =>
+  jobList(ctx.db, ctx.shop, { today: ctx.today, now: ctx.now, userName: ctx.user.name }, filters);
 
 function job(ctx, id) {
   const row = liveJob(ctx, jobId(id));
   const customer = byId(ctx.db.customers, row.customer_id);
+  const summary = view(ctx, row);
   return {
     job: {
-      ...view(ctx, row),
+      ...summary,
+      labels: labelsOf(summary, ctx.now),
       complaint: row.complaint?.en ?? null,
       complaint_t: row.complaint,
       place: customer?.place ?? null,
       place_hi: customer ? (customer.place_hi ?? customer.place) : null,
+      visit_number: visitNumberOf(ctx.db, ctx.shop, row),
     },
+    neighbors: neighborsOf(ctx.db, ctx.shop, row),
     timeline: updatesOf(ctx.db, row.id)
       .reverse()
       .map((u) => timelineItem(ctx.db, u)),
@@ -459,6 +501,8 @@ function job(ctx, id) {
       .filter((c) => c.job_id === row.id)
       .sort((a, b) => b.id - a.id)
       .map(({ job_id: _job, ...rest }) => rest),
+    items: [],
+    earlier: earlierOf(ctx.db, ctx.shop, row, ctx.today),
   };
 }
 
@@ -469,8 +513,15 @@ function summary(ctx) {
 }
 
 function myWork(ctx) {
+  const rows = workRows(ctx.db, ctx.user, ctx.today);
   return {
-    rows: workRows(ctx.db, ctx.user, ctx.today),
+    count: rows.length,
+    counts: {
+      employer: rows.filter((row) => row.stamp === "employer").length,
+      self: rows.filter((row) => row.stamp !== "employer").length,
+      since: rows.at(-1)?.at ?? null,
+    },
+    rows,
     passport_url: `/p/${ctx.user.passport_token}`,
     passport_token: ctx.user.passport_token,
   };
@@ -955,7 +1006,7 @@ function confirmJobs(ctx, rows, transcript) {
 
 const shopJobs = (ctx) => ctx.db.jobs.filter((j) => j.shop_id === ctx.shop.id && !j.deleted);
 
-function say(ctx, input) {
+function sayNow(ctx, input) {
   const screen = input?.screen ?? "jobs";
   const source = input?.source ?? "typed";
   if (!SCREENS.has(screen) || !SOURCES.has(source)) throw apiError("bad_request");
@@ -1033,6 +1084,145 @@ function say(ctx, input) {
     default:
       return fail("unknown", said, p.question ? R.noAnswer() : R.notUnderstood());
   }
+}
+
+// ---- Read back, then save (hold), what was heard ----------------------------------------------
+
+const hasDevanagari = (text) => /[\u0900-\u097F]/.test(text);
+
+/** `heard`: the sentence with its amounts, phone numbers and the customer's name marked. */
+function heardOf(text, names) {
+  const spans = [];
+  for (const match of text.matchAll(/\d[\d,]*/g)) {
+    const digits = match[0].replace(/,/g, "");
+    const kind = /^[6-9]\d{9}$/.test(digits) ? "phone" : "money";
+    spans.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      kind,
+      ...(kind === "money" ? { value: Number(digits) } : {}),
+    });
+  }
+  const lower = text.toLowerCase();
+  for (const name of names.filter(Boolean)) {
+    const at = lower.indexOf(name.toLowerCase());
+    if (at >= 0) spans.push({ start: at, end: at + name.length, kind: "name" });
+  }
+  return { text, spans: spans.sort((a, b) => a.start - b.start) };
+}
+
+/** A reply that carries what was heard and the language the speaker used. */
+function withHeard(response) {
+  const text = typeof response?.transcript === "string" ? response.transcript : null;
+  if (!text) return response;
+  const job = response.card?.job;
+  return {
+    ...response,
+    heard: heardOf(text, [job?.customer, job?.customer_hi]),
+    reply_lang: hasDevanagari(text) ? "hi" : "en",
+  };
+}
+
+/** What a job looks like to a held sentence: if it moves, the commit is refused. */
+function signatureOf(db, id) {
+  const row = db.jobs.find((j) => j.id === id);
+  if (!row) return "none";
+  return JSON.stringify([
+    db.updates.filter((u) => u.job_id === id && isLive(u)).map((u) => u.id),
+    db.changes.filter((c) => c.job_id === id).length,
+    row.confirmed_at,
+    row.deleted,
+  ]);
+}
+
+function restore(db, snapshot) {
+  for (const key of Object.keys(db)) delete db[key];
+  Object.assign(db, snapshot);
+}
+
+const HELD_NEXT = (id) => [
+  { action: "commit", label: { hi: "सेव कीजिए", en: "Save it" }, held_id: id },
+  { action: "cancel", label: { hi: "रहने दीजिए", en: "Cancel" }, held_id: id },
+];
+
+/** A sentence that would save is read back and not saved: the answer carries `held`. */
+function holdSay(ctx, input) {
+  const snapshot = JSON.parse(JSON.stringify(ctx.db));
+  const response = sayNow(ctx, input);
+  if (response.card?.kind !== "saved") return withHeard(response);
+  const jobId = response.card.job?.id ?? null;
+  const signature = signatureOf(snapshot, jobId);
+  restore(ctx.db, snapshot);
+  const id = newId();
+  memory.held.set(id, {
+    token: ctx.token,
+    input: { ...input, hold: false },
+    jobId,
+    signature,
+    at: ctx.now.getTime(),
+    state: "held",
+    result: null,
+  });
+  const card = { ...response.card, can_undo: false };
+  const receipt = response.receipt
+    ? {
+        ...response.receipt,
+        status: "held",
+        saved: false,
+        next: [...HELD_NEXT(id), ...response.receipt.next.filter((n) => n.action !== "undo")],
+      }
+    : undefined;
+  return withHeard({
+    ...response,
+    card,
+    ...(receipt ? { receipt } : {}),
+    held: { id, commit_after_ms: HOLD_MS },
+  });
+}
+
+function say(ctx, input) {
+  const { lang, hold } = input ?? {};
+  if (lang !== undefined && lang !== null && !SPEECH_LANGS.has(lang)) throw apiError("bad_request");
+  if (hold !== undefined && hold !== null && typeof hold !== "boolean") {
+    throw apiError("bad_request");
+  }
+  if (input?.audio && Number(input.audio.size) > MAX_AUDIO_BYTES) throw apiError("too_large");
+  if (hold === true && typeof input?.text === "string") return holdSay(ctx, input);
+  return withHeard(sayNow(ctx, input));
+}
+
+/** The server's own commit of a held sentence: refused when its job moved, dropped when stale. */
+function commitHeld(ctx, id) {
+  const row = memory.held.get(String(id));
+  if (!row || row.token !== ctx.token) throw apiError("not_found");
+  if (row.state === "committed") return { status: "committed", response: row.result };
+  if (row.state === "cancelled") return { status: "cancelled", response: null };
+  if (ctx.now.getTime() - row.at > HELD_GIVE_UP_MS) {
+    row.state = "cancelled";
+    return { status: "cancelled", response: null };
+  }
+  row.state = "committed";
+  if (signatureOf(ctx.db, row.jobId) !== row.signature) {
+    row.result = {
+      mode: MODE,
+      transcript: row.input.text,
+      intent: "answer",
+      reply: R.jobChangedMeanwhile(),
+      card: errorCard(true),
+      ms: { stt: 0, nlu: 4, total: 4 },
+    };
+  } else {
+    row.result = withHeard(sayNow(ctx, row.input));
+  }
+  return { status: "committed", response: row.result };
+}
+
+function cancelHeld(ctx, id) {
+  const row = memory.held.get(String(id));
+  if (!row || row.token !== ctx.token) throw apiError("not_found");
+  if (row.state === "committed") return { status: "committed", response: row.result };
+  row.state = "cancelled";
+  return { status: "cancelled", response: null };
 }
 
 // ---- Undo --------------------------------------------------------------------------------------
@@ -1226,6 +1416,384 @@ function decide(ctx, updateId, body) {
   });
 }
 
+// ---- Hisaab, the chat, customers, export, held sentences ---------------------------------------
+
+/** The accounts and the chat are for a solo worker and a manager: a technician is refused. */
+function accountsOnly(ctx) {
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+}
+
+function hisaab(ctx, options) {
+  accountsOnly(ctx);
+  const current = ctx.today.slice(0, 7);
+  const month = options?.month ?? current;
+  if (!isMonth(month) || month > current) throw apiError("bad_request");
+  return hisaabOf(ctx.db, ctx.shop, ctx.today, month);
+}
+
+const chatOf = (ctx) => {
+  ctx.db.chats ??= {};
+  ctx.db.chats[ctx.user.id] ??= [];
+  return ctx.db.chats[ctx.user.id];
+};
+
+function chat(ctx) {
+  accountsOnly(ctx);
+  return { messages: chatOf(ctx).slice(-CHAT_KEPT) };
+}
+
+function ask(ctx, body) {
+  accountsOnly(ctx);
+  const hasText = typeof body?.text === "string";
+  const hasAudio = body?.audio !== null && body?.audio !== undefined;
+  if (hasText === hasAudio) throw apiError("bad_request");
+  // The mock has no speech service: a recording gets the "no mic here" line, and is not kept.
+  if (hasAudio) {
+    return {
+      mode: MODE,
+      transcript: null,
+      reply: R.noMic(),
+      result: null,
+      ms: { stt: 0, nlu: 0, total: 0 },
+    };
+  }
+  const text = body.text.trim();
+  if (!text) throw apiError("bad_request");
+  if ([...text].length > MAX_TEXT) throw apiError("too_large");
+  const { reply, result } = insightOf(ctx.db, ctx.shop, ctx.today, text);
+  const messages = chatOf(ctx);
+  const add = (fields) => {
+    ctx.db.seq.chat = (ctx.db.seq.chat ?? 0) + 1;
+    messages.push({ id: ctx.db.seq.chat, at: ctx.nowIso, ...fields });
+  };
+  add({ role: "user", text, reply: null, result: null });
+  add({ role: "app", text: reply.en, reply, result });
+  ctx.db.chats[ctx.user.id] = messages.slice(-CHAT_KEPT);
+  return { mode: MODE, transcript: null, reply, result, ms: { stt: 0, nlu: 4, total: 4 } };
+}
+
+function clearChat(ctx) {
+  accountsOnly(ctx);
+  ctx.db.chats ??= {};
+  ctx.db.chats[ctx.user.id] = [];
+  return null;
+}
+
+function customer(ctx, id) {
+  const wanted = jobId(id);
+  const row = ctx.db.customers.find((c) => c.id === wanted && c.shop_id === ctx.shop.id);
+  if (!row) throw apiError("not_found");
+  const jobs = listJobs(ctx.db, ctx.shop, ctx.today).filter((j) => j.customer_id === row.id);
+  const since = ctx.db.jobs
+    .filter((j) => j.shop_id === ctx.shop.id && !j.deleted && j.customer_id === row.id)
+    .map((j) => j.created_at)
+    .sort()[0];
+  const sum = (list, pick) => list.reduce((total, j) => total + pick(j), 0);
+  return {
+    customer: {
+      id: row.id,
+      name: row.name,
+      name_hi: row.name_hi ?? row.name,
+      place: row.place ?? null,
+      place_hi: row.place_hi ?? row.place ?? null,
+      phone: row.phone ?? null,
+      since: since ?? null,
+    },
+    jobs,
+    stats: {
+      jobs: jobs.length,
+      earned: sum(
+        jobs.filter((j) => j.status === "completed"),
+        (j) => j.total,
+      ),
+      paid: sum(jobs, (j) => j.paid),
+      pending: sum(jobs, (j) => j.due_amount),
+    },
+    latest: jobs[0] ? job(ctx, jobs[0].id) : null,
+  };
+}
+
+function mergeCustomer(ctx, id, body) {
+  accountsOnly(ctx);
+  const from = jobId(id);
+  const into = Number(body?.into);
+  if (!Number.isInteger(into) || into < 1 || into > 2147483647) throw apiError("bad_request");
+  const mine = (cid) => ctx.db.customers.find((c) => c.id === cid && c.shop_id === ctx.shop.id);
+  if (from === into || !mine(from) || !mine(into)) throw apiError("not_found");
+  for (const row of ctx.db.jobs) if (row.customer_id === from) row.customer_id = into;
+  for (const vehicle of ctx.db.vehicles)
+    if (vehicle.customer_id === from) vehicle.customer_id = into;
+  ctx.db.customers = ctx.db.customers.filter((c) => c.id !== from);
+  return { merged: true, into };
+}
+
+const exportJobs = (ctx, filters) => {
+  accountsOnly(ctx);
+  const rows = jobs(ctx, filters).jobs;
+  return { filename: "kaamkosh-jobs.csv", text: csvOfJobs(rows) };
+};
+
+// ---- Around the mic: hints, the morning line, the value strip, the bill, learned words ---------
+
+const LINE = (hi, en) => ({ hi, en });
+
+const HINTS = {
+  first_run: [
+    [
+      "नया जॉब, गुप्ता जी की स्कूटी, चेन बदली, आठ सौ",
+      "New job, Gupta ji's scooter, chain changed, 800",
+      "नया जॉब बनाएँ",
+      "Start a job",
+    ],
+    [
+      "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500 लिए",
+      "Sharma ji ki Swift, brake pad lagaye, 1500 liye",
+      "काम और पैसे बताएँ",
+      "Say work and money",
+    ],
+  ],
+  jobs: [
+    [
+      "नया जॉब, गुप्ता जी की स्कूटी, चेन बदली, आठ सौ",
+      "New job, Gupta ji's scooter, chain changed, 800",
+      "नया जॉब बनाएँ",
+      "Start a job",
+    ],
+    ["किसका पैसा बाकी है?", "Whose money is pending?", "बाकी की सूची", "The pending list"],
+    ["आज कितने जॉब बाकी हैं?", "How many jobs are open today?", "गिनती सुनें", "Hear the counts"],
+  ],
+  job: [
+    ["ब्रेक पैड लगाए, 1500", "Brake pad lagaye, 1500", "इस जॉब में जोड़ें", "Add to this job"],
+    ["500 रुपये लिए", "500 rupaye liye", "पैसे मिले", "Money received"],
+    ["यह जॉब राजू को दो", "Yeh job Raju ko do", "जॉब किसी को दें", "Give the job to someone"],
+  ],
+  hisaab: [
+    ["इस महीने कितना कमाया?", "Is mahine kitna kamaya?", "महीने की कमाई", "This month's earnings"],
+    ["किसका कितना बाकी है?", "Kiska kitna baaki hai?", "बाकी की सूची", "The pending list"],
+  ],
+  ask: [
+    ["पिछले हफ़्ते कितना आया?", "Pichhle hafte kitna aaya?", "हफ़्ते का हिसाब", "The week's accounts"],
+  ],
+};
+// A technician is not offered what only a manager does: giving a job to someone, the accounts.
+const MANAGER_HINT = /Raju ko do|kamaya|baaki|pending|aaya/i;
+
+function hints(ctx, screen) {
+  if (!HINT_SCREENS.has(screen)) throw apiError("bad_request");
+  const tech = ctx.user.role === "technician";
+  return {
+    screen,
+    hints: HINTS[screen]
+      .filter(([, en]) => !(tech && MANAGER_HINT.test(en)))
+      .map(([hi, en, whyHi, whyEn]) => ({ say: LINE(hi, en), why: LINE(whyHi, whyEn) })),
+  };
+}
+
+function brief(ctx) {
+  const all = jobs(ctx, {}).jobs;
+  const open = all.filter((j) => j.status !== "completed");
+  const dueToday = open.filter((j) => j.due === ctx.today).length;
+  const late = open.filter((j) => j.overdue).length;
+  const owing = all
+    .filter((j) => j.due_amount > 0 && (j.status === "completed" || j.payment === "pending"))
+    .sort((a, b) => b.due_amount - a.due_amount);
+  const tech = ctx.user.role === "technician";
+  const pendingTotal = tech ? null : owing.reduce((sum, j) => sum + j.due_amount, 0);
+  const partsEn = [];
+  const partsHi = [];
+  if (dueToday > 0) {
+    partsEn.push(`${dueToday} ${dueToday === 1 ? "job" : "jobs"} due today`);
+    partsHi.push(`आज ${dueToday} जॉब देने हैं`);
+  }
+  if (late > 0) {
+    partsEn.push(`${late} late`);
+    partsHi.push(`${late} देर से हैं`);
+  }
+  if (pendingTotal) {
+    partsEn.push(`${money(pendingTotal)} pending`);
+    partsHi.push(`${money(pendingTotal)} बाकी है`);
+  }
+  return {
+    line: partsEn.length > 0 ? LINE(partsHi.join(", "), partsEn.join(", ")) : null,
+    due_today: dueToday,
+    late,
+    pending_total: pendingTotal,
+    pending_jobs: tech
+      ? []
+      : owing.slice(0, 3).map((j) => ({
+          job_id: j.id,
+          title: j.labels.title,
+          due_amount: money(j.due_amount),
+        })),
+    say: [
+      { say: LINE("आज का काम बताओ", "What is due today?"), why: LINE("आज का काम", "Today's work") },
+      ...(tech
+        ? []
+        : [
+            {
+              say: LINE("सबका बाकी बताओ", "Tell me who owes"),
+              why: LINE("सूची सुनें", "Hear the list"),
+            },
+          ]),
+    ],
+  };
+}
+
+function today(ctx) {
+  const mine = (u) => u.author_id === ctx.user.id && !u.deleted_at;
+  const jobIds = new Set(ctx.db.jobs.filter((j) => j.shop_id === ctx.shop.id).map((j) => j.id));
+  const rows = ctx.db.updates.filter((u) => jobIds.has(u.job_id) && mine(u));
+  const sums = (list) => ({
+    sentences: list.length,
+    jobs: list.filter((u) => u.creates_job).length,
+    money: list
+      .filter((u) => u.amount_kind === "payment" || u.payment === "received")
+      .reduce((sum, u) => sum + (u.amount ?? 0), 0),
+  });
+  const day = sums(rows.filter((u) => istDay(u.at) === ctx.today));
+  const month = sums(rows.filter((u) => istDay(u.at).slice(0, 7) === ctx.today.slice(0, 7)));
+  const tech = ctx.user.role === "technician";
+  const line = (n) =>
+    LINE(
+      `${n.sentences} वाक्य, ${n.jobs} जॉब`,
+      `${n.sentences} sentences, ${n.jobs} ${n.jobs === 1 ? "job" : "jobs"}`,
+    );
+  return {
+    sentences: day.sentences,
+    jobs_saved: day.jobs,
+    money: tech ? null : day.money,
+    taps_saved: day.sentences * 4,
+    line: line(day),
+    month: {
+      sentences: month.sentences,
+      jobs: month.jobs,
+      money: tech ? null : month.money,
+      line: line(month),
+    },
+  };
+}
+
+/** The spellings the shop taught the app: one example is there from the start (a team shop). */
+function wordsOf(ctx) {
+  ctx.db.words ??= [];
+  ctx.db.words_seeded ??= [];
+  if (!ctx.db.words_seeded.includes(ctx.shop.id)) {
+    ctx.db.words_seeded.push(ctx.shop.id);
+    if (ctx.shop.kind !== "team") return [];
+    const customer = ctx.db.customers.find((c) => c.shop_id === ctx.shop.id);
+    if (customer) {
+      ctx.db.words.push({
+        shop_id: ctx.shop.id,
+        entity: "customer",
+        id: customer.id,
+        name: customer.name,
+        alias: `${customer.name}n`,
+      });
+    }
+  }
+  return ctx.db.words.filter((w) => w.shop_id === ctx.shop.id);
+}
+
+function words(ctx) {
+  accountsOnly(ctx);
+  return { words: wordsOf(ctx).map(({ shop_id: _shop, ...word }) => word) };
+}
+
+function deleteWord(ctx, word) {
+  accountsOnly(ctx);
+  const id = Number(word?.id);
+  if (
+    (word?.entity !== "customer" && word?.entity !== "vehicle") ||
+    !Number.isInteger(id) ||
+    id < 1 ||
+    typeof word?.alias !== "string" ||
+    word.alias === ""
+  ) {
+    throw apiError("bad_request");
+  }
+  wordsOf(ctx);
+  ctx.db.words = ctx.db.words.filter(
+    (w) =>
+      !(
+        w.shop_id === ctx.shop.id &&
+        w.entity === word.entity &&
+        w.id === id &&
+        w.alias === word.alias
+      ),
+  );
+  return { ok: true };
+}
+
+function bill(ctx, id, kind, options) {
+  accountsOnly(ctx);
+  const row = liveJob(ctx, jobId(id));
+  const summary = view(ctx, row);
+  const customer = byId(ctx.db.customers, row.customer_id);
+  const remind = kind === "remind";
+  const name = summary.customer ?? "";
+  const nameHi = summary.customer_hi ?? name;
+  const total = `${money(summary.total)}`;
+  const dueAmount = `${money(summary.due_amount)}`;
+  const text = LINE(
+    `नमस्ते ${nameHi}, ${ctx.shop.name} ${remind ? "की ओर से एक याद दिलाना" : "का बिल"}।\nकुल: ${total}\nबाकी: ${dueAmount}`,
+    `Hello ${name}, ${remind ? "a gentle reminder from" : "your bill from"} ${ctx.shop.name}.\nTotal: ${total}\nDue: ${dueAmount}`,
+  );
+  const phone = customer?.phone ?? null;
+  const send = options?.lang === "hi" ? text.hi : text.en;
+  return {
+    kind: remind ? "remind" : "bill",
+    text,
+    phone,
+    wa_url: phone
+      ? `https://wa.me/91${phone}?text=${encodeURIComponent(send)}${options?.lang === "hi" ? "&lang=hi" : ""}`
+      : null,
+    upi_url: null,
+    due: summary.due_amount,
+  };
+}
+
+/** A customer's phone or place, changed from the job's page (the server reads it as a sentence). */
+function editContact(ctx, id, edit) {
+  const row = liveJob(ctx, jobId(id));
+  const field = edit?.field;
+  const value = String(edit?.value ?? "").trim();
+  if ((field !== "phone" && field !== "place") || !value) throw apiError("bad_request");
+  if ([...value].length > MAX_TEXT) throw apiError("too_large");
+  if (ctx.user.role === "technician") return fail("edit_field", null, R.managerOnly());
+  const before = view(ctx, row);
+  const customer = byId(ctx.db.customers, row.customer_id);
+  if (!customer) return fail("edit_field", null, R.nothingToChange(), true);
+  const digits = value.replace(/\D/g, "");
+  if (field === "phone" && !/^[6-9]\d{9}$/.test(digits)) {
+    return fail("edit_field", null, R.badContact(), true);
+  }
+  const next = field === "phone" ? digits : value;
+  const old = field === "phone" ? customer.phone : customer.place;
+  if (old === next) return fail("edit_field", null, R.nothingToChange(), true);
+  const prev =
+    field === "phone"
+      ? { phone: customer.phone ?? null }
+      : { place: customer.place ?? null, place_hi: customer.place_hi ?? null };
+  if (field === "phone") customer.phone = next;
+  else {
+    customer.place = next;
+    customer.place_hi = next;
+  }
+  const change = logChange(ctx, row, null, field, old, next);
+  remember(
+    ctx,
+    { type: "edit", job_id: row.id, change_id: change.id, target: "customer", prev },
+    row,
+  );
+  return respond(
+    "edit_field",
+    null,
+    R.changed(before, field, old ?? null, next),
+    savedCard(ctx, row, { line: before.work, changes: [{ field, value: next }] }),
+    { [field]: old ?? null },
+  );
+}
+
 // ---- The door ----------------------------------------------------------------------------------
 
 const HANDLERS = {
@@ -1245,6 +1813,22 @@ const HANDLERS = {
   decide,
   myWork,
   passport,
+  hisaab,
+  chat,
+  ask,
+  clearChat,
+  customer,
+  mergeCustomer,
+  exportJobs,
+  commitHeld,
+  cancelHeld,
+  editContact,
+  hints,
+  brief,
+  today,
+  words,
+  deleteWord,
+  bill,
   signup,
   signupVerify,
 };

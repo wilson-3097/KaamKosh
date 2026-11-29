@@ -5,10 +5,18 @@
 
 import { newId } from "@/lib/ids.js";
 import { ApiError, toApiError } from "./errors.js";
+import { cleanFilters } from "./filters.js";
 import { liveAdapter } from "./live/index.js";
 import { installMockReset, mockAdapter, setMockDelay } from "./mock/index.js";
 
 export { ApiError, setMockDelay };
+
+/**
+ * The largest recording the server takes (bytes). A clip over it is refused with `too_large`
+ * (413), the same code as a sentence over 300 characters: check the clip first, and say
+ * "too long" when it is over, without asking the server.
+ */
+export const MAX_AUDIO_BYTES = 800000;
 
 /**
  * Which adapter an environment asks for. The tests always get the mock. Anything else gets it
@@ -145,22 +153,39 @@ export const api = {
   me: ({ timeoutMs } = {}) => call("me", [], false, null, given({ timeoutMs })),
   /** @returns {Promise<null>} */
   logout: () => call("logout", []),
-  /** @returns {Promise<{ jobs: import("./types.js").JobSummary[] }>} */
-  jobs: () => call("jobs", []),
+  /**
+   * The shop's jobs, whole or filtered (see ./filters.js). The counts are the whole shop's.
+   * @param {import("./filters.js").JobFilters} [filters]
+   * @returns {Promise<import("./types.js").JobList>}
+   */
+  jobs: (filters) => call("jobs", [cleanFilters(filters)]),
   /** @returns {Promise<import("./types.js").JobDetail>} */
   job: (id) => call("job", [id]),
-  /** @returns {Promise<import("./types.js").SayResponse>} */
+  /**
+   * Fix a field by typing: customer, vehicle, complaint or amount (`PATCH /api/jobs/:id`).
+   * A refusal (a locked job, a technician) comes back as a reply with `refused` set.
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
   editJob: (id, { field, value }) => call("editJob", [id, { field, value }], true),
+  /**
+   * Change the customer's phone or place, from the job's page. Manager or solo only; a
+   * technician's try comes back as a reply with `refused.code === "not_allowed"`.
+   * @param {number} jobId any job of that customer
+   * @param {{ field: "phone" | "place", value: string }} edit
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  editContact: (jobId, { field, value }) => call("editContact", [jobId, { field, value }], true),
   /**
    * @param {import("./types.js").SayRequest} request
    * @returns {Promise<import("./types.js").SayResponse>}
    */
-  say: ({ screen, source, text, audio, job_id, create, lang, hold, client_id }) =>
-    call("say", [{ screen, source, text, audio, job_id, create, lang, hold }], true, client_id),
-  /** Save a held sentence now. @returns {Promise<import("./types.js").SayResponse | null>} */
-  commitHeld: (id) => call("commitHeld", [id]),
-  /** Drop a held sentence. @returns {Promise<import("./types.js").SayResponse | null>} */
-  cancelHeld: (id) => call("cancelHeld", [id]),
+  say: ({ screen, source, text, audio, job_id, create, hold, in_cancel_window, lang, client_id }) =>
+    call(
+      "say",
+      [{ screen, source, text, audio, job_id, create, hold, in_cancel_window, lang }],
+      true,
+      client_id,
+    ),
   /** @returns {Promise<import("./types.js").SayResponse>} */
   undo: () => call("undo", [], true),
   /** @returns {Promise<import("./types.js").ManagerSummary | import("./types.js").SoloSummary>} */
@@ -178,6 +203,75 @@ export const api = {
   myWork: () => call("myWork", []),
   /** @returns {Promise<import("./types.js").Passport>} */
   passport: (passportToken) => call("passport", [passportToken]),
+  /**
+   * The accounts: a month ("YYYY-MM", this India month by default). Not for a technician.
+   * @param {{ month?: string }} [options]
+   * @returns {Promise<import("./types.js").Hisaab>}
+   */
+  hisaab: ({ month } = {}) => call("hisaab", [given({ month })]),
+  /** @returns {Promise<{ messages: import("./types.js").ChatMessage[] }>} oldest first */
+  chat: () => call("chat", []),
+  /**
+   * A question to the accounts chat: typed or recorded. Saves the question and the answer.
+   * @param {{ text?: string, audio?: Blob, client_id?: string }} request
+   * @returns {Promise<import("./types.js").AskResponse>}
+   */
+  ask: ({ text, audio, client_id }) => call("ask", [given({ text, audio })], true, client_id),
+  /** @returns {Promise<null>} */
+  clearChat: () => call("clearChat", []),
+  /** @returns {Promise<import("./types.js").CustomerPage>} */
+  customer: (id) => call("customer", [id]),
+  /** @returns {Promise<{ merged: true, into: number }>} */
+  mergeCustomer: (id, { into }) => call("mergeCustomer", [id, { into }]),
+  /**
+   * The jobs as a CSV file: the same filters as `jobs(filters)`, so "Export these 12 jobs" sends
+   * what is on screen. No filters: the whole shop. Not for a technician (403 not_allowed).
+   * @param {import("./filters.js").JobFilters} [filters]
+   * @returns {Promise<{ filename: string, blob: Blob }>}
+   */
+  exportJobs: async (filters) => {
+    const file = await call("exportJobs", [cleanFilters(filters)]);
+    return {
+      filename: file.filename,
+      blob: file.blob ?? new Blob([file.text ?? ""], { type: "text/csv;charset=utf-8" }),
+    };
+  },
+  /**
+   * Save a held sentence now. Safe to repeat. `outcome` is "saved", "drifted" (the job changed
+   * meanwhile, nothing saved) or "gave_up" (the server dropped it); a 409 `in_progress` means
+   * the server is saving it right now: ask again.
+   * @returns {Promise<import("./types.js").HeldResult>}
+   */
+  commitHeld: (id) => call("commitHeld", [id]),
+  /** Drop a held sentence. Safe to repeat. `outcome` is "cancelled" (or "saved" if it had been
+   * saved already). @returns {Promise<import("./types.js").HeldResult>} */
+  cancelHeld: (id) => call("cancelHeld", [id]),
+  /**
+   * "Try saying" sentences for a screen.
+   * @param {"first_run" | "jobs" | "job" | "hisaab" | "ask"} screen
+   * @returns {Promise<import("./types.js").Hints>}
+   */
+  hints: (screen) => call("hints", [screen]),
+  /** The morning line. @returns {Promise<import("./types.js").Brief>} */
+  brief: () => call("brief", []),
+  /** The value strip. @returns {Promise<import("./types.js").TodayStrip>} */
+  today: () => call("today", []),
+  /** The spellings the shop taught the app. Not for a technician. */
+  words: () => call("words", []),
+  /**
+   * Forget one learned spelling. Not for a technician.
+   * @param {{ entity: "customer" | "vehicle", id: number, alias: string }} word
+   * @returns {Promise<{ ok: true }>}
+   */
+  deleteWord: ({ entity, id, alias }) => call("deleteWord", [{ entity, id, alias }]),
+  /**
+   * The bill or the reminder message for a job, ready to send. Not for a technician.
+   * @param {number} jobId
+   * @param {"bill" | "remind"} kind
+   * @param {{ lang?: "hi" | "en" }} [options] "hi" makes the WhatsApp link carry the Hindi text
+   * @returns {Promise<import("./types.js").BillMessage>}
+   */
+  bill: (jobId, kind, { lang } = {}) => call("bill", [jobId, kind, given({ lang })]),
   /** @returns {Promise<{ otp: string }>} */
   signup: ({ mobile, name }) => call("signup", [{ mobile, name }]),
   /** @returns {Promise<import("./types.js").LoginResponse>} */

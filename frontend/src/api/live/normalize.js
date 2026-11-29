@@ -51,9 +51,45 @@ export function normalizeJob(job) {
 
 const jobsOf = (list) => listOf(list).map(normalizeJob);
 
-/** GET /api/jobs. */
+/** The tab counts of the whole shop: every tab is there, a missing one is 0. */
+const COUNT_KEYS = [
+  "all",
+  "open",
+  "new",
+  "in_progress",
+  "waiting_parts",
+  "late",
+  "completed_today",
+  "pending",
+  "this_week",
+  "mine",
+];
+
+/**
+ * GET /api/jobs. `counts` has every tab (the whole shop's, whatever the filters). `groups` are
+ * the rows shown by India day, `{ day, label, ids }`; with an amount sort there is one group with
+ * an empty label (`flat: true`: a plain list, no day header). `shown`: how many rows came back.
+ */
 export function normalizeJobs(answer) {
-  return { ...(isObject(answer) ? answer : {}), jobs: jobsOf(answer?.jobs) };
+  const jobs = jobsOf(answer?.jobs);
+  const counts = Object.fromEntries(
+    COUNT_KEYS.map((key) => [key, Number(answer?.counts?.[key]) || 0]),
+  );
+  const ids = new Set(jobs.map((job) => job.id));
+  // A group never names a job that is not in `jobs`.
+  const groups = listOf(answer?.groups).map((group) => ({
+    day: group?.day ?? "",
+    label: group?.label ?? { hi: "", en: "" },
+    ids: listOf(group?.ids).filter((id) => ids.has(id)),
+  }));
+  return {
+    ...(isObject(answer) ? answer : {}),
+    jobs,
+    counts,
+    groups,
+    shown: jobs.length,
+    flat: groups.length === 1 && !groups[0].label?.en && !groups[0].label?.hi,
+  };
 }
 
 // The screens say "yes" and "no" to a cost request, and null while it waits.
@@ -106,6 +142,9 @@ export function normalizeTimelineItem(item) {
     text,
     said: item.amount_kind === "cost" ? saidCost(item, text) : null,
     work: item.work ?? null,
+    transcript_t: item.transcript_t ?? null,
+    diagnosis_t: item.diagnosis_t ?? null,
+    work_done_t: item.work_done_t ?? null,
     author_hi: item.author_hi ?? item.author,
     reason: item.reason ?? null,
     old_amount: item.old_amount ?? null,
@@ -118,23 +157,84 @@ export function normalizeTimelineItem(item) {
   };
 }
 
-/** GET /api/jobs/:id. */
+/** unpaid / part paid / paid: read from `payment`, never from `due_amount` (older rows are stale). */
+export function paymentStateOf(job) {
+  if (job?.payment === "received") return "paid";
+  if (job?.payment === "partial") return "partial";
+  return "unpaid";
+}
+
+/**
+ * GET /api/jobs/:id as a form. `job` gains `payment_state` ("unpaid" | "partial" | "paid"), `estimate` (the newest live estimate, `{ amount, update_id, at }`, or null),
+ * `amount_kind` ("total" when the job has a total, "estimate" when only an estimate is said, else
+ * null), `confirm` (`{ state, by, by_hi, at }`) and `discount` (derived only from items). Beside
+ * `changes` (the API's rows) comes `log`, the same rows as `{ field, before, after, by, at }`.
+ */
 export function normalizeJobDetail(detail) {
   if (!isObject(detail)) return detail;
   const job = normalizeJob(detail.job);
+  const timeline = listOf(detail.timeline).map(normalizeTimelineItem);
+  const items = listOf(detail.items);
   return {
     ...detail,
-    job: isObject(job)
-      ? {
-          ...job,
-          complaint: job.complaint ?? null,
-          complaint_t: job.complaint_t ?? null,
-          place: job.place ?? null,
-          place_hi: job.place_hi ?? job.place ?? null,
-        }
-      : job,
-    timeline: listOf(detail.timeline).map(normalizeTimelineItem),
+    job: isObject(job) ? formOf(job, timeline, items) : job,
+    neighbors: {
+      prev_id: detail.neighbors?.prev_id ?? null,
+      next_id: detail.neighbors?.next_id ?? null,
+    },
+    timeline,
     changes: listOf(detail.changes),
+    log: listOf(detail.changes).map((change) => ({
+      id: change.id,
+      update_id: change.update_id ?? null,
+      field: change.field,
+      before: change.old_value ?? null,
+      after: change.new_value ?? null,
+      by: change.by ?? null,
+      by_hi: change.by_hi ?? change.by ?? null,
+      at: change.at,
+    })),
+    items,
+    items_total: items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+    earlier: listOf(detail.earlier),
+  };
+}
+
+/** The job's own fields, and the ones its form draws that the API does not send. */
+function formOf(job, timeline, items) {
+  const live = timeline.filter((row) => !row.deleted_at);
+  const estimateRow = live.find((row) => row.amount_kind === "estimate" && row.amount > 0);
+  const total = job.total ?? 0;
+  const sum = items.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+  const confirmState = job.confirmed
+    ? "confirmed"
+    : job.status === "completed"
+      ? "awaiting"
+      : "not_ready";
+  return {
+    ...job,
+    complaint: job.complaint ?? null,
+    complaint_t: job.complaint_t ?? null,
+    place: job.place ?? null,
+    place_hi: job.place_hi ?? job.place ?? null,
+    visit_number: job.visit_number ?? null,
+    visit_time: job.visit_time ?? null,
+    paid: job.paid ?? 0,
+    advance: job.advance ?? 0,
+    due_amount: job.due_amount ?? 0,
+    payment_state: paymentStateOf(job),
+    estimate: estimateRow
+      ? { amount: estimateRow.amount, update_id: estimateRow.id, at: estimateRow.at }
+      : null,
+    amount_kind: total > 0 ? "total" : estimateRow ? "estimate" : null,
+    // The API has no discount field: with line items it is what they add up to above the total.
+    discount: items.length > 0 && sum > total && total > 0 ? sum - total : null,
+    confirm: {
+      state: confirmState,
+      by: job.confirmed_by ?? null,
+      by_hi: job.confirmed_by_hi ?? job.confirmed_by ?? null,
+      at: job.confirmed_at ?? null,
+    },
   };
 }
 
@@ -260,14 +360,112 @@ export function normalizeCard(card, { team = false, replyParts = null } = {}) {
   return card;
 }
 
+// The server's own line for a payment said twice: nothing was added, "phir se" adds it.
+const REPEAT_PAYMENT = /was just saved|दोबारा|फिर से/i;
+
+/** `heard`: the sentence with its marked spans. A span that does not fit the text is dropped. */
+export function normalizeHeard(heard) {
+  if (!isObject(heard) || typeof heard.text !== "string") return null;
+  const length = heard.text.length;
+  let edge = 0;
+  const spans = listOf(heard.spans)
+    .filter(
+      (span) =>
+        isObject(span) &&
+        Number.isInteger(span.start) &&
+        Number.isInteger(span.end) &&
+        span.start >= 0 &&
+        span.end > span.start &&
+        span.end <= length,
+    )
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+    // No overlap: the first of two spans that cross is kept.
+    .filter((span) => {
+      if (span.start < edge) return false;
+      edge = span.end;
+      return true;
+    })
+    .map((span) => ({ ...span, value: span.value ?? null }));
+  return { text: heard.text, spans };
+}
+
+/**
+ * What a SayResponse carries beside its card, made always present: `heard` (null or
+ * `{ text, spans }`), `reply_lang` ("hi" | "en" | null), `insight` (null or `{ reply, result }`),
+ * `held` (null or `{ id, line, commit_after_ms }`), `refused` (the receipt's reason when nothing
+ * was saved, else null), `repeatPayment` and the receipt with its changes as before/after.
+ * Safe to run twice (the mock runs it on its own answers).
+ */
+export function finishSay(response) {
+  if (!isObject(response)) return response;
+  const receipt = isObject(response.receipt) ? normalizeReceipt(response.receipt) : null;
+  const out = {
+    ...response,
+    heard: normalizeHeard(response.heard),
+    reply_lang:
+      response.reply_lang === "hi" || response.reply_lang === "en" ? response.reply_lang : null,
+    insight:
+      isObject(response.insight) && isObject(response.insight.result)
+        ? {
+            reply: response.insight.reply ?? response.reply ?? null,
+            result: response.insight.result,
+          }
+        : null,
+    held:
+      isObject(response.held) && typeof response.held.id === "string"
+        ? {
+            id: response.held.id,
+            line: response.reply ?? null,
+            commit_after_ms: Number.isFinite(response.held.commit_after_ms)
+              ? response.held.commit_after_ms
+              : 4000,
+          }
+        : null,
+    refused: receipt?.status === "failed" ? receipt.reason : null,
+    repeatPayment:
+      response.card?.kind === "error" && REPEAT_PAYMENT.test(String(response.reply?.en ?? "")),
+  };
+  if (receipt) out.receipt = receipt;
+  return out;
+}
+
 /** A SayResponse (say, undo, the taps, a typed fix). `team`: the session is a service centre's. */
 export function normalizeSay(response, { team = false } = {}) {
   if (!isObject(response)) return response;
-  return {
+  return finishSay({
     ...response,
     transcript: response.transcript ?? null,
     reply: response.reply ?? null,
     card: normalizeCard(response.card, { team, replyParts: response.reply_parts ?? null }),
+  });
+}
+
+/** A receipt: its job cleaned like any other job, its lists always lists. */
+export function normalizeReceipt(receipt) {
+  if (!isObject(receipt)) return receipt;
+  return {
+    ...receipt,
+    // `from` and `to` are the API's names; `before` and `after` say the same for the screens.
+    changes: listOf(receipt.changes).map((change) =>
+      isObject(change)
+        ? {
+            ...change,
+            from: change.from ?? null,
+            to: change.to ?? null,
+            before: change.from ?? null,
+            after: change.to ?? null,
+          }
+        : change,
+    ),
+    created: listOf(receipt.created),
+    updated: listOf(receipt.updated),
+    removed: listOf(receipt.removed),
+    warnings: listOf(receipt.warnings),
+    next: listOf(receipt.next),
+    items: listOf(receipt.items),
+    reason: receipt.reason ?? null,
+    job: receipt.job ? normalizeJob(receipt.job) : null,
+    money: receipt.money ?? null,
   };
 }
 
@@ -285,9 +483,19 @@ export function normalizeSummary(summary) {
     to_confirm: awaiting.length,
     ...(isObject(summary.counts) ? summary.counts : {}),
   };
+  const lists = {
+    tiles: {
+      ...tiles,
+      open: jobsOf(tiles.open),
+      overdue: jobsOf(tiles.overdue),
+      waiting_parts: jobsOf(tiles.waiting_parts),
+      awaiting_ok: awaiting,
+    },
+  };
   if (summary.kind === "solo") {
     return {
       ...summary,
+      ...lists,
       counts,
       month: summary.month ?? "",
       received: summary.received ?? 0,
@@ -299,12 +507,14 @@ export function normalizeSummary(summary) {
   }
   return {
     ...summary,
+    ...lists,
     kind: "manager",
     counts,
     to_confirm: awaiting,
     by_technician: listOf(summary.by_technician).map((person) => ({
       ...person,
       name_hi: person.name_hi ?? person.name,
+      done_today: person.done_today ?? 0,
     })),
   };
 }
@@ -320,9 +530,15 @@ export function normalizeMyWork(work) {
   }));
   const url = typeof work.passport_url === "string" ? work.passport_url : "";
   const fromUrl = url.split("/").filter(Boolean).pop() ?? "";
+  const counts = isObject(work.counts) ? work.counts : {};
   return {
     ...work,
     count: work.count ?? rows.length,
+    counts: {
+      employer: counts.employer ?? rows.filter((row) => row.stamp === "employer").length,
+      self: counts.self ?? rows.filter((row) => row.stamp !== "employer").length,
+      since: counts.since ?? rows.at(-1)?.at ?? null,
+    },
     rows,
     passport_url: url,
     passport_token: work.passport_token || fromUrl,
@@ -339,5 +555,167 @@ export function normalizePassport(page) {
     trade: page.trade ?? null,
     count: page.count ?? rows.length,
     rows,
+  };
+}
+
+// ---- Hisaab, the chat, a customer's page, a held sentence ---------------------------------------
+
+/** GET /api/hisaab: the lists are always lists; the API has no Devanagari form of a name. */
+export function normalizeHisaab(answer) {
+  if (!isObject(answer)) return answer;
+  const earned = isObject(answer.earned) ? answer.earned : {};
+  const people = isObject(answer.people) ? answer.people : {};
+  return {
+    ...answer,
+    earned: {
+      ...earned,
+      value: earned.value ?? 0,
+      jobs: earned.jobs ?? 0,
+      average: earned.average ?? null,
+      last_month: earned.last_month ?? 0,
+    },
+    months: listOf(answer.months),
+    work_types: listOf(answer.work_types),
+    people: {
+      ...people,
+      rows: listOf(people.rows).map((row) => ({ ...row, name_hi: row.name })),
+    },
+  };
+}
+
+/** One message of the chat: a question has no reply and no result. */
+function normalizeMessage(message) {
+  if (!isObject(message)) return message;
+  return { ...message, reply: message.reply ?? null, result: message.result ?? null };
+}
+
+/** GET /api/ask. */
+export function normalizeChat(answer) {
+  return {
+    ...(isObject(answer) ? answer : {}),
+    messages: listOf(answer?.messages).map(normalizeMessage),
+  };
+}
+
+/** POST /api/ask. */
+export function normalizeAsk(answer) {
+  if (!isObject(answer)) return answer;
+  return { ...answer, transcript: answer.transcript ?? null, result: answer.result ?? null };
+}
+
+/** GET /api/customers/:id. */
+export function normalizeCustomer(page) {
+  if (!isObject(page)) return page;
+  const customer = isObject(page.customer) ? page.customer : {};
+  const stats = isObject(page.stats) ? page.stats : {};
+  return {
+    ...page,
+    customer: {
+      ...customer,
+      name_hi: customer.name_hi ?? customer.name,
+      place: customer.place ?? null,
+      place_hi: customer.place_hi ?? customer.place ?? null,
+      phone: customer.phone ?? null,
+      since: customer.since ?? null,
+    },
+    jobs: jobsOf(page.jobs),
+    stats: {
+      jobs: stats.jobs ?? 0,
+      earned: stats.earned ?? 0,
+      paid: stats.paid ?? 0,
+      pending: stats.pending ?? 0,
+    },
+    latest: page.latest ? normalizeJobDetail(page.latest) : null,
+  };
+}
+
+/** The commit-time refusal's line: the job changed after the sentence was read back. */
+const DRIFT_LINE = /changed meanwhile|बीच जॉब बदल/i;
+
+/**
+ * POST /api/held/:id/commit and /cancel: `{ status, response, outcome }`. `outcome` tells the
+ * four endings apart:
+ *   "saved"     the sentence was saved (the response is the normal saved reply);
+ *   "drifted"   the commit-time refusal: "The job changed meanwhile, nothing was saved" (the
+ *               response carries an error card and the server's own line);
+ *   "cancelled" a cancel went through (the response is null);
+ *   "gave_up"   a commit that finds the sentence cancelled: the server dropped it after two
+ *               minutes of failing, or another phone cancelled it. Nothing was saved.
+ */
+export function normalizeHeld(result, { team = false, call = "commit" } = {}) {
+  if (!isObject(result)) return result;
+  const response = result.response ? normalizeSay(result.response, { team }) : null;
+  let outcome;
+  if (result.status === "cancelled") outcome = call === "cancel" ? "cancelled" : "gave_up";
+  else if (
+    response &&
+    response.card?.kind === "error" &&
+    (!response.receipt || DRIFT_LINE.test(String(response.reply?.en ?? "")))
+  )
+    outcome = "drifted";
+  else outcome = "saved";
+  return { ...result, response, outcome };
+}
+
+// ---- Around the mic: hints, the morning line, the value strip, the bill, learned words ----------
+
+const lineOr = (value) => (isObject(value) ? value : null);
+
+/** GET /api/hints?screen=: "Try saying" chips. */
+export function normalizeHints(answer) {
+  const hints = listOf(answer?.hints)
+    .filter((row) => isObject(row) && isObject(row.say))
+    .map((row) => ({ say: row.say, why: lineOr(row.why) }));
+  return { screen: answer?.screen ?? "", hints };
+}
+
+/** GET /api/brief: `line` is null when there is nothing to say. */
+export function normalizeBrief(answer) {
+  return {
+    line: lineOr(answer?.line),
+    due_today: Number(answer?.due_today) || 0,
+    late: Number(answer?.late) || 0,
+    pending_total: answer?.pending_total ?? null,
+    pending_jobs: listOf(answer?.pending_jobs),
+    say: listOf(answer?.say).filter((row) => isObject(row) && isObject(row.say)),
+  };
+}
+
+/** GET /api/today: `money` is null for a technician. */
+export function normalizeToday(answer) {
+  const month = isObject(answer?.month) ? answer.month : {};
+  return {
+    sentences: Number(answer?.sentences) || 0,
+    jobs_saved: Number(answer?.jobs_saved) || 0,
+    money: answer?.money ?? null,
+    taps_saved: Number(answer?.taps_saved) || 0,
+    line: lineOr(answer?.line),
+    month: {
+      sentences: Number(month.sentences) || 0,
+      jobs: Number(month.jobs) || 0,
+      money: month.money ?? null,
+      line: lineOr(month.line),
+    },
+  };
+}
+
+/** GET /api/words: the spellings the shop has taught the app. */
+export function normalizeWords(answer) {
+  return {
+    words: listOf(answer?.words).filter(
+      (row) => isObject(row) && (row.entity === "customer" || row.entity === "vehicle"),
+    ),
+  };
+}
+
+/** GET /api/jobs/:id/bill: `wa_url` and `upi_url` are null when they cannot be made. */
+export function normalizeBill(answer) {
+  return {
+    kind: answer?.kind === "remind" ? "remind" : "bill",
+    text: isObject(answer?.text) ? answer.text : { hi: "", en: "" },
+    phone: answer?.phone ?? null,
+    wa_url: answer?.wa_url ?? null,
+    upi_url: answer?.upi_url ?? null,
+    due: Number(answer?.due) || 0,
   };
 }
