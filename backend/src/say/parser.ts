@@ -523,6 +523,12 @@ const MISTAKE_WORDS = new Set(["galti", "galat", "ghalat", "गलती", "ग�
 const WROTE_WORDS = new Set(
   "likha likhi likhe likh daala dala daal bhara bhar लिखा लिखी लिखे लिख डाला डाल भरा भर".split(" "),
 );
+/** Words that may stand beside "baaki 1200 kal denge" and still leave it only a note about what is owed. */
+const DUE_FILLER = new Set(
+  "kaam ho gaya hua hui ji ka ki ke ne kal parso baad mein me denge dega degi dena dene hai hain ab tak ko se shaam subah abhi bhi baaki baki ye wo woh bas sirf".split(
+    " ",
+  ),
+);
 const ADVANCE_WORDS = new Set(["advance", "एडवांस"]);
 const TIME_UNITS = new Set(
   "din dino ghante ghanta minute min mins hafte hafta mahine mahina saal baje days day hours hour weeks week दिन घंटे घंटा मिनट हफ्ते हफ्ता महीने साल बजे".split(
@@ -1655,6 +1661,25 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.amount_kind = null;
         f.payment = null;
       }
+      // "Tiwari ji ka kaam ho gaya, baaki 1200 kal denge": only the amount still due is said, with no other work.
+      // Marked for the apply step, which knows whether the customer already owes (then it is a note, not a bill).
+      if (
+        resolved === "update_job" &&
+        first &&
+        r.amounts.length === 1 &&
+        !r.split &&
+        r.discount === null &&
+        (matchAt(r.tokens, first.start - 1, PENDING) === 1 ||
+          matchAt(r.tokens, first.end, PENDING) > 0) &&
+        !f.diagnosis &&
+        !f.needs &&
+        (f.work_done ?? "")
+          .toLowerCase()
+          .split(/[\s,]+/)
+          .filter((w) => w !== "")
+          .every((w) => DUE_FILLER.has(w))
+      )
+        u.due_only = true;
       if (r.discount !== null && resolved === "update_job") {
         u.discount = r.discount;
         f.amount = null;

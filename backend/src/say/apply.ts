@@ -399,6 +399,32 @@ export async function applyUpdate(
 ): Promise<Outcome & { change: LastChange | null }> {
   const solo = (await shop.shop()).kind === "solo";
   const asks = opts.asks && !solo;
+  // A lone "baaki 1200" for a solo customer who already owes: a note on that debt, never a second bill
+  if (solo && u.due_only && found.kind === "customer" && FEATURES.includes("money")) {
+    const owed = await unpaidOf(found, shop);
+    const newest = owed.at(-1);
+    if (newest) {
+      const job = await shop.summary(newest.id);
+      return {
+        reply: reply.dueNoted(job.customer ?? "?", job.customer_hi, job.number, job.due_amount),
+        card: {
+          kind: "answer",
+          about: null,
+          list: [
+            {
+              title: jobTitle(job),
+              subtitle: jobSubtitle(job),
+              amount: null,
+              payment: null,
+              job_id: job.id,
+              job,
+            },
+          ],
+        },
+        change: null,
+      };
+    }
+  }
   let paymentNote = isPaymentNote(u);
   const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed

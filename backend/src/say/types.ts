@@ -105,6 +105,9 @@ export type Understood = {
   visit_time?: string | null;
   /** "500 liye, 200 baaki": the part paid now. `fields.amount` is then the bill, 700; the rest (200) is due. */
   paid_now?: number;
+  /** "kaam ho gaya, baaki 1200 kal denge": only an amount still due is said. For a customer who already owes, it is a
+   * note on that debt and saves nothing; with no unpaid job it is a new debt entry as always. Rules only. */
+  due_only?: boolean;
   /** "100 kam kiye": rupees taken off the bill. Read by the rules only; `fields.amount` is then null. */
   discount?: number;
   fields: {

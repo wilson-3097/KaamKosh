@@ -383,6 +383,12 @@ export const r35 = (n: number, sum: number): Line =>
         hi: `${n} जॉब का पैसा बाकी है, कुल ${grouped(sum)} रुपये।`,
         en: `${count(n, "job")} unpaid, ₹${grouped(sum)} in all.`,
       };
+/** A lone "baaki 1200" for a customer who already owes: noted, nothing new saved. */
+export const dueNoted = (who: string, whoHi: string | null, n: number, due: number): Line => ({
+  // a Hindi line carries no Latin letters, so a name only typed in Latin is left out of it
+  hi: `${whoHi && !/[A-Za-z]/.test(whoHi) ? `${whoHi}: ` : ""}जॉब ${n} पर ${grouped(due)} रुपये बाकी हैं। कुछ नया नहीं लिखा।`,
+  en: `${who} still owes ₹${grouped(due)} on job ${n}. Nothing new was saved.`,
+});
 /** The मिले button on a job whose payment is not pending (no design number). */
 export const nothingPending = (): Line => ({
   hi: "इस जॉब का कोई पैसा बाकी नहीं है।",

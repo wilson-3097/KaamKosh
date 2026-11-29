@@ -325,6 +325,10 @@ const CALLS: Record<string, unknown[][]> = {
     [2, 3800],
   ],
   nothingPending: [[]],
+  dueNoted: [
+    ["Tiwari ji", "तिवारी जी", 114, 1200],
+    ["Tiwari ji", "Tiwari ji", 114, 1200],
+  ],
   costDecided: [
     [
       {

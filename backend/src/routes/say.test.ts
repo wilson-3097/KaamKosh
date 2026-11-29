@@ -1791,3 +1791,31 @@ test("a solo 'hata do' and 'amount N kar do' reach the named customer's newest j
   assert.equal(gone.card?.kind, "done");
   assert.equal(await jobs(), (n0 ?? 0) - 1);
 });
+
+test("a solo lone 'baaki 1200' for a customer who owes is a note, not a second bill; for a new customer it is a debt entry (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Tiwari ji ke yahan wiring ka kaam, 4200 total, 3000 mile" });
+  const count = async (name: string) =>
+    (
+      await kit.db.query<{ n: number; due: number }>(
+        "SELECT count(*)::int AS n, coalesce(sum(total - paid), 0)::int AS due FROM job WHERE deleted_at IS NULL AND customer_id IN (SELECT id FROM customer WHERE name = $1)",
+        [name],
+      )
+    )[0];
+  const before = await count("Tiwari ji");
+  assert.equal(before?.due, 1200);
+  const r = await kit.say(imran, { text: "Tiwari ji ka kaam ho gaya baaki 1200 kal denge" });
+  assert.equal(r.card?.kind, "answer");
+  assert.match(r.reply?.en ?? "", /still owes ₹1,200 on job/);
+  const after = await count("Tiwari ji");
+  assert.deepEqual(
+    [after?.n, after?.due],
+    [before?.n, 1200],
+    "no second job, the money is not counted twice",
+  );
+  // a customer with no unpaid job: the amount is a new debt entry, as before
+  const fresh = await kit.say(imran, { text: "Kapoor ji ka baaki 800" });
+  assert.equal(fresh.card?.kind, "saved");
+  assert.equal((await count("Kapoor ji"))?.due, 800);
+});
