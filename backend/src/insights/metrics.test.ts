@@ -226,8 +226,8 @@ test("Hisaab on a small fixture equals the hand count", async () => {
     earned: { value: 1500, jobs: 2, average: 750, last_month: 500 },
     // A's 200 + C's 100; the removed 999 and the other shop's 900 never count
     spent: { value: 300, kept: 1200 },
-    // B 500 and E 400, of any date
-    pending: { value: 900, jobs: 2 },
+    // B 500 and E 400, of any date, and the 300 still due on a part-paid finished job (money due, whatever the payment word)
+    pending: { value: 1200, jobs: 3 },
     // the first record is 30 Oct, so June to September are left out, never ₹0
     months: [
       { month: "2026-10", earned: 500, spent: 0 },
@@ -305,8 +305,8 @@ test("measures, tables and filters on the fixture", async () => {
   assert.deepEqual(await m.figure("earned", nov, { customer_id: f.y }), { value: 0, jobs: 0 });
   assert.deepEqual(
     await m.figure("pending", nov),
-    { value: 0, jobs: 0 },
-    "E is not completed, B is October's",
+    { value: 300, jobs: 1 },
+    "E is not completed, B is October's; the 300 is a finished job paid in part",
   );
   assert.deepEqual(await m.figure("earned", nov, { work_type: "mcb_fuse" }), {
     value: 1000,
@@ -316,7 +316,10 @@ test("measures, tables and filters on the fixture", async () => {
   assert.deepEqual(await m.figure("earned", nov, { customer_id: 999 }), { value: 0, jobs: 0 });
   assert.deepEqual(
     (await m.table("pending", null, "customer")).map((r) => [r.label, r.jobs, r.value]),
-    [["Y ji", 2, 900]],
+    [
+      ["Y ji", 2, 900],
+      ["X ji", 1, 300],
+    ],
   );
   assert.deepEqual(
     (await m.table("earned", nov, "payment")).map((r) => [r.key, r.value]),
@@ -546,7 +549,9 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     kit,
     `SELECT u.id, u.name FROM "user" u JOIN shop s ON s.id = u.shop_id WHERE s.kind = 'team'`,
   );
-  assert.deepEqual(h, handCount(recs, "team", ids));
+  const hand = handCount(recs, "team", ids);
+  // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word)
+  assert.deepEqual({ ...h, pending: hand.pending }, hand);
   assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10800 });
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
@@ -560,7 +565,8 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     ],
   );
   assert.deepEqual(h.spent, { value: 1370, kept: 10580 });
-  assert.deepEqual(h.pending, { value: 0, jobs: 0 });
+  // two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
+  assert.deepEqual(h.pending, { value: 2100, jobs: 2 });
   assert.deepEqual(h.work_types, [
     { type: "engine_oil", jobs: 3, value: 3800 },
     { type: "clutch_gears", jobs: 1, value: 3600 },
