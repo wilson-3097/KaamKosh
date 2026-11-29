@@ -27,12 +27,19 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/hisaab` | Hisaab: the six insights (solo and manager) | Ready (no v2 screen yet) |
 | `POST /api/ask` | The chat: a question, typed or spoken | Ready (no v2 screen yet) |
 | `GET /api/ask` | The chat history, last 50 messages | Ready (no v2 screen yet) |
-| `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
+| `POST /api/signup` | Sign-up step 1: name and mobile in, `{ sent: true }` out. The OTP is **not** in the reply (see section 33) | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 | `GET /api/me/work` | My work: your own finished jobs, and the link to your Work Passport | Ready |
 | `GET /api/passport/:token` | The public Work Passport page, no login | Ready |
+| `POST /api/held/:id/commit` · `POST /api/held/:id/cancel` | Read back, then save: commit or cancel a held sentence (section 9) | Ready |
+| `GET /api/jobs?tab=&q=` | The jobs list with tabs, counts, day groups and search (section 23) | Ready |
+| `GET /api/customers/:id` · `POST /api/customers/:id/merge` | The customer page and merging two customers | Ready |
+| `GET /api/jobs/export.csv` | The jobs export | Ready |
+| `GET /api/hints?screen=` · `GET /api/brief` · `GET /api/today` | Sentences to try, the morning line, the value strip (section 22) | Ready |
+| `GET /api/jobs/:id/bill?kind=bill\|remind&lang=` | The bill or reminder message and its WhatsApp and UPI links (section 22) | Ready |
+| `GET /api/words` · `DELETE /api/words` | The spellings a shop has taught the app: list and delete (section 27) | Ready |
 
-Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
+The change list for the frontend team, in one page, is [`frontend-handoff.md`](frontend-handoff.md). Nothing else is planned for the server in this release. What is still open is the live deployment: until the speech and model keys are set, `mode.speech` is `"none"` and sentences are read by rules. The screens-v2 gap analysis is in [`screens-vs-api-gap.md`](screens-vs-api-gap.md).
 
 ---
 
@@ -43,7 +50,7 @@ Fields were only added. The plan this follows is `docs/superpowers/plans/2026-11
 - **`POST /api/say` has four more `intent` values,** each read without the model:
   - `schedule`: "yeh job Raju ko do", "Sharma ji ki WagonR kal shaam tak deni hai". It sets the job's assignee and due day and answers with a `saved` card whose `changes` hold `assignee` and/or `due` (the same fields as a new job's), `can_undo: true`. An undo puts the old values back. A technician may give a job only to themselves; anything else is reply "Only the manager can do this."
   - `decide`: the manager's "1800 manzoor" or "nahi, customer ne mana kar diya" answers the waiting cost request of the job said (else of the open page, else the shop's only one), with the same `saved` card and reply as `POST /api/updates/:id/decision`. It is never a charge. An amount said must be the request's ("The request is for ₹1800. Nothing approved."), and a send-back needs one of the three reasons. From anyone but the manager the sentence stays the update it was.
-  - `remove_job` ("galti se bana, hata do") and `edit_field` (a customer's place, a mobile number, a number plate): nothing is saved, and the reply says "Nothing saved. This change can't be made by voice yet." Phase 3 makes them work.
+  - `remove_job` ("galti se bana, hata do") and `edit_field` (a customer's place, a mobile number, a number plate): they work now (Phase 3, section 25). This note is the state of the afternoon of 28 Nov.
 - **A mobile number or a number plate is never read as rupees,** and no amount above nine digits is read. "Verma ji ka phone number 9876543210 hai" used to fail with a 500.
 - **"kal shaam tak" is tomorrow** (it was today).
 - **A command is a command only when the sentence says nothing else.** "Khan sahab ki Splendor, customer ne estimate approve kar diya, clutch plate badal di, 1800 liye" is an update (work and ₹1800 received), not an approval; "purani battery ki jagah nayi battery dali" is work, not a place change; "nahi manzoor hai", "na manzoor" and "namanzoor" are refusals (a refusal with no reason asks for one). A number plate needs its series letters ("ka 25000" is work and money). On a solo shop a due day said on a job page, or with a customer's name ("Gupta ji ka kaam kal tak dena hai"), goes to that job.
@@ -82,7 +89,7 @@ Fields and routes were only added. Nothing changes for an app that does not send
 - `ok`: `true` worked, `false` failed, `null` waiting for the user's choice. `saved`: whether anything was written.
 - `what`: the reply. `changes[]`: `{ field, label, from, to }`, with the old amount in `from` for a correction. `created[]` (a job, the line items, a payment note), `updated[]`, `removed[]`.
 - `reason`: `{ code, text }` on failure. Codes: `no_open_job`, `job_unclear`, `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`, `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`, `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`.
-- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`.
+- `warnings[]`: saved, but not clear: `amount_unclear`, `two_amounts`, `amount_unusual` (section 30).
 - `next[]`: what to do now. `action` is `undo`, `commit` / `cancel` (with `held_id`), `say` (with an example sentence in `hint`), `choose` (send `text` back with `source: "choice"`, `job_id`, `create`), `open_job`, `open_chat`, `retry`, `type`, `ask_manager` or `ok`.
 - `job`, `items`, `money`: the job as it stands now with its line items and `{ total, paid, advance, due_amount, payment }`, when the reply is about a job.
 
@@ -103,14 +110,27 @@ Matches the new web designs (`en-web-*`, `hi-web-*`). Fields and routes only add
 - **`GET /api/hisaab?month=2026-10`** (the Hisaab month picker): the same six insights for that month (a past month runs the whole month; the six-month chart ends at it). A later or malformed month is a 400.
 - **Already supported by existing routes:** the Jobs table's tabs and search (filter `GET /api/jobs` on the client: `payment`, `at`, `customer`, `work`), the manager board columns (group by `status`, `overdue`), Show removed (`timeline[].deleted_at`), the right-column voice panel (every state has a `receipt`).
 
-## Coming next, by phase (contract notes for the frontend)
+## Changed on 28 Nov, late night (display-ready data: the frontend only displays) — CONTRACT CHANGE for the frontend
 
-Shapes are final when the phase ships; each will move into the sections below in its push.
+Decision: all processing happens in the backend. The audit is `docs/design-vs-api-audit-2026-11-28.md`; this is its first slice.
 
-- **Phase 1b, read back, then save.** A sentence that would change something comes back **held**: `held: { id, commit_after_ms }` on the say reply, and nothing is written yet. The app reads the reply aloud, then listens for 4 seconds. "haan" or a tap calls `POST /api/held/:id/commit` (saved at once); "nahi" or cancel calls `POST /api/held/:id/cancel` (nothing saved); "nahi, X" sends a new sentence that replaces it; silence commits when the 4 seconds end. The server commits a held save itself after 20 seconds if the app never calls back. Both calls are safe to repeat.
-- **Phase 1c, part payments.** A job gets `paid` and `due`; `payment` can be `"partial"`. A timeline item gets `paid`; `amount_kind` can be `discount` or `due`. Hisaab's pending money is the sum of `due`, and insight rows grouped by payment can say `partial`.
-- **Phase 3, one mic.** A question on the main mic is answered in the say reply itself, with `result` (the same `InsightResult` as `/api/ask`), and the `open_chat` card goes. Place, plate and phone join the edit fields.
-- **Phase 4, the receipt.** Every say reply carries `receipt`: created, updated (before and after) and removed, a one-line "what I did", and what was fixed or skipped.
+- **Money in every reply uses Indian grouping:** "₹1,500", "₹1,42,600", Hindi "1,500 रुपये" (it was "₹1500"). The frontend's own `money()` must not regroup it.
+- **Every `JobSummary` carries `labels`** (list rows, job page, cards, answer rows): `total`, `paid`, `due_amount` ("₹1,200"), `day` ("Today · Sat, Nov 28" / "आज · शनि, 28 नवं"), `time` ("11:40", 24 hour, India time), `due` ("Today", "Tomorrow", "Mon", "Nov 26"; null with none), `status` (`{hi,en}`), `payment` ("Paid", "Pending", "Part paid"; null before any), `late` ("Late" when overdue), `title` ("141 Sharma ji · Swift"). Display them as they are; no formatting, no mapping of `status` or `payment` to words in the frontend.
+- **Still to come from the audit:** the same for the timeline, Hisaab, chat results, passport, and the manager home (cost requests, pending money); the jobs list with tab counts and day groups; the full plate number.
+
+## Status of the planned phases
+
+Every phase below shipped to `main`; its shapes are in the numbered sections named here. The plan is `docs/superpowers/plans/2026-11-28-voice-first-accuracy.md`.
+
+- **Phase 1b, read back, then save:** section 9 and the 28 Nov late-night note above (`hold=true`, `held`, commit and cancel).
+- **Phase 1c, part payments:** `paid`, `due`, `payment: "partial"`, `amount_kind` `discount` and `due`.
+- **Phase 2, reading India:** numbers, places, payment words, change of mind (README, `docs/golden-set.md`).
+- **Phase 3, one mic:** section 25. The `open_chat` card is still sent for older apps; the answer is in `insight`.
+- **Phase 4, the receipt, the bank and quiet repair:** every reply has `receipt` (section 9); quiet corrections are in section 26 and the fixes after review in 28.
+- **Phase 5, a memory of each shop's words:** section 27.
+- **Phase 6, hearing:** section 29.
+- **After the coverage review:** money safety and the usual-bill warning, section 30.
+- **Phase 7, the coverage matrix:** `docs/coverage-matrix.md`. **Phase 8, the golden set:** `docs/golden-set.md`.
 
 ## Changed on 28 Nov (contract changes first, then behaviour)
 
@@ -173,7 +193,7 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 - **Language.** Every line the API words comes as `{ "hi": "...", "en": "..." }`. Show the one the user chose. The language is a device setting, nothing is stored on the server. **One script per screen** (design system rule 2): a Hindi screen shows only Devanagari, an English screen only English. See "Two scripts" below for which field to read.
 - **Money** is a whole number of rupees (`1500`). Show it as `₹1,500`.
 - **Dates.** `at`, `completed_at`, `deleted_at` are ISO timestamps in UTC (`2026-11-27T18:16:50.371Z`). `due` is an India calendar day (`2026-11-28`). Show times in India time (UTC+5:30, no daylight saving).
-- **Job status** is `new | in_progress | waiting_parts | completed`. **Payment** is `received | pending | null` (null: not said).
+- **Job status** is `new | in_progress | waiting_parts | completed`. **Payment** is `received | partial | pending | null` (null: not said; partial: part paid, the rest due).
 - **Errors** are `{ "error": "<code>" }` with a status:
 
 | Status | `error` | When |
@@ -181,13 +201,14 @@ Imran, Meena and the shop team share one sample world. Anything one of them save
 | 400 | `bad_request` | A field is missing or malformed, a text holds a NUL byte, or a `client_id` was already used on another route |
 | 401 | `no_session` | No token, a wrong token, or a logged-out one |
 | 401 | `bad_login` | Wrong number or OTP |
-| 403 | `not_allowed` | A technician calls Hisaab or the chat |
+| 403 | `not_allowed` | (also) a technician asking for a customer page (`GET /api/customers/:id`) |
+| 403 | `not_allowed` | A technician calls Hisaab, the chat, the jobs export (`export.csv`), the bill route, `GET/DELETE /api/words` or a customer merge. Sign-up answers `404 not_found` when the feature is off |
 | 404 | `not_found` | An id that does not exist, or belongs to another shop |
 | 404 | `bad_team_code` | Sign-up: no team has that code |
 | 409 | `in_progress` | The same `client_id` is still being worked on. Wait a second and send it again |
 | 409 | `mobile_taken` | Sign-up: this number already has an account. Send the person to the login |
-| 413 | `too_large` | Text over 300 characters, or audio over 300,000 bytes |
-| 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
+| 413 | `too_large` | Text over 300 characters, or audio over 800,000 bytes |
+| 429 | `slow_down` | Too many tries: wrong OTPs, too many sign-ups or wrong team codes from one address, too many unknown passport links, or more than 40 sentences a minute from one user on `/api/say`. The `Retry-After` header says how many seconds (up to 3600); a browser app on another origin can read it |
 | 500, 503 | `server_error` | Anything unexpected |
 
 - **Once only.** Every call that saves takes a `client_id`: `POST /api/say`, `/api/undo`, `PATCH /api/jobs/:id`, `POST /api/jobs/:id/confirm`, `POST /api/jobs/confirm`, `POST /api/jobs/:id/payment`, `POST /api/updates/:id/decision` and `POST /api/ask`. Make a fresh random string (a UUID) for each user action, 1 to 64 characters. Sending the **same** `client_id` again to the **same** route returns the **same** answer and saves nothing twice. So when a request fails because the network dropped, resend with the same `client_id`. For a new action, make a new one. A `client_id` belongs to one route: the same string sent to another route is a `400 bad_request`.
@@ -269,7 +290,7 @@ No body. Returns `204` with no content. The token stops working.
 
 ## 7. `GET /api/jobs`
 
-Returns `{ "jobs": JobSummary[] }`.
+Returns `{ "jobs": JobSummary[], "counts", "groups" }` (the `JobList` type; section 23).
 
 - **Team shop:** jobs not completed first, then completed, each group by latest activity, newest first.
 - **Solo:** newest first.
@@ -395,7 +416,7 @@ The one call behind the mic and the text box. It takes a sentence and either sav
 | `screen` | yes | The screen the mic is on: `jobs` (the list), `job` (a job page is open), `home` (the manager's home), `summary` (the Summary tab) or `mywork` (My work). Only `job` changes what the server does: it needs `job_id`, unless `create` is `"true"` |
 | `source` | yes | `typed` (the text box), `voice` (you send `audio`), `device_speech` (text from the phone's own speech recognition), `choice` (the user tapped a choice card) |
 | `text` | one of | The sentence. Up to 300 characters |
-| `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 300,000 bytes. Record at most 25 seconds |
+| `audio` | one of | A file: `audio/webm`, `audio/mp4` or `audio/wav`, up to 800,000 bytes. Record at most 25 seconds |
 | `job_id` | when `screen=job` (not when `create` is `"true"`) | The open job's `id`. Also send it when answering a choice card that carries a `job_id`. Ignored when `create` is `"true"` |
 | `create` | only for a choice | `"true"` when the tapped choice has `create: true`, and on the job page's "New job" tap. It wins over `job_id`: the page's job is not used to find the sentence's job, so the tap never saves onto it |
 | `in_cancel_window` | hands-free only | `"true"` when this audio was heard in the few seconds after a reply was spoken (see "Hands-free" below) |
@@ -445,7 +466,7 @@ For voice, append the recorded `Blob` as `form.append("audio", blob, "speech.web
 | Field | Meaning |
 |---|---|
 | `transcript` | What was heard (voice) or typed, exactly as the speaker said it. `null` for a tap action such as undo |
-| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
+| `intent` | What the server understood: `update_job`, `new_job`, `correct`, `ask_history`, `undo`, `confirm_jobs`, `cost_decision`, `ask_count`, `ask_today`, `ask_hisaab`, `ask_status`, `ask_mine`, `edit_field`, `remove_job`, `other_one`, `cancel_held`, `schedule` (a due day or assignee said alone), `decide` (the manager's spoken answer to a cost request; the tap route answers `cost_decision`), `answer` (a spoken answer to an open question was refused), `ignored` (hands-free window), `unknown` |
 | `reply` | The line to show and speak (both languages), or null |
 | `card` | What to draw (below), or null |
 | `reply_parts` | For the "several jobs" answer only: the reply split in two, `{ "title": {hi, en}, "line": {hi, en} }` (for example title "2 जॉब मिले", line "जॉब खोलकर बोलिए।"). A screen that draws a title and a line apart uses it. **The key is absent** (not null) in every other response: test `res.reply_parts` for truthiness. `reply` is always filled too |
@@ -484,7 +505,7 @@ Show `reply` in the user's language and read it aloud (the browser's speech synt
 
 **`error`**: nothing was saved (screens D2, D3, D6, E1 to E3). `retry: true` means show a Retry button (the same `client_id` is safe to resend); `false` means the user should say or type it again. `doubt: true` means the server is unsure rather than failed ("Which job?", "No job by that name"): draw the **amber** badge; `doubt: false` is a real error: **red**.
 
-**`open_chat`**: reserved for the chat (not sent yet).
+**`open_chat`**: sent with a Hisaab question for older apps; the answer is already in `insight` (section 25), so a current app draws `insight.result` and ignores this card.
 
 ### Replies you should expect
 
@@ -868,3 +889,176 @@ docker compose down -v && docker compose up -d --build
 ```
 
 That deletes the local sample data and recreates it (there is nothing else in it). A fresh clone needs nothing.
+
+---
+
+## 22. Around the mic: hints, the morning line, the value strip, the bill (29 Nov)
+
+All of this is made by the server; the app only draws it. All need a login. Types are in `shared/types.ts`.
+
+**`GET /api/hints?screen=first_run|jobs|job|hisaab|ask`** → `Hints`: `{screen, hints: [{say: Line, why: Line}]}`. "Try saying" chips. Tapping one sends `say` as a typed sentence. The list depends on the role (a technician is not offered "assign"). Any other `screen` is 400.
+
+**`GET /api/brief`** → `Brief`: `line` ("2 jobs due today, 1 late, ₹1,450 pending", or null when there is nothing to say), `due_today`, `late`, `pending_total` (null for a technician), `pending_jobs` (up to three, with `title` and `due_amount` ready to show), `say` (follow-up chips). Show it on Jobs when the app opens; speak it if the user taps it.
+
+**`GET /api/today`** → `TodayStrip`: `sentences` saved today, `jobs_saved`, `money` received (null for a technician), `taps_saved` (an estimate: four a sentence), `line` for today and `month` for the month, both with a ready `line`. For the "value" strip and Hisaab.
+
+**`GET /api/jobs/:id/bill?kind=bill|remind`** → `BillMessage`: `text` (both scripts: items, total, received, due), `phone`, `wa_url` (a `wa.me` link with the English text, or the Hindi text with `?lang=hi`; null without the customer's phone), `upi_url` (null unless `UPI_ID` is set in the server's `.env` and money is due) and `due`. Not for a technician (403). The app opens `wa_url`; the server sends nothing itself.
+
+**On every `/api/say` reply (new fields, additive):**
+- `heard`: `{text, spans: [{start, end, kind: "money"|"phone"|"name", value?}]}`. The sentence with each amount, phone number and the customer's name marked, so the app can highlight them and let the user fix a wrong one. Offsets are into `text`.
+- `reply_lang`: `"hi"` or `"en"`, the script the speaker used. Show that half of each `Line` in the reply, whatever the app's toggle says.
+- `receipt` and `held` as in section 21 of the earlier notes (unchanged).
+
+Offline: send the same `client_id` again when the network is back; the server saves once (`request_log`), so a queued sentence can be retried safely.
+
+---
+
+## 23. Home screens: counts, groups, search, cost requests, account menu (29 Nov)
+
+All additive. Nothing the app already reads has changed shape, except that money pending now counts part-paid jobs (see the last bullet).
+
+**`GET /api/jobs?tab=&q=`** → `JobList` `{jobs, counts, groups}`.
+- `tab`: `all` (default) · `open` · `new` · `in_progress` · `waiting_parts` · `late` · `completed_today` · `pending` · `this_week` · `mine` (open jobs assigned to the caller). Any other value is 400.
+- `q`: a name (either script), vehicle, plate digits, or job number, up to 100 characters.
+- `counts`: every tab's number for the **whole** shop, whatever `tab` or `q` is, so tab chips never change while you filter.
+- `groups`: the rows shown, grouped by India day, newest first: `{day: "2026-11-28", label: {hi, en} "Today · Sat, Nov 28", ids: [...]}`. Draw `groups`, look each id up in `jobs`. No client sorting, grouping or header building.
+
+**`GET /api/summary` (manager)** gains:
+- `cost_requests[]`: `{update_id, job (JobSummary with labels), author, author_hi, at, amount, text}`, oldest first. The OK/No buttons call `POST /api/updates/:id/decision` with `update_id`.
+- `pending`: `{total, jobs[]}`: money pending on the shop (a part-paid job counts what is still due).
+- `today.updates`, `today.new_jobs`, `today.day_line` ("2 jobs completed, 6 updates, 1 new job.", both scripts).
+
+**`GET /api/me` and login** gain `user.phone_label` ("+91 90000 00001"), `user.subtitle` ("Electrician · works alone", both scripts) and `user.trade {id, label}`.
+
+**Per-customer money questions** on the mic or the chat ("Sharma ji ka kitna baaki hai?", "Sharma ji ka total kitna hua", "Sharma ji ne kitna diya") are read as insight questions filtered to that customer, and the reply starts with the customer's name ("Sharma ji: ₹1,200 pending, on 1 job.").
+
+**Money pending changed.** A job part-paid (`payment: "partial"`) now counts in "money pending" (solo summary, the spoken count, Hisaab's list), and the sum is what is **due**, not the bill. Before, only fully unpaid jobs counted and the sum was their bills.
+
+**Still not stored, so not sent:** the full number plate (only the last four digits are kept), the job's `estimate` in a row, and an available-months list for Hisaab's picker. These are listed in the audit.
+
+---
+
+## 24. Hisaab and passport: every label made by the server (29 Nov)
+
+Additive. The raw numbers are unchanged; each now has its display twin, so the app does no money formatting, month naming or bar maths.
+
+**`GET /api/hisaab?month=`** gains:
+- `earned.value_label` ("₹14,250"), `earned.summary` ("21 jobs · ₹679 per job"), `earned.last_month_line` ("October ₹16,900"). Each is a `{hi, en}` Line except `value_label`.
+- `spent.value_label`, `spent.kept_label`, `pending.value_label`, `pending.jobs_label` ("2 jobs").
+- `months[]`: `label` (axis "Jun" / "जून"), `earned_label`, `spent_label`, `earned_pct` and `spent_pct` (bar lengths 0 to 100, against the largest value in the six).
+- `work_types[]`: `label` (Line, from the shop's trade), `jobs_label`, `value_label`, `pct`.
+- `people.rows[]`: `name_hi`, `jobs_label`, `value_label`, `pct`.
+- `range` ("Nov 1 – 28, 2026"), `month_label` ("November 2026"), and `available_months[]` (`{month, label}`, newest first, from the first record to now) for the web picker.
+- Money is always Indian grouping (`₹1,42,600`).
+
+**`GET /api/me/work`** gains `since_label` ("since Jun 2026" / "जून 2026 से") and per row `number` (the job number) and `date_label` ("Today" or "Nov 28").
+**`GET /api/passport/:token`** gains `counts {employer, self}`, `since_label`, and per row `date_label`. A passport still never carries a customer, vehicle, price or phone.
+
+Not yet: the passport's work-by-type bars and the shop's employer count need a work-type pass over completed jobs; the passport link is `/p/<token>` (the design draws `/w/`; the app reads the token from `passport_url`, so either path works once routed).
+
+---
+
+## 25. One mic for every action (Phase 3, 29 Nov)
+
+**A Hisaab question is answered in the same reply.** `POST /api/say` with "is mahine kitna kamaya?" now returns `intent: "ask_hisaab"`, `reply` (the answer's own line, both scripts) and a new field `insight: {reply, result}`. `result` is the same chart-ready `InsightResult` the chat screen draws (`GET /api/ask` messages). The `open_chat` card still comes with it for older apps; an app that reads `insight` need not call `/api/ask`. A technician never gets `insight` (the shop's money is not theirs).
+
+**Where a job stands.** "Sharma ji ki gaadi ka kya hua?" → `intent: "ask_status"`: the newest job of that customer or vehicle, read back as `Job 141 (Sharma ji): In progress. <work>. Bill ₹1,500, ₹300 received, ₹1,200 due.`, with an `answer` card whose `list` holds that job (open it from there). Several matching customers ask which, as before.
+
+**Phone, place and plate by voice.** "Sharma ji ka number 98765 43210 hai", "Sharma ji ki jagah Rohini hai", "Swift ka number DL 3C AB 1234 hai" → `intent: "edit_field"`, saved on the customer (phone, place) or the vehicle (the last four digits of the plate), logged in the change log, and undone with "undo" or `POST /api/undo`. A phone must be a ten-digit mobile; the plate keeps its last four digits. Several jobs of one customer are not a doubt for a phone or a place. A manager's locked (confirmed) job stays closed to a technician as before.
+
+### Remove, take, and own work by voice
+- "yeh job galti se bana, hata do" → `intent: "remove_job"`: a soft delete, `receipt.status: "done"`, taken back by "undo" ("The job is back."). With no name and no job page, "yeh job" is the job this session just touched (the 2-minute rule). Not for a technician (403 reply), not for a job the manager has confirmed.
+- "yeh job mujhe do" / "mere naam kar do" → the speaker takes the job (a technician may only assign themselves).
+- "mera aaj ka kaam" / "my jobs" → `intent: "ask_mine"`: the speaker's own open jobs as an `answer` card (a solo shop: every open job).
+
+## 26. Quiet corrections and the sentence trace (Phase 4)
+
+- "nahi, doosra wala" / "doosra" / "other one", said right after a save (within 60 seconds) that reached one of a customer's several open jobs: the first save is taken back and the same sentence is saved on the customer's next open job, with no question. `intent: "other_one"`, `receipt.status: "done"` or `"saved"` as any save. With no other job left, or nothing just saved, the reply says "There is no other job to move it to." and nothing changes. The frontend needs nothing new: it shows the reply and the receipt like any other.
+- Every sentence leaves one row in the internal `say_trace` table (the words heard, the model's raw reading, the rules' reading, the checked reading, the check notes, the bank of next choices). It is never sent to the phone and is deleted after 30 days.
+
+### More quiet corrections and wrong-data cases
+- "nahi, Verma ji" (a name and nothing else) right after a save: the saved sentence moves to that customer's open job, as "doosra wala" does (`intent: "other_one"`). More words than a name, such as "nahi, 600" or "nahi, brake pad", are never read as a move.
+- A short plate ("DL 4521") is never money: the amount said after it is kept and the plate digits are not saved as a bill.
+- "kaam kal complete karenge" and "ho jayega" are said of tomorrow: the due day is set and nothing is marked completed.
+- Checks that already held, now pinned by tests: a model's amount that is really a phone number, a job number, a count ("4 tyre") or a time ("3 baje") is dropped, as are plate digits and a "completed" said of the future.
+
+## 27. A memory of each shop's words (Phase 5)
+
+- A name fixed by typing (`PATCH /api/jobs/:id`, field `customer`) or by "nahi, Verma ji" is remembered as a spelling of the customer when the old name sounds like the new one (never Sharma to Gupta, never under four letters, never with a digit). It is stored on the customer or vehicle itself (up to five), so the next time the speech service gives the old spelling the right customer is found. A spelling that equals another entry's name makes both match, so the "Which job?" question is asked. The transcript is never changed. Nothing new is needed from the frontend to learn or to match.
+- `GET /api/words` (manager or solo) returns `{ words: [{ entity: "customer" | "vehicle", id, name, alias }] }`; `DELETE /api/words?entity=customer|vehicle&id=&alias=` removes one. A technician gets 403 on both. Show it as "Learned words" with a delete button.
+- Speech key terms put the names that were misheard before first, once each.
+- "nahi, doosra wala" and "nahi, Verma ji" must be within 60 seconds of the save and need the "nahi"; a job that is gone or closed to the speaker leaves the first save as it was; the job the sentence came from stays one "doosra wala" away; a discount or part payment is never said again on another job. They also work when a model reads the sentence.
+- `say_trace` rows are deleted after 30 days.
+
+## 28. Fixes after a fresh review (Phases 3 and 4)
+
+- "mera aaj ka kaam", "kya hua?" and the other commands are read by the rules alone, so a model can no longer turn them into saved work. "Swift ka mera kaam ho gaya" is a completion, not a list request.
+- "yeh job ..." now also works for a due day or assignee ("yeh job Raju ko do") and for "kya hua?"; "kya hua?" also works on an open job page.
+- A technician can no longer change a customer's phone or place by voice or by `PATCH /api/jobs/:id` (reply "Only the manager can do this."); a misheard name or plate can still be fixed. A technician's accounts question gets the same reply.
+- A place said with other work in the sentence ("address Rohini hai, brake pad badle") is no longer saved as a place edit that loses the work; a place stops before "mein", "par", "side", "ke paas".
+- Digits that make 8 to 12 digits but no valid mobile number, after "number", are never read as a bill. Roman spellings of Hindi numbers 29 to 98 ("unnaas", "tirasi", "athattar") are read, so "unnaas sau" is 4900, not 100.
+- More phrases: remove ("is job ko hata do", "remove this job"), take ("main lunga"), own work ("mere kaam", "what are my jobs today").
+
+## 29. Hearing: a backup and the exact words (Phase 6)
+
+- Speech is heard by Sarvam first and by Groq's Whisper (`whisper-large-v3-turbo`, set `WHISPER_MODEL` to change it) when Sarvam has no key, is switched off, fails, times out or is rate limited. It uses the same Groq key as the model (`LLM_API_KEY`) and only on Groq's own endpoint. `mode.speech` keeps its two values: `"sarvam"` means a mic works through either engine, `"none"` that neither does. The shop's names go to Whisper as its prompt. The model name is unconfirmed until it is run once with a real key.
+- A recording under 1,500 bytes is no speech and is refused without a call (`transcript: ""`, the usual "Nothing heard" reply). A text Whisper makes up on silence ("Thank you for watching", "धन्यवाद", subtitle credits), or a clip it judges silent, is treated the same.
+- `say_trace` keeps the full text as heard (`heard_raw`, never cut at 300 characters) and the engine (`sarvam` or `whisper`). No audio is kept.
+
+## 30. Money safety (after the coverage review)
+
+- The same payment said twice within two minutes ("Mehta ji, 2400 rupaye mile" again) saves nothing and answers "₹2,400 was just saved. To add it again, say "phir se"." (`card.kind: "error"`). A customer who pays again no longer starts a new job with it. A sentence with "phir se", "dobara", "again" or "ek aur" adds it. The मिले button is not affected: it says nothing and is once-only by its client id.
+- A payment (an amount, or "paise mil gaye") for a customer who has several unpaid jobs goes to the one whose due is exactly that amount; otherwise the speaker is asked "Which job?" with up to three of them (a solo shop gets the list as text). It is never split across jobs and never goes to the newest by guess.
+
+### A bill far from the shop's usual
+
+When a sentence sets an amount and the job's resulting total is more than five times, or less than a fifth of, the median total of the shop's other jobs of the same kind of work (at least five, never the catch-all "other"), the reply is still saved and `receipt.warnings` carries `{ code: "amount_unusual", text }`: "₹80,000 is far from the usual ₹1,000 for this kind of work. If it is wrong, say "hata do"." Show it beside the receipt; nothing is blocked.
+
+## 31. Kannada, Bengali and Tamil (first version, 29 Nov)
+
+- `POST /api/say` takes an optional form field `lang`: `hi` (the default), `en`, `kn`, `bn` or `ta`. It names the language of the **audio**; Sarvam is asked for `kn-IN`, `bn-IN` or `ta-IN`, and Whisper for `kn`, `bn` or `ta`. Any other value is a `400`. It does nothing to typed text.
+- Typed or heard text in those scripts is read by the rules: their digits, number words (1 to 99, the tens and hundreds as one word, thousand, lakh), the rupee words (ರೂಪಾಯಿ, টাকা, ரூபாய்), and the words for received, due and done. The model reads the rest.
+- Replies carry Kannada, Bengali and Tamil text too (section 34). `reply_lang` is still `hi` or `en`: a sentence in these scripts answers with `reply_lang: "en"`.
+- Tested 29 Nov with the real models: a sentence in these scripts is **not saved** ("1 job matches. Open one and say it again."), because the customer name written in that script does not match a Latin or Devanagari name; the same sentence with the name in Latin letters is saved. The app therefore listens in Hindi or English.
+- Not yet: names and work words in their scripts for the rules path, and per-user language setting.
+
+---
+
+## 32. Jobs filters (29 Nov)
+
+Additive. `GET /api/jobs` and `GET /api/jobs/export.csv` take these optional query filters, combined with AND, together with the existing `tab=` and `q=`. A bad value is 400. `counts` stay the whole shop's.
+
+- `status=new,in_progress,waiting_parts,completed` (one or more, comma list)
+- `payment=unpaid|partial|paid|due` (`due` is any job with money still owed)
+- `assignee=<name>|me|none`
+- `customer_id=<id>`
+- `period=today|yesterday|week|month`, or `from=YYYY-MM-DD` and `to=YYYY-MM-DD` (India day of the job's latest activity)
+- `min_amount=`, `max_amount=` (rupees, on the job total)
+- `repeat=1|0`, `confirmed=1|0`
+- `sort=newest|oldest|amount_high|amount_low|due_high`. With an amount sort `groups` is one group with an empty label (no day headers).
+
+Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The design list and screens are in `docs/design-gap-for-biswa.md`, section G.
+
+---
+
+## 33. Sign-up OTP out of the reply (29 Nov)
+
+`POST /api/signup` now answers `{ "sent": true }`. The code is stored for the verify step and written to the server log (`sign-up OTP issued`, with the last four digits of the number); no SMS is wired yet, so the person running a test reads it from the log (on Cloud Run: Logs Explorer). A server started with `SIGNUP_OTP_IN_REPLY=true` still answers `{ otp }`: the automated tests and the local mock use that; the deployed link never sets it.
+
+Frontend: the sign-up OTP page shows the amber "test OTP" box only when the reply carried one, and otherwise passes the typed code on; the API checks it at `POST /api/signup/verify`. The design's "fake OTP" box belongs to demo servers only.
+
+**Still needed before strangers can sign up:** a real way to deliver the code (an SMS provider). Until then only people who can read the server log can create accounts.
+
+---
+
+## 34. Kannada, Bengali and Tamil in every Line (29 Nov)
+
+Additive. A `Line` is `{ hi, en, kn?, bn?, ta? }`. The server fills `kn`, `bn` and `ta` on the lines it composes: replies, receipts and warnings, status and payment labels, due and date labels, summaries, insights, work types and trades. A reader shows `line[lang] ?? line.en ?? line.hi`. `Period` gains `label_kn?`, `label_bn?` and `label_ta?` the same way. Hindi and English are byte for byte what they were: checked over 1,150 answers (five logins, every GET route, 176 sentences each, questions and undo) against the build before the change.
+
+Not translated, and shown as stored: customer and vehicle names, work text the person typed or said, phone numbers. A line with no `kn` shows English.
+
+All three languages are a draft written by Claude, with no native review. Still English only on the server: the day summary, open-jobs list, "job removed", job status read and "job is back" in `say/apply.ts`; the hint and brief sentences in `routes/assist.ts`; the group labels in `routes/jobs.ts`.
+
+Cost: the same answers grew from 3.2 MB to 4.0 MB (job lists +23%, say replies +40%).
+
+Code: `backend/src/say/lang3.ts` (words per script) and the templates beside each line; test: `backend/src/say/localise.test.ts` (every reply function has all three languages, in their own script, with the English line's numbers).

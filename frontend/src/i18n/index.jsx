@@ -3,13 +3,18 @@ import { readStored, writeStored } from "@/lib/storage.js";
 import { STRINGS } from "@/strings/index.js";
 
 const KEY = "kk.lang";
+
+/** The five languages, Hindi first. Hindi is the default, English the fallback. */
+export const LANGS = ["hi", "en", "kn", "bn", "ta"];
+/** Each language written in its own script, for the pickers. */
+export const LANG_NAMES = { hi: "हिंदी", en: "English", kn: "ಕನ್ನಡ", bn: "বাংলা", ta: "தமிழ்" };
 const LanguageContext = createContext(null);
 
-/** The language is a device setting, chosen before login. `lang` is "hi", "en", or null until chosen. */
+/** The language is a device setting, chosen before login. `lang` is one of LANGS, or null until chosen. */
 export function LanguageProvider({ children, initial }) {
   const [lang, setLangState] = useState(() => {
     const stored = initial ?? readStored(KEY);
-    return stored === "hi" || stored === "en" ? stored : null;
+    return LANGS.includes(stored) ? stored : null;
   });
 
   useEffect(() => {
@@ -32,11 +37,36 @@ export function useLang() {
   return { lang: ctx.lang ?? "hi", chosen: ctx.lang !== null, setLang: ctx.setLang };
 }
 
+const holes = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+
+/** A key's text and the language it is written in: the screen's own, else English, else Hindi, else the key. */
+function lookup(lang, key) {
+  const own = STRINGS[lang]?.[key];
+  const english = STRINGS.en[key];
+  // A Kannada, Bengali or Tamil text that fills other `{placeholders}` than the English one was written for an
+  // older sentence: showing "{n}" on a screen is worse than showing English.
+  const stale =
+    own !== undefined &&
+    english !== undefined &&
+    lang !== "hi" &&
+    lang !== "en" &&
+    holes(own) !== holes(english);
+  if (own !== undefined && !stale) return { text: own, lang };
+  if (english !== undefined) return { text: english, lang: "en" };
+  if (STRINGS.hi[key] !== undefined) return { text: STRINGS.hi[key], lang: "hi" };
+  return { text: key, lang };
+}
+
 /** Look a string up. `{name}` in the text is filled from `vars`. An unknown key is returned as is. */
 export function translate(lang, key, vars) {
-  const text = STRINGS[lang]?.[key] ?? STRINGS.hi[key] ?? key;
+  const { text } = lookup(lang, key);
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole));
+}
+
+/** The language `translate` answers in: `lang`, or English or Hindi when `lang` has no text for the key. */
+export function keyLang(lang, key) {
+  return lookup(lang, key).lang;
 }
 
 /** `t("common.ok")`, `t("jobs.count", { n: 2 })`. */
@@ -47,7 +77,7 @@ export function useT() {
 
 /**
  * Pick the text for this language out of what the API sent.
- * A `{ hi, en }` pair gives its side; a plain string is shown as returned; null gives "".
+ * A `{ hi, en, kn?, bn?, ta? }` line gives its side, else English, else Hindi; a plain string is shown as returned; null gives "".
  */
 export function pickLine(lang, line) {
   if (line === null || line === undefined) return "";
@@ -55,7 +85,14 @@ export function pickLine(lang, line) {
   return line[lang] ?? line.en ?? line.hi ?? "";
 }
 
-/** Pick a name field: `customer_hi` on a Hindi screen when the API sent one, else `customer`. */
+/** The language `pickLine` gave its text in, for a voice that must read a text in its own language. */
+export function lineLang(lang, line) {
+  if (line === null || typeof line !== "object") return lang;
+  if (line[lang] != null) return lang;
+  return line.en != null ? "en" : "hi";
+}
+
+/** Pick a name field: `customer_hi` on a Hindi screen when the API sent one, else `customer`; other languages use the stored field. */
 export function pickField(lang, record, field) {
   if (!record) return "";
   if (lang === "hi") return record[`${field}_hi`] ?? record[field] ?? "";

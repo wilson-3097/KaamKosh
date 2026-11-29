@@ -80,7 +80,12 @@ export async function makeKit(
   }) as typeof fetch;
 
   // A copy per kit: what a kit switches off (switches.ts) is keyed by its env object, so kits must not share one.
-  const app = buildApp({ db, now, env: { ...opts.env }, fetch: fakeFetch });
+  const app = buildApp({
+    db,
+    now,
+    env: { SIGNUP_OTP_IN_REPLY: "true", ...opts.env },
+    fetch: fakeFetch,
+  });
   await app.ready();
 
   const sayRaw: Kit["sayRaw"] = async (token, fields, audio) => {

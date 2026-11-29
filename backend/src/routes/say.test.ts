@@ -89,7 +89,7 @@ test("a row with no response is 409 while young, and the request runs once it is
 test("a malformed request is a 400", async () => {
   const kit = await makeKit();
   const token = await kit.login("9000000001", "1111");
-  const audio = { bytes: new Uint8Array([1, 2, 3]), type: "audio/webm", name: "a.webm" };
+  const audio = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
   const cases: [string, Record<string, string>, typeof audio | undefined][] = [
     ["no client_id", { client_id: "" }, undefined],
     ["a client_id over 64", { client_id: "x".repeat(65), text: "hello" }, undefined],
@@ -145,7 +145,7 @@ test("a JSON body is a 400", async () => {
 test("audio with no speech key is reply 23, whatever the codec parameters", async () => {
   const kit = await makeKit();
   const token = await kit.login("9000000001", "1111");
-  const bytes = new Uint8Array(1000);
+  const bytes = new Uint8Array(2000);
   for (const type of ["audio/webm", "audio/webm;codecs=opus", "audio/mp4", "audio/wav"]) {
     const r = await kit.sayRaw(token, {}, { bytes, type, name: "a.webm" });
     assert.equal(r.status, 200, type);
@@ -416,7 +416,7 @@ test("rubbish from the model: the rules parser saves it", async () => {
   );
 });
 
-test("an amount the model made up is dropped, with reply 4", async () => {
+test("an amount the model got wrong is replaced by the one amount the rules read (real Groq run, 29 Nov)", async () => {
   const kit = await makeKit({ env: KEYS });
   const token = await kit.login("9000000001", "1111");
   const ref = await imranRef(kit);
@@ -426,9 +426,8 @@ test("an amount the model made up is dropped, with reply 4", async () => {
       : modelSays({ ...understood({}, { amount: 1800 }), target: { ...understood().target, ref } }),
   );
   const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
-  assert.match(body(r).reply?.en ?? "", /Amount not understood\. Say it again\.$/);
   const card = body(r).card;
-  assert.equal(card?.kind === "saved" && card.job.total, 0);
+  assert.equal(card?.kind === "saved" && card.job.total, 450);
 });
 
 test("only the speech key: no model call", async () => {
@@ -445,7 +444,7 @@ test("only the speech key: no model call", async () => {
 });
 
 test("only the model key: audio is reply 23, typed text goes to the model", async () => {
-  const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
+  const kit = await makeKit({ env: { GEMINI_API_KEY: "l" } });
   const token = await kit.login("9000000001", "1111");
   assert.equal(
     body(await kit.sayRaw(token, {}, AUDIO)).reply?.en,
@@ -1203,7 +1202,8 @@ test("a spoken phone number is never rupees: nothing fails, and no amount is sav
   const before = await updateCount(kit);
   const r = await kit.sayRaw(meena, { text: "Khan sahab ka phone number 9876543210 hai" });
   assert.equal(r.status, 200);
-  assert.equal(body(r).reply?.en, "Nothing saved. This change can't be made by voice yet.");
+  // Phase 3: a phone said for the customer is saved on the customer; it is never an amount or an update
+  assert.match(body(r).reply?.en ?? "", /phone number changed/);
   assert.equal(await updateCount(kit), before);
   // with the model on, a model that read the number as rupees is overruled by the check
   const keyed = await makeKit({ env: { LLM_API_KEY: "l" } });
@@ -1282,7 +1282,7 @@ test("the manager's 'manzoor' answers the cost request, never adds a charge; 'na
   const total = (await jobRow(kit, splendor))?.total;
   // a different amount from the one asked approves nothing
   const wrong = await kit.say(meena, { text: "Khan sahab ka 3000 manzoor hai" });
-  assert.equal(wrong.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.equal(wrong.reply?.en, "The request is for ₹1,800. Nothing approved.");
   assert.deepEqual(await decisions(), [[1800, null, null]]);
   const yes = await kit.say(meena, { text: "Khan sahab ka 1800 manzoor hai, kar do" });
   assert.equal(yes.intent, "decide");
@@ -1314,17 +1314,16 @@ test("the manager's 'manzoor' answers the cost request, never adds a charge; 'na
   assert.equal((await jobRow(kit, splendor))?.total, total);
 });
 
-test("removing a job or changing a place by voice saves nothing, and says so", async () => {
+test("removing a job by voice is a soft delete that 'undo' takes back; a place said is saved on the customer (Phase 3)", async () => {
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
   const [jobs, updates] = [await jobCount(kit), await updateCount(kit)];
-  for (const text of [
-    "Sharma ji ki Swift wala job galti se bana, hata do",
-    "Sharma ji ki jagah Sector 9 hai",
-  ]) {
-    const r = await kit.say(meena, { text });
-    assert.equal(r.reply?.en, "Nothing saved. This change can't be made by voice yet.", text);
-  }
+  const gone = await kit.say(meena, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
+  assert.match(gone.reply?.en ?? "", /removed\. Say undo/);
+  const back = await kit.say(meena, { text: "undo" });
+  assert.match(back.reply?.en ?? "", /back/);
+  const placed = await kit.say(meena, { text: "Sharma ji ki jagah Sector 9 hai" });
+  assert.match(placed.reply?.en ?? "", /place changed/);
   assert.deepEqual([await jobCount(kit), await updateCount(kit)], [jobs, updates]);
 });
 
@@ -1385,7 +1384,7 @@ test("review: a manager's 'nahi manzoor hai' approves nothing, and 'Khan sahab k
     assert.deepEqual(await requests(kit, splendor), [[1800, null]], text);
   }
   const big = await kit.say(meena, { text: "Khan sahab ka 15000 manzoor hai" });
-  assert.equal(big.reply?.en, "The request is for ₹1800. Nothing approved.");
+  assert.equal(big.reply?.en, "The request is for ₹1,800. Nothing approved.");
   assert.deepEqual(await requests(kit, splendor), [[1800, null]]);
 });
 
@@ -1656,4 +1655,167 @@ test("the same bill said again at hand-over adds nothing, and a discount lowers 
   const over = await kit.say(meena, { text: "Sharma ji ki Swift, 9000 kam kiye" });
   assert.equal(over.card?.kind, "error");
   assert.equal(await total(), 1350);
+});
+
+test("'Michael ke ghar ...' (a capitalised name, no ji) makes Michael the customer", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
+  });
+  assert.equal(r.card?.kind === "saved" && r.card.job.customer, "Michael");
+});
+
+test("'TV repair 1000, fan 500, advance 300' is a bill of 1500 with 300 received and 1200 due, in two tasks", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const r = await kit.say(imran, {
+    text: "Michael ke ghar TV repair 1000, fan 500, advance 300",
+  });
+  assert.equal(r.card?.kind, "saved");
+  const jobId = r.card?.kind === "saved" ? r.card.job.id : 0;
+  const d = JSON.parse(
+    (
+      await kit.app.inject({
+        method: "GET",
+        url: `/api/jobs/${jobId}`,
+        headers: { authorization: `Bearer ${imran}` },
+      })
+    ).body,
+  ) as JobDetail;
+  assert.equal(d.job.total, 1500);
+  assert.equal(d.job.paid, 300);
+  assert.equal(d.job.due_amount, 1200);
+  assert.equal(d.job.payment, "partial");
+  assert.deepEqual(
+    d.items.map((i) => [i.description, i.amount]),
+    [
+      ["TV repair", 1000],
+      ["fan", 500],
+    ],
+  );
+});
+
+test("a spoken sentence leaves its exact words and the engine that heard them in the trace; Whisper hears when Sarvam fails", async () => {
+  const kit = await makeKit({ env: KEYS });
+  const token = await kit.login("9000000001", "1111");
+  kit.respond(() => json({ transcript: IMRAN_LINE }));
+  await kit.sayRaw(token, { source: "voice" }, AUDIO);
+  kit.respond((url) =>
+    url.includes("/audio/transcriptions") ? json({ text: IMRAN_LINE }) : json({}, 500),
+  );
+  const r = await kit.sayRaw(token, { source: "voice", client_id: "w2" }, AUDIO);
+  assert.equal(body(r).transcript, IMRAN_LINE);
+  const rows = await kit.db.query<{ engine: string; heard_raw: string }>(
+    "SELECT engine, heard_raw FROM say_trace ORDER BY id",
+  );
+  assert.deepEqual(
+    rows.map((x) => x.engine),
+    ["sarvam", "whisper"],
+  );
+  assert.ok(rows.every((x) => x.heard_raw === IMRAN_LINE));
+});
+
+test("a solo discount lowers that customer's newest bill, and an advance with work is not a charge (29 Nov, real run)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const say = (text: string) => kit.say(imran, { text });
+  await say("Gupta ji ke yahan tubelight lagayi, 400 rupaye");
+  const off = await say("Gupta ji ka 100 kam kiye");
+  assert.equal(off.card?.kind, "saved");
+  const gupta = (
+    await kit.db.query<{ total: number; n: number }>(
+      `SELECT total, (SELECT count(*) FROM job j2 WHERE j2.customer_id = j.customer_id AND j2.created_at >= j.created_at)::int AS n
+         FROM job j WHERE customer_id = (SELECT id FROM customer WHERE name = 'Gupta ji' ORDER BY id DESC LIMIT 1)
+        ORDER BY id DESC LIMIT 1`,
+    )
+  )[0];
+  assert.equal(gupta?.total, 300, "the discount lowers the bill, it does not start a new job");
+  const adv = await say("Verma ji ke yahan fan ka capacitor badla, advance 300 liya");
+  assert.equal(adv.card?.kind, "saved");
+  if (adv.card?.kind === "saved") assert.equal(adv.card.job.paid, 300);
+});
+
+test("a solo customer's bill after an advance lands on the advance's job, so the due is the bill less the advance (29 Nov, real run)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Sethi ji ne 5000 advance diya" });
+  const r = await kit.say(imran, { text: "Sethi ji ka kaam ho gaya, bill 7500" });
+  assert.equal(r.card?.kind, "saved");
+  const jobs = await kit.db.query<{ total: number; paid: number }>(
+    `SELECT total, paid FROM job WHERE customer_id = (SELECT id FROM customer WHERE name = 'Sethi ji' ORDER BY id DESC LIMIT 1)
+      ORDER BY id DESC LIMIT 2`,
+  );
+  const mine = jobs.find((j) => j.total === 7500);
+  assert.equal(mine?.paid, 5000, "the advance and the bill are one job");
+});
+
+test("a solo 'bill 3000 tha, galti se 2400 likha' edits that customer's job instead of making a new one (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Verma ji ke yahan switchboard badla, 2400 rupaye" });
+  const before = (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job"))[0]?.n;
+  const r = await kit.say(imran, {
+    text: "Verma ji ka bill 3000 tha galti se 2400 likha, sahi karo",
+  });
+  assert.equal(r.card?.kind, "saved");
+  assert.equal(
+    (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job"))[0]?.n,
+    before,
+  );
+  const job = (
+    await kit.db.query<{ total: number }>(
+      `SELECT total FROM job WHERE customer_id = (SELECT id FROM customer WHERE name = 'Verma ji' ORDER BY id DESC LIMIT 1) ORDER BY id DESC LIMIT 1`,
+    )
+  )[0];
+  assert.equal(job?.total, 3000);
+});
+
+test("a solo 'hata do' and 'amount N kar do' reach the named customer's newest job, and bare filler makes no job (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const jobs = async () =>
+    (
+      await kit.db.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM job WHERE deleted_at IS NULL",
+      )
+    )[0]?.n;
+  await kit.say(imran, { text: "Verma ji ke yahan wiring ki, 1200 rupaye" });
+  const n0 = await jobs();
+  await kit.say(imran, { text: "Verma ji ka amount 1500 kar do" });
+  assert.equal(await jobs(), n0, "an edit adds no job");
+  const filler = await kit.say(imran, { text: "kar diya" });
+  assert.equal(filler.card?.kind, "error");
+  assert.equal(await jobs(), n0, "filler adds no job");
+  const gone = await kit.say(imran, { text: "Verma ji ka job galti se bana tha, hata do" });
+  assert.equal(gone.card?.kind, "done");
+  assert.equal(await jobs(), (n0 ?? 0) - 1);
+});
+
+test("a solo lone 'baaki 1200' for a customer who owes is a note, not a second bill; for a new customer it is a debt entry (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Tiwari ji ke yahan wiring ka kaam, 4200 total, 3000 mile" });
+  const count = async (name: string) =>
+    (
+      await kit.db.query<{ n: number; due: number }>(
+        "SELECT count(*)::int AS n, coalesce(sum(total - paid), 0)::int AS due FROM job WHERE deleted_at IS NULL AND customer_id IN (SELECT id FROM customer WHERE name = $1)",
+        [name],
+      )
+    )[0];
+  const before = await count("Tiwari ji");
+  assert.equal(before?.due, 1200);
+  const r = await kit.say(imran, { text: "Tiwari ji ka kaam ho gaya baaki 1200 kal denge" });
+  assert.equal(r.card?.kind, "answer");
+  assert.match(r.reply?.en ?? "", /still owes ₹1,200 on job/);
+  const after = await count("Tiwari ji");
+  assert.deepEqual(
+    [after?.n, after?.due],
+    [before?.n, 1200],
+    "no second job, the money is not counted twice",
+  );
+  // a customer with no unpaid job: the amount is a new debt entry, as before
+  const fresh = await kit.say(imran, { text: "Kapoor ji ka baaki 800" });
+  assert.equal(fresh.card?.kind, "saved");
+  assert.equal((await count("Kapoor ji"))?.due, 800);
 });

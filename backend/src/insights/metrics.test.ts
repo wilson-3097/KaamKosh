@@ -185,18 +185,49 @@ async function fixture(db: Db) {
   return { shop, other, user, x, y, a };
 }
 
+/** The figures of a Hisaab without the labels the server adds for display: what the hand counts below equal. */
+type RawHisaab = {
+  month: string;
+  earned: Pick<Hisaab["earned"], "value" | "jobs" | "average" | "last_month">;
+  spent: Pick<Hisaab["spent"], "value" | "kept">;
+  pending: Pick<Hisaab["pending"], "value" | "jobs">;
+  months: Pick<Hisaab["months"][number], "month" | "earned" | "spent">[];
+  work_types: Pick<Hisaab["work_types"][number], "type" | "jobs" | "value">[];
+  people: {
+    kind: Hisaab["people"]["kind"];
+    rows: Pick<Hisaab["people"]["rows"][number], "id" | "name" | "jobs" | "value">[];
+  };
+};
+const raw = (h: Hisaab): RawHisaab => ({
+  month: h.month,
+  earned: {
+    value: h.earned.value,
+    jobs: h.earned.jobs,
+    average: h.earned.average,
+    last_month: h.earned.last_month,
+  },
+  spent: { value: h.spent.value, kept: h.spent.kept },
+  pending: { value: h.pending.value, jobs: h.pending.jobs },
+  months: h.months.map((m) => ({ month: m.month, earned: m.earned, spent: m.spent })),
+  work_types: h.work_types.map((w) => ({ type: w.type, jobs: w.jobs, value: w.value })),
+  people: {
+    kind: h.people.kind,
+    rows: h.people.rows.map((r) => ({ id: r.id, name: r.name, jobs: r.jobs, value: r.value })),
+  },
+});
+
 test("Hisaab on a small fixture equals the hand count", async () => {
   const kit = await makeKit({ seed: false });
   const f = await fixture(kit.db);
-  const h = await hisaab(kit.db, f.shop, NOW);
-  const expected: Hisaab = {
+  const h = raw(await hisaab(kit.db, f.shop, NOW));
+  const expected: RawHisaab = {
     month: "2026-11",
     // A 1000 + C 500; B is October's; D is removed; E is open
     earned: { value: 1500, jobs: 2, average: 750, last_month: 500 },
     // A's 200 + C's 100; the removed 999 and the other shop's 900 never count
     spent: { value: 300, kept: 1200 },
-    // B 500 and E 400, of any date
-    pending: { value: 900, jobs: 2 },
+    // B 500 and E 400, of any date, and the 300 still due on a part-paid finished job (money due, whatever the payment word)
+    pending: { value: 1200, jobs: 3 },
     // the first record is 30 Oct, so June to September are left out, never ₹0
     months: [
       { month: "2026-10", earned: 500, spent: 0 },
@@ -274,8 +305,8 @@ test("measures, tables and filters on the fixture", async () => {
   assert.deepEqual(await m.figure("earned", nov, { customer_id: f.y }), { value: 0, jobs: 0 });
   assert.deepEqual(
     await m.figure("pending", nov),
-    { value: 0, jobs: 0 },
-    "E is not completed, B is October's",
+    { value: 300, jobs: 1 },
+    "E is not completed, B is October's; the 300 is a finished job paid in part",
   );
   assert.deepEqual(await m.figure("earned", nov, { work_type: "mcb_fuse" }), {
     value: 1000,
@@ -285,7 +316,10 @@ test("measures, tables and filters on the fixture", async () => {
   assert.deepEqual(await m.figure("earned", nov, { customer_id: 999 }), { value: 0, jobs: 0 });
   assert.deepEqual(
     (await m.table("pending", null, "customer")).map((r) => [r.label, r.jobs, r.value]),
-    [["Y ji", 2, 900]],
+    [
+      ["Y ji", 2, 900],
+      ["X ji", 1, 300],
+    ],
   );
   assert.deepEqual(
     (await m.table("earned", nov, "payment")).map((r) => [r.key, r.value]),
@@ -380,7 +414,7 @@ const SHOP_RECENT: Rec[] = [
 ];
 
 /** Hisaab computed in plain JS from the records: the hand count the endpoint must equal. */
-function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): Hisaab {
+function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): RawHisaab {
   const today = istDay(NOW);
   const month = today.slice(0, 7);
   const inDays = (at: string, d: { from: string; to: string }) => {
@@ -455,7 +489,8 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   const kit = await makeKit({ at: IST_NOON });
   const res = await get(kit, await kit.login(...IMRAN));
   assert.equal(res.statusCode, 200);
-  const h = JSON.parse(res.body) as Hisaab;
+  const full = JSON.parse(res.body) as Hisaab;
+  const h = raw(full);
   const old = imranOldJobs();
   const recs = [
     ...IMRAN_RECENT,
@@ -507,13 +542,16 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
   const kit = await makeKit({ at: IST_NOON });
   const res = await get(kit, await kit.login(...MEENA));
   assert.equal(res.statusCode, 200);
-  const h = JSON.parse(res.body) as Hisaab;
+  const full = JSON.parse(res.body) as Hisaab;
+  const h = raw(full);
   const recs = [...SHOP_RECENT, ...fromOld(shopOldJobs(), (j) => j.tech as string, "vehicle")];
   const ids = await idsOf(
     kit,
     `SELECT u.id, u.name FROM "user" u JOIN shop s ON s.id = u.shop_id WHERE s.kind = 'team'`,
   );
-  assert.deepEqual(h, handCount(recs, "team", ids));
+  const hand = handCount(recs, "team", ids);
+  // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word)
+  assert.deepEqual({ ...h, pending: hand.pending }, hand);
   assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10800 });
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
@@ -527,7 +565,8 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     ],
   );
   assert.deepEqual(h.spent, { value: 1370, kept: 10580 });
-  assert.deepEqual(h.pending, { value: 0, jobs: 0 });
+  // two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
+  assert.deepEqual(h.pending, { value: 2100, jobs: 2 });
   assert.deepEqual(h.work_types, [
     { type: "engine_oil", jobs: 3, value: 3800 },
     { type: "clutch_gears", jobs: 1, value: 3600 },
@@ -553,7 +592,7 @@ test("a correction of the amount changes the price, never the job's parts cost",
     )
   )[0]?.id as number;
   const r = await kit.say(t, { text: "nahi, amount 2500 hai", screen: "job", job_id: String(job) });
-  assert.match(r.reply?.en ?? "", /from ₹2400 to ₹2500/);
+  assert.match(r.reply?.en ?? "", /from ₹2,400 to ₹2,500/);
   const rows = await kit.db.query<{ amount: number; amount_kind: string }>(
     "SELECT amount, amount_kind FROM job_update WHERE job_id = $1 ORDER BY id",
     [job],

@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // The shop-scoped accessor (design section 7). Every query about jobs, customers and updates goes through here
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
@@ -12,6 +13,7 @@ import type {
 } from "@kaamkosh/shared/types";
 import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
+import { clock, dayHeader, dayKey, dueLine, inr, PAYMENT_LINE, STATUS_LINE } from "./display.ts";
 import { recomputeJob } from "./recompute.ts";
 import type { Pair, Pairs, RefEntry } from "./say/types.ts";
 import { istDay } from "./time.ts";
@@ -55,6 +57,13 @@ export type ShopDb = {
   } | null>;
   /** Moves every job and vehicle of `from` to `into` and removes `from`; false when either is not in this shop. */
   mergeCustomers(from: number, into: number): Promise<boolean>;
+  /** Phase 5: remembers a spelling of a customer's or vehicle's name; at most five, the oldest goes first. */
+  addAlias(entity: "customer" | "machine", id: number, alias: string): Promise<void>;
+  removeAlias(entity: "customer" | "machine", id: number, alias: string): Promise<void>;
+  /** Every remembered spelling of the shop, for its owner to see. */
+  learnedWords(): Promise<
+    { entity: "customer" | "vehicle"; id: number; name: string; alias: string }[]
+  >;
   insertJob(j: NewJob): Promise<{ id: number; number: number }>;
   /** The clock time of the next visit ("10:00"), said with the work. */
   setVisitTime(jobId: number, time: string): Promise<void>;
@@ -126,9 +135,35 @@ export type ShopDb = {
   /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is not yet received:
    * pending, or never said (design 5.4). */
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
+  /** The jobs of a vehicle ("v" ref) or a customer ("c" ref or id) with money still due, oldest first. */
+  pendingJobsOf(by: "machine" | "customer", id: number): Promise<{ id: number; due: number }[]>;
+  /** The job's total against the shop's usual total for the same kind of work (at least five other jobs), or null. */
+  typicalTotal(jobId: number): Promise<{ total: number; usual: number } | null>;
+  /** Whether this amount was saved as a payment on the job after `since` (a payment said twice). */
+  recentPayment(
+    by: "job" | "customer",
+    id: number,
+    amount: number,
+    since: string,
+  ): Promise<boolean>;
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
   byTechnician(): Promise<
     { id: number; name: string; name_hi: string; open: number; done_today: number }[]
+  >;
+
+  /** What happened on this India day: jobs opened, updates saved, jobs completed. */
+  todayCounts(): Promise<{ new_jobs: number; updates: number; completed: number }>;
+  /** The cost requests waiting for the manager, oldest first, with the job and who asked (never answered ones). */
+  costRequests(): Promise<
+    {
+      update_id: number;
+      job_id: number;
+      author: string;
+      author_hi: string;
+      at: string;
+      amount: number | null;
+      text: Line | null;
+    }[]
   >;
 
   // Cost requests (P1 item 6)
@@ -159,9 +194,12 @@ export type Entity = "update" | "job" | "customer" | "machine";
 const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
   update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
   // assigned_to and due_date: set by voice, "Raju ko do" and "kal tak" (voice-first plan, Phase 1a)
-  job: { table: "job", fields: ["complaint", "assigned_to", "due_date"] },
-  customer: { table: "customer", fields: ["name", "name_spoken"] },
-  machine: { table: "machine", fields: ["label", "label_spoken"] },
+  job: { table: "job", fields: ["complaint", "assigned_to", "due_date", "deleted_at"] },
+  customer: {
+    table: "customer",
+    fields: ["name", "name_spoken", "phone", "place", "place_spoken"],
+  },
+  machine: { table: "machine", fields: ["label", "label_spoken", "plate_last4"] },
 };
 
 export type JobFacts = {
@@ -306,22 +344,42 @@ const SUMMARY_SQL = `
          AND (u.work_done IS NOT NULL OR u.diagnosis IS NOT NULL OR u.needs IS NOT NULL)
        ORDER BY u.id DESC LIMIT 1) lw ON true`;
 
-function toSummary({
-  last_at,
-  complaint,
-  complaint_t,
-  w_work,
-  w_diagnosis,
-  w_needs,
-  w_t,
-  machine_id: _m,
-  place: _p,
-  place_hi: _ph,
-  ...row
-}: SummaryRow): JobSummary {
+function toSummary(
+  {
+    last_at,
+    complaint,
+    complaint_t,
+    w_work,
+    w_diagnosis,
+    w_needs,
+    w_t,
+    machine_id: _m,
+    place: _p,
+    place_hi: _ph,
+    ...row
+  }: SummaryRow,
+  today: string,
+): JobSummary {
+  const title = (en: boolean) => {
+    const who = en ? row.customer : row.customer_hi;
+    const what = en ? row.vehicle : row.vehicle_hi;
+    return `${row.number} ${[who, what].filter(Boolean).join(" · ")}`.trim();
+  };
   return {
     ...row,
     at: last_at,
+    labels: {
+      total: inr(row.total),
+      paid: inr(row.paid),
+      due_amount: inr(row.due_amount),
+      day: dayHeader(dayKey(last_at), today),
+      time: clock(last_at),
+      due: dueLine(row.due, today),
+      status: STATUS_LINE[row.status],
+      payment: row.payment ? PAYMENT_LINE[row.payment] : null,
+      late: row.overdue ? { en: "Late", hi: "लेट", kn: "ತಡ", bn: "দেরি", ta: "தாமதம்" } : null,
+      title: { en: title(true), hi: title(false) },
+    },
     // The newest live update's {what}; a job with none shows its complaint (G1).
     work:
       w_t !== null
@@ -462,7 +520,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
                    j.id DESC`,
         [shopId, today()],
       );
-      return rows.map(toSummary);
+      return rows.map((r) => toSummary(r, today()));
     },
 
     async getJob(id) {
@@ -548,7 +606,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       });
       return {
         job: {
-          ...toSummary(row),
+          ...toSummary(row, today()),
           complaint: row.complaint,
           complaint_t: lineOf(row.complaint, row.complaint_t),
           place: row.place,
@@ -568,7 +626,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const since = new Date(now().getTime() - ACTIVE_HOURS * 3_600_000).toISOString();
       const rows = await db.query<RefEntry & { activity: string }>(
         `SELECT 'v' || m.id AS ref, c.name AS customer, c.name_spoken AS customer_spoken, c.place,
-                m.label AS vehicle, m.label_spoken AS vehicle_spoken, m.plate_last4,
+                m.label AS vehicle, m.label_spoken AS vehicle_spoken, c.aliases AS customer_aliases,
+                m.aliases AS vehicle_aliases, m.plate_last4,
                 act.number AS job_number, act.status,
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.machine_id = m.id AND u.deleted_at IS NULL),
@@ -583,7 +642,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
               ORDER BY (j.status = 'completed'), j.id DESC LIMIT 1) act ON true
           WHERE m.shop_id = $1
          UNION ALL
-         SELECT 'c' || c.id, c.name, c.name_spoken, c.place, NULL, NULL, NULL, NULL, NULL,
+         SELECT 'c' || c.id, c.name, c.name_spoken, c.place, NULL, NULL, c.aliases, '{}'::text[], NULL, NULL, NULL,
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.customer_id = c.id AND u.deleted_at IS NULL),
                          (SELECT max(j.created_at) FROM job j WHERE j.customer_id = c.id),
@@ -703,8 +762,46 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         "UPDATE machine SET customer_id = $3 WHERE shop_id = $1 AND customer_id = $2",
         [shopId, from, into],
       );
+      // The spellings the shop fixed for either customer stay with the one that is left.
+      await db.query(
+        `UPDATE customer SET aliases = (
+           SELECT coalesce(array_agg(x), '{}') FROM (
+             SELECT DISTINCT x FROM unnest(aliases || (SELECT aliases FROM customer WHERE id = $3 AND shop_id = $1)) x
+             LIMIT 5) t)
+          WHERE shop_id = $1 AND id = $2`,
+        [shopId, into, from],
+      );
       await db.query("DELETE FROM customer WHERE shop_id = $1 AND id = $2", [shopId, from]);
       return true;
+    },
+
+    async removeAlias(entity, id, alias) {
+      const table = entity === "customer" ? "customer" : "machine";
+      await db.query(
+        `UPDATE ${table} SET aliases = array_remove(aliases, $3::text) WHERE shop_id = $1 AND id = $2`,
+        [shopId, id, alias],
+      );
+    },
+
+    async learnedWords() {
+      return db.query(
+        `SELECT 'customer' AS entity, c.id, c.name, a AS alias FROM customer c, unnest(c.aliases) a WHERE c.shop_id = $1
+         UNION ALL
+         SELECT 'vehicle', m.id, m.label, a FROM machine m, unnest(m.aliases) a WHERE m.shop_id = $1
+         ORDER BY 1, 2, 4`,
+        [shopId],
+      );
+    },
+
+    async addAlias(entity, id, alias) {
+      const table = entity === "customer" ? "customer" : "machine";
+      await db.query(
+        `UPDATE ${table} SET aliases = CASE
+           WHEN $3 = ANY(aliases) THEN aliases
+           ELSE (aliases || $3::text)[greatest(1, cardinality(aliases) + 1 - 4):] END
+          WHERE shop_id = $1 AND id = $2`,
+        [shopId, id, alias.trim()],
+      );
     },
 
     async setVisitTime(jobId, time) {
@@ -791,7 +888,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         jobId,
       ]);
       if (!rows[0]) throw new Error(`job ${jobId} is not in shop ${shopId}`);
-      return toSummary(rows[0]);
+      return toSummary(rows[0], today());
     },
 
     async recompute(jobId) {
@@ -924,6 +1021,44 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       return rows[0]?.n ?? 0;
     },
 
+    async pendingJobsOf(by, id) {
+      return db.query<{ id: number; due: number }>(
+        `SELECT id, GREATEST(total - paid, 0) AS due FROM job
+          WHERE shop_id = $1 AND ${by === "machine" ? "machine_id" : "customer_id"} = $2 AND deleted_at IS NULL
+            AND payment IS DISTINCT FROM 'received' AND total > paid
+          ORDER BY id`,
+        [shopId, id],
+      );
+    },
+
+    async typicalTotal(jobId) {
+      const rows = await db.query<{ total: number; usual: number | null; n: number }>(
+        `SELECT j.total,
+                (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.total) FROM job o
+                  WHERE o.shop_id = j.shop_id AND o.id <> j.id AND o.deleted_at IS NULL AND o.total > 0
+                    AND o.work_type IS NOT DISTINCT FROM j.work_type) AS usual,
+                (SELECT count(*) FROM job o
+                  WHERE o.shop_id = j.shop_id AND o.id <> j.id AND o.deleted_at IS NULL AND o.total > 0
+                    AND o.work_type IS NOT DISTINCT FROM j.work_type) AS n
+           FROM job j WHERE j.id = $1 AND j.shop_id = $2 AND j.work_type IS NOT NULL AND j.work_type <> 'other'`,
+        [jobId, shopId],
+      );
+      const r = rows[0];
+      return r && r.usual !== null && Number(r.n) >= 5 && r.total > 0
+        ? { total: Number(r.total), usual: Math.round(Number(r.usual)) }
+        : null;
+    },
+
+    async recentPayment(by, id, amount, since) {
+      const rows = await db.query(
+        `SELECT 1 FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE j.shop_id = $1 AND ${by === "job" ? "u.job_id" : "j.customer_id"} = $2 AND u.amount_kind = 'payment' AND u.amount = $3
+            AND u.deleted_at IS NULL AND u.created_at > $4 LIMIT 1`,
+        [shopId, id, amount, since],
+      );
+      return rows.length > 0;
+    },
+
     async newestJobOf(ref, which) {
       const id = Number(ref.slice(1));
       if (!Number.isInteger(id) || (ref[0] !== "v" && ref[0] !== "c")) return null;
@@ -957,6 +1092,51 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           GROUP BY u.id ORDER BY open DESC, u.id`,
         [shopId, today()],
       );
+    },
+
+    async todayCounts() {
+      const r = await db.query<{ new_jobs: number; updates: number; completed: number }>(
+        `SELECT (SELECT count(*)::integer FROM job WHERE shop_id = $1 AND deleted_at IS NULL
+                    AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS new_jobs,
+                (SELECT count(*)::integer FROM job_update u JOIN job j ON j.id = u.job_id
+                  WHERE j.shop_id = $1 AND u.deleted_at IS NULL AND u.amount_kind IS DISTINCT FROM 'payment'
+                    AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS updates,
+                (SELECT count(*)::integer FROM job WHERE shop_id = $1 AND deleted_at IS NULL
+                    AND status = 'completed'
+                    AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date) AS completed`,
+        [shopId, today()],
+      );
+      return r[0] as { new_jobs: number; updates: number; completed: number };
+    },
+
+    async costRequests() {
+      const rows = await db.query<{
+        update_id: number;
+        job_id: number;
+        author: string;
+        author_hi: string;
+        at: string;
+        amount: number | null;
+        needs: string | null;
+        t: Pairs | null;
+      }>(
+        `SELECT u.id AS update_id, u.job_id, a.name AS author, coalesce(a.name_spoken, a.name) AS author_hi,
+                u.created_at AS at, u.amount, u.needs, u.translations AS t
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+           JOIN "user" a ON a.id = u.user_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND ${DECISION_SQL} = 'pending'
+          ORDER BY u.id`,
+        [shopId],
+      );
+      return rows.map((r) => ({
+        update_id: r.update_id,
+        job_id: r.job_id,
+        author: r.author,
+        author_hi: r.author_hi,
+        at: r.at,
+        amount: r.amount,
+        text: lineOf(r.needs, r.t?.needs),
+      }));
     },
 
     async costRequest(updateId) {

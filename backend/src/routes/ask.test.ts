@@ -360,7 +360,7 @@ test("hostile model output gets reply 47 and changes no table but chat_message a
   );
 });
 
-test("on the Jobs mic a Hisaab question opens the chat; a technician's stays reply 39", async () => {
+test("on the Jobs mic a Hisaab question opens the chat; a technician hears it is the manager's", async () => {
   const kit = await makeKit();
   const r = await kit.say(await kit.login(...IMRAN), { text: "Pichhle mahine kitna kamaya?" });
   assert.equal(r.intent, "ask_hisaab");
@@ -370,7 +370,10 @@ test("on the Jobs mic a Hisaab question opens the chat; a technician's stays rep
   });
   assert.equal(m.card?.kind, "open_chat");
   const raju = await kit.say(await kit.login(...RAJU), { text: "Pichhle mahine kitna kamaya?" });
-  assert.equal(raju.reply?.en, "No answer for that yet.");
+  assert.equal(
+    raju.reply?.en,
+    "Only the manager can see the accounts. To see your own work, say: mera aaj ka kaam.",
+  );
   // the counts stay counts
   const c = await kit.say(await kit.login(...MEENA), {
     text: "Kitne job parts ke wait mein hain?",
@@ -406,4 +409,14 @@ test("a question that names no period is answered for this month, even when the 
   assert.ok(a.result?.kind === "figures");
   assert.equal(a.result.period.label_en.startsWith("1–"), true, a.result.period.label_en);
   assert.equal(a.result.figures[0]?.value, (await hisaabOf(kit, t)).earned.value);
+});
+
+test("a question about one customer names them in the answer", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login(...IMRAN);
+  const a = await ask(kit, imran, "Sharma ji ka kitna baaki hai?");
+  assert.match(a.reply.en, /^Sharma ji: /);
+  assert.match(a.reply.hi, /^Sharma ji: /);
+  const b = await ask(kit, imran, "Sharma ji ka total kitna hua");
+  assert.match(b.reply.en, /^Sharma ji: /);
 });

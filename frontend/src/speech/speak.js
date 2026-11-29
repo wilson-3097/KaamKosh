@@ -1,6 +1,6 @@
 // The device's own voice (speechSynthesis). Everything is a safe no-op where the browser has none.
 
-const LANG_TAGS = { hi: "hi-IN", en: "en-IN" };
+const LANG_TAGS = { hi: "hi-IN", en: "en-IN", kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
 const listeners = new Set();
 let speakingNow = false;
 let turn = 0;

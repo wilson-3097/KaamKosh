@@ -22,6 +22,9 @@ const Q: InsightQuery = {
   limit: null,
 };
 
+// kn, bn, ta are checked in say/localise.test.ts; these tests compare the two original languages.
+const hiEn = (l: { hi: string; en: string }) => ({ hi: l.hi, en: l.en });
+
 test("the no-key rules read the plain forms of Appendix B", () => {
   const rules = {
     trade: "electrician",
@@ -135,7 +138,7 @@ test("periods resolve in India days; a future range or one over 24 months fails"
   assert.equal(r({ kind: "range", from: "2026-11-01", to: "2026-11-29" }), null);
   assert.equal(r({ kind: "range", from: "2024-10-01", to: "2026-11-01" }), null);
   assert.equal(r({ kind: "month", month: 12, year: 2026 }), null);
-  assert.deepEqual(label({ from: "2026-10-01", to: "2026-10-31" }, TODAY), {
+  assert.deepEqual(hiEn(label({ from: "2026-10-01", to: "2026-10-31" }, TODAY)), {
     en: "October",
     hi: "अक्टूबर",
   });
@@ -191,4 +194,36 @@ test("'sabse zyada paisa kisne diya' asks what each customer paid, and the Jobs 
   assert.equal(q.kind, "insight");
   assert.deepEqual([q.query?.measures, q.query?.group_by], [["earned"], "customer"]);
   assert.ok(hasMeasure("sabse zyada paisa kisne diya?"));
+});
+
+test("'X ka total kitna hua' and 'X ne kitna diya' are money questions about that customer", () => {
+  const ctx = {
+    today: "2026-11-28",
+    role: "solo",
+    shopKind: "solo",
+    trade: "vehicle",
+    customers: [{ ref: "c1", name: "Sharma ji", spoken: null }],
+    technicians: [],
+  } as unknown as Parameters<typeof readByRules>[1];
+  for (const text of ["Sharma ji ka total kitna hua", "Sharma ji ne kitna diya"]) {
+    const r = readByRules(text, ctx);
+    assert.equal(r.kind, "insight", text);
+    assert.equal(r.query?.filter.customer_ref, "c1", text);
+  }
+});
+
+test("real run 29 Nov: 'kitna kaam hua', 'kitna paisa aaya' and 'ka hisaab' are questions, not 'no answer'", () => {
+  const rules = { trade: "electrician", shopKind: "solo" as const, customers: [] };
+  const read = (t: string) => readByRules(t, rules);
+  assert.deepEqual(read("is hafte kitna kaam hua").query?.measures, ["jobs"]);
+  assert.deepEqual(read("is mahine kitna paisa aaya").query?.measures, ["earned"]);
+  assert.deepEqual(read("is mahine ka hisaab").query?.measures, ["earned"]);
+});
+
+test("'kis technician ne sabse zyada kaam kiya' groups the job count by technician (29 Nov)", () => {
+  const rules = { trade: "vehicle", shopKind: "team" as const, customers: [] };
+  for (const t of ["kis technician ne sabse zyada kaam kiya", "sabse zyada kaam kisne kiya"]) {
+    const q = readByRules(t, rules).query;
+    assert.deepEqual([q?.measures, q?.group_by], [["jobs"], "technician"], t);
+  }
 });

@@ -1,5 +1,9 @@
+// kn, bn, ta: draft, needs native review.
 // Login, me, logout, and the token hook every other route uses (design section 9).
+
 import { randomBytes } from "node:crypto";
+import type { Line } from "@kaamkosh/shared/strings";
+import { TRADES } from "@kaamkosh/shared/trades";
 import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
@@ -8,7 +12,7 @@ import { ApiException, badRequest, noSession } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 
 export type Role = "manager" | "technician" | "solo";
-export type Auth = { sessionId: string; userId: number; shopId: number; role: Role };
+export type Auth = { sessionId: string; userId: number; shopId: number; role: Role; name?: string };
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -37,19 +41,65 @@ type UserRow = {
   shop_name: string;
   shop_kind: "solo" | "team";
   team_code: string | null;
+  phone: string | null;
+  trade: string;
 };
 
 const USER_SELECT = `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind,
-                            s.team_code
+                            s.team_code, u.phone, s.trade
                        FROM "user" u JOIN shop s ON s.id = u.shop_id`;
 
 /** Hisaab and the chat are for a solo worker and a manager only (403 for a technician), so a technician is not told they exist. */
 const NOT_FOR_TECHNICIAN: Feature[] = ["hisaab", "chat"];
 
+const tradeOf = (id: string) => TRADES.find((t) => t.id === id) ?? TRADES[2];
+/** "9000000001" as "+91 90000 00001". */
+function phoneLabel(phone: string | null): string | null {
+  const d = (phone ?? "").replace(/\D/g, "").slice(-10);
+  return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : null;
+}
+function subtitleOf(trade: string, role: Role): Line {
+  const t = tradeOf(trade).label;
+  const r: Line =
+    role === "solo"
+      ? {
+          en: "works alone",
+          hi: "अकेले काम करते हैं",
+          kn: "ಒಬ್ಬರೇ ಕೆಲಸ ಮಾಡುತ್ತಾರೆ",
+          bn: "একা কাজ করেন",
+          ta: "தனியாக வேலை செய்கிறார்",
+        }
+      : role === "manager"
+        ? { en: "manager", hi: "मैनेजर", kn: "ಮ್ಯಾನೇಜರ್", bn: "ম্যানেজার", ta: "மேனேஜர்" }
+        : {
+            en: "technician",
+            hi: "टेक्नीशियन",
+            kn: "ಟೆಕ್ನಿಷಿಯನ್",
+            bn: "টেকনিশিয়ান",
+            ta: "டெக்னீஷியன்",
+          };
+  return {
+    en: `${t.en} · ${r.en}`,
+    hi: `${t.hi} · ${r.hi}`,
+    kn: `${t.kn} · ${r.kn}`,
+    bn: `${t.bn} · ${r.bn}`,
+    ta: `${t.ta} · ${r.ta}`,
+  };
+}
+
 async function meOf(deps: Deps, u: UserRow): Promise<Me> {
   const owner = u.role === "manager" && u.shop_kind === "team";
   return {
-    user: { id: u.id, name: u.name, name_hi: u.name_hi, role: u.role, shop_name: u.shop_name },
+    user: {
+      id: u.id,
+      name: u.name,
+      name_hi: u.name_hi,
+      role: u.role,
+      shop_name: u.shop_name,
+      phone_label: phoneLabel(u.phone),
+      subtitle: subtitleOf(u.trade, u.role),
+      trade: { id: u.trade, label: tradeOf(u.trade).label },
+    },
     shop: {
       id: u.shop_id,
       name: u.shop_name,
@@ -151,9 +201,10 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       user_id: number;
       shop_id: number;
       role: Role;
+      name: string;
       last_seen_at: string;
     }>(
-      `SELECT s.id, s.user_id, s.last_seen_at, u.shop_id, u.role
+      `SELECT s.id, s.user_id, s.last_seen_at, u.shop_id, u.role, u.name
          FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.id = $1`,
       [match[1]],
     );
@@ -166,7 +217,13 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
         at.toISOString(),
       ]);
     }
-    req.auth = { sessionId: row.id, userId: row.user_id, shopId: row.shop_id, role: row.role };
+    req.auth = {
+      sessionId: row.id,
+      userId: row.user_id,
+      shopId: row.shop_id,
+      role: row.role,
+      name: row.name,
+    };
   };
 
   app.post("/api/login", async (req, reply) => {

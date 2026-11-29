@@ -18,24 +18,30 @@ export const FEATURES: Feature[] = [
 export const MAX_ID = 2_147_483_647; // a Postgres integer: a bigger id is no row
 export const MAX_TEXT_CHARS = 300; // design section 9, counted in code points
 export const MAX_TRANSLATION_CHARS = 2 * MAX_TEXT_CHARS; // one side of a translation pair (gap doc D1)
-export const MAX_AUDIO_BYTES = 300_000; // design section 9; 1_000_000 if test T1 falls back to WAV
+export const MAX_AUDIO_BYTES = 800_000; // a 25 s clip from Safari (audio/mp4) can pass 300 KB; nginx allows 1m
 export const AUDIO_TYPES = {
   "audio/webm": ".webm",
   "audio/mp4": ".m4a",
   "audio/wav": ".wav",
 } as const;
 
-export const LOGIN_TRIES = 5;
+// RATE_LIMIT_FACTOR multiplies every tries limit below (sign-up, login, wrong codes, sentences). 1 by default; a
+// private test deployment sets it higher. A bad or missing value is 1.
+const factor = Number(process.env.RATE_LIMIT_FACTOR);
+const FACTOR = Number.isInteger(factor) && factor >= 1 && factor <= 1000 ? factor : 1;
+
+export const LOGIN_TRIES = 5 * FACTOR;
 export const LOGIN_WINDOW_MS = 60_000;
 // Tries limits beside the per-(number, address) one above, each as [tries, window]. Proposals.
 const HOUR = 3_600_000;
 export const LIMITS = {
-  numberWrong: [20, HOUR], // wrong OTPs per number, from any address
-  addressWrong: [30, HOUR], // wrong OTPs per address, over every number (login and sign-up verify)
-  signupAddress: [10, HOUR], // sign-up OTPs asked per address, a taken number included
-  signupAll: [200, HOUR], // sign-up OTPs asked in all
-  teamCodeAddress: [10, HOUR], // wrong team codes per address
-  teamCodeAll: [50, HOUR], // wrong team codes in all
+  numberWrong: [20 * FACTOR, HOUR], // wrong OTPs per number, from any address
+  addressWrong: [30 * FACTOR, HOUR], // wrong OTPs per address, over every number (login and sign-up verify)
+  signupAddress: [10 * FACTOR, HOUR], // sign-up OTPs asked per address, a taken number included
+  signupAll: [200 * FACTOR, HOUR], // sign-up OTPs asked in all
+  teamCodeAddress: [10 * FACTOR, HOUR], // wrong team codes per address
+  teamCodeAll: [50 * FACTOR, HOUR], // wrong team codes in all
+  sayPerUser: [40 * FACTOR, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
 } as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later
@@ -59,7 +65,22 @@ export const STT_URL = "https://api.sarvam.ai/speech-to-text";
 export const STT_MODEL = "saaras:v4";
 export const STT_MODE = "codemix"; // T1 may switch it to "translit"
 export const STT_LANGUAGE = "hi-IN";
+/** The spoken languages a sentence may ask for (form field `lang`): Sarvam's language code for each. Hindi is the default. */
+export const SPEECH_LANGS = {
+  hi: "hi-IN",
+  en: "en-IN",
+  kn: "kn-IN",
+  bn: "bn-IN",
+  ta: "ta-IN",
+} as const;
+export type SpeechLang = keyof typeof SPEECH_LANGS;
 export const STT_MAX_KEYTERMS = 50;
+// Phase 6: Groq's Whisper hears the audio when Sarvam fails, times out or is rate limited. The model name is
+// unconfirmed until it is run with a real key; set WHISPER_MODEL to change it without a code change.
+export const WHISPER_DEFAULT_MODEL = "whisper-large-v3-turbo";
+export const WHISPER_TIMEOUT_MS = 6000;
+/** A recording shorter than this has no speech in it; it is refused before any call (a few hundred ms of audio). */
+export const MIN_AUDIO_BYTES = 1500;
 
 // The model. One key turns it on; the base URL and model can come from the environment.
 export const LLM_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";

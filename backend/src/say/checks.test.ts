@@ -26,7 +26,7 @@ test("an amount the transcript says once: unchanged, no notes", () => {
   assert.ok("u" in r && r.u !== u, "a new object");
 });
 
-test("an amount that is not in the transcript is dropped; the rest is kept", () => {
+test("an amount that is not in the transcript is replaced by the one amount the rules read", () => {
   const u = update({
     work_done: "naye brake pad laga diye",
     amount: 1800,
@@ -34,10 +34,8 @@ test("an amount that is not in the transcript is dropped; the rest is kept", () 
     status: "completed",
   });
   const r = check(u, RAJU_WORK, TEAM_CTX);
-  assert.deepEqual(r, {
-    u: update({ work_done: "naye brake pad laga diye", status: "completed" }),
-    notes: ["amount_dropped"],
-  });
+  assert.ok("u" in r);
+  assert.deepEqual([r.u.fields.amount, r.u.fields.status, r.notes], [1500, "completed", []]);
 });
 
 test("an amount the transcript has no number for is dropped", () => {
@@ -51,7 +49,7 @@ test("an amount the transcript has no number for is dropped", () => {
 
 test("a dropped amount with nothing else to save is rejected with reply 19", () => {
   assert.deepEqual(
-    check(update({ amount: 1800, amount_kind: "charged" }), "pandrah sau rupaye", TEAM_CTX),
+    check(update({ amount: 1800, amount_kind: "charged" }), "Sharma ji ki Swift ka kaam", TEAM_CTX),
     { reject: 19 },
   );
 });
@@ -426,7 +424,8 @@ test("P1 item 10: the model's parts_cost stays only when the rules find it as a 
   // the cost read as the price is not an amount the rules find
   const swapped = check({ ...u, fields: { ...u.fields, amount: 180 } }, text, SOLO_CTX);
   assert.ok("u" in swapped);
-  assert.deepEqual([swapped.u.fields.amount, swapped.notes], [null, ["amount_dropped"]]);
+  // the one amount the rules read replaces it
+  assert.deepEqual([swapped.u.fields.amount, swapped.notes], [450, []]);
   // a cost alone is something to save
   const alone = update({ parts_cost: 300 });
   assert.ok("u" in check(alone, "saamaan 300 ka laga", SOLO_CTX));
@@ -674,4 +673,70 @@ test("a translation of a sentence with a 'nahi' must be negative on each side, o
   assert.ok("u" in p);
   if ("u" in p)
     assert.deepEqual(p.u.translations?.work_done, { hi: "ब्रेक पैड बदला", en: "Brake pad replaced" });
+});
+
+// ---------------------------------------------------------------- Phase 4: what a model gets wrong, and the check that holds
+
+test("a model's amount that is really a phone number, a job number, a count or a time is dropped", () => {
+  const cases: [string, number, string][] = [
+    ["Sharma ji ki Swift ka number 9876543210 hai", 9876543210, "number"],
+    ["job 141 ka kaam ho gaya", 141, "kaam ho gaya"],
+    ["Sharma ji ki Swift ke 4 tyre badle", 4, "4 tyre badle"],
+    ["Sharma ji ki Swift kal 3 baje aayegi, brake dekhna hai", 3, "brake dekhna hai"],
+  ];
+  for (const [text, amount, work] of cases) {
+    const r = check(update({ work_done: work, amount, amount_kind: "charged" }), text, TEAM_CTX);
+    assert.ok("u" in r && r.u.fields.amount === null, text);
+  }
+});
+
+test("a model's 'completed' on a sentence said of tomorrow is not kept", () => {
+  const r = check(
+    update({ work_done: "kaam", status: "completed" }),
+    "Sharma ji ki Swift ka kaam kal complete karenge",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r && r.u.fields.status === null);
+});
+
+test("a model's plate digits as the amount are dropped", () => {
+  const r = check(
+    update({ work_done: "brake pad badla", amount: 4521, amount_kind: "charged" }),
+    "Sharma ji ki Swift DL 4521 ka brake pad badla",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r && r.u.fields.amount === null);
+});
+
+test("an amount above ten lakh is dropped, not saved as a bill (real run, 29 Nov)", () => {
+  const r = check(
+    update({ work_done: "brake pad", amount: 99_999_999, amount_kind: "charged" }),
+    "Sharma ji ki Swift, brake pad, 99999999 rupaye",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r);
+  assert.deepEqual([r.u.fields.amount, r.notes], [null, ["amount_dropped"]]);
+});
+
+test("filler with no name, amount or anything else is rejected, not saved as a job (real run, 29 Nov)", () => {
+  for (const said of ["kar diya", "ho gaya", "theek hai"]) {
+    const u = update({ work_done: said });
+    u.target.named = false;
+    u.target.ref = null;
+    assert.deepEqual(check(u, said, SOLO_CTX), { reject: 19 }, said);
+  }
+  const named = check(update({ work_done: "kar diya" }), "Sharma ji ka kar diya", SOLO_CTX);
+  assert.ok("u" in named || "reject" in named);
+});
+
+test("model: a filler word ('aur') is not the customer 'Rao ji' (live, 29 Nov)", () => {
+  const t = target(
+    checkModelOutput(
+      raw({ ref: "c6", customer_said: "Nair ji" }),
+      "Nair ji ne 150 aur diye",
+      SOLO_CTX,
+    ),
+  );
+  assert.equal(t?.ref, "c6");
+  assert.deepEqual(t?.alternatives, []);
 });

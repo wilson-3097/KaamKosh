@@ -218,7 +218,7 @@ test("team: a finding, then the work, then a payment note on job 141", async () 
     w.team,
     nowOf(w),
   );
-  assert.equal(a.reply.en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1500 estimate.");
+  assert.equal(a.reply.en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1,500 estimate.");
   assert.deepEqual(await jobRow(w, id), {
     status: "in_progress",
     total: 0,
@@ -240,7 +240,7 @@ test("team: a finding, then the work, then a payment note on job 141", async () 
   const b = await applyUpdate(said(WORK), found, req(w, "Raju", "work"), [], w.team, nowOf(w));
   assert.equal(
     b.reply.en,
-    "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed.",
+    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, completed.",
   );
   const row = await jobRow(w, id);
   assert.deepEqual([row?.status, row?.total], ["completed", 1500]);
@@ -254,7 +254,7 @@ test("team: a finding, then the work, then a payment note on job 141", async () 
     w.team,
     nowOf(w),
   );
-  assert.equal(c.reply.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
+  assert.equal(c.reply.en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.");
   const kind = (
     await w.kit.db.query<{ amount_kind: string }>(
       "SELECT amount_kind FROM job_update WHERE id = $1",
@@ -315,7 +315,7 @@ test("a second charged amount adds reply 3", async () => {
     w.team,
     nowOf(w),
   );
-  assert.ok(b.reply.en.endsWith("Job total ₹1000."), b.reply.en);
+  assert.ok(b.reply.en.endsWith("Job total ₹1,000."), b.reply.en);
 });
 
 test("a dropped amount and two amounts add replies 4 and 5", async () => {

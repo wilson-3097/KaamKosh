@@ -1,5 +1,6 @@
 // The types of the sentence loop (design section 1, 4.2). Pure types, plus one constructor.
-import type { Card, CostReason, JobStatus } from "@kaamkosh/shared/types";
+import type { Line } from "@kaamkosh/shared/strings";
+import type { Card, CostReason, InsightResult, JobStatus } from "@kaamkosh/shared/types";
 
 /** One vehicle or machine, or one customer who has none. ref is "v" + machine id, or "c" + customer id. */
 export type RefEntry = {
@@ -9,6 +10,9 @@ export type RefEntry = {
   place: string | null;
   vehicle: string | null;
   vehicle_spoken: string | null;
+  /** Spellings the speech service gave for the customer and the vehicle that the shop fixed (Phase 5). */
+  customer_aliases: string[];
+  vehicle_aliases: string[];
   plate_last4: string | null;
   job_number: number | null;
   status: JobStatus | null;
@@ -26,6 +30,7 @@ export type ParseCtx = {
 export type Fast =
   | { kind: "undo" }
   | { kind: "undo_if_recent" }
+  | { kind: "other_one" }
   | { kind: "history_unnamed" }
   | null;
 
@@ -52,13 +57,17 @@ export type Req = {
 /** parts: a reply the screens draw in two pieces (reply 12 on D1), beside the whole line. */
 export type Outcome = {
   card: Card;
-  reply: { hi: string; en: string };
-  parts?: { title: { hi: string; en: string }; line: { hi: string; en: string } };
+  reply: Line;
+  parts?: { title: Line; line: Line };
+  /** A Hisaab question answered in this reply: the chart-ready result the chat would have drawn. */
+  insight?: { reply: Line; result: InsightResult };
 };
 
 export type Intent =
   | "update_job"
   | "ask_history"
+  | "ask_status"
+  | "ask_mine"
   | "undo"
   | "unknown"
   | "new_job"
@@ -97,6 +106,9 @@ export type Understood = {
   visit_time?: string | null;
   /** "500 liye, 200 baaki": the part paid now. `fields.amount` is then the bill, 700; the rest (200) is due. */
   paid_now?: number;
+  /** "kaam ho gaya, baaki 1200 kal denge": only an amount still due is said. For a customer who already owes, it is a
+   * note on that debt and saves nothing; with no unpaid job it is a new debt entry as always. Rules only. */
+  due_only?: boolean;
   /** "100 kam kiye": rupees taken off the bill. Read by the rules only; `fields.amount` is then null. */
   discount?: number;
   fields: {
@@ -123,6 +135,8 @@ export type Understood = {
   decision?: { value: "approved" | "sent_back"; reason: CostReason | null };
   /** `edit_field`: the field the sentence changes. */
   edit?: "place" | "phone" | "plate";
+  /** `edit_field`: the new value as said: ten digits, the last four of a plate, or the place's words. */
+  edit_value?: string;
   /** The model's Hindi and English for the transcript and each text field. Absent on the rules path. */
   translations?: Pairs;
 };

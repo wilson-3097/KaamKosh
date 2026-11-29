@@ -4,6 +4,8 @@ import type { Line } from "@kaamkosh/shared/strings";
 import * as strings from "@kaamkosh/shared/strings";
 import * as r from "./reply.ts";
 
+// kn, bn, ta are checked in localise.test.ts; these tests compare the two original languages.
+const hiEn = (l: Line) => ({ hi: l.hi, en: l.en });
 const base: r.SaveFacts = {
   customer: "Sharma ji",
   vehicle: "Swift",
@@ -39,7 +41,7 @@ test("reply 1: a finding with a need and an estimate", () => {
     amount: 1500,
     kind: "estimate" as const,
   };
-  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1500 estimate.");
+  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1,500 estimate.");
 });
 
 test("reply 1: work done, charged, completed", () => {
@@ -52,14 +54,14 @@ test("reply 1: work done, charged, completed", () => {
   };
   assert.equal(
     r.r1(f).en,
-    "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed.",
+    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, completed.",
   );
 });
 
 test("reply 1: a payment note", () => {
   const f = { ...base, amount: 1500, kind: "payment" as const, payment: "received" as const };
-  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1500 received.");
-  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1500 रुपये मिले। सेव हो गया।");
+  assert.equal(r.r1(f).en, "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.");
+  assert.equal(r.r1(f).hi, "Sharma ji, Swift: 1,500 रुपये मिले। सेव हो गया।");
 });
 
 test("reply 1: a status only", () => {
@@ -113,7 +115,7 @@ test("the plain English lines of the other replies", () => {
   assert.equal(r.r8(2, "x").en, "2 earlier jobs. The last one is read out.");
   assert.equal(r.r15("Sharma ji", null, "update").en, "Removed the last change on Sharma ji.");
   assert.equal(r.r12(2).en, "2 jobs match. Open one and say it again.");
-  assert.equal(r.r3(2300).en, "Job total ₹2300.");
+  assert.equal(r.r3(2300).en, "Job total ₹2,300.");
   assert.equal(r.r4().en, "Amount not understood. Say it again.");
   assert.equal(r.r5(500).en, "Two amounts heard. Kept ₹500.");
   assert.equal(
@@ -167,7 +169,7 @@ test("no reply holds undefined, null or two commas, whatever was left out", () =
         assert.ok(text.length > 0);
       }
       assert.match(make(f).hi, /[।?]$/);
-      if (f.amount) assert.match(make(f).hi, /1500/);
+      if (f.amount) assert.match(make(f).hi, /1,500/);
     }
   }
 });
@@ -306,12 +308,16 @@ const CALLS: Record<string, unknown[][]> = {
   ]),
   r32: [[]],
   r33: [[]],
+  hisaabNotYours: [[]],
   r34: counts.flatMap((t) => [
     [t, 0],
     [t, 1],
     [t, 2],
   ]),
   r36: [[3, 1, 2]],
+  dayLine: [[2, 6, 1]],
+  samePayment: [[2400]],
+  amountUnusual: [[50000, 1200]],
   r37: [[0], [1], [2]],
   r38: [[1], [2]],
   r39: [[]],
@@ -321,6 +327,10 @@ const CALLS: Record<string, unknown[][]> = {
     [2, 3800],
   ],
   nothingPending: [[]],
+  dueNoted: [
+    ["Tiwari ji", "तिवारी जी", 114, 1200],
+    ["Tiwari ji", "Tiwari ji", 114, 1200],
+  ],
   costDecided: [
     [
       {
@@ -378,7 +388,7 @@ test("a schedule said by voice reads back who and by when", () => {
     vehicleSpoken: "वैगन आर",
     jobNumber: 140,
   };
-  assert.deepEqual(r.scheduled(job, { name: "Raju", spoken: "राजू" }, "tomorrow"), {
+  assert.deepEqual(hiEn(r.scheduled(job, { name: "Raju", spoken: "राजू" }, "tomorrow")), {
     hi: "शर्मा जी, वैगन आर: राजू को दिया, कल तक।",
     en: "Job 140 (Sharma ji, WagonR): given to Raju, due tomorrow.",
   });
@@ -420,10 +430,14 @@ test("every Hindi reply is Devanagari only: no Latin letter but the digits (v2 r
 });
 
 test("reply 12 comes in two parts too, drawn apart on D1", () => {
-  assert.deepEqual(r.r12Parts(2), {
-    title: { hi: "2 जॉब मिले", en: "2 jobs match" },
-    line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
-  });
+  const parts = r.r12Parts(2);
+  assert.deepEqual(
+    { title: hiEn(parts.title), line: hiEn(parts.line) },
+    {
+      title: { hi: "2 जॉब मिले", en: "2 jobs match" },
+      line: { hi: "जॉब खोलकर बोलिए।", en: "Open one and say it again." },
+    },
+  );
   assert.equal(r.r12(2).hi, "2 जॉब मिले। जॉब खोलकर बोलिए।");
 });
 
@@ -432,7 +446,7 @@ test("the screens' Hindi lines, word for word", () => {
   assert.equal(r.r5(500).hi, "दो रकम सुनीं, 500 रखी।"); // D5
   assert.equal(r.r13().hi, "इस नाम का खुला जॉब नहीं मिला।"); // D2
   assert.equal(r.r14().hi, "कौन सा जॉब? जॉब खोलकर बोलिए, या नाम बोलिए।"); // D3
-  assert.equal(r.r35(2, 3800).en, "2 jobs unpaid, ₹3800 in all."); // reply 35
+  assert.equal(r.r35(2, 3800).en, "2 jobs unpaid, ₹3,800 in all."); // reply 35
   assert.equal(r.r35(1, 400).en, "1 job unpaid, ₹400 in all.");
   assert.equal(r.r15("Sharma ji", "शर्मा जी", "update").hi, "शर्मा जी: अपडेट हटा दिया।"); // B5
   assert.equal(r.r20().hi, "आवाज़ नहीं आई, फ़ोन मुँह के पास लाकर बोलिए।"); // E2

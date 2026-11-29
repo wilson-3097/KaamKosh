@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
 // step 2 (once only) is `once`; the rest is the pipeline.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -5,7 +6,14 @@ import type { Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { AUDIO_TYPES, MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
+import {
+  AUDIO_TYPES,
+  LIMITS,
+  MAX_ID,
+  MAX_TEXT_CHARS,
+  SPEECH_LANGS,
+  type SpeechLang,
+} from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { answerOf } from "../say/answer.ts";
@@ -35,13 +43,15 @@ import { type ShopDb, shopDb } from "../shopdb.ts";
 import { type Audio, transcribe } from "../stt.ts";
 import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
-import type { Auth, AuthHook } from "./auth.ts";
+import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
 
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
 const YES =
   /^(haan|han|ha|haa|ji haan|ji|theek hai|thik hai|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
-const NO = /^(nahi|nahin|nhi|na|no|cancel|rehne do|mat karo|नहीं|नही|रहने दो|कैंसिल)$/u;
+// "nahi nahi", "nahi ji", "galat hai": a refusal in other words is still a refusal, never a save
+const NO =
+  /^((nahi|nahin|nhi|na|no|नहीं|नही)( (nahi|nahin|nhi|na|no|नहीं|नही))*( ji| जी)?|cancel|cancel karo|rehne do|mat karo|galat hai|galat|wrong|रहने दो|कैंसिल|गलत है)$/u;
 const verdictOf = (text: string): "yes" | "no" | null => {
   const t = text
     .toLowerCase()
@@ -58,7 +68,7 @@ type Parsed = { fields: Record<string, string>; audio: Audio | null };
 /** A response that comes from no sentence: a speech failure, no microphone, nothing heard. */
 function plain(
   mode: Mode,
-  line: { hi: string; en: string },
+  line: Line,
   retry: boolean,
   transcript: string | null,
   timing = { stt: 0, nlu: 0 },
@@ -78,9 +88,19 @@ function plain(
 /** The shop's names for the speech service: members first, then customers and vehicles, most recent first. */
 async function keyTerms(shop: ShopDb): Promise<string[]> {
   const [members, entries] = await Promise.all([shop.members(), shop.entries()]);
-  return [...members.map((m) => m.name), ...entries.flatMap((e) => [e.customer, e.vehicle])]
-    .filter((x): x is string => typeof x === "string")
-    .slice(0, 200);
+  // Phase 5: the names the speech service got wrong before come first; a name once is enough, however many vehicles.
+  const hard = entries
+    .filter((e) => e.customer_aliases.length > 0 || e.vehicle_aliases.length > 0)
+    .flatMap((e) => [e.customer, e.vehicle]);
+  return [
+    ...new Set(
+      [
+        ...hard,
+        ...members.map((m) => m.name),
+        ...entries.flatMap((e) => [e.customer, e.vehicle]),
+      ].filter((x): x is string => typeof x === "string"),
+    ),
+  ].slice(0, 200);
 }
 
 /** The entry of the open job page, for the model. */
@@ -122,7 +142,10 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
  */
 export function sentenceOf(fields: Record<string, string>, audio: Audio | null): string {
   if ((fields.text === undefined) === (audio === null)) throw badRequest();
-  if (audio && !(audio.type in AUDIO_TYPES)) throw badRequest();
+  if (audio && !Object.hasOwn(AUDIO_TYPES, audio.type)) throw badRequest();
+  // `lang` names the spoken language of the audio (hi, en, kn, bn, ta); Hindi when it is not sent
+  if (fields.lang !== undefined && !Object.hasOwn(SPEECH_LANGS, fields.lang)) throw badRequest();
+  if (audio && fields.lang !== undefined) audio.lang = fields.lang as SpeechLang;
   if (fields.text === undefined) return "";
   const text = fields.text.trim();
   if (text === "") throw badRequest();
@@ -131,7 +154,7 @@ export function sentenceOf(fields: Record<string, string>, audio: Audio | null):
 }
 
 export type Heard =
-  | { ok: true; text: string }
+  | { ok: true; text: string; raw: string; engine: "sarvam" | "whisper" }
   | { ok: false; mode: Mode; line: Line; retry: boolean };
 
 /**
@@ -157,17 +180,20 @@ export async function hear(
   timing.stt = stt.ms;
   if (!stt.ok) {
     if (stt.why === "payment" || stt.why === "auth") {
-      switchOff(deps, "sarvam");
+      switchOff(deps, stt.engine);
       return fail(await modeFor(deps, { id: auth.userId }), REPLY_23, false);
     }
     return fail(mode, REPLY_22, true);
   }
   await countSpeech(deps.db, auth.userId, deps.now());
-  return { ok: true, text: stt.text };
+  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine };
 }
 
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
-  app.post("/api/say", { onRequest: authHook }, async (req) => {
+  const takeSay = limiterOf(deps.now, LIMITS.sayPerUser);
+  app.post("/api/say", { onRequest: authHook }, async (req, reply) => {
+    // one slot per sentence, never given back: more than 40 a minute from one user answers 429 with Retry-After
+    takeSay(`u${req.auth.userId}`, reply);
     const { fields, audio } = await readForm(req);
     const auth = req.auth;
 
@@ -223,6 +249,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
         counted = true;
         input.text = heard.text;
+        input.raw = heard.raw;
+        input.engine = heard.engine;
         if (heard.text === "") {
           // Silence in the hands-free window is the usual case: nothing to say back.
           const res = inWindow
@@ -262,17 +290,28 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const v = verdictOf(input.text);
         if (v === "yes") {
           const out = await commitHeld(deps, pending, auth.sessionId);
-          const res = out.response as SayResponse;
-          await storeResponse(deps.db, claimed, res, input.source);
-          return res;
+          // a cancel won the race: nothing was saved, and "haan" reads as a sentence of its own below
+          if (out.response) {
+            await storeResponse(deps.db, claimed, out.response, input.source);
+            return out.response;
+          }
         }
-        if (v === "no") {
-          await cancelHeld(deps, pending, auth.sessionId);
+        // the sweep may have saved it a moment ago: then "nahi" runs below as a sentence, and undoes that save
+        if (
+          v === "no" &&
+          (await cancelHeld(deps, pending, auth.sessionId)).status === "cancelled"
+        ) {
           const res: SayResponse = {
             mode,
             transcript: input.text,
             intent: "cancel_held",
-            reply: { hi: "ठीक है, कुछ सेव नहीं किया।", en: "Okay, nothing saved." },
+            reply: {
+              hi: "ठीक है, कुछ सेव नहीं किया।",
+              en: "Okay, nothing saved.",
+              kn: "ಸರಿ, ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.",
+              bn: "ঠিক আছে, কিছু সেভ হয়নি।",
+              ta: "சரி, எதுவும் சேவ் ஆகவில்லை.",
+            },
             card: { kind: "done", can_undo: false },
             ms: { ...timing, total: timing.stt + timing.nlu },
           };
@@ -284,10 +323,20 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               next: [
                 {
                   action: "say",
-                  label: { en: "Say it again", hi: "दोबारा बोलिए" },
+                  label: {
+                    en: "Say it again",
+                    hi: "दोबारा बोलिए",
+                    kn: "ಮತ್ತೆ ಹೇಳಿ",
+                    bn: "আবার বলুন",
+                    ta: "மீண்டும் சொல்லுங்கள்",
+                  },
                   hint: {
                     en: "Sharma ji ki Swift, brake pad lagaye, 1500",
                     hi: "शर्मा जी की स्विफ्ट, ब्रेक पैड लगाए, 1500",
+                    // an example to say stays in the words the parser reads
+                    kn: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    bn: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    ta: "Sharma ji ki Swift, brake pad lagaye, 1500",
                   },
                 },
               ],

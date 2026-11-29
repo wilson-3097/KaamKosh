@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import type { Deps } from "../app.ts";
 import { TEAM_CTX } from "./fixtures.ts";
 import { understand } from "./model.ts";
 import { emptyUnderstood, type ParseCtx, type Understood } from "./types.ts";
+
+// AbortSignal.timeout timers do not keep the process alive; a test waiting on one needs something that does
+const keepAlive = setInterval(() => {}, 1000);
+after(() => clearInterval(keepAlive));
 
 const ENV = { LLM_API_KEY: "secret-key", LLM_BASE_URL: "https://llm.test/v1/", LLM_MODEL: "m1" };
 const extra = { screen: "jobs", role: "technician" as const, today: "2026-11-28", pageEntry: null };

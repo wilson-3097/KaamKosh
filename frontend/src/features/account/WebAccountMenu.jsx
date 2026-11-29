@@ -3,12 +3,11 @@ import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { FONT } from "@/components/ts/tokens.js";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
 import { useLogout } from "./useLogout.js";
 
-const LANGS = ["hi", "en"];
 // en-web-imran-menu, at a one-row header.
 const AT_REST = { top: "60px", right: "20px" };
 

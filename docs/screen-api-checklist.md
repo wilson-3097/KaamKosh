@@ -21,15 +21,15 @@ When a design shows a number, a word or a button that no field below supplies, r
 | # | Screen | API | What the screen reads or sends |
 |---|---|---|---|
 | 1, 2 | Login, OTP | `POST /api/login` | Sends `mobile`, `otp`. Gets `Me` and `token`. Errors: 401 `bad_login`, 429 `slow_down` |
-| 3, 4 | Jobs (Imran), job cards (Raju) | `GET /api/me`, `GET /api/jobs` | Header from `Me.user` and `Me.shop`; solo or shop layout from `shop.kind`; mic from `mode.speech`. Rows from `JobSummary` |
-| 5 | Job page | `GET /api/jobs/:id` | `JobDetail`: the job, its complaint, the timeline with removed updates |
+| 3, 4 | Jobs (Imran), job cards (Raju) | `GET /api/me`, `GET /api/jobs` | Header from `Me.user` and `Me.shop`; solo or shop layout from `shop.kind`; mic from `mode.speech`. Rows from `JobSummary`. Tabs, day groups, counts and search: `GET /api/jobs?tab=&q=` (api_completion section 23) |
+| 5 | Job page | `GET /api/jobs/:id` | `JobDetail` as a form: customer, place, due, `items`, `total`, `advance`, `paid`, `due_amount`, the timeline with removed updates, every label made by the server |
 | 6, 7 | Listening, thinking | `POST /api/say` | Sends audio or text, `client_id`, `screen`, `source`, and `job_id` on a job page. The countdown and states are the app's own |
-| 8 | Saved sheet | `POST /api/say` | `reply` and the `saved` card: job, changes, `can_undo` |
-| 9 | History sheet | `POST /api/say` | The `answer` card: `about` for the title, `list` for the rows |
+| 8 | Saved sheet | `POST /api/say` | `reply`, the `saved` card (job, changes, `can_undo`) and `receipt` (status, changes before to after, `warnings`, `next` chips). With `hold=true`: a `held` reply first, then `POST /api/held/:id/commit` or `/cancel` |
+| 9 | History sheet | `POST /api/say` | The `answer` card: `about` for the title, `list` for the rows. Also the answer to `ask_status` and `ask_mine`; a Hisaab question answers in `insight` |
 | 10 | Undo sheet | `POST /api/undo` | The `done` card and its reply |
 | 11 | Several jobs fit | `POST /api/say` | The `answer` card listing jobs; a tap opens the job |
 | 12, 13 | Doubts, errors | `POST /api/say` | The `error` card; `retry` only for no network. Replies 22 and 23 come from `shared/strings.ts` |
-| 14 | Mic permission | none | The app's own screen; the mic shows only when `mode.speech` is not `none` |
+| 14 | Mic permission | none | The app's own screen; the mic shows only when `mode.speech` is not `none` (`"sarvam"` means Sarvam or the Whisper backup hears) |
 | 15 | Account menu | `GET /api/me`, `POST /api/logout` | Name and shop. The language switch needs no API: the app picks `reply.hi` or `reply.en` |
 | 16 | No mic | `POST /api/say` | Text only, when `mode.speech` is `none` |
 | 17 | Laptop | the same | The same calls, centred column |
@@ -50,3 +50,18 @@ When a design shows a number, a word or a button that no field below supplies, r
 | 9 | Sign-up | `POST /api/signup`, `POST /api/signup/verify` |
 | 10 | Hisaab | `GET /api/hisaab` |
 | 11 | Chat | `POST /api/ask`, `GET /api/ask`; the `open_chat` card from `/api/say` |
+
+### Added after the first design (28 to 29 Nov)
+
+These have a call but no final screen yet; draw them from the fields named. Details in `docs/frontend-handoff.md`.
+
+| Item | Screen | API |
+|---|---|---|
+| 12 | Read-back with a 4 s countdown | `POST /api/say` with `hold=true` (`held` reply), `POST /api/held/:id/commit`, `POST /api/held/:id/cancel` |
+| 13 | Receipt on every reply, with an "unusual amount" note | `receipt.status`, `changes`, `reason`, `warnings` (`amount_unusual`), `next` |
+| 14 | Heard words underlined; reply spoken in the speaker's script | `heard.spans`, `reply_lang` |
+| 15 | Example sentences, morning line, value strip | `GET /api/hints?screen=`, `GET /api/brief`, `GET /api/today` |
+| 16 | Bill and reminder message with a UPI link | `GET /api/jobs/:id/bill?kind=bill\|remind` |
+| 17 | Customer page, merge, export | `GET /api/customers/:id`, `POST /api/customers/:id/merge`, `GET /api/jobs/export.csv` |
+| 18 | Learned words list with delete (manager or solo) | `GET /api/words`, `DELETE /api/words?entity=&id=&alias=` |
+| 19 | Quiet corrections: "nahi, doosra wala", "nahi, Verma ji" | `POST /api/say`, `intent: "other_one"`; no new screen, show the reply and receipt |

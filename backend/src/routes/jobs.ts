@@ -1,15 +1,31 @@
 import { createHash } from "node:crypto";
-import type { CustomerPage, SayResponse } from "@kaamkosh/shared/types";
+import type { CustomerPage, JobList, JobSummary, SayResponse } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
+import { dayHeader, dayKey } from "../display.ts";
 import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
 import { summaryOf } from "../say/apply.ts";
 import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
+import { addDays, istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
+import { applyFilter, type JobFilter, readFilter } from "./jobFilters.ts";
 import { clientIdOk } from "./say.ts";
 
+const TABS = [
+  "all",
+  "open",
+  "new",
+  "in_progress",
+  "waiting_parts",
+  "late",
+  "completed_today",
+  "pending",
+  "this_week",
+  "mine",
+] as const;
+type Tab = (typeof TABS)[number];
 const EDIT_FIELDS = ["customer", "vehicle", "complaint", "amount"] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
@@ -52,13 +68,78 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     run: (token: string) => Promise<SayResponse>,
   ) => onceOn(deps, req.auth, clientId, req.routeOptions.url ?? req.url, run);
 
-  app.get("/api/jobs", { onRequest: authHook, onSend: etag }, async (req) => {
-    return { jobs: await scoped(req.auth.shopId).listJobs() };
+  // The jobs, newest first. Optional: ?tab=all|open|new|in_progress|waiting_parts|late|completed_today|pending|
+  // this_week|mine, and ?q= (a name, vehicle, plate or number). `counts` are always the whole shop's, so the tabs
+  // keep their numbers whatever is shown; `groups` are the India-day groups of the rows shown, headers made here.
+  app.get("/api/jobs", { onRequest: authHook, onSend: etag }, async (req): Promise<JobList> => {
+    const query = req.query as Record<string, string | undefined>;
+    const { tab = "all", q = "" } = query;
+    if (!TABS.includes(tab as Tab) || q.length > 100) throw badRequest();
+    const today = istDay(deps.now());
+    const filter = readFilter(query, today);
+    const all = await scoped(req.auth.shopId).listJobs();
+    const me = req.auth.name;
+    const weekFrom = addDays(today, -6);
+    const is: Record<Tab, (j: JobSummary) => boolean> = {
+      all: () => true,
+      open: (j) => j.status !== "completed",
+      new: (j) => j.status === "new",
+      in_progress: (j) => j.status === "in_progress",
+      waiting_parts: (j) => j.status === "waiting_parts",
+      late: (j) => j.overdue,
+      completed_today: (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
+      // pending money is the manager's: a technician's pending tab is empty and counts 0
+      pending: (j) => req.auth.role !== "technician" && j.due_amount > 0,
+      this_week: (j) => dayKey(j.at) >= weekFrom,
+      mine: (j) => j.status !== "completed" && j.assignee === me,
+    };
+    const counts = Object.fromEntries(TABS.map((t) => [t, all.filter(is[t]).length])) as Record<
+      Tab,
+      number
+    >;
+    const needle = q.trim().toLowerCase();
+    const hay = (j: JobSummary) =>
+      [
+        j.number,
+        j.customer,
+        j.customer_hi,
+        j.vehicle,
+        j.vehicle_hi,
+        j.plate_last4,
+        j.work?.en,
+        j.work?.hi,
+      ]
+        .filter((x) => x !== null && x !== undefined)
+        .join(" ")
+        .toLowerCase();
+    const jobs = applyFilter(
+      all.filter((j) => is[tab as Tab](j) && (needle === "" || hay(j).includes(needle))),
+      filter,
+      me ?? "",
+    );
+    const groups: JobList["groups"] = [];
+    // a money or oldest-first order is not in day order, so it is one group of its own, not day headers
+    if (filter.sort !== "newest" && filter.sort !== "oldest") {
+      if (jobs.length)
+        groups.push({ day: "", label: { hi: "", en: "" }, ids: jobs.map((j) => j.id) });
+      return { jobs, counts, groups };
+    }
+    for (const j of jobs) {
+      const day = dayKey(j.at);
+      const g = groups[groups.length - 1];
+      if (g && g.day === day) g.ids.push(j.id);
+      else groups.push({ day, label: dayHeader(day, today), ids: [j.id] });
+    }
+    return { jobs, counts, groups };
   });
 
   // The web Jobs table's "Export": the shop's jobs as a CSV a spreadsheet opens.
   app.get("/api/jobs/export.csv", { onRequest: authHook }, async (req, reply) => {
-    const jobs = await scoped(req.auth.shopId).listJobs();
+    // the shop's whole money record is the owner's, as Hisaab is
+    if (req.auth.role === "technician") throw notAllowed();
+    const query = req.query as Record<string, string | undefined>;
+    const filter: JobFilter = readFilter(query, istDay(deps.now()));
+    const jobs = applyFilter(await scoped(req.auth.shopId).listJobs(), filter, req.auth.name ?? "");
     const cell = (v: string | number | null) => {
       const s = v === null ? "" : String(v);
       // a formula-looking cell is made text, so a spreadsheet never runs what a customer's name says
@@ -110,6 +191,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     "/api/customers/:id",
     { onRequest: authHook, onSend: etag },
     async (req): Promise<CustomerPage> => {
+      if (req.auth.role === "technician") throw notAllowed(); // the customer's money record is the manager's
       const shop = scoped(req.auth.shopId);
       const id = pathId(req);
       const customer = await shop.customer(id);
@@ -138,14 +220,20 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const into = (req.body as { into?: unknown } | null)?.into;
     if (typeof into !== "number" || !Number.isInteger(into) || into < 1 || into > MAX_ID)
       throw badRequest();
-    const shop = scoped(req.auth.shopId);
-    if (!(await shop.mergeCustomers(from, into))) throw notFound();
+    // Under the shop lock, in one transaction: a sentence saved meanwhile never meets a half-merged customer.
+    const ok = await deps.db.tx(req.auth.shopId, (q) =>
+      shopDb(q, req.auth.shopId, deps.now).mergeCustomers(from, into),
+    );
+    if (!ok) throw notFound();
     return { merged: true, into };
   });
 
   // P1 item 3: the manager's tiles and today's line.
   app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
-    return summaryOf(scoped(req.auth.shopId), deps.now());
+    const out = await summaryOf(scoped(req.auth.shopId), deps.now());
+    // the shop's money is not a technician's: the tiles and the OK list stay, the pending money goes
+    if (req.auth.role === "technician" && "pending" in out) out.pending = { total: 0, jobs: [] };
+    return out;
   });
 
   // P1 item 3: the OK by tap. ConfirmRequest in, SayResponse out, once only per client_id.

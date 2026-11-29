@@ -12,6 +12,7 @@ const entry = (
   job_number: number | null,
   status: RefEntry["status"],
   place: string | null = null,
+  aliases: { customer?: string[]; vehicle?: string[] } = {},
 ): RefEntry => ({
   ref,
   customer,
@@ -19,6 +20,8 @@ const entry = (
   place,
   vehicle,
   vehicle_spoken,
+  customer_aliases: aliases.customer ?? [],
+  vehicle_aliases: aliases.vehicle ?? [],
   plate_last4,
   job_number,
   status,
