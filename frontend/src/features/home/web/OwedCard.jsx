@@ -3,12 +3,14 @@
 // server's one pending number; the rows are the server's order.
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { api } from "@/api";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useExportJobs } from "@/data/mutations.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
+import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 import { sinceText, useOwed } from "../gapShared.js";
@@ -34,6 +36,11 @@ export default function OwedCard() {
   const { lang } = useLang();
   const owed = useOwed();
   const [remindFor, setRemindFor] = useState(null);
+  const voice = useVoice();
+  const paid = useMutation({
+    mutationFn: (id) => api.markPaid(id),
+    onSuccess: (response) => voice.present?.(response),
+  });
   const exporter = useExportJobs();
   const save = useMutation({
     mutationFn: () => exporter.mutateAsync({ payment: "due", sort: "due_high" }),
@@ -99,6 +106,17 @@ export default function OwedCard() {
                     <span style={DUE}>{job.labels?.due_amount ?? money(job.due_amount)}</span>
                   </WTd>
                   <WTd align="right">
+                    <WButton
+                      variant="secondary"
+                      size={32}
+                      icon="check"
+                      busy={paid.isPending && paid.variables === job.id}
+                      disabled={paid.isPending}
+                      onClick={() => paid.mutate(job.id)}
+                      style={{ marginRight: "8px" }}
+                    >
+                      {t("gap.pw.received")}
+                    </WButton>
                     <WButton
                       variant="secondary"
                       size={32}

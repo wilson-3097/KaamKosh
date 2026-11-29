@@ -58,7 +58,16 @@ const SERVER_SWEEP_MS = 20000;
 const HOLD_TRIES = 4;
 const HOLD_RETRY_MS = 1500;
 const LEVEL_EVERY_MS = 70;
-const CHANGED_KEYS = [["jobs"], ["job"], ["summary"], ["mywork"], ["hisaab"], ["customer"]];
+const CHANGED_KEYS = [
+  ["jobs"],
+  ["job"],
+  ["summary"],
+  ["brief"],
+  ["today"],
+  ["mywork"],
+  ["hisaab"],
+  ["customer"],
+];
 // What a "no such job" answer makes stale: the list, and every open job page (["job", id]).
 const GONE_KEYS = [["jobs"], ["job"]];
 const LOCAL_LINES = {

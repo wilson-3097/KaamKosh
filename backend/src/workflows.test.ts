@@ -1139,6 +1139,18 @@ test("W12: the मिले tap also clears the rest of a part-paid job", async 
   assert.equal((await jobsOf(kit, imran)).find((j) => j.id === job.id)?.payment, "received");
 });
 
+test("W12: the मिले tap works on a charged job nobody marked, the way the owed list counts it", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  const job = (await jobsOf(kit, meena)).find(
+    (j) => j.payment === null && j.due_amount > 0,
+  ) as JobSummary;
+  assert.ok(job);
+  const paid = await tapJob(kit, meena, `/api/jobs/${job.id}/payment`, "np1");
+  assert.equal(paid.body?.card?.kind, "saved");
+  assert.equal((await jobsOf(kit, meena)).find((j) => j.id === job.id)?.due_amount, 0);
+});
+
 test("W12: a payment said for an old job, or tapped on a confirmed one, lands on it", async () => {
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);

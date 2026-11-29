@@ -1456,8 +1456,8 @@ export async function applyPayment(
   now: Date,
 ): Promise<Outcome & { change: LastChange | null }> {
   const j = await shop.summary(jobId);
-  // a part-paid job still has its rest to receive
-  if (j.payment !== "pending" && j.payment !== "partial")
+  // a part-paid job still has its rest to receive, and so has a charged job nobody marked (the owed lists count it)
+  if (j.payment !== "pending" && j.payment !== "partial" && !(j.due_amount > 0))
     return { ...errorCard(reply.nothingPending()), change: null };
   const u = emptyUnderstood("update_job");
   u.fields.amount = j.total > 0 ? j.total : null;
