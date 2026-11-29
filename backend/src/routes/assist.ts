@@ -14,9 +14,65 @@ import { etag } from "./jobs.ts";
 
 type Role = "solo" | "manager" | "technician";
 type Hint = { say: Line; why: Line };
+// The sentence to say stays Hindi and English: the mic listens in Hindi or English, and a Kannada, Bengali or Tamil
+// sentence would not be saved. The reason beside it is a label, so it follows the screen's language (by its English text).
+const WHY_3: Record<string, { kn: string; bn: string; ta: string }> = {
+  "A whole job in one sentence": {
+    kn: "ಪೂರ್ಣ ಕೆಲಸ ಒಂದೇ ವಾಕ್ಯದಲ್ಲಿ",
+    bn: "পুরো কাজ এক বাক্যে",
+    ta: "முழு வேலையும் ஒரே வாக்கியத்தில்",
+  },
+  "When money comes in": { kn: "ಹಣ ಬಂದಾಗ", bn: "টাকা এলে", ta: "பணம் வந்தால்" },
+  "See your own work": {
+    kn: "ನಿಮ್ಮ ಕೆಲಸ ನೋಡಿ",
+    bn: "নিজের কাজ দেখুন",
+    ta: "உங்கள் வேலையைப் பாருங்கள்",
+  },
+  "Ask what is pending": {
+    kn: "ಬಾಕಿ ಕೇಳಿ",
+    bn: "বাকি জিজ্ঞেস করুন",
+    ta: "பாக்கி பற்றி கேளுங்கள்",
+  },
+  "Start a job": {
+    kn: "ಹೊಸ job ಶುರು ಮಾಡಿ",
+    bn: "নতুন job শুরু করুন",
+    ta: "புதிய job தொடங்குங்கள்",
+  },
+  "Your own work": { kn: "ನಿಮ್ಮ ಕೆಲಸ", bn: "নিজের কাজ", ta: "உங்கள் வேலை" },
+  "The pending list": { kn: "ಬಾಕಿ ಪಟ್ಟಿ", bn: "বাকির তালিকা", ta: "பாக்கி பட்டியல்" },
+  "Hear the counts": {
+    kn: "ಎಣಿಕೆ ಕೇಳಿ",
+    bn: "সংখ্যা শুনুন",
+    ta: "எண்ணிக்கையைக் கேளுங்கள்",
+  },
+  "Money for this job": {
+    kn: "ಈ job ನ ಹಣ",
+    bn: "এই job-এর টাকা",
+    ta: "இந்த job-இன் பணம்",
+  },
+  "Set the due day": {
+    kn: "ದಿನ ನಿಗದಿ ಮಾಡಿ",
+    bn: "দিন ঠিক করুন",
+    ta: "நாளை நிர்ணயியுங்கள்",
+  },
+  "Assign it": { kn: "ಕೆಲಸ ವಹಿಸಿ", bn: "কাজ দিন", ta: "வேலையை ஒப்படையுங்கள்" },
+  "Fix the amount": {
+    kn: "ಮೊತ್ತ ಸರಿಪಡಿಸಿ",
+    bn: "পরিমাণ ঠিক করুন",
+    ta: "தொகையைத் திருத்துங்கள்",
+  },
+  Earnings: { kn: "ಗಳಿಕೆ", bn: "আয়", ta: "வருமானம்" },
+  Pending: { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி" },
+  "Top customer": {
+    kn: "ದೊಡ್ಡ ಗ್ರಾಹಕ",
+    bn: "বড় গ্রাহক",
+    ta: "பெரிய வாடிக்கையாளர்",
+  },
+  Count: { kn: "ಎಣಿಕೆ", bn: "গণনা", ta: "எண்ணிக்கை" },
+};
 const h = (hi: string, en: string, whyHi: string, whyEn: string): Hint => ({
   say: { hi, en },
-  why: { hi: whyHi, en: whyEn },
+  why: { hi: whyHi, en: whyEn, ...WHY_3[whyEn] },
 });
 
 const HINTS: Record<string, (role: Role) => Hint[]> = {

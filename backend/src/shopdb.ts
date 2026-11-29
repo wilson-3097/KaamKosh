@@ -278,13 +278,22 @@ export type HistoryJob = {
 
 /** A raw text and its checked pair as a Line: a missing side is the raw text as said. */
 export function lineOf(raw: string | null, p: Pair | null | undefined): Line | null {
-  return raw === null ? null : { hi: p?.hi ?? raw, en: p?.en ?? raw };
+  if (raw === null) return null;
+  const line: Line = { hi: p?.hi ?? raw, en: p?.en ?? raw };
+  // text the system wrote ("₹2400 received") carries kn, bn and ta; text a person said has none and stays as said
+  if (p?.kn !== undefined) line.kn = p.kn;
+  if (p?.bn !== undefined) line.bn = p.bn;
+  if (p?.ta !== undefined) line.ta = p.ta;
+  return line;
 }
 const joinLines = (lines: (Line | null)[]): Line | null => {
   const ls = lines.filter((l): l is Line => l !== null);
-  return ls.length === 0
-    ? null
-    : { hi: ls.map((l) => l.hi).join(", "), en: ls.map((l) => l.en).join(", ") };
+  if (ls.length === 0) return null;
+  const joined: Line = { hi: ls.map((l) => l.hi).join(", "), en: ls.map((l) => l.en).join(", ") };
+  // never half a sentence in one language: kn, bn and ta join only when every part has them
+  for (const l of ["kn", "bn", "ta"] as const)
+    if (ls.every((x) => x[l] !== undefined)) joined[l] = ls.map((x) => x[l]).join(", ");
+  return joined;
 };
 type Texts = {
   diagnosis: string | null;
