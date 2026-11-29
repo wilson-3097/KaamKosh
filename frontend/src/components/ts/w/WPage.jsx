@@ -36,11 +36,6 @@ const SIDE = {
   display: "flex",
   flexDirection: "column",
   gap: "16px",
-  // The voice panel stays in view while the page scrolls.
-  position: "sticky",
-  top: "16px",
-  maxHeight: "calc(100vh - 32px)",
-  overflowY: "auto",
 };
 
 /**

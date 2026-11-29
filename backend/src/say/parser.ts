@@ -45,6 +45,7 @@ import {
   MINE_Q,
   MONEY_WORDS,
   matchAt,
+  NAME_LEAD,
   NEED_WORDS,
   NEGATIONS,
   NEW_JOB,
@@ -288,6 +289,27 @@ function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: 
       };
     }
   }
+  // "Went to Rane ji house": a lead-in, one or two new words, an honorific, then house / home / 's or nothing
+  const lead = matchAt(tokens, start, NAME_LEAD);
+  if (lead > 0) {
+    for (const k of [1, 2]) {
+      const first = start + lead;
+      const hon = first + k;
+      const words = tokens.slice(first, hon);
+      if (
+        words.length === k &&
+        matchAt(tokens, hon, HONORIFICS) === 1 &&
+        words.every((_, j) => !isKnownWord(tokens, first + j))
+      ) {
+        const home = ["house", "home", "ghar", "yahan"].includes(tokens[hon + 1]?.norm ?? "");
+        return {
+          name: { start: first, end: hon + 1 },
+          conn: { start: hon + 1, end: hon + 1 + (home ? 1 : 0) },
+          home,
+        };
+      }
+    }
+  }
   return null;
 }
 
@@ -470,6 +492,11 @@ function findTarget(
   }
   cut(captured);
   if (captured) labelEnds.add(captured.end);
+  // "Went to Sharma ji house": the lead-in and the house are not work
+  const named = custHit?.cust ?? fresh?.name ?? null;
+  const leadIn = matchAt(tokens, 0, NAME_LEAD);
+  if (named && leadIn > 0 && named.start === leadIn) for (let i = 0; i < leadIn; i++) remove.add(i);
+  if (named && ["house", "home"].includes(tokens[named.end]?.norm ?? "")) remove.add(named.end);
 
   const candVeh = cands.find((h) => h.veh);
   const vehSpan = candVeh?.veh ?? captured;

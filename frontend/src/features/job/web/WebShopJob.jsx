@@ -282,8 +282,8 @@ export default function WebShopJob({ now }) {
           </WCard>
         </WMain>
         <WSide>
-          <ActionsCard detail={detail} />
           <VoicePanel screen="job" jobId={jobId} context={context} />
+          <ActionsCard detail={detail} />
           {job.confirmed ? <ConfirmedCard job={job} /> : null}
           {earlier.length > 0 ? <EarlierVisitsCard earlier={earlier} /> : null}
         </WSide>

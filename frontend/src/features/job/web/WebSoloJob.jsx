@@ -42,7 +42,11 @@ export default function WebSoloJob() {
         <WMain>
           {detail ? (
             <>
-              <SelectedJobCard detail={detail} saved={voice.highlightJobId === detail.job.id} />
+              <SelectedJobCard
+                detail={detail}
+                saved={voice.highlightJobId === detail.job.id}
+                hideBreakdown
+              />
               <BillCard detail={detail} />
               <ChangesCard detail={detail} />
             </>
@@ -53,8 +57,8 @@ export default function WebSoloJob() {
           )}
         </WMain>
         <WSide>
-          {detail ? <ActionsCard detail={detail} /> : null}
           <VoicePanel screen={jobId ? "job" : "jobs"} jobId={jobId} />
+          {detail ? <ActionsCard detail={detail} /> : null}
         </WSide>
       </WColumns>
     </WebShell>

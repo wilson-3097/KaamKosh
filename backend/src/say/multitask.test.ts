@@ -481,3 +481,17 @@ test("Hindi 'jiske N lage' names each cost by its task, not by the linking word"
   );
   assert.equal(u.fields.work_done?.includes("जिसके"), false);
 });
+
+test("'Went to Rane ji house' names a new customer and leaves the lead-in out of the work", () => {
+  const u = parse(
+    "Went to Rane ji house, fixed fan costed me 500, repaired TV costed me 1000, fixed a mixer for 100 and I will charge him 2000",
+    SOLO_CTX,
+  );
+  assert.equal(u.target.customer_said, "Rane ji");
+  assert.equal(u.fields.work_done, "fixed fan, repaired TV, fixed a mixer");
+  assert.equal(u.fields.amount, 2000);
+  assert.equal(
+    parse("I visited Verma ji, fixed the fan, 500", SOLO_CTX).target.customer_said,
+    "Verma ji",
+  );
+});

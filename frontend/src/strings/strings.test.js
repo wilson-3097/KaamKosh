@@ -1,12 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { STRINGS } from "./index.js";
 
-// Kannada, Bengali and Tamil live in ./locales. These checks look only at those files, so nothing the
-// Hindi and English files gain or lose (a new screen, a reworded sentence) can turn them red: a key a
-// language lacks shows English. `npm run i18n:report -w frontend` lists what is still untranslated.
+// Kannada, Bengali and Tamil live in ./locales. A key the English files gain must be added there too (the
+// "has every English key" check), or listed in NEUTRAL below when the same text is right in every language.
+// `npm run i18n:report -w frontend` lists what is still untranslated. Text is a draft, needs native review.
 const OWN = { kn: /\p{Script=Kannada}/u, bn: /\p{Script=Bengali}/u, ta: /\p{Script=Tamil}/u };
 const INDIC =
   /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Malayalam}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Oriya}]/u;
+// Same text in every language: placeholders only, codes, symbols, and the Hinglish questions a speaker is
+// shown as examples to say or type (the parser reads those words). Language names are the lang.* keys.
+const NEUTRAL = new Set([
+  "w.hisaab.subtitle.shop",
+  "w.hisaab.earned.hintNoAvg",
+  "w.hisaab.total.billed.hint",
+  "w.hisaab.tech.sub",
+  "w.shop.subtitle",
+  "w.solo.pending.count",
+  "m.start.otp",
+  "w.start.otp",
+  "w.start.otpDigit",
+  "m.start.teamCodePlaceholder",
+  "w.start.teamCodePlaceholder",
+  "w.start.hero.head3",
+  "voice.kbd.slash",
+  ...Object.keys(STRINGS.en).filter((key) => /^ask\.ex\..*\.q$/.test(key) || /^lang\./.test(key)),
+]);
 const NATIVE_DIGIT = /(?![0-9])\p{Nd}/u;
 
 describe.each(Object.keys(OWN))("%s strings", (lang) => {
@@ -14,6 +32,13 @@ describe.each(Object.keys(OWN))("%s strings", (lang) => {
 
   it("has a translation table", () => {
     expect(entries.length).toBeGreaterThan(100);
+  });
+
+  it("has every key the English files have", () => {
+    const missing = Object.keys(STRINGS.en).filter(
+      (key) => !NEUTRAL.has(key) && !(key in STRINGS[lang]),
+    );
+    expect(missing).toEqual([]);
   });
 
   it("has no empty text", () => {

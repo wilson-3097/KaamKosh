@@ -271,6 +271,8 @@ export const CONNECTORS = phrases(
   "ki, ka, ke, ke ghar, ke yahan, ke liye, wali, wale, mein, ne, ko, se",
   "की, का, के, के घर, के यहाँ, के लिए, के लिये, वाली, वाले, में, मे, ने, को, से",
 );
+// "Went to Rane ji house, ...": the words that come before a new customer's name.
+export const NAME_LEAD = phrases("went to, i went to, visited, i visited");
 export const HONORIFICS = phrases("ji, jee, sahab, bhai", "जी, साहब, भाई");
 export const FINDING_WORDS = phrases(
   "kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal",

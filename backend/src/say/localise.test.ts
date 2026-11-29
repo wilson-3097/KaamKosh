@@ -12,6 +12,7 @@ import { label } from "../insights/ask.ts";
 import { receiptOf } from "./receipt.ts";
 import * as r from "./reply.ts";
 import * as ra from "./replyAsk.ts";
+import { tasksRead } from "./tasksRead.ts";
 
 const LANGS = ["kn", "bn", "ta"] as const;
 type L3 = (typeof LANGS)[number];
@@ -438,4 +439,12 @@ test("receipts carry kn, bn and ta on their labels and reasons, in script", () =
   }
   for (const w of saved.warnings) checkLine(w.text, `warning ${w.code}`);
   for (const x of [...saved.created, ...saved.updated]) checkLine(x.label, "created");
+});
+
+test("the several-task cost read-back has kn, bn and ta, in profit, loss and no-bill forms", () => {
+  const costs = [
+    { description: "MCB", amount: 500 },
+    { description: "AC", amount: 1000 },
+  ];
+  for (const total of [2000, 1000, null]) checkLine(tasksRead(costs, total), `tasksRead ${total}`);
 });

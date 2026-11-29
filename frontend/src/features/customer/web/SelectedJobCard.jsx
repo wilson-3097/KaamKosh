@@ -109,7 +109,7 @@ function factsOf(detail, lang) {
  * SelectedJobCard({ detail, saved })
  * detail: the job in full (`JobDetail`). saved: the job is the one the open reply is about.
  */
-export default function SelectedJobCard({ detail, saved = false, onAsk }) {
+export default function SelectedJobCard({ detail, saved = false, onAsk, hideBreakdown = false }) {
   const t = useT();
   const { lang } = useLang();
   const [editing, setEditing] = useState(false);
@@ -193,7 +193,7 @@ export default function SelectedJobCard({ detail, saved = false, onAsk }) {
           </FieldCard>
         )}
       </div>
-      {breakdown.show ? (
+      {breakdown.show && !hideBreakdown ? (
         <BreakdownTable model={breakdown} total={job.total > 0 ? job.total : null} />
       ) : null}
     </WCard>
