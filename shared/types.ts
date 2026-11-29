@@ -47,7 +47,8 @@ export type LoginResponse = Me & { token: string };
 /** POST /api/signup (P1 item 9, J3): mobile is read like LoginRequest.mobile. 409 mobile_taken if it has an account. */
 export type SignupRequest = { name: string; mobile: string };
 /** The test OTP, shown on the OTP step (J4) and labelled as pretend. It stays the account's OTP for later logins. */
-export type SignupResponse = { otp: string };
+/** The sign-up code is not in the reply: it goes to the person by the server's channel (today the server log). */
+export type SignupResponse = { sent: true } | { otp: string };
 /** POST /api/signup/verify (J4 and J5). Answers LoginResponse, so the app skips a second login. A wrong or expired
  * OTP: 401 bad_login. kind "team" with a team_code joins the shop with that code as a technician (no such code: 404
  * bad_team_code); with no team_code (or an empty one) it starts a new team, and the person is its manager, with a

@@ -316,6 +316,15 @@ describe("sign-up", () => {
     expect(where()).toMatch(/^\/signup\|/);
   });
 
+  it("step 2 with no test OTP from the server shows no amber box and passes the typed code on", async () => {
+    open("/signup/otp", { lang: "en", state: { name: "Javed", mobile: "9876543210" } });
+    has("Enter the OTP");
+    expect(screen.queryByText(/test OTP/i)).toBeNull();
+    for (const [index, digit] of ["1", "2", "3", "4"].entries())
+      fireEvent.change(boxes()[index], { target: { value: digit } });
+    await waitFor(() => expect(where()).toMatch(/^\/signup\/team\|/));
+  });
+
   it("step 3 marks a wrong team code, then joins the team with the right one", async () => {
     const { otp } = await api.signup({ mobile: "9876500000", name: "जावेद" });
     open("/signup/team", { state: { name: "जावेद", mobile: "9876500000", otp } });

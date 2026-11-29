@@ -27,7 +27,7 @@ The exact types are in [`shared/types.ts`](../shared/types.ts) (import them: `im
 | `GET /api/hisaab` | Hisaab: the six insights (solo and manager) | Ready (no v2 screen yet) |
 | `POST /api/ask` | The chat: a question, typed or spoken | Ready (no v2 screen yet) |
 | `GET /api/ask` | The chat history, last 50 messages | Ready (no v2 screen yet) |
-| `POST /api/signup` | Sign-up step 1: name and mobile in, test OTP out | Ready |
+| `POST /api/signup` | Sign-up step 1: name and mobile in, `{ sent: true }` out. The OTP is **not** in the reply (see section 33) | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 | `GET /api/me/work` | My work: your own finished jobs, and the link to your Work Passport | Ready |
 | `GET /api/passport/:token` | The public Work Passport page, no login | Ready |
@@ -1037,4 +1037,14 @@ Additive. `GET /api/jobs` and `GET /api/jobs/export.csv` take these optional que
 - `sort=newest|oldest|amount_high|amount_low|due_high`. With an amount sort `groups` is one group with an empty label (no day headers).
 
 Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The design list and screens are in `docs/design-gap-for-biswa.md`, section G.
+
+---
+
+## 33. Sign-up OTP out of the reply (29 Nov)
+
+`POST /api/signup` now answers `{ "sent": true }`. The code is stored for the verify step and written to the server log (`sign-up OTP issued`, with the last four digits of the number); no SMS is wired yet, so the person running a test reads it from the log (on Cloud Run: Logs Explorer). A server started with `SIGNUP_OTP_IN_REPLY=true` still answers `{ otp }`: the automated tests and the local mock use that; the deployed link never sets it.
+
+Frontend: the sign-up OTP page shows the amber "test OTP" box only when the reply carried one, and otherwise passes the typed code on; the API checks it at `POST /api/signup/verify`. The design's "fake OTP" box belongs to demo servers only.
+
+**Still needed before strangers can sign up:** a real way to deliver the code (an SMS provider). Until then only people who can read the server log can create accounts.
 

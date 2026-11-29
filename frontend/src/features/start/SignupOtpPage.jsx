@@ -6,8 +6,9 @@ import { useT } from "@/i18n/index.jsx";
 import { OtpEntry, StartFrame } from "./parts.jsx";
 
 /**
- * Sign-up, step 2: the test OTP the API returned is shown in the amber box and typed below it.
- * The API checks it for real at the last step; here it is only compared with what is shown.
+ * Sign-up, step 2: the code is typed below. When the API returned a test OTP (a demo server), it is shown in the
+ * amber box and compared here; when it did not (the public server sends the code another way), the typed code goes
+ * on as it is and the API checks it for real at the last step.
  */
 export default function SignupOtpPage() {
   const t = useT();
@@ -17,15 +18,15 @@ export default function SignupOtpPage() {
   const [otp, setOtp] = useState("");
   const [error, setError] = useState(null);
 
-  if (!name || !mobile || !sent) return <Navigate to="/signup" replace />;
+  if (!name || !mobile) return <Navigate to="/signup" replace />;
 
   const submit = (digits = otp) => {
     if (digits.length !== 4) return;
-    if (digits !== sent) {
+    if (sent && digits !== sent) {
       setError("start.wrongOtp");
       return;
     }
-    navigate("/signup/team", { state: { name, mobile, otp: sent } });
+    navigate("/signup/team", { state: { name, mobile, otp: digits } });
   };
 
   return (
@@ -41,12 +42,14 @@ export default function SignupOtpPage() {
       }
     >
       <h1 className="m-0 text-title">{t("parts.otp")}</h1>
-      <div className="mt-[16px] flex items-center gap-[10px] rounded-card bg-wait-tint px-[16px] py-[14px] text-body text-wait">
-        <Lock aria-hidden="true" size={22} className="flex-none" />
-        <div>
-          {t("start.testOtp")} <span className="tabular font-semibold">{sent}</span>
+      {sent ? (
+        <div className="mt-[16px] flex items-center gap-[10px] rounded-card bg-wait-tint px-[16px] py-[14px] text-body text-wait">
+          <Lock aria-hidden="true" size={22} className="flex-none" />
+          <div>
+            {t("start.testOtp")} <span className="tabular font-semibold">{sent}</span>
+          </div>
         </div>
-      </div>
+      ) : null}
       <OtpEntry
         className="mt-[24px]"
         value={otp}
