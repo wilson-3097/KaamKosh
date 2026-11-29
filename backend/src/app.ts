@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { relative, sep } from "node:path";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import type { Health } from "@kaamkosh/shared/types";
@@ -157,14 +158,34 @@ export function buildApp(
   registerSay(app, deps, authHook);
   registerAsk(app, deps, authHook);
 
-  // The web app: a GET outside /api returns the matching file, or index.html when there is none.
+  // The web app, as nginx serves it: files from WEB_DIR, hashed /assets/* cached for a year, everything else
+  // no-cache, a .br or .gz file next to the original sent when the request accepts it (infra/compress-web.mjs
+  // writes them). A GET or HEAD outside /api with no file gets index.html, but a missing script or manifest is a 404,
+  // so a stale service worker never stores HTML where it asked for JavaScript.
   const webDir = env.WEB_DIR?.trim();
   if (webDir) {
-    app.register(fastifyStatic, { root: webDir, wildcard: false, index: "index.html" });
+    app.register(fastifyStatic, {
+      root: webDir,
+      wildcard: false,
+      // A list, not one name: with preCompressed the plugin finds "/"'s index.html.br only in a list.
+      index: ["index.html"],
+      preCompressed: true,
+      setHeaders: (reply, file) => {
+        // A .br or .gz variant has the same cache rule as its original.
+        const rel = relative(webDir, file).split(sep).join("/");
+        const hashed = rel.startsWith("assets/");
+        reply.header("cache-control", hashed ? "public, max-age=31536000, immutable" : "no-cache");
+      },
+    });
   }
   app.setNotFoundHandler((req, reply) => {
-    if (webDir && req.method === "GET" && !req.url.startsWith("/api")) {
-      return reply.sendFile("index.html");
+    if (webDir && (req.method === "GET" || req.method === "HEAD") && !req.url.startsWith("/api")) {
+      const path = req.url.split("?")[0] ?? "";
+      const mustExist =
+        path.startsWith("/assets/") ||
+        ["/index.html", "/sw.js", "/registerSW.js", "/manifest.webmanifest"].includes(path) ||
+        /^\/workbox-[^/]*\.js$/.test(path);
+      if (!mustExist) return reply.sendFile("index.html");
     }
     return reply.code(404).send({ error: "not_found" });
   });

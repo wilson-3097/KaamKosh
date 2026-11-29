@@ -15,7 +15,7 @@
     "dev:frontend": "npm run dev -w frontend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && npm run test:infra",
-    "test:infra": "node --test infra/aws/deploy.test.mjs infra/gcp/deploy.test.mjs",
+    "test:infra": "node --test infra/aws/deploy.test.mjs infra/gcp/deploy.test.mjs infra/compress-web.test.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "npm run lint && npm run typecheck && npm test",
