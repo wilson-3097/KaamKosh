@@ -21,6 +21,11 @@ export function isDeskNow() {
   return media(DESK_QUERY)?.matches ?? false;
 }
 
+/** True on a phone or tablet (a coarse pointer). False where matchMedia is missing. */
+export function isTouchNow() {
+  return media("(pointer: coarse)")?.matches ?? false;
+}
+
 function subscribe(onChange) {
   const list = media(WEB_QUERY);
   if (!list) return () => {};

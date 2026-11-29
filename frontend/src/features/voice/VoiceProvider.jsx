@@ -14,7 +14,7 @@ import {
 import { api } from "@/api";
 import { GONE_KEYS, refresh } from "@/data/mutations.js";
 import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
-import { isDeskNow } from "@/layouts/useIsWide.js";
+import { isDeskNow, isTouchNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -720,7 +720,8 @@ export function VoiceProvider({
   const cancelHeld = useCallback(() => runHeld("cancel"), [runHeld]);
 
   // ---- Hands-free ----
-  const handsAvailable = capabilities.hasRecognition?.() ?? false;
+  // Not on a phone: the browser there beeps at every listening restart and does not hold the wake listener open.
+  const handsAvailable = (capabilities.hasRecognition?.() ?? false) && !isTouchNow();
   const handsActive =
     handsOn &&
     handsAvailable &&
