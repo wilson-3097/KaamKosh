@@ -176,6 +176,7 @@ export function VoiceProvider({
   // "denied": the browser wants a tap to allow the mic; "blocked": it is blocked in the settings; "failed".
   const [handsError, setHandsError] = useState(null);
   const [wakeLive, setWakeLive] = useState(false); // the wake listener is really listening
+  const [wakeHeard, setWakeHeard] = useState(""); // the last words the wake listener heard, shown small so a mishearing is seen
   const [dockCount, setDockCount] = useState(0);
   const [pageVisible, setPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState !== "hidden",
@@ -762,13 +763,16 @@ export function VoiceProvider({
         mode: handsMode,
         lang: live.current.lang === "en" ? "en-IN" : "hi-IN",
         onStart: () => setWakeLive(true),
+        onHeard: (text) => setWakeHeard(text.slice(-70)),
         // The sentence after the wake phrase: said in the same breath, or the next one up to a pause.
         onWake: (rest) => {
           setWakeLive(false);
           if (session.current) return;
           live.current.speech.stopSpeaking();
+          setWakeHeard("");
           if (rest) send({ source: "device_speech", text: rest }, rest);
-          else open("recognition");
+          // the wake listener is let go of first: a recogniser started in the same instant hears nothing
+          else setTimeout(() => open("recognition"), 400);
         },
         onCancel: () => {
           setWakeLive(false);
@@ -886,6 +890,7 @@ export function VoiceProvider({
         on: handsOn,
         mode: handsMode,
         listening: wakeLive,
+        heard: wakeHeard,
         error: handsError,
         set: setHandsFree,
       },

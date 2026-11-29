@@ -2,9 +2,16 @@
 // The matching is pure (tested without a browser); `listen` wraps the browser's continuous recognition.
 import { recognitionCtor } from "@/speech/capabilities.js";
 
-// "hey / okay / हे" then "kaam kosh" in the spellings a recogniser gives it (Latin and Devanagari).
-const WAKE =
-  /(?:^|[\s,.!?;:])(?:hey|hay|hi|ok|okay|ओके|ओ\s?के|हे|हेय)[\s,.-]*(?:kaam|kam|काम)[\s-]*(?:kosh|kosha|kush|कोष|कोश)(?=$|[\s,.!?;:])/iu;
+// "hey / okay / हे" then "kaam kosh", in the spellings a recogniser gives a word it does not know ("come cash",
+// "kam kosh", "काम कोश"). The brand said as one word ("kaamkosh") needs no "hey".
+const HEY = "(?:hey|hay|hi|hai|hello|ok|okay|ओके|ओ\\s?के|हे|हेय|हाय|है)";
+const KAAM = "(?:kaam|kam|kaan|kham|come|calm|com|cam|cum|kum|karm|karam|kamm|काम|कम|कॉम|कौम)";
+const KOSH =
+  "(?:kosh|kosha|koash|cosh|cash|kash|kush|gosh|kos|koss|koch|कोष|कोश|कोस|कॉश|कौश|कैश|कश|कुश)";
+const WAKE = new RegExp(
+  `(?:^|[\\s,.!?;:])(?:${HEY}[\\s,.-]*${KAAM}[\\s-]*${KOSH}|(?:kaamkosh|kamkosh|kaamkosha|कामकोष|कामकोश|काम\\s?कोष|काम\\s?कोश))(?=$|[\\s,.!?;:])`,
+  "iu",
+);
 const EDGE = /^[\s,.!?;:\-–—।]+/u;
 const CANCEL_WORDS = new Set(
   "hata hatao hataiye undo nahi nahin nai cancel ruko galat रद्द हटा हटाओ हटाइए नहीं नही रुको गलत".split(
@@ -86,6 +93,7 @@ export function listen({
   onCancel,
   onError,
   onStart,
+  onHeard,
   Recognition = recognitionCtor(),
 }) {
   let done = false;
@@ -136,6 +144,7 @@ export function listen({
         isFinal = event.results[i].isFinal;
       }
       heard = heard.trim();
+      onHeard?.(heard);
       if (mode === "cancel") {
         if (isCancel(heard)) {
           quit();

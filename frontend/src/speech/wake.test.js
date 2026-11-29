@@ -1,6 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWakeGate, isCancel, listen, matchWake } from "./wake.js";
 
+describe("matchWake: what a recogniser makes of the brand word", () => {
+  it("accepts the common mishearings and the brand as one word", () => {
+    for (const text of [
+      "hey come cash",
+      "Hey kam kosh",
+      "okay kamkosh",
+      "hi calm cosh",
+      "kaamkosh",
+      "हे काम कोश",
+      "ओके कामकोष",
+    ])
+      expect(matchWake(text), text).not.toBeNull();
+    expect(matchWake("hey come cash fan badla 500").rest).toBe("fan badla 500");
+    expect(matchWake("come here for cash")).toBeNull();
+  });
+});
+
 describe("matchWake", () => {
   it("hears the phrase in its spellings, Latin and Devanagari", () => {
     for (const text of [
@@ -28,7 +45,7 @@ describe("matchWake", () => {
   });
 
   it("is not fooled by other words", () => {
-    for (const text of ["", "kaamkosh", "hey there", "Sharma ji ka kaam ho gaya", "hey kaamkoshal"])
+    for (const text of ["", "hey there", "Sharma ji ka kaam ho gaya", "hey kaamkoshal"])
       expect(matchWake(text), text).toBeNull();
   });
 });

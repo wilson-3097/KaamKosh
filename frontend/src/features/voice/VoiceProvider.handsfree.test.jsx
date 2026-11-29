@@ -151,6 +151,7 @@ describe("hands-free", () => {
     await turnOn(hook);
     await act(async () => {
       wakes[0].opts.onWake("");
+      await later(450);
     });
     expect(starts).toHaveLength(1);
   });
