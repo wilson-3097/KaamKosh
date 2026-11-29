@@ -211,18 +211,19 @@ export function VoiceProvider({
   }, [speaking]);
 
   /** `spokenIn`: the language the text is really in, which is English when the screen's language had no text. */
-  const say = useCallback((line, spokenIn) => {
+  const say = useCallback((line, spokenIn, always = false) => {
     const { speech: voice, lang: now } = live.current;
-    // Phones and tablets speak. A desktop-class pointer is silent, in either design.
-    if (!line || isDeskNow()) return;
+    // Phones and tablets speak. A desktop-class pointer is silent, in either design, except for the
+    // read-back of what is about to be saved: that is always spoken.
+    if (!line || (isDeskNow() && !always)) return;
     voice.speak(line, spokenIn ?? now);
   }, []);
 
   /** Say a reply aloud in the language the speaker used (`reply_lang`), else the screen's. */
   const sayReply = useCallback(
-    (response, line) => {
+    (response, line, always = false) => {
       const spoken = response?.reply_lang ?? live.current.lang;
-      say(pickLine(spoken, line), lineLang(spoken, line));
+      say(pickLine(spoken, line), lineLang(spoken, line), always);
     },
     [say],
   );
@@ -257,7 +258,7 @@ export function VoiceProvider({
       if (response.held) {
         heldRef.current = { id: response.held.id, startedAt: Date.now(), busy: false };
         dispatch({ type: "hold", response, now: Date.now() });
-        sayReply(response, response.held.line ?? response.reply);
+        sayReply(response, response.held.line ?? response.reply, true);
         return;
       }
       dispatch({ type: "reply", response });
@@ -388,8 +389,9 @@ export function VoiceProvider({
       const sweeping = heldRef.current !== null && !heldRef.current.busy;
       heldRef.current = null;
       dispatch({ type: "think", heard });
-      // A spoken sentence is read back before it is saved (hold); a typed one or a tap is deliberate.
-      const spoken = fields.source === "voice" || fields.source === "device_speech";
+      // A sentence, spoken or typed, is read back before it is saved (hold); a tap on a choice is deliberate.
+      const spoken =
+        fields.source === "voice" || fields.source === "device_speech" || fields.source === "typed";
       // One client_id per action: Retry sends this same payload again.
       perform({
         kind: "say",

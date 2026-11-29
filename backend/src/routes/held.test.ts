@@ -26,7 +26,7 @@ test("a held sentence is read back and saves nothing; commit saves it, and a rep
   const before = await count(kit);
   const r = await kit.say(t, { text: SAID, hold: "true" });
   assert.ok(r.held, "held");
-  assert.equal(r.held?.commit_after_ms, 4000);
+  assert.equal(r.held?.commit_after_ms, 10000);
   assert.equal(r.card?.kind, "saved");
   assert.doesNotMatch(r.reply?.en ?? "", /Saved\.?$/);
   assert.equal(await count(kit), before, "nothing is saved yet");

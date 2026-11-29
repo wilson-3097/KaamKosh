@@ -113,7 +113,7 @@ describe("WebSoloJobs", () => {
     expect(screen.getAllByText("Just saved")).toHaveLength(1);
   });
 
-  it("counts the filters, fills This month and draws No customer as plain text", async () => {
+  it("counts the filters, fills This month and draws No customer as a link to the job", async () => {
     const { jobs } = await api.jobs();
     const hisaab = await api.hisaab();
     const pending = jobs.filter((job) => job.payment === "pending").length;
@@ -128,7 +128,7 @@ describe("WebSoloJobs", () => {
     await waitFor(() => expect(card.textContent).toContain(money(hisaab.earned.value)));
     expect(card.textContent).toContain(String(hisaab.earned.jobs));
     const plain = screen.getAllByText("No customer")[0];
-    expect(plain.closest("a")).toBeNull();
+    expect(plain.closest("a")?.getAttribute("href")).toBe(`/jobs/${jobs[0].id}`);
     vi.restoreAllMocks();
   });
 

@@ -1,6 +1,6 @@
 // The solo worker's jobs table (en-web-imran-jobs) and the small parts the other U8 files share:
 // the payment badge, the loading block and the load failure line.
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -9,8 +9,8 @@ import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayHeader, money } from "@/lib/format.js";
 
 const TIME = { color: "var(--ink-muted)" };
-const NAME = { fontWeight: "500" };
 const NAME_LINK = { color: "var(--ink)", fontWeight: "500", textDecoration: "none" };
+const ROW = { cursor: "pointer" };
 const AMOUNT = { fontWeight: "600", fontVariantNumeric: "tabular-nums" };
 const MUTED = { color: "var(--ink-muted)" };
 // Not drawn: the failure line, as ARCHITECTURE 10.18 words it for the web (14px, triangle-alert 16).
@@ -77,28 +77,18 @@ export function failedWords(error, t) {
   return error?.code === "network" ? t("err.network") : t("err.tryAgain");
 }
 
-/** The customer cell: a link to the customer page (this job selected), "No customer" plain. */
+/** Where a job opens: its customer's page with the job selected, or the job's own page with no customer. */
+const jobPath = (job) =>
+  job.customer_id ? `/customers/${job.customer_id}?job=${job.id}` : `/jobs/${job.id}`;
+
+/** The customer cell: the name (or "No customer") as a link to the job. */
 function CustomerCell({ job, saved }) {
   const t = useT();
-  let name;
-  if (job.customer && job.customer_id) {
-    name = (
-      <Link to={`/customers/${job.customer_id}?job=${job.id}`} style={NAME_LINK}>
-        {job.customer}
-      </Link>
-    );
-  } else if (job.customer) {
-    name = <span style={NAME}>{job.customer}</span>;
-  } else {
-    name = (
-      <span style={NAME}>
-        <span style={MUTED}>{t("reply.noCustomer")}</span>
-      </span>
-    );
-  }
   return (
     <>
-      {name}
+      <Link to={jobPath(job)} style={NAME_LINK}>
+        {job.customer || <span style={MUTED}>{t("reply.noCustomer")}</span>}
+      </Link>
       {saved ? (
         <>
           {" "}
@@ -119,6 +109,12 @@ function CustomerCell({ job, saved }) {
 export function SoloTable({ days, now, highlightId = null }) {
   const t = useT();
   const { lang } = useLang();
+  const navigate = useNavigate();
+  // The whole row opens the job; the name link inside still works for the keyboard and a new tab.
+  const open = (job) => (event) => {
+    if (event.target.closest("a, button")) return;
+    navigate(jobPath(job));
+  };
   return (
     <WTableFrame>
       <WTable minWidth={720} label={t("nav.jobs")}>
@@ -137,7 +133,7 @@ export function SoloTable({ days, now, highlightId = null }) {
             ...group.jobs.map((job) => {
               const saved = highlightId !== null && job.id === highlightId;
               return (
-                <tr key={job.id} data-job={job.id}>
+                <tr key={job.id} data-job={job.id} onClick={open(job)} style={ROW}>
                   <WTd highlight={saved}>
                     <span style={TIME}>{clock24(job.at)}</span>
                   </WTd>

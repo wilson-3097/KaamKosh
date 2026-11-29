@@ -2,13 +2,14 @@
 // number, customer and vehicle (a link to the job), the complaint or latest update, who has it,
 // the due day (red when late) and the status badges. One row can be tinted (the job a history
 // answer is about).
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { LateBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { dueText, plateLabel } from "@/lib/format.js";
 
+const ROW = { cursor: "pointer" };
 const NUMBER = { fontWeight: "600", color: "var(--ink-muted)", fontVariantNumeric: "tabular-nums" };
 const NAMES = { display: "flex", flexDirection: "column" };
 const NAME = { fontWeight: "500" };
@@ -25,6 +26,12 @@ const BADGES = { display: "flex", flexWrap: "wrap", gap: "4px" };
 export default function JobsTable({ jobs, now, highlightId = null, from }) {
   const t = useT();
   const { lang } = useLang();
+  const navigate = useNavigate();
+  // The whole row opens the job; the name link inside still works for the keyboard and a new tab.
+  const open = (job) => (event) => {
+    if (event.target.closest("a, button")) return;
+    navigate(`/jobs/${job.id}`, { state: { from } });
+  };
   return (
     <WTableFrame>
       <WTable minWidth={900} label={t("nav.jobCards")}>
@@ -42,7 +49,13 @@ export default function JobsTable({ jobs, now, highlightId = null, from }) {
             const names = [job.customer, job.vehicle].filter(Boolean).join(" · ");
             const plate = plateLabel(job.plate_last4);
             return (
-              <tr key={job.id} data-job={job.id} data-highlight={hit ? "" : undefined}>
+              <tr
+                key={job.id}
+                data-job={job.id}
+                data-highlight={hit ? "" : undefined}
+                onClick={open(job)}
+                style={ROW}
+              >
                 <WTd highlight={hit}>
                   <span style={NUMBER}>{job.number}</span>
                 </WTd>

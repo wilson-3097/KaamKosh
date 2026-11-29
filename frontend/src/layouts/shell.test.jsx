@@ -252,18 +252,10 @@ describe("WebShell", () => {
     expect(marked.map((link) => link.textContent)).toEqual([current]);
   });
 
-  it("switches the language from the header", () => {
+  it("keeps the language out of the header; it lives in the account menu", () => {
     show(web(), { me: IMRAN });
-    const group = screen.getByRole("group", { name: "Language" });
-    const hindi = within(group).getByRole("button", { name: "हिं" });
-    const english = within(group).getByRole("button", { name: "EN" });
-    expect(english.getAttribute("aria-pressed")).toBe("true");
-    expect(hindi.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(hindi);
-    expect(document.documentElement.lang).toBe("hi");
-    expect(within(screen.getByRole("navigation")).getByText("काम")).toBeTruthy();
-    expect(hindi.getAttribute("aria-pressed")).toBe("true");
-    expect(english.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("group", { name: "Language" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "हिं" })).toBeNull();
   });
 
   it("draws the account pill and toggles the menu", () => {

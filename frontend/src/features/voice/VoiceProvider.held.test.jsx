@@ -98,7 +98,7 @@ describe("the read-back", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("holds a spoken sentence and never a typed one", async () => {
+  it("holds a spoken sentence and a typed one alike", async () => {
     const { hook, sessions } = setup();
     await speakHeld(hook, sessions);
     expect(apiMock.say.mock.calls[0][0]).toMatchObject({ source: "device_speech", hold: true });
@@ -107,7 +107,7 @@ describe("the read-back", () => {
       hook.result.current.submitText("kal tak do");
     });
     await act(async () => {});
-    expect(apiMock.say.mock.calls[1][0]).not.toHaveProperty("hold");
+    expect(apiMock.say.mock.calls[1][0]).toMatchObject({ source: "typed", hold: true });
   });
 
   it("shows the line and the countdown, and reads the line aloud", async () => {

@@ -1,11 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { FONT } from "@/components/ts/tokens.js";
-import { LANGS, useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
+import { ScreenLangSelect } from "./ScreenLangSelect.jsx";
 import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
@@ -48,35 +49,6 @@ const TEAM_CODE_VALUE = {
   fontWeight: "500",
   color: "var(--ink)",
   fontVariantNumeric: "tabular-nums",
-};
-const LANG_BLOCK = { display: "flex", flexDirection: "column", gap: "6px" };
-const LANG_LABEL = { fontSize: "13px", fontWeight: "600", color: "var(--ink-muted)" };
-const LANG_TRACK = {
-  display: "flex",
-  gap: "2px",
-  padding: "4px",
-  borderRadius: "8px",
-  background: "var(--surface-subtle)",
-  border: "1px solid var(--line)",
-};
-const LANG_OFF = {
-  flex: "1",
-  height: "32px",
-  borderRadius: "6px",
-  border: "0",
-  fontFamily: "inherit",
-  fontSize: "14px",
-  fontWeight: "600",
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--ink-muted)",
-  boxShadow: "none",
-};
-const LANG_ON = {
-  ...LANG_OFF,
-  background: "var(--surface)",
-  color: "var(--ink)",
-  boxShadow: "var(--shadow-xs)",
 };
 const LINKS = {
   borderTop: "1px solid var(--line)",
@@ -125,12 +97,10 @@ function useAnchoredPlace(open, anchorRef) {
  */
 export default function WebAccountMenu({ open, onClose, anchorRef }) {
   const t = useT();
-  const { lang, setLang } = useLang();
   const me = useIdentity();
   const sections = useSections();
   const { leave, leaving } = useLogout(onClose);
   const menuRef = useRef(null);
-  const labelId = useId();
   const place = useAnchoredPlace(open, anchorRef);
   const hasMyWork = sections.some((item) => item.key === "mywork");
   const owner = me.role === "manager" || me.role === "solo";
@@ -138,7 +108,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector("button, a")?.focus({ preventScroll: true });
+    menuRef.current?.querySelector("select, button, a")?.focus({ preventScroll: true });
     function onKey(event) {
       if (event.key !== "Escape") return;
       onClose();
@@ -189,28 +159,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
           ) : null}
         </div>
       </div>
-      <div style={LANG_BLOCK}>
-        <span id={labelId} style={LANG_LABEL}>
-          {t("gap.account.screenLang")}
-        </span>
-        {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
-        <div role="group" aria-labelledby={labelId} style={LANG_TRACK}>
-          {LANGS.map((code) => (
-            <button
-              key={code}
-              type="button"
-              lang={code}
-              aria-pressed={lang === code}
-              onClick={() => {
-                if (lang !== code) setLang(code);
-              }}
-              style={lang === code ? LANG_ON : LANG_OFF}
-            >
-              {t(`lang.${code}`)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ScreenLangSelect variant="web" />
       <SpeechLangPicker variant="web" />
       <div style={LINKS}>
         {hasMyWork ? (

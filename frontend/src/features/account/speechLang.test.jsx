@@ -38,22 +38,23 @@ describe.each([
   ["phone", () => <MobileAccountMenu open onClose={vi.fn()} />],
   ["web", () => <WebAccountMenu open onClose={vi.fn()} anchorRef={{ current: null }} />],
 ])("the %s account menu, I speak in", (_name, menu) => {
-  it("draws five rows in their own scripts with Hindi chosen, and saves a choice on the device", () => {
+  it("draws a dropdown of five languages in their own scripts with Hindi chosen, and saves a choice on the device", () => {
     show(menu(), me("solo"));
     for (const name of ["हिंदी", "English", "ಕನ್ನಡ", "বাংলা", "தமிழ்"]) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole("option", { name: new RegExp(name) }).length).toBeGreaterThan(0);
     }
     expect(screen.getByText("I speak in")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /हिंदी/ }).checked).toBe(true);
-    fireEvent.click(screen.getByRole("radio", { name: /ಕನ್ನಡ/ }));
+    const pick = screen.getByRole("combobox", { name: /I speak in/ });
+    expect(pick.value).toBe("hi");
+    fireEvent.change(pick, { target: { value: "kn" } });
     expect(localStorage.getItem("kk.speechLang")).toContain("kn");
-    expect(screen.getByRole("radio", { name: /ಕನ್ನಡ/ }).checked).toBe(true);
+    expect(screen.getByRole("combobox", { name: /I speak in/ }).value).toBe("kn");
   });
 
   it("is left out when the server has no speech", () => {
     show(menu(), me("solo", "none"));
     expect(screen.queryByText("I speak in")).toBeNull();
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.queryAllByRole("combobox", { name: /I speak in/ })).toHaveLength(0);
   });
 
   it("offers Words I learned to a solo worker or a manager, never a technician", () => {

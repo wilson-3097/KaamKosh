@@ -1693,3 +1693,10 @@ test("a customer named with another customer's vehicle is asked about, not guess
   assert.equal(own.target.ref, "v10");
   assert.equal(p("Sharma ji ki Swift ka kaam ho gaya").target.ref, "v1");
 });
+
+test("'went to Wilson's house' names the customer Wilson, with or without ji", () => {
+  const said = (text: string) => p(text).target.customer_said;
+  assert.equal(said("So I went to Wilson's house and repaired his monitor 1500"), "Wilson");
+  assert.equal(said("Went to Wilson ji's place, fixed the fan, 500"), "Wilson ji");
+  assert.equal(said("Fixed the fan, 500"), null);
+});

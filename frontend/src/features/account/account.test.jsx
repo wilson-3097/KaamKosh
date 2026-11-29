@@ -124,8 +124,9 @@ describe("the phone account menu", () => {
   it("switches the language and stays open", () => {
     const onClose = vi.fn();
     show(<MobileAccountMenu open onClose={onClose} />);
-    expect(screen.getByRole("button", { name: "EN" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "हिं" }));
+    const pick = screen.getByRole("combobox", { name: "Screen language" });
+    expect(pick.value).toBe("en");
+    fireEvent.change(pick, { target: { value: "hi" } });
     expect(document.documentElement.lang).toBe("hi");
     expect(screen.getByRole("button", { name: "Logout करें" })).toBeTruthy();
     expect(screen.getByRole("dialog")).toBeTruthy();
@@ -227,10 +228,10 @@ describe("the web account menu", () => {
     const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByText("Imran")).toBeTruthy();
     expect(within(menu).getByText("Electrician · works alone · +91 90000 00001")).toBeTruthy();
-    expect(within(menu).getByRole("group", { name: "Screen language" })).toBeTruthy();
+    expect(within(menu).getByRole("combobox", { name: "Screen language" })).toBeTruthy();
     expect(within(menu).getByRole("link", { name: "My work" })).toBeTruthy();
     expect(within(menu).getByRole("button", { name: "Log out" })).toBeTruthy();
-    await waitFor(() => expect(document.activeElement.textContent).toBe("हिं"));
+    await waitFor(() => expect(document.activeElement.tagName).toBe("SELECT"));
   });
 
   it("closes on Escape and gives focus back to the pill", () => {
@@ -284,7 +285,9 @@ describe("the web account menu", () => {
     show(web());
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
     const menu = screen.getByRole("dialog");
-    fireEvent.click(within(menu).getByRole("button", { name: "हिं" }));
+    fireEvent.change(within(menu).getByRole("combobox", { name: "Screen language" }), {
+      target: { value: "hi" },
+    });
     expect(document.documentElement.lang).toBe("hi");
     expect(screen.getByRole("dialog")).toBeTruthy();
   });

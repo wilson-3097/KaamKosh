@@ -56,7 +56,7 @@ const REASONS = new Set(["customer_refused", "wrong_amount", "not_needed"]);
 const EDIT_FIELDS = new Set(["customer", "vehicle", "complaint", "amount"]);
 const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
 const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
-const HOLD_MS = 4000;
+const HOLD_MS = 10000;
 const HELD_GIVE_UP_MS = 120 * 1000;
 const MAX_AUDIO_BYTES = 800000;
 

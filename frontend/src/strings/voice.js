@@ -22,7 +22,7 @@ export default {
     "voice.panel.aria": "आवाज़",
     "voice.panel.title": "बोलिए या लिखिए",
     "voice.panel.silent": "यहाँ आवाज़ बंद",
-    "voice.panel.silentTitle": "बड़ी screen पर जवाब दिखते हैं, बोले नहीं जाते",
+    "voice.panel.silentTitle": "बड़ी screen पर जवाब दिखते हैं; सेव से पहले की रीडबैक बोली जाती है",
     "voice.panel.speak": "बोलिए",
     "voice.panel.sentence": "वाक्य",
     "voice.panel.placeholder": "बोलिए या लिखिए: किसका काम, क्या किया, कितने पैसे",
@@ -61,7 +61,8 @@ export default {
     "voice.panel.aria": "Voice",
     "voice.panel.title": "Speak or type",
     "voice.panel.silent": "Silent here",
-    "voice.panel.silentTitle": "Replies are shown, not spoken, on a wide screen",
+    "voice.panel.silentTitle":
+      "Replies are shown, not spoken, on a wide screen; the read-back before saving is spoken",
     "voice.panel.speak": "Speak",
     "voice.panel.sentence": "Sentence",
     "voice.panel.placeholder": "Say or type: whose job, what you did, how much",

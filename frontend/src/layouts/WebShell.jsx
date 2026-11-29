@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import WebAccountMenu from "@/features/account/WebAccountMenu.jsx";
-import { LANGS, useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import { useIdentity } from "./useIdentity.js";
@@ -65,25 +65,6 @@ const NAV_OTHER = {
   color: "var(--on-shell-muted)",
 };
 const RIGHT = { display: "flex", alignItems: "center", gap: "12px" };
-const LANG_GROUP = {
-  display: "inline-flex",
-  padding: "3px",
-  borderRadius: "999px",
-  border: "1px solid var(--shell-line)",
-};
-const LANG_OFF = {
-  height: "30px",
-  padding: "0 12px",
-  borderRadius: "999px",
-  border: "0",
-  background: "transparent",
-  color: "var(--on-shell-muted)",
-  fontFamily: "inherit",
-  fontSize: "13px",
-  fontWeight: "600",
-  cursor: "pointer",
-};
-const LANG_ON = { ...LANG_OFF, background: "var(--shell-overlay)", color: "#ffffff" };
 // The account pill: a <button> (border-box, 48px) for a team, as drawn by the manager and
 // technician boards. The solo boards (en-web-imran-*) draw it as an <a> without box-sizing, so
 // it is 50px with its border and the header 66px: ACCOUNT_SOLO.
@@ -133,7 +114,6 @@ const SHEET = {
  */
 export default function WebShell({ children, overlay = null }) {
   const t = useT();
-  const { lang, setLang } = useLang();
   const { pathname } = useLocation();
   const sections = useSections();
   const me = useIdentity();
@@ -178,24 +158,6 @@ export default function WebShell({ children, overlay = null }) {
               })}
           </nav>
           <div style={RIGHT}>
-            {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
-            <div role="group" aria-label={t("shell.language")} style={LANG_GROUP}>
-              {LANGS.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  lang={code}
-                  aria-pressed={lang === code}
-                  className={lang === code ? undefined : "kk-hover-dark"}
-                  onClick={() => {
-                    if (lang !== code) setLang(code);
-                  }}
-                  style={lang === code ? LANG_ON : LANG_OFF}
-                >
-                  {t(`lang.${code}`)}
-                </button>
-              ))}
-            </div>
             <button
               ref={pillRef}
               type="button"

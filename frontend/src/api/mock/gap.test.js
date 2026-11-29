@@ -165,7 +165,7 @@ describe("read back, then save", () => {
     await loginAs("meena");
     const before = await sharma();
     const held = await type(SENTENCE, { hold: true });
-    expect(held.held).toMatchObject({ commit_after_ms: 4000, line: held.reply });
+    expect(held.held).toMatchObject({ commit_after_ms: 10000, line: held.reply });
     expect(held.receipt).toMatchObject({ status: "held", saved: false });
     expect(held.receipt.next.map((n) => n.action)).toEqual(
       expect.arrayContaining(["commit", "cancel"]),

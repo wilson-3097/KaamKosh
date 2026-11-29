@@ -224,6 +224,25 @@ function leadingJob(tokens: Tok[], ctx: ParseCtx): { number: number; span: Span 
   return { number: Number(first.norm), span: { start: 0, end: 1 } };
 }
 
+/** English "went to Wilson's house": a capitalised name, 's and a home word, anywhere in the sentence. */
+const HOME_NOUNS = new Set("house home place shop garage office workshop store flat".split(" "));
+function possessiveName(tokens: Tok[]): { name: Span; conn: Span; home: boolean } | null {
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    const first = tokens[i];
+    if (!first || !/^\p{Lu}\p{L}+$/u.test(first.text) || isKnownWord(tokens, i)) continue;
+    // "Wilson's house" or "Wilson ji's house"
+    const hon = matchAt(tokens, i + 1, HONORIFICS) === 1 ? 1 : 0;
+    const at = i + 1 + hon;
+    if (tokens[at]?.norm === "s" && HOME_NOUNS.has(tokens[at + 1]?.norm ?? ""))
+      return {
+        name: { start: i, end: i + 1 + hon },
+        conn: { start: at, end: at + 2 },
+        home: true,
+      };
+  }
+  return null;
+}
+
 /** "{name} (ji, sahab, bhai) ki, ka or ke" at a position: a customer the shop has not seen. */
 function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: boolean } | null {
   // "Michael ke ghar ...": a capitalised name with no honorific, said with a home phrase, is a new customer too.
@@ -404,7 +423,9 @@ function findTarget(
 
   let fresh = custHit
     ? null
-    : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ?? newName(tokens, 0));
+    : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ??
+      newName(tokens, 0) ??
+      possessiveName(tokens));
   // a new customer is not another customer's vehicle, unless the name only sounds like the vehicle's customer
   // ("Sharman ji ki Swift": the speech service spelled Sharma ji badly, and the Swift is one entry's)
   if (fresh && plated.length === 0) {

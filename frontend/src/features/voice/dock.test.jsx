@@ -208,7 +208,7 @@ describe("VoicePanel", () => {
     expect(screen.getByText("Speak or type")).toBeTruthy();
     const silent = screen.getByText("Silent here");
     expect(silent.closest("[title]").getAttribute("title")).toBe(
-      "Replies are shown, not spoken, on a wide screen",
+      "Replies are shown, not spoken, on a wide screen; the read-back before saving is spoken",
     );
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
     const field = screen.getByRole("textbox", { name: "Sentence" });

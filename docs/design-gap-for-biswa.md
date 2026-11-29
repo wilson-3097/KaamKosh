@@ -8,7 +8,7 @@ Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/ar
 
 | # | Backend feature | What the screen needs | Where |
 |---|---|---|---|
-| 1 | **Read-back before saving** (`hold=true`, reply `held`). Server reads the sentence back, waits 4 s (`held.commit_after_ms`), saves; "haan"/"nahi" or the buttons commit/cancel; unconfirmed after 20 s is saved by the server | A "Saving in 4 s" card with the line, a countdown ring, **Save now** and **Cancel**; a "Cancelled, nothing saved" state; a "Saved after you did not answer" state | 9 |
+| 1 | **Read-back before saving** (`hold=true`, reply `held`). Server reads the sentence back, waits 10 s (`held.commit_after_ms`), saves; "haan"/"nahi" or the buttons commit/cancel; unconfirmed after 20 s is saved by the server | A "Saving in 4 s" card with the line, a countdown ring, **Save now** and **Cancel**; a "Cancelled, nothing saved" state; a "Saved after you did not answer" state | 9 |
 | 2 | **Receipt on every reply** (`receipt.status`, `changes` before to after, `reason`, `warnings`, `next` chips) | The saved card shows what changed (before to after), why a thing was refused, and next-step chips. The saved sheet now shows only Customer, Finding, Work, Amount, Payment | 9, 28 Nov late night |
 | 3 | **`amount_unusual` warning** ("far from your usual") | A quiet note beside Undo | 30 |
 | 4 | **Commit-time drift**: held save refused if the job changed meanwhile ("The job changed meanwhile…") | An error state on the held card | 9 |

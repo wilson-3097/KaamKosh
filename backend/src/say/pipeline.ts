@@ -515,7 +515,7 @@ export async function runSentence(
 
 // ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
 
-export const HELD_COMMIT_MS = 4_000;
+export const HELD_COMMIT_MS = 10_000;
 /** The server saves a held sentence whose app never called back after this long. */
 export const HELD_SWEEP_MS = 20_000;
 

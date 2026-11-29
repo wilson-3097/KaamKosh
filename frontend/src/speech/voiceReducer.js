@@ -169,7 +169,7 @@ export function voiceReducer(state, action) {
     case "hold": {
       const held = action.response?.held;
       if (!held) return state;
-      const total = Number.isFinite(held.commit_after_ms) ? held.commit_after_ms : 4000;
+      const total = Number.isFinite(held.commit_after_ms) ? held.commit_after_ms : 10000;
       return {
         ...state,
         phase: "held",

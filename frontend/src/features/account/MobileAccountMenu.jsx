@@ -1,13 +1,14 @@
 import { Dialog } from "radix-ui";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { SCRIM } from "@/components/ts/tokens.js";
-import { LANGS, useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import { useColumnHost } from "@/layouts/columnHost.js";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
+import { ScreenLangSelect } from "./ScreenLangSelect.jsx";
 import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
@@ -47,35 +48,6 @@ const TEAM_CODE_VALUE = {
   color: "var(--ink)",
   fontVariantNumeric: "tabular-nums",
 };
-const LANG_BLOCK = { display: "flex", flexDirection: "column", gap: "8px" };
-const LANG_CAPTION = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
-const LANG_TRACK = {
-  display: "flex",
-  gap: "4px",
-  padding: "4px",
-  borderRadius: "999px",
-  background: "var(--surface-subtle)",
-  border: "1px solid var(--line)",
-};
-const LANG_OFF = {
-  flex: "1",
-  height: "40px",
-  borderRadius: "999px",
-  border: "0",
-  fontFamily: "inherit",
-  fontSize: "16px",
-  fontWeight: "600",
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--ink-muted)",
-  boxShadow: "none",
-};
-const LANG_ON = {
-  ...LANG_OFF,
-  background: "var(--surface)",
-  color: "var(--ink)",
-  boxShadow: "var(--shadow-xs)",
-};
 const ROWS = { display: "flex", flexDirection: "column" };
 const ROW = {
   display: "flex",
@@ -99,12 +71,10 @@ const ROW_LABEL = { flex: "1" };
  */
 export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
   const t = useT();
-  const { lang, setLang } = useLang();
   const host = useColumnHost();
   const me = useIdentity();
   const sections = useSections();
   const { leave, leaving } = useLogout(onClose);
-  const captionId = useId();
   const hasMyWork = sections.some((item) => item.key === "mywork");
   const owner = me.role === "manager" || me.role === "solo";
   const opener = useRef(null);
@@ -157,28 +127,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
               ) : null}
             </div>
           </div>
-          <div style={LANG_BLOCK}>
-            <span id={captionId} style={LANG_CAPTION}>
-              {t("gap.account.screenLang")}
-            </span>
-            {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
-            <div role="group" aria-labelledby={captionId} style={LANG_TRACK}>
-              {LANGS.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  lang={code}
-                  aria-pressed={lang === code}
-                  onClick={() => {
-                    if (lang !== code) setLang(code);
-                  }}
-                  style={lang === code ? LANG_ON : LANG_OFF}
-                >
-                  {t(`lang.${code}`)}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ScreenLangSelect variant="phone" />
           <SpeechLangPicker variant="phone" />
           <div style={ROWS}>
             {hasMyWork ? (
