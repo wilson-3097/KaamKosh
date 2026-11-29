@@ -51,7 +51,7 @@ function show(ui, { lang = "en", voice } = {}) {
 }
 
 const awaitingRows = async () => {
-  await screen.findByText("Waiting for your OK");
+  await screen.findByText("Finished jobs to approve");
   return [...document.querySelectorAll("tr[data-job]")];
 };
 const requestRows = async () => {
@@ -71,7 +71,7 @@ describe("WebHome", () => {
       return found;
     });
     expect(strip.textContent).toMatch(/^Good (morning|afternoon|evening), Meena\. /);
-    for (const label of ["Done today", "Billed today", "Pending", "Waiting for OK"]) {
+    for (const label of ["Done today", "Billed today", "Pending", "To approve"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.queryByText("Waiting for parts")).toBeNull();
@@ -277,7 +277,7 @@ describe("WebHome", () => {
 
   it("speaks Hindi as the Hindi artboard words it", async () => {
     show(<WebHome />, { lang: "hi" });
-    expect(await screen.findByText("आपका OK बाक़ी", { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText("मंज़ूरी के लिए पूरे हुए काम", { selector: "span" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^सब confirm करें \(/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "सारे job card" })).toBeTruthy();
     expect(screen.getByText("आज की team")).toBeTruthy();
@@ -292,7 +292,7 @@ describe("WebHome", () => {
       counts: { ...real.counts, to_confirm: 0 },
     });
     show(<WebHome />);
-    expect(await screen.findByText("Nothing is waiting for your OK.")).toBeTruthy();
+    expect(await screen.findByText("No finished jobs are waiting for your approval.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
   });
 
@@ -359,7 +359,7 @@ describe("WebHome", () => {
     expect(alert[0].textContent).toContain("Could not load this.");
     vi.restoreAllMocks();
     fireEvent.click(within(alert[0]).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Waiting for your OK")).toBeTruthy();
+    expect(await screen.findByText("Finished jobs to approve")).toBeTruthy();
   });
 });
 

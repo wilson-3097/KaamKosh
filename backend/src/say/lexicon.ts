@@ -177,10 +177,15 @@ export const IN_PROGRESS = phrases(
 
 // Parts cost (P1 item 10, Appendix B): these words after an amount, or COST_BEFORE straight before one.
 export const COST_AFTER = phrases(
-  "ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, mein laga, mein lage, ka liya, kharida, kharidi, kharide",
+  "ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, mein laga, mein lage, ka liya, kharida, kharidi, kharide",
   "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
 );
 export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "सामान, माल");
+/** "parts cost 300", "parts ka kharcha 300": the job's parts cost is that figure (set, not added). */
+export const COST_SET = phrases(
+  "parts cost, part cost, spare parts cost, my parts cost, parts ka cost, parts ki cost, parts ka kharcha, parts ka kharch, saamaan ka kharcha, samaan ka kharcha, saamaan ki cost, cost of parts",
+  "सामान का खर्चा, सामान का खर्च, सामान की कॉस्ट",
+);
 // "mujhe 1500 lage": a bare lage after an amount is what it cost the speaker, but only after "mujhe" ("clutch ka 12000
 // laga" is the bill).
 export const COST_AFTER_BARE = phrases("lage, laga, lagi", "लगे, लगा, लगी");
@@ -238,8 +243,8 @@ export const DUE_EVENING = phrases(
 );
 export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
 export const ASSIGNEE = phrases(
-  "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",
-  "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए",
+  "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye, ko assign karo, ko assign kar do, ko assign kijiye, ko assign kar dijiye",
+  "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए, को assign करो, को assign कर दो, को assign कीजिए",
 );
 /** The closing "do" of "Deepak ko Fernandes ki Pulsar do". */
 export const ASSIGN_GIVE = phrases("de do, dedo, do, dijiye", "दे दो, देदो, दो, दीजिए");
@@ -280,14 +285,14 @@ export const FINDING_WORDS = phrases(
 );
 // "yeh job", "Swift wala job": words that only point at the job are never work (voice-first plan, Phase 1a).
 export const LEFTOVER_WORDS = phrases(
-  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala",
+  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala, last, latest, newest, pichla, pichhla, aakhri",
   "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला",
 );
 
 // Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.
 export const REMOVE_JOB = phrases(
-  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai",
-  "गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
+  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai, delete, remove, delete job, remove job, job remove, remove karo, remove kar do, job remove karo, job remove kar do, job hata de, job hata dijiye",
+  "job हटा दो, job हटाओ, job हटा दीजिए, job हटा दे, job डिलीट, delete कर दो, delete करो, remove कर दो, remove करो, जॉब डिलीट, गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
 );
 /** A manager's no to a cost request, in one word ("namanzoor"). A "nahi" beside "manzoor" says the same (parser). */
 export const DECLINE = phrases(

@@ -59,9 +59,11 @@ export function check(
     const ok =
       out.correct.field === "amount"
         ? findAmounts(text, ctx).includes(Number(v))
-        : out.correct.field === "status"
-          ? v === saidFacts(text, ctx).status
-          : fromTranscript(String(v));
+        : out.correct.field === "parts_cost"
+          ? findCosts(text, ctx).includes(Number(v))
+          : out.correct.field === "status"
+            ? v === saidFacts(text, ctx).status
+            : fromTranscript(String(v));
     if (!ok) out.correct = null;
     return { u: out, notes };
   }

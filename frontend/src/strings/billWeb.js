@@ -1,0 +1,33 @@
+// Words of the web job screens added 29 Nov: the profit line's note, inline editing, delete and assign (prefix bw.).
+export default {
+  hi: {
+    "bw.billSub": "हर काम का दाम और लागत",
+    "bw.noCost": "लागत नहीं बताई",
+    "bw.empty": "कुछ लिखिए।",
+    "bw.receivedNow": "अभी मिले (₹)",
+    "bw.delete": "Job मिटाएँ",
+    "bw.deleteAsk": "यह job मिटानी है?",
+    "bw.deleteYes": "हाँ, मिटाएँ",
+    "bw.keep": "रहने दें",
+    "bw.assign": "किसे दें",
+    "bw.assignedTo": "{name} के पास",
+    "bw.unassigned": "किसी को नहीं दिया",
+    "bw.assignNone": "किसी को नहीं",
+    "bw.assignOpen": "{n} खुले",
+  },
+  en: {
+    "bw.billSub": "Each task with what it was charged and what it cost",
+    "bw.noCost": "No cost said",
+    "bw.empty": "Write something.",
+    "bw.receivedNow": "Received now (₹)",
+    "bw.delete": "Delete job",
+    "bw.deleteAsk": "Delete this job?",
+    "bw.deleteYes": "Yes, delete",
+    "bw.keep": "Keep it",
+    "bw.assign": "Assign to",
+    "bw.assignedTo": "Assigned to {name}",
+    "bw.unassigned": "Not assigned",
+    "bw.assignNone": "No one",
+    "bw.assignOpen": "{n} open",
+  },
+};

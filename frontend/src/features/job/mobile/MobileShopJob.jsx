@@ -8,6 +8,7 @@ import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
+import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
@@ -18,7 +19,9 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import { money, plateLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { rememberDecide } from "../returnFocus.js";
+import AssignSheet from "./AssignSheet.jsx";
 import FieldEditSheet from "./FieldEditSheet.jsx";
+import { jobEditRows } from "./JobFields.jsx";
 import {
   BillActions,
   BillCard,
@@ -33,6 +36,7 @@ import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
 const BODY = { padding: "20px", gap: "12px" };
+const NO_MARGIN = { margin: "0" };
 
 // raju-job141: the job header, the badge row.
 const HEADER = { display: "flex", flexDirection: "column", gap: "4px" };
@@ -94,6 +98,7 @@ function JobBody({
   onApprove,
   onSendBack,
   onEdit,
+  onAssign,
   onBill,
   onRemoved,
   busyId,
@@ -122,14 +127,30 @@ function JobBody({
   const change = (label) => t("gap.pm.changeField", { field: label });
 
   const rows = [];
+  // A job that is not finished can be given to a technician, taken back or given to another.
+  const assignable = manager && job.status !== "completed";
   if (job.assignee || manager) {
+    const name = job.assignee ? pickField(lang, job, "assignee") : t("gap.pm.notGiven");
     rows.push({
       key: "assigned",
       label: t("reply.fact.with"),
-      value: job.assignee ? pickField(lang, job, "assignee") : t("gap.pm.notGiven"),
-      // The API has no call for it: the server takes it as a sentence ("yeh job Raju ko do").
-      onEdit: manager ? openTyping : null,
-      editLabel: change(t("reply.fact.with")),
+      node: (
+        <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span
+            style={{ flex: "1", minWidth: "0", whiteSpace: job.assignee ? "normal" : "nowrap" }}
+          >
+            {name}
+          </span>
+          {assignable && job.assignee ? (
+            <MIconButton label={t("bm.assign.change")} onClick={onAssign} style={NO_MARGIN} />
+          ) : null}
+          {assignable && !job.assignee ? (
+            <MButton variant="secondary" size="48" style={{ padding: "0 14px" }} onClick={onAssign}>
+              {t("bm.assign")}
+            </MButton>
+          ) : null}
+        </span>
+      ),
     });
   }
   if (job.due || manager) {
@@ -158,6 +179,17 @@ function JobBody({
       onEdit: manager ? () => onEdit("complaint") : null,
       editLabel: change(t("reply.fact.complaint")),
     });
+  }
+
+  if (manager) {
+    rows.push(
+      ...jobEditRows({
+        t,
+        line: (line) => pickLine(lang, line),
+        job,
+        timeline: detail.timeline ?? [],
+      }),
+    );
   }
 
   return (
@@ -269,6 +301,7 @@ export default function MobileShopJob() {
     },
   });
   const [editing, setEditing] = useState(null);
+  const [assigning, setAssigning] = useState(false);
   const [bill, setBill] = useState(null);
   const busyId = decide.isPending ? decide.variables?.updateId : null;
   const errorId = decide.isError ? decide.variables?.updateId : null;
@@ -330,7 +363,7 @@ export default function MobileShopJob() {
   ) : null;
 
   const overlay =
-    sheet || editing || bill ? (
+    sheet || editing || assigning || bill ? (
       <>
         {sheet}
         {editing && detail ? (
@@ -351,6 +384,9 @@ export default function MobileShopJob() {
             onClose={() => setEditing(null)}
           />
         ) : null}
+        {assigning && detail ? (
+          <AssignSheet job={detail.job} onClose={() => setAssigning(false)} />
+        ) : null}
         <BillSheet
           open={Boolean(bill)}
           kind={bill ?? "bill"}
@@ -370,6 +406,7 @@ export default function MobileShopJob() {
         error={target ? null : decide.error}
         errorId={errorId}
         onEdit={setEditing}
+        onAssign={() => setAssigning(true)}
         onBill={setBill}
         onRemoved={() => navigate("/jobs", { replace: true })}
         onApprove={(item) => decide.mutate({ updateId: item.id, body: { decision: "yes" } })}

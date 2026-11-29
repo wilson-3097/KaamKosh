@@ -454,6 +454,7 @@ export const r30 = (transcript: string): Line => ({
 
 const FIELD_HI: Record<string, string> = {
   amount: "रकम",
+  parts_cost: "सामान का खर्च",
   status: "हालत",
   work_done: "काम",
   diagnosis: "खराबी",
@@ -465,6 +466,7 @@ const FIELD_HI: Record<string, string> = {
   plate: "नंबर प्लेट",
 };
 const FIELD_EN: Record<string, string> = {
+  parts_cost: "parts cost",
   work_done: "work done",
   diagnosis: "finding",
   plate: "number plate",
@@ -473,6 +475,7 @@ const FIELD_EN: Record<string, string> = {
 };
 const FIELD_3: Record<string, Tri> = {
   amount: rec("ಮೊತ್ತ", "অঙ্ক", "தொகை"),
+  parts_cost: rec("ಸಾಮಾನು ಖರ್ಚು", "সামানের খরচ", "சாமான் செலவு"),
   status: rec("ಸ್ಥಿತಿ", "অবস্থা", "நிலை"),
   work_done: FIELDS_3.work,
   diagnosis: FIELDS_3.finding,
@@ -486,7 +489,7 @@ const FIELD_3: Record<string, Tri> = {
 const shown = (field: string, v: string | null, en: boolean): string => {
   if (v === null || v === "") return "-";
   if (field === "status" && v in STATUS_EN) return (en ? STATUS_EN : STATUS_HI)[v as JobStatus];
-  return field === "amount" && en ? `₹${grouped(Number(v))}` : v;
+  return (field === "amount" || field === "parts_cost") && en ? `₹${grouped(Number(v))}` : v;
 };
 
 /** Reply 31: a field changed, by voice or by typing. Reply 31's template is the amount's; other fields read alike. */
@@ -503,7 +506,7 @@ export function r31(
     spokenOr(f.vehicle, f.vehicleSpoken),
   ]);
   const whoEn = join([f.customer, f.vehicle]);
-  if (field === "amount" && !money)
+  if ((field === "amount" || field === "parts_cost") && !money)
     return {
       hi: `${whoHi ? `${whoHi}: ` : ""}रकम बदल दी गई।`,
       en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: amount changed.`,

@@ -251,6 +251,16 @@ describe("WebShopJob on the canvas job", () => {
     expect(label("Balance due").parentElement.textContent).toBe("Balance due₹0");
   });
 
+  it("always draws the Bill breakdown with the Profit line for a manager, even with no cost", () => {
+    const { container } = show();
+    const tables = container.querySelectorAll('[data-part="breakdown"]');
+    expect(tables).toHaveLength(1);
+    expect(tables[0].querySelector('tr[data-row="total"]').textContent).toContain("₹1,200");
+    const profit = container.querySelector('[data-part="profit"]');
+    expect(profit.textContent).toContain("Profit ₹1,200");
+    expect(profit.textContent).toContain("No cost said");
+  });
+
   it("shows a technician no total, balance or bill", async () => {
     const { token: _token, ...tech } = await loginAs("raju");
     world.me = tech;
@@ -258,6 +268,8 @@ describe("WebShopJob on the canvas job", () => {
     expect(screen.queryByText("Total")).toBeNull();
     expect(screen.queryByText("Balance due")).toBeNull();
     expect(screen.getAllByText("With").length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-part="breakdown"]')).toBeNull();
+    expect(document.querySelector('[data-part="profit"]')).toBeNull();
   });
 
   it("draws the complaint card", () => {

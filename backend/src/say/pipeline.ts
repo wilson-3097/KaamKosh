@@ -31,6 +31,7 @@ import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
 import { type OpenQuestion, questionOf } from "./answer.ts";
 import {
+  applyAssign,
   applyConfirm,
   applyCorrect,
   applyCount,
@@ -42,6 +43,8 @@ import {
   applyPayment,
   applyRemove,
   applySchedule,
+  applySetCost,
+  applySetText,
   applyStatus,
   applyUndo,
   applyUpdate,
@@ -519,7 +522,11 @@ export async function runSentence(
     } catch (err) {
       if (!(err instanceof Preview)) throw err;
       // Only a sentence that would save something is held; a question, an answer or an error runs as usual.
-      if (err.res.card?.kind === "saved")
+      // A removal is held too: read back, then done when the countdown ends.
+      if (
+        err.res.card?.kind === "saved" ||
+        (err.res.intent === "remove_job" && err.res.card?.kind === "done")
+      )
         return hold_(deps, auth, input, understood ?? null, err.res);
     }
   }
@@ -556,6 +563,21 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   };
 }
 
+/** "Job 41 (Sharma ji) removed. Say undo..." read back before it is done: "will be removed". */
+function removeReadBack(reply: SayResponse["reply"]): SayResponse["reply"] {
+  if (!reply) return reply;
+  const tail: [keyof typeof reply, RegExp, string][] = [
+    ["en", /\s*removed\.\s*Say undo to bring it back\./u, " will be removed."],
+    ["hi", /\s*हटा दिया।\s*वापस लाने के लिए undo बोलिए।/u, " हटाया जाएगा।"],
+    ["kn", /\s*ತೆಗೆದಿದೆ\.\s*ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ\./u, " ತೆಗೆಯಲಾಗುವುದು."],
+    ["bn", /\s*সরানো হয়েছে।\s*ফিরিয়ে আনতে undo বলুন।/u, " সরানো হবে।"],
+    ["ta", /\s*நீக்கப்பட்டது\.\s*மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்\./u, " நீக்கப்படும்."],
+  ];
+  const out = { ...reply };
+  for (const [l, re, to] of tail) if (out[l] !== undefined) out[l] = out[l].replace(re, to);
+  return out;
+}
+
 async function hold_(
   deps: Deps,
   auth: Auth,
@@ -566,8 +588,8 @@ async function hold_(
   const id = randomUUID();
   const held: SayResponse = {
     ...res,
-    reply: readBack(res.reply),
-    card: res.card?.kind === "saved" ? { ...res.card, can_undo: false } : res.card,
+    reply: res.intent === "remove_job" ? removeReadBack(res.reply) : readBack(res.reply),
+    card: res.card && "can_undo" in res.card ? { ...res.card, can_undo: false } : res.card,
     held: { id, commit_after_ms: HELD_COMMIT_MS },
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
@@ -833,7 +855,18 @@ export function runUndo(
 /** PATCH /api/jobs/:id: a field fixed by typing. The same once-only rule and transaction as a sentence. */
 export function runEdit(
   jobId: number,
-  edit: { field: "customer" | "vehicle" | "complaint" | "amount"; value: string },
+  edit: {
+    field:
+      | "customer"
+      | "vehicle"
+      | "complaint"
+      | "amount"
+      | "finding"
+      | "work_done"
+      | "parts_cost"
+      | "payment";
+    value: string;
+  },
   clientId: string,
   token: string,
   auth: Auth,
@@ -867,6 +900,28 @@ export function runEdit(
           shop,
           now,
         );
+      } else if (field === "finding" || field === "work_done")
+        out = await applySetText(
+          jobId,
+          field === "finding" ? "diagnosis" : "work_done",
+          value,
+          req,
+          shop,
+          now,
+        );
+      else if (field === "parts_cost")
+        out = await applySetCost(jobId, Number(value), req, shop, now);
+      else if (field === "payment") {
+        // the money is the manager's or the owner's, as the मिले button is
+        if (req.role === "technician") out = { ...errorOutcome(reply.r33()), change: null };
+        else
+          out = await applyPayment(
+            jobId,
+            req,
+            shop,
+            now,
+            value === "paid" ? undefined : Number(value),
+          );
       } else out = await applyEdit(jobId, { field, value }, req, shop, now);
       return {
         intent: "correct",
@@ -876,6 +931,44 @@ export function runEdit(
       };
     },
   );
+}
+
+/** DELETE /api/jobs/:id: a soft delete, taken back by Undo. */
+export function runRemove(
+  jobId: number,
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    const out = await applyRemove(
+      { kind: "job", job_id: jobId, chosen_by: "page" },
+      tapReq(auth, clientId),
+      shop,
+      now,
+    );
+    return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
+  });
+}
+
+/** POST /api/jobs/:id/assign: the manager gives the job to a technician, or takes it back (`userId` null). */
+export function runAssign(
+  jobId: number,
+  userId: number | null,
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "tap", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    const out = await applyAssign(jobId, userId, tapReq(auth, clientId), shop, now);
+    return { intent: "schedule", outcome: out, last: out.change ?? undefined, touched: jobId };
+  });
 }
 
 /** POST /api/jobs/:id/confirm: the manager's OK by tap. `jobId` null: "All good", every job awaiting it. */
@@ -1056,11 +1149,44 @@ async function decide(
   const justNow = () =>
     pageJobId === null && !u.target.named ? recentJob(q, shop, auth.sessionId, now) : null;
   if (u.intent === "remove_job") {
-    // "Rao ji ka job galti se bana tha, hata do": a named solo customer's, or an entry's, newest job
-    const found = await newestOfNamed(
-      await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() }),
-      shop,
-    );
+    // "Rao ji ka job galti se bana tha, hata do": the job of the customer or vehicle named. When that name fits
+    // several jobs the speaker is asked, never a guess; "last" or "latest" says the newest.
+    const resolved = await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() });
+    const ref =
+      resolved.kind === "customer" && resolved.customer_id !== null
+        ? `c${resolved.customer_id}`
+        : resolved.kind === "no_active"
+          ? resolved.ref
+          : resolved.kind === "job" &&
+              resolved.chosen_by === "named" &&
+              u.target.job_number === null
+            ? u.target.ref
+            : null;
+    let found = resolved;
+    if (ref) {
+      const ids = (
+        await shop.historyJobs(
+          ref.startsWith("v")
+            ? { machineId: Number(ref.slice(1)) }
+            : { customerId: Number(ref.slice(1)) },
+        )
+      ).map((j) => j.id);
+      const newest = ids.at(-1);
+      if (newest !== undefined)
+        found =
+          ids.length === 1 || LAST_JOB.test(input.text)
+            ? { kind: "job", job_id: newest, chosen_by: "named" }
+            : { kind: "several", job_ids: ids.slice(-3).reverse() };
+    } else found = await newestOfNamed(resolved, shop);
+    // "Sharma ji ka last job delete karo" when the name itself fits several entries
+    if (found.kind === "several" && LAST_JOB.test(input.text)) {
+      const facts = await Promise.all(found.job_ids.map((id) => shop.jobFacts(id)));
+      const newest = facts.reduce(
+        (a, f) => (f && (!a || f.number > a.number) ? f : a),
+        null as (typeof facts)[number],
+      );
+      if (newest) found = { kind: "job", job_id: newest.id, chosen_by: "named" };
+    }
     const out = await applyRemove(found, req, shop, now);
     return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
   }
@@ -1206,6 +1332,9 @@ async function decide(
   }
   return done;
 }
+
+// "galti se bana": the job made by mistake is the one just made
+const LAST_JOB = /\b(?:last|latest|newest|pichla|pichhla|aakhri|galti se)\b|गलती से/i;
 
 /** A customer (solo) or an entry with no open job, named in a command about a job, is that customer's newest job. */
 async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {

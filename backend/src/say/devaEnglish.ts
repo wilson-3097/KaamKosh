@@ -130,6 +130,11 @@ const WORDS: Record<string, string> = {
   ड्यू: "due",
   लेट: "late",
   ओवरड्यू: "overdue",
+  अमाउंट: "amount",
+  डिलीट: "delete",
+  रिमूव: "remove",
+  फाइंडिंग: "finding",
+  वर्क: "work",
 };
 const DEVA_WORD = /[ऀ-ॿ]+/g;
 

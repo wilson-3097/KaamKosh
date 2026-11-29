@@ -3,16 +3,17 @@
 // numbers are the API's (see `job`, `items`, `log` of api.job). A thing the API does not send is
 // not drawn: no discount without items, no advance date.
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { useConfirmJob } from "@/data/mutations.js";
+import { refresh, useConfirmJob } from "@/data/mutations.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
-import { breakdownModel } from "@/lib/breakdown.js";
+import { billTable } from "@/lib/breakdown.js";
 import {
   clock24,
   dayDiff,
@@ -33,10 +34,10 @@ const FIELD_ROW = {
   fontSize: "16px",
 };
 const FIELD_LABEL = { flex: "none", width: "92px", color: "var(--ink-muted)" };
-const FIELD_VALUE = { flex: "1", fontWeight: "500" };
+const FIELD_VALUE = { flex: "1", minWidth: "0", fontWeight: "500" };
 const NO_MARGIN = { margin: "0" };
 
-/** `{ key, label, value, onEdit?, editLabel? }[]` as the rows of the With / Due / Complaint card. */
+/** `{ key, label, value, onEdit?, editLabel?, node? }[]` (a `node` is the whole value cell, pencil and all) as the rows of the With / Due / Complaint card. */
 export function FieldCard({ rows }) {
   if (rows.length === 0) return null;
   return (
@@ -48,10 +49,16 @@ export function FieldCard({ rows }) {
           style={index === 0 ? FIELD_ROW : { ...FIELD_ROW, borderTop: "1px solid var(--line)" }}
         >
           <span style={FIELD_LABEL}>{row.label}</span>
-          <span style={FIELD_VALUE}>{row.value}</span>
-          {row.onEdit ? (
-            <MIconButton label={row.editLabel} onClick={row.onEdit} style={NO_MARGIN} />
-          ) : null}
+          {row.node ? (
+            <span style={FIELD_VALUE}>{row.node}</span>
+          ) : (
+            <>
+              <span style={FIELD_VALUE}>{row.value}</span>
+              {row.onEdit ? (
+                <MIconButton label={row.editLabel} onClick={row.onEdit} style={NO_MARGIN} />
+              ) : null}
+            </>
+          )}
         </div>
       ))}
     </div>
@@ -88,27 +95,33 @@ function BillRow({ label, value, kind, style }) {
 
 const BD_ROW = {
   display: "grid",
+  gridTemplateColumns: "1fr auto auto",
   gap: "12px",
   padding: "10px 0",
   borderTop: "1px solid var(--line)",
   fontSize: "16px",
 };
+const PROFIT = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "baseline",
+  gap: "4px 14px",
+  padding: "12px 14px",
+  margin: "6px 0",
+  borderRadius: "8px",
+  background: "var(--surface-subtle)",
+};
+const MUTED = { fontSize: "14px", color: "var(--ink-muted)" };
+const dash = (value) => (value === null ? "–" : money(value));
 
-/** The tasks with what each was charged and what it cost, then a Total row (the Charged column only when said). */
-function BreakdownRows({ model, total }) {
+/** The table that is always drawn: Task | Charged | Cost, the tasks, then a Total row. `model` is billTable's. */
+function BreakdownRows({ model }) {
   const t = useT();
-  const cols = model.hasCharged ? "1fr auto auto" : "1fr auto";
-  const cell = (key, node, right = true) => (
-    <span key={key} style={right ? AMOUNT : undefined}>
-      {node}
-    </span>
-  );
-  const dash = (value) => (value === null ? "–" : money(value));
   const line = (kind, task, charged, cost, style) => (
-    <div data-row={kind} style={{ ...BD_ROW, gridTemplateColumns: cols, ...style }}>
-      {cell("task", task, false)}
-      {model.hasCharged ? cell("charged", charged) : null}
-      {cell("cost", cost)}
+    <div data-row={kind} style={{ ...BD_ROW, ...style }}>
+      <span>{task}</span>
+      <span style={AMOUNT}>{charged}</span>
+      <span style={AMOUNT}>{cost}</span>
     </div>
   );
   return (
@@ -116,28 +129,47 @@ function BreakdownRows({ model, total }) {
       {line("bd-head", t("bd.task"), t("bd.charged"), t("bd.cost"), {
         color: "var(--ink-muted)",
         fontSize: "14px",
+        borderTop: "0",
       })}
-      {model.rows.map((row) => (
-        <div key={row.task}>{line("bd-task", row.task, dash(row.charged), dash(row.cost))}</div>
+      {model.rows.map((row, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows are static text, task names may repeat
+        <div key={index}>{line("bd-task", row.task, dash(row.charged), dash(row.cost))}</div>
       ))}
-      {line("bd-total", t("bd.total"), money(total ?? model.charged ?? 0), money(model.cost), {
+      {line("bd-total", t("bd.total"), dash(model.charged), dash(model.cost), {
         fontWeight: "600",
       })}
     </div>
   );
 }
 
+/** "Profit ₹400" (green) or "Loss ₹500" (red) with the Cost and Charged it comes from, and a quiet note when no cost was said. */
+function ProfitLine({ model }) {
+  const t = useT();
+  if (model.profit === null) return null;
+  const loss = isLoss(model.profit);
+  return (
+    <div data-row="profit" style={PROFIT}>
+      <span
+        style={{ fontSize: "18px", fontWeight: "700", color: loss ? LOSS_COLOR : "#15803d" }}
+      >{`${t(profitKey(model.profit, "job.profit", "job.loss"))} ${profitMoney(model.profit)}`}</span>
+      <span style={MUTED}>{`${t("bd.cost")} ${dash(model.cost)}`}</span>
+      <span style={MUTED}>{`${t("bd.charged")} ${dash(model.charged)}`}</span>
+      {model.cost === null ? <span style={MUTED}>{t("bm.noCost")}</span> : null}
+    </div>
+  );
+}
+
 /**
- * The money of the job: item lines, subtotal and discount (only when the API worked a discount
- * out), total, advance, what else was received, and the balance due. Nothing when there is no
- * item and no total.
+ * The money of the job, always drawn (never for a technician: the page does not mount it): the Task | Charged | Cost
+ * table with its Total row, the Profit or Loss right after it, then the discount, advance, what else was received and
+ * the balance due. Rows are the API's breakdown, else the items, else the work and the total (see billTable).
  */
 export function BillCard({ detail }) {
   const t = useT();
-  const { job, items = [], items_total: itemsTotal, cost_items: costItems = [] } = detail;
-  const breakdown = breakdownModel(detail);
+  const { lang } = useLang();
+  const { job, items = [] } = detail;
+  const model = billTable(detail, pickLine(lang, job.work));
   const estimateOnly = job.amount_kind === "estimate" && job.estimate;
-  if (items.length === 0 && !(job.total > 0) && !estimateOnly && !(job.cost > 0)) return null;
   const received = Math.max(0, (job.paid ?? 0) - (job.advance ?? 0));
   const count = items.length;
   return (
@@ -150,28 +182,15 @@ export function BillCard({ detail }) {
           </span>
         ) : null}
       </div>
-      {breakdown.show ? (
-        <BreakdownRows model={breakdown} total={job.total > 0 ? job.total : null} />
-      ) : (
-        items.map((item) => (
-          <BillRow key={item.id} kind="item" label={item.description} value={money(item.amount)} />
-        ))
-      )}
+      <BreakdownRows model={model} />
+      <ProfitLine model={model} />
       {job.discount != null ? (
-        <>
-          <BillRow
-            kind="subtotal"
-            label={t("gap.pm.subtotal")}
-            value={money(itemsTotal)}
-            style={{ color: "var(--ink-muted)" }}
-          />
-          <BillRow
-            kind="discount"
-            label={t("gap.pm.discount")}
-            value={`− ${money(job.discount)}`}
-            style={{ color: "var(--trend-up)" }}
-          />
-        </>
+        <BillRow
+          kind="discount"
+          label={t("gap.pm.discount")}
+          value={`− ${money(job.discount)}`}
+          style={{ color: "var(--trend-up)" }}
+        />
       ) : null}
       {estimateOnly ? (
         <BillRow
@@ -179,9 +198,6 @@ export function BillCard({ detail }) {
           label={t("gap.pm.estimate", { amount: money(job.estimate.amount) })}
           style={{ color: "var(--ink-muted)" }}
         />
-      ) : null}
-      {job.total > 0 ? (
-        <BillRow kind="total" label={t("gap.pm.total")} value={money(job.total)} style={BIG} />
       ) : null}
       {job.advance > 0 ? (
         <BillRow
@@ -206,33 +222,6 @@ export function BillCard({ detail }) {
           value={money(job.due_amount)}
           style={{ ...BIG, color: "#b45309" }}
         />
-      ) : null}
-      {job.cost > 0 ? (
-        <>
-          {(breakdown.show ? [] : costItems).map((item) => (
-            <BillRow
-              key={`cost-${item.id}`}
-              kind="cost-item"
-              label={`${t("job.cost.title")}: ${item.description}`}
-              value={money(item.amount)}
-              style={{ color: "var(--ink-muted)" }}
-            />
-          ))}
-          <BillRow
-            kind="cost"
-            label={t("job.cost.total")}
-            value={money(job.cost)}
-            style={{ color: "var(--ink-muted)" }}
-          />
-          {job.profit != null ? (
-            <BillRow
-              kind="profit"
-              label={t(profitKey(job.profit, "job.profit", "job.loss"))}
-              value={profitMoney(job.profit)}
-              style={isLoss(job.profit) ? { ...BIG, color: LOSS_COLOR } : BIG}
-            />
-          ) : null}
-        </>
       ) : null}
     </div>
   );
@@ -364,40 +353,74 @@ const REMOVE = {
 };
 
 /**
- * Remove job (manager and solo; not a confirmed job). The API has no call for it: the server
- * takes the sentence said on the job's page. The reply has Undo ("The job is back."); a refusal
- * is shown by the reply sheet as any other. `onRemoved` runs when the job is gone.
+ * Delete job (manager and solo; not a confirmed job, and never drawn for a technician by the page): the first tap asks
+ * "Delete this job?", the second deletes it (api.removeJob, soft). The reply sheet has Undo ("Say undo to bring it
+ * back"); a refusal is shown by the reply sheet as any other. `onRemoved` runs when the job is gone.
  */
 export function RemoveButton({ job, onRemoved }) {
   const t = useT();
+  const client = useQueryClient();
   const { present } = useVoice();
+  const [asking, setAsking] = useState(false);
   const remove = useMutation({
-    mutationFn: () =>
-      api.say({ screen: "job", source: "typed", text: "yeh job hata do", job_id: job.id }),
+    mutationFn: () => api.removeJob(job.id),
     onSuccess: (response) => {
+      setAsking(false);
       present(response);
-      if (response?.intent === "remove_job" && response.receipt?.status === "done") onRemoved?.();
+      if (
+        !response?.refused &&
+        (response?.receipt?.status === "done" || response?.card?.kind === "done")
+      ) {
+        refresh(client);
+        onRemoved?.();
+      }
     },
   });
   if (job.confirm?.state === "confirmed" || job.confirmed) return null;
+  const failed = remove.isError ? (
+    <MErrorLine icon={remove.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
+      {remove.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
+    </MErrorLine>
+  ) : null;
+  if (!asking) {
+    return (
+      <>
+        <button
+          type="button"
+          className="kk-btn-reset"
+          style={REMOVE}
+          data-part="delete-job"
+          onClick={() => {
+            remove.reset();
+            setAsking(true);
+          }}
+        >
+          <Icon name="x" size={18} stroke="var(--danger-text)" strokeWidth={2} />
+          {t("bm.delete")}
+        </button>
+        {failed}
+      </>
+    );
+  }
   return (
-    <>
-      <button
-        type="button"
-        className="kk-btn-reset"
-        style={REMOVE}
-        disabled={remove.isPending}
-        onClick={() => remove.mutate()}
-      >
-        <Icon name="x" size={18} stroke="var(--danger-text)" strokeWidth={2} />
-        {remove.isPending ? t("gap.pm.removing") : t("gap.pm.removeJob")}
-      </button>
-      {remove.isError ? (
-        <MErrorLine icon={remove.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
-          {remove.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
-        </MErrorLine>
-      ) : null}
-    </>
+    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      <span style={{ fontSize: "16px", fontWeight: "500" }}>{t("bm.delete.ask")}</span>
+      <div style={{ display: "flex", gap: "10px" }}>
+        <MButton variant="secondary" size="48" flex onClick={() => setAsking(false)}>
+          {t("action.cancel")}
+        </MButton>
+        <MButton
+          variant="primary"
+          size="48"
+          flex
+          busy={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {remove.isPending ? t("bm.deleting") : t("bm.delete.yes")}
+        </MButton>
+      </div>
+      {failed}
+    </div>
   );
 }
 

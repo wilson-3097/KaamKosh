@@ -53,7 +53,16 @@ const NAHI_UNDO_MS = 30 * 1000;
 const SCREENS = new Set(["jobs", "job", "home", "summary", "mywork"]);
 const SOURCES = new Set(["typed", "choice", "voice", "device_speech"]);
 const REASONS = new Set(["customer_refused", "wrong_amount", "not_needed"]);
-const EDIT_FIELDS = new Set(["customer", "vehicle", "complaint", "amount"]);
+const EDIT_FIELDS = new Set([
+  "customer",
+  "vehicle",
+  "complaint",
+  "amount",
+  "finding",
+  "work_done",
+  "parts_cost",
+  "payment",
+]);
 const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
 const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
 const HOLD_MS = 10000;
@@ -73,6 +82,8 @@ const ONCE = new Set([
   "decide",
   "ask",
   "editContact",
+  "removeJob",
+  "assignJob",
 ]);
 
 // ---- Small helpers -----------------------------------------------------------------------------
@@ -1255,6 +1266,14 @@ function undo(ctx, transcript = null) {
     });
   }
 
+  if (last.type === "remove") {
+    const gone = db.jobs.find((j) => j.id === last.job_id && j.deleted);
+    session.last = null;
+    if (!gone) return fail("undo", transcript, R.nothingToUndo(), true);
+    gone.deleted = false;
+    return respond("undo", transcript, R.jobBack(), { kind: "done", can_undo: false });
+  }
+
   const row = db.jobs.find((j) => j.id === last.job_id && !j.deleted);
   if (!row) {
     session.last = null;
@@ -1312,9 +1331,23 @@ function undo(ctx, transcript = null) {
     });
   }
 
+  if (last.type === "cost") {
+    // the cost rows set aside come back, the one made for the new figure goes
+    for (const u of db.updates)
+      if (last.removed.includes(u.id)) Object.assign(u, { deleted_at: null, deleted_by: null });
+    const made = db.updates.find((u) => u.id === last.made);
+    if (made) Object.assign(made, { deleted_by: ctx.user.id, deleted_at: ctx.nowIso });
+    session.last = null;
+    return respond("undo", transcript, R.undoDone(before, "change"), {
+      kind: "done",
+      can_undo: false,
+    });
+  }
   if (last.type === "correct") {
     const update = db.updates.find((u) => u.id === last.update_id);
     if (update) update[last.field] = last.old;
+  } else if (last.type === "assign") {
+    row.assignee_id = last.prev;
   } else if (last.type === "edit") {
     if (last.target === "customer") {
       const customer = byId(db.customers, row.customer_id);
@@ -1353,6 +1386,16 @@ function editJob(ctx, id, body) {
     if (amount === null) throw apiError("bad_request");
     return changeUpdateField(ctx, row, "amount", amount, null);
   }
+  if (field === "parts_cost") {
+    if (!/^(0|[1-9]\d{0,8})$/.test(value)) throw apiError("bad_request");
+    return setPartsCost(ctx, row, Number(value));
+  }
+  if (field === "payment") {
+    if (value !== "paid" && !/^[1-9]\d{0,8}$/.test(value)) throw apiError("bad_request");
+    return setPayment(ctx, row, value);
+  }
+  if (field === "finding" || field === "work_done")
+    return setText(ctx, row, field === "finding" ? "diagnosis" : "work_done", value);
 
   const before = view(ctx, row);
   if (before.confirmed && !isManager(ctx)) return fail("correct", null, R.closed(), true);
@@ -1404,6 +1447,167 @@ function editJob(ctx, id, body) {
       changes: [{ field, value }],
     }),
   );
+}
+
+/** `parts_cost`: my cost for the job is exactly this (0 clears it): the cost rows are replaced, profit follows. */
+function setPartsCost(ctx, row, value) {
+  if (ctx.user.role === "technician") return fail("correct", null, R.managerOnly(), true);
+  const before = view(ctx, row);
+  if (before.confirmed && !isManager(ctx)) return fail("correct", null, R.closed(), true);
+  const rows = updatesOf(ctx.db, row.id).filter((u) => isLive(u) && u.amount_kind === "cost");
+  const old = rows.reduce((n, u) => n + (u.amount ?? 0), 0);
+  if (old === value) return fail("correct", null, R.nothingToChange(), true);
+  for (const u of rows) Object.assign(u, { deleted_by: ctx.user.id, deleted_at: ctx.nowIso });
+  const made =
+    value > 0
+      ? makeUpdate(
+          ctx,
+          row,
+          {
+            text: null,
+            diagnosis: null,
+            work_done: null,
+            needs: null,
+            amount: value,
+            amountKind: "cost",
+            payment: null,
+            status: null,
+          },
+          "",
+        )
+      : null;
+  remember(
+    ctx,
+    { type: "cost", job_id: row.id, removed: rows.map((u) => u.id), made: made?.id ?? 0 },
+    row,
+  );
+  return respond(
+    "correct",
+    null,
+    R.changed(before, "parts_cost", old > 0 ? old : null, value),
+    savedCard(ctx, row, { line: before.work, changes: [{ field: "parts_cost", value }] }),
+  );
+}
+
+/** `payment`: "paid" is the मिले button; the mock has no part payments, so a figure is only taken when it is all that is due. */
+function setPayment(ctx, row, value) {
+  if (ctx.user.role === "technician") return fail("mark_paid", null, R.managerOnly(), true);
+  if (value !== "paid" && Number(value) !== view(ctx, row).due_amount)
+    return fail("mark_paid", null, R.nothingToChange(), true);
+  return payJob(ctx, row, null);
+}
+
+/** `finding` / `work_done`: the newest live text of that field is changed; a job with none gets an update with it. */
+function setText(ctx, row, field, value) {
+  const before = view(ctx, row);
+  if (before.confirmed && !isManager(ctx)) return fail("correct", null, R.closed(), true);
+  const text = { hi: value, en: value };
+  const live = updatesOf(ctx.db, row.id).filter(isLive).reverse();
+  const having = live.filter((u) => u[field] !== null);
+  if (having.length === 0) {
+    const update = makeUpdate(
+      ctx,
+      row,
+      {
+        text: null,
+        diagnosis: null,
+        work_done: null,
+        needs: null,
+        amount: null,
+        payment: null,
+        status: null,
+        [field]: text,
+      },
+      "",
+    );
+    remember(ctx, { type: "update", job_id: row.id, update_id: update.id }, row);
+    return respond(
+      "correct",
+      null,
+      R.changed(before, field, null, text),
+      savedCard(ctx, row, { line: text, changes: [{ field, value }] }),
+    );
+  }
+  const mine =
+    ctx.shop.kind === "solo" || isManager(ctx)
+      ? having
+      : having.filter((u) => u.author_id === ctx.user.id);
+  if (mine.length === 0) return fail("correct", null, R.managerOnly(), true);
+  const update = mine[0];
+  const old = update[field];
+  if (key(value) === key(old.en) || key(value) === key(old.hi))
+    return fail("correct", null, R.nothingToChange(), true);
+  update[field] = text;
+  const change = logChange(ctx, row, update, field, old.en, value);
+  remember(
+    ctx,
+    { type: "correct", job_id: row.id, update_id: update.id, field, old, change_id: change.id },
+    row,
+  );
+  return respond(
+    "correct",
+    null,
+    R.changed(before, field, old, text),
+    savedCard(ctx, row, { line: workLine(update) ?? before.work, changes: [{ field, value }] }),
+  );
+}
+
+/** DELETE /api/jobs/:id: a soft delete, taken back by undo. Not for a technician. */
+function removeJob(ctx, id) {
+  const row = liveJob(ctx, jobId(id));
+  if (ctx.user.role === "technician") return fail("remove_job", null, R.managerOnly(), true);
+  const before = view(ctx, row);
+  if (before.confirmed && !isManager(ctx)) return fail("remove_job", null, R.closed(), true);
+  row.deleted = true;
+  remember(ctx, { type: "remove", job_id: row.id }, null);
+  return respond("remove_job", null, R.removed(before), { kind: "done", can_undo: true });
+}
+
+/** POST /api/jobs/:id/assign: the manager gives a job that is not done to a technician, or takes it back (null). */
+function assignJob(ctx, id, userId) {
+  if (!isManager(ctx)) throw apiError("not_allowed");
+  const row = liveJob(ctx, jobId(id));
+  if (userId !== null && !Number.isInteger(userId)) throw apiError("bad_request");
+  const tech =
+    userId === null
+      ? null
+      : ctx.db.users.find(
+          (u) => u.id === userId && u.shop_id === ctx.shop.id && u.role === "technician",
+        );
+  if (userId !== null && !tech) throw apiError("bad_request");
+  const before = view(ctx, row);
+  if (before.status === "completed") return fail("schedule", null, R.assignClosed(), true);
+  if ((row.assignee_id ?? null) === (tech?.id ?? null))
+    return fail("schedule", null, R.nothingToChange(), true);
+  const prev = row.assignee_id;
+  row.assignee_id = tech?.id ?? null;
+  const change = logChange(ctx, row, null, "assignee", before.assignee, tech?.name ?? null);
+  remember(ctx, { type: "assign", job_id: row.id, prev, change_id: change.id }, row);
+  const after = view(ctx, row);
+  return respond(
+    "schedule",
+    null,
+    R.assigned(after, tech?.name ?? null),
+    savedCard(ctx, row, {
+      line: after.work,
+      changes: [{ field: "assignee", value: tech?.name ?? "-" }],
+    }),
+  );
+}
+
+/** GET /api/team/technicians: the shop's technicians with their open jobs, for the picker. Manager only. */
+function teamTechnicians(ctx) {
+  if (!isManager(ctx)) throw apiError("not_allowed");
+  return ctx.db.users
+    .filter((u) => u.shop_id === ctx.shop.id && u.role === "technician")
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      name_hi: u.name_hi ?? u.name,
+      open: shopJobs(ctx).filter(
+        (j) => j.assignee_id === u.id && view(ctx, j).status !== "completed",
+      ).length,
+    }));
 }
 
 function decide(ctx, updateId, body) {
@@ -1865,6 +2069,9 @@ const HANDLERS = {
   jobs,
   job,
   editJob,
+  removeJob,
+  assignJob,
+  teamTechnicians,
   say,
   undo: (ctx) => undo(ctx, null),
   summary,

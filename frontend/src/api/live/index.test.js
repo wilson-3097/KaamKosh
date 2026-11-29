@@ -182,6 +182,50 @@ describe("the calls that save", () => {
     expect(result.card.amount).toBe(1500);
   });
 
+  it("editJob: the new fields go as sent, money as a number", async () => {
+    for (const [field, value] of [
+      ["finding", "capacitor kharab"],
+      ["work_done", "chain badli"],
+      ["parts_cost", 0],
+      ["payment", "paid"],
+    ]) {
+      const { path, init, json } = await sent(
+        "editJob",
+        [37, { field, value }],
+        answer(200, SAVED),
+      );
+      expect([init.method, path]).toEqual(["PATCH", "/api/jobs/37"]);
+      expect(json).toEqual({ client_id: ID, field, value });
+    }
+  });
+
+  it("removeJob: DELETE /api/jobs/:id with client_id", async () => {
+    const { path, init, json } = await sent("removeJob", [37], answer(200, SAVED));
+    expect([init.method, path]).toEqual(["DELETE", "/api/jobs/37"]);
+    expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
+    expect(json).toEqual({ client_id: ID });
+  });
+
+  it("assignJob: POST /api/jobs/:id/assign with client_id and user_id, null to take it back", async () => {
+    const one = await sent("assignJob", [37, 3], answer(200, SAVED));
+    expect([one.init.method, one.path]).toEqual(["POST", "/api/jobs/37/assign"]);
+    expect(one.json).toEqual({ client_id: ID, user_id: 3 });
+    const off = await sent("assignJob", [37, null], answer(200, SAVED));
+    expect(off.json).toEqual({ client_id: ID, user_id: null });
+  });
+
+  it("teamTechnicians: GET /api/team/technicians, the list itself", async () => {
+    const list = [{ id: 3, name: "Raju", name_hi: "राजू", open: 2 }];
+    const { result, path, init } = await sent(
+      "teamTechnicians",
+      [],
+      answer(200, { technicians: list }),
+    );
+    expect([init.method, path]).toEqual(["GET", "/api/team/technicians"]);
+    expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
+    expect(result).toEqual(list);
+  });
+
   it("undo: POST /api/undo with client_id", async () => {
     const done = {
       ...SAVED,

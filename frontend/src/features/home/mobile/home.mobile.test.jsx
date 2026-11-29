@@ -81,7 +81,7 @@ describe("MobileHome", () => {
     show("/home");
     const summary = await api.summary();
     const n = summary.to_confirm.length;
-    const card = (await screen.findByText(`Waiting for your OK · ${n}`)).closest(
+    const card = (await screen.findByText(`Finished jobs to approve · ${n}`)).closest(
       "[data-part=awaiting]",
     );
     expect(card.querySelectorAll("[data-job]")).toHaveLength(n);
@@ -189,6 +189,19 @@ describe("MobileHome", () => {
       jobId: Number(row.getAttribute("data-owed")),
       kind: "remind",
     });
+  });
+
+  it("says what the card is for: finished jobs the manager approves, never Awaiting OK", async () => {
+    show("/home");
+    const n = (await api.summary()).to_confirm.length;
+    expect(await screen.findByText(`Finished jobs to approve · ${n}`)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Awaiting|Waiting for (your )?OK/);
+  });
+
+  it("says it in Hindi as the work that is finished and needs the manager's approval", async () => {
+    show("/home", { lang: "hi" });
+    const n = (await api.summary()).to_confirm.length;
+    expect(await screen.findByText(`मंज़ूरी के लिए पूरे हुए काम · ${n}`)).toBeTruthy();
   });
 
   it("speaks Hindi as the Hindi artboard words it", async () => {

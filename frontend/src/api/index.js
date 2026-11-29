@@ -170,11 +170,39 @@ export const api = {
   /** @returns {Promise<import("./types.js").JobDetail>} */
   job: (id) => call("job", [id]),
   /**
-   * Fix a field by typing: customer, vehicle, complaint or amount (`PATCH /api/jobs/:id`).
-   * A refusal (a locked job, a technician) comes back as a reply with `refused` set.
+   * Fix one field by typing (`PATCH /api/jobs/:id`): `customer`, `vehicle`, `complaint`, `amount`
+   * (whole rupees above 0), `finding`, `work_done` (text), `parts_cost` (whole rupees, 0 clears
+   * it; the manager's or owner's), `payment` (`"paid"`, or the whole rupees received now; the
+   * manager's or owner's). `value` is a string or, for money, a number. After a cost or amount
+   * edit read the job again: profit follows. A refusal (a locked job, a technician) comes back as
+   * a reply with `refused` set; undo with `api.undo()`.
+   * @param {number} id
+   * @param {{ field: "customer" | "vehicle" | "complaint" | "amount" | "finding" | "work_done" | "parts_cost" | "payment", value: string | number }} edit
    * @returns {Promise<import("./types.js").SayResponse>}
    */
   editJob: (id, { field, value }) => call("editJob", [id, { field, value }], true),
+  /**
+   * Remove a job (`DELETE /api/jobs/:id`): a soft delete, taken back by `api.undo()`. Manager or
+   * owner only: a technician's try comes back as a reply with `refused` set. The job then answers 404.
+   * @param {number} id
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  removeJob: (id) => call("removeJob", [id], true),
+  /**
+   * Give a job that is not done to a technician, or take it back (`userId` null)
+   * (`POST /api/jobs/:id/assign`). Manager only: anyone else gets 403 `not_allowed`. A completed
+   * job comes back as a reply with `refused` set; a user who is no technician of the shop is 400.
+   * `card.job.assignee` is the new one. Undone by `api.undo()`.
+   * @param {number} id
+   * @param {number | null} userId a technician's id from `teamTechnicians()`
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  assignJob: (id, userId) => call("assignJob", [id, userId], true),
+  /**
+   * The shop's technicians, for the assign picker (`GET /api/team/technicians`). Manager only.
+   * @returns {Promise<import("./types.js").Technician[]>}
+   */
+  teamTechnicians: () => call("teamTechnicians", []),
   /**
    * Change the customer's phone or place, from the job's page. Manager or solo only; a
    * technician's try comes back as a reply with `refused.code === "not_allowed"`.

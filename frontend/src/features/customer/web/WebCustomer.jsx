@@ -13,6 +13,8 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
+import BillCard from "@/features/job/web/BillCard.jsx";
+import DeleteJob from "@/features/job/web/DeleteJob.jsx";
 import WebTimeline from "@/features/job/web/WebTimeline.jsx";
 import { FailedLine, LoadingBlock, PayBadge } from "@/features/jobs/web/soloTable.jsx";
 import { contextLabel } from "@/features/voice/shared.js";
@@ -20,6 +22,7 @@ import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
+import { billTable } from "@/lib/breakdown.js";
 import { groupMobile, money, monthDay, monthYear } from "@/lib/format.js";
 import { customerProfit, isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import {
@@ -89,20 +92,24 @@ function PaneHead({ job, detail, onClose, closeLabel }) {
 }
 
 /** Total, paid, still due, cost and profit of the open job, as small tiles. */
-function PaneMoney({ job }) {
+function PaneMoney({ detail }) {
   const t = useT();
+  const { lang } = useLang();
+  const { job } = detail;
   if (!(job.total > 0)) return null;
+  // The same cost and profit the Bill below draws (with no cost said, the profit is the whole charge).
+  const { cost, profit } = billTable(detail, pickLine(lang, job.work));
   const tiles = [
     ["gap.customer.earned", job.total, null],
     ["pay.received", job.paid, null],
     ["gap.customer.stillDue", job.due_amount, job.due_amount > 0 ? "#b45309" : null],
   ];
-  if (job.cost > 0) tiles.push(["w.ask.spent", job.cost, null]);
-  if (job.profit !== null && job.profit !== undefined)
+  if (cost !== null) tiles.push(["w.ask.spent", cost, null]);
+  if (profit !== null)
     tiles.push([
-      profitKey(job.profit, "job.profit", "job.loss"),
-      job.profit,
-      isLoss(job.profit) ? LOSS_COLOR : "#15803d",
+      profitKey(profit, "job.profit", "job.loss"),
+      profit,
+      isLoss(profit) ? LOSS_COLOR : "#15803d",
     ]);
   return (
     <div
@@ -205,6 +212,9 @@ export default function WebCustomer() {
   // A row opens that job in a pane over the right side; Escape or the X closes it.
   const opened = asked !== null && selected?.id === asked;
   const closeJob = () => navigate(`/customers/${customerId}`, { replace: true });
+  // A customer with one job has no pane: its row opens the job's own page.
+  const lone = jobs.length === 1 ? jobs[0] : null;
+  const jobTo = (job) => (lone ? `/jobs/${job.id}` : `?job=${job.id}`);
   // biome-ignore lint/correctness/useExhaustiveDependencies: closeJob is rebuilt each render and only navigates
   useEffect(() => {
     if (!opened) return;
@@ -235,6 +245,8 @@ export default function WebCustomer() {
   const panel = (
     <VoicePanel screen={selected ? "job" : "jobs"} jobId={selected?.id ?? null} context={context} />
   );
+
+  if (lone && asked !== null) return <Navigate to={`/jobs/${lone.id}`} replace />;
 
   if (!customer) {
     return (
@@ -363,12 +375,12 @@ export default function WebCustomer() {
                       <tr
                         key={job.id}
                         data-job={job.id}
-                        onClick={() => navigate(`?job=${job.id}`)}
+                        onClick={() => navigate(jobTo(job))}
                         style={{ cursor: "pointer" }}
                       >
                         <WTd highlight={on}>
                           <Link
-                            to={`?job=${job.id}`}
+                            to={jobTo(job)}
                             aria-current={on ? "true" : undefined}
                             style={DATE_LINK}
                           >
@@ -425,13 +437,12 @@ export default function WebCustomer() {
                   onClose={closeJob}
                   closeLabel={t("w.customer.close")}
                 />
-                {detail ? <PaneMoney job={detail.job} /> : null}
+                {detail ? <PaneMoney detail={detail} /> : null}
                 {detail ? (
                   <SelectedJobCard
                     key={detail.job.id}
                     detail={detail}
                     saved={voice.highlightJobId === detail.job.id}
-                    onAsk={() => voice.startListening?.()}
                   />
                 ) : selected === null ? null : other.isError ? (
                   otherCode === "not_found" || otherCode === "not_allowed" ? (
@@ -442,6 +453,8 @@ export default function WebCustomer() {
                 ) : (
                   <LoadingBlock height={240} />
                 )}
+                {detail ? <BillCard detail={detail} /> : null}
+                {detail ? <DeleteJob job={detail.job} onDeleted={closeJob} /> : null}
                 {detail ? (
                   <WCard pad="20px" gap="14px">
                     <WCardHead title={t("w.customer.updates")} />

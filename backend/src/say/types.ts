@@ -133,7 +133,7 @@ export type Understood = {
     assignee_said: string | null;
   };
   correct: {
-    field: "amount" | "status" | "work_done" | "diagnosis";
+    field: "amount" | "status" | "work_done" | "diagnosis" | "parts_cost";
     value: string | number;
   } | null;
   count_type: "open" | "overdue" | "waiting_parts" | "awaiting_ok" | "payment_pending" | null;

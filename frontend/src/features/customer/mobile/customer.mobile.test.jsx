@@ -102,6 +102,17 @@ describe("MobileCustomer", () => {
     expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
   });
 
+  it("a job row opens that job's own page, and nothing is open beside the list", async () => {
+    await feed();
+    show();
+    await screen.findByRole("heading", { level: 1, name: "Sharma ji" });
+    const rows = [...document.querySelectorAll('a[href^="/jobs/"]')];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => /^\/jobs\/\d+$/.test(row.getAttribute("href")))).toBe(true);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(document.querySelector('[data-part="breakdown"]')).toBeNull();
+  });
+
   it("draws Coming up with the visit chip for a job due ahead", async () => {
     await feed();
     show();

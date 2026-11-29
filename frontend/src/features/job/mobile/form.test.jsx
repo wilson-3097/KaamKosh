@@ -19,6 +19,12 @@ vi.mock("@/session/index.jsx", () => ({
 }));
 vi.mock("@/features/voice/mobile/VoiceOverlay.jsx", () => ({ default: () => null }));
 
+// The delete/assign calls (docs/api-job-edit.md) may land after these tests: spy on them either way.
+function spyApi(name) {
+  if (!(name in api)) api[name] = () => Promise.reject(new Error(`${name} is not in the seam yet`));
+  return vi.spyOn(api, name);
+}
+
 async function as(who) {
   const { token: _token, ...me } = await loginAs(who);
   world.me = me;
@@ -114,34 +120,76 @@ function inLang(node) {
 }
 
 describe("BillCard", () => {
-  it("draws items, subtotal, discount, total, advance and the balance due", () => {
-    const { container } = render(inLang(<BillCard detail={detail()} />));
-    const rows = [...container.querySelectorAll("[data-row]")].map((row) => [
+  const rowsOf = (container) =>
+    [...container.querySelectorAll("[data-row]")].map((row) => [
       row.getAttribute("data-row"),
       row.textContent,
     ]);
-    expect(rows).toEqual([
-      ["item", "Suspension bush set₹1,900"],
-      ["item", "Labour₹1,100"],
-      ["subtotal", "Subtotal₹3,000"],
+
+  it("always draws Task | Charged | Cost with a Total, the profit right after it, then discount, advance and balance", () => {
+    const { container } = render(inLang(<BillCard detail={detail()} />));
+    expect(rowsOf(container)).toEqual([
+      ["bd-head", "TaskChargedCost"],
+      ["bd-task", "Suspension bush set₹1,900–"],
+      ["bd-task", "Labour₹1,100–"],
+      ["bd-total", "Total₹2,800–"],
+      ["profit", "Profit ₹2,800Cost –Charged ₹2,800No cost said"],
       ["discount", "Discount− ₹200"],
-      ["total", "Total₹2,800"],
       ["advance", "Advance received− ₹500"],
       ["balance", "Balance due₹2,300"],
     ]);
     expect(screen.getByText("2 items")).toBeTruthy();
   });
 
-  it("draws no discount the API did not work out, and no balance once paid", () => {
-    const paid = detail({ job: { discount: null, paid: 2800, advance: 0, due_amount: 0 } });
-    const { container } = render(inLang(<BillCard detail={paid} />));
-    const kinds = [...container.querySelectorAll("[data-row]")].map((r) =>
-      r.getAttribute("data-row"),
-    );
-    expect(kinds).toEqual(["item", "item", "total", "received"]);
+  it("draws the table for a job with one amount and no parts cost: one row, cost dashed", () => {
+    const one = detail({
+      job: {
+        discount: null,
+        advance: 0,
+        paid: 0,
+        due_amount: 650,
+        total: 650,
+        work: { en: "geyser thermostat", hi: "geyser thermostat" },
+      },
+      detail: { items: [], items_total: 0 },
+    });
+    const { container } = render(inLang(<BillCard detail={one} />));
+    const rows = rowsOf(container);
+    expect(rows[1]).toEqual(["bd-task", "geyser thermostat₹650–"]);
+    expect(rows[2]).toEqual(["bd-total", "Total₹650–"]);
+    expect(container.querySelectorAll('[data-row="profit"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
   });
 
-  it("says an estimate is not added, and draws nothing for an empty job", () => {
+  it("says Profit in green with the cost and the charge when a cost is known", () => {
+    const withCost = detail({
+      job: { discount: null, cost: 800, profit: 2000 },
+      detail: {
+        breakdown: [
+          { task: "bush set", charged: 1900, cost: 500 },
+          { task: "Labour", charged: 900, cost: 300 },
+        ],
+      },
+    });
+    const { container } = render(inLang(<BillCard detail={withCost} />));
+    const profit = container.querySelector('[data-row="profit"]');
+    expect(profit.textContent).toBe("Profit ₹2,000Cost ₹800Charged ₹2,800");
+    expect(profit.firstChild.getAttribute("style")).toContain("rgb(21, 128, 61)");
+    expect(rowsOf(container).find(([kind]) => kind === "bd-total")[1]).toBe("Total₹2,800₹800");
+  });
+
+  it("says Loss in red, without a minus, when the cost is above the charge", () => {
+    const loss = detail({
+      job: { discount: null, total: 500, cost: 700, profit: -200 },
+      detail: { items: [], breakdown: [{ task: "fan", charged: 500, cost: 700 }] },
+    });
+    const { container } = render(inLang(<BillCard detail={loss} />));
+    const profit = container.querySelector('[data-row="profit"]');
+    expect(profit.textContent).toBe("Loss ₹200Cost ₹700Charged ₹500");
+    expect(profit.firstChild.getAttribute("style")).toContain("var(--danger-text)");
+  });
+
+  it("says an estimate is not added, and still draws the table for a job with no amount", () => {
     const estimate = detail({
       job: {
         total: 0,
@@ -154,15 +202,10 @@ describe("BillCard", () => {
       },
       detail: { items: [], items_total: 0 },
     });
-    const first = render(inLang(<BillCard detail={estimate} />));
+    const { container } = render(inLang(<BillCard detail={estimate} />));
     expect(screen.getByText("Estimate ₹1,500 · not added")).toBeTruthy();
-    first.unmount();
-    const empty = render(
-      inLang(
-        <BillCard detail={detail({ job: { total: 0, discount: null }, detail: { items: [] } })} />,
-      ),
-    );
-    expect(empty.container.querySelector('[data-part="bill"]')).toBeNull();
+    expect(container.querySelector('[data-row="bd-total"]').textContent).toBe("Total––");
+    expect(container.querySelector('[data-row="profit"]')).toBeNull();
   });
 });
 
@@ -190,15 +233,16 @@ describe("MobileShopJob as a form", () => {
     await as("meena");
     const first = wrap(<MobileShopJob />, { path: "/jobs/126" });
     expect(await screen.findByRole("button", { name: "Send bill" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Remove job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete job" })).toBeNull();
     expect(screen.getByText("Bill")).toBeTruthy();
+    expect(document.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
     first.unmount();
     cleanup();
     await as("raju");
     wrap(<MobileShopJob />, { path: "/jobs/126" });
     await screen.findByText("Updates");
     expect(screen.queryByRole("button", { name: "Send bill" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete job" })).toBeNull();
   });
 
   it("opens the bill sheet from Send bill", async () => {
@@ -209,21 +253,145 @@ describe("MobileShopJob as a form", () => {
     expect(screen.getByRole("button", { name: "Bill" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("Remove job sends the sentence said on the job page and presents the answer", async () => {
+  it("Delete job asks first, then removes through the API with Undo and goes back to Jobs", async () => {
     await as("meena");
     const present = vi.fn();
-    const say = vi.spyOn(api, "say").mockResolvedValue({
+    const remove = spyApi("removeJob").mockResolvedValue({
       intent: "remove_job",
       receipt: { status: "done" },
       card: { kind: "done", can_undo: true },
     });
     wrap(<MobileShopJob />, { path: "/jobs/139", voice: { present } });
-    fireEvent.click(await screen.findByRole("button", { name: "Remove job" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete job" }));
+    expect(screen.getByText("Delete this job? You can undo it.")).toBeTruthy();
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Delete job" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
-    expect(say).toHaveBeenCalledWith(
-      expect.objectContaining({ screen: "job", job_id: 139, text: "yeh job hata do" }),
-    );
+    expect(remove).toHaveBeenCalledWith(139);
     expect(await screen.findByText("JOBS PAGE")).toBeTruthy();
+  });
+
+  it("a refused delete stays on the page", async () => {
+    await as("meena");
+    const present = vi.fn();
+    spyApi("removeJob").mockResolvedValue({
+      refused: { code: "not_allowed", text: { en: "No.", hi: "x" } },
+      card: { kind: "refused" },
+    });
+    wrap(<MobileShopJob />, { path: "/jobs/139", voice: { present } });
+    fireEvent.click(await screen.findByRole("button", { name: "Delete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(present).toHaveBeenCalled());
+    expect(screen.queryByText("JOBS PAGE")).toBeNull();
+  });
+
+  it("the manager edits Finding, Work, Amount, Payment and Parts cost in place; the technician cannot", async () => {
+    await as("meena");
+    const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
+    const first = wrap(<MobileShopJob />, { path: "/jobs/139" });
+    await screen.findByRole("button", { name: "Delete job" });
+    for (const label of ["Finding", "Work", "Amount", "Payment", "Parts cost"])
+      expect(screen.getByRole("button", { name: `Change ${label}` })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Parts cost" }), {
+      target: { value: "250" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(edit).toHaveBeenCalledWith(139, { field: "parts_cost", value: 250 }),
+    );
+    first.unmount();
+    cleanup();
+    await as("raju");
+    wrap(<MobileShopJob />, { path: "/jobs/126" });
+    await screen.findByText("Updates");
+    expect(
+      screen.queryByRole("button", { name: /^Change (Finding|Work|Amount|Payment|Parts cost)/ }),
+    ).toBeNull();
+    expect(document.querySelector('[data-part="bill"]')).toBeNull();
+  });
+
+  it("a finished job that waits for the manager's approval wears the To approve badge", async () => {
+    await as("meena");
+    const waiting = (await api.summary()).to_confirm[0];
+    wrap(<MobileShopJob />, { path: `/jobs/${waiting.id}` });
+    expect(await screen.findByText("To approve")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Awaiting OK/);
+  });
+
+  describe("Assign", () => {
+    const TECHS = [
+      { id: 3, name: "Raju", name_hi: "राजू", open: 4 },
+      { id: 4, name: "Salim", name_hi: "सलीम", open: 0 },
+    ];
+    // Job 141 is new and given to Raju in the mock; `free` shows it with nobody.
+    const openJob = async ({ free = false } = {}) => {
+      const real = await api.job(141);
+      if (free) {
+        const job = { ...real.job, assignee: null, assignee_hi: null };
+        vi.spyOn(api, "job").mockResolvedValue({ ...real, job });
+      }
+      return real.job;
+    };
+
+    it("lists the technicians, saves the pick, and presents the reply with Undo", async () => {
+      await as("meena");
+      const job = await openJob({ free: true });
+      spyApi("teamTechnicians").mockResolvedValue(TECHS);
+      const assign = spyApi("assignJob").mockResolvedValue({
+        card: { kind: "done", can_undo: true },
+      });
+      const present = vi.fn();
+      wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present } });
+      fireEvent.click(await screen.findByRole("button", { name: "Assign" }));
+      expect(await screen.findByText("Give this job to")).toBeTruthy();
+      expect(await screen.findByText("4 open")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /Raju/ }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(job.id, 3));
+      await waitFor(() => expect(present).toHaveBeenCalled());
+      expect(screen.queryByText("Give this job to")).toBeNull();
+    });
+
+    it("a job that has someone can be given to another or taken back", async () => {
+      await as("meena");
+      const job = await openJob();
+      spyApi("teamTechnicians").mockResolvedValue(TECHS);
+      const assign = spyApi("assignJob").mockResolvedValue({
+        card: { kind: "done", can_undo: true },
+      });
+      wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present: vi.fn() } });
+      expect(await screen.findByText(job.assignee)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Give to someone else" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Nobody" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(job.id, null));
+    });
+
+    it("shows the server's refusal inside the sheet", async () => {
+      await as("meena");
+      const job = await openJob({ free: true });
+      spyApi("teamTechnicians").mockResolvedValue(TECHS);
+      spyApi("assignJob").mockResolvedValue({
+        refused: { code: "completed", text: { en: "It is finished.", hi: "x" } },
+      });
+      const present = vi.fn();
+      wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present } });
+      fireEvent.click(await screen.findByRole("button", { name: "Assign" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Salim/ }));
+      expect(await screen.findByText("It is finished.")).toBeTruthy();
+      expect(present).not.toHaveBeenCalled();
+    });
+
+    it("a finished job has no Assign, and a technician has none either", async () => {
+      await as("meena");
+      wrap(<MobileShopJob />, { path: "/jobs/126" });
+      await screen.findByRole("button", { name: "Send bill" });
+      expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Give to someone else" })).toBeNull();
+    });
   });
 
   it("the complaint pencil edits through the sheet, and a refusal shows the server's text", async () => {

@@ -29,9 +29,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const here = { search: "" };
+const here = { search: "", path: "" };
 function Where() {
-  here.search = useLocation().search;
+  const at = useLocation();
+  here.search = at.search;
+  here.path = at.pathname;
   return null;
 }
 
@@ -74,10 +76,21 @@ describe("Job cards (manager)", () => {
     expect(screen.getAllByText(/^(Today|Yesterday) · /).length).toBeGreaterThan(0);
   });
 
-  it("keeps the Awaiting OK tab in the URL", async () => {
+  it("opens nothing by default and a card goes straight to the full job page", async () => {
     await show("meena");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole("tab", { name: /Awaiting OK/ }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const first = cards()[0];
+    expect(first.getAttribute("href")).toMatch(/^\/jobs\/\d+$/);
+    fireEvent.click(first);
+    await waitFor(() => expect(here.path).toBe(first.getAttribute("href")));
+  });
+
+  it("keeps the To approve tab in the URL", async () => {
+    await show("meena");
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("tab", { name: /To approve/ }));
     await waitFor(() => expect(here.search).toBe("?tab=awaiting_ok"));
   });
 
@@ -194,6 +207,6 @@ describe("Jobs (solo)", () => {
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);
     expect(legends).toEqual(["Payment", "When", "Amount", "Sort"]);
     expect(within(sheet).queryByText("Given to")).toBeNull();
-    expect(within(sheet).queryByText("Waiting for my OK")).toBeNull();
+    expect(within(sheet).queryByText("Waiting for my approval")).toBeNull();
   });
 });

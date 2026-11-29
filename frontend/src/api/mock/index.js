@@ -42,6 +42,8 @@ const SAYING = new Set([
   "undo",
   "editJob",
   "editContact",
+  "removeJob",
+  "assignJob",
   "confirmAll",
   "confirmJob",
   "markPaid",

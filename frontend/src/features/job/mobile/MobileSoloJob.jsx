@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
-import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
@@ -15,11 +14,11 @@ import {
   PayBadge,
 } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
-import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dateTime, money, monthDay } from "@/lib/format.js";
 import FieldEditSheet from "./FieldEditSheet.jsx";
+import { jobEditRows, latestLine } from "./JobFields.jsx";
 import { BillActions, BillCard, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
 
 const BODY = { padding: "20px", gap: "12px" };
@@ -28,9 +27,6 @@ const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "4px" };
 const WHEN = { fontSize: "16px", color: "var(--ink-muted)" };
 // en-imran-job: the two badges side by side.
 const BADGES = { display: "flex", gap: "8px" };
-// en-imran-job: a field value with its pencil.
-const EDITABLE = { display: "flex", alignItems: "center", gap: "8px" };
-const EDITABLE_TEXT = { flex: "1" };
 // The tappable customer name inside the title: it draws exactly as the title does.
 const NAME_BUTTON = { display: "inline", textAlign: "inherit" };
 
@@ -40,22 +36,6 @@ const STATUS = {
   waiting_parts: { tone: "warning", icon: "package" },
   completed: { tone: "success", icon: "check" },
 };
-const PAY_KEY = {
-  received: "pay.received",
-  pending: "pay.pending",
-  partial: "pay.partial",
-};
-const NONE = "—";
-
-/** The newest line of one kind among the live updates (the timeline comes newest first). */
-function latestLine(timeline, kind) {
-  for (const item of timeline) {
-    if (item.deleted_at) continue;
-    const line = item[`${kind}_t`] ?? (item[kind] ? { hi: item[kind], en: item[kind] } : null);
-    if (line) return line;
-  }
-  return null;
-}
 
 /** The sentence the job was first said in: the oldest live update that has words. */
 function firstSaid(timeline) {
@@ -73,7 +53,6 @@ export default function MobileSoloJob() {
   const pick = usePick();
   const { id } = useParams();
   const jobId = Number(id);
-  const { openTyping } = useVoice();
   const query = useJob(jobId);
   const [editing, setEditing] = useState(null);
   const [bill, setBill] = useState(null);
@@ -105,16 +84,9 @@ export default function MobileSoloJob() {
   const timeline = detail.timeline ?? [];
   const started = timeline.length > 0 ? timeline[timeline.length - 1].at : job.at;
   const said = firstSaid(timeline);
-  const finding = latestLine(timeline, "diagnosis");
   const work = latestLine(timeline, "work_done") ?? job.work;
   const status = STATUS[job.status];
   const earlier = detail.earlier ?? [];
-  const value = (text, onClick) => (
-    <span style={EDITABLE}>
-      <span style={EDITABLE_TEXT}>{text}</span>
-      <MIconButton label={t("m.solo.edit")} onClick={onClick} />
-    </span>
-  );
   const title = [customer || t("reply.noCustomer"), job.place].filter(Boolean).join(" · ");
 
   return (
@@ -128,7 +100,7 @@ export default function MobileSoloJob() {
               key={editing}
               job={job}
               field={editing}
-              current={editing === "amount" ? String(job.total) : customer}
+              current={customer}
               subtitle={[title, work ? pick.line(work) : null].filter(Boolean).join(" · ")}
               onClose={() => setEditing(null)}
             />
@@ -175,18 +147,11 @@ export default function MobileSoloJob() {
       </div>
       {said ? <AsSaidBox>{pick.line(said)}</AsSaidBox> : null}
       <MRowList pad="4">
-        <MFieldRow label={t("reply.fact.finding")} first>
-          {value(finding ? pick.line(finding) : NONE, openTyping)}
-        </MFieldRow>
-        <MFieldRow label={t("reply.fact.work")}>
-          {value(work ? pick.line(work) : NONE, openTyping)}
-        </MFieldRow>
-        <MFieldRow label={t("reply.fact.amount")}>
-          {value(job.total > 0 ? money(job.total) : NONE, () => setEditing("amount"))}
-        </MFieldRow>
-        <MFieldRow label={t("reply.fact.payment")}>
-          {value(PAY_KEY[job.payment] ? t(PAY_KEY[job.payment]) : NONE, openTyping)}
-        </MFieldRow>
+        {jobEditRows({ t, line: pick.line, job, timeline }).map((row, index) => (
+          <MFieldRow key={row.key} label={row.label} first={index === 0} data-field={row.key}>
+            {row.node}
+          </MFieldRow>
+        ))}
       </MRowList>
       <BillCard detail={detail} />
       <BillActions job={job} onOpen={setBill} />

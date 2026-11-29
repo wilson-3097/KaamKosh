@@ -32,6 +32,10 @@ export type ShopDb = {
   /** Every vehicle, and every customer with no vehicle, most recently active first (design 4.2). */
   entries(): Promise<RefEntry[]>;
   members(): Promise<{ id: number; name: string; name_spoken: string | null }[]>;
+  /** The shop's technicians with their open jobs, for the assign picker. */
+  technicians(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
+  /** A job's live parts-cost rows (amount_kind cost), oldest first. */
+  costUpdates(jobId: number): Promise<{ id: number; amount: number }[]>;
   jobNumbers(): Promise<number[]>;
   /** Design 5.2: not completed, or completed within ACTIVE_HOURS; not-completed first, then newest. */
   activeJobsOf(ref: string): Promise<{ id: number; status: JobStatus }[]>;
@@ -197,7 +201,11 @@ export type UpdateField = "amount" | "status" | "work_done" | "diagnosis";
 export type Entity = "update" | "job" | "customer" | "machine";
 // The only columns a correction may write, per entity. Nothing else is ever interpolated into SQL.
 const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
-  update: { table: "job_update", fields: ["amount", "status", "work_done", "diagnosis"] },
+  // deleted_at: a parts cost set by typing replaces the old cost rows, and an undo brings them back
+  update: {
+    table: "job_update",
+    fields: ["amount", "status", "work_done", "diagnosis", "deleted_at"],
+  },
   // assigned_to and due_date: set by voice, "Raju ko do" and "kal tak" (voice-first plan, Phase 1a)
   job: { table: "job", fields: ["complaint", "assigned_to", "due_date", "deleted_at"] },
   customer: {
@@ -717,6 +725,25 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       return db.query<{ id: number; name: string; name_spoken: string | null }>(
         'SELECT id, name, name_spoken FROM "user" WHERE shop_id = $1 ORDER BY id',
         [shopId],
+      );
+    },
+
+    async technicians() {
+      return db.query<{ id: number; name: string; name_hi: string; open: number }>(
+        `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi,
+                (SELECT count(*)::integer FROM job j WHERE j.assigned_to = u.id AND j.shop_id = u.shop_id
+                    AND j.deleted_at IS NULL AND j.status <> 'completed') AS open
+           FROM "user" u WHERE u.shop_id = $1 AND u.role = 'technician' ORDER BY u.id`,
+        [shopId],
+      );
+    },
+
+    async costUpdates(jobId) {
+      return db.query<{ id: number; amount: number }>(
+        `SELECT u.id, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.amount_kind = 'cost'
+          ORDER BY u.id`,
+        [jobId, shopId],
       );
     },
 

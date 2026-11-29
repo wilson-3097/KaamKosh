@@ -1,19 +1,17 @@
 // The "Selected job" card (en-web-imran-customer): the date and status badges, the words as said,
-// and five field cards with pencils. The Amount pencil edits in place; the others focus the voice
-// panel's text box, where the change is said or typed as a sentence (ARCHITECTURE 10.16).
-import { useRef, useState } from "react";
+// and five field cards (Finding, Work done, Amount, Payment, Parts cost). Each pencil edits that field in place.
+// The bill breakdown is the Bill card's, never drawn here.
+
+import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { WIconButton } from "@/components/ts/w/WIconButton.jsx";
 import { isPartsCost } from "@/features/job/meta.js";
-import BreakdownTable from "@/features/job/web/BreakdownTable.jsx";
+import InlineField from "@/features/job/web/InlineField.jsx";
+import { useJobWrite } from "@/features/job/web/useJobWrite.js";
 import { PayBadge } from "@/features/jobs/web/soloTable.jsx";
-import { focusComposer } from "@/features/voice/web/composerFocus.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
-import { breakdownModel } from "@/lib/breakdown.js";
 import { dateTime, money } from "@/lib/format.js";
-import { AmountEditor } from "./FieldEditor.jsx";
 
 const BADGES = { display: "flex", gap: "6px" };
 const AS_SAID = {
@@ -33,23 +31,6 @@ const AS_SAID_LABEL = {
 };
 const AS_SAID_TEXT = { fontSize: "15px", lineHeight: "1.55" };
 const GRID = { display: "flex", flexWrap: "wrap", gap: "10px" };
-const FIELD = {
-  flex: "1 1 200px",
-  display: "flex",
-  flexDirection: "column",
-  gap: "6px",
-  padding: "12px 14px",
-  border: "1px solid var(--line)",
-  borderRadius: "8px",
-};
-const FIELD_LABEL = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  fontSize: "13px",
-  color: "var(--ink-muted)",
-};
-const FIELD_VALUE = { fontSize: "15px", fontWeight: "500" };
 const NOT_SAID = { color: "var(--ink-muted)", fontWeight: "400" };
 
 // The status of a job as a badge: solo jobs are saved finished, the others are for safety.
@@ -59,24 +40,6 @@ const STATUS = {
   waiting_parts: ["warning", "package"],
   completed: ["success", "check"],
 };
-
-/** One field card: the label, the pencil, then the value (or `editor` while it is edited). */
-function FieldCard({ label, onEdit, editor, buttonRef, children }) {
-  const t = useT();
-  return (
-    <div style={FIELD}>
-      <span style={FIELD_LABEL}>
-        {label}
-        <WIconButton
-          ref={buttonRef}
-          label={t("w.customer.edit", { field: label })}
-          onClick={onEdit}
-        />
-      </span>
-      {editor ?? <span style={FIELD_VALUE}>{children}</span>}
-    </div>
-  );
-}
 
 /** What the card shows, read from the job in full: the live updates, newest first. */
 function factsOf(detail, lang) {
@@ -109,25 +72,16 @@ function factsOf(detail, lang) {
  * SelectedJobCard({ detail, saved })
  * detail: the job in full (`JobDetail`). saved: the job is the one the open reply is about.
  */
-export default function SelectedJobCard({ detail, saved = false, onAsk, hideBreakdown = false }) {
+export default function SelectedJobCard({ detail, saved = false }) {
   const t = useT();
   const { lang } = useLang();
-  const [editing, setEditing] = useState(false);
-  const amountButton = useRef(null);
+  const write = useJobWrite();
   const { job } = detail;
   const facts = factsOf(detail, lang);
   const [tone, icon] = STATUS[job.status] ?? STATUS.completed;
   const notSaid = <span style={NOT_SAID}>{t("w.customer.notSaid")}</span>;
-  const ask = () => {
-    if (onAsk) onAsk();
-    else focusComposer();
-  };
-  const finding = t("reply.fact.finding");
-  const workDone = t("w.customer.workDone");
-  const amount = t("reply.fact.amount");
-  const payment = t("reply.fact.payment");
-  const parts = t("w.customer.partsCost");
-  const breakdown = breakdownModel(detail);
+  const save = (field) => (value) => write(() => api.editJob(job.id, { field, value }));
+  const parts = facts.partsCost ?? (job.cost > 0 ? job.cost : null);
 
   return (
     <WCard pad="20px" gap="14px" data-selected-job={job.id}>
@@ -157,45 +111,54 @@ export default function SelectedJobCard({ detail, saved = false, onAsk, hideBrea
         </div>
       ) : null}
       <div style={GRID}>
-        <FieldCard label={finding} onEdit={ask}>
+        <InlineField
+          field="finding"
+          label={t("reply.fact.finding")}
+          initial={facts.diagnosis}
+          onSave={save("finding")}
+        >
           {facts.diagnosis || notSaid}
-        </FieldCard>
-        <FieldCard label={workDone} onEdit={ask}>
+        </InlineField>
+        <InlineField
+          field="work_done"
+          label={t("w.customer.workDone")}
+          initial={facts.workDone}
+          onSave={save("work_done")}
+        >
           {facts.workDone || notSaid}
-        </FieldCard>
-        <FieldCard
-          label={amount}
-          onEdit={() => setEditing(true)}
-          buttonRef={amountButton}
-          editor={
-            editing ? (
-              <AmountEditor
-                job={job}
-                label={amount}
-                onClose={() => {
-                  setEditing(false);
-                  requestAnimationFrame(() => amountButton.current?.focus());
-                }}
-              />
-            ) : undefined
-          }
+        </InlineField>
+        <InlineField
+          field="amount"
+          label={t("reply.fact.amount")}
+          kind="money"
+          initial={job.total > 0 ? job.total : ""}
+          onSave={save("amount")}
         >
           {money(job.total)}
-        </FieldCard>
-        <FieldCard label={payment} onEdit={ask}>
+        </InlineField>
+        <InlineField
+          field="payment"
+          label={t("reply.fact.payment")}
+          kind="payment"
+          options={[
+            ["paid", t("pay.paid")],
+            ["part", t("pay.partial")],
+          ]}
+          initial="paid"
+          onSave={save("payment")}
+        >
           {job.payment || job.total > 0 ? <PayBadge payment={job.payment ?? "pending"} /> : notSaid}
-        </FieldCard>
-        {breakdown.show ? null : (
-          <FieldCard label={parts} onEdit={ask}>
-            {(facts.partsCost ?? (job.cost > 0 ? job.cost : null)) === null
-              ? notSaid
-              : money(facts.partsCost ?? job.cost)}
-          </FieldCard>
-        )}
+        </InlineField>
+        <InlineField
+          field="parts_cost"
+          label={t("w.customer.partsCost")}
+          kind="money"
+          initial={parts ?? ""}
+          onSave={save("parts_cost")}
+        >
+          {parts === null ? notSaid : money(parts)}
+        </InlineField>
       </div>
-      {breakdown.show && !hideBreakdown ? (
-        <BreakdownTable model={breakdown} total={job.total > 0 ? job.total : null} />
-      ) : null}
     </WCard>
   );
 }

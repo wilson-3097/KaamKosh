@@ -79,16 +79,22 @@ export function failedWords(error, t) {
   return error?.code === "network" ? t("err.network") : t("err.tryAgain");
 }
 
-/** Where a job opens: its customer's page with the job selected, or the job's own page with no customer. */
-const jobPath = (job) =>
-  job.customer_id ? `/customers/${job.customer_id}?job=${job.id}` : `/jobs/${job.id}`;
+/**
+ * Where a job opens: its own page when it has no customer or the customer has just this one job; else the customer's
+ * page with the job in the pane. `counts` is how many jobs of each customer the list shows; the pages themselves send
+ * a job to the right place when the list only shows some of a customer's jobs.
+ */
+const jobPath = (job, counts) =>
+  job.customer_id && counts.get(job.customer_id) > 1
+    ? `/customers/${job.customer_id}?job=${job.id}`
+    : `/jobs/${job.id}`;
 
 /** The customer cell: the name (or "No customer") as a link to the job. */
-function CustomerCell({ job, saved }) {
+function CustomerCell({ job, saved, counts }) {
   const t = useT();
   return (
     <>
-      <Link to={jobPath(job)} style={NAME_LINK}>
+      <Link to={jobPath(job, counts)} style={NAME_LINK}>
         {job.customer || <span style={MUTED}>{t("reply.noCustomer")}</span>}
       </Link>
       {saved ? (
@@ -112,10 +118,14 @@ export function SoloTable({ days, now, highlightId = null }) {
   const t = useT();
   const { lang } = useLang();
   const navigate = useNavigate();
+  const counts = new Map();
+  for (const group of days)
+    for (const job of group.jobs)
+      counts.set(job.customer_id, (counts.get(job.customer_id) ?? 0) + 1);
   // The whole row opens the job; the name link inside still works for the keyboard and a new tab.
   const open = (job) => (event) => {
     if (event.target.closest("a, button")) return;
-    navigate(jobPath(job));
+    navigate(jobPath(job, counts));
   };
   return (
     <WTableFrame>
@@ -140,7 +150,7 @@ export function SoloTable({ days, now, highlightId = null }) {
                     <span style={TIME}>{clock24(job.at)}</span>
                   </WTd>
                   <WTd highlight={saved}>
-                    <CustomerCell job={job} saved={saved} />
+                    <CustomerCell job={job} saved={saved} counts={counts} />
                   </WTd>
                   <WTd highlight={saved}>{pickLine(lang, job.work)}</WTd>
                   <WTd align="right" highlight={saved}>

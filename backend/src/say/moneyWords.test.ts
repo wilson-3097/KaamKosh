@@ -43,3 +43,10 @@ test("no stray words are left in the work text", () => {
   );
   assert.equal(u.fields.work_done, "fixed his fan, fixed his TV");
 });
+
+test("'N ka part laga' beside a payment keeps the cost", () => {
+  const u = parse("fan theek kiya, 500 ka part laga, 1200 mile", SOLO_CTX);
+  assert.equal(u.fields.parts_cost, 500);
+  assert.equal(u.fields.amount, 1200);
+  assert.equal(u.fields.payment, "received");
+});

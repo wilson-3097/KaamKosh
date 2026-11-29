@@ -159,6 +159,9 @@ export function matches(n) {
 
 const FIELD = {
   amount: L("रकम", "amount"),
+  parts_cost: L("सामान का खर्च", "parts cost"),
+  diagnosis: L("खराबी", "finding"),
+  work_done: L("काम", "work done"),
   status: L("स्थिति", "status"),
   customer: L("नाम", "customer"),
   vehicle: L("गाड़ी", "vehicle"),
@@ -174,7 +177,7 @@ const PAYMENT_WORD = {
 
 function valueWords(field, value) {
   if (value === null || value === undefined || value === "") return L("-", "-");
-  if (field === "amount") return L(String(value), `₹${value}`);
+  if (field === "amount" || field === "parts_cost") return L(String(value), `₹${value}`);
   if (field === "status") return L(STATUS_WORD.hi[value] ?? value, STATUS_WORD.en[value] ?? value);
   if (field === "payment")
     return L(PAYMENT_WORD.hi[value] ?? value, PAYMENT_WORD.en[value] ?? value);
@@ -195,6 +198,28 @@ export function changed(job, field, oldValue, newValue) {
     `Job ${job.number}${enHead ? ` (${enHead})` : ""}: ${label.en} changed from ${from.en} to ${to.en}.`,
   );
 }
+const whoOf = (job) => [job?.customer, job?.vehicle].filter(Boolean).join(", ");
+const whoHiOf = (job) => [job?.customer_hi, job?.vehicle_hi].filter(Boolean).join(", ");
+/** A job removed (soft): the Undo button or "undo" brings it back. */
+export const removed = (job) =>
+  L(
+    `जॉब ${job.number}${whoHiOf(job) ? ` (${whoHiOf(job)})` : ""} हटा दिया। वापस लाने के लिए undo बोलिए।`,
+    `Job ${job.number}${whoOf(job) ? ` (${whoOf(job)})` : ""} removed. Say undo to bring it back.`,
+  );
+export const jobBack = () => L("जॉब वापस आ गया।", "The job is back.");
+/** A job given to a technician, or (no name) taken back. */
+export const assigned = (job, name) =>
+  name
+    ? L(
+        `${whoHiOf(job) ? `${whoHiOf(job)}: ` : ""}${job.assignee_hi ?? name} को दिया।`,
+        `Job ${job.number}${whoOf(job) ? ` (${whoOf(job)})` : ""}: given to ${name}.`,
+      )
+    : L(`जॉब ${job.number}: अब किसी को नहीं दिया है।`, `Job ${job.number}: nobody is assigned now.`);
+export const assignClosed = () =>
+  L(
+    "यह जॉब पूरा हो चुका है, किसी को नहीं दे सकते।",
+    "This job is done, so it cannot be given to anyone.",
+  );
 export const nothingToChange = () => L("बदलने को कुछ नहीं है।", "Nothing to change.");
 export const managerOnly = () => L("यह सिर्फ़ मैनेजर कर सकते हैं।", "Only the manager can do this.");
 

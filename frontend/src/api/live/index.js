@@ -157,6 +157,20 @@ const CALLS = {
         json: { client_id: clientId, field: edit?.field, value: edit?.value },
       }),
     ),
+  // A soft delete; the client id travels in the body (a DELETE with a JSON body is allowed here).
+  removeJob: async ({ token, clientId }, id) =>
+    said(
+      await request("DELETE", `/api/jobs/${part(id)}`, { token, json: { client_id: clientId } }),
+    ),
+  assignJob: async ({ token, clientId }, id, userId) =>
+    said(
+      await request("POST", `/api/jobs/${part(id)}/assign`, {
+        token,
+        json: { client_id: clientId, user_id: userId ?? null },
+      }),
+    ),
+  teamTechnicians: async ({ token }) =>
+    (await request("GET", "/api/team/technicians", { token })).technicians,
   // A customer's phone or place has no PATCH field: the server reads it from a sentence said
   // on the job's page ("number 98765 43210 hai", "jagah Rohini hai"), as the voice does.
   editContact: async ({ token, clientId }, jobId, edit) => {

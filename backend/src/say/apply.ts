@@ -13,6 +13,7 @@ import type {
 } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
 import { grouped } from "../display.ts";
+import { badRequest } from "../errors.ts";
 import {
   type Entity,
   type HistoryJob,
@@ -1275,6 +1276,9 @@ export async function applyUndo(
   if (logIds.length > 0) {
     // A correction puts the old values back.
     for (const id of [...logIds].reverse()) await shop.revertChange(id, req.userId, now);
+    // a typed parts cost that replaced the old cost rows: its new row goes too
+    if (last.kind === "badlav" && last.cost_id !== undefined)
+      await shop.markUpdateDeleted(last.cost_id, req.userId, now);
     await shop.recompute(jobId);
     return {
       card: { kind: "done", can_undo: false },
@@ -1328,7 +1332,9 @@ async function changed(
       kind: "saved",
       is_new: false,
       job: await shop.summary(facts.id),
-      changes: [{ field, value: field === "amount" ? Number(value) : value }],
+      changes: [
+        { field, value: field === "amount" || field === "parts_cost" ? Number(value) : value },
+      ],
       line: null,
       can_undo: true,
       note: null,
@@ -1363,6 +1369,11 @@ export async function applyCorrect(
   if (!facts) return none;
   if (isLocked(facts, req)) return closed();
   const value = String(c.value).trim();
+  // "parts cost 300": the whole cost of the job is set, the manager's or the owner's
+  if (c.field === "parts_cost")
+    return /^(0|[1-9]\d{0,8})$/.test(value)
+      ? applySetCost(facts.id, Number(value), req, shop, now)
+      : none;
   // The database's checks would refuse these with an error: refuse them here with a reply.
   if (c.field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) return none;
   if (c.field === "status" && !STATUSES.includes(value)) return none;
@@ -1373,7 +1384,28 @@ export async function applyCorrect(
     (req.role === "manager" ? await shop.updateWith(facts.id, c.field, null) : null);
   if (!target) {
     const anyone = await shop.updateWith(facts.id, c.field, null);
-    return anyone ? { ...errorCard(reply.r33()), change: null } : none;
+    if (anyone) return { ...errorCard(reply.r33()), change: null };
+    // a job with no amount yet, typed on its page: the first amount is a new charge, not a correction
+    if (c.field === "amount" && req.source === "typed" && req.role !== "technician") {
+      const id = await shop.insertUpdate({
+        jobId: facts.id,
+        userId: req.userId,
+        transcript: "",
+        chosenBy: "page",
+        source: req.source,
+        at: now,
+        diagnosis: null,
+        work: null,
+        needs: null,
+        amount: Number(value),
+        kind: "charged",
+        payment: null,
+        status: null,
+      });
+      const out = await changed(shop, facts, "amount", null, value, [], now, true);
+      return { ...out, change: { ...out.change, kind: "update", update_id: id } };
+    }
+    return none;
   }
   // A cost request the manager answered is settled: nobody changes it (as the undo refuses, reply 17).
   if (target.decided)
@@ -1470,6 +1502,169 @@ export async function applyEdit(
   return changed(shop, facts, edit.field, old, value, logIds, now, req.role !== "technician");
 }
 
+// ---------------------------------------------------------------- typed edits of the job page (finding, work, cost, assign)
+
+/** PATCH finding / work_done: the newest live text of that field is changed, as a correction does; a job with none
+ * yet gets an update holding it. */
+export async function applySetText(
+  jobId: number,
+  field: "diagnosis" | "work_done",
+  value: string,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const facts = await shop.jobFacts(jobId);
+  if (!facts || value.trim() === "") return { ...errorCard(reply.r32()), change: null };
+  if (isLocked(facts, req)) return closed();
+  if (await shop.updateWith(jobId, field, null)) {
+    const u = emptyUnderstood("correct");
+    u.correct = { field, value };
+    return applyCorrect(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, shop, now);
+  }
+  const id = await shop.insertUpdate({
+    jobId,
+    userId: req.userId,
+    transcript: "",
+    chosenBy: "page",
+    source: req.source,
+    at: now,
+    diagnosis: field === "diagnosis" ? value : null,
+    work: field === "work_done" ? value : null,
+    needs: null,
+    amount: null,
+    kind: null,
+    payment: null,
+    status: null,
+  });
+  const out = await changed(shop, facts, field, null, value, [], now, req.role !== "technician");
+  return { ...out, change: { ...out.change, kind: "update", update_id: id } };
+}
+
+/** PATCH parts_cost: my cost for the job is exactly `value` rupees (0 clears it). The old cost rows are set aside
+ * (change_log, so an undo restores them) and one new cost row holds the figure; profit and the breakdown follow. */
+export async function applySetCost(
+  jobId: number,
+  value: number,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  if (req.role === "technician") return { ...errorCard(reply.r33()), change: null };
+  const facts = await shop.jobFacts(jobId);
+  if (!facts) return { ...errorCard(reply.r32()), change: null };
+  if (isLocked(facts, req)) return closed();
+  const rows = await shop.costUpdates(jobId);
+  const old = rows.reduce((n, r) => n + r.amount, 0);
+  if (old === value) return { ...errorCard(reply.r32()), change: null };
+  const logIds: number[] = [];
+  for (const r of rows)
+    logIds.push(
+      (await shop.setField("update", r.id, "deleted_at", now.toISOString(), req.userId, now)).logId,
+    );
+  let costId: number | undefined;
+  if (value > 0)
+    costId = await shop.insertUpdate({
+      jobId,
+      userId: req.userId,
+      transcript: "",
+      chosenBy: "page",
+      source: req.source,
+      at: now,
+      diagnosis: null,
+      work: null,
+      needs: null,
+      amount: value,
+      kind: "cost",
+      payment: null,
+      status: null,
+    });
+  const out = await changed(
+    shop,
+    facts,
+    "parts_cost",
+    old > 0 ? String(old) : null,
+    String(value),
+    logIds,
+    now,
+    true,
+  );
+  if (costId === undefined) return out; // cleared: an undo only restores the old rows
+  return {
+    ...out,
+    change: rows.length
+      ? { ...out.change, cost_id: costId }
+      : { ...out.change, kind: "update", update_id: costId },
+  };
+}
+
+/** POST /api/jobs/:id/assign: the manager gives a job that is not done to a technician, or takes it back (null). */
+export async function applyAssign(
+  jobId: number,
+  userId: number | null,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  if (req.role !== "manager") return { ...errorCard(reply.r33()), change: null };
+  const facts = await shop.jobFacts(jobId);
+  if (!facts) return { ...errorCard(reply.r32()), change: null };
+  if (facts.status === "completed")
+    return {
+      ...errorCard({
+        en: "This job is done, so it cannot be given to anyone.",
+        hi: "यह जॉब पूरा हो चुका है, किसी को नहीं दे सकते।",
+        kn: "ಈ job ಮುಗಿದಿದೆ, ಯಾರಿಗೂ ಕೊಡಲಾಗದು.",
+        bn: "এই job শেষ, কাউকে দেওয়া যাবে না।",
+        ta: "இந்த job முடிந்துவிட்டது, யாருக்கும் கொடுக்க முடியாது.",
+      }),
+      change: null,
+    };
+  const tech =
+    userId === null ? null : ((await shop.technicians()).find((t) => t.id === userId) ?? null);
+  if (userId !== null && !tech) throw badRequest();
+  const mine = (await shop.listJobs()).find((j) => j.id === jobId)?.assignee ?? null;
+  if ((tech?.name ?? null) === mine) return { ...errorCard(reply.r32()), change: null };
+  const { logId } = await shop.setField("job", jobId, "assigned_to", userId, req.userId, now);
+  const who = {
+    jobNumber: facts.number,
+    customer: facts.customer,
+    customerSpoken: facts.customer_spoken,
+    vehicle: facts.vehicle,
+    vehicleSpoken: facts.vehicle_spoken,
+  };
+  const line = tech
+    ? reply.scheduled(who, { name: tech.name, spoken: tech.name_hi }, null)
+    : {
+        en: `Job ${facts.number}: nobody is assigned now.`,
+        hi: `जॉब ${facts.number}: अब किसी को नहीं दिया है।`,
+        kn: `Job ${facts.number}: ಈಗ ಯಾರಿಗೂ ಕೊಟ್ಟಿಲ್ಲ.`,
+        bn: `Job ${facts.number}: এখন কাউকে দেওয়া নেই।`,
+        ta: `Job ${facts.number}: இப்போது யாருக்கும் கொடுக்கப்படவில்லை.`,
+      };
+  return {
+    reply: line,
+    card: {
+      kind: "saved",
+      is_new: false,
+      job: await shop.summary(jobId),
+      changes: [{ field: "assignee", value: tech?.name ?? "-" }],
+      line: null,
+      can_undo: true,
+      note: null,
+      old_amount: null,
+    },
+    change: {
+      kind: "badlav",
+      job_ids: [jobId],
+      update_id: await shop.maxUpdateId(jobId),
+      at: now.toISOString(),
+      made_job: false,
+      log_ids: [logId],
+    },
+  };
+}
+
 // ---------------------------------------------------------------- money (P1 item 5)
 
 /**
@@ -1481,23 +1676,28 @@ export async function applyPayment(
   req: Req,
   shop: ShopDb,
   now: Date,
+  /** Rupees received now (part paid); absent: the whole of what is due. */
+  part?: number,
 ): Promise<Outcome & { change: LastChange | null }> {
   const j = await shop.summary(jobId);
   // a part-paid job still has its rest to receive, and so has a charged job nobody marked (the owed lists count it)
   if (!j.owed) return { ...errorCard(reply.nothingPending()), change: null };
+  if (part !== undefined && (j.total <= 0 || part > j.due_amount))
+    return { ...errorCard(reply.r32()), change: null };
   const u = emptyUnderstood("update_job");
-  u.fields.amount = j.total > 0 ? j.total : null;
+  const paid = part ?? j.total;
+  u.fields.amount = paid > 0 ? paid : null;
   u.fields.payment = "received";
   // Nothing was said: the raw transcript stays empty, and the job page reads the line in the screen's script.
   u.translations = {
     transcript:
-      j.total > 0
+      paid > 0
         ? {
-            hi: `${grouped(j.total)} रुपये मिले`,
-            en: `₹${grouped(j.total)} received`,
-            kn: `₹${grouped(j.total)} ಬಂದಿದೆ`,
-            bn: `₹${grouped(j.total)} পাওয়া গেছে`,
-            ta: `₹${grouped(j.total)} வந்தது`,
+            hi: `${grouped(paid)} रुपये मिले`,
+            en: `₹${grouped(paid)} received`,
+            kn: `₹${grouped(paid)} ಬಂದಿದೆ`,
+            bn: `₹${grouped(paid)} পাওয়া গেছে`,
+            ta: `₹${grouped(paid)} வந்தது`,
           }
         : {
             hi: "पैसे मिले",

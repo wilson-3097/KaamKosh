@@ -6,8 +6,8 @@ export default {
   hi: {
     "m.home.tile.open": "खुले",
     "m.home.tile.parts": "Parts का wait",
-    "m.home.tile.awaiting": "OK बाक़ी",
-    "m.home.awaitingYourOk": "आपका OK बाक़ी · {n}",
+    "m.home.tile.awaiting": "मंज़ूरी बाकी",
+    "m.home.awaitingYourOk": "मंज़ूरी के लिए पूरे हुए काम · {n}",
     "m.home.ok": "OK",
     "m.home.okAll": "सब OK",
     "m.home.orSay": "या बोलिए “सब ठीक है”",
@@ -20,7 +20,7 @@ export default {
     // Not drawn: the lines of the other three tile lists and the empty list.
     "m.home.explain.open": "ये job अभी complete नहीं हुए।",
     "m.home.explain.parts": "ये job parts का wait कर रहे हैं।",
-    "m.home.explain.awaiting": "ये job पूरे हो गए, आपका OK बाक़ी है।",
+    "m.home.explain.awaiting": "ये काम पूरे हो गए हैं और आपकी मंज़ूरी का इंतज़ार है।",
     "m.home.emptyList": "यहाँ कोई job नहीं है।",
 
     "m.hisaab.earnedThisMonth": "इस महीने की कमाई",
@@ -61,8 +61,8 @@ export default {
   en: {
     "m.home.tile.open": "Open",
     "m.home.tile.parts": "Parts wait",
-    "m.home.tile.awaiting": "Awaiting OK",
-    "m.home.awaitingYourOk": "Awaiting your OK · {n}",
+    "m.home.tile.awaiting": "To approve",
+    "m.home.awaitingYourOk": "Finished jobs to approve · {n}",
     "m.home.ok": "OK",
     "m.home.okAll": "OK all",
     "m.home.orSay": "Or say “Sab theek hai”",
@@ -74,7 +74,7 @@ export default {
     "m.home.explain.late": "Due day has passed and the job is not completed.",
     "m.home.explain.open": "These jobs are not completed yet.",
     "m.home.explain.parts": "These jobs are waiting for parts.",
-    "m.home.explain.awaiting": "These jobs are finished and wait for your OK.",
+    "m.home.explain.awaiting": "These jobs are finished and wait for your approval.",
     "m.home.emptyList": "No jobs here.",
 
     "m.hisaab.earnedThisMonth": "Billed this month",

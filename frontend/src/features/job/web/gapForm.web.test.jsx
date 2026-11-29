@@ -69,6 +69,12 @@ function artboardJob(over = {}) {
   };
 }
 
+// The edit/delete/assign calls (docs/api-job-edit.md) may land after these tests: spy on them either way.
+function spyApi(name) {
+  if (!(name in api)) api[name] = () => Promise.reject(new Error(`${name} is not in the seam yet`));
+  return vi.spyOn(api, name);
+}
+
 beforeEach(async () => {
   freshWorld();
   setMockDelay(0);
@@ -127,65 +133,27 @@ describe("billModel", () => {
 });
 
 describe("BillCard", () => {
-  it("draws the items, the rows of the money and the part paid badge", () => {
+  it("draws the breakdown, the Profit line, the rows of the money and the part paid badge", () => {
     show(<BillCard detail={artboardJob()} />);
-    const card = screen.getByText("Items as said; each price can be edited").closest("[data-card]");
+    const card = screen
+      .getByText("Each task with what it was charged and what it cost")
+      .closest("[data-card]");
     expect(within(card).getByText("Part paid")).toBeTruthy();
-    expect(card.textContent).toContain("Suspension bush set₹1,900");
+    expect(card.textContent).toContain("Suspension bush set₹1,900–");
+    expect(card.textContent).toContain("Total₹2,800–");
+    expect(card.textContent).toContain("Profit ₹2,800");
+    expect(card.textContent).toContain("No cost said");
     expect(card.textContent).toContain("Subtotal₹3,000");
     expect(card.textContent).toContain("Discount− ₹200");
-    expect(card.textContent).toContain("Total₹2,800");
     expect(card.textContent).toContain("Advance received− ₹500");
     expect(card.textContent).toContain("Balance due₹2,300");
-  });
-
-  it("edits one price in place and sends the total it makes", async () => {
-    const present = vi.fn();
-    const response = { intent: "correct", refused: null, receipt: { saved: true } };
-    const edit = vi.spyOn(api, "editJob").mockResolvedValue(response);
-    show(<BillCard detail={artboardJob()} />, { voice: { present } });
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit price" })[1]);
-    const input = screen.getByLabelText("Labour amount");
-    expect(input.value).toBe("1100");
-    fireEvent.change(input, { target: { value: "900" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(present).toHaveBeenCalledWith(response));
-    expect(edit).toHaveBeenCalledWith(134, { field: "amount", value: 2600 });
-    expect(screen.queryByLabelText("Labour amount")).toBeNull();
-  });
-
-  it("cancels an edit without a call", () => {
-    const edit = vi.spyOn(api, "editJob");
-    show(<BillCard detail={artboardJob()} />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit price" })[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByLabelText("Suspension bush set amount")).toBeNull();
-    expect(edit).not.toHaveBeenCalled();
-  });
-
-  it("draws the server's words for a refused edit and keeps the box open", async () => {
-    vi.spyOn(api, "editJob").mockResolvedValue({
-      intent: "correct",
-      refused: {
-        code: "job_locked",
-        text: { en: "This job is closed. Ask the manager.", hi: "x" },
-      },
-    });
-    show(<BillCard detail={artboardJob()} />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit price" })[0]);
-    fireEvent.change(screen.getByLabelText("Suspension bush set amount"), {
-      target: { value: "1800" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "This job is closed. Ask the manager.",
-    );
-    expect(screen.getByLabelText("Suspension bush set amount")).toBeTruthy();
+    // one table of tasks, not two
+    expect(card.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
   });
 
   it("speaks Hindi", () => {
     show(<BillCard detail={artboardJob()} />, { lang: "hi" });
-    expect(screen.getByText("आइटम जैसे बोले गए; हर दाम बदला जा सकता है")).toBeTruthy();
+    expect(screen.getByText("हर काम का दाम और लागत")).toBeTruthy();
     expect(screen.getByText("छूट")).toBeTruthy();
   });
 });
@@ -207,28 +175,87 @@ describe("ChangesCard", () => {
 });
 
 describe("ActionsCard", () => {
-  it("offers Confirm, Send bill, Remind and Remove to a manager", async () => {
+  it("offers Confirm, Send bill, Remind and Delete job to a manager", async () => {
     const present = vi.fn();
-    const submitText = vi.fn();
     const confirm = vi.spyOn(api, "confirmJob").mockResolvedValue({ intent: "confirm_jobs" });
-    show(<ActionsCard detail={artboardJob()} />, { voice: { present, submitText } });
+    spyApi("teamTechnicians").mockResolvedValue([]);
+    show(<ActionsCard detail={artboardJob()} />, { voice: { present } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm job" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(confirm).toHaveBeenCalledWith(134);
-    fireEvent.click(screen.getByRole("button", { name: "Remove job" }));
-    expect(submitText).toHaveBeenCalledWith("is job ko hata do");
+    expect(screen.getByRole("button", { name: "Delete job" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send bill" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
   });
 
-  it("leaves out Confirm and Remove on a confirmed job, and Remind with nothing due", () => {
+  it("deletes the job after a confirm, and shows the reply with its Undo", async () => {
+    const present = vi.fn();
+    const response = {
+      intent: "remove_job",
+      refused: null,
+      card: { kind: "done", can_undo: true },
+    };
+    const remove = spyApi("removeJob").mockResolvedValue(response);
+    spyApi("teamTechnicians").mockResolvedValue([]);
+    show(<ActionsCard detail={artboardJob()} />, { voice: { present } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(present).toHaveBeenCalledWith(response));
+    expect(remove).toHaveBeenCalledWith(134);
+  });
+
+  it("draws the server's words when the delete is refused", async () => {
+    spyApi("removeJob").mockResolvedValue({
+      refused: { code: "not_allowed", text: { en: "Only the manager can remove it.", hi: "x" } },
+    });
+    spyApi("teamTechnicians").mockResolvedValue([]);
+    show(<ActionsCard detail={artboardJob()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Only the manager can remove it.");
+  });
+
+  it("assigns, re-assigns and unassigns an open job from the technicians' picker", async () => {
+    const present = vi.fn();
+    spyApi("teamTechnicians").mockResolvedValue([
+      { id: 3, name: "Raju", name_hi: "राजू", open: 4 },
+      { id: 4, name: "Salim", name_hi: "सलीम", open: 1 },
+    ]);
+    const assign = spyApi("assignJob").mockResolvedValue({ intent: "other" });
+    show(<ActionsCard detail={artboardJob({ status: "in_progress", assignee: "Raju" })} />, {
+      voice: { present },
+    });
+    expect(screen.getByText("Assigned to Raju")).toBeTruthy();
+    const picker = await screen.findByLabelText("Assign to");
+    await screen.findByRole("option", { name: "Salim (1 open)" });
+    expect(picker.value).toBe("3");
+    expect(screen.getAllByRole("button", { name: "Save" })[0].disabled).toBe(true);
+    fireEvent.change(picker, { target: { value: "4" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(134, 4));
+    fireEvent.change(picker, { target: { value: "" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await waitFor(() => expect(assign).toHaveBeenLastCalledWith(134, null));
+  });
+
+  it("offers no Assign on a completed job", () => {
+    spyApi("teamTechnicians").mockResolvedValue([]);
+    show(<ActionsCard detail={artboardJob()} />);
+    expect(screen.queryByLabelText("Assign to")).toBeNull();
+  });
+
+  it("leaves out Confirm and Delete on a confirmed job, and Remind with nothing due", () => {
     show(
       <ActionsCard
         detail={artboardJob({ confirmed: true, confirm: { state: "confirmed" }, due_amount: 0 })}
       />,
     );
     expect(screen.queryByRole("button", { name: "Confirm job" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete job" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remind" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send bill" })).toBeTruthy();
   });

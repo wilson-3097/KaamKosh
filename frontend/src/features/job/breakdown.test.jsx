@@ -2,7 +2,7 @@
 // The breakdown of a job's tasks: Task | Charged | Cost and a Total row, on the web bill, the web customer card and the
 // mobile bill. A technician's page carries no rows, so nothing is drawn for them.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setMockDelay } from "@/api";
@@ -121,78 +121,99 @@ describe("breakdownModel", () => {
 });
 
 describe("web bill", () => {
-  it("draws Task | Cost, each task, a Total row, and the cost and profit lines", () => {
+  const table = (container) => container.querySelector('[data-part="breakdown"]');
+  const heads = (container) =>
+    [...table(container).querySelectorAll("th")].map((h) => h.textContent);
+  const body = (container) => [...table(container).querySelectorAll("tbody tr")].map(cells);
+  const profit = (container) => container.querySelector('[data-part="profit"]').textContent;
+
+  it("always draws Task | Charged | Cost, the tasks, a Total row, and the Profit line", () => {
     const { container } = show(<WebBill detail={COSTS} />);
-    const table = container.querySelector('[data-part="breakdown"]');
-    expect([...table.querySelectorAll("th")].map((h) => h.textContent)).toEqual(["Task", "Cost"]);
-    const rows = [...table.querySelectorAll("tbody tr")].map(cells);
-    expect(rows).toEqual([
-      ["fan", "₹500"],
-      ["TV", "₹1,000"],
-      ["mixer", "₹100"],
-      ["Total", "₹1,600"],
+    expect(heads(container)).toEqual(["Task", "Charged", "Cost"]);
+    expect(body(container)).toEqual([
+      ["fan", "–", "₹500"],
+      ["TV", "–", "₹1,000"],
+      ["mixer", "–", "₹100"],
+      ["Total", "₹2,000", "₹1,600"],
     ]);
-    expect(screen.getByText("Total cost")).toBeTruthy();
-    expect(screen.getByText("Profit")).toBeTruthy();
-    expect(screen.getByText("₹400")).toBeTruthy();
+    expect(profit(container)).toBe("Profit ₹400Cost ₹1,600Charged ₹2,000");
   });
 
-  it("draws Task | Charged | Cost when the tasks have prices, with the bill in the Total row", () => {
+  it("draws the prices and costs of each task, with the bill in the Total row", () => {
     const { container } = show(<WebBill detail={BOTH} />);
-    const table = container.querySelector('[data-part="breakdown"]');
-    expect([...table.querySelectorAll("th")].map((h) => h.textContent)).toEqual([
-      "Task",
-      "Charged",
-      "Cost",
-    ]);
-    expect([...table.querySelectorAll("tbody tr")].map(cells)).toEqual([
+    expect(body(container)).toEqual([
       ["fan", "₹800", "₹300"],
       ["TV", "₹1,200", "₹400"],
       ["Total", "₹2,000", "₹700"],
     ]);
+    expect(profit(container)).toContain("Profit ₹1,300");
   });
 
   it("says Loss, not Profit, when the charge is below the cost", () => {
-    show(<WebBill detail={{ ...COSTS, job: { ...COSTS.job, total: 1500, profit: -100 } }} />);
-    expect(screen.getByText("Loss")).toBeTruthy();
+    const { container } = show(
+      <WebBill detail={{ ...COSTS, job: { ...COSTS.job, total: 1500, profit: -100 } }} />,
+    );
+    expect(profit(container)).toContain("Loss ₹100");
+    expect(container.querySelector('[data-part="profit"] span').style.color).toContain("danger");
   });
 
-  it("draws the old cost table when no breakdown came, and nothing of it for a technician", () => {
-    const old = { ...COSTS, breakdown: [] };
-    const first = show(<WebBill detail={old} />);
-    expect(first.container.querySelector('[data-part="breakdown"]')).toBeNull();
-    expect(within(first.container).getByText("fan")).toBeTruthy();
-    first.unmount();
-    const tech = {
-      ...COSTS,
-      job: { ...COSTS.job, total: 0, cost: 0, profit: null },
+  it("builds the rows from the items when no breakdown came, a lone cost on the Total row", () => {
+    const { container } = show(
+      <WebBill detail={{ ...BOTH, breakdown: [], job: { ...BOTH.job, cost: 0, profit: null } }} />,
+    );
+    expect(body(container)).toEqual([
+      ["fan", "₹800", "–"],
+      ["TV", "₹1,200", "–"],
+      ["Total", "₹2,000", "–"],
+    ]);
+    // no cost said: the profit is the whole charge, with a quiet note
+    expect(profit(container)).toBe("Profit ₹2,000Cost –Charged ₹2,000No cost said");
+  });
+
+  it("makes one row of the work and the total for a job with one amount and no cost", () => {
+    const one = {
+      job: {
+        id: 9,
+        status: "completed",
+        total: 700,
+        paid: 0,
+        due_amount: 700,
+        payment: "pending",
+        work: { en: "Fan repair", hi: "पंखा" },
+        cost: 0,
+        profit: null,
+      },
+      items: [],
+      breakdown: [],
       cost_items: [],
+      timeline: [],
+    };
+    const { container } = show(<WebBill detail={one} />);
+    expect(body(container)).toEqual([
+      ["Fan repair", "₹700", "–"],
+      ["Total", "₹700", "–"],
+    ]);
+    expect(profit(container)).toContain("Profit ₹700");
+    expect(profit(container)).toContain("No cost said");
+  });
+
+  it("puts a parts cost on the one row", () => {
+    const one = {
+      job: { id: 9, status: "completed", total: 700, work: "Fan repair", cost: 200, profit: 500 },
+      items: [],
       breakdown: [],
     };
-    const second = show(<WebBill detail={tech} />);
-    expect(second.container.textContent).not.toMatch(/₹500|₹1,000|Profit|Task/);
+    const { container } = show(<WebBill detail={one} />);
+    expect(body(container)[0]).toEqual(["Fan repair", "₹700", "₹200"]);
+    expect(profit(container)).toBe("Profit ₹500Cost ₹200Charged ₹700");
   });
 });
 
 describe("web customer card", () => {
-  it("replaces the Parts field with the breakdown, labelled Cost", () => {
+  it("holds the five fields with pencils and no breakdown table of its own", () => {
     const { container } = show(<SelectedJobCard detail={COSTS} />);
-    expect(screen.queryByRole("button", { name: "Edit Parts cost" })).toBeNull();
-    const table = container.querySelector('[data-part="breakdown"]');
-    expect([...table.querySelectorAll("tbody tr")].map(cells).at(-1)).toEqual(["Total", "₹1,600"]);
-  });
-
-  it("keeps the lone Parts cost field when there is no breakdown", () => {
-    show(<SelectedJobCard detail={{ ...COSTS, breakdown: [], cost_items: [] }} />);
-    expect(screen.getByRole("button", { name: "Edit Parts cost" })).toBeTruthy();
-  });
-
-  it("draws nothing of the breakdown for a technician", () => {
-    const { container } = show(
-      <SelectedJobCard
-        detail={{ ...COSTS, job: { ...COSTS.job, total: 0, cost: 0 }, breakdown: [] }}
-      />,
-    );
+    for (const name of ["Finding", "Work done", "Amount", "Payment", "Parts cost"])
+      expect(screen.getByRole("button", { name: `Edit ${name}` })).toBeTruthy();
     expect(container.querySelector('[data-part="breakdown"]')).toBeNull();
   });
 });
@@ -204,20 +225,20 @@ describe("mobile bill", () => {
       r.textContent,
     ]);
 
-  it("draws Task | Cost, the tasks and a Total row, then the profit", () => {
+  it("draws Task | Charged | Cost, the tasks and a Total row, then the profit", () => {
     const { container } = show(<MobileBill detail={COSTS} />);
     expect(rows(container)).toEqual([
-      ["bd-head", "TaskCost"],
-      ["bd-task", "fan₹500"],
-      ["bd-task", "TV₹1,000"],
-      ["bd-task", "mixer₹100"],
-      ["bd-total", "Total₹1,600"],
+      ["bd-head", "TaskChargedCost"],
+      ["bd-task", "fan–₹500"],
+      ["bd-task", "TV–₹1,000"],
+      ["bd-task", "mixer–₹100"],
+      ["bd-total", "Total₹2,000₹1,600"],
     ]);
-    expect(container.querySelector('[data-row="profit"]').textContent).toContain("₹400");
+    expect(container.querySelector('[data-row="profit"]').textContent).toContain("Profit ₹400");
     expect(container.querySelectorAll('[data-row="cost-item"]')).toHaveLength(0);
   });
 
-  it("adds the Charged column when the tasks have prices", () => {
+  it("fills the Charged column when the tasks have prices", () => {
     const { container } = show(<MobileBill detail={BOTH} />);
     expect(rows(container)).toEqual([
       ["bd-head", "TaskChargedCost"],
@@ -228,21 +249,23 @@ describe("mobile bill", () => {
     expect(container.querySelectorAll('[data-row="item"]')).toHaveLength(0);
   });
 
-  it("keeps the old cost rows with no breakdown, and none for a technician", () => {
-    const old = show(<MobileBill detail={{ ...COSTS, breakdown: [] }} />);
-    expect(old.container.querySelectorAll('[data-row="cost-item"]')).toHaveLength(3);
-    old.unmount();
-    const tech = show(
+  it("draws the table even with no breakdown: from the items, else the work and the total", () => {
+    const noRows = { ...COSTS, breakdown: [], cost_items: [] };
+    const items = show(<MobileBill detail={{ ...BOTH, breakdown: [], cost_items: [] }} />);
+    expect(rows(items.container).slice(1, 3)).toEqual([
+      ["bd-task", "fan₹800–"],
+      ["bd-task", "TV₹1,200–"],
+    ]);
+    items.unmount();
+    const lone = show(
       <MobileBill
-        detail={{
-          ...COSTS,
-          job: { ...COSTS.job, total: 0, cost: 0, profit: null },
-          cost_items: [],
-          breakdown: [],
-        }}
+        detail={{ ...noRows, items: [], job: { ...COSTS.job, cost: 0, profit: null } }}
       />,
     );
-    expect(tech.container.querySelector('[data-part="bill"]')).toBeNull();
+    expect(rows(lone.container).at(-1)).toEqual(["bd-total", "Total₹2,000–"]);
+    expect(lone.container.querySelector('[data-row="profit"]').textContent).toContain(
+      "No cost said",
+    );
   });
 });
 

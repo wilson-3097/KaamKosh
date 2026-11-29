@@ -127,6 +127,15 @@
  */
 
 /**
+ * One technician of the shop, for the assign picker (`api.teamTechnicians()`).
+ * @typedef {object} Technician
+ * @property {number} id pass it to `api.assignJob(jobId, id)`
+ * @property {string} name
+ * @property {string} name_hi
+ * @property {number} open jobs not completed that this technician has
+ */
+
+/**
  * @typedef {object} ChangeItem
  * @property {number} id
  * @property {number | null} update_id set when the changed field belongs to an update

@@ -83,7 +83,9 @@ describe("the manager's filters", () => {
     }
     category("More");
     expect(within(dialog()).getByRole("checkbox", { name: "Repeat customers" })).toBeTruthy();
-    expect(within(dialog()).getByRole("checkbox", { name: "Waiting for my OK" })).toBeTruthy();
+    expect(
+      within(dialog()).getByRole("checkbox", { name: "Waiting for my approval" }),
+    ).toBeTruthy();
     category("Given to");
     expect(within(dialog()).getByRole("checkbox", { name: "Raju" })).toBeTruthy();
   });

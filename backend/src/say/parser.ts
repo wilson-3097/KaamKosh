@@ -15,6 +15,7 @@ import {
   COST_AFTER_BARE,
   COST_BEFORE,
   COST_LEAD,
+  COST_SET,
   COUNT_BAAKI,
   COUNT_LATE,
   COUNT_OK,
@@ -1078,6 +1079,26 @@ function readAssignee(tokens: Tok[], ctx: ParseCtx): { name: string; span: Span 
         : undefined;
     if (m) return { name: m.name, span: { start: i - 1, end: i + n } };
   }
+  // "give this job to Raju", "assign job 41 to Raju", "assign Raju to this job"
+  for (let i = 0; i < tokens.length; i++) {
+    if (!["give", "assign", "allot"].includes(tokens[i]?.norm ?? "")) continue;
+    const named = (k: number) => {
+      const t = tokens[k];
+      return t
+        ? ctx.members.find((x) => sameStrict(t.text, { name: x.name, spoken: x.name_spoken }))
+        : undefined;
+    };
+    for (let j = i + 1; j < Math.min(tokens.length - 1, i + 6); j++) {
+      const m = tokens[j]?.norm === "to" ? named(j + 1) : undefined;
+      if (m) return { name: m.name, span: { start: i, end: j + 2 } };
+    }
+    const first = named(i + 1);
+    if (first) {
+      // "assign Raju to job 41": the "to" goes with it
+      const end = tokens[i + 2]?.norm === "to" ? i + 3 : i + 2;
+      return { name: first.name, span: { start: i, end } };
+    }
+  }
   // "Deepak ko Fernandes ki Pulsar do": the member, "ko", a few job words with no number, then "do" ends the clause
   for (let i = 0; i < tokens.length - 2; i++) {
     const t = tokens[i];
@@ -1119,7 +1140,7 @@ function countType(tokens: Tok[]): Understood["count_type"] {
  * aayi"). Work said with no comma ("MCB badla 180 ka aaya") is never lost; it may keep the item's word.
  */
 const COST_FILLER = new Set(
-  "around about approx approximately roughly was is of tha thi rs rupees".split(" "),
+  "around about approx approximately roughly was is of tha thi rs rupees to ko at hai".split(" "),
 );
 /** The item a cost span names ("fan 500 ka aaya": fan): the words of the span less the number and the cost words. */
 function costName(tokens: Tok[], c: { num: Num; span: Span }): string {
@@ -1163,8 +1184,12 @@ function readLoss(tokens: Tok[], nums: Num[]): Num | undefined {
   });
 }
 
-function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; span: Span }[] {
-  const out: { num: Num; span: Span }[] = [];
+function readCosts(
+  tokens: Tok[],
+  nums: Num[],
+  taken: Set<number>,
+): { num: Num; span: Span; set?: boolean }[] {
+  const out: { num: Num; span: Span; set?: boolean }[] = [];
   for (const n of nums) {
     const clause = tokens[n.start]?.clause;
     let end = n.end + matchAt(tokens, n.end, CURRENCY);
@@ -1205,6 +1230,19 @@ function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; 
         }
       }
     }
+    // "parts cost 300", "set parts cost to 300": the figure is the job's whole parts cost
+    let set = false;
+    if (!before && after === 0) {
+      let p = n.start - 1;
+      while (p >= 0 && COST_FILLER.has(tokens[p]?.norm ?? "")) p--;
+      for (let len = 1; len <= 4 && p - len + 1 >= 0; len++)
+        if (matchAt(tokens, p - len + 1, COST_SET) === len) {
+          start = p - len + 1;
+          before = true;
+          set = true;
+          break;
+        }
+    }
     if (after === 0 && !before) continue;
     const lead: number[] = [];
     for (let i = start - 1; i >= 0 && tokens[i]?.clause === clause; i--)
@@ -1222,7 +1260,7 @@ function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; 
       !["and", "aur", "और", "it", "which", "jo", "जो"].includes(tokens[prev]?.norm ?? "")
     )
       item = [prev];
-    out.push({ num: n, span: { start: Math.min(start, ...item), end } });
+    out.push({ num: n, span: { start: Math.min(start, ...item), end }, ...(set && { set }) });
   }
   return out;
 }
@@ -1444,8 +1482,13 @@ function read(raw: string, ctx: ParseCtx) {
   // "amount 1500 kar do", "total 2000 rakho": the bill is set to the number after the noun
   const setTo = priced.find(
     (n) =>
-      EDIT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
-      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), SET_TO) > 0,
+      (EDIT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
+        matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), SET_TO) > 0) ||
+      // "change amount to 700", "set amount 700"
+      (EDIT_NOUNS.has(tokens[n.start - 2]?.norm ?? "") &&
+        ["to", "ko", "को"].includes(tokens[n.start - 1]?.norm ?? "")) ||
+      (EDIT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
+        ["set", "change", "make", "update"].includes(tokens[n.start - 2]?.norm ?? "")),
   );
   const fixRight = others.length === 1 ? others[0] : setTo;
   const right = swapped ? priced[priced.indexOf(swapped) + 1] : fixRight;
@@ -1662,6 +1705,7 @@ function read(raw: string, ctx: ParseCtx) {
   }
   return {
     tokens,
+    costSet: costs.length === 1 ? costs.find((c) => "set" in c && c.set)?.num : undefined,
     newJob,
     job,
     tg,
@@ -1702,6 +1746,9 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (whole(UNDO)) return pick("undo"); // 1
   if (has(MINE_Q) && r.amounts.length === 0 && r.st.status === null) return pick("ask_mine");
   if (r.correction) return pick("correct"); // 2
+  // "parts cost 300": the job's parts cost is set to that figure, when nothing else is said
+  if (r.costSet && r.amounts.length === 0 && r.st.idx.size === 0 && !r.pay && r.bare && !r.who)
+    return pick("correct");
   if (r.newJob) return pick("new_job"); // 3
   // "pichhle mahine kitna kharcha hua?" is an accounts question, not a job's history: a past word with "kitna" is not history
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS) && !has(COUNT_WORDS)))
@@ -1843,6 +1890,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
     f.status = r.st.status;
     if (resolved === "correct") {
       if (first) u.correct = { field: "amount", value: first.value };
+      else if (r.costSet) u.correct = { field: "parts_cost", value: r.costSet.value };
       else if (f.status) u.correct = { field: "status", value: f.status };
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });

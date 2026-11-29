@@ -32,6 +32,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   setAdapter(null);
   vi.useRealTimers();
 });
@@ -221,11 +222,11 @@ describe("Job", () => {
     expect(
       screen.getByText("“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”"),
     ).toBeTruthy();
-    for (const label of ["Finding", "Work", "Amount", "Payment"])
+    for (const label of ["Finding", "Work", "Amount", "Payment", "Parts cost"])
       expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getAllByText("₹650", { selector: "span" }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Received").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(4);
+    expect(screen.getAllByRole("button", { name: /^Change / })).toHaveLength(5);
     expect(screen.getByText("Say more for Gupta ji, no name needed")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
   });
@@ -283,33 +284,38 @@ describe("Job", () => {
     await waitFor(() => expect(here.path).toBe("/jobs"));
   });
 
-  it("opens the sheet from the Amount pencil, and an unchanged amount only closes it", async () => {
+  it("edits the amount in place: the pencil opens an input, Cancel and an unchanged value leave it", async () => {
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
+    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     expect(box.value).toBe("650");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
     expect((await api.job(9)).job.total).toBe(650);
   });
 
-  it("an empty value only closes the sheet", async () => {
+  it("refuses an empty or zero amount in the field, without asking the server", async () => {
+    const edit = vi.spyOn(api, "editJob");
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
+    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull());
-    expect((await api.job(9)).job.total).toBe(650);
+    expect(await screen.findByText("Type a whole number of rupees.")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The amount must be above 0.")).toBeTruthy();
+    expect(edit).not.toHaveBeenCalled();
   });
 
   it("saves a new amount and shows the reply with Undo", async () => {
     const present = vi.fn();
     show({ path: "/jobs/9", voice: { present } });
     await screen.findByText("As said");
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
+    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "700" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -318,6 +324,69 @@ describe("Job", () => {
     expect(response.card.kind).toBe("saved");
     expect(response.card.can_undo).toBe(true);
     expect((await api.job(9)).job.total).toBe(700);
+    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
+  });
+
+  it("sends each field to editJob under its own name, never through the voice", async () => {
+    const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
+    const openTyping = vi.fn();
+    show({ path: "/jobs/9", voice: { openTyping } });
+    await screen.findByText("As said");
+    const type = (name, label, value) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    };
+    type("Change Finding", "Finding", "capacitor kharab");
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
+    type("Change Work", "Work", "capacitor badla");
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(2));
+    type("Change Parts cost", "Parts cost", "300");
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(3));
+    expect(edit.mock.calls.map(([, body]) => body)).toEqual([
+      { field: "finding", value: "capacitor kharab" },
+      { field: "work_done", value: "capacitor badla" },
+      { field: "parts_cost", value: 300 },
+    ]);
+    expect(openTyping).not.toHaveBeenCalled();
+  });
+
+  it("the payment pencil is a select: paid in full, or part paid with what came now", async () => {
+    const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
+    show({ path: "/jobs/9" });
+    await screen.findByText("As said");
+    fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
+    const select = screen.getByRole("combobox", { name: "Payment" });
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Paid in full", "Part paid"]);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(edit).toHaveBeenLastCalledWith(9, { field: "payment", value: "paid" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Payment" }), {
+      target: { value: "partial" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Received now (₹)" }), {
+      target: { value: "200" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(edit).toHaveBeenLastCalledWith(9, { field: "payment", value: 200 }));
+  });
+
+  it("shows the server's refusal under the field and keeps it open", async () => {
+    vi.spyOn(api, "editJob").mockResolvedValue({
+      refused: { code: "not_allowed", text: { en: "Only the manager can do that.", hi: "x" } },
+      card: { kind: "refused" },
+    });
+    show({ path: "/jobs/9" });
+    await screen.findByText("As said");
+    fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Parts cost" }), {
+      target: { value: "5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Only the manager can do that.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Parts cost" })).toBeTruthy();
   });
 
   it("edits the customer by tapping the title", async () => {
@@ -332,21 +401,13 @@ describe("Job", () => {
     expect((await api.job(9)).job.customer).toBe("Gupta sahab");
   });
 
-  it("the other pencils open the text box of the dock", async () => {
-    const openTyping = vi.fn();
-    show({ path: "/jobs/9", voice: { openTyping } });
-    await screen.findByText("As said");
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[3]);
-    expect(openTyping).toHaveBeenCalledTimes(2);
-  });
-
   it("words the page in Hindi", async () => {
     show({ lang: "hi", path: "/jobs/9" });
     expect(await screen.findByText("जैसा बोला")).toBeTruthy();
     expect(screen.getByText("क्या मिला")).toBeTruthy();
     expect(screen.getByText("पेमेंट")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "बदलें" })).toHaveLength(4);
+    for (const name of ["क्या मिला बदलें", "सामान का खर्च बदलें"])
+      expect(screen.getByRole("button", { name })).toBeTruthy();
     expect(screen.getByText("Gupta ji के लिए बोलिए, नाम ज़रूरी नहीं")).toBeTruthy();
   });
 });

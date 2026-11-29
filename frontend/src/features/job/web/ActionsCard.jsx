@@ -1,24 +1,22 @@
-// The Actions card of the web job page (en-gap-web-job): Confirm job, Send bill, Remind and Remove
+// The Actions card of the web job page (en-gap-web-job): Confirm job, Send bill, Remind, Assign and Delete
 // job. What a person may do is the server's rule; the card only leaves out what it would refuse
-// (the owner's buttons for a technician, Remove for a confirmed job, Remind with nothing due).
+// (the owner's buttons for a technician, Delete for a confirmed job, Remind with nothing due).
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { isOwed } from "@/data/derive.js";
 import { useConfirmJob } from "@/data/mutations.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
+import AssignControl from "@/features/job/web/AssignControl.jsx";
+import DeleteJob from "@/features/job/web/DeleteJob.jsx";
 import { failedWords } from "@/features/jobs/web/soloTable.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 
-// The sentence Remove sends: the server reads "is job ko hata do" on the job's page as remove_job,
-// and the voice panel answers it with its Undo.
-const REMOVE_SENTENCE = "is job ko hata do";
-const REMOVE = { color: "var(--danger-text)", justifyContent: "flex-start", padding: "0 4px" };
 const ROW = { display: "flex", flexWrap: "wrap", gap: "8px" };
 
 /** ActionsCard({ detail }): nothing is drawn when the person has no action on this job. */
@@ -26,6 +24,7 @@ export default function ActionsCard({ detail }) {
   const t = useT();
   const { me } = useSession();
   const voice = useVoice();
+  const navigate = useNavigate();
   const confirm = useConfirmJob();
   const [dialog, setDialog] = useState(null);
   const paid = useMutation({
@@ -42,8 +41,17 @@ export default function ActionsCard({ detail }) {
   const canRemind = Number(job.due_amount) > 0;
   const canMarkPaid = isOwed(job);
   const canRemove = !job.confirmed;
+  const canAssign = !solo && role === "manager" && job.status !== "completed";
   const customerPage = !solo && job.customer_id;
-  if (!canConfirm && !canSend && !canRemind && !canMarkPaid && !canRemove && !customerPage)
+  if (
+    !canConfirm &&
+    !canSend &&
+    !canRemind &&
+    !canMarkPaid &&
+    !canRemove &&
+    !canAssign &&
+    !customerPage
+  )
     return null;
   return (
     <WCard gap="10px">
@@ -94,16 +102,8 @@ export default function ActionsCard({ detail }) {
           {failedWords(paid.error, t)}
         </span>
       ) : null}
-      {canRemove ? (
-        <WButton
-          variant="ghost"
-          icon="x"
-          style={REMOVE}
-          onClick={() => voice.submitText?.(REMOVE_SENTENCE)}
-        >
-          {t("gap.pw.remove")}
-        </WButton>
-      ) : null}
+      {canAssign ? <AssignControl job={job} /> : null}
+      {canRemove ? <DeleteJob job={job} onDeleted={() => navigate("/jobs")} /> : null}
       <BillDialog
         open={dialog !== null}
         onClose={() => setDialog(null)}

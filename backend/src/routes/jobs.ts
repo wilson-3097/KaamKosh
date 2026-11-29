@@ -8,7 +8,15 @@ import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
 import { hideJobMoney, hideMoney, hideSummaryMoney, noMoney } from "../noMoney.ts";
 import { pdfTable } from "../pdfTable.ts";
 import { summaryOf } from "../say/apply.ts";
-import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
+import {
+  once as onceOn,
+  runAssign,
+  runConfirm,
+  runDecision,
+  runEdit,
+  runPayment,
+  runRemove,
+} from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
@@ -29,7 +37,16 @@ const TABS = [
   "mine",
 ] as const;
 type Tab = (typeof TABS)[number];
-const EDIT_FIELDS = ["customer", "vehicle", "complaint", "amount"] as const;
+const EDIT_FIELDS = [
+  "customer",
+  "vehicle",
+  "complaint",
+  "amount",
+  "finding",
+  "work_done",
+  "parts_cost",
+  "payment",
+] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
 
@@ -322,20 +339,55 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const id = pathId(req);
     const body = req.body as Partial<Record<string, unknown>> | null;
     const field = EDIT_FIELDS.find((f) => f === body?.field);
-    // An amount is whole rupees, typed as digits or sent as a number; the others are text.
+    // Money is whole rupees, typed as digits or sent as a number; the others are text.
+    const money = field === "amount" || field === "parts_cost" || field === "payment";
     const raw = body?.value;
     const value =
       typeof raw === "string"
         ? raw.trim()
-        : field === "amount" && typeof raw === "number" && Number.isSafeInteger(raw)
+        : money && typeof raw === "number" && Number.isSafeInteger(raw)
           ? String(raw)
           : "";
     const clientId = clientIdOf(req);
     if (!field || value === "") throw badRequest();
     if (field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) throw badRequest();
+    // my cost may be cleared with 0; a payment is "paid" or the rupees received now
+    if (field === "parts_cost" && !/^(0|[1-9]\d{0,8})$/.test(value)) throw badRequest();
+    if (field === "payment" && value !== "paid" && !/^[1-9]\d{0,8}$/.test(value))
+      throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     return once(req, clientId, (token) =>
       runEdit(id, { field, value }, clientId, token, req.auth, deps),
     );
+  });
+
+  // Remove a job: a soft delete, taken back by /api/undo. client_id in the body or the query (a DELETE may carry none).
+  app.delete("/api/jobs/:id", { onRequest: authHook }, async (req) => {
+    const id = pathId(req);
+    const q = req.query as { client_id?: unknown };
+    const clientId = clientIdOf({
+      body: { client_id: (req.body as { client_id?: unknown } | null)?.client_id ?? q.client_id },
+    });
+    return once(req, clientId, (token) => runRemove(id, clientId, token, req.auth, deps));
+  });
+
+  // Give a job that is not done to a technician, or take it back (user_id null). The manager's.
+  app.post("/api/jobs/:id/assign", { onRequest: authHook }, async (req) => {
+    if (req.auth.role !== "manager") throw notAllowed();
+    const id = pathId(req);
+    const clientId = clientIdOf(req);
+    const userId = (req.body as { user_id?: unknown }).user_id;
+    if (
+      userId !== null &&
+      (typeof userId !== "number" || !Number.isInteger(userId) || userId < 1 || userId > MAX_ID)
+    )
+      throw badRequest();
+    return once(req, clientId, (token) => runAssign(id, userId, clientId, token, req.auth, deps));
+  });
+
+  // The shop's technicians, for the assign picker.
+  app.get("/api/team/technicians", { onRequest: authHook }, async (req) => {
+    if (req.auth.role !== "manager") throw notAllowed();
+    return { technicians: await scoped(req.auth.shopId).technicians() };
   });
 }

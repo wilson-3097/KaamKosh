@@ -58,6 +58,24 @@ const days = () =>
   });
 
 describe("WebSoloJobs", () => {
+  it("links a customer's only job to /jobs/:id and a customer with several to the pane", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    await days();
+    const hrefs = [...document.querySelectorAll("tr[data-job] a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    const jobs = hrefs.filter((href) => /^\/jobs\/\d+$/.test(href));
+    const panes = hrefs.filter((href) => /^\/customers\/\d+\?job=\d+$/.test(href));
+    expect(jobs.length).toBeGreaterThan(0);
+    expect(panes.length).toBeGreaterThan(1);
+    // every customer behind a pane link has a second job in the list, every lone one has none
+    const count = (id) => panes.filter((href) => href.startsWith(`/customers/${id}?`)).length;
+    for (const href of panes) expect(count(href.match(/customers\/(\d+)/)[1])).toBeGreaterThan(1);
+    const row = document.querySelector(`tr[data-job] a[href="${jobs[0]}"]`).closest("tr");
+    fireEvent.click(within(row).getAllByRole("cell")[2]);
+    expect(screen.getByTestId("where").textContent).toBe(jobs[0]);
+  });
+
   it("groups the jobs by day and shows the counts and the side cards", async () => {
     show(<WebSoloJobs now={CANVAS_NOW} />);
     expect((await days()).length).toBeGreaterThan(1);

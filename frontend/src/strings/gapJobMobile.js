@@ -4,7 +4,7 @@
 export default {
   hi: {
     "gap.pm.completed": "पूरा हुआ {when}",
-    "gap.pm.awaiting": "OK बाक़ी",
+    "gap.pm.awaiting": "मंज़ूरी बाकी",
     "gap.pm.notGiven": "किसी को नहीं दिया",
     "gap.pm.changeField": "{field} बदलें",
     "gap.pm.change.amount": "Amount बदलें",
@@ -40,7 +40,7 @@ export default {
   },
   en: {
     "gap.pm.completed": "completed {when}",
-    "gap.pm.awaiting": "Awaiting OK",
+    "gap.pm.awaiting": "To approve",
     "gap.pm.notGiven": "Not given",
     "gap.pm.changeField": "Change {field}",
     "gap.pm.change.amount": "Change amount",
