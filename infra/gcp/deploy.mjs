@@ -400,22 +400,28 @@ export async function main(argv, ctxOverride) {
       return check(ctx) ? 0 : 1;
     case "enable":
       needProject();
-      return (enable(ctx), 0);
+      enable(ctx);
+      return 0;
     case "secrets":
       needProject();
-      return (secrets(ctx), 0);
+      secrets(ctx);
+      return 0;
     case "image":
       needProject();
-      return (image(ctx), 0);
+      image(ctx);
+      return 0;
     case "service":
       needProject();
-      return (service(ctx), 0);
+      service(ctx);
+      return 0;
     case "status":
       needProject();
-      return (await status(ctx), 0);
+      await status(ctx);
+      return 0;
     case "delete":
       needProject();
-      return (remove(ctx, yes), 0);
+      remove(ctx, yes);
+      return 0;
     case "all": {
       if (!check(ctx)) throw new Error("check failed: fix the lines marked FAIL");
       enable(ctx);
