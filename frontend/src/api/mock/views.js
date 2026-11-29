@@ -67,6 +67,10 @@ export function summarize(db, job, today) {
   const payment = newest.find((u) => u.payment)?.payment ?? null;
   // As the backend's `deriveJob`: a received job is paid in full, nothing else is paid yet.
   const paid = payment === "received" ? total : 0;
+  // what the work cost the worker (cost rows), and what is left of the bill after it
+  const cost = live
+    .filter((u) => u.amount_kind === "cost")
+    .reduce((n, u) => n + (u.amount ?? 0), 0);
 
   return {
     id: job.id,
@@ -79,6 +83,8 @@ export function summarize(db, job, today) {
     plate_last4: vehicle?.plate_last4 ?? null,
     status,
     total,
+    cost,
+    profit: cost > 0 ? total - cost : null,
     payment,
     paid,
     advance: 0,

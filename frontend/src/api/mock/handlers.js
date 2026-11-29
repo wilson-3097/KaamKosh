@@ -502,6 +502,7 @@ function job(ctx, id) {
       .sort((a, b) => b.id - a.id)
       .map(({ job_id: _job, ...rest }) => rest),
     items: [],
+    cost_items: [],
     earlier: earlierOf(ctx.db, ctx.shop, row, ctx.today),
   };
 }

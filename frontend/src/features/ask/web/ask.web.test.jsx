@@ -189,6 +189,17 @@ describe("WebAsk", () => {
     expect(parts()).toHaveLength(0);
   });
 
+  it("an empty ask shows four example cards for the person's kind, and a tap asks it", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: [] });
+    const spy = vi.spyOn(api, "ask");
+    show();
+    expect(await screen.findByText("Try asking")).toBeTruthy();
+    expect(screen.getByText("My best customers")).toBeTruthy();
+    expect(screen.queryByText("Work by technician")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Who owes me money/ }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Kiska paisa baaki hai?" }));
+  });
+
   it("figures: three tiles and the period line with the job count", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
     show();

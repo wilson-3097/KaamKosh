@@ -195,7 +195,7 @@ describe("route guards", () => {
 
   it.each([
     ["solo", "/jobs"],
-    ["manager", "/jobs"],
+    ["manager", "/home"],
     ["technician", "/jobs"],
   ])("lands a %s on %s from /", async (role, expected) => {
     open("/", { me: person(role) });
@@ -205,14 +205,16 @@ describe("route guards", () => {
 
   it.each([
     ["solo", "/jobs"],
-    ["manager", "/jobs"],
+    ["manager", "/home"],
   ])("sends a signed-in %s away from /login to %s", async (role, expected) => {
     open("/login", { me: person(role) });
     await waitFor(() => expect(path()).toBe(expected));
   });
 
   it.each([
-    ["/hisaab", "/hisaab"],
+    ["/jobs/7", "/jobs/7"],
+    ["/hisaab", "/jobs"],
+    ["/profile", "/jobs"],
     ["https://example.com", "/jobs"],
     ["//evil.example", "/jobs"],
   ])("sends a new login to the asked address %s (ends at %s)", async (from, expected) => {
@@ -221,7 +223,7 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["manager", "/jobs"],
+    ["manager", "/home"],
     ["technician", "/jobs"],
   ])("sends an unknown path of a %s to %s", async (role, expected) => {
     open("/nowhere", { me: person(role) });
@@ -507,9 +509,9 @@ describe("sections", () => {
     }
   });
 
-  it("lands everyone on Jobs", () => {
-    expect(landingFor(person("manager"))).toBe("/jobs");
-    expect(landingFor(person("manager", ["new_job"]))).toBe("/jobs");
+  it("lands a manager on Home and everyone else on Jobs", () => {
+    expect(landingFor(person("manager"))).toBe("/home");
+    expect(landingFor(person("manager", ["new_job"]))).toBe("/home");
     expect(landingFor(person("solo"))).toBe("/jobs");
     expect(landingFor(person("technician"))).toBe("/jobs");
     expect(landingFor(null)).toBe("/jobs");
@@ -530,6 +532,6 @@ describe("sections", () => {
 describe("/words", () => {
   it("is gone: an owner is sent to the jobs", async () => {
     open("/words", { me: person("manager") });
-    await waitFor(() => expect(path()).toBe("/jobs"));
+    await waitFor(() => expect(path()).toBe("/home"));
   });
 });

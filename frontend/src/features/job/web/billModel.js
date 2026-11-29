@@ -7,7 +7,8 @@ const num = (value) => Number(value) || 0;
 
 /**
  * billModel(detail): { items, discount, subtotal, total, advance, received, due, state, hasTotal }.
- * `advance` is what came before the work was done; `received` is the rest of what was paid.
+ * `cost` is what the work cost the worker, `profit` the bill less it (null until both are known), `costItems` each
+ * thing's cost. `advance` is what came before the work was done; `received` is the rest of what was paid.
  */
 export function billModel(detail) {
   const job = detail?.job ?? {};
@@ -25,6 +26,9 @@ export function billModel(detail) {
     advance,
     received: Math.max(0, paid - advance),
     due: num(due),
+    cost: num(job.cost),
+    profit: job.profit ?? null,
+    costItems: detail?.cost_items ?? [],
     state: job.payment_state ?? { received: "paid", partial: "partial" }[job.payment] ?? "unpaid",
     hasTotal: total > 0,
   };

@@ -540,6 +540,31 @@ test("what the work cost and what was taken are both kept: the cost items, the b
   assert.deepEqual(d.items, []);
 });
 
+test("a loss said is kept as a loss: the cost is the bill plus the loss, and the profit is minus the loss", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const detail = async (r: Awaited<ReturnType<typeof kit.say>>) => {
+    assert.equal(r.card?.kind, "saved", JSON.stringify(r.reply));
+    const id = r.card?.kind === "saved" ? r.card.job.id : 0;
+    const res = await kit.app.inject({
+      method: "GET",
+      url: `/api/jobs/${id}`,
+      headers: { authorization: `Bearer ${t}` },
+    });
+    return (res.json() as JobDetail).job;
+  };
+  // billed 3000 and a loss of 500: the work cost 3500
+  const a = await detail(
+    await kit.say(t, { text: "Sharma ji ke ghar fan theek kiya, 3000 liye, 500 ka nuksan hua" }),
+  );
+  assert.deepEqual([a.total, a.cost, a.profit], [3000, 3500, -500]);
+  // a loss and no money at all: the whole cost is the loss
+  const b = await detail(
+    await kit.say(t, { text: "Gupta ji ke ghar AC ka kaam kiya, loss of 800" }),
+  );
+  assert.deepEqual([b.total, b.cost, b.profit], [0, 800, -800]);
+});
+
 test("W9: only the speaker's own update, or a manager's; nothing to change", async () => {
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);

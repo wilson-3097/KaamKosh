@@ -117,7 +117,7 @@ export type JobSummary = {
   due_amount: number;
   /** What the work cost the shop (the live cost updates added up); 0 when no cost was said. */
   cost: number;
-  /** total - cost, when both a bill and a cost are known; null otherwise. */
+  /** total - cost when a cost is known (null otherwise). Below zero it is a loss; with nothing charged it is minus the cost. */
   profit: number | null;
   /** Money is owed on this job (the one rule every pending figure uses): due and finished, or marked pending/part
    * paid. Draw "owed" from this, never from `due_amount` or `payment` alone. */

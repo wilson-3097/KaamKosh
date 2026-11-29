@@ -2,6 +2,7 @@
 // card, Send bill / Remind, Confirm, the Changes log and Remove. Lifted from the artboard; the
 // numbers are the API's (see `job`, `items`, `log` of api.job). A thing the API does not send is
 // not drawn: no discount without items, no advance date.
+
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -20,6 +21,7 @@ import {
   monthDay,
   weekdayDate,
 } from "@/lib/format.js";
+import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 
 const CARD = { border: "1px solid var(--line)", borderRadius: "12px", padding: "0 16px" };
 const FIELD_ROW = {
@@ -90,9 +92,9 @@ function BillRow({ label, value, kind, style }) {
  */
 export function BillCard({ detail }) {
   const t = useT();
-  const { job, items = [], items_total: itemsTotal } = detail;
+  const { job, items = [], items_total: itemsTotal, cost_items: costItems = [] } = detail;
   const estimateOnly = job.amount_kind === "estimate" && job.estimate;
-  if (items.length === 0 && !(job.total > 0) && !estimateOnly) return null;
+  if (items.length === 0 && !(job.total > 0) && !estimateOnly && !(job.cost > 0)) return null;
   const received = Math.max(0, (job.paid ?? 0) - (job.advance ?? 0));
   const count = items.length;
   return (
@@ -157,6 +159,33 @@ export function BillCard({ detail }) {
           value={money(job.due_amount)}
           style={{ ...BIG, color: "#b45309" }}
         />
+      ) : null}
+      {job.cost > 0 ? (
+        <>
+          {costItems.map((item) => (
+            <BillRow
+              key={`cost-${item.id}`}
+              kind="cost-item"
+              label={`${t("job.cost.title")}: ${item.description}`}
+              value={money(item.amount)}
+              style={{ color: "var(--ink-muted)" }}
+            />
+          ))}
+          <BillRow
+            kind="cost"
+            label={t("job.cost.total")}
+            value={money(job.cost)}
+            style={{ color: "var(--ink-muted)" }}
+          />
+          {job.profit != null ? (
+            <BillRow
+              kind="profit"
+              label={t(profitKey(job.profit, "job.profit", "job.loss"))}
+              value={profitMoney(job.profit)}
+              style={isLoss(job.profit) ? { ...BIG, color: LOSS_COLOR } : BIG}
+            />
+          ) : null}
+        </>
       ) : null}
     </div>
   );

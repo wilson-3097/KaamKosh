@@ -29,9 +29,9 @@ export function MetricLg({ tabular = false, children, ...rest }) {
 }
 
 /** MetricMd({ children }): the 24/32 figure. */
-export function MetricMd({ children, ...rest }) {
+export function MetricMd({ children, style, ...rest }) {
   return (
-    <span {...rest} style={MD}>
+    <span {...rest} style={style ? { ...MD, ...style } : MD}>
       {children}
     </span>
   );

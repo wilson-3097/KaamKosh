@@ -388,7 +388,8 @@ function toSummary(
     ...row,
     at: last_at,
     cost: Number(row.cost),
-    profit: Number(row.cost) > 0 && row.total > 0 ? row.total - Number(row.cost) : null,
+    // below zero it is a loss; with a cost and nothing charged (the money never came) the loss is the whole cost
+    profit: Number(row.cost) > 0 ? row.total - Number(row.cost) : null,
     owed: isOwed({
       due_amount: Number(row.due_amount),
       payment: row.payment,

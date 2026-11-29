@@ -195,6 +195,7 @@ export function normalizeJobDetail(detail) {
       at: change.at,
     })),
     items,
+    cost_items: listOf(detail.cost_items),
     items_total: items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
     earlier: listOf(detail.earlier),
   };

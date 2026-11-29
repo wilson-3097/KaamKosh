@@ -56,7 +56,7 @@ function show(entry, { lang = "en" } = {}) {
             <Route path="/signup/team" element={<MobileSignupKind />} />
             <Route path="/jobs" element={<p>jobs page</p>} />
             <Route path="/home" element={<p>home page</p>} />
-            <Route path="/back-here" element={<p>back here</p>} />
+            <Route path="/jobs/7" element={<p>back here</p>} />
           </Routes>
           <Where />
         </MemoryRouter>
@@ -95,13 +95,13 @@ describe("MobileLogin", () => {
   });
 
   it("opens the OTP page with the number and `from`", () => {
-    show({ pathname: "/login", state: { from: "/back-here" } });
+    show({ pathname: "/login", state: { from: "/jobs/7" } });
     fireEvent.change(screen.getByPlaceholderText("10 digits"), {
       target: { value: "9000000001" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
     expect(here.path).toBe("/login/otp");
-    expect(here.state).toEqual({ mobile: "9000000001", from: "/back-here" });
+    expect(here.state).toEqual({ mobile: "9000000001", from: "/jobs/7" });
   });
 
   it("offers sign-up only when the server has the feature", async () => {
@@ -137,7 +137,7 @@ describe("MobileLogin", () => {
 });
 
 describe("MobileOtp", () => {
-  const entry = { pathname: "/login/otp", state: { mobile: "9000000001", from: "/back-here" } };
+  const entry = { pathname: "/login/otp", state: { mobile: "9000000001", from: "/jobs/7" } };
 
   it("goes back to the login without a number", () => {
     show("/login/otp");
@@ -148,7 +148,7 @@ describe("MobileOtp", () => {
     session.login.mockResolvedValue({ role: "solo" });
     show(entry);
     typeOtp("1111");
-    await waitFor(() => expect(here.path).toBe("/back-here"));
+    await waitFor(() => expect(here.path).toBe("/jobs/7"));
     expect(session.login).toHaveBeenCalledWith("9000000001", "1111");
   });
 
@@ -171,7 +171,7 @@ describe("MobileOtp", () => {
     fireEvent.submit(digits()[0].closest("form"));
     expect(session.login).toHaveBeenCalledTimes(1);
     release({ role: "solo" });
-    await waitFor(() => expect(here.path).toBe("/back-here"));
+    await waitFor(() => expect(here.path).toBe("/jobs/7"));
   });
 
   it("turns the boxes red on a wrong OTP and the next digit starts fresh", async () => {

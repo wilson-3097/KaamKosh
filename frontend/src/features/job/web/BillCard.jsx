@@ -11,6 +11,7 @@ import { billModel, parsePrice, totalAfterEdit } from "@/features/job/web/billMo
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
+import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 
 const AMBER = "#b45309";
 const EDIT_BOX = {
@@ -248,6 +249,38 @@ export default function BillCard({ detail }) {
             style={model.due > 0 ? { ...BIG, color: AMBER } : BIG}
           />
         </div>
+      ) : null}
+      {model.cost > 0 ? (
+        <>
+          {model.costItems.length > 0 ? (
+            <WTableFrame>
+              <WTable minWidth={420} label={t("job.cost.title")}>
+                <WTHead>
+                  <WTh>{t("job.cost.title")}</WTh>
+                  <WTh align="right">{t("gap.pw.amount")}</WTh>
+                </WTHead>
+                <tbody>
+                  {model.costItems.map((item) => (
+                    <tr key={item.id}>
+                      <WTd>{item.description}</WTd>
+                      <WTd align="right">{money(item.amount)}</WTd>
+                    </tr>
+                  ))}
+                </tbody>
+              </WTable>
+            </WTableFrame>
+          ) : null}
+          <div style={TOTALS}>
+            <Row label={t("job.cost.total")} value={money(model.cost)} style={MUTED} />
+            {model.profit !== null ? (
+              <Row
+                label={t(profitKey(model.profit, "job.profit", "job.loss"))}
+                value={profitMoney(model.profit)}
+                style={isLoss(model.profit) ? { ...BIG, color: LOSS_COLOR } : BIG}
+              />
+            ) : null}
+          </div>
+        </>
       ) : null}
     </WCard>
   );

@@ -1,12 +1,13 @@
 // A failure of the login tried after an old OTP that says nothing about the OTP: shown as itself.
 const PASSING = new Set(["network", "server_error", "slow_down", "in_progress"]);
 
-/** The signed-in address a login was asked from (router state `from`), or `fallback`. */
+/**
+ * Where a login ends: a job or customer link it was asked from (router state `from`), else `fallback`, the
+ * person's landing page. Any other page (Profile, Insights) is not worth going back to.
+ */
 export function afterLogin(state, fallback = "/jobs") {
   const from = state?.from;
-  return typeof from === "string" && from.startsWith("/") && !from.startsWith("//")
-    ? from
-    : fallback;
+  return typeof from === "string" && /^\/(jobs|customers)\/\d/.test(from) ? from : fallback;
 }
 
 /** The words for a failed call on a start screen: a string key of src/strings/errors.js. */

@@ -57,7 +57,7 @@ const fail = (code) => Object.assign(new Error(code), { code });
 
 describe("WebLogin", () => {
   it("opens the OTP boxes under the number and logs in with the four digits", async () => {
-    show("/login", { state: { from: "/my-work" } });
+    show("/login", { state: { from: "/jobs/7" } });
     expect(screen.queryByText("OTP")).toBeNull();
     const button = screen.getByRole("button", { name: "Get OTP" });
     expect(button.disabled).toBe(true);
@@ -67,7 +67,7 @@ describe("WebLogin", () => {
     expect(screen.getByRole("button", { name: "Log in" }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "3333" } });
     await waitFor(() => expect(session.login).toHaveBeenCalledWith("9000000003", "3333"));
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/my-work"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/jobs/7"));
   });
 
   it("Change opens the number again and clears the OTP", () => {

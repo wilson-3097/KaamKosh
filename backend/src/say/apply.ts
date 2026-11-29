@@ -444,6 +444,9 @@ export async function applyUpdate(
       };
     }
   }
+  // A loss said ("500 ka nuksan") is a cost of the bill plus the loss; the bill said here, else the job's own below.
+  if (u.loss !== undefined && u.fields.parts_cost === null)
+    u = { ...u, fields: { ...u.fields, parts_cost: (u.fields.amount ?? 0) + u.loss } };
   let paymentNote = isPaymentNote(u);
   const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
@@ -647,6 +650,9 @@ export async function applyUpdate(
     chosenBy = customerId !== null ? "named" : null;
   }
 
+  // a loss on a job whose bill was said before: the cost is that bill plus the loss
+  if (u.loss !== undefined && f.amount === null && !madeJob)
+    f.parts_cost = (await shop.summary(jobId)).total + u.loss;
   const hadPrice = !madeJob && (await shop.hasPricedUpdate(jobId));
   const status = f.status ?? (solo && madeJob ? "completed" : null);
   const row = {

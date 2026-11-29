@@ -40,6 +40,8 @@ import {
   IN_PROGRESS,
   ITEM_NOISE,
   LEFTOVER_WORDS,
+  LOSS_FILLER,
+  LOSS_WORDS,
   MINE_Q,
   MONEY_WORDS,
   matchAt,
@@ -1116,6 +1118,23 @@ function costName(tokens: Tok[], c: { num: Num; span: Span }): string {
   return words.join(" ").trim();
 }
 
+/** "loss of 500", "500 ka nuksan", "nuksan hua 500": the number beside a loss word, or undefined. */
+function readLoss(tokens: Tok[], nums: Num[]): Num | undefined {
+  return nums.find((n) => {
+    const clause = tokens[n.start]?.clause;
+    const near = (i: number, step: number) => {
+      // up to three filler words, then a loss word
+      for (let k = 0, p = i; k <= 3 && tokens[p]?.clause === clause; k++, p += step) {
+        if (matchAt(tokens, p, LOSS_WORDS) > 0) return true;
+        if (!LOSS_FILLER.has(tokens[p]?.norm ?? "") && matchAt(tokens, p, CURRENCY) === 0)
+          return false;
+      }
+      return false;
+    };
+    return near(n.start - 1, -1) || near(n.end, 1);
+  });
+}
+
 function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; span: Span }[] {
   const out: { num: Num; span: Span }[] = [];
   for (const n of nums) {
@@ -1324,7 +1343,8 @@ function read(raw: string, ctx: ParseCtx) {
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
-  const pricedAll = nums.filter((n) => !costs.some((c) => c.num === n));
+  const loss = startsNahi ? undefined : readLoss(tokens, nums);
+  const pricedAll = nums.filter((n) => !costs.some((c) => c.num === n) && n !== loss);
   // "fan 500, advance 300": "advance" before a number belongs to that number (the money already received), never
   // to the number before it
   // "1500 rupaye, 500 advance liya tha, baaki 1000": with the bill and the due also said, "advance" after its number
@@ -1599,6 +1619,7 @@ function read(raw: string, ctx: ParseCtx) {
     correction,
     amounts,
     costs,
+    loss,
     pay,
     due,
     visit,
@@ -1771,6 +1792,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       if (resolved === "update_job" || resolved === "decide")
         f.parts_cost = r.costs.length > 0 ? r.costs.reduce((n, c) => n + c.num.value, 0) : null;
       // "fan 500, light 300, TV 1200 cost me": each thing with what it cost, when there are several
+      if ((resolved === "update_job" || resolved === "new_job") && r.loss) u.loss = r.loss.value;
       if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
         const named = r.costs.map((c) => ({
           description: costName(r.tokens, c),

@@ -233,6 +233,28 @@ describe("WebHisaab", () => {
     expect(within(tech).getByText("Raju")).toBeTruthy();
   });
 
+  it("the people table shows billed, my cost and profit, and a dash where no cost was said", async () => {
+    await as("imran");
+    const data = await api.hisaab();
+    vi.spyOn(api, "hisaab").mockResolvedValue({
+      ...data,
+      people: {
+        kind: "customers",
+        rows: [
+          { id: 1, name: "Sharma ji", jobs: 2, value: 3000, cost: 2000, profit: 1000 },
+          { id: 2, name: "Gupta ji", jobs: 1, value: 500, cost: 0, profit: 500 },
+        ],
+      },
+    });
+    show();
+    const card = (await screen.findByText("Regular customers")).closest("[data-card]");
+    const rows = within(card).getAllByRole("row");
+    expect(within(rows[0]).getByRole("columnheader", { name: "Profit" })).toBeTruthy();
+    expect(within(rows[1]).getByText("₹2,000")).toBeTruthy();
+    expect(within(rows[1]).getByText("₹1,000")).toBeTruthy();
+    expect(within(rows[2]).getAllByText("–")).toHaveLength(2);
+  });
+
   it("an empty work list says so in one line", async () => {
     await as("imran");
     const data = await api.hisaab();

@@ -23,6 +23,7 @@ import { pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import EarlierChats from "../EarlierChats.jsx";
+import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
 import { AnswerCard, UserBubble } from "./AnswerCard.jsx";
@@ -214,7 +215,10 @@ export default function WebAsk() {
       <div style={THREAD}>
         <EarlierChats messages={earlier} render={showMessage} />
         {messages.length === 0 && !ask.isPending && !listening ? (
-          <EmptyLine>{t(earlier.length ? "w.ask.fresh" : "w.ask.empty")}</EmptyLine>
+          <>
+            <EmptyLine>{t(earlier.length ? "w.ask.fresh" : "w.ask.empty")}</EmptyLine>
+            <Examples onPick={send} busy={ask.isPending} />
+          </>
         ) : null}
         {messages.map(showMessage)}
         {listening ? <ListeningLine /> : null}

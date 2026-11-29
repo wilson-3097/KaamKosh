@@ -6,7 +6,9 @@ const failure = (code, extra) => Object.assign(new Error(code), { code }, extra)
 describe("afterLogin", () => {
   it.each([
     [{ from: "/jobs/7" }, undefined, "/jobs/7"],
-    [{ from: "/hisaab?month=2026-10" }, undefined, "/hisaab?month=2026-10"],
+    [{ from: "/hisaab?month=2026-10" }, undefined, "/jobs"],
+    [{ from: "/profile" }, undefined, "/jobs"],
+    [{ from: "/profile" }, "/home", "/home"],
     [{ from: "//evil.example" }, undefined, "/jobs"],
     [{ from: "https://example.com" }, undefined, "/jobs"],
     [undefined, undefined, "/jobs"],

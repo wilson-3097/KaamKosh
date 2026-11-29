@@ -12,6 +12,7 @@ import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
 import { translate, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { jobsCount, money, rangeLabel } from "@/lib/format.js";
+import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import { useSession } from "@/session/index.jsx";
 import RangeFilter from "../RangeFilter.jsx";
 import { spanOf } from "../range.js";
@@ -135,8 +136,8 @@ export default function WebHisaab() {
               />
               <WStatDivider />
               <WStatTile
-                label={t("w.hisaab.total.profit")}
-                value={money(totals.profit)}
+                label={t(profitKey(totals.profit, "w.hisaab.total.profit", "w.hisaab.total.loss"))}
+                value={profitMoney(totals.profit)}
                 sub={t("w.hisaab.kept.hint")}
                 icon="wallet"
                 tone="success"
@@ -171,7 +172,12 @@ export default function WebHisaab() {
                             <WTd>{chartLabel(lang, m.month)}</WTd>
                             <WTd align="right">{money(m.billed)}</WTd>
                             <WTd align="right">{money(m.cost)}</WTd>
-                            <WTd align="right">{money(m.profit)}</WTd>
+                            <WTd align="right">
+                              <span style={isLoss(m.profit) ? { color: LOSS_COLOR } : undefined}>
+                                {isLoss(m.profit) ? `${t("job.loss")} ` : ""}
+                                {profitMoney(m.profit)}
+                              </span>
+                            </WTd>
                           </tr>
                         ))}
                       </tbody>
@@ -212,14 +218,44 @@ export default function WebHisaab() {
                     }
                   />
                   {people.length > 0 ? (
-                    <BarTable
-                      head={[
-                        t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician"),
-                        t("w.hisaab.col.jobs"),
-                        t("w.hisaab.col.money"),
-                      ]}
-                      rows={people}
-                    />
+                    <WTableFrame>
+                      <WTable
+                        minWidth={520}
+                        label={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
+                      >
+                        <WTHead>
+                          <WTh>
+                            {t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician")}
+                          </WTh>
+                          <WTh align="right">{t("w.hisaab.col.jobs")}</WTh>
+                          <WTh align="right">{t("w.hisaab.earned")}</WTh>
+                          <WTh align="right">{t("w.hisaab.spent")}</WTh>
+                          <WTh align="right">{t("w.hisaab.kept")}</WTh>
+                        </WTHead>
+                        <tbody>
+                          {data.people.rows.map((row) => (
+                            <tr key={row.id}>
+                              <WTd>{row.name}</WTd>
+                              <WTd align="right">{jobsCount(lang, row.jobs)}</WTd>
+                              <WTd align="right">{money(row.value)}</WTd>
+                              <WTd align="right">{row.cost > 0 ? money(row.cost) : "–"}</WTd>
+                              <WTd align="right">
+                                {row.cost > 0 ? (
+                                  <span
+                                    style={isLoss(row.profit) ? { color: LOSS_COLOR } : undefined}
+                                  >
+                                    {isLoss(row.profit) ? `${t("job.loss")} ` : ""}
+                                    {profitMoney(row.profit)}
+                                  </span>
+                                ) : (
+                                  "–"
+                                )}
+                              </WTd>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </WTable>
+                    </WTableFrame>
                   ) : (
                     <EmptyLine>{t("w.hisaab.noPeople")}</EmptyLine>
                   )}

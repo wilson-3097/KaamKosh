@@ -16,6 +16,7 @@ import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { chartMonth, istDay, jobsCount, money, rangeLabel } from "@/lib/format.js";
+import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import { useSession } from "@/session/index.jsx";
 import RangeFilter from "../RangeFilter.jsx";
 import { spanOf } from "../range.js";
@@ -43,6 +44,8 @@ const PAIR_CELL_NEXT = {
   borderLeft: "1px dashed var(--line)",
   paddingLeft: "16px",
 };
+const PERSON = { display: "flex", flexDirection: "column", gap: "4px" };
+const PERSON_MONEY = { fontSize: "14px", color: "var(--ink-muted)" };
 const PAIR_LABEL = { fontSize: "16px", color: "var(--ink-muted)" };
 
 /** The month before a "YYYY-MM", as "YYYY-MM-01". */
@@ -104,8 +107,12 @@ export default function MobileHisaab() {
               <MetricMd>{money(totals?.cost ?? 0)}</MetricMd>
             </div>
             <div style={PAIR_CELL_NEXT}>
-              <span style={PAIR_LABEL}>{t("m.hisaab.total.profit")}</span>
-              <MetricMd>{money(totals?.profit ?? 0)}</MetricMd>
+              <span style={PAIR_LABEL}>
+                {t(profitKey(totals?.profit, "m.hisaab.total.profit", "m.hisaab.total.loss"))}
+              </span>
+              <MetricMd style={isLoss(totals?.profit) ? { color: LOSS_COLOR } : undefined}>
+                {profitMoney(totals?.profit ?? 0)}
+              </MetricMd>
             </div>
           </div>
         </MCard>
@@ -152,13 +159,21 @@ export default function MobileHisaab() {
               subtitle={t(shop ? "m.hisaab.thisMonth" : "m.hisaab.regularSub")}
             />
             {people.map((row) => (
-              <MRankBarRow
-                key={row.id}
-                label={row.name}
-                count={jobsCount(lang, row.jobs)}
-                amount={money(row.value)}
-                pct={barPct(row.value, biggestPerson)}
-              />
+              <div key={row.id} style={PERSON}>
+                <MRankBarRow
+                  label={row.name}
+                  count={jobsCount(lang, row.jobs)}
+                  amount={money(row.value)}
+                  pct={barPct(row.value, biggestPerson)}
+                />
+                {row.cost > 0 ? (
+                  <span style={PERSON_MONEY}>
+                    {t("m.hisaab.spent")} {money(row.cost)} ·{" "}
+                    {t(profitKey(row.profit, "m.hisaab.kept", "job.loss"))}{" "}
+                    {profitMoney(row.profit)}
+                  </span>
+                ) : null}
+              </div>
             ))}
           </MCard>
         ) : null}

@@ -17,6 +17,7 @@ import { micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import EarlierChats from "../EarlierChats.jsx";
+import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
 import { AnswerCard, Chips, Composer, IntroCard, UserBubble } from "./chatParts.jsx";
@@ -184,6 +185,9 @@ export default function MobileAsk() {
       ) : null}
       {chat.isPending ? <Loading /> : null}
       <EarlierChats messages={earlier} render={showMessage} />
+      {messages.length === 0 && !ask.isPending && !listening && chat.data ? (
+        <Examples onPick={send} busy={ask.isPending} />
+      ) : null}
       {messages.map(showMessage)}
       {listening ? <ListeningLine /> : null}
       {waiting ? <UserBubble>{waiting}</UserBubble> : null}

@@ -195,6 +195,39 @@ export const TOOK = phrases(
   "took, i took, taken, collected, i collected, liya, lia, liye, maine liya, maine liye",
   "लिया, लिए, लिये, मैंने लिया, मैंने लिए",
 );
+// "loss of 500", "500 ka nuksan", "nuksan hua 500": what the speaker lost on the job. It is the cost less what was
+// charged, so it is kept apart from the amounts and worked out where the job's bill is known.
+export const LOSS_WORDS = phrases(
+  "loss, losses, nuksan, nuksaan, nukasan, nukshan",
+  "नुकसान, नुक़सान",
+);
+export const LOSS_FILLER = new Set([
+  "of",
+  "ka",
+  "ki",
+  "ke",
+  "hua",
+  "hui",
+  "hai",
+  "tha",
+  "ho",
+  "gaya",
+  "is",
+  "was",
+  "me",
+  "mein",
+  "a",
+  "का",
+  "की",
+  "के",
+  "हुआ",
+  "हुई",
+  "है",
+  "था",
+  "हो",
+  "गया",
+  "में",
+]);
 export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
