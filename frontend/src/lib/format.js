@@ -287,7 +287,8 @@ export function monthYear(_lang, value) {
 export function monthYearLocal(lang, value, { short = false } = {}) {
   const d = istParts(value);
   const m = d.getUTCMonth();
-  const name = lang === "hi" ? (short ? MONTHS_SHORT_HI : MONTHS.hi)[m] : (MONTHS[lang] ?? MONTHS.en)[m];
+  const name =
+    lang === "hi" ? (short ? MONTHS_SHORT_HI : MONTHS.hi)[m] : (MONTHS[lang] ?? MONTHS.en)[m];
   return `${name} ${d.getUTCFullYear()}`;
 }
 
