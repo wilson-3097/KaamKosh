@@ -1,0 +1,688 @@
+[
+  {
+    "id": "cu_hi_01",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "ग़लत हो गया, आठ सौ कर दो",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_02",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "नहीं नहीं, 1350 था",
+    "expect": {
+      "intent": "correct",
+      "amount": 1350
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_03",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "अरे नहीं, डेढ़ हज़ार",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "dedh hazaar = 1500"
+  },
+  {
+    "id": "cu_hi_04",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अम्म... नहीं भैया, साढ़े सात सौ लिखो",
+    "expect": {
+      "intent": "correct",
+      "amount": 750
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_05",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "पिछला वाला वापस ले लो",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_06",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "अभी जो डाला वो रद्द करो",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "cancel what I just entered"
+  },
+  {
+    "id": "cu_hi_07",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अरे रुको रुको, वो मत डालो, वापस करो",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_08",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "आख़िरी वाली एंट्री हटा दो",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove the last one means undo, not remove_job"
+  },
+  {
+    "id": "cu_hi_09",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "ये जॉब गलती से बन गया, डिलीट कर दो",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "this job; no ref since no customer named"
+  },
+  {
+    "id": "cu_hi_10",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "खान साहब का जॉब मिटा दो, ग़लती से बना था",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v3"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_11",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "जॉब एक सौ चालीस हटाओ",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v2"
+    },
+    "note": "job number spoken as words: 140 is the WagonR"
+  },
+  {
+    "id": "cu_hi_12",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "शर्मा जी की स्विफ्ट नहीं, वैगन आर वाली, नौ सौ",
+    "expect": {
+      "amount": 900,
+      "ref": "v2"
+    },
+    "note": "other-one reading: the other vehicle of the same customer; intent left out (correct or update_job)"
+  },
+  {
+    "id": "cu_hi_13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "शरमा जी की दूसरी वाली में ग्यारह सौ",
+    "expect": {
+      "amount": 1100
+    },
+    "note": "second job of Sharma ji; ambiguous vehicle, intent and ref left out"
+  },
+  {
+    "id": "cu_hi_14",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "नहीं, 650 रुपये",
+    "expect": {
+      "intent": "correct",
+      "amount": 650
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_15",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "ग़लत, ढाई सौ कर दो",
+    "expect": {
+      "intent": "correct",
+      "amount": 250
+    },
+    "note": "dhai sau = 250"
+  },
+  {
+    "id": "cu_hi_16",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "रुको, वो सेव मत करो, पीछे जाओ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_17",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "यादव जी का काम डिलीट कर दो, दो बार बन गया",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c4"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hi_18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "ये, मतलब, नायर जी वाला जॉब उड़ा दो",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c6"
+    },
+    "note": "colloquial: uda do = delete"
+  },
+  {
+    "id": "cu_hi_19",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "नहीं सर, दो हज़ार नहीं, अठारह सौ",
+    "expect": {
+      "intent": "correct",
+      "amount": 1800
+    },
+    "note": "not 2000: the corrected amount is the second one"
+  },
+  {
+    "id": "cu_hi_20",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "ग़लती हो गई, 2400 कर दो",
+    "expect": {
+      "intent": "correct",
+      "amount": 2400
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_01",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "galat hai, saat sau pachaas kar do",
+    "expect": {
+      "intent": "correct",
+      "amount": 750
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_02",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "nahi nahi, 1100 tha",
+    "expect": {
+      "intent": "correct",
+      "amount": 1100
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_03",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "arre ruko, dedh hazaar likho",
+    "expect": {
+      "amount": 1500
+    },
+    "note": "intent left out: 'ruko' alone is probably a correction but not certain"
+  },
+  {
+    "id": "cu_hinglish_04",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "umm, wo wala nahi... solah sau",
+    "expect": {
+      "intent": "correct",
+      "amount": 1600
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_05",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "last wala undo kar do",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_06",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "abhi jo dala wapas le lo",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_07",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "oye oye, mat daalo wo, cancel",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_08",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "pichli entry hata do",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove the last one means undo"
+  },
+  {
+    "id": "cu_hinglish_09",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "ye job galti se ban gaya, delete kar do",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "no customer named"
+  },
+  {
+    "id": "cu_hinglish_10",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Duby ji ki Dzire ka job hata do, galat bana tha",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v8"
+    },
+    "note": "Dubey spelling variant"
+  },
+  {
+    "id": "cu_hinglish_11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "job number 139 delete",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v3"
+    },
+    "note": "139 is Khan sahab Splendor"
+  },
+  {
+    "id": "cu_hinglish_12",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji ki Swift nahi, WagonR wali, 900",
+    "expect": {
+      "amount": 900,
+      "ref": "v2"
+    },
+    "note": "other-one reading; intent left out"
+  },
+  {
+    "id": "cu_hinglish_13",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Sharma ji ka doosra wala, barah sau",
+    "expect": {
+      "amount": 1200
+    },
+    "note": "second job of Sharma ji; ambiguous, ref and intent left out"
+  },
+  {
+    "id": "cu_hinglish_14",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "nahi sir, 650 hai",
+    "expect": {
+      "intent": "correct",
+      "amount": 650
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_15",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "galat, dhai sau kar do",
+    "expect": {
+      "intent": "correct",
+      "amount": 250
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_16",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "ruko ruko, save mat karo, peeche jao",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_17",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Mehta ji ka kaam hata do, double ban gaya",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c3"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_18",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Rao jee ka job delete karo galti se",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c7"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_hinglish_19",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "nahi, 2000 nahi, 1800",
+    "expect": {
+      "intent": "correct",
+      "amount": 1800
+    },
+    "note": "not 2000"
+  },
+  {
+    "id": "cu_hinglish_20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "oops, 2400 kar do",
+    "expect": {
+      "intent": "correct",
+      "amount": 2400
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "No, make it 1200",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Wrong, it should be 800 only",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "Indian English 'only'"
+  },
+  {
+    "id": "cu_en_03",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Sorry, not fifteen hundred, sixteen hundred",
+    "expect": {
+      "intent": "correct",
+      "amount": 1600
+    },
+    "note": "not 1500"
+  },
+  {
+    "id": "cu_en_04",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Arre no no, two thousand five hundred",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_05",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Please undo that last one",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_06",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Cancel what I just entered",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_07",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "remove the last one",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "means undo, not remove_job"
+  },
+  {
+    "id": "cu_en_08",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Wait wait, don't save that, go back",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_09",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Delete this job, made by mistake",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "no customer named"
+  },
+  {
+    "id": "cu_en_10",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Delete Khan saab's job, I created it by mistake",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v3"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Remove job number 138",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v4"
+    },
+    "note": "138 is Iyer ji i20"
+  },
+  {
+    "id": "cu_en_12",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Not the Swift, the WagonR one, make it 950",
+    "expect": {
+      "amount": 950,
+      "ref": "v2"
+    },
+    "note": "other-one reading; intent left out"
+  },
+  {
+    "id": "cu_en_13",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "The other one, Sharma ji's second vehicle, 1100",
+    "expect": {
+      "amount": 1100
+    },
+    "note": "ambiguous second job; ref and intent left out"
+  },
+  {
+    "id": "cu_en_14",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "No sir, 650 only",
+    "expect": {
+      "intent": "correct",
+      "amount": 650
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_15",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Wrong, make it two fifty",
+    "expect": {
+      "intent": "correct",
+      "amount": 250
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_16",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Hold on, undo the last entry",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_17",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Remove Yadav ji's job, it was entered twice",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c4"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_18",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Delete Bose ji's job, wrong customer",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c5"
+    },
+    "note": ""
+  },
+  {
+    "id": "cu_en_19",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Not 2000, it's 1800 rupees",
+    "expect": {
+      "intent": "correct",
+      "amount": 1800
+    },
+    "note": "not 2000"
+  }
+]

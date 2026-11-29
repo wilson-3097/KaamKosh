@@ -1,0 +1,566 @@
+[
+  {
+    "id": "wa_bn_01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের ব্রেক প্যাড বদলেছি, পনেরোশো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "number word পনেরোশো"
+  },
+  {
+    "id": "wa_bn_02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির, না না, খান সাহেবের স্প্লেন্ডারের চেইন সেট লাগিয়েছি, নয়শো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "false start, self-correction to Khan sahab"
+  },
+  {
+    "id": "wa_bn_03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "আড়াই হাজার টাকা, আয়ার বাবুর আই টোয়েন্টির সার্ভিস",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500
+    },
+    "note": "amount first, আড়াই হাজার; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "প্যাটেল জির অল্টোয় ক্লাচ প্লেট বদলালাম, তিন হাজার পাঁচশো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3500,
+      "amount_kind": "charged"
+    },
+    "note": "compound number words"
+  },
+  {
+    "id": "wa_bn_05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "গুপ্তাদার বাড়িতে ওয়্যারিং করেছি, সাড়ে চার হাজার টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 4500,
+      "amount_kind": "charged"
+    },
+    "note": "honorific দা attached, সাড়ে চার হাজার"
+  },
+  {
+    "id": "wa_bn_06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "মেহতা জির গিজার ঠিক করলাম, আটশো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 800,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "বোস বাবুর ফ্যান বদলেছি, দেড় হাজার টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "দেড় হাজার"
+  },
+  {
+    "id": "wa_bn_08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ারে তেল বদল, চারশো পঞ্চাশ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 450
+    },
+    "note": "চারশো পঞ্চাশ; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "থমাস জির অ্যাক্সেসের পাংচার সারালাম, ৮০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 80,
+      "amount_kind": "charged"
+    },
+    "note": "Bengali digits, small amount"
+  },
+  {
+    "id": "wa_bn_10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোয় ব্যাটারি বদলেছি, ৬৫০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 6500,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "জোশী জির পালসারের সার্ভিস, ৭৫০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 750
+    },
+    "note": "spelling variant জোশী; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভার ব্রেক শু বদলেছি ৩৫০",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "amount_kind": "charged"
+    },
+    "note": "no money word, ভার্মা spelling"
+  },
+  {
+    "id": "wa_bn_13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "যাদব জির বাড়ির এমসিবি বদলেছি, ১২০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1200,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "নায়ারের ইনভার্টার ঠিক করে দিলাম ৩৫০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 3500,
+      "amount_kind": "charged"
+    },
+    "note": "name without honorific"
+  },
+  {
+    "id": "wa_bn_15",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "রাও কাকুর সুইচ বোর্ড বদলালাম, ৯০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "honorific কাকু"
+  },
+  {
+    "id": "wa_bn_16",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "শর্মা জির ওয়াগন আরের এসি গ্যাস ভরেছি, ২২০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 2200,
+      "amount_kind": "charged"
+    },
+    "note": "vehicle disambiguates Sharma ji"
+  },
+  {
+    "id": "wa_bn_17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জির ব্রেক প্যাড লাগিয়েছি 1800 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 1800,
+      "amount_kind": "charged",
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "wa_bn_18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "খান সাব স্প্লেন্ডার চেন সেট 950 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 950
+    },
+    "note": "clipped telegraphic, সাব; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আইয়ার জির আই টোয়েন্টির এসি গ্যাস 2500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500
+    },
+    "note": "no money word; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "অল্টো, প্যাটেল জির, ক্লাচ প্লেট বদল, 4200 রুপি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4200
+    },
+    "note": "vehicle first, রুপি; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "গুপ্তা জির টিউব লাইট বদলেছি, 300 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "মেহতা বাবুর মিটার বোর্ডের কাজ করলাম 2000 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 2000,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "বোস দা, সকেট লাগালাম, 150 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 150,
+      "amount_kind": "charged"
+    },
+    "note": "vocative দা"
+  },
+  {
+    "id": "wa_bn_24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ারের সার্ভিস, 3200 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 3200
+    },
+    "note": "amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের ক্লাচ প্লেট চেঞ্জ করেছি, ফিফটিন হান্ড্রেড রুপিস",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "English number words in Bengali script"
+  },
+  {
+    "id": "wa_bn_26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "জোশি জির পালসারে চেইন সেট চেঞ্জ, টু থাউজেন্ড রুপিজ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 2000
+    },
+    "note": "amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "যাদব জির গিজার সার্ভিস, থার্টি ফাইভ হান্ড্রেড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 3500
+    },
+    "note": "no money word; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "গুপ্তা জির এমসিবি আর সুইচ বোর্ড, ওয়ান থাউজেন্ড ফাইভ হান্ড্রেড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1500
+    },
+    "note": "amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_31",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ব্যানার্জি বাবুর হোন্ডা সিটির টায়ার পাংচার, ফিফটি রুপিজ",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 50,
+      "unknown_customer": true
+    },
+    "note": "customer and car not in shop list; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji er Swift e brake pad change korechi, 1500 taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "Banglish"
+  },
+  {
+    "id": "wa_bn_33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheber Splendor er chain set badlalam, noy sho taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "noy sho = 900"
+  },
+  {
+    "id": "wa_bn_34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer ji r i20 er AC gas bhorlam, aray hajar taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "aray hajar = 2500"
+  },
+  {
+    "id": "wa_bn_35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta da r barir wiring korlam, sare tin hajar taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 3500,
+      "amount_kind": "charged"
+    },
+    "note": "sare tin hajar = 3500"
+  },
+  {
+    "id": "wa_bn_36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose babur fan ta bodlalam, 900 taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair ji r geyser thik korlam, panch sho taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 500,
+      "amount_kind": "charged"
+    },
+    "note": "panch sho = 500"
+  },
+  {
+    "id": "wa_bn_38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Verma ji r Activa r puncture, ek sho taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 100
+    },
+    "note": "ek sho = 100; amount_kind removed (no verb, not certain)"
+  },
+  {
+    "id": "wa_bn_39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "শর্মা জির Swift এর brake pad বদলেছি, 1500 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "খান সাহেবের Splendor, chain set লাগালাম, নয়শো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": ""
+  },
+  {
+    "id": "wa_bn_41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Iyer জির i20 তে AC gas ভরেছি, ২৫০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "Latin name with Bengali case ending, Bengali digits"
+  },
+  {
+    "id": "wa_bn_43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ঘোষ বাবুর socket আর switch বদলেছি, 700 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 700,
+      "amount_kind": "charged",
+      "unknown_customer": true
+    },
+    "note": "Ghosh not in solo list"
+  },
+  {
+    "id": "wa_bn_45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "যাদব জির geyser এর thermostat বদল, দেড় হাজার",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1500
+    },
+    "note": "দেড় হাজার, no money word; amount_kind removed (no verb, not certain)"
+  }
+]

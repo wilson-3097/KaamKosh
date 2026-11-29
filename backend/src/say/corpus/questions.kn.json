@@ -1,0 +1,473 @@
+[
+  {
+    "id": "q-kn-01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಎಷ್ಟು ಜಾಬ್ ಓಪನ್ ಇದೆ ಈಗ",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many open jobs"
+  },
+  {
+    "id": "q-kn-02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಗಾಡಿ ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "status of Sharma ji's Swift"
+  },
+  {
+    "id": "q-kn-03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ಗಾಡಿ ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR open, no vehicle named"
+  },
+  {
+    "id": "q-kn-04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಇವತ್ತು ಎಷ್ಟು ಕೆಲಸ ಆಯ್ತು",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "how much work done today"
+  },
+  {
+    "id": "q-kn-05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಈ ತಿಂಗಳು ಎಷ್ಟು ದುಡಿದೆ, ಒಂದು ಲೆಕ್ಕ ಹೇಳು",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure question: earnings this month"
+  },
+  {
+    "id": "q-kn-06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಅವರ ಮನೆಗೆ ಹಿಂದೆ ಏನು ಕೆಲಸ ಮಾಡಿದ್ವಿ",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c3"
+    },
+    "note": "history for Mehta ji's house"
+  },
+  {
+    "id": "q-kn-07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ನನ್ನ ಇವತ್ತಿನ ಕೆಲಸ ಏನು",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-kn-08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ನೂರಾ ಮೂವತ್ತೊಂಬತ್ತನೇ ಜಾಬ್ ಯಾವಾಗ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "job 139 is Khan sahab's Splendor; number said in Kannada words"
+  },
+  {
+    "id": "q-kn-09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಜಾಬ್ ೧೪೧ ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 is Sharma ji's Swift; Kannada numerals"
+  },
+  {
+    "id": "q-kn-10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಬ್ರ ಸ್ಪ್ಲೆಂಡರ್ ಅದು ೯೦೦ ರೂಪಾಯಿ ಬಾಕಿ ಇದೆಯಲ್ಲ, ಕೆಲಸ ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "asks status of the Splendor; the amount is only context"
+  },
+  {
+    "id": "q-kn-11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಗಾಡಿಯ ಹಿಸ್ಟರಿ ಹೇಳು, ೨ ವರ್ಷದ್ದು",
+    "expect": {
+      "intent": "ask_history",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "two Sharma ji vehicles, none named"
+  },
+  {
+    "id": "q-kn-14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಈ ತಿಂಗಳು ೫೦೦೦೦ ಆಯ್ತಾ, ನಂಗೆ ಎಷ್ಟು ಬಂದಿದೆ",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure: earned this month"
+  },
+  {
+    "id": "q-kn-15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಸರ್ ಮನೆಗೆ ಕಳೆದ ೩ ಸಲ ಏನು ಮಾಡಿದ್ವಿ",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c7"
+    },
+    "note": "history for Rao ji"
+  },
+  {
+    "id": "q-kn-17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಜಾಬ್ ನಂಬರ್ 138 ಯಾವಾಗ ಕೊಡ್ತೀರಿ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v4"
+    },
+    "note": "job 138 is Iyer ji's i20"
+  },
+  {
+    "id": "q-kn-18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಇವತ್ತು 3 ಜಾಬ್ ಆಯ್ತು ಅಲ್ವಾ, ಒಟ್ಟು ಎಷ್ಟು ಆಯ್ತು",
+    "expect": {},
+    "note": "today's total: could be count of jobs or money total, so no intent asserted"
+  },
+  {
+    "id": "q-kn-20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "1234 ಗಾಡಿಯ ಕೆಲಸ ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "plate last four 1234 is the Swift"
+  },
+  {
+    "id": "q-kn-21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಜಿ ಐ20 4 ದಿನ ಆಯ್ತು, ಇನ್ನೂ ಆಗಿಲ್ವಾ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v4"
+    },
+    "note": "is the i20 still not ready"
+  },
+  {
+    "id": "q-kn-22",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಯಾರದು 5000 ಮೇಲೆ ದುಡ್ಡು ಬಾಕಿ ಇದೆ",
+    "expect": {},
+    "note": "whose money is pending above 5000: a list question, intent not certain, nothing asserted"
+  },
+  {
+    "id": "q-kn-23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಎಷ್ಟು ಜಾಬ್ 2 ದಿನಕ್ಕಿಂತ ಲೇಟ್ ಆಗಿದೆ",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many late"
+  },
+  {
+    "id": "q-kn-24",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಜಿ ಮನೆ ಕೊನೆ 2 ಜಾಬ್ ಏನೇನು ಮಾಡಿದ್ವಿ",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c5"
+    },
+    "note": "history for Bose ji"
+  },
+  {
+    "id": "q-kn-25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಕೆಲಸ ಮುಗೀತಾ, ಪಟೇಲ್ ಜಿ ಆಲ್ಟೊ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v6"
+    },
+    "note": "is the Alto's brake pad job done"
+  },
+  {
+    "id": "q-kn-26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಎಷ್ಟು ಜಾಬ್ ಪಾರ್ಟ್ಸ್ ವೇಟಿಂಗ್ ಇದೆ",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many waiting for parts"
+  },
+  {
+    "id": "q-kn-27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಯುಪಿಐ ಬಂದಿದ್ಯಾ ಜೋಶಿ ಜಿ ಪಲ್ಸರ್ ಗೆ",
+    "expect": {
+      "ref": "v5"
+    },
+    "note": "did the UPI payment come for Joshi ji's Pulsar; intent not certain"
+  },
+  {
+    "id": "q-kn-28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಕೆಲಸ ರಾವ್ ಜಿ ಮನೆಯದು ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c7"
+    },
+    "note": "status of Rao ji's inverter battery job"
+  },
+  {
+    "id": "q-kn-29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಟುಡೇ ಟೋಟಲ್ ಬಿಲ್ ಎಷ್ಟಾಯ್ತು",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure: total billed today"
+  },
+  {
+    "id": "q-kn-30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಜಿ ಮನೆ ವೈರಿಂಗ್ ಹಿಸ್ಟರಿ ತೋರಿಸು",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c4"
+    },
+    "note": "history for Yadav ji"
+  },
+  {
+    "id": "q-kn-31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಜಾಬ್ ಸ್ಟೇಟಸ್ ಏನು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v7"
+    },
+    "note": "status of Singh ji's Bolero"
+  },
+  {
+    "id": "q-kn-32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ivattu eshtu job ide",
+    "expect": {},
+    "note": "Kanglish: how many jobs today; count of open jobs or today's jobs is not certain, so no intent asserted"
+  },
+  {
+    "id": "q-kn-33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji Swift enaytu",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "Kanglish status"
+  },
+  {
+    "id": "q-kn-34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "nanna ivattina kelasa enu",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "Kanglish: my work today"
+  },
+  {
+    "id": "q-kn-35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "ee tingalu eshtu dudide",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "Kanglish: how much earned this month"
+  },
+  {
+    "id": "q-kn-36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sab Splendor yavaga aagutte",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "Kanglish: when will it be ready"
+  },
+  {
+    "id": "q-kn-37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "hinde yenu maadidvi ee gaadige, Dubey ji Dzire",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v8"
+    },
+    "note": "Kanglish: what was done earlier on this vehicle"
+  },
+  {
+    "id": "q-kn-38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta anna mane kelsa enaytu",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c3"
+    },
+    "note": "Kanglish status for Mehta ji"
+  },
+  {
+    "id": "q-kn-39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Sharma ji ಅವರ Swift ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "mixed script status"
+  },
+  {
+    "id": "q-kn-40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಎಷ್ಟು job late ಆಗಿದೆ",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many late"
+  },
+  {
+    "id": "q-kn-41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಇವತ್ತು ಏನೇನು complete ಆಯ್ತು",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "what got done today"
+  },
+  {
+    "id": "q-kn-42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಈ ತಿಂಗಳು total ಎಷ್ಟು ಬಂತು, UPI cash ಎರಡೂ",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure: total received this month"
+  },
+  {
+    "id": "q-kn-43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Verma ji ಅವರ Activa ಗೆ ಹಿಂದೆ ಏನು ಮಾಡಿದ್ವಿ",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v10"
+    },
+    "note": "history of Verma ji's Activa, which has no open job"
+  },
+  {
+    "id": "q-kn-44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ರಮೇಶ್ ಅವರ bike ಏನಾಯ್ತು",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in the shop list"
+  },
+  {
+    "id": "q-kn-45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ನಂಗೆ ಇವತ್ತು ಯಾವ work ಕೊಟ್ಟಿದ್ದೀರಿ, Raju ಗೆ ಅಲ್ಲ ನಂಗೆ",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "false start; asking for own work today"
+  }
+]

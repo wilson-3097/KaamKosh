@@ -1,0 +1,584 @@
+[
+  {
+    "id": "adp_ta_01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் வண்டிய ராஜுகிட்ட குடு, நாளைக்கு சாயந்திரத்துக்குள்ள முடிக்கணும்",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "assign to Raju plus due tomorrow evening, vehicle named"
+  },
+  {
+    "id": "adp_ta_02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "கான் சாரோட ஸ்பிளெண்டர், செயின் செட் மாத்தினேன், தொள்ளாயிரம் ரூபாய், சலீம் பண்ணினான்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900
+    },
+    "note": "amount in words, done by Salim"
+  },
+  {
+    "id": "adp_ta_03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஐயர் ஐயாவோட ஐ ட்வென்டி, ஏசி கேஸ் ஆயிரத்து ஐநூறு, நூறு ரூபாய் குறைச்சு குடுத்தேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "discount": 100
+    },
+    "note": "discount 100 on a 1500 bill; amount left out as in golden f04"
+  },
+  {
+    "id": "adp_ta_04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "பட்டேல் ஜியோட ஆல்டோ நாளன்னிக்கு தரணும், தீபக்கிட்ட குடுத்துடு",
+    "expect": {
+      "ref": "v6",
+      "due": "day_after"
+    },
+    "note": "day after tomorrow, colloquial நாளன்னிக்கு, assign to Deepak"
+  },
+  {
+    "id": "adp_ta_05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ஷர்மா ஜி வீட்ல டிவி ஆயிரம் ரூபாய், ஃபேன் ஐநூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 1500
+    },
+    "note": "two priced tasks summed, like golden f02"
+  },
+  {
+    "id": "adp_ta_07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சிங் ஜி போலேரோ, பிரேக் பேட் முந்நூறு, லேபர் இருநூறு, மொத்தம் ஐநூறு, பாக்கி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 500,
+      "payment": "pending"
+    },
+    "note": "parts plus labour total 500, pending"
+  },
+  {
+    "id": "adp_ta_08",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஸ்பிளெண்டர் இல்ல, டிசையர், துபே ஐயா டிசையர் இன்னைக்கு சாயந்திரம் குடுக்கணும்",
+    "expect": {
+      "ref": "v8",
+      "due": "today"
+    },
+    "note": "false start, corrected to Dzire, due today"
+  },
+  {
+    "id": "adp_ta_09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "தாமஸ் சார் ஆக்சஸ், பேட்டரி மாத்தினேன், ௪௫௦௦ ரூபாய், ராஜு போட்டான்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 4500
+    },
+    "note": "Tamil numerals 4500, fitted by Raju"
+  },
+  {
+    "id": "adp_ta_10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் பார்ட்ஸ் ௬௫௦ ரூபா ஆச்சு, மொத்தம் ௧௨௦௦",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1200
+    },
+    "note": "parts 650 is a cost, total 1200 is the amount"
+  },
+  {
+    "id": "adp_ta_11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "நாயர் வீட்டு கீசர் எலிமென்ட் மாத்தினேன், ௯௦௦ ரூபாய், ௧௦௦ கம்மி பண்ணினேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "discount": 100
+    },
+    "note": "discount 100 with Tamil numerals"
+  },
+  {
+    "id": "adp_ta_12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "வர்மா அண்ணா ஆக்டிவா நாளைக்கு காலைக்குள்ள ரெடி ஆகணும், சலீம் பாக்கறான்",
+    "expect": {
+      "ref": "v10",
+      "due": "tomorrow"
+    },
+    "note": "due tomorrow morning, Salim on it"
+  },
+  {
+    "id": "adp_ta_13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ராவ் சார் இன்வெர்ட்டர் பேட்டரி ௮௦௦௦ ரூபாய், ௩௦௦௦ குடுத்தாரு, மீதி பாக்கி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 8000,
+      "paid_now": 3000
+    },
+    "note": "advance 3000 of 8000"
+  },
+  {
+    "id": "adp_ta_14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "கான் சார் ஸ்பிளெண்டர் டயர் ௬௦௦, பஞ்சர் ௧௦௦, மொத்தம் ௭௦௦ குடுத்தாரு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 700,
+      "payment": "received"
+    },
+    "note": "tyre 600 plus puncture 100, paid 700"
+  },
+  {
+    "id": "adp_ta_15",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "மேத்தா ஜி வீட்டு எம்சிபி ௧௮௦ வந்துச்சு, ௩௫௦ வாங்கிக்கிட்டேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB cost 180, took 350"
+  },
+  {
+    "id": "adp_ta_16",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சர்மா ஜி வண்டி இன்னைக்கு ராஜுகிட்ட குடு, 1500 ரூபாய்",
+    "expect": {
+      "ref": null,
+      "ambiguous": true,
+      "amount": 1500
+    },
+    "note": "Sharma ji with no vehicle: ambiguous between Swift and WagonR; intent and due dropped (assign-today vs due-today not certain)"
+  },
+  {
+    "id": "adp_ta_17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஐயர் ஐயா ஐ20 ஏசி கம்ப்ரசர் 8000, நாளைக்கு சாயந்திரம் டெலிவரி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "due": "tomorrow"
+    },
+    "note": "amount plus due tomorrow"
+  },
+  {
+    "id": "adp_ta_18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "பட்டேல் ஜி ஆல்டோ கிளட்ச் பிளேட் 3500, 200 கம்மி பண்ணிடு, காசு குடுத்தாரு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "discount": 200,
+      "payment": "received"
+    },
+    "note": "discount 200, paid"
+  },
+  {
+    "id": "adp_ta_19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "குப்தா ஜி கடை ஒயரிங் 2500, நாளன்னிக்கு முடிச்சு தரேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2500,
+      "due": "day_after"
+    },
+    "note": "wiring 2500, due day after tomorrow"
+  },
+  {
+    "id": "adp_ta_20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் செயின் செட் 900, பார்ட்ஸ் 450 ஆச்சு, தீபக் மாத்தினான்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 900
+    },
+    "note": "charged 900, parts cost 450, Deepak did it"
+  },
+  {
+    "id": "adp_ta_21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "யாதவ் சார் வீட்ல டியூப் லைட் 600, சாக்கெட் 150, 750 குடுத்தாரு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 750,
+      "payment": "received"
+    },
+    "note": "two items 600 and 150, paid 750"
+  },
+  {
+    "id": "adp_ta_22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ இன்னிக்கு சாயங்காலம் 5 மணிக்குள்ள குடுக்கணும், சலீம்கிட்ட சொல்லிடு",
+    "expect": {
+      "ref": "v7",
+      "due": "today",
+      "amount": null
+    },
+    "note": "5 is a clock time, not money"
+  },
+  {
+    "id": "adp_ta_23",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "நாயர் ஜி கீசர் 900, 100 கம்மி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "discount": 100
+    },
+    "note": "short discount, bill 900"
+  },
+  {
+    "id": "adp_ta_24",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் பிரேக் பேட் சேஞ்ச், 1500, யூபிஐ ஆச்சு, ராஜு அசைன் பண்ணு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "UPI payment plus assign Raju"
+  },
+  {
+    "id": "adp_ta_25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ஐயர் ஐ20 பேட்டரி ரிப்ளேஸ், பார்ட்ஸ் காஸ்ட் 3200, சார்ஜ் 4000, பெண்டிங்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 4000,
+      "payment": "pending"
+    },
+    "note": "parts cost 3200, charge 4000, pending"
+  },
+  {
+    "id": "adp_ta_26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "மேத்தா வீட்ல எம்சிபி 180 வந்துச்சு, சார்ஜ் 350, கேஷ் ஆச்சு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB 180 cost, charge 350 cash"
+  },
+  {
+    "id": "adp_ta_27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "பட்டேல் ஆல்டோ டெலிவரி டுமாரோ ஈவினிங், தீபக் அசைன்",
+    "expect": {
+      "ref": "v6",
+      "due": "tomorrow"
+    },
+    "note": "English words in Tamil script, due tomorrow evening"
+  },
+  {
+    "id": "adp_ta_28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "குப்தா ஜி இன்வெர்ட்டர் சர்வீஸ் 800, பேட்டரி டாப்-அப் 300, டோட்டல் 1100 யூபிஐ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1100,
+      "payment": "received"
+    },
+    "note": "two priced tasks, total by UPI"
+  },
+  {
+    "id": "adp_ta_29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "தாமஸ் ஆக்சஸ் ஆயில் சேஞ்ச், டிஸ்கவுண்ட் 50, பேமெண்ட் ஆச்சு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "discount": 50,
+      "payment": "received"
+    },
+    "note": "discount 50, paid"
+  },
+  {
+    "id": "adp_ta_30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "கோபால் சார் வீட்டு ஸ்விட்ச் போர்டு 600, சாக்கெட் 200, டோட்டல் 800, பெண்டிங்",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 800,
+      "payment": "pending"
+    },
+    "note": "Gopal is not in the solo shop list"
+  },
+  {
+    "id": "adp_ta_31",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji Swift vandiya Raju kitta kudu, naalaikku evening kulla mudikkanum",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "Tanglish assign plus due tomorrow"
+  },
+  {
+    "id": "adp_ta_32",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sir Splendor chain set matinen, 900 rupa, Salim panninaan",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900
+    },
+    "note": "Tanglish, done by Salim"
+  },
+  {
+    "id": "adp_ta_33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer sir i20 AC gas 1500, 100 kammi pannitten",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "discount": 100
+    },
+    "note": "Tanglish discount 100"
+  },
+  {
+    "id": "adp_ta_34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta ji veetla MCB 180 aachu, 350 kuduthaanga",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB 180 parts cost, 350 given"
+  },
+  {
+    "id": "adp_ta_35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto naalaikku marunaal thanum, Deepak kitta kudu",
+    "expect": {
+      "ref": "v6",
+      "due": "day_after"
+    },
+    "note": "naalaikku marunaal means day after tomorrow"
+  },
+  {
+    "id": "adp_ta_36",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose ji veetla TV 1000, fan 500, advance 300 kuduthaanga",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 1500,
+      "paid_now": 300
+    },
+    "note": "two priced tasks plus advance, like golden f02"
+  },
+  {
+    "id": "adp_ta_37",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero clutch plate 3500, Deepak kitta kudu, innaikku sayanthiram",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500
+    },
+    "note": "amount, assign Deepak; due today dropped (this evening could be the hand-over, not a deadline)"
+  },
+  {
+    "id": "adp_ta_38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Joshi ji Pulsar puncture 100, tyre 600, mothama 700 baaki",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 700,
+      "payment": "pending"
+    },
+    "note": "two tasks summed, pending"
+  },
+  {
+    "id": "adp_ta_39",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "சர்மா ji Swift ஐ Raju கிட்ட assign பண்ணு, tomorrow evening குள்ள வேணும்",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "mixed script assign and due tomorrow"
+  },
+  {
+    "id": "adp_ta_40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "குப்தா ji கடையில MCB 180 ஆச்சு, 350 UPI வந்தது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB cost 180, 350 by UPI"
+  },
+  {
+    "id": "adp_ta_41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "கான் sir Splendor ku chain set 900, discount 100 குடுத்தேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "discount": 100
+    },
+    "note": "discount 100 on 900"
+  },
+  {
+    "id": "adp_ta_42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "வர்மா ji Activa day after tomorrow ku ready ஆகணும்",
+    "expect": {
+      "ref": "v10",
+      "due": "day_after"
+    },
+    "note": "due day after tomorrow in English words"
+  },
+  {
+    "id": "adp_ta_43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "நாயர் வீட்டு geyser 900, fan 500, total 1400 pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1400,
+      "payment": "pending"
+    },
+    "note": "two items, total pending"
+  },
+  {
+    "id": "adp_ta_44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "பட்டேல் Alto clutch 3500, labour 500, Salim fit பண்ணான், total 4000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4000
+    },
+    "note": "parts plus labour total 4000, fitted by Salim"
+  },
+  {
+    "id": "adp_ta_45",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "துபே ji... ஸ்விஃப்ட் இல்ல Dzire, Dzire ஐ Deepak ku குடு, இன்னைக்கு evening குள்ள",
+    "expect": {
+      "ref": "v8",
+      "due": "today"
+    },
+    "note": "false start Swift then Dzire, assign Deepak, due today"
+  }
+]

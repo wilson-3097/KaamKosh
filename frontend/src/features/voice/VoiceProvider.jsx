@@ -328,7 +328,7 @@ export function VoiceProvider({
             typeof File === "function"
               ? new File([result.blob], result.filename, { type: result.type })
               : result.blob;
-          send({ source: "voice", audio }, null);
+          send({ source: "voice", audio, lang: now }, null);
           return;
         }
         const text = String(result?.text ?? "").trim();

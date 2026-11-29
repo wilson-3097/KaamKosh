@@ -1,0 +1,819 @@
+[
+  {
+    "id": "wa-hi-01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "सिंह जी की बोलेरो का क्लच केबल बदला, 450 रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 450,
+      "amount_kind": "charged"
+    },
+    "note": "new work word (clutch cable), plain digits with rupees"
+  },
+  {
+    "id": "wa-hi-02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "मेहता जी के घर डोरबेल लगाई, 300 रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": "solo, doorbell, not in existing set"
+  },
+  {
+    "id": "wa-hi-03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "जोशी जी की पल्सर का चेन स्प्रोकेट बदला, 1100 रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1100,
+      "amount_kind": "charged"
+    },
+    "note": "chain sprocket, bike"
+  },
+  {
+    "id": "wa-hi-04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "शर्मा जी का ब्रेक ऑयल बदला, सात सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "amount": 700,
+      "amount_kind": "charged"
+    },
+    "note": "Sharma ji with no vehicle at the team shop: Swift v1 and WagonR v2 both open, so ref left out (ambiguous)"
+  },
+  {
+    "id": "wa-hi-05",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "अय्यर जी की आई ट्वेंटी में फ्यूल पंप बदला, छह हज़ार पाँच सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 6500,
+      "amount_kind": "charged"
+    },
+    "note": "thousand + hundred in words"
+  },
+  {
+    "id": "wa-hi-06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "नायर जी के घर गीज़र का थर्मोस्टैट बदला, सात सौ पचास रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 750,
+      "amount_kind": "charged"
+    },
+    "note": "sat sau pachaas"
+  },
+  {
+    "id": "wa-hi-07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "थॉमस जी की एक्सेस का कार्बोरेटर साफ़ किया, साढ़े तीन सौ रुपये लिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "saadhe teen sau = 350 (not 3500); liye = received; amount_kind dropped (money taken, not stated as the bill)"
+  },
+  {
+    "id": "wa-hi-08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "यादव जी के यहाँ मोटर की वाइंडिंग की, सवा दो हज़ार रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 2250,
+      "amount_kind": "charged"
+    },
+    "note": "sava do hazaar = 2250"
+  },
+  {
+    "id": "wa-hi-09",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "दुबे जी की डिज़ायर का व्हील अलाइनमेंट, ₹1,800 बाकी है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 1800,
+      "payment": "pending"
+    },
+    "note": "rupee sign with comma grouping; baaki = pending; amount_kind dropped (balance, not necessarily the bill)"
+  },
+  {
+    "id": "wa-hi-10",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "राव जी के यहाँ स्टेबलाइज़र बदला, रु. 2,400",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 2400,
+      "amount_kind": "charged"
+    },
+    "note": "Rs. abbreviation in Devanagari (रु.)"
+  },
+  {
+    "id": "wa-hi-11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "खान साहब की स्प्लेंडर का स्पार्क प्लग बदला, ₹१८०",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 180,
+      "amount_kind": "charged"
+    },
+    "note": "Devanagari numerals"
+  },
+  {
+    "id": "wa-hi-12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "तिवारी जी की इनोवा का एसी फिल्टर बदला, ₹900",
+    "expect": {
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "Tiwari ji is not a customer in the team shop; intent and ref left out (unknown customer, could be new job)"
+  },
+  {
+    "id": "wa-hi-13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "शर्माजी की वैगनआर का टाइमिंग बेल्ट बदला, पाँच हज़ार रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 5000,
+      "amount_kind": "charged"
+    },
+    "note": "Sharmaji joined, WagonR joined; vehicle named so no ambiguity"
+  },
+  {
+    "id": "wa-hi-14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "खान साब की स्प्लैंडर में कॉइल बदला, तीन सौ बीस रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 320,
+      "amount_kind": "charged"
+    },
+    "note": "saab spelling, splander spelling"
+  },
+  {
+    "id": "wa-hi-15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "मैहता जी के यहाँ सॉकेट बदला, एक सौ बीस रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 120,
+      "amount_kind": "charged"
+    },
+    "note": "Maihta spelling of Mehta"
+  },
+  {
+    "id": "wa-hi-16",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "अइयर जी की आई 20 का एबीएस सेंसर साफ किया, बारह सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 1200,
+      "amount_kind": "charged"
+    },
+    "note": "Aiyar spelling, i20 with digits inside Devanagari"
+  },
+  {
+    "id": "wa-hi-17",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "हाँ तो... वो पटेल जी की ऑल्टो, हाँ, साइलेंसर वेल्ड किया, पाँच सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 500,
+      "amount_kind": "charged"
+    },
+    "note": "hesitation then restart"
+  },
+  {
+    "id": "wa-hi-18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "अरे सुनो, यादव जी के घर वो जो पंखे का रेगुलेटर था न, बदल दिया, डेढ़ सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 150,
+      "amount_kind": "charged"
+    },
+    "note": "dedh sau = 150, long wandering clause"
+  },
+  {
+    "id": "wa-hi-19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "एक मिनट... जोशी जी की पल्सर, क्या बोलते हैं, कार्बोरेटर की सफाई, तीन सौ रुपये, लिख लो",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": "mid-sentence word search and a trailing likh lo"
+  },
+  {
+    "id": "wa-hi-20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "देखो भाई, शर्मा जी के सेक्टर 12 वाले घर में, मतलब वायरिंग का छोटा काम, छह सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 600,
+      "amount_kind": "charged"
+    },
+    "note": "solo Sharma ji is c1; the number 12 is a sector, not an amount"
+  },
+  {
+    "id": "wa-hx-01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Sharma ji ki WagonR ka ABS sensor badla, 2200 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 2200,
+      "amount_kind": "charged"
+    },
+    "note": "ABS sensor"
+  },
+  {
+    "id": "wa-hx-02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Bose ji ke ghar chhat ka pankha lagaya, 1400 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 1400,
+      "amount_kind": "charged"
+    },
+    "note": "ceiling fan install"
+  },
+  {
+    "id": "wa-hx-03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Dubey ji ki Dzire ka side mirror badla, 650 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 650,
+      "amount_kind": "charged"
+    },
+    "note": "side mirror"
+  },
+  {
+    "id": "wa-hx-04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Sharma ji ka shocker badla, 3200 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "amount": 3200,
+      "amount_kind": "charged"
+    },
+    "note": "Sharma ji, no vehicle, two open jobs, so ref left out (ambiguous)"
+  },
+  {
+    "id": "wa-hx-05",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji ki i20 ka timing belt badla, saadhe paanch hazaar",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 5500,
+      "amount_kind": "charged"
+    },
+    "note": "saadhe paanch hazaar = 5500, no word rupaye"
+  },
+  {
+    "id": "wa-hx-06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Mehta ji ke ghar doorbell lagayi, teen sau bees rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 320,
+      "amount_kind": "charged"
+    },
+    "note": "teen sau bees"
+  },
+  {
+    "id": "wa-hx-07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Sharma ji ki Swift ka coolant aur hose badla, ek hazaar do sau",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1200,
+      "amount_kind": "charged"
+    },
+    "note": "ek hazaar do sau, two parts one amount"
+  },
+  {
+    "id": "wa-hx-08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Gupta ji ke yahan earthing ka kaam kiya, sava teen hazaar",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 3250,
+      "amount_kind": "charged"
+    },
+    "note": "sava teen hazaar = 3250"
+  },
+  {
+    "id": "wa-hx-09",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji ki Access ka gear oil badla, Rs.280 liye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 280,
+      "payment": "received"
+    },
+    "note": "Rs.280 with no space; amount_kind dropped (money taken, not stated as the bill)"
+  },
+  {
+    "id": "wa-hx-10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Rao ji ke ghar UPS ki battery terminal badla, rs 450/-",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 450,
+      "amount_kind": "charged"
+    },
+    "note": "lowercase rs and trailing /-"
+  },
+  {
+    "id": "wa-hx-11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero ka wheel balancing aur alignment, 1,100 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1100,
+      "amount_kind": "charged"
+    },
+    "note": "comma grouping, English rupees in Hinglish"
+  },
+  {
+    "id": "wa-hx-12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Kapoor ji ke ghar MCB badli, 400 rupaye",
+    "expect": {
+      "amount": 400,
+      "amount_kind": "charged"
+    },
+    "note": "Kapoor ji not among the solo customers; intent and ref left out (unknown customer, could be new job)"
+  },
+  {
+    "id": "wa-hx-13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sharmaji ki Wagon R ka tappet adjust kiya, 900",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "Sharmaji joined, Wagon R split, bare number"
+  },
+  {
+    "id": "wa-hx-14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Joshee ji ki Pulser mein clutch cable, 250 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 250,
+      "amount_kind": "charged"
+    },
+    "note": "Joshee and Pulser spellings"
+  },
+  {
+    "id": "wa-hx-15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Ayyar ji ki i-20 ka AC filter badla, 600",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 600,
+      "amount_kind": "charged"
+    },
+    "note": "Ayyar spelling, i-20 hyphenated"
+  },
+  {
+    "id": "wa-hx-16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Nayar ji ke ghar geyser ka rod badla, 850",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 850,
+      "amount_kind": "charged"
+    },
+    "note": "Nayar spelling of Nair"
+  },
+  {
+    "id": "wa-hx-17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "haan toh... Patel ji ki Alto, ek minute, haan Alto ka wheel bearing badla, 1800 rupaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 1800,
+      "amount_kind": "charged"
+    },
+    "note": "vehicle named twice"
+  },
+  {
+    "id": "wa-hx-18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "arre bhai Yadav ji ke yahan woh, kya kehte hain, tube light ka choke, badal diya, 90 rupaye likh lo",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 90,
+      "amount_kind": "charged"
+    },
+    "note": "small amount, filler heavy"
+  },
+  {
+    "id": "wa-hx-19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Verma ji ki Activa na, matlab self motor badla, umm, 700",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 700,
+      "amount_kind": "charged"
+    },
+    "note": "Verma Activa has no open job yet; amount trails after umm"
+  },
+  {
+    "id": "wa-hx-20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "dekho Sharma ji ke ghar, wahi Sector 12 wale, inverter ka fuse badla, 200 rupaye, haan 200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 200,
+      "amount_kind": "charged"
+    },
+    "note": "amount repeated; 12 is a sector, not money"
+  },
+  {
+    "id": "wa-en-01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Sharma ji's Swift, changed the spark plugs, 600 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 600,
+      "amount_kind": "charged"
+    },
+    "note": "English with ji and possessive 's"
+  },
+  {
+    "id": "wa-en-02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Fixed the exhaust fan at Mehta ji's place, 450 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 450,
+      "amount_kind": "charged"
+    },
+    "note": "customer comes after the work"
+  },
+  {
+    "id": "wa-en-03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Singh ji's Bolero, replaced the rear shock absorber, fifteen hundred rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "fifteen hundred style"
+  },
+  {
+    "id": "wa-en-04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Sharma ji's car, did the wheel alignment, 700 rupees",
+    "expect": {
+      "intent": "update_job",
+      "amount": 700,
+      "amount_kind": "charged"
+    },
+    "note": "'car' names no vehicle, Sharma ji has Swift and WagonR open, so ref left out (ambiguous)"
+  },
+  {
+    "id": "wa-en-05",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Verma ji's Activa, new brake shoe, three hundred and fifty rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "amount_kind": "charged"
+    },
+    "note": "three hundred and fifty"
+  },
+  {
+    "id": "wa-en-06",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Gupta ji, installed two LED panels in the shop, fifteen hundred",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "fifteen hundred with no rupees; 'two' is a quantity, not the amount"
+  },
+  {
+    "id": "wa-en-07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji's i20, front bumper denting done, twenty-two fifty",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2250,
+      "amount_kind": "charged"
+    },
+    "note": "twenty-two fifty = 2250"
+  },
+  {
+    "id": "wa-en-08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Nair ji's house, changed the geyser thermostat, seven fifty rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 750,
+      "amount_kind": "charged"
+    },
+    "note": "seven fifty = 750"
+  },
+  {
+    "id": "wa-en-09",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji's Access, chain tightening and oil, Rs. 380",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 380,
+      "amount_kind": "charged"
+    },
+    "note": "Rs. prefix with space"
+  },
+  {
+    "id": "wa-en-10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Yadav ji's submersible pump starter repaired, ₹1,650",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1650,
+      "amount_kind": "charged"
+    },
+    "note": "rupee sign, comma grouping"
+  },
+  {
+    "id": "wa-en-11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Khan sahab's Splendor, clutch plate set, 2.5k",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "decimal k shorthand = 2500"
+  },
+  {
+    "id": "wa-en-12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Tiwari ji's Innova, AC gas top-up, 2,500 rupees",
+    "expect": {
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "Tiwari ji not in team shop; intent and ref left out (unknown customer, could be new job)"
+  },
+  {
+    "id": "wa-en-13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Dube ji's Desire, replaced the fog lamp, five hundred rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 500,
+      "amount_kind": "charged"
+    },
+    "note": "Dube for Dubey, Desire for Dzire"
+  },
+  {
+    "id": "wa-en-14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab's Splender, new air filter, 220",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 220,
+      "amount_kind": "charged"
+    },
+    "note": "saab and Splender spellings, bare number"
+  },
+  {
+    "id": "wa-en-15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Bosh ji's place, fitted new ceiling fan, three hundred rupees fitting charge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": "Bosh for Bose"
+  },
+  {
+    "id": "wa-en-17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "so... Joshi ji's Pulsar, yeah, the front fork oil seal, changed, 750 rupees only",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 750,
+      "amount_kind": "charged"
+    },
+    "note": "'only' after the amount"
+  },
+  {
+    "id": "wa-en-18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "okay Rao ji, you know the inverter wala, I changed the fuse and cleaned the terminals, 300 rupees, write that",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": "mixed Hindi-English, wala"
+  },
+  {
+    "id": "wa-en-19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "um, Sharma ji's WagonR, basically the clutch cable broke, replaced it, rupees 550",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 550,
+      "amount_kind": "charged"
+    },
+    "note": "rupees before the number"
+  },
+  {
+    "id": "wa-en-20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "actually Mehta ji's house, na, the main switch, changed it, one thousand rupees, haan one thousand",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1000,
+      "amount_kind": "charged"
+    },
+    "note": "amount repeated, a stray na and haan"
+  }
+]

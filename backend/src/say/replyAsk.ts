@@ -72,7 +72,7 @@ export const r41 = (p: Period, spent: number, n: number): Line => ({
 export const r42 = (pending: number, n: number): Line => ({
   hi: `${rupees(pending)} बाकी है, ${n} जॉब का।`,
   en: `${rupees(pending)} pending, on ${jobsEn(n)}.`,
-  kn: `${rupees(pending)} ಬಾಕಿ ಇದೆ, ${n} job ನದು.`,
+  kn: `${rupees(pending)} ಬಾಕಿ ಇದೆ, ${n} job ನಲ್ಲಿ.`,
   bn: `${rupees(pending)} বাকি, ${n}টা job-এর।`,
   ta: `${rupees(pending)} பாக்கி, ${n} job-இல்.`,
 });
@@ -140,7 +140,7 @@ export const r47 = (): Line => ({
 export const r48 = (): Line => ({
   hi: "यहाँ हिसाब पूछिए। काम लिखने के लिए काम पर बोलिए।",
   en: "Ask about your accounts here. To log work, speak on Jobs.",
-  kn: "ಇಲ್ಲಿ ಹಿಸಾಬ್ ಬಗ್ಗೆ ಕೇಳಿ. ಕೆಲಸ ಬರೆಯಲು job ಪುಟದಲ್ಲಿ ಮಾತನಾಡಿ.",
+  kn: "ಇಲ್ಲಿ ಲೆಕ್ಕದ ಬಗ್ಗೆ ಕೇಳಿ. ಕೆಲಸ ಬರೆಯಲು job ಪುಟದಲ್ಲಿ ಮಾತನಾಡಿ.",
   bn: "এখানে হিসাব নিয়ে জিজ্ঞেস করুন। কাজ লিখতে job পেজে বলুন।",
   ta: "இங்கே கணக்கைப் பற்றி கேளுங்கள். வேலை எழுத job பக்கத்தில் பேசுங்கள்.",
 });

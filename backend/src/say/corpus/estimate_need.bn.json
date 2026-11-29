@@ -1,0 +1,650 @@
+[
+  {
+    "id": "est_bn_01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মাজির সুইফটের ব্রেক প্যাড একদম ক্ষয়ে গেছে, নতুন লাগবে, দেড় হাজার টাকা পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Swift, brake pad, der hajar"
+  },
+  {
+    "id": "est_bn_02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "আয়ার বাবুর আই টোয়েন্টির এসি কম্প্রেসার খারাপ, আট হাজার টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "AC compressor, 8000"
+  },
+  {
+    "id": "est_bn_03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "পটেল দার অল্টোর ক্লাচ প্লেট শেষ, মানে, নতুন বসাতে হবে, তিন হাজার টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "false start; Patel da"
+  },
+  {
+    "id": "est_bn_04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারের চেন সেট পুরোনো হয়ে গেছে, বদলাতে হবে, ন'শো টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "nasho = 900"
+  },
+  {
+    "id": "est_bn_05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "মেহতা জির বাড়ির ওয়্যারিং পুড়ে গেছে, নতুন টানতে হবে, সাড়ে ছয় হাজার টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 6500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "wiring, sare chhoy hajar"
+  },
+  {
+    "id": "est_bn_06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "গুপ্তাজির গিজারের এলিমেন্ট পুড়ে গেছে, বদলাতে হবে, বারোশো টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "geyser element, barosho"
+  },
+  {
+    "id": "est_bn_07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "সিংজির বোলেরোর ব্যাটারি বসে গেছে, নতুন লাগবে, চার হাজার পাঁচশো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "battery"
+  },
+  {
+    "id": "est_bn_08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "বোস বাবুর ঘরের এমসিবি খারাপ, নতুন লাগবে, সাড়ে তিনশো টাকা পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "MCB, sare tinsho"
+  },
+  {
+    "id": "est_bn_09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "জোশীজির পালসারের, মানে, চেন সেট ক্ষয়ে গেছে, নতুন লাগবে, ১২০০ টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "false start; bengali digits"
+  },
+  {
+    "id": "est_bn_10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "দুবেজির ডিজায়ারের এসি গ্যাস কমে গেছে, ভরতে হবে, ২৫০০ টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "AC gas"
+  },
+  {
+    "id": "est_bn_11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "যাদবজির ঘরের পাখা খারাপ, মোটর বদলাতে হবে, ৮০০ টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "fan motor"
+  },
+  {
+    "id": "est_bn_12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "থমাসজির অ্যাক্সেসের ব্যাটারি গেছে, নতুন লাগবে, ২২০০ টাকা পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 2200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "battery"
+  },
+  {
+    "id": "est_bn_13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "নায়ারজির ইনভার্টারের ব্যাটারি খারাপ, নতুন লাগবে, ৯০০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 9000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "inverter battery"
+  },
+  {
+    "id": "est_bn_14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ভার্মাজির অ্যাক্টিভার ব্রেক শু ক্ষয়ে গেছে, বদলাতে হবে, ৩৫০ টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "brake shoe"
+  },
+  {
+    "id": "est_bn_15",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "শর্মাজির ওয়্যাগনআরের ক্লাচ প্লেট শেষ, নতুন লাগাতে হবে, ৩৫০০ লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "WagonR named so v2"
+  },
+  {
+    "id": "est_bn_16",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "রাওজির সুইচ বোর্ড পুড়ে গেছে, নতুন লাগবে, ৬০০ টাকা পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 600,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "switch board"
+  },
+  {
+    "id": "est_bn_17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আয়ার জির আই টোয়েন্টির এসি কম্প্রেসার খারাপ, 8000 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "stt style"
+  },
+  {
+    "id": "est_bn_18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "পটেল জির অল্টোর ক্লাচ প্লেট ক্ষয়ে গেছে, নতুন লাগবে, 3000 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "clutch plate"
+  },
+  {
+    "id": "est_bn_19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জি, ব্রেক প্যাড বদলাতে হবে, 1500 পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji no vehicle: ambiguous"
+  },
+  {
+    "id": "est_bn_20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "শর্মা জির বাড়ির মিটার খারাপ হয়ে গেছে, নতুন লাগবে, 1800 টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "meter"
+  },
+  {
+    "id": "est_bn_21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর টায়ার চারটেই ক্ষয়ে গেছে, নতুন লাগবে, 16000 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 16000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "tyres"
+  },
+  {
+    "id": "est_bn_22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "গুপ্তা জির দোকানের টিউব লাইট সব খারাপ, বদলাতে হবে, 450 টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 450,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "tube light"
+  },
+  {
+    "id": "est_bn_23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারের ব্যাটারি গেছে, নতুন লাগবে, 1100 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1100,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "battery"
+  },
+  {
+    "id": "est_bn_24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "থমাস জির অ্যাক্সেসের টায়ার পাল্টাতে হবে, 900 টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 900,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "tyre"
+  },
+  {
+    "id": "est_bn_25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফট, ব্রেক প্যাড চেঞ্জ করতে হবে, এস্টিমেট 1500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Swift estimate"
+  },
+  {
+    "id": "est_bn_26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "আয়ার জির আই টোয়েন্টি, এসি কম্প্রেসার ফেল, এইট থাউজেন্ড রুপিজ লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "english number words in bengali script"
+  },
+  {
+    "id": "est_bn_27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ার, ক্লাচ প্লেট চেঞ্জ করতে হবে, কোটেশন থ্রি থাউজেন্ড ফাইভ হান্ড্রেড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "quotation = estimate"
+  },
+  {
+    "id": "est_bn_28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "জোশী জির পালসার, চেইন সেট চেঞ্জ লাগবে, এস্টিমেট 1200 রুপিজ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "chain set"
+  },
+  {
+    "id": "est_bn_29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "মেহতা জির ইনভার্টার ব্যাটারি ডেড, নিউ ব্যাটারি লাগবে, টোয়েন্টি থাউজেন্ড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 20000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "inverter battery 20000"
+  },
+  {
+    "id": "est_bn_30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "যাদব জির গিজার থার্মোস্ট্যাট ফল্টি, চেঞ্জ করতে হবে, 700 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 700,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "geyser thermostat"
+  },
+  {
+    "id": "est_bn_31",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মা জির ওয়্যাগনআর, ব্যাটারি চেঞ্জ করতে হবে, ফোর থাউজেন্ড লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 4000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "WagonR battery"
+  },
+  {
+    "id": "est_bn_32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r Swift er brake pad ghose geche, notun lagbe, der hajar lagbe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "banglish"
+  },
+  {
+    "id": "est_bn_33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer ji r i20 er AC compressor kharap, 8000 lagbe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "banglish"
+  },
+  {
+    "id": "est_bn_35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose babur bari wiring jole geche, notun korte hobe, sare panch hajar lagbe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 5500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "banglish; sare panch hajar"
+  },
+  {
+    "id": "est_bn_36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Biswas da r gari r clutch plate shesh, notun lagbe, 3500 taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "unknown_customer": true
+    },
+    "note": "unknown customer"
+  },
+  {
+    "id": "est_bn_37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair ji r fan er motor kharap, 800 taka lagbe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "banglish fan"
+  },
+  {
+    "id": "est_bn_38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji r Bolero r battery gechhe, notun lagbe, char hajar panch sho",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "banglish"
+  },
+  {
+    "id": "est_bn_39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ভার্মা জির Activa র brake shoe ক্ষয়ে গেছে, নতুন লাগবে, 350 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "est_bn_40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "থমাস জির Access এর puncture নয়, tyre পাল্টাতে হবে, 900 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 900,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "puncture negated, tyre needed"
+  },
+  {
+    "id": "est_bn_41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "শর্মা জির geyser এর element জ্বলে গেছে, বদলাতে হবে, ১২০০ লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "est_bn_42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "রাও জির ঘরে MCB উড়ে গেছে, নতুন লাগবে, ৩০০ টাকা পড়বে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 300,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "MCB"
+  },
+  {
+    "id": "est_bn_44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ঘোষ বাবুর Swift এর AC gas কমে গেছে, ভরতে হবে, 1500 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "unknown_customer": true
+    },
+    "note": "unknown customer Ghosh"
+  },
+  {
+    "id": "est_bn_45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "দুবে জির Dzire এ battery dead, নতুন লাগবে, 5000 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 5000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "mixed"
+  }
+]

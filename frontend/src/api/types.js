@@ -274,6 +274,7 @@
  * @property {Blob} [audio]
  * @property {number} [job_id] required when screen is "job", unless `create` is true
  * @property {boolean} [create] a "New job" tap: it wins over `job_id`
+ * @property {string} [lang] the language a recorded clip is spoken in (hi, en, kn, bn, ta)
  * @property {boolean} [hold] read a sentence that would save back, and do not save it yet
  * @property {boolean} [in_cancel_window] hands-free: the sentence was said inside a cancel window
  * @property {string} [client_id] the caller's own id for this action; the seam makes one when absent

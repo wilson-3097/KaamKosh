@@ -1,15 +1,36 @@
 // The parser's word lists: Appendix B of the design, copied row by row.
 // One list serves both scripts: phrases are stored as normalised tokens and matched on Tok.norm.
+import { INDIC_LISTS } from "./lexiconIndic.ts";
 import { RUPEE_DEVA, RUPEE_LATIN, type Tok, tokenize } from "./numbers.ts";
 
 export type Phrase = readonly string[];
+
+/** A phrase word ending in * is a stem: it matches any token that starts with it ("ಬಂದ*" is ಬಂದಿದೆ, ಬಂದಿತು). */
+function stemWords(entry: string): string[] {
+  return entry
+    .trim()
+    .split(/\s+/)
+    .map((raw) => {
+      const norm = tokenize(raw.replace(/\*$/, ""))
+        .tokens.map((t) => t.norm)
+        .join("");
+      return raw.endsWith("*") ? `${norm}*` : norm;
+    })
+    .filter((w) => w !== "" && w !== "*");
+}
+
+/** Does a phrase word (a whole word, or a stem ending in *) fit a token's norm? */
+export const wordFits = (w: string, norm: string | undefined): boolean =>
+  norm !== undefined && (w.endsWith("*") ? norm.startsWith(w.slice(0, -1)) : norm === w);
 
 /** "a b, c d" and a Devanagari cell, as normalised token phrases. Empty entries and repeats are dropped. */
 export function phrases(latin: string, deva = ""): Phrase[] {
   const seen = new Set<string>();
   const out: Phrase[] = [];
   for (const entry of `${latin},${deva}`.split(",")) {
-    const words = tokenize(entry).tokens.map((t) => t.norm);
+    const words = entry.includes("*")
+      ? stemWords(entry)
+      : tokenize(entry).tokens.map((t) => t.norm);
     const key = words.join(" ");
     if (words.length > 0 && !seen.has(key)) {
       seen.add(key);
@@ -23,7 +44,7 @@ export function phrases(latin: string, deva = ""): Phrase[] {
 export function matchAt(tokens: Tok[], i: number, list: readonly Phrase[]): number {
   let best = 0;
   for (const p of list) {
-    if (p.length > best && p.every((w, k) => tokens[i + k]?.norm === w)) best = p.length;
+    if (p.length > best && p.every((w, k) => wordFits(w, tokens[i + k]?.norm))) best = p.length;
   }
   return best;
 }
@@ -258,6 +279,82 @@ export const FILLER_WORDS = phrases("hua, hui, hue, kiya, kiye", "हुआ, ह
 export const AND_WORDS = phrases("aur, and, plus, tatha", "और, तथा");
 /** Words around a task's price that are not the task: "lagega", "will cost", "ke liye". */
 export const ITEM_NOISE = phrases(
-  "lagega, lagegi, lagenge, hoga, hogi, honge, padega, padegi, cost, costs, for, will, is, are, it, the, of, rupees, rupaye, rupay, rs, ka, ke, ki, ko, mein, me, then, so, total, ke liye, ka kharcha, kharcha",
-  "लगेगा, लगेगी, लगेंगे, होगा, होगी, होंगे, पड़ेगा, पड़ेगी, का, के, की, को, में, ने, रुपये, रुपए, के लिए, खर्चा",
+  "pade, pada, padi, tha, thi, the, mera, meri, mere, lagega, lagegi, lagenge, hoga, hogi, honge, padega, padegi, cost, costs, for, will, is, are, it, the, of, rupees, rupaye, rupay, rs, ka, ke, ki, ko, mein, me, then, so, total, ke liye, ka kharcha, kharcha",
+  "पड़े, पड़ा, पड़ी, था, थी, थे, मेरा, मेरी, मेरे, लगेगा, लगेगी, लगेंगे, होगा, होगी, होंगे, पड़ेगा, पड़ेगी, का, के, की, को, में, ने, रुपये, रुपए, के लिए, खर्चा",
 );
+
+// Kannada, Bengali and Tamil words, in their own script, join the lists above (lexiconIndic.ts).
+const addIndic = (name: string, list: Phrase[]) => {
+  const have = new Set(list.map((p) => p.join(" ")));
+  for (const p of phrases(INDIC_LISTS[name] ?? "")) if (!have.has(p.join(" "))) list.push(p);
+};
+addIndic("UNDO", UNDO as Phrase[]);
+addIndic("NAHI_ALONE", NAHI_ALONE as Phrase[]);
+addIndic("OTHER_ONE", OTHER_ONE as Phrase[]);
+addIndic("CORRECTION_START", CORRECTION_START as Phrase[]);
+addIndic("NEW_JOB", NEW_JOB as Phrase[]);
+addIndic("HISTORY", HISTORY as Phrase[]);
+addIndic("STATUS_Q", STATUS_Q as Phrase[]);
+addIndic("PAST_WORDS", PAST_WORDS as Phrase[]);
+addIndic("QUESTION_WORDS", QUESTION_WORDS as Phrase[]);
+addIndic("COUNT_WORDS", COUNT_WORDS as Phrase[]);
+addIndic("COUNT_WAIT", COUNT_WAIT as Phrase[]);
+addIndic("COUNT_OK", COUNT_OK as Phrase[]);
+addIndic("COUNT_LATE", COUNT_LATE as Phrase[]);
+addIndic("COUNT_BAAKI", COUNT_BAAKI as Phrase[]);
+addIndic("COUNT_OPEN", COUNT_OPEN as Phrase[]);
+addIndic("PAYMENT_PENDING_Q", PAYMENT_PENDING_Q as Phrase[]);
+addIndic("TODAY_Q", TODAY_Q as Phrase[]);
+addIndic("EARNED_Q", EARNED_Q as Phrase[]);
+addIndic("CONFIRM_ALL", CONFIRM_ALL as Phrase[]);
+addIndic("CONFIRM_NAME", CONFIRM_NAME as Phrase[]);
+addIndic("MONEY_WORDS", MONEY_WORDS as Phrase[]);
+addIndic("NEED_WORDS", NEED_WORDS as Phrase[]);
+addIndic("ESTIMATE_WORDS", ESTIMATE_WORDS as Phrase[]);
+for (const p of NEED_WORDS)
+  if (!ESTIMATE_WORDS.some((q) => q.join(" ") === p.join(" "))) ESTIMATE_WORDS.push(p);
+addIndic("TOTAL_WORDS", TOTAL_WORDS as Phrase[]);
+addIndic("RECEIVED", RECEIVED as Phrase[]);
+addIndic("FULL_PAID", FULL_PAID as Phrase[]);
+addIndic("RECEIVED_NE", RECEIVED_NE as Phrase[]);
+addIndic("DISCOUNT", DISCOUNT as Phrase[]);
+addIndic("PAY_MODE", PAY_MODE as Phrase[]);
+addIndic("PENDING", PENDING as Phrase[]);
+addIndic("PAYMENT_CONTEXT", PAYMENT_CONTEXT as Phrase[]);
+addIndic("COMPLETED", COMPLETED as Phrase[]);
+addIndic("DE_DI", DE_DI as Phrase[]);
+addIndic("GAADI", GAADI as Phrase[]);
+addIndic("WAITING_PARTS", WAITING_PARTS as Phrase[]);
+addIndic("IN_PROGRESS", IN_PROGRESS as Phrase[]);
+addIndic("COST_AFTER", COST_AFTER as Phrase[]);
+addIndic("COST_BEFORE", COST_BEFORE as Phrase[]);
+addIndic("DUE_DAYS", DUE_DAYS as Phrase[]);
+addIndic("DUE_EVENING", DUE_EVENING as Phrase[]);
+addIndic("DUE_TAIL", DUE_TAIL as Phrase[]);
+addIndic("ASSIGNEE", ASSIGNEE as Phrase[]);
+addIndic("ASSIGN_GIVE", ASSIGN_GIVE as Phrase[]);
+addIndic("SET_TO", SET_TO as Phrase[]);
+addIndic("ASSIGN_SELF", ASSIGN_SELF as Phrase[]);
+addIndic("MINE_Q", MINE_Q as Phrase[]);
+addIndic("YES", YES as Phrase[]);
+addIndic("NO", NO as Phrase[]);
+addIndic("NEGATIONS", NEGATIONS as Phrase[]);
+addIndic("POSITION", POSITION as Phrase[]);
+addIndic("CONNECTORS", CONNECTORS as Phrase[]);
+addIndic("HONORIFICS", HONORIFICS as Phrase[]);
+addIndic("FINDING_WORDS", FINDING_WORDS as Phrase[]);
+addIndic("LEFTOVER_WORDS", LEFTOVER_WORDS as Phrase[]);
+addIndic("REMOVE_JOB", REMOVE_JOB as Phrase[]);
+addIndic("DECLINE", DECLINE as Phrase[]);
+addIndic("COMMAND_WORDS", COMMAND_WORDS as Phrase[]);
+addIndic("APPROVE", APPROVE as Phrase[]);
+addIndic("REASON_REFUSED", REASON_REFUSED as Phrase[]);
+addIndic("REASON_AMOUNT", REASON_AMOUNT as Phrase[]);
+addIndic("REASON_NOT_NEEDED", REASON_NOT_NEEDED as Phrase[]);
+addIndic("PLACE_WORDS", PLACE_WORDS as Phrase[]);
+addIndic("PHONE_WORDS", PHONE_WORDS as Phrase[]);
+addIndic("PLATE_WORDS", PLATE_WORDS as Phrase[]);
+addIndic("PLATE_CUE", PLATE_CUE as Phrase[]);
+addIndic("FILLER_WORDS", FILLER_WORDS as Phrase[]);
+addIndic("AND_WORDS", AND_WORDS as Phrase[]);
+addIndic("ITEM_NOISE", ITEM_NOISE as Phrase[]);

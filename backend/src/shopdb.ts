@@ -15,6 +15,7 @@ import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
 import { clock, dayHeader, dayKey, dueLine, inr, PAYMENT_LINE, STATUS_LINE } from "./display.ts";
 import { recomputeJob } from "./recompute.ts";
+import { indicScript } from "./say/names.ts";
 import type { Pair, Pairs, RefEntry } from "./say/types.ts";
 import { istDay } from "./time.ts";
 
@@ -284,6 +285,9 @@ export function lineOf(raw: string | null, p: Pair | null | undefined): Line | n
   if (p?.kn !== undefined) line.kn = p.kn;
   if (p?.bn !== undefined) line.bn = p.bn;
   if (p?.ta !== undefined) line.ta = p.ta;
+  // words said in Kannada, Bengali or Tamil letters are that screen's own text, as said
+  const own = indicScript(raw);
+  if (own !== null && line[own] === undefined) line[own] = raw;
   return line;
 }
 const joinLines = (lines: (Line | null)[]): Line | null => {

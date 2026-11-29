@@ -1,0 +1,495 @@
+[
+  {
+    "id": "cu.bn.01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "না না, বারোশো",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "short correction, no, twelve hundred"
+  },
+  {
+    "id": "cu.bn.02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ভুল হয়েছে, আটশো করে দাও",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "wrong, make it 800"
+  },
+  {
+    "id": "cu.bn.03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "না, দেড় হাজার",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "dedh hazar in Bengali"
+  },
+  {
+    "id": "cu.bn.04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "আগেরটা বাতিল করো",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "cancel the previous one"
+  },
+  {
+    "id": "cu.bn.06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "এই কাজটা ভুল করে হয়ে গেছে, বাদ দাও",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job made by mistake, drop it"
+  },
+  {
+    "id": "cu.bn.07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "মেহতা বাবুর বারোশো না, চৌদ্দশো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1400
+    },
+    "note": "customer named, 1200 was wrong, 1400"
+  },
+  {
+    "id": "cu.bn.08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "না না, ওটা না, অন্যটা",
+    "expect": {
+      "intent": "other_one"
+    },
+    "note": "not that one, the other one (second job of the same customer)"
+  },
+  {
+    "id": "cu.bn.09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "না, ১২০০",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "Bengali digits"
+  },
+  {
+    "id": "cu.bn.10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ভুল, ৮০০ করো",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "wrong, make 800"
+  },
+  {
+    "id": "cu.bn.11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "না ভাই ২৫০০ হবে",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": "no brother, it will be 2500"
+  },
+  {
+    "id": "cu.bn.12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "দাঁড়াও, ৩৫০ না, ৪৫০",
+    "expect": {
+      "intent": "correct",
+      "amount": 450
+    },
+    "note": "false start, 350 no, 450"
+  },
+  {
+    "id": "cu.bn.13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "উল্টে দাও, শেষেরটা",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "reverse the last one"
+  },
+  {
+    "id": "cu.bn.14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "জব ১৪১ মুছে দাও",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job 141 is Sharma ji Swift, remove by number"
+  },
+  {
+    "id": "cu.bn.15",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "যাদব বাবুর ৫০০ না, ৭৫০",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 750
+    },
+    "note": "customer named, correct amount"
+  },
+  {
+    "id": "cu.bn.17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "না, 1200 হবে",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "typical STT output"
+  },
+  {
+    "id": "cu.bn.18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ভুল হয়েছে, 900 করে দাও",
+    "expect": {
+      "intent": "correct",
+      "amount": 900
+    },
+    "note": "wrong, make 900"
+  },
+  {
+    "id": "cu.bn.19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "না না 1800 লেখো",
+    "expect": {
+      "intent": "correct",
+      "amount": 1800
+    },
+    "note": "no no, write 1800"
+  },
+  {
+    "id": "cu.bn.20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ওহ সরি, 600 না 650",
+    "expect": {
+      "intent": "correct",
+      "amount": 650
+    },
+    "note": "sorry, 600 no 650"
+  },
+  {
+    "id": "cu.bn.21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শেষ কাজটা বাদ দাও",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "drop the last job"
+  },
+  {
+    "id": "cu.bn.22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "জব 138 মুছে দাও, ভুলে হয়ে গেছে",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job 138 is Iyer i20, made by mistake"
+  },
+  {
+    "id": "cu.bn.23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারের 900 না, 1100",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1100
+    },
+    "note": "Khan sahab Splendor, 900 wrong, 1100"
+  },
+  {
+    "id": "cu.bn.24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "না না এইটা না, অন্যটা",
+    "expect": {
+      "intent": "other_one"
+    },
+    "note": "not this one, the other"
+  },
+  {
+    "id": "cu.bn.25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "আনডু",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "undo in Bengali script"
+  },
+  {
+    "id": "cu.bn.26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "আনডু করো, ভুল হয়ে গেছে",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "undo, it went wrong"
+  },
+  {
+    "id": "cu.bn.27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "লাস্ট জব ডিলিট করো",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "delete last job"
+  },
+  {
+    "id": "cu.bn.28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "এটা মিসটেক হয়ে গেছে, জব রিমুভ করো",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "mistake, remove the job"
+  },
+  {
+    "id": "cu.bn.29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "রং এন্ট্রি, বারোশো করে দাও",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "wrong entry, make it 1200"
+  },
+  {
+    "id": "cu.bn.30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ডিজায়ারের সার্ভিসের বিলটা ভুল, বাইশশো করো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200
+    },
+    "note": "Dubey Dzire service bill wrong, 2200"
+  },
+  {
+    "id": "cu.bn.31",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "সরি সরি, এমসিবির তিনশো না, চারশো",
+    "expect": {
+      "intent": "correct",
+      "amount": 400
+    },
+    "note": "MCB 300 wrong, 400; no customer named"
+  },
+  {
+    "id": "cu.bn.32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "na, 1200 hobe",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "Banglish"
+  },
+  {
+    "id": "cu.bn.33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "bhul hoyeche, 800 kore dao",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "Banglish wrong make 800"
+  },
+  {
+    "id": "cu.bn.34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "undo koro",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "Banglish undo"
+  },
+  {
+    "id": "cu.bn.36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ei job ta bhul kore hoye gechhe, delete koro",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job made by mistake"
+  },
+  {
+    "id": "cu.bn.37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r Swift er 1500 na, 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1800
+    },
+    "note": "Swift named so not ambiguous"
+  },
+  {
+    "id": "cu.bn.38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "ota na, onnota",
+    "expect": {
+      "intent": "other_one"
+    },
+    "note": "not that, the other one"
+  },
+  {
+    "id": "cu.bn.39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "না, 1500 হবে, sorry",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "English sorry in Latin"
+  },
+  {
+    "id": "cu.bn.40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "wrong হয়ে গেছে, 750 করে দাও",
+    "expect": {
+      "intent": "correct",
+      "amount": 750
+    },
+    "note": "wrong in Latin"
+  },
+  {
+    "id": "cu.bn.41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "undo করো দাদা, ভুল করে দিয়েছি",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "undo with honorific"
+  },
+  {
+    "id": "cu.bn.42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "last এন্ট্রিটা remove করে দাও",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove last entry"
+  },
+  {
+    "id": "cu.bn.43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "এই job টা delete করো, mistake হয়েছে",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "delete this job, mistake"
+  },
+  {
+    "id": "cu.bn.44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "দুবে জির Dzire এর 2000 না, 2200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200
+    },
+    "note": "Dubey Dzire 2000 wrong, 2200"
+  },
+  {
+    "id": "cu.bn.45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "শর্মা জির swift না, wagonR এর 3500 হবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "false start, not Swift but WagonR, correct amount 3500"
+  }
+]

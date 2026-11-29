@@ -69,7 +69,7 @@ export const REASONS: Record<"customer_refused" | "wrong_amount" | "not_needed",
     hi: "रकम गलत है",
     en: "Wrong amount",
     kn: "ಮೊತ್ತ ತಪ್ಪಾಗಿದೆ",
-    bn: "অঙ্ক ভুল",
+    bn: "টাকার অঙ্ক ভুল",
     ta: "தொகை தவறு",
   },
   not_needed: {
@@ -94,6 +94,6 @@ export const STAMPS: Record<"self" | "employer", Line> = {
     en: "Employer attested",
     kn: "ಮಾಲೀಕರು ಖಚಿತಪಡಿಸಿದ್ದು",
     bn: "মালিক পাকা করেছেন",
-    ta: "முதலாளி உறுதிசெய்தது",
+    ta: "முதலாளி உறுதிப்படுத்தினார்",
   },
 };

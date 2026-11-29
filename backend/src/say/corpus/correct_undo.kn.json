@@ -1,0 +1,468 @@
+[
+  {
+    "id": "kn-cu-01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ, ಹನ್ನೆರಡು ನೂರು",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "bare no + amount"
+  },
+  {
+    "id": "kn-cu-02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ತಪ್ಪಾಗಿದೆ, ಎಂಟು ನೂರು ಮಾಡಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "wrong, make it 800"
+  },
+  {
+    "id": "kn-cu-03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಹಿಂದಿನದು ತೆಗೆದುಹಾಕಿ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove the last one"
+  },
+  {
+    "id": "kn-cu-04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಈ ಕೆಲಸ ತಪ್ಪಾಗಿ ಮಾಡಿದ್ದು, ಅಳಿಸಿ ಬಿಡಿ",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "delete this job, made by mistake"
+  },
+  {
+    "id": "kn-cu-05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ ಅಲ್ಲ, ಒಂದು ಸಾವಿರದ ಐನೂರು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "repeated no"
+  },
+  {
+    "id": "kn-cu-06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ಇನ್ನೊಂದು ಗಾಡಿ, ವ್ಯಾಗನ್ ಆರ್ ಗೆ ಮೂರು ಸಾವಿರದ ಐನೂರು",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "the other one: the WagonR of Sharma ji"
+  },
+  {
+    "id": "kn-cu-07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಬೇಡ, ಹಿಂದಕ್ಕೆ ತಗೊಳ್ಳಿ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "take it back"
+  },
+  {
+    "id": "kn-cu-08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ ಅಣ್ಣ, ಎರಡು ಸಾವಿರದ ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 2250
+    },
+    "note": "2250 in words"
+  },
+  {
+    "id": "kn-cu-09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ, ೧೨೦೦",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "native numerals"
+  },
+  {
+    "id": "kn-cu-10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ತಪ್ಪು, ೮೦೦ ಮಾಡಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಜಾಬ್ ೧೪೧ ಡಿಲೀಟ್ ಮಾಡಿ",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job number in native numerals"
+  },
+  {
+    "id": "kn-cu-13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ ಅಣ್ಣ, ೨೫೦೦ ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಅಲ್ಲ, ೪೫೦ ಅಂತ ಬರೀರಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 450
+    },
+    "note": "write 450"
+  },
+  {
+    "id": "kn-cu-16",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ, 1200",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "usual STT output"
+  },
+  {
+    "id": "kn-cu-17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ತಪ್ಪು ತಪ್ಪು, 800 ಮಾಡಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅದು ಅಲ್ಲ ಸರ್, 2200",
+    "expect": {
+      "intent": "correct",
+      "amount": 2200
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಜಾಬ್ 141 ತೆಗೆದು ಹಾಕಿ",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಬಿಲ್ 1800 ಅಲ್ಲ, 1500",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "new amount is the second one"
+  },
+  {
+    "id": "kn-cu-22",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ ಅಲ್ಲ, ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಗೆ 950",
+    "expect": {
+      "ref": "v1",
+      "amount": 950
+    },
+    "note": "vehicle disambiguates"
+  },
+  {
+    "id": "kn-cu-23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮ ಅವರ ಇನ್ನೊಂದು ಗಾಡಿ, ವ್ಯಾಗನಾರ್ 3500",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "the other one"
+  },
+  {
+    "id": "kn-cu-24",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ನೋ, ಟ್ವೆಲ್ವ್ ಹಂಡ್ರೆಡ್",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "English number words in Kannada script"
+  },
+  {
+    "id": "kn-cu-25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ರಾಂಗ್ ಆಗಿದೆ, ಎಯ್ಟ್ ಹಂಡ್ರೆಡ್ ಮಾಡಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಅನ್ಡೂ ಮಾಡಿ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಲಾಸ್ಟ್ ಒನ್ ರಿಮೂವ್ ಮಾಡಿ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove the last one"
+  },
+  {
+    "id": "kn-cu-28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಈ ಜಾಬ್ ಮಿಸ್ಟೇಕ್ ಆಗಿ ಮಾಡ್ದೆ, ಡಿಲೀಟ್ ಮಾಡಿ",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಬಿಲ್ ರಾಂಗ್, ಫಿಫ್ಟೀನ್ ಹಂಡ್ರೆಡ್ ಯುಪಿಐ ಬಂತು",
+    "expect": {
+      "amount": 1500
+    },
+    "note": "UPI mentioned; only amount asserted (intent dropped: could be correction or payment received)"
+  },
+  {
+    "id": "kn-cu-30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಅದರ್ ಒನ್, ವ್ಯಾಗನ್ ಆರ್ ಗೆ ತ್ರೀ ಥೌಸಂಡ್",
+    "expect": {
+      "ref": "v2",
+      "amount": 3000
+    },
+    "note": "other one, vehicle named"
+  },
+  {
+    "id": "kn-cu-31",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "alla, hanneradu nooru",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "Kanglish"
+  },
+  {
+    "id": "kn-cu-32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "tappu, 800 madi",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "undo madi sir",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "last ondu tegedu haaki",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove the last one"
+  },
+  {
+    "id": "kn-cu-35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ee job tappagi madde, delete madi",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji alli innondu gaadi, WagonR ge 3500",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "the other one"
+  },
+  {
+    "id": "kn-cu-38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "alla anna, eradu saavira aidu nooru",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ ಸರ್, bill 1200 ಅಂತ ಹಾಕಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "wrong ಆಗಿದೆ, 900 ಮಾಡಿ",
+    "expect": {
+      "intent": "correct",
+      "amount": 900
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅದನ್ನ undo ಮಾಡಿ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಈ job delete ಮಾಡಿ, mistake ಆಯ್ತು",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": ""
+  },
+  {
+    "id": "kn-cu-44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ Activa ಗೆ 350 ಅಲ್ಲ, 450",
+    "expect": {
+      "ref": "v10",
+      "amount": 450
+    },
+    "note": "new amount is the second"
+  },
+  {
+    "id": "kn-cu-45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಇನ್ನೊಂದು Swift ಅಲ್ಲ, ಶರ್ಮಾ ಜಿ WagonR ಗೆ 2800",
+    "expect": {
+      "ref": "v2",
+      "amount": 2800
+    },
+    "note": "the other one, vehicle named"
+  }
+]

@@ -1,0 +1,815 @@
+[
+  {
+    "id": "pay_hi01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "खान साहब की स्प्लेंडर के पैसे मिल गए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "payment": "received"
+    },
+    "note": "paise mil gaye, no amount"
+  },
+  {
+    "id": "pay_hi02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "अय्यर जी की आई ट्वेंटी का बैलेंस अभी बाकी है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "payment": "pending"
+    },
+    "note": "balance loanword, no amount"
+  },
+  {
+    "id": "pay_hi03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "कपूर जी ने आठ सौ रुपये दे दिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 800,
+      "payment": "received"
+    },
+    "note": "customer not in the solo list"
+  },
+  {
+    "id": "pay_hi04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "दुबे जी की डिज़ायर का हिसाब चुकता हो गया",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "payment": "received"
+    },
+    "note": "job already completed and billed; hisaab chukta = settled"
+  },
+  {
+    "id": "pay_hi05",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "पटेल जी की ऑल्टो के साढ़े छह सौ मिले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 650,
+      "payment": "received"
+    },
+    "note": "saadhe chhe sau = 650"
+  },
+  {
+    "id": "pay_hi06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "राव जी ने ढाई हज़ार दिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 2500,
+      "payment": "received"
+    },
+    "note": "dhai hazaar = 2500"
+  },
+  {
+    "id": "pay_hi07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "सिंह जी की बोलेरो के सवा दो हज़ार बाकी हैं",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 2250,
+      "payment": "pending"
+    },
+    "note": "sawa do hazaar = 2250"
+  },
+  {
+    "id": "pay_hi08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "गुप्ता जी का डेढ़ हज़ार आया, पाँच सौ अभी देना है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2000,
+      "paid_now": 1500
+    },
+    "note": "1500 in, 500 to come: bill 2000"
+  },
+  {
+    "id": "pay_hi09",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "थॉमस जी की एक्सेस के ₹450 गूगल पे से आए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "rupee sign, UPI app named"
+  },
+  {
+    "id": "pay_hi10",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "नायर जी के घर का ₹1,850 बाकी है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1850,
+      "payment": "pending"
+    },
+    "note": "comma digits"
+  },
+  {
+    "id": "pay_hi11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "वर्मा जी की एक्टिवा का बिल 2700 का था, 1200 मिल गए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 2700,
+      "paid_now": 1200
+    },
+    "note": "bill then part paid"
+  },
+  {
+    "id": "pay_hi12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "मेहता जी ने एडवांस 400 दिया",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "paid_now": 400
+    },
+    "note": "advance"
+  },
+  {
+    "id": "pay_hi13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "खान साब की स्प्लेंडर के छह सौ रुपये कैश मिले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "saab spelling of sahab"
+  },
+  {
+    "id": "pay_hi14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "सरमा जी की स्विफ्ट के 900 बाकी",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "mis-heard Sharma as Sarma; vehicle named so one ref"
+  },
+  {
+    "id": "pay_hi15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "बोस साहब ने तीन सौ पचास दिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "sahab for ji"
+  },
+  {
+    "id": "pay_hi16",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "अइयर जी की आइ ट्वेंटी के चार हज़ार मिले, पाँच सौ बाकी",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 4500,
+      "paid_now": 4000
+    },
+    "note": "Iyer and i20 spelling variants; bill 4500"
+  },
+  {
+    "id": "pay_hi17",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "हाँ तो वो सिंह जी की बोलेरो है ना, उसके, मतलब, दो हज़ार रुपये मिल गए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 2000,
+      "payment": "received"
+    },
+    "note": "fillers"
+  },
+  {
+    "id": "pay_hi18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "अरे वो यादव जी, पंखे वाले, उन्होंने अभी पैसे नहीं दिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "payment": "pending"
+    },
+    "note": "fillers, nothing paid yet"
+  },
+  {
+    "id": "pay_hi19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "शर्मा जी के, मतलब, पाँच सौ आए हैं",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "two open Sharma ji jobs, no vehicle named"
+  },
+  {
+    "id": "pay_hi20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "ऐ, जोशी जी की पल्सर, उसका, हाँ, पूरा पैसा मिल गया",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "payment": "received"
+    },
+    "note": "paid in full"
+  },
+  {
+    "id": "pay_hg01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Dubey ji ki Dzire ka poora paisa mil gaya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "payment": "received"
+    },
+    "note": "job completed already; paid in full"
+  },
+  {
+    "id": "pay_hg02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Nair ji ka balance abhi pending hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "payment": "pending"
+    },
+    "note": "balance pending, no amount"
+  },
+  {
+    "id": "pay_hg03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Thomas ji ki Access ka hisaab chukta ho gaya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "payment": "received"
+    },
+    "note": "hisaab chukta = settled"
+  },
+  {
+    "id": "pay_hg04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Joshi ji ki Pulsar ke paise abhi nahi aaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "payment": "pending"
+    },
+    "note": "not yet received"
+  },
+  {
+    "id": "pay_hg05",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Patel ji ki Alto ke saade chhe sau mile",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 650,
+      "payment": "received"
+    },
+    "note": "650"
+  },
+  {
+    "id": "pay_hg06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Gupta ji ne dhai hazaar de diye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2500,
+      "payment": "received"
+    },
+    "note": "2500"
+  },
+  {
+    "id": "pay_hg07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero ke sawa do hazaar baaki hain",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 2250,
+      "payment": "pending"
+    },
+    "note": "2250"
+  },
+  {
+    "id": "pay_hg08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Khan sahab ki Splendor ka dedh hazaar aaya, paanch sau abhi dena hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 2000,
+      "paid_now": 1500
+    },
+    "note": "1500 in, 500 to come: bill 2000"
+  },
+  {
+    "id": "pay_hg09",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Verma ji ki Activa ka 450 UPI se aaya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "UPI"
+  },
+  {
+    "id": "pay_hg10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Mehta ji ke ghar ka Rs.1850 baaki hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1850,
+      "payment": "pending"
+    },
+    "note": "Rs. with dot"
+  },
+  {
+    "id": "pay_hg11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Iyer ji ki i20 ka bill 6200 ka tha, 3000 mil gaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 6200,
+      "paid_now": 3000
+    },
+    "note": "bill then part paid"
+  },
+  {
+    "id": "pay_hg12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Rao ji se advance 400 liya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "paid_now": 400
+    },
+    "note": "advance"
+  },
+  {
+    "id": "pay_hg13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab ki Splendor ke 600 cash mile",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "saab spelling"
+  },
+  {
+    "id": "pay_hg14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Dube ji ki Dzire ke 1100 pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 1100,
+      "payment": "pending"
+    },
+    "note": "Dube for Dubey"
+  },
+  {
+    "id": "pay_hg15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Bose jee ne teen sau pachaas diye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "jee spelling; 350"
+  },
+  {
+    "id": "pay_hg16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Tomas ji ki Access ke 700 phonepe se aaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 700,
+      "payment": "received"
+    },
+    "note": "Tomas for Thomas"
+  },
+  {
+    "id": "pay_hg17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "haan toh woh Pulsar wale Joshi ji hain na, unke, matlab, 2000 mil gaye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 2000,
+      "payment": "received"
+    },
+    "note": "fillers"
+  },
+  {
+    "id": "pay_hg18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "arre woh Yadav ji, haan, unhone abhi kuch nahi diya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "payment": "pending"
+    },
+    "note": "nothing paid yet"
+  },
+  {
+    "id": "pay_hg19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Sharma ji ke, umm, paanch sau aaye hain",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "ambiguous Sharma ji"
+  },
+  {
+    "id": "pay_hg20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Kapoor ji ne, haan, do sau rupaye diye",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 200,
+      "payment": "received"
+    },
+    "note": "unknown customer"
+  },
+  {
+    "id": "pay_en01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Sharma ji's Swift, full payment received",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "payment": "received"
+    },
+    "note": "vehicle named so v1"
+  },
+  {
+    "id": "pay_en02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji's balance is still pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "payment": "pending"
+    },
+    "note": "balance pending"
+  },
+  {
+    "id": "pay_en03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Singh ji's Bolero payment done",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "payment": "received"
+    },
+    "note": "Indian English, payment done"
+  },
+  {
+    "id": "pay_en04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Dubey ji's Dzire, payment is pending only",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "payment": "pending"
+    },
+    "note": "Indian English 'only'"
+  },
+  {
+    "id": "pay_en05",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Patel ji gave six hundred and fifty rupees for the Alto",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 650,
+      "payment": "received"
+    },
+    "note": "650"
+  },
+  {
+    "id": "pay_en07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji's i20, two thousand two hundred fifty still pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2250,
+      "payment": "pending"
+    },
+    "note": "2250"
+  },
+  {
+    "id": "pay_en08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Nair ji paid fifteen hundred, five hundred balance",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 2000,
+      "paid_now": 1500
+    },
+    "note": "bill 2000"
+  },
+  {
+    "id": "pay_en09",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji's Access, Rs 450 received on UPI",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "UPI"
+  },
+  {
+    "id": "pay_en10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Mehta ji owes 1,850 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1850,
+      "payment": "pending"
+    },
+    "note": "owes"
+  },
+  {
+    "id": "pay_en11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Verma ji's Activa, bill is 2700, got 1200 so far",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 2700,
+      "paid_now": 1200
+    },
+    "note": "bill then part paid"
+  },
+  {
+    "id": "pay_en12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Took 5000 advance from Joshi ji for the Pulsar",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "paid_now": 5000
+    },
+    "note": "advance"
+  },
+  {
+    "id": "pay_en13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab's Splendor, 600 cash received",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "saab spelling"
+  },
+  {
+    "id": "pay_en14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Yadav jee gave 350",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "jee spelling"
+  },
+  {
+    "id": "pay_en15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Wagon R of Sharma ji, 900 pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "Wagon R spelling picks v2"
+  },
+  {
+    "id": "pay_en16",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "i-twenty, Iyer ji, 1200 balance due",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 1200,
+      "payment": "pending"
+    },
+    "note": "i-twenty spelling"
+  },
+  {
+    "id": "pay_en17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "so, uh, Singh ji's Bolero, he, you know, paid in full",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "payment": "received"
+    },
+    "note": "fillers"
+  },
+  {
+    "id": "pay_en18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Bose ji, um, has not paid anything yet",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "payment": "pending"
+    },
+    "note": "fillers"
+  },
+  {
+    "id": "pay_en19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Sharma ji gave, like, 500 just now",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "ambiguous Sharma ji"
+  },
+  {
+    "id": "pay_en20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Malhotra ji paid, uh, 300 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 300,
+      "payment": "received"
+    },
+    "note": "unknown customer"
+  }
+]

@@ -1,0 +1,817 @@
+[
+  {
+    "id": "sta_hi_01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "खान साहब की स्प्लेंडर तैयार है, कल ले जाएँगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "ready for pickup = completed; 'kal le jaenge' is the customer's plan, not a due date for the shop"
+  },
+  {
+    "id": "sta_hi_02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "जोशी जी की पल्सर का पार्ट अभी तक नहीं आया",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "part has not arrived yet"
+  },
+  {
+    "id": "sta_hi_03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "बोलेरो पर काम चल रहा है, सिंह जी की, कल तक मिल जाएगी",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress",
+      "due": "tomorrow",
+      "amount": null
+    },
+    "note": "vehicle first, owner after; due tomorrow"
+  },
+  {
+    "id": "sta_hi_04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "मेहता जी के यहाँ वायरिंग का काम अभी पूरा नहीं हुआ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "'not complete yet' must be in_progress, not completed"
+  },
+  {
+    "id": "sta_hi_05",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "गुप्ता जी की दुकान की लाइट लग गई, काम खत्म",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "'dukaan' is Gupta's place, not a second customer"
+  },
+  {
+    "id": "sta_hi_06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "पटेल जी की ऑल्टो हो गई, पंद्रह सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "pandrah sau in Devanagari words"
+  },
+  {
+    "id": "sta_hi_07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "अय्यर जी की आई ट्वेंटी का काम चालू है, साढ़े तीन हज़ार तक लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "in_progress",
+      "amount": 3500,
+      "amount_kind": "estimate"
+    },
+    "note": "saadhe teen hazaar = 3500; 'tak lagenge' = estimate"
+  },
+  {
+    "id": "sta_hi_08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "यादव जी का पंखा ठीक कर दिया, डेढ़ सौ रुपये, काम पूरा",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "completed",
+      "amount": 150
+    },
+    "note": "dedh sau = 150, not 1500"
+  },
+  {
+    "id": "sta_hi_09",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "वर्मा जी की एक्टिवा में सेल्फ मोटर का इंतज़ार है, बारह सौ पचास रुपये का काम है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "waiting_parts",
+      "amount": 1250
+    },
+    "note": "barah sau pachas = 1250; Verma has no open job yet"
+  },
+  {
+    "id": "sta_hi_10",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "सिंह जी की बोलेरो 4500 में हो गई, गाड़ी दे दी, पैसे बाकी हैं",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed",
+      "amount": 4500,
+      "payment": "pending"
+    },
+    "note": "delivered, money still due"
+  },
+  {
+    "id": "sta_hi_11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "राव जी का MCB बदलना है, पार्ट का वेट है, 600 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts",
+      "amount": 600,
+      "amount_kind": "estimate"
+    },
+    "note": "Latin MCB inside Devanagari; digits"
+  },
+  {
+    "id": "sta_hi_12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "दुबे जी की डिज़ायर में काम शुरू कर दिया है, 2800 का एस्टीमेट है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "in_progress",
+      "amount": 2800,
+      "amount_kind": "estimate"
+    },
+    "note": "Dubey's Dzire was completed before; new work started"
+  },
+  {
+    "id": "sta_hi_13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "सरमा जी की स्विफ्ट का काम हो गया",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "spelling variant of Sharma; Swift named so unambiguous"
+  },
+  {
+    "id": "sta_hi_14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "टॉमस जी की एक्सेस की डिलीवरी हो गई",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "Tomas for Thomas; delivery = completed"
+  },
+  {
+    "id": "sta_hi_15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "दूबे जी की डिजायर का काम चालू है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "long-u Dubey and no-nukta Dzire"
+  },
+  {
+    "id": "sta_hi_16",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "शर्मा जी का काम हो गया",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift v1 and WagonR v2 open, no vehicle named"
+  },
+  {
+    "id": "sta_hi_17",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "अ... वो... बोस जी का, हाँ बोस जी का काम पूरा हो गया, अभी अभी",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "stutter and repeated name"
+  },
+  {
+    "id": "sta_hi_18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "मतलब, खान साब की स्प्लेंडर, हाँ, पार्ट के इंतज़ार में है, कंपनी से आना है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "'saab' spelling and fillers"
+  },
+  {
+    "id": "sta_hi_19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "एक मिनट... नायर जी, नायर जी के यहाँ काम अभी चालू है, आधा हो गया है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "'aadha ho gaya' contains 'ho gaya' but is only half done: in_progress"
+  },
+  {
+    "id": "sta_hi_20",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "कपूर जी की क्रेटा का काम हो गया",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "unknown_customer": true
+    },
+    "note": "Kapoor ji is not in the shop list"
+  },
+  {
+    "id": "sta_hg_02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Joshi ji ki Pulsar abhi bhi part ka intezaar kar rahi hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "intezaar spelling"
+  },
+  {
+    "id": "sta_hg_03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero pe kaam chalu hai, abhi complete nahi hua",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "contains 'complete' but negated"
+  },
+  {
+    "id": "sta_hg_04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Yadav ji ke ghar ka kaam half ho gaya, baaki kal",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "'half ho gaya' must not read as completed"
+  },
+  {
+    "id": "sta_hg_05",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji ke yahan light fitting ho gayi, kaam khatam, paisa abhi nahi mila",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "payment": "pending",
+      "amount": null
+    },
+    "note": "done and unpaid, no figure"
+  },
+  {
+    "id": "sta_hg_06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Patel ji ki Alto ready hai, solah sau rupaye lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "completed",
+      "amount": 1600
+    },
+    "note": "solah sau = 1600"
+  },
+  {
+    "id": "sta_hg_07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Thomas ji ki Access ka kaam shuru kiya hai, do hazaar tak aayega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "in_progress",
+      "amount": 2000,
+      "amount_kind": "estimate"
+    },
+    "note": "'tak aayega' = estimate"
+  },
+  {
+    "id": "sta_hg_08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Mehta ji ka inverter ka part nahi aaya, teen hazaar paanch sau ka kaam hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "waiting_parts",
+      "amount": 3500
+    },
+    "note": "teen hazaar paanch sau = 3500"
+  },
+  {
+    "id": "sta_hg_09",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Verma ji ki Activa ka kaam ho gaya, dedh hazaar rupaye mile",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "completed",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "dedh hazaar = 1500"
+  },
+  {
+    "id": "sta_hg_10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Iyer ji ki i20 3200 mein ho gayi, gaadi de di",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "completed",
+      "amount": 3200
+    },
+    "note": "digits, delivered"
+  },
+  {
+    "id": "sta_hg_11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Rao ji ka geyser ka element mangwaya hai, 850 lagega, part aane ka wait",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts",
+      "amount": 850,
+      "amount_kind": "estimate"
+    },
+    "note": "part ordered, estimate 850"
+  },
+  {
+    "id": "sta_hg_12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Sharma ji ki WagonR ka kaam chalu hai, 2500 ka estimate diya, kal tak ho jayega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "in_progress",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "due": "tomorrow"
+    },
+    "note": "estimate, in progress and due tomorrow"
+  },
+  {
+    "id": "sta_hg_13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji ki Swift ki delivery ho gayi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "Sarma for Sharma"
+  },
+  {
+    "id": "sta_hg_14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khaan saab ki Splender ka part aana baaki hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "'baaki hai' here is about the part, not money"
+  },
+  {
+    "id": "sta_hg_15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Aiyar ji ki i-20 ka kaam shuru ho gaya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "Aiyar and i-20 variants; 'ho gaya' means started"
+  },
+  {
+    "id": "sta_hg_16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sharma ji ka kaam abhi complete nahi hua",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "in_progress",
+      "ambiguous": true
+    },
+    "note": "two open Sharma jobs, no vehicle named"
+  },
+  {
+    "id": "sta_hg_17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "haan toh... uhh... Nair ji ka, haan Nair ji ka kaam ho gaya, bas",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "fillers and repeated name"
+  },
+  {
+    "id": "sta_hg_18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "matlab Joshi ji ki gaadi, Pulsar, abhi part ke wait mein hai, thoda time lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "'thoda time lagega' is not an amount"
+  },
+  {
+    "id": "sta_hg_19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "ek second... Bose ji, Bose ji ke yahan kaam chal raha hai abhi, pura nahi hua",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "in progress with fillers"
+  },
+  {
+    "id": "sta_hg_20",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Chopra ji ka kaam khatam ho gaya",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "unknown_customer": true
+    },
+    "note": "Chopra ji is not a customer of the solo shop"
+  },
+  {
+    "id": "sta_en_01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Alto of Patel ji is completed, you can inform him",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "'inform him' is not a request to message anyone"
+  },
+  {
+    "id": "sta_en_02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Bolero for Singh ji is still under repair, will be ready tomorrow",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress",
+      "due": "tomorrow",
+      "amount": null
+    },
+    "note": "still under repair + tomorrow"
+  },
+  {
+    "id": "sta_en_03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Khan sahab's Splendor is waiting for the spare part",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "waiting_parts",
+      "amount": null
+    },
+    "note": "possessive customer"
+  },
+  {
+    "id": "sta_en_04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Yadav ji's wiring job is not completed yet",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "'not completed yet' is in_progress"
+  },
+  {
+    "id": "sta_en_06",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Dubey ji's Dzire delivered, charged two thousand five hundred",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "number words in English"
+  },
+  {
+    "id": "sta_en_07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji i20 work started, around thirty five hundred it will come",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "in_progress",
+      "amount": 3500,
+      "amount_kind": "estimate"
+    },
+    "note": "Indian-English 'thirty five hundred' = 3500"
+  },
+  {
+    "id": "sta_en_08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Mehta ji fan regulator replaced, four hundred rupees, work done",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 400
+    },
+    "note": "plain completion with amount"
+  },
+  {
+    "id": "sta_en_09",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Joshi ji's Pulsar, waiting for the part, estimate is six thousand",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": 6000,
+      "amount_kind": "estimate"
+    },
+    "note": "estimate in words"
+  },
+  {
+    "id": "sta_en_10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji Access ready, 650 received",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": 650,
+      "payment": "received"
+    },
+    "note": "digits, paid"
+  },
+  {
+    "id": "sta_en_11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Rao ji's switchboard, part not available, will cost 1200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts",
+      "amount": 1200,
+      "amount_kind": "estimate"
+    },
+    "note": "'will cost' = estimate"
+  },
+  {
+    "id": "sta_en_12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Verma ji Activa, work in progress, 900 advance taken",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "in_progress",
+      "paid_now": 900
+    },
+    "note": "advance is paid_now, not the job amount"
+  },
+  {
+    "id": "sta_en_13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji's Swift is ready, delivered today",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "'today' describes the delivery, status completed"
+  },
+  {
+    "id": "sta_en_14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Thomas ji's Acess work is complete",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "vehicle misspelled"
+  },
+  {
+    "id": "sta_en_15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Mr Sharma's Wagon R is in progress",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "'Mr Sharma' and 'Wagon R' with a space"
+  },
+  {
+    "id": "sta_en_16",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sharma ji's vehicle is delivered",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "ambiguous": true
+    },
+    "note": "no vehicle named, Sharma ji has two open"
+  },
+  {
+    "id": "sta_en_17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Umm, so, Bose ji's job, uh, it is completed, yes completed",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "completed",
+      "amount": null
+    },
+    "note": "fillers and repetition"
+  },
+  {
+    "id": "sta_en_19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Okay so Nair ji, uh Nair ji's work, it is going on, half done",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "half done is in_progress"
+  },
+  {
+    "id": "sta_en_20",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Reddy sir's Creta work is done",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "unknown_customer": true
+    },
+    "note": "Reddy is not in the shop list"
+  }
+]

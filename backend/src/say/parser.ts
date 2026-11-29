@@ -70,7 +70,7 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
-import { normDeva, sameLoose, sameStrict, toLatin } from "./names.ts";
+import { isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
 import {
   findNumbers,
   MAX_AMOUNT,
@@ -137,21 +137,11 @@ const NO_TEXT: Phrase[][] = [LEFTOVER_WORDS, CONNECTORS, HONORIFICS];
 
 const longest = (tokens: Tok[], i: number, lists: Phrase[][]) =>
   Math.max(0, ...lists.map((list) => matchAt(tokens, i, list)));
-const isDeva = (s: string) => /\p{Script=Devanagari}/u.test(s);
 const overlaps = (a: Span, b: Span | null | undefined) => !!b && a.start < b.end && a.end > b.start;
 
 function isKnownWord(tokens: Tok[], i: number): boolean {
   const norm = tokens[i]?.norm ?? "";
   return longest(tokens, i, KNOWN_WORDS) > 0 || /^\d+$/.test(norm) || NUMBER_WORDS.has(norm);
-}
-
-/** "Reddi ji": the Latin form of a Devanagari name, for a new record. */
-function latinName(s: string): string {
-  if (!isDeva(s)) return s;
-  return toLatin(s)
-    .split(" ")
-    .map((w) => (["ji", "sahab", "bhai"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(" ");
 }
 
 /** The first span of up to three words, in one clause, that strictly matches the name or its spoken form. */
@@ -350,7 +340,7 @@ function readPlaceSaid(tokens: Tok[]): Span | null {
       PLACE_AFTER.has(w) &&
       before &&
       before.clause === tokens[i]?.clause &&
-      (isDeva(before.text) || /^\p{Lu}/u.test(before.text))
+      (isIndic(before.text) || /^\p{Lu}/u.test(before.text))
     )
       return { start: i - 1, end: i + 1 };
     if (LANDMARK.has(w) && matchAt(tokens, i + 1, PAAS) > 0)
@@ -467,7 +457,7 @@ function findTarget(
   if (custSpan) {
     const said = raw(custSpan);
     t.customer_said = custHit
-      ? isDeva(said)
+      ? isIndic(said)
         ? (custHit.e.customer ?? said)
         : said
       : latinName(said);
@@ -475,7 +465,7 @@ function findTarget(
   if (vehSpan) {
     const said = raw(vehSpan);
     t.vehicle_said = candVeh
-      ? isDeva(said)
+      ? isIndic(said)
         ? (candVeh.e.vehicle ?? said)
         : said
       : latinName(said);
@@ -548,6 +538,9 @@ const MIND_FILLER = new Set([
   "ji",
   "जी",
 ]);
+const PAYER = new Set(
+  "ne ने unhone unhonne usne inhone isne unhoney उन्होंने उन्होने उसने इन्होंने इन्होने इसने".split(" "),
+);
 function readPayment(tokens: Tok[], amounts: Num[]) {
   // The first amount's clause is read first, and only there does "follows an amount" count.
   // Any clause with paise, paisa or payment may carry a payment word of its own.
@@ -555,7 +548,8 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
   const clauses = [...new Set(tokens.map((t) => t.clause))].sort(
     (a, b) => Number(b === home) - Number(a === home),
   );
-  const payer = tokens.some((t) => t.norm === "ne" || t.norm === "ने");
+  // "Gupta ji ne 300 diye", "unhone mujhe 500 diye": someone paid, so "diye" is money received
+  const payer = tokens.some((t) => PAYER.has(t.norm));
   for (const c of clauses) {
     const idx = tokens.flatMap((t, i) => (t.clause === c ? [i] : []));
     const context = idx.filter((i) => matchAt(tokens, i, PAYMENT_CONTEXT) > 0);
@@ -854,13 +848,24 @@ function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number }
   if (amounts.length !== 2) return null;
   const word = (n: Num) => n.end + matchAt(tokens, n.end, CURRENCY);
   const [a, b] = amounts as [Num, Num];
-  const recA = matchAt(tokens, word(a), RECEIVED) > 0;
+  // "500 unhone mujhe diye, labor ke 300 abhi bhi pending hain": the word may stand a few words after its amount, in
+  // the same clause and before the next amount
+  const payer = tokens.some((t) => PAYER.has(t.norm));
+  const recList = payer ? [...RECEIVED, ...RECEIVED_NE] : RECEIVED;
+  const near = (n: Num, next: Num | undefined, list: readonly Phrase[]) => {
+    for (let k = word(n); k < word(n) + 4 && k < (next?.start ?? tokens.length); k++) {
+      if (tokens[k]?.clause !== tokens[n.start]?.clause) return false;
+      if (matchAt(tokens, k, list) > 0) return true;
+    }
+    return false;
+  };
+  const recA = near(a, b, recList);
   const penB =
-    matchAt(tokens, word(b), PENDING) > 0 ||
+    near(b, undefined, PENDING) ||
     (matchAt(tokens, b.start - 1, PENDING) === 1 && b.start - 1 >= a.end);
   if (recA && penB) return { paid: a.value, due: b.value };
-  const penA = matchAt(tokens, word(a), PENDING) > 0 || matchAt(tokens, a.start - 1, PENDING) === 1;
-  const recB = matchAt(tokens, word(b), RECEIVED) > 0;
+  const penA = near(a, b, PENDING) || matchAt(tokens, a.start - 1, PENDING) === 1;
+  const recB = near(b, undefined, recList);
   if (penA && recB) return { paid: b.value, due: a.value };
   // "700 ka kaam, 500 liye": the bill, then part of it paid
   const bare = matchAt(tokens, word(a), RECEIVED) === 0 && !penA;

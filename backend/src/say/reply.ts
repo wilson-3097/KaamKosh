@@ -201,7 +201,7 @@ export const r5 = (first: number): Line => ({
   hi: `दो रकम सुनीं, ${first} रखी।`,
   en: `Two amounts heard. Kept ₹${grouped(first)}.`,
   kn: `ಎರಡು ಮೊತ್ತ ಕೇಳಿಸಿತು, ₹${grouped(first)} ಇಟ್ಟಿದ್ದೇನೆ.`,
-  bn: `দুটো অঙ্ক শুনলাম, ₹${grouped(first)} রাখলাম।`,
+  bn: `দুটো টাকার অঙ্ক শুনলাম, ₹${grouped(first)} রাখলাম।`,
   ta: `இரண்டு தொகை கேட்டது, ₹${grouped(first)} வைத்தேன்.`,
 });
 
@@ -262,7 +262,7 @@ export const r8 = (k: number, work: string | null): Line => ({
   en: `${count(k, "earlier job")}. The last one is read out.`,
   kn: `ಹಿಂದೆ ${k} job ಆಗಿದೆ. ಕೊನೆಯದನ್ನು ಓದುತ್ತಿದ್ದೇನೆ.`,
   bn: `আগে ${k}টা job হয়েছে। শেষবারেরটা পড়ে শোনাচ্ছি।`,
-  ta: `முன்பு ${k} job செய்தது. கடைசியை படிக்கிறேன்.`,
+  ta: `முன்பு ${k} job இருந்தது. கடைசியை படிக்கிறேன்.`,
 });
 export const r9 = (): Line => ({
   hi: "पहली बार है, कोई पुराना काम नहीं मिला।",
@@ -418,8 +418,8 @@ export const r25 = (f: Named): Line => ({
   hi: `${whoseHi(f) || "इस"} का खुला जॉब नहीं है। नया जॉब बनाऊँ?`,
   en: `No open job for ${whoseEn(f)}. Start a new one?`,
   kn: `${whose3(f).kn} ಗೆ ತೆರೆದ job ಇಲ್ಲ. ಹೊಸದು ಮಾಡಲೇ?`,
-  bn: `${whose3(f).bn}-এর খোলা job নেই। নতুন বানাব?`,
-  ta: `${whose3(f).ta}-க்கு திறந்த job இல்லை. புதியது உருவாக்கவா?`,
+  bn: `${whose3(f).bn}: খোলা job নেই। নতুন বানাব?`,
+  ta: `${whose3(f).ta}: திறந்த job இல்லை. புதியது உருவாக்கவா?`,
 });
 export const r26 = (customerSaid: string, vehicleSaid: string | null): Line => ({
   hi: `${join([customerSaid, vehicleSaid], " की ")} नहीं मिली। नया जॉब बनाऊँ?`,
@@ -432,8 +432,8 @@ export const r27 = (f: Named): Line => ({
   hi: `${whoseHi(f) || "इस"} का जॉब पहले से खुला है। उसी में जोड़ूँ?`,
   en: `A job is already open for ${whoseEn(f)}. Add to it?`,
   kn: `${whose3(f).kn} ಗೆ job ಈಗಾಗಲೇ ತೆರೆದಿದೆ. ಅದಕ್ಕೇ ಸೇರಿಸಲೇ?`,
-  bn: `${whose3(f).bn}-এর job আগে থেকেই খোলা আছে। ওটাতেই যোগ করব?`,
-  ta: `${whose3(f).ta}-க்கு job ஏற்கனவே திறந்துள்ளது. அதிலேயே சேர்க்கவா?`,
+  bn: `${whose3(f).bn}: job আগে থেকেই খোলা আছে। ওটাতেই যোগ করব?`,
+  ta: `${whose3(f).ta}: ஏற்கனவே ஒரு job திறந்துள்ளது. அதிலேயே சேர்க்கவா?`,
 });
 export const r28 = (): Line => ({
   hi: "कौन सा जॉब?",
@@ -538,7 +538,7 @@ export const hisaabNotYours = (): Line => ({
   en: "Only the manager can see the accounts. To see your own work, say: mera aaj ka kaam.",
   kn: "ಹಿಸಾಬ್ ಮ್ಯಾನೇಜರ್ ಮಾತ್ರ ನೋಡಬಹುದು. ನಿಮ್ಮ ಕೆಲಸ ನೋಡಲು ಹೇಳಿ: mera aaj ka kaam.",
   bn: "হিসাব শুধু ম্যানেজার দেখতে পারেন। নিজের কাজ দেখতে বলুন: mera aaj ka kaam।",
-  ta: "கணக்கை மேனேஜர் மட்டுமே பார்க்க முடியும். உங்கள் வேலையைப் பார்க்க சொல்லுங்கள்: mera aaj ka kaam.",
+  ta: "கணக்கை மேனேஜர் மட்டுமே பார்க்க முடியும். உங்கள் வேலையைப் பார்க்க இப்படிச் சொல்லுங்கள்: mera aaj ka kaam.",
 });
 
 // ---------------------------------------------------------------- P1 item 3: manager
@@ -697,7 +697,7 @@ export const costOtherAmount = (amount: number): Line => ({
   hi: `माँग ${grouped(amount)} रुपये की है। कुछ मंज़ूर नहीं हुआ।`,
   en: `The request is for ₹${grouped(amount)}. Nothing approved.`,
   kn: `ಕೇಳಿರುವುದು ₹${grouped(amount)}. ಏನೂ ಒಪ್ಪಲಿಲ್ಲ.`,
-  bn: `চাওয়া হয়েছে ₹${grouped(amount)}। কিছু মঞ্জুর হয়নি।`,
+  bn: `₹${grouped(amount)} চাওয়া হয়েছে। কিছু মঞ্জুর হয়নি।`,
   ta: `கேட்டது ₹${grouped(amount)}. எதுவும் ஒப்புக்கொள்ளப்படவில்லை.`,
 });
 /** "manzoor nahi" with no reason: a send-back needs one of the three reasons. */
@@ -807,7 +807,7 @@ export const samePayment = (amount: number): Line => ({
 export const amountUnusual = (total: number, usual: number): Line => ({
   hi: `₹${grouped(total)} इस तरह के काम के आम ₹${grouped(usual)} से बहुत अलग है। गलत हो तो "हटा दो" बोलिए।`,
   en: `₹${grouped(total)} is far from the usual ₹${grouped(usual)} for this kind of work. If it is wrong, say "hata do".`,
-  kn: `₹${grouped(total)} ಈ ರೀತಿಯ ಕೆಲಸದ ಸಾಮಾನ್ಯ ₹${grouped(usual)} ಕ್ಕಿಂತ ತುಂಬಾ ಬೇರೆ ಇದೆ. ತಪ್ಪಾಗಿದ್ದರೆ "hata do" ಎಂದು ಹೇಳಿ.`,
+  kn: `ಈ ರೀತಿಯ ಕೆಲಸಕ್ಕೆ ಸಾಮಾನ್ಯವಾಗಿ ₹${grouped(usual)} ಆಗುತ್ತದೆ. ₹${grouped(total)} ಬಹಳ ಬೇರೆ ಇದೆ. ತಪ್ಪಾಗಿದ್ದರೆ "hata do" ಎಂದು ಹೇಳಿ.`,
   bn: `₹${grouped(total)} এই ধরনের কাজের সাধারণ ₹${grouped(usual)} থেকে অনেক আলাদা। ভুল হলে "hata do" বলুন।`,
   ta: `₹${grouped(total)} இந்த வகை வேலையின் வழக்கமான ₹${grouped(usual)}-இலிருந்து மிகவும் வேறுபடுகிறது. தவறாக இருந்தால் "hata do" என்று சொல்லுங்கள்.`,
 });

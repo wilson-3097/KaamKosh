@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findNumbers, NUMBER_WORDS, tokenize } from "./numbers.ts";
+import { INDIC_AMBIGUOUS } from "./numbersIndic.ts";
 
 const values = (text: string) => findNumbers(tokenize(text).tokens).map((n) => n.value);
 
@@ -211,7 +212,8 @@ test("NUMBER_WORDS: spot checks from the Hindi table", () => {
 
 test("every key of NUMBER_WORDS parses to its own value", () => {
   // "saath" is also "with": it is a number beside a rupee word, a unit or a currency mark (tested below)
-  const ambiguous = new Set(["saath", "sath"]);
+  // and "ஒரு" is "a" in Tamil, one beside a unit or a rupee word (numbersIndic.ts)
+  const ambiguous = new Set(["saath", "sath", ...INDIC_AMBIGUOUS.split(" ")]);
   for (const [key, value] of NUMBER_WORDS)
     assert.deepEqual(values(ambiguous.has(key) ? `${key} rupaye` : key), [value], key);
 });

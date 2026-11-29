@@ -1,0 +1,818 @@
+[
+  {
+    "id": "nj_hi_01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "नया जॉब, मल्होत्रा जी की क्रेटा, ब्रेक लगाने पर आवाज़ आती है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "New customer Malhotra, not in the list; vehicle Creta not in list either."
+  },
+  {
+    "id": "nj_hi_02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "रेड्डी साहब की स्विफ्ट आई है, एसी से ठंडी हवा नहीं आ रही, नया जॉब बना दो",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Swift exists but belongs to Sharma ji; Reddy is a new customer, so must not match v1."
+  },
+  {
+    "id": "nj_hi_03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "नई गाड़ी आई है, कुलकर्णी जी की एक्टिवा, सेल्फ स्टार्ट नहीं हो रहा",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "No word 'job' at all; 'new vehicle came' means open a job. Activa belongs to Verma ji, Kulkarni is new."
+  },
+  {
+    "id": "nj_hi_04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "नया जॉब खान साहब की स्प्लेंडर, क्लच कड़ा हो गया है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "Known customer and vehicle (Khan sahab Splendor), a fresh complaint."
+  },
+  {
+    "id": "nj_hi_05",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "नया जॉब, चोपड़ा जी की इनोवा, चालीस हज़ार किलोमीटर चल चुकी, सस्पेंशन से खट खट की आवाज़ आ रही है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Trap: 'forty thousand' is kilometres, not money; amount must stay null."
+  },
+  {
+    "id": "nj_hi_06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "नया जॉब पिल्लै जी की सेकंड हैंड बलेनो, दो टायर पंक्चर हैं और हॉर्न भी बंद है, परसों तक देनी है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "due": "day_after",
+      "unknown_customer": true
+    },
+    "note": "'two tyres' is a count, not money; 'parson tak' means day after tomorrow."
+  },
+  {
+    "id": "nj_hi_07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "तिवारी जी का स्कूटर आया है, तीन दिन से स्टार्ट नहीं हो रहा, नया जॉब लिख दो",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Vehicle only 'scooter' with no model; 'three days' is a duration."
+  },
+  {
+    "id": "nj_hi_08",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "नया जॉब बैनर्जी जी की i20, गाड़ी नंबर 4455, गियर बदलने में दिक्कत है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "i20 exists (Iyer ji, plate 7788) but plate 4455 and Banerjee are new; 4455 is not an amount."
+  },
+  {
+    "id": "nj_hi_09",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "नया जॉब शर्मा जी की स्विफ्ट, 2 टायर घिस गए हैं और बैटरी भी कमज़ोर है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Sharma ji with the Swift named picks v1; '2' is a tyre count."
+  },
+  {
+    "id": "nj_hi_10",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "नया जॉब शर्मा जी की वैगनआर, इंजन से तेल टपक रहा है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "WagonR written joined, without the space of the fixture's वैगन आर."
+  },
+  {
+    "id": "nj_hi_11",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "नया जॉब अय्यर जी की आई 20, स्टीयरिंग भारी लग रहा है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "i20 spoken as 'aayi 20' with the number in digits."
+  },
+  {
+    "id": "nj_hi_12",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "हाँ तो... नया जॉब, वो... जैन साहब की ब्रेज़ा, मतलब एसी का ब्लोअर बहुत शोर कर रहा है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Fillers 'haan to', 'vo', 'matlab'; Jain sahab is new."
+  },
+  {
+    "id": "nj_hi_13",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अरे सुनो, एक नया जॉब लिखना, पटेल जी की ऑल्टो, ऊँ... साइलेंसर बहुत आवाज़ कर रहा है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "Opening 'are suno' and a mid-sentence 'oon'."
+  },
+  {
+    "id": "nj_hi_14",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "नया जॉब शर्मा जी का, गाड़ी की एसी गैस ख़त्म हो गई है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift v1 and WagonR v2 open and no vehicle named: ambiguous."
+  },
+  {
+    "id": "nj_hi_15",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "नया काम, मेहता जी के घर पंखा बहुत धीमा चल रहा है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "Solo electrician; Mehta ji is c3. 'Naya kaam' for 'new job'."
+  },
+  {
+    "id": "nj_hi_16",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "नया जॉब, सक्सेना जी के यहाँ गीज़र गरम नहीं कर रहा",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Saxena ji is not in the solo list."
+  },
+  {
+    "id": "nj_hi_17",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "नया जॉब, नायर जी के घर तीन स्विच जल गए हैं, दो पंखे भी देखने हैं",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "Quantities three and two are counts, not rupees."
+  },
+  {
+    "id": "nj_hi_18",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "नया जॉब कपूर जी का, फ्लैट 204, एमसीबी बार बार ट्रिप हो रही है",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Flat number 204 is not an amount; Kapoor ji is new."
+  },
+  {
+    "id": "nj_hi_19",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "गुप्ताजी की दुकान में लाइट झिलमिला रही है, नया जॉब",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "'Guptaji' joined; job text comes first, 'naya job' at the end."
+  },
+  {
+    "id": "nj_hi_20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "वो... नया जॉब डालो, बोस जी, मतलब बोस जी के घर बेडरूम की लाइट झपक रही है, कल तक करना है",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null,
+      "due": "tomorrow"
+    },
+    "note": "Name repeated after a filler; 'kal tak' means due tomorrow."
+  },
+  {
+    "id": "nj_hg_01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "naya job, Mishra ji ki Splendor, chain bahut awaaz kar rahi hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Same shape as the example but Mishra is not in the list; Splendor is Khan sahab's."
+  },
+  {
+    "id": "nj_hg_02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Bhatia sahab ki Bullet aayi hai, silencer se dhuan bahut nikal raha hai, naya job",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Customer first, 'naya job' last."
+  },
+  {
+    "id": "nj_hg_03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "ek naya job daal do, Naidu garu ki Baleno, AC se paani tapak raha hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "South Indian honorific 'garu'."
+  },
+  {
+    "id": "nj_hg_04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "naya kaam Qureshi sahab ke ghar, geyser ka thermostat kharab lagta hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Qureshi is new in the solo shop."
+  },
+  {
+    "id": "nj_hg_05",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "naya job Rastogi ji ki Honda City, do tyre puncture hain aur teen din se self nahi le raha",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "'do', 'teen' are a count and days; amount must stay null."
+  },
+  {
+    "id": "nj_hg_06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero ka naya job, panch hazaar km chal gayi, steering mein play aa gaya hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "Trap: 'panch hazaar km' is distance, not money."
+  },
+  {
+    "id": "nj_hg_07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Yadav ji ke yahan naya job, do tubelight aur ek exhaust fan kharab hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "Counts of items."
+  },
+  {
+    "id": "nj_hg_08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Pandey ji ka naya job, teesri manzil pe wiring jal gayi hai, teen number flat",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "'teen number flat' is a flat number, not an amount."
+  },
+  {
+    "id": "nj_hg_09",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "new job Fernandes ji ki Scooty, number 7342, brake jam ho raha hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Plate 7342 must not become an amount; code-mixed 'new job'."
+  },
+  {
+    "id": "nj_hg_10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Dubey ji ki Dzire 6021 ka naya job, wiper chalta nahi",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "Plate digits 6021 match Dubey's Dzire; not an amount."
+  },
+  {
+    "id": "nj_hg_11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Gupta ji ki dukaan ka naya job, 3 phase meter mein spark aa raha hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "'3 phase' is a technical term, not money."
+  },
+  {
+    "id": "nj_hg_12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "naya job, Ansari ji ki Apache RTR 160, 2 saal purani, chain sprocket ghis gaya",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Model number 160 and age 2 years are not money."
+  },
+  {
+    "id": "nj_hg_13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "naya job Sharmaji ki Wagon R, clutch pedal kadak hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "'Sharmaji' joined and 'Wagon R' spaced."
+  },
+  {
+    "id": "nj_hg_14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "naya job Joshee ji ki Pulsar, headlight baar baar fuse ho raha hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "Spelling variant Joshee for Joshi."
+  },
+  {
+    "id": "nj_hg_15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "naya job, Nayar sahab ke ghar, inverter ki battery backup nahi de rahi",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "Nayar is a common spelling of Nair; assumes the owner means Nair ji (c6)."
+  },
+  {
+    "id": "nj_hg_16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "naya job Khan saab ki Splender, kick nahi lag rahi",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "saab for sahab and Splender for Splendor."
+  },
+  {
+    "id": "nj_hg_17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "haan.. toh.. naya job likhna, wo Desai ji ki Ertiga, haan Ertiga, aage se thak thak ki awaaz",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Many fillers and a repeated vehicle name."
+  },
+  {
+    "id": "nj_hg_18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "achha suno, naya job, wo Rao ji.. Rao ji ke yahan, matlab wahan ka main switchboard garam ho raha hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "Self-repeat of the name."
+  },
+  {
+    "id": "nj_hg_19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "ek second.. naya job, Iyer ji ki i20, haan i20, gearbox mein jhatke aa rahe hain",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "Fillers with a repeated vehicle."
+  },
+  {
+    "id": "nj_hg_20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "naya job Menon ji ka, umm, doorbell aur gate light dono kaam nahi kar rahe, aaj hi dekhna hai",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "due": "today",
+      "unknown_customer": true
+    },
+    "note": "Menon is new; 'aaj hi' means due today."
+  },
+  {
+    "id": "nj_en_01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "New job, Nambiar sir's Honda Shine, front brake is dragging",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Indian-English 'sir'; Nambiar not in list."
+  },
+  {
+    "id": "nj_en_02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Please open a new job for Mr Bajwa's Thar, power steering is very heavy",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Polite 'please open a new job'."
+  },
+  {
+    "id": "nj_en_03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "New job for Patel ji's Alto, the engine light is on and the car shakes at idle",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "Known customer and vehicle, English complaint."
+  },
+  {
+    "id": "nj_en_04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "New job at Hegde sir's house, the water pump motor is not starting",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Hegde is new in the solo shop."
+  },
+  {
+    "id": "nj_en_05",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "New job, Gill sahab's Scorpio, three tyres are worn out and one wiper blade is missing",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Counts only."
+  },
+  {
+    "id": "nj_en_06",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "New job at Mehta ji's, two ceiling fans are humming and the bedroom switchboard is loose",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "Mehta ji is c3 in the solo shop."
+  },
+  {
+    "id": "nj_en_07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Singh ji's Bolero, new job, it has done forty thousand kilometres and the clutch is slipping",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "Trap: forty thousand is distance, not rupees."
+  },
+  {
+    "id": "nj_en_08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "New job for Shetty madam, one geyser and one inverter, both are not working since last Sunday",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "'Madam' honorific; counts of devices."
+  },
+  {
+    "id": "nj_en_09",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "New job, D'Souza uncle's Santro, plate ending 5309, headlight is dim",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Apostrophe in the name; 'uncle' as an honorific; plate digits."
+  },
+  {
+    "id": "nj_en_10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "new job Joshi ji's Pulsar 9090, kick starter slipping",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "Plate 9090 of Joshi's Pulsar; lowercase, no punctuation like speech-to-text."
+  },
+  {
+    "id": "nj_en_11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "New job at Bose ji's, flat 3B, 2 sockets in the kitchen are sparking",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "Flat 3B and a count of 2."
+  },
+  {
+    "id": "nj_en_12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "new job Lobo sir, 1 BHK in Sector 9, MCB keeps tripping",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "'1 BHK' and 'Sector 9' are not amounts."
+  },
+  {
+    "id": "nj_en_13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "New job, Sarma ji's Swift, rear parking sensor is beeping",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Spelling variant Sarma for Sharma."
+  },
+  {
+    "id": "nj_en_14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "New job, Khan sahib's Splendor, tail light not working",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "sahib for sahab."
+  },
+  {
+    "id": "nj_en_15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "New job for Gupta-ji, shop shutter motor is not working",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "Hyphenated Gupta-ji."
+  },
+  {
+    "id": "nj_en_16",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "New job for Sharma ji, the car is overheating",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR open and no vehicle named: ambiguous."
+  },
+  {
+    "id": "nj_en_17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Okay so, new job, um, Pawar sir's Brezza, the, uh, AC compressor clutch is making noise",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "English fillers um, uh, okay so."
+  },
+  {
+    "id": "nj_en_18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "yes yes new job write, Chatterjee babu's Alto, no, Alto 800, engine misfire, you know",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Self-correction of the model to Alto 800; Alto belongs to Patel ji but Chatterjee is new; 800 is not money."
+  },
+  {
+    "id": "nj_en_19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Hello, new job, uh, Rao ji's place, the geyser, I mean the water heater, is leaking",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "Self-correction of a word, customer Rao ji is c7."
+  },
+  {
+    "id": "nj_en_20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "new job, Sinha sir's house, haan the gate light and doorbell both dead, need to finish by tomorrow",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "due": "tomorrow",
+      "unknown_customer": true
+    },
+    "note": "Mixed Hindi filler 'haan'; Sinha is new; due tomorrow."
+  }
+]

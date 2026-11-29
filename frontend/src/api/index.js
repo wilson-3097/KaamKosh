@@ -155,10 +155,10 @@ export const api = {
    * @param {import("./types.js").SayRequest} request
    * @returns {Promise<import("./types.js").SayResponse>}
    */
-  say: ({ screen, source, text, audio, job_id, create, hold, in_cancel_window, client_id }) =>
+  say: ({ screen, source, text, audio, job_id, create, lang, hold, in_cancel_window, client_id }) =>
     call(
       "say",
-      [{ screen, source, text, audio, job_id, create, hold, in_cancel_window }],
+      [{ screen, source, text, audio, job_id, create, lang, hold, in_cancel_window }],
       true,
       client_id,
     ),

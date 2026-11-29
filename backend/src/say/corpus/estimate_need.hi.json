@@ -1,0 +1,883 @@
+[
+  {
+    "id": "est_hi_01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "पटेल जी की ऑल्टो का रेडिएटर लीक कर रहा है, नया लगवाना पड़ेगा, 4500 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "radiator need with estimate, digits inside Devanagari"
+  },
+  {
+    "id": "est_hi_02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "खान साहब की स्प्लेंडर का क्लच प्लेट घिस गया है, नया डालना पड़ेगा, 1200 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "worn clutch plate on a two-wheeler"
+  },
+  {
+    "id": "est_hi_04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "अय्यर जी की आई ट्वेंटी के सस्पेंशन में आवाज़ आ रही है, बॉल जॉइंट बदलना होगा, 2800 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "symptom then need then price; badalna hoga is a need, not done"
+  },
+  {
+    "id": "est_hi_05",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "जोशी जी की पल्सर का सेल्फ स्टार्टर खराब है, नया चाहिए, पौने दो हज़ार लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1750,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "paune do hazaar = 1750"
+  },
+  {
+    "id": "est_hi_06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "गुप्ता जी के यहाँ इन्वर्टर की बैटरी कमज़ोर है, नई चाहिए, साढ़े चौदह हज़ार लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 14500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "saadhe chaudah hazaar = 14500"
+  },
+  {
+    "id": "est_hi_07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "दुबे जी की डिज़ायर का टाइमिंग बेल्ट बदलना है, सवा तीन हज़ार लगेगा",
+    "expect": {
+      "ref": "v8",
+      "amount": 3250,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "sawa teen hazaar = 3250; Dzire job is completed in the list, so intent (update vs new job) left open"
+  },
+  {
+    "id": "est_hi_08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "शर्मा जी की स्विफ्ट का अल्टरनेटर खराब निकला, पाँच हज़ार पाँच सौ लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 5500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "compound number words; vehicle named so Sharma ji resolves to Swift"
+  },
+  {
+    "id": "est_hi_09",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "सिंह जी की बोलेरो में शॉकर्स बदलने पड़ेंगे, ₹6,500 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 6500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "rupee sign and thousands comma"
+  },
+  {
+    "id": "est_hi_10",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "नायर जी के घर एसी का कंप्रेसर खराब है, 9500 लगेगा",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 9500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "electrician AC compressor, bare digits, no verb of need"
+  },
+  {
+    "id": "est_hi_11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "थॉमस जी की एक्सेस का कार्बोरेटर बदलना है, Rs. 1800 लगेंगे",
+    "expect": {
+      "ref": "v9",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Latin Rs. prefix inside Devanagari; Access job is completed in the list, so intent left open"
+  },
+  {
+    "id": "est_hi_12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "शर्मा जी की वैगन आर का क्लच बदलना पड़ेगा, 7,500 रुपये लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 7500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "vehicle disambiguates Sharma ji to WagonR; comma digits"
+  },
+  {
+    "id": "est_hi_13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "खान साहेब की स्प्लेंडर की चेन स्प्रोकेट घिस गई है, नई डालनी होगी, 900 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "साहेब spelling variant of साहब"
+  },
+  {
+    "id": "est_hi_14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "अइयर जी की आई20 का स्टीयरिंग रैक खराब है, नया लगेगा, 12000 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 12000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "अइयर for अय्यर, आई20 for आई ट्वेंटी"
+  },
+  {
+    "id": "est_hi_15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "शर्माजी के घर का बिजली का मीटर जल गया है, नया लगाना है, 2200 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 2200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "शर्माजी joined; solo shop has one Sharma ji so no ambiguity"
+  },
+  {
+    "id": "est_hi_16",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "जोशीजी की पल्सर का क्लच कैबल टूट गया है, नया डालना है, 350 लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "joined name, कैबल spelling of केबल"
+  },
+  {
+    "id": "est_hi_17",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अरे वो पटेल जी की ऑल्टो, मतलब, फ्यूल पंप खराब है, नया लगाना पड़ेगा, करीब दो हज़ार लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 2000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "fillers and करीब (approx) before the number"
+  },
+  {
+    "id": "est_hi_18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "यादव जी के यहाँ, हाँ, वो पंखे की मोटर, अम्म, जल गई है, नई चाहिए, चार सौ लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 400,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "hesitations mid-sentence, small amount"
+  },
+  {
+    "id": "est_hi_19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "शर्मा जी का, अं, गाड़ी का साइलेंसर फट गया है, नया लगाना पड़ेगा, तीन हज़ार लगेंगे",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji with no vehicle named: Swift v1 or WagonR v2"
+  },
+  {
+    "id": "est_hi_20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "वो कपूर जी की इनोवा, मतलब, ब्रेक डिस्क खराब है, नए चाहिए, छह हज़ार लगेंगे",
+    "expect": {
+      "ref": null,
+      "amount": 6000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in the shop list; intent left open (new_job or ask-to-create)"
+  },
+  {
+    "id": "est_hn_01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero ka clutch plate ghis gaya hai, naya dalna padega, 4000 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "plain need plus will-cost"
+  },
+  {
+    "id": "est_hn_02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Verma ji ki Activa ka variator belt kharab hai, naya chahiye, 1100 lagenge",
+    "expect": {
+      "ref": "v10",
+      "amount": 1100,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Verma ji has no open job; intent left open (update vs new job)"
+  },
+  {
+    "id": "est_hn_03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Bose ji ke ghar ka geyser ka element jal gaya hai, naya lagana hoga, 800 lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "burnt element, need not done"
+  },
+  {
+    "id": "est_hn_04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Patel ji ki Alto ka shocker leak kar raha hai, dono badalne padenge, 5000 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 5000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "badalne padenge is a need, the amount is for both shockers"
+  },
+  {
+    "id": "est_hn_05",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Dubey ji ki Dzire ka silencer gal gaya hai, naya dalna hai, dhai hazaar lagega",
+    "expect": {
+      "ref": "v8",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "dhai hazaar = 2500; Dzire job is completed in the list, so intent left open"
+  },
+  {
+    "id": "est_hn_06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji ki i20 ka clutch set badalna padega, saadhe aath hazaar lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "saadhe aath hazaar = 8500"
+  },
+  {
+    "id": "est_hn_07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Rao ji ke yahan panel ka MCB board naya lagana hai, paune do hazaar lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 1750,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "paune do hazaar = 1750"
+  },
+  {
+    "id": "est_hn_08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Khan sahab ki Splendor ka piston kit badalna padega, saadhe teen hazaar lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "saadhe teen hazaar = 3500"
+  },
+  {
+    "id": "est_hn_09",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Sharma ji ki Swift ka alternator kharab hai, naya chahiye, Rs 6500 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 6500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Rs prefix, vehicle names Swift"
+  },
+  {
+    "id": "est_hn_10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Gupta ji ke ghar ki earthing theek karni hai, ₹1,800 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "rupee sign with comma; karni hai = to be done"
+  },
+  {
+    "id": "est_hn_11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Joshi ji ki Pulsar ka rear shocker bad ho gaya, new lagana padega, 3,200 rupaye lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 3200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "English words mixed in, comma digits"
+  },
+  {
+    "id": "est_hn_12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji ki Access ka self motor jal gaya hai, 2400 lagega",
+    "expect": {
+      "ref": "v9",
+      "amount": 2400,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "no explicit need word, jal gaya hai + lagega; Access job is completed in the list, so intent left open"
+  },
+  {
+    "id": "est_hn_13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sharmaji ki Swift ka radiator fan motor kharab hai, naya chahiye, 3800 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 3800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Sharmaji joined; Swift named"
+  },
+  {
+    "id": "est_hn_14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab ki Splendor ka kick rod toot gaya hai, naya dalna hai, 700 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 700,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "saab spelling for sahab"
+  },
+  {
+    "id": "est_hn_15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Iyer sir ki i20 ka brake disc ghis gaya hai, dono naye chahiye, 4800 lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 4800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Iyer sir instead of Iyer ji"
+  },
+  {
+    "id": "est_hn_16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Mehta saab ke ghar ki inverter battery weak hai, nayi lagani padegi, 11000 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 11000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Mehta saab for Mehta ji"
+  },
+  {
+    "id": "est_hn_17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Haan toh woh Sharma ji ki WagonR hai na, usme, matlab, steering rack kharab nikla, naya lagana padega, chhe hazaar lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 6000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "long lead-in with fillers, WagonR picks v2"
+  },
+  {
+    "id": "est_hn_18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Acha suno, Nair ji ke yahan, umm, motor ka bearing kharab hai, naya dalna padega, bol do 1500 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "bol do as a filler, not an instruction"
+  },
+  {
+    "id": "est_hn_19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Arre woh Sharma ji ka, matlab gaadi ka, clutch cable toot gaya hai, naya dalna hai, 600 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 600,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji with no vehicle named: ambiguous between v1 and v2"
+  },
+  {
+    "id": "est_hn_20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Woh Malhotra ji ki Creta, haan, usme suspension kharab hai, naya set chahiye, 15000 lagega",
+    "expect": {
+      "ref": null,
+      "amount": 15000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in the list; intent left open"
+  },
+  {
+    "id": "est_en_01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Singh ji's Bolero needs a new clutch plate, it will cost 3000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "plain English need and will-cost"
+  },
+  {
+    "id": "est_en_02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "The radiator of Patel ji's Alto is leaking, a new one is needed, 4500 will be required",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "will be required as the estimate marker; possessive after the object"
+  },
+  {
+    "id": "est_en_03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji's house wiring is very old, it has to be changed, it will cost 20000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 20000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "large amount for a whole-house job"
+  },
+  {
+    "id": "est_en_04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Iyer ji's i20 has a worn out ball joint, replacement is needed, will cost around 2500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "around marks an approximation, still estimate 2500"
+  },
+  {
+    "id": "est_en_05",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Dubey ji's Dzire needs a new timing belt, it will cost three thousand rupees",
+    "expect": {
+      "ref": "v8",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "number words in English; Dzire job is completed in the list, so intent left open"
+  },
+  {
+    "id": "est_en_06",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Rao ji's AC compressor is gone, we will need eight thousand five hundred",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 8500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "we will need <amount> as the estimate phrase"
+  },
+  {
+    "id": "est_en_07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Khan sahab's Splendor needs a new chain set, about twelve hundred will be needed",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "twelve hundred = 1200"
+  },
+  {
+    "id": "est_en_08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Joshi ji's Pulsar clutch plates are worn out, a new set will cost two and a half thousand",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "two and a half thousand = 2500"
+  },
+  {
+    "id": "est_en_09",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Sharma ji's Swift alternator is faulty, new one needed, Rs. 6,500 will be needed",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 6500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Rs. with comma; Swift named"
+  },
+  {
+    "id": "est_en_10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Yadav ji's geyser element is burnt, need to replace it, will cost 900 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 900,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "need to replace it = need, not done"
+  },
+  {
+    "id": "est_en_11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji's Access needs a new carburettor, 1800 will be required",
+    "expect": {
+      "ref": "v9",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "British spelling carburettor; Access job is completed in the list, so intent left open"
+  },
+  {
+    "id": "est_en_12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Sharma ji ki WagonR needs a new clutch cable, 650 lagega",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 650,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "mixed Hindi-English (lang corrected to hinglish), WagonR resolves Sharma ji"
+  },
+  {
+    "id": "est_en_13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Singhji's Bolero front shockers are leaking, replacement needed, 6000 it will cost",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 6000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Singhji joined; amount placed before it will cost"
+  },
+  {
+    "id": "est_en_14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Iyer sir's i20, brake discs are finished, new chahiye, 5200 lagenge",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 5200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Iyer sir variant, mixed Hindi-English (lang corrected to hinglish), discs finished = worn out"
+  },
+  {
+    "id": "est_en_15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Sharmaji's house meter is burnt, new meter needed, it will be 2200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 2200,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "it will be 2200 is a quote, not a payment; solo Sharma ji is one person"
+  },
+  {
+    "id": "est_en_16",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab's Splendor needs a new piston kit, will cost 3500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "Khan saab variant"
+  },
+  {
+    "id": "est_en_17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "So, um, Patel ji's Alto, the, you know, fuel pump has failed, we will need a new one, around 2000 it will come",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 2000,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "hesitations, it will come = will cost"
+  },
+  {
+    "id": "est_en_18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Okay listen, Bose ji's place, the main MCB board is damaged, so we need to change it, will cost 1750",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 1750,
+      "amount_kind": "estimate",
+      "payment": null
+    },
+    "note": "lead-in words, place instead of ghar"
+  },
+  {
+    "id": "est_en_19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Uh, Sharma ji's car, the silencer has rusted through, new one needed, 3000 will be needed",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ambiguous": true
+    },
+    "note": "car not named: Swift v1 or WagonR v2"
+  },
+  {
+    "id": "est_en_20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Actually, Kulkarni sir's flat, the geyser, the thermostat is gone, needs a new one, 600 it will cost",
+    "expect": {
+      "ref": null,
+      "amount": 600,
+      "amount_kind": "estimate",
+      "payment": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in the solo list; intent left open"
+  }
+]

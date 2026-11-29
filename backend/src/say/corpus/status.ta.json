@@ -1,0 +1,619 @@
+[
+  {
+    "id": "st-ta-01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சிங் ஐயா பொலேரோ வேலை முடிஞ்சுது, வண்டி குடுத்துட்டேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed"
+    },
+    "note": "vandi kuduthuten = delivered"
+  },
+  {
+    "id": "st-ta-02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "கான் சார் ஸ்ப்ளெண்டர், செயின் செட் மாத்தியாச்சு, ஆயிரத்து ஐநூறு ரூபாய், வண்டி ரெடி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "ready = completed, number in words"
+  },
+  {
+    "id": "st-ta-03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஜோஷி அண்ணாவோட பல்சர், பார்ட்ஸ் இன்னும் வரலை, வெயிட்டிங்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "case ending -oda on name"
+  },
+  {
+    "id": "st-ta-04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "மேத்தா வீட்டுல ஃபேன் வேலை இன்னும் முடியலை",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "in_progress"
+    },
+    "note": "not complete yet"
+  },
+  {
+    "id": "st-ta-05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்டோ கிளட்ச் பிளேட் ஆர்டர் பண்ணிருக்கேன், மூவாயிரம் ரூபாய் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "waiting_parts",
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "part ordered; aagum = will cost"
+  },
+  {
+    "id": "st-ta-06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி வண்டி வேலை முடிஞ்சுது, எண்ணூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "status": "completed",
+      "amount": 800
+    },
+    "note": "Sharma ji with no vehicle named, two open jobs"
+  },
+  {
+    "id": "st-ta-07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "நாயர் சார் வீட்டுல கீசர் வேலை ஆரம்பிச்சாச்சு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "in_progress"
+    },
+    "note": "started"
+  },
+  {
+    "id": "st-ta-08",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "அய்யர் ஐயா ஐ இருபது வேலை நடந்துட்டு இருக்கு, இன்னும் ரெண்டு நாள் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "in_progress"
+    },
+    "note": "i20 said as i-irubathu; two more days is not money"
+  },
+  {
+    "id": "st-ta-09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "துபே ஜி டிசையர் சர்வீஸ் முடிஞ்சுது, ௨௫௦௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed",
+      "amount": 2500
+    },
+    "note": "Tamil numerals"
+  },
+  {
+    "id": "st-ta-10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "தாமஸ் அண்ணா அக்சஸ் ஆயில் மாத்தியாச்சு ௪௫௦ ரூபாய், வண்டியை எடுத்துட்டு போயிட்டாங்க",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": 450
+    },
+    "note": "customer took the vehicle = delivered"
+  },
+  {
+    "id": "st-ta-11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "போஸ் சார் வீட்டுல வயரிங் வேலை ஆரம்பிச்சோம், ௪௫௦௦ ரூபாய் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "in_progress",
+      "amount": 4500,
+      "amount_kind": "estimate"
+    },
+    "note": "started, estimate"
+  },
+  {
+    "id": "st-ta-12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா பிரேக் ஷூ பார்ட்ஸ் வரணும், ௩௫௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "waiting_parts",
+      "amount": 350
+    },
+    "note": "parts yet to come"
+  },
+  {
+    "id": "st-ta-13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "யாதவ் ஜி ஃபேன் வேலை முடிஞ்சுது ௬௦௦",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "completed",
+      "amount": 600
+    },
+    "note": "bare numeral after the job is the amount"
+  },
+  {
+    "id": "st-ta-14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ வேலை நடக்குது, ௩௫௦௦ ரூபாய் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress",
+      "amount": 3500,
+      "amount_kind": "estimate"
+    },
+    "note": "in progress with estimate"
+  },
+  {
+    "id": "st-ta-15",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ராவ் சார் இன்வெர்ட்டர் பேட்டரி வரலை, காத்திருக்கோம், ௭௦௦௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts",
+      "amount": 7000
+    },
+    "note": "waiting for battery"
+  },
+  {
+    "id": "st-ta-16",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "௧௨௦௦ ரூபாய்க்கு ஐயர் ஐயா ஐ20 வேலை முடிஞ்சுது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "completed",
+      "amount": 1200
+    },
+    "note": "amount first, with -ukku; numerals 1200"
+  },
+  {
+    "id": "st-ta-17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "கான் சார் ஸ்ப்ளெண்டர் வேலை முடிஞ்சுது 900 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "typical STT output"
+  },
+  {
+    "id": "st-ta-18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "பட்டேல் ஜி ஆல்டோ இன்னும் ரெடி ஆகலை",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "not ready yet = not complete"
+  },
+  {
+    "id": "st-ta-19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஜோஷி ஐயா பல்சர் பார்ட்ஸ் வெயிட்டிங் 1200 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": 1200
+    },
+    "note": "no verb, telegraphic"
+  },
+  {
+    "id": "st-ta-20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "குப்தா ஜி கடையில டியூப் லைட் வேலை முடிஞ்சுது, 600 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 600
+    },
+    "note": "shop at the dukaan"
+  },
+  {
+    "id": "st-ta-21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "சர்மா சார் வீட்டுல எம்சிபி மாத்திட்டேன், 350 ரூபாய், வேலை முடிஞ்சுது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "status": "completed",
+      "amount": 350
+    },
+    "note": "spelling Sarma"
+  },
+  {
+    "id": "st-ta-22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி ஸ்விஃப்ட் வேலை ஆரம்பிச்சாச்சு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "in_progress"
+    },
+    "note": "vehicle named, picks v1"
+  },
+  {
+    "id": "st-ta-23",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி வேகன் ஆர் டெலிவரி பண்ணிட்டோம், 3500 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "completed",
+      "amount": 3500
+    },
+    "note": "WagonR as vegan aar"
+  },
+  {
+    "id": "st-ta-24",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "தாமஸ் அக்சஸ் வேலை இன்னும் முடியல, 2 நாள்ல ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "in_progress",
+      "amount": null
+    },
+    "note": "2 days is not money"
+  },
+  {
+    "id": "st-ta-25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ பிரேக் பேட் மாத்திட்டேன், வொர்க் கம்ப்ளீட்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed"
+    },
+    "note": "work complete in English words"
+  },
+  {
+    "id": "st-ta-26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ஐயர் சார் ஐ20 ஏசி கம்ப்ரசர் ஸ்பேர் வெயிட்டிங்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "waiting for spare"
+  },
+  {
+    "id": "st-ta-27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "துபே ஜி டிசையர் கிளட்ச் பிளேட் ஆர்டர் போட்டிருக்கேன், பார்ட் வந்ததும் வொர்க் பண்ணணும்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "waiting_parts"
+    },
+    "note": "ordered, will work when part arrives"
+  },
+  {
+    "id": "st-ta-28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "மேத்தா சார் வீட்டுல கீசர் எலிமெண்ட் மாத்தியாச்சு, வொர்க் டன், ஆயிரத்து இருநூறு ரூபாய் யுபிஐ பண்ணிட்டாங்க",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 1200,
+      "payment": "received"
+    },
+    "note": "paid by UPI"
+  },
+  {
+    "id": "st-ta-29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்டோ சர்வீஸ் இன் ப்ராக்ரஸ்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "in progress"
+  },
+  {
+    "id": "st-ta-30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நாயர் சார் வீட்டுல ஸ்விட்ச் போர்டு வொர்க் ஸ்டார்ட் பண்ணிட்டேன்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "in_progress"
+    },
+    "note": "started"
+  },
+  {
+    "id": "st-ta-31",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா பஞ்சர் போட்டாச்சு, வண்டி ரெடி, ஐம்பது ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "completed",
+      "amount": 50
+    },
+    "note": "puncture done"
+  },
+  {
+    "id": "st-ta-32",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sir Splendor vandi ready, chain set maathitten, 900 rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "st-ta-33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Joshi anna Pulsar parts innum varala, waiting",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "Tanglish waiting"
+  },
+  {
+    "id": "st-ta-34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Yadav sir veetula fan work mudinjiduchu",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "completed"
+    },
+    "note": "done"
+  },
+  {
+    "id": "st-ta-35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero velai nadandhutu irukku",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress"
+    },
+    "note": "in progress"
+  },
+  {
+    "id": "st-ta-36",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto velai innum mudiyala",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "not complete yet"
+  },
+  {
+    "id": "st-ta-37",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Rao sir inverter battery order pannirukken, vandhadhum fix pannanum, 6500 aagum",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts",
+      "amount": 6500,
+      "amount_kind": "estimate"
+    },
+    "note": "ordered, estimate"
+  },
+  {
+    "id": "st-ta-38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji WagonR delivery pannitom, 3500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "completed",
+      "amount": 3500
+    },
+    "note": "delivered"
+  },
+  {
+    "id": "st-ta-39",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji vandi ready, vandhu eduthukalam",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "status": "completed"
+    },
+    "note": "no vehicle named, ambiguous"
+  },
+  {
+    "id": "st-ta-40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ஐயர் சார் i20 வேலை முடிஞ்சுது, car ready",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "completed"
+    },
+    "note": "mixed script"
+  },
+  {
+    "id": "st-ta-41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "குப்தா ஜி shop-ல tube light வேலை complete, 600 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 600
+    },
+    "note": "mixed script"
+  },
+  {
+    "id": "st-ta-42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "துபே ஜி Dzire spare part வரலை, still waiting",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "waiting_parts"
+    },
+    "note": "mixed script"
+  },
+  {
+    "id": "st-ta-43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "தாமஸ் அண்ணா Access வேலை start பண்ணிட்டோம்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "in_progress"
+    },
+    "note": "started"
+  },
+  {
+    "id": "st-ta-44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "போஸ் சார் வீட்டுல wiring வேலை இன்னும் pending, முடியலை",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "in_progress",
+      "payment": null
+    },
+    "note": "pending here means the work, not the payment"
+  },
+  {
+    "id": "st-ta-45",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி Swift வேலை முடிஞ்சுது, 1500 ரூபாய் bill",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "vehicle named"
+  }
+]

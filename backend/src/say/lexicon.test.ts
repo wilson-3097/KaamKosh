@@ -113,9 +113,10 @@ test("every list is non-empty, holds no empty phrase, and holds only normalised 
     assert.ok(list.length > 0, `${name} is empty`);
     for (const p of list as Phrase[]) {
       assert.ok(p.length > 0 && p.every((w) => w !== ""), `${name} has an empty phrase`);
+      // a stem ends in *: the word before it is what is normalised
       assert.deepEqual(
-        toks(p.join(" ")).map((t) => t.norm),
-        p,
+        toks(p.join(" ").replaceAll("*", "")).map((t) => t.norm),
+        p.map((w) => w.replaceAll("*", "")),
         `${name}: ${p.join(" ")} is not normalised`,
       );
     }

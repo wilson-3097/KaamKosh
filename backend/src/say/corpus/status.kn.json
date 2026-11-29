@@ -1,0 +1,624 @@
+[
+  {
+    "id": "st-kn-01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್ ಕೆಲಸ ಮುಗೀತು, ಗಾಡಿ ಕೊಟ್ಟಾಯ್ತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "delivered, no amount, Sharma+Swift"
+  },
+  {
+    "id": "st-kn-02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರ ಸ್ಪ್ಲೆಂಡರ್ ಚೈನ್ ಸೆಟ್ ಹಾಕಿ ಮುಗಿಸಿದೆ, ಒಂಬೈನೂರು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "completed with amount in words"
+  },
+  {
+    "id": "st-kn-03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಸರ್... ಅಯ್ಯರ್ ಸರ್ ಐ ಟ್ವೆಂಟಿಗೆ ಪಾರ್ಟ್ಸ್ ಬರೋಕೆ ಕಾಯ್ತಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "false start, waiting for parts"
+  },
+  {
+    "id": "st-kn-04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಅಣ್ಣನ ಆಲ್ಟೋ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಕೆಲಸ ಶುರು ಮಾಡಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "started work"
+  },
+  {
+    "id": "st-kn-05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಕೆಲಸ ಇನ್ನೂ ಮುಗಿದಿಲ್ಲ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress"
+    },
+    "note": "not complete yet -> in_progress"
+  },
+  {
+    "id": "st-kn-06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಅವರ ಮನೆ ವೈರಿಂಗ್ ಕೆಲಸ ಮುಗೀತು, ಮೂರು ಸಾವಿರದ ಐನೂರು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 3500
+    },
+    "note": "electrician completed, 3500 in words"
+  },
+  {
+    "id": "st-kn-07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಅವರ ಮನೆ ಫ್ಯಾನ್ ಕೆಲಸ ನಡೀತಿದೆ, ಇನ್ನೂ ಮುಗಿದಿಲ್ಲ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress"
+    },
+    "note": "in progress"
+  },
+  {
+    "id": "st-kn-08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಅವರ ಗೀಸರ್ ಎಲಿಮೆಂಟ್ ಬರೋಕೆ ಕಾಯ್ತಿದ್ದೀನಿ, ಇನ್ನೂರು ರೂಪಾಯಿ ಆಗ್ತದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "waiting_parts",
+      "amount": 200
+    },
+    "note": "waiting parts with amount"
+  },
+  {
+    "id": "st-kn-09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ದುಬೆ ಅವರ ಡಿಜೈರ್ ಸರ್ವಿಸ್ ಮುಗೀತು, ೨೨೦೦ ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed",
+      "amount": 2200
+    },
+    "note": "Kannada digits, completed"
+  },
+  {
+    "id": "st-kn-10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಸರ್ ಆಕ್ಸೆಸ್ ಗಾಡಿ ಕೊಟ್ಟಾಯ್ತು, ೪೫೦ ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "delivered and money came"
+  },
+  {
+    "id": "st-kn-11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಬ್ರೇಕ್ ಶೂ ಕೆಲಸ ಶುರು, ೩೫೦ ರೂಪಾಯಿ ಆಗ್ತದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "in_progress",
+      "amount": 350
+    },
+    "note": "started, amount said"
+  },
+  {
+    "id": "st-kn-12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಅವರ ಪಲ್ಸರ್ ಪಾರ್ಟ್ಸ್ ಬಂದಿಲ್ಲ, ಕಾಯ್ತಿದ್ದೀನಿ, ೮೦೦ ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "amount": 800
+    },
+    "note": "waiting parts with amount"
+  },
+  {
+    "id": "st-kn-13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಅಂಗಡಿ ೩ ಟ್ಯೂಬ್ ಲೈಟ್ ಹಾಕಿ ಮುಗಿಸಿದೆ, ೬೦೦ ರೂಪಾಯಿ ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 600,
+      "payment": "pending"
+    },
+    "note": "3 is a count not money; 600 pending"
+  },
+  {
+    "id": "st-kn-14",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಸರ್ ಮನೆ ಸ್ವಿಚ್ ಬೋರ್ಡ್ ಕೆಲಸ ನಡೀತಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "in_progress"
+    },
+    "note": "in progress, no amount; relabelled from native_digits (no digit in text)"
+  },
+  {
+    "id": "st-kn-15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಅವರ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಕೆಲಸ ಮುಗೀತು, ೧೨೦೦೦ ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "completed",
+      "amount": 12000
+    },
+    "note": "completed, large amount"
+  },
+  {
+    "id": "st-kn-16",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಅವರ ಕೆಲಸ ಮುಗೀತು, ೧೫೦೦ ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "ambiguous: Sharma ji has Swift and WagonR, no vehicle named, so ref null"
+  },
+  {
+    "id": "st-kn-17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರ ಸ್ಪ್ಲೆಂಡರ್ ಕೆಲಸ ಮುಗಿದಿದೆ 900 ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "typical STT output"
+  },
+  {
+    "id": "st-kn-18",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ ಇನ್ನೂ ಪೂರ್ತಿ ಆಗಿಲ್ಲ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "not yet complete -> in_progress; relabelled from latin_digits (no digit in text)"
+  },
+  {
+    "id": "st-kn-19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ ಐ20 AC ಗ್ಯಾಸ್ ಪಾರ್ಟ್ಸ್ ಗೆ ಕಾಯ್ತಿದೆ, 8000 ರೂಪಾಯಿ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts",
+      "amount": 8000,
+      "amount_kind": "estimate"
+    },
+    "note": "waiting parts, 'aagutte' = will come to (estimate)"
+  },
+  {
+    "id": "st-kn-20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಗಾಡಿ ಕೊಟ್ಟೆ, 3500 ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "delivered, money received"
+  },
+  {
+    "id": "st-kn-21",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ಗಾಡಿ ಪಾರ್ಟ್ಸ್ ಗೆ ಕಾಯ್ತಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "waiting_parts"
+    },
+    "note": "ambiguous Sharma, no vehicle, so ref null; relabelled from latin_digits (no digit in text)"
+  },
+  {
+    "id": "st-kn-22",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಅವರ ಮನೆ ಗೀಸರ್ ಕೆಲಸ ಶುರು ಮಾಡಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "in_progress"
+    },
+    "note": "started; relabelled from latin_digits (no digit in text)"
+  },
+  {
+    "id": "st-kn-23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಸರ್ ಮನೆ MCB ಬದಲಾಯಿಸಿ ಮುಗಿಸಿದೆ, 350 ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 350
+    },
+    "note": "completed with amount"
+  },
+  {
+    "id": "st-kn-24",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಅವರ ಇನ್ವರ್ಟರ್ ಕೆಲಸ ಮುಗಿದಿಲ್ಲ, 2500 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress",
+      "amount": 2500,
+      "amount_kind": "estimate"
+    },
+    "note": "not complete, estimate said"
+  },
+  {
+    "id": "st-kn-25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅವರ ಆಕ್ಸೆಸ್ ಆಯಿಲ್ ಚೇಂಜ್ ಕಂಪ್ಲೀಟ್ ಆಯ್ತು, ಬಿಲ್ ನಾನೂರ ಐವತ್ತು ರೂಪಾಯಿ, ಯುಪಿಐ ಮಾಡಿದ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "completed, UPI paid"
+  },
+  {
+    "id": "st-kn-26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ದುಬೆ ಸರ್ ಡಿಜೈರ್ ಬ್ಯಾಟರಿ ವೇಟಿಂಗ್ ಫಾರ್ ಪಾರ್ಟ್ಸ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "waiting_parts"
+    },
+    "note": "English phrase in Kannada script"
+  },
+  {
+    "id": "st-kn-27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಪಂಕ್ಚರ್ ವರ್ಕ್ ಸ್ಟಾರ್ಟ್ ಮಾಡಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "in_progress"
+    },
+    "note": "started"
+  },
+  {
+    "id": "st-kn-28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಅವರ ಪಲ್ಸರ್ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಪಾರ್ಟ್ಸ್ ಬರ್ಬೇಕು, ಅಡ್ವಾನ್ಸ್ ಐನೂರು ತಗೊಂಡಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts",
+      "paid_now": 500
+    },
+    "note": "waiting parts, advance taken"
+  },
+  {
+    "id": "st-kn-29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಫ್ಯಾನ್ ಕೆಪಾಸಿಟರ್ ಚೇಂಜ್ ಮಾಡಿ ಕಂಪ್ಲೀಟ್, ಬಿಲ್ ನೂರಾ ಇಪ್ಪತ್ತು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 120
+    },
+    "note": "completed, bill 120"
+  },
+  {
+    "id": "st-kn-30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಸರ್ ಮೀಟರ್ ವರ್ಕ್ ಇನ್ ಪ್ರೋಗ್ರೆಸ್ ಇದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "in_progress"
+    },
+    "note": "in progress"
+  },
+  {
+    "id": "st-kn-31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಸರ್ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಪಾರ್ಟ್ಸ್ ವೇಟಿಂಗ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "waiting_parts"
+    },
+    "note": "waiting parts"
+  },
+  {
+    "id": "st-kn-32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji avara Swift kelsa mugiyitu, gaadi kottaytu",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "Kanglish completed"
+  },
+  {
+    "id": "st-kn-33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheb Splendor chain set haaki mugsidde, 900 rupayi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "Kanglish completed with amount"
+  },
+  {
+    "id": "st-kn-34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel anna Alto clutch plate kelsa shuru madidini",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "Kanglish started"
+  },
+  {
+    "id": "st-kn-35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer sir i20 ge parts bartidilla, wait madtidini",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "Kanglish waiting parts"
+  },
+  {
+    "id": "st-kn-36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta avara mane fan kelsa innu mugidilla",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "in_progress"
+    },
+    "note": "Kanglish not complete yet"
+  },
+  {
+    "id": "st-kn-37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Yadav avara mane MCB badalaayisi mugsidde, 350 rupayi baki ide",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "completed",
+      "amount": 350,
+      "payment": "pending"
+    },
+    "note": "Kanglish completed, balance pending"
+  },
+  {
+    "id": "st-kn-38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair avara geyser element baro varege wait, 1200 aagutte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "waiting_parts",
+      "amount": 1200,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish waiting parts, estimate"
+  },
+  {
+    "id": "st-kn-39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಕೆಲಸ complete ಆಯ್ತು, bill 3500, UPI ಮಾಡಿದ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "completed, UPI paid"
+  },
+  {
+    "id": "st-kn-40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಸರ್ i20 ಗೆ parts ಬರ್ಬೇಕು, ಕಾಯ್ತಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "waiting parts"
+  },
+  {
+    "id": "st-kn-41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಅವರ Alto ಕೆಲಸ ಇನ್ನೂ pending ಇದೆ, ಪೂರ್ತಿ ಆಗಿಲ್ಲ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "'pending' means the work, not payment (trap)"
+  },
+  {
+    "id": "st-kn-42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅವರ Access ಬ್ರೇಕ್ ಶೂ ಕೆಲಸ ಶುರು ಮಾಡಿದ್ದೀನಿ, 600 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "in_progress",
+      "amount": 600,
+      "amount_kind": "estimate"
+    },
+    "note": "started, estimate"
+  },
+  {
+    "id": "st-kn-43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಜಿ ಮನೆ wiring ಕೆಲಸ ಮುಗೀತು, 2500 ರೂಪಾಯಿ ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "completed",
+      "amount": 2500,
+      "payment": "pending"
+    },
+    "note": "completed, balance pending"
+  },
+  {
+    "id": "st-kn-44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಸರ್ inverter ಕೆಲಸ ನಡೀತಿದೆ, ನಾಳೆ ಮುಗಿಸ್ತೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "in_progress",
+      "due": "tomorrow"
+    },
+    "note": "in progress now, due tomorrow"
+  },
+  {
+    "id": "st-kn-45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಕುಮಾರ್ ಅವರ ಮನೆ switch board ಕೆಲಸ ಮುಗೀತು, 800 ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "status": "completed",
+      "amount": 800
+    },
+    "note": "customer Kumar not in the shop list, so ref null"
+  }
+]
