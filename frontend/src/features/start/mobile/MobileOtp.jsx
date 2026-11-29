@@ -52,7 +52,7 @@ export default function MobileOtp() {
 
   return (
     <MobileShell header="brand" body={BODY} onSubmit={() => submit()}>
-      <MBackLink to="/login" state={{ mobile, from }}>
+      <MBackLink to="/login" replace state={{ mobile, from }}>
         {t("m.start.changeNumber")}
       </MBackLink>
       <PageTitle24>{t("m.start.enterOtp")}</PageTitle24>

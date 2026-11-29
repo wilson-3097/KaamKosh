@@ -1,11 +1,13 @@
 // The manager's Home on the phone (meena-home). U5.
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api } from "@/api";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MPendingBanner } from "@/components/ts/m/MPending.jsx";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
 import { pendingOf } from "@/data/derive.js";
 import { useJobs, usePendingCostRequests, useSummary } from "@/data/queries.js";
+import { takeDecide } from "@/features/job/returnFocus.js";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
@@ -39,8 +41,17 @@ export default function MobileHome() {
   const summary = useSummary();
   const jobs = useJobs();
   const data = summary.data;
-  const requests = usePendingCostRequests(data?.tiles?.open);
+  const { requests } = usePendingCostRequests(data?.tiles?.open);
   const owed = pendingOf(jobs.data?.jobs ?? []);
+
+  // Back from the reasons sheet: the keyboard returns to the "No" it came from.
+  const cardsShown = requests.length > 0;
+  useEffect(() => {
+    if (!cardsShown) return;
+    const updateId = takeDecide();
+    if (updateId === null) return;
+    document.querySelector(`[data-update="${updateId}"] a`)?.focus({ preventScroll: true });
+  }, [cardsShown]);
 
   // present() shows the answer with Undo and reads the lists again.
   const confirm = useMutation({

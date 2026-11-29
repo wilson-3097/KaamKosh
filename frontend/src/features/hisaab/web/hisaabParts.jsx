@@ -95,7 +95,7 @@ export function TwinChart({ legend, months }) {
         months={months.map((m) => ({
           ...m,
           earnedText: m.earnedText ?? money(m.earned),
-          spentText: m.spentText ?? money(m.spent),
+          spentText: m.spent == null ? null : (m.spentText ?? money(m.spent)),
         }))}
       />
     </>

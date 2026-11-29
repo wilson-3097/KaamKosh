@@ -116,6 +116,7 @@ const SUGGESTION = {
   fontFamily: "inherit",
   cursor: "pointer",
 };
+const SUGGESTION_CONTENT = { ...SUGGESTION, boxSizing: "content-box" };
 const SUGGESTION_DOT = {
   width: "6px",
   height: "6px",
@@ -218,12 +219,19 @@ export function SuggestionList({ children }) {
 }
 
 /**
- * SuggestionChip({ onClick, children, ...rest })
+ * SuggestionChip({ onClick, box = "border", children, ...rest })
  * A <button type="button"> pill: a 6px coral dot, then the question text (13px white).
+ * box "content": the solo Hisaab chips (en-web-imran-hisaab), 50px.
  */
-export function SuggestionChip({ onClick, children, ...rest }) {
+export function SuggestionChip({ onClick, box = "border", children, ...rest }) {
   return (
-    <button {...rest} type="button" className="kk-hover-dark" style={SUGGESTION} onClick={onClick}>
+    <button
+      {...rest}
+      type="button"
+      className="kk-hover-dark"
+      style={box === "content" ? SUGGESTION_CONTENT : SUGGESTION}
+      onClick={onClick}
+    >
       <span aria-hidden="true" style={SUGGESTION_DOT} />
       {children}
     </button>

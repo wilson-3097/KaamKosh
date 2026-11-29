@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
@@ -60,16 +60,17 @@ describe("MobileAsk mic", () => {
     expect(await screen.findByText("kitna kamaya")).toBeTruthy();
   });
 
-  it("opens the voice loop's explainer before the first recording", async () => {
+  it("asks the voice loop for its explainer, and Allow records with the Ask engine", async () => {
     writeStored("kk.micAsked", null);
-    const startListening = vi.fn();
+    const explainMic = vi.fn();
+    const submitText = vi.fn();
     const spy = vi.spyOn(api, "ask");
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <LanguageProvider initial="en">
           <MemoryRouter>
-            <StaticVoice name="idle" value={{ startListening }}>
+            <StaticVoice name="idle" value={{ explainMic, submitText }}>
               <MobileAsk />
             </StaticVoice>
           </MemoryRouter>
@@ -77,7 +78,72 @@ describe("MobileAsk mic", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
-    await waitFor(() => expect(startListening).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(explainMic).toHaveBeenCalledTimes(1));
     expect(spy).not.toHaveBeenCalled();
+    // Allow: the voice loop sets kk.micAsked and calls back.
+    writeStored("kk.micAsked", true);
+    await act(async () => explainMic.mock.calls[0][0].onAllow());
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "kitna kamaya" }));
+    expect(submitText).not.toHaveBeenCalled();
+  });
+
+  it("Type instead focuses the Ask text box", async () => {
+    writeStored("kk.micAsked", null);
+    const explainMic = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial="en">
+          <MemoryRouter>
+            <StaticVoice name="idle" value={{ explainMic }}>
+              <MobileAsk />
+            </StaticVoice>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    await waitFor(() => expect(explainMic).toHaveBeenCalledTimes(1));
+    act(() => explainMic.mock.calls[0][0].onType());
+    expect(document.activeElement?.tagName).toBe("INPUT");
+  });
+
+  it("words the by-payment rows: received, pending and none", async () => {
+    const messages = [
+      { id: 1, role: "user", text: "q", reply: null, result: null, at: "x" },
+      {
+        id: 2,
+        role: "app",
+        text: "t",
+        reply: { en: "By payment.", hi: "पेमेंट।" },
+        result: {
+          kind: "table",
+          period: { from: "2026-11-01", to: "2026-11-28" },
+          measure: "earned",
+          rows: [
+            { label: "received", jobs: 2, value: 500 },
+            { label: "pending", jobs: 1, value: 300 },
+            { label: "none", jobs: 1, value: 100 },
+          ],
+        },
+        at: "x",
+      },
+    ];
+    vi.spyOn(api, "chat").mockResolvedValue({ messages });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial="en">
+          <MemoryRouter>
+            <StaticVoice name="idle">
+              <MobileAsk />
+            </StaticVoice>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    for (const word of ["Received", "Pending", "No payment noted"]) {
+      expect(await screen.findByText(word)).toBeTruthy();
+    }
   });
 });

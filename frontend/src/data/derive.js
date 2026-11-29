@@ -202,7 +202,14 @@ export function timelineOf(detail, { showRemoved = true } = {}) {
     (a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id - b.id,
   );
   const shown = showRemoved ? all : all.filter((item) => !item.deleted_at);
-  const out = [{ kind: "opened", id: "opened", at: all[0]?.at ?? job?.at ?? null }, ...shown];
+  // With no live update left, the card was opened at the job's own time (or earlier, when a removed
+  // update is older): the time of a removed update is not when the job was opened.
+  const live = all.filter((item) => !item.deleted_at);
+  let openedAt = all[0]?.at ?? job?.at ?? null;
+  if (live.length === 0 && job?.at) {
+    openedAt = all[0] && Date.parse(all[0].at) < Date.parse(job.at) ? all[0].at : job.at;
+  }
+  const out = [{ kind: "opened", id: "opened", at: openedAt }, ...shown];
   if (job?.confirmed) {
     out.push({
       kind: "confirmed",
@@ -245,7 +252,10 @@ export function moneyRows(detail) {
   if (job.payment === "received" || job.payment === "pending") {
     rows.push({ id: "payment", amount: job.total, old: null, state: job.payment });
   }
-  rows.push({ id: "total", amount: job.total, old: null, state: null });
+  // A total of 0 with nothing charged is "no amount yet", not a charge of zero.
+  if (job.total !== 0 || charged) {
+    rows.push({ id: "total", amount: job.total, old: null, state: null });
+  }
   return rows;
 }
 

@@ -13,7 +13,8 @@ import { barPct, passportFacts } from "@/data/derive.js";
 import { usePassport } from "@/data/queries.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileFrame from "@/layouts/MobileFrame.jsx";
-import { istDay, jobsCount } from "@/lib/format.js";
+import { jobsCount, monthYearLocal } from "@/lib/format.js";
+import { RECENT_ROWS } from "../recentRows.js";
 
 // raju-passport: the page, the hero, the two counts, the rows and the footnote.
 const PAGE = {
@@ -76,21 +77,6 @@ const STAMP = {
   employer: { tone: "success", icon: "shield-check", key: "stamp.employer" },
 };
 
-/**
- * "Jun 2026" / "जून 2026": the artboards write the month in the screen's script on this page.
- * FOUNDATION: monthYear() is Latin in both languages (right for "Customer since"), so the
- * passport takes its month names from the date.* strings.
- */
-function useMonthYear() {
-  const t = useT();
-  const { lang } = useLang();
-  return (value) => {
-    const [year, month] = istDay(value).split("-");
-    const name = t(`date.${lang === "hi" ? "month" : "monthShort"}.${Number(month)}`);
-    return `${name} ${year}`;
-  };
-}
-
 function Stat({ label, value }) {
   return (
     <MCard pad="14" gap="2">
@@ -103,11 +89,14 @@ function Stat({ label, value }) {
 function Content({ page }) {
   const t = useT();
   const { lang } = useLang();
-  const monthYear = useMonthYear();
   const facts = passportFacts(page);
   const trade = pickLine(lang, page.trade);
-  const since = facts.since ? t("m.shop.passport.since", { month: monthYear(facts.since) }) : "";
-  const rows = [...page.rows].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const since = facts.since
+    ? t("m.shop.passport.since", { month: monthYearLocal(lang, facts.since) })
+    : "";
+  const rows = [...page.rows]
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, RECENT_ROWS);
   // The API sends no work by type today: the card is drawn only when it does.
   const types = Array.isArray(page.work_types) ? page.work_types : [];
   const mostJobs = Math.max(0, ...types.map((type) => type.jobs));
@@ -154,7 +143,7 @@ function Content({ page }) {
                 <div key={`${row.at}-${index}`} style={index === 0 ? ROW : ROW_NEXT}>
                   {work ? <span style={ROW_WORK}>{work}</span> : null}
                   <span style={ROW_META}>
-                    {[row.vehicle, monthYear(row.at)].filter(Boolean).join(" · ")}
+                    {[row.vehicle, monthYearLocal(lang, row.at)].filter(Boolean).join(" · ")}
                   </span>
                   <div>
                     <MBadge tone={stamp.tone} icon={stamp.icon}>
@@ -185,7 +174,15 @@ export default function MobilePassport() {
   if (query.data) {
     content = <Content page={query.data} />;
   } else if (query.error?.code === "not_found") {
-    content = <p style={MESSAGE}>{t("m.shop.passport.notFound")}</p>;
+    content = (
+      <div style={HERO}>
+        <span style={EYEBROW}>
+          <Icon name="shield-check" size={18} stroke="var(--ink-display)" strokeWidth={1.75} />
+          {t("m.shop.passport.eyebrow")}
+        </span>
+        <p style={MESSAGE}>{t("m.shop.passport.notFound")}</p>
+      </div>
+    );
   } else if (query.isError) {
     const offline = query.error?.code === "network";
     content = (

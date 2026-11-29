@@ -165,6 +165,12 @@ describe("route guards", () => {
     await waitFor(() => expect(path()).toBe("/language"));
   });
 
+  it("keeps the address of a signed-in page through /language when no language is chosen", async () => {
+    open("/jobs/37?x=1", { lang: null });
+    await waitFor(() => expect(path()).toBe("/language"));
+    expect(screen.getByTestId("from").textContent).toBe("/jobs/37?x=1");
+  });
+
   it("sends someone signed out to /login", async () => {
     open("/");
     await waitFor(() => expect(path()).toBe("/login"));
@@ -399,7 +405,7 @@ describe("addresses", () => {
   it.each([
     [{ data: { jobs: [{ id: 11 }, { id: 3 }] }, error: null }, "/jobs/11"],
     [{ data: { jobs: [] }, error: null }, "/jobs"],
-    [{ data: undefined, error: new Error("not_found") }, "/jobs"],
+    [{ data: undefined, error: Object.assign(new Error("x"), { code: "not_found" }) }, "/jobs"],
   ])("opens the newest job of a phone customer (%#)", async (customer, expected) => {
     queries.customer = customer;
     await expectAt("/customers/8", { me: person("solo") }, expected);

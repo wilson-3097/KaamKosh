@@ -284,6 +284,18 @@ describe("WebShell", () => {
     );
   });
 
+  it("draws the account pill 50px for a solo worker and 48px for a team", () => {
+    const height = () => screen.getByRole("button", { name: "Account menu" }).style.height;
+    show(web(), { me: IMRAN });
+    expect(height()).toBe("50px");
+    cleanup();
+    show(web(), { me: MEENA });
+    expect(height()).toBe("48px");
+    cleanup();
+    show(web(), { me: RAJU });
+    expect(height()).toBe("48px");
+  });
+
   it("holds the page in the main landmark", () => {
     show(web(), { me: IMRAN });
     expect(within(screen.getByRole("main")).getByText("page")).toBeTruthy();

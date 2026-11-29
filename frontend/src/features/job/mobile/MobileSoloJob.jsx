@@ -17,7 +17,7 @@ import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import { clock24, money, monthDay, weekdayDate } from "@/lib/format.js";
+import { dateTime, money, monthDay } from "@/lib/format.js";
 import FieldEditSheet from "./FieldEditSheet.jsx";
 
 const BODY = { padding: "20px", gap: "12px" };
@@ -145,8 +145,7 @@ export default function MobileSoloJob() {
             title
           )}
         </PageTitle24>
-        {/* FOUNDATION: dateTime() joins date and time with " · " but en-imran-job draws "Sat, Nov 28, 11:40" */}
-        <span style={WHEN}>{`${weekdayDate(lang, started)}, ${clock24(started)}`}</span>
+        <span style={WHEN}>{dateTime(lang, started, { joiner: ", " })}</span>
       </div>
       <div style={BADGES}>
         {status ? (

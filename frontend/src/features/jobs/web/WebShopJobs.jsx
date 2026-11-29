@@ -77,6 +77,17 @@ export default function WebShopJobs({ now }) {
   const madeId = voice.response?.card?.is_new ? (voice.highlightJobId ?? null) : null;
 
   const list = jobs.data?.jobs;
+  // When the vehicle's open job has no live update the answer leaves it out: find it in the list.
+  const historyJobId =
+    history?.job?.id ??
+    (history
+      ? (list?.find(
+          (job) =>
+            job.status !== "completed" &&
+            job.customer === voice.response?.card?.about?.customer &&
+            job.vehicle === aboutVehicle,
+        )?.id ?? null)
+      : null);
   const counts = shopTabs(list, today);
 
   let subtitle;
@@ -119,7 +130,7 @@ export default function WebShopJobs({ now }) {
     side = <EarlierVisitsCard vehicle={aboutVehicle} visits={history.visits} />;
   } else if (!manager && list) {
     side = <WithYouCard jobs={withYou(list, me)} from={from} />;
-  } else if (!board) {
+  } else if (manager && !board) {
     side = <TeamTodayCard />;
   }
 
@@ -158,7 +169,7 @@ export default function WebShopJobs({ now }) {
         {shown.length === 0 ? (
           <span style={NO_MATCH}>{t(list.length === 0 ? "w.shop.empty" : "w.shop.noMatch")}</span>
         ) : (
-          <JobsTable jobs={shown} now={today} highlightId={history?.job?.id ?? null} from={from} />
+          <JobsTable jobs={shown} now={today} highlightId={historyJobId} from={from} />
         )}
       </>
     );

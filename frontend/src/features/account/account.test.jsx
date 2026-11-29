@@ -224,12 +224,12 @@ describe("the web account menu", () => {
     rememberMobile("9000000001");
     show(web());
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const menu = screen.getByRole("menu", { name: "Account menu" });
+    const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByText("Imran")).toBeTruthy();
     expect(within(menu).getByText("Electrician · works alone · +91 90000 00001")).toBeTruthy();
     expect(within(menu).getByRole("group", { name: "Language" })).toBeTruthy();
-    expect(within(menu).getByRole("menuitem", { name: "My work" })).toBeTruthy();
-    expect(within(menu).getByRole("menuitem", { name: "Log out" })).toBeTruthy();
+    expect(within(menu).getByRole("link", { name: "My work" })).toBeTruthy();
+    expect(within(menu).getByRole("button", { name: "Log out" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement.textContent).toBe("हिं"));
   });
 
@@ -238,17 +238,17 @@ describe("the web account menu", () => {
     const pill = screen.getByRole("button", { name: "Account menu" });
     fireEvent.click(pill);
     fireEvent.keyDown(document.activeElement, { key: "Escape" });
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(pill);
   });
 
   it("closes on a press outside, not inside", () => {
     show(web());
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    fireEvent.pointerDown(screen.getByRole("menu"));
-    expect(screen.getByRole("menu")).toBeTruthy();
+    fireEvent.pointerDown(screen.getByRole("dialog"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.pointerDown(screen.getByRole("main"));
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("toggles from the pill", () => {
@@ -256,16 +256,16 @@ describe("the web account menu", () => {
     const pill = screen.getByRole("button", { name: "Account menu" });
     fireEvent.pointerDown(pill);
     fireEvent.click(pill);
-    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.pointerDown(pill);
     fireEvent.click(pill);
-    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("logs out to /login", async () => {
     show(web());
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     await waitFor(() => expect(path()).toBe("/login"));
     expect(state.logout).toHaveBeenCalledTimes(1);
   });
@@ -283,9 +283,9 @@ describe("the web account menu", () => {
   it("switches the language and stays open", () => {
     show(web());
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const menu = screen.getByRole("menu");
+    const menu = screen.getByRole("dialog");
     fireEvent.click(within(menu).getByRole("button", { name: "हिं" }));
     expect(document.documentElement.lang).toBe("hi");
-    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

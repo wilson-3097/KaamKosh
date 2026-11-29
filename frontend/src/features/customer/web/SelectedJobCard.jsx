@@ -81,8 +81,7 @@ function factsOf(detail, lang) {
   const live = [...(detail.timeline ?? [])]
     .filter((item) => !item.deleted_at)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id);
-  // FOUNDATION: the API sends transcript_t, diagnosis_t and work_done_t (both scripts) but the
-  // TimelineItem typedef lacks them; the plain field (as said) stands in when a pair is missing.
+  // The plain field (as said) stands in when a pair is null.
   const said = (item, key) => {
     const pair = item[`${key}_t`];
     return pair ? pickLine(lang, pair) : (item[key] ?? "");

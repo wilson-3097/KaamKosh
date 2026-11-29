@@ -1,7 +1,6 @@
 // The "Why not?" menu under a cost request's No (en-web-meena-cost): three reasons, one of
 // which is sent with the refusal. Escape and a press outside close it, and the keyboard goes
 // back to the No button (Popover does both).
-import { useEffect, useRef } from "react";
 import { Popover } from "@/components/ts/Popover.jsx";
 import { useT } from "@/i18n/index.jsx";
 
@@ -51,12 +50,6 @@ export const REASONS = ["customer_refused", "wrong_amount", "not_needed"];
  */
 export default function ReasonMenu({ open, onClose, anchorRef, onPick }) {
   const t = useT();
-  const first = useRef(null);
-
-  // The keyboard starts on the first reason (Popover would pick the last button).
-  useEffect(() => {
-    if (open) first.current?.focus({ preventScroll: true });
-  }, [open]);
 
   const move = (event) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -72,16 +65,16 @@ export default function ReasonMenu({ open, onClose, anchorRef, onPick }) {
       open={open}
       onClose={onClose}
       anchorRef={anchorRef}
+      initialFocus="first"
       role="menu"
       aria-label={t("w.home.whyNot")}
       style={MENU}
       onKeyDown={move}
     >
       <span style={HEADING}>{t("w.home.whyNot")}</span>
-      {REASONS.map((reason, at) => (
+      {REASONS.map((reason) => (
         <button
           key={reason}
-          ref={at === 0 ? first : undefined}
           type="button"
           role="menuitem"
           className="kk-hover-surface"

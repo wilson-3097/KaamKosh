@@ -148,9 +148,19 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
       onClose();
     }
+    // Tabbing out of the menu closes it, so the keyboard is never left on the page body.
+    const node = menuRef.current;
+    function onFocusOut(event) {
+      if (node?.contains(event.relatedTarget) || anchorRef.current?.contains(event.relatedTarget)) {
+        return;
+      }
+      onClose();
+    }
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer, true);
+    node?.addEventListener("focusout", onFocusOut);
     return () => {
+      node?.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer, true);
     };
@@ -160,7 +170,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
   return (
     <div
       ref={menuRef}
-      role="menu"
+      role="dialog"
       aria-label={t("shell.accountMenu")}
       className="kk-fade-in"
       style={menuStyle(place)}
@@ -202,20 +212,13 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       </div>
       <div style={LINKS}>
         {hasMyWork ? (
-          <Link
-            to="/my-work"
-            role="menuitem"
-            onClick={onClose}
-            className="kk-hover-surface"
-            style={ITEM}
-          >
+          <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ITEM}>
             <Icon name="shield-check" size={18} stroke="var(--ink)" strokeWidth={1.75} />
             {t("shell.mywork")}
           </Link>
         ) : null}
         <button
           type="button"
-          role="menuitem"
           onClick={leave}
           disabled={leaving}
           aria-busy={leaving ? true : undefined}

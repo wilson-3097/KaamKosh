@@ -34,7 +34,7 @@ export default function MobileLogin() {
   const signupOffered = health.data?.features?.includes("signup") === true;
 
   const next = () => {
-    if (ready) navigate("/login/otp", { state: { mobile, from: state?.from } });
+    if (ready) navigate("/login/otp", { replace: true, state: { mobile, from: state?.from } });
   };
 
   return (
@@ -45,6 +45,8 @@ export default function MobileLogin() {
           value={mobile}
           onChange={setMobile}
           placeholder={t("m.start.mobilePlaceholder")}
+          // Arriving from "Change number": the keyboard goes back to the number.
+          autoFocus={typeof state?.mobile === "string"}
         />
       </MField>
       <MButton type="submit" variant="primary" size="56" disabled={!ready}>

@@ -63,7 +63,11 @@ function SignedIn({ wrap: Wrap }) {
   const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (!chosen) return <Navigate to="/language" replace />;
+  if (!chosen) {
+    return (
+      <Navigate to="/language" replace state={{ from: `${location.pathname}${location.search}` }} />
+    );
+  }
   // The address (with its view, filter and month) is kept, so the login ends where the person was going.
   if (status !== "in") {
     return (

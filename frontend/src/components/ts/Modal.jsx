@@ -6,7 +6,10 @@ import { useLayoutEffect, useRef } from "react";
  * column or the web root element), with a focus trap, Escape to close and a scrim.
  * `scrim` is a colour (SCRIM, SCRIM_WEB) or a style object for the scrim; `scrimTap` is "close"
  * (a tap on the scrim calls `onClose`) or "none". Name the layer with `labelledBy` (the id of its
- * heading) or with `label`. The children draw the sheet or the dialog themselves.
+ * heading) or with `label`. `scrimLabel` (optional, with scrimTap "close"): the scrim is then a
+ * button with that accessible name (a closable scrim named "Close"); without it the scrim is a
+ * plain div. `fallbackFocus` (optional, a function returning an element): where the keyboard goes on close
+ * when the opener is gone (a button that unmounted, as the type dock's Send does). The dialog carries aria-modal="true". The children draw the sheet or the dialog themselves.
  */
 export function Modal({
   open,
@@ -16,6 +19,8 @@ export function Modal({
   labelledBy,
   scrim,
   scrimTap = "close",
+  scrimLabel,
+  fallbackFocus,
   children,
 }) {
   const returnTo = useRef(null);
@@ -33,10 +38,25 @@ export function Modal({
       }}
     >
       <Dialog.Portal container={host ?? undefined}>
-        <Dialog.Overlay data-part="scrim" className="kk-fade-in" style={scrimStyle} />
+        {scrimLabel && scrimTap === "close" ? (
+          // No onClick: Radix's pointer-down-outside already calls onOpenChange(false).
+          <Dialog.Overlay asChild>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={scrimLabel}
+              data-part="scrim"
+              className="kk-btn-reset kk-fade-in"
+              style={scrimStyle}
+            />
+          </Dialog.Overlay>
+        ) : (
+          <Dialog.Overlay data-part="scrim" className="kk-fade-in" style={scrimStyle} />
+        )}
         <Dialog.Content
           aria-describedby={undefined}
           tabIndex={-1}
+          aria-modal="true"
           // The canvas draws no ring on open: focus starts on the dialog itself, not its first control.
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -46,7 +66,8 @@ export function Modal({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const el = returnTo.current;
-            if (el?.isConnected && el !== document.body) el.focus({ preventScroll: true });
+            const target = el?.isConnected && el !== document.body ? el : fallbackFocus?.();
+            target?.focus?.({ preventScroll: true });
           }}
           onPointerDownOutside={scrimTap === "none" ? (event) => event.preventDefault() : undefined}
           // A zero-height block, not display: contents: an element with no box cannot take focus.

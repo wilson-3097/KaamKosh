@@ -26,7 +26,8 @@ const COLUMN = {
   fontFamily: FONT,
   color: "var(--ink)",
   position: "relative",
-  overflow: "hidden",
+  // clip, not hidden: focus inside a sheet that is still sliding up must not scroll the column
+  overflow: "clip",
 };
 // --pt is the drawn top padding; kk-safe-top adds the notch inset to it.
 const HEADER = {
@@ -117,7 +118,9 @@ function AppHeader() {
   const avatarRef = useRef(null);
   const pillKey = me.role === "technician" ? "mywork" : "hisaab";
   const pill = sections.find((item) => item.key === pillKey) ?? null;
-  const onPillPage = pill !== null && sectionAt(pathname) === pill.key;
+  const onPillPage =
+    pill !== null &&
+    (sectionAt(pathname) === pill.key || (pill.key === "hisaab" && sectionAt(pathname) === "ask"));
 
   return (
     <>

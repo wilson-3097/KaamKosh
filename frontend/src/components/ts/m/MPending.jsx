@@ -29,7 +29,15 @@ const BANNER_14 = {
   textDecoration: "none",
   color: "var(--ink)",
 };
-const BANNER_LABEL = { flex: "1", fontSize: "16px", fontWeight: "500" };
+const BANNER_LABEL = {
+  flex: "1",
+  minWidth: "0",
+  fontSize: "16px",
+  fontWeight: "500",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
 const BANNER_VALUE = { fontSize: "17px", fontWeight: "600" };
 
 // en-imran-hisaab.

@@ -104,7 +104,13 @@ function RestingDock({ screen, job, hint, onType, onSpeak }) {
           </span>
           <span style={TYPE_LABEL}>{t("voice.dock.type")}</span>
         </button>
-        <button type="button" className="kk-btn-reset" style={SPEAK} onClick={onSpeak}>
+        <button
+          type="button"
+          className="kk-btn-reset"
+          style={SPEAK}
+          data-dock-primary=""
+          onClick={onSpeak}
+        >
           <span className="kk-hover-primary" style={SPEAK_CIRCLE}>
             <Icon name="mic" size={36} stroke="#ffffff" strokeWidth={2} />
           </span>
@@ -168,6 +174,7 @@ function TypeDock({ screen, job, text, setText, noMic, busy, onSend, onSpeak, on
         {t("voice.type.label")}
         <MTextArea
           ref={box}
+          data-dock-primary=""
           value={text}
           onChange={(next) => setText(textFrom(next))}
           onKeyDown={onKeyDown}

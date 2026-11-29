@@ -75,7 +75,15 @@ export default function VoicePanel({ screen = "jobs", jobId = null, context = nu
         : null;
   const look = useReplyLook("web");
   const focusComposer = useCallback(() => input.current?.focus(), []);
-  const { onAction, onRow } = useReplyActions(look, { focusComposer });
+  const { onAction: act, onRow } = useReplyActions(look, { focusComposer });
+  // OK closes the reply: the keyboard goes back to the text box instead of the page body.
+  const onAction = useCallback(
+    (actionId) => {
+      act(actionId);
+      if (actionId === "ok") focusComposer();
+    },
+    [act, focusComposer],
+  );
   const micUsable = micAvailable && !micBlocked;
   // While listening and while saving the panel shows only its header and that block.
   const quiet = body === "listening" || body === "thinking";
@@ -108,7 +116,14 @@ export default function VoicePanel({ screen = "jobs", jobId = null, context = nu
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       if (key === "Escape") {
-        if (now === "reply" && !target?.closest('[role="menu"]')) closeSurface(loop);
+        if (now === "reply" && !target?.closest('[role="menu"]')) {
+          closeSurface(loop);
+          // The keyboard was in the reply (or nowhere): it goes back to the text box.
+          const here = document.activeElement;
+          if (!here || here === document.body || here.closest?.("[data-panel-body]")) {
+            input.current?.focus({ preventScroll: true });
+          }
+        }
         return;
       }
       if (key === "/") {

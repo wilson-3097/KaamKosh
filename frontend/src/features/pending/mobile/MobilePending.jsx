@@ -42,7 +42,14 @@ export default function MobilePending() {
     onSuccess: (response) => present(response),
   });
 
-  const hint = t("voice.hint.pending");
+  // The example sentence is built from the first pending job, as the artboard does.
+  const first = pending.jobs?.[0];
+  const hint = t(
+    "voice.hint.pending",
+    first?.customer
+      ? { name: first.customer, amount: first.total }
+      : { name: "Khanna ji", amount: 650 },
+  );
 
   let content;
   if (!jobs && query.isError) {

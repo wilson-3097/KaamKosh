@@ -115,7 +115,7 @@ describe("WebSoloJobs", () => {
 
   it("counts the filters, fills This month and draws No customer as plain text", async () => {
     const { jobs } = await api.jobs();
-    const summary = await api.summary();
+    const hisaab = await api.hisaab();
     const pending = jobs.filter((job) => job.payment === "pending").length;
     vi.spyOn(api, "jobs").mockResolvedValue({
       jobs: [{ ...jobs[0], customer: null, customer_id: null }, ...jobs.slice(1)],
@@ -125,8 +125,8 @@ describe("WebSoloJobs", () => {
     expect(screen.getByRole("button", { name: /^All/ }).textContent).toContain(String(jobs.length));
     expect(screen.getByRole("button", { name: /^Pending/ }).textContent).toContain(String(pending));
     const card = screen.getByText("This month").closest("[data-card]");
-    await waitFor(() => expect(card.textContent).toContain(money(summary.received)));
-    expect(card.textContent).toContain(String(summary.jobs));
+    await waitFor(() => expect(card.textContent).toContain(money(hisaab.earned.value)));
+    expect(card.textContent).toContain(String(hisaab.earned.jobs));
     const plain = screen.getAllByText("No customer")[0];
     expect(plain.closest("a")).toBeNull();
     vi.restoreAllMocks();

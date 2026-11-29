@@ -10,7 +10,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
-import { timelineOf } from "@/data/derive.js";
+import { moneyRows, timelineOf } from "@/data/derive.js";
 import { useJob } from "@/data/queries.js";
 import {
   ConfirmedCard,
@@ -82,6 +82,8 @@ export default function WebShopJob({ now }) {
   }
 
   const { job, neighbors, earlier = [] } = detail;
+  // A total of 0 with nothing charged is "no amount yet": the strip and the Money card say so.
+  const hasTotal = moneyRows(detail).some((row) => row.id === "total");
   const hasRemoved = (detail.timeline ?? []).some((item) => item.deleted_at);
   const showRemoved = removedShown ?? hasRemoved;
   const shownCount = timelineOf(detail, { showRemoved }).filter(
@@ -162,7 +164,7 @@ export default function WebShopJob({ now }) {
               small
             />
             <WStatDivider />
-            <WStatTile label={t("w.job.total")} value={money(job.total)} />
+            <WStatTile label={t("w.job.total")} value={hasTotal ? money(job.total) : NONE} />
             <WStatDivider />
             <WStatTile label={t("reply.fact.payment")} value={payWord ? t(payWord) : NONE} small />
           </WStatGroup>

@@ -175,6 +175,13 @@ describe("jobs", () => {
     expect(gupta.timeline[0]).toMatchObject({ author: "Imran", author_hi: "इमरान", amount: 650 });
   });
 
+  it("a timeline row carries the diagnosis in both scripts", async () => {
+    await loginAs("deepak");
+    const row = (await api.job(136)).timeline[0];
+    expect(row.diagnosis_t).toEqual({ hi: "गैस लीक मिली", en: "Found a gas leak" });
+    expect(row.transcript_t).toBeNull();
+  });
+
   it("answers 404 for another shop's job and 400 for a bad id", async () => {
     await loginAs("imran");
     expect((await failure(api.job(141))).code).toBe("not_found");

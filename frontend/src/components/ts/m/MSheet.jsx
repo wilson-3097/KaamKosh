@@ -62,10 +62,10 @@ export function MGrabber() {
 
 /**
  * MBottomSheet({ open, onClose, scrimTap: "close"|"none", gap: "16px"|"14px", label, labelledBy,
- * host, keyboardInset, children }).
+ * scrimLabel, fallbackFocus, host, keyboardInset, children }).
  * A modal dialog inside the phone column: focus stays in it, Escape calls onClose, and a tap on
  * the scrim calls onClose unless scrimTap is "none". Name it with `labelledBy` (the id of its
- * title) or with `label`. It draws the grabber itself: children start under it.
+ * title) or with `label`. `scrimLabel` makes the scrim a button with that name (see Modal). It draws the grabber itself: children start under it.
  * `host` overrides the column from ColumnHostContext. `keyboardInset` (px, from
  * useKeyboardInset()) lifts the sheet above the on-screen keyboard.
  */
@@ -76,6 +76,8 @@ export function MBottomSheet({
   gap = "16px",
   label,
   labelledBy,
+  scrimLabel,
+  fallbackFocus,
   host,
   keyboardInset = 0,
   children,
@@ -97,6 +99,8 @@ export function MBottomSheet({
       labelledBy={labelledBy}
       scrim={SCRIM_BOX}
       scrimTap={scrimTap}
+      scrimLabel={scrimLabel}
+      fallbackFocus={fallbackFocus}
     >
       <div
         data-part="sheet"

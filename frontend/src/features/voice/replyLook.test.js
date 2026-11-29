@@ -172,6 +172,35 @@ describe("replyLook", () => {
     expect(web.subtitle).toBeNull();
   });
 
+  it("finds the open job of the live answer shape: no status, no job object, a count of earlier visits", () => {
+    const live = clone("history-shop");
+    live.card.list[0].status = null;
+    delete live.card.list[0].job;
+    delete live.receipt;
+    const numberOf = (id) => (id === 141 ? 141 : null);
+    const phone = look("history-shop", "phone", "en", { response: live, numberOf });
+    expect(phone.job).toEqual({ id: 141, number: 141 });
+    expect(phone.subtitle).toBe("Job 141");
+    expect(phone.note.text).toBe("Raju · 10:42 · estimate ₹1,500");
+    expect(phone.visits).toHaveLength(2);
+    const web = look("history-shop", "web", "en", { response: live, numberOf });
+    expect(web.title).toBe("Sharma ji · Swift · 141");
+    // With no earlier-visits count the first row is not guessed to be open.
+    delete live.card.about.count;
+    expect(look("history-shop", "phone", "en", { response: live, numberOf }).job).toBeNull();
+  });
+
+  it("says what to do on a which-job reply whose line only repeats the title", () => {
+    const same = clone("which_job");
+    same.reply = { en: "Which job?", hi: "कौन सा जॉब?" };
+    expect(look("which_job", "phone", "en", { response: same }).line).toBe(
+      "Pick the job for this update.",
+    );
+    expect(look("which_job", "phone", "hi", { response: same }).line).toBe(
+      "इस update के लिए job चुनिए।",
+    );
+  });
+
   it("words the lines", () => {
     for (const lang of ["en", "hi"]) {
       expect(look("saved-shop", "phone", lang).line).toBe(

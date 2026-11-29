@@ -200,9 +200,9 @@ export function monthDay(lang, value, { short = false } = {}) {
   return `${MONTHS.en[d.getUTCMonth()]} ${day}`;
 }
 
-/** "Sat, Nov 28 · 11:40". */
-export function dateTime(lang, value) {
-  return `${weekdayDate(lang, value)} · ${clock24(value)}`;
+/** "Sat, Nov 28 · 11:40" (web customer page); pass { joiner: ", " } for the phone solo job page. */
+export function dateTime(lang, value, { joiner = " · " } = {}) {
+  return `${weekdayDate(lang, value)}${joiner}${clock24(value)}`;
 }
 
 /** "11:40" for today, else "Fri 16:05" ("शुक्र 16:05"). */
@@ -218,13 +218,25 @@ export function monthYear(_lang, value) {
   return `${MONTHS.en[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+/** "Nov 2026" / "नवंबर 2026" (short: "नवं 2026"): the month in the screen's script. */
+export function monthYearLocal(lang, value, { short = false } = {}) {
+  const d = istParts(value);
+  const m = d.getUTCMonth();
+  const name = lang === "hi" ? (short ? MONTHS_SHORT_HI : MONTHS.hi)[m] : MONTHS.en[m];
+  return `${name} ${d.getUTCFullYear()}`;
+}
+
 /** "November 2026" or "नवंबर 2026": the month picker's label (the whole month name, then the year). */
 export function monthYearLong(lang, value = new Date()) {
   return `${monthLabel(lang, value)} ${istParts(value).getUTCFullYear()}`;
 }
 
-/** "Nov 1 – 28, 2026" or "1 – 28 नवंबर 2026"; a range over two months names both. */
-export function rangeLabel(lang, from, to) {
+/**
+ * "Nov 1 – 28, 2026" or "1 – 28 नवंबर 2026"; a range over two months names both.
+ * `{ year: false }` leaves the year out of a range inside one year ("Oct 1 – 31"); a range across
+ * a year end keeps both years.
+ */
+export function rangeLabel(lang, from, to, { year: withYear = true } = {}) {
   const a = istParts(from);
   const b = istParts(to);
   const sameYear = a.getUTCFullYear() === b.getUTCFullYear();
@@ -234,6 +246,10 @@ export function rangeLabel(lang, from, to) {
   const bd = b.getUTCDate();
   const am = MONTHS[lang][a.getUTCMonth()];
   const bm = MONTHS[lang][b.getUTCMonth()];
+  if (!withYear && sameYear) {
+    if (lang === "hi") return sameMonth ? `${ad} – ${bd} ${bm}` : `${ad} ${am} – ${bd} ${bm}`;
+    return sameMonth ? `${am} ${ad} – ${bd}` : `${am} ${ad} – ${bm} ${bd}`;
+  }
   if (lang === "hi") {
     if (sameMonth) return `${ad} – ${bd} ${bm} ${year}`;
     if (sameYear) return `${ad} ${am} – ${bd} ${bm} ${year}`;

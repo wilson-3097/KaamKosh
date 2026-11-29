@@ -23,9 +23,13 @@ export default function EarlierVisitsCard({ vehicle, visits }) {
           <tbody>
             {visits.map((visit) => (
               <tr key={visit.key}>
-                <WTd>{visit.date}</WTd>
+                <WTd>
+                  <span style={{ whiteSpace: "nowrap" }}>{visit.date}</span>
+                </WTd>
                 <WTd>{visit.work}</WTd>
-                <WTd align="right">{visit.amount}</WTd>
+                <WTd align="right">
+                  <span style={{ whiteSpace: "nowrap" }}>{visit.amount}</span>
+                </WTd>
               </tr>
             ))}
           </tbody>

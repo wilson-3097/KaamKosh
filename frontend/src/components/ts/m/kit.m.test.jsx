@@ -688,6 +688,33 @@ describe("MBottomSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("names a closable scrim with scrimLabel and marks the dialog modal", async () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+    const onClose = vi.fn();
+    const { unmount } = draw(
+      <MBottomSheet open onClose={onClose} label="Reply" scrimLabel="Close">
+        <MButton>OK</MButton>
+      </MBottomSheet>,
+    );
+    await settle();
+    const scrim = document.querySelector('[data-part="scrim"]');
+    expect(scrim.tagName).toBe("BUTTON");
+    expect(scrim.getAttribute("aria-label")).toBe("Close");
+    expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+    fireEvent.pointerDown(scrim, { button: 0, pointerType: "mouse" });
+    fireEvent.click(scrim);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    unmount();
+    draw(
+      <MBottomSheet open onClose={() => {}} label="Reply">
+        <MButton>OK</MButton>
+      </MBottomSheet>,
+    );
+    const plain = document.querySelector('[data-part="scrim"]');
+    expect(plain.tagName).toBe("DIV");
+    expect(plain.hasAttribute("aria-label")).toBe(false);
+  });
+
   it("lifts above the keyboard", () => {
     draw(
       <MBottomSheet open onClose={() => {}} label="Amount" keyboardInset={280.4}>

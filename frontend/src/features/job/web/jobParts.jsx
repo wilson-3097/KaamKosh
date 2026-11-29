@@ -176,8 +176,10 @@ export function EarlierVisitsCard({ earlier }) {
         {earlier.map((visit) => (
           <div key={visit.id} style={VISIT}>
             <span style={VISIT_DATE}>{monthDay(lang, visit.at, { short: true })}</span>
-            <span style={VISIT_WORK}>{visit.work}</span>
-            <span style={VISIT_AMOUNT}>{money(visit.amount)}</span>
+            <span style={VISIT_WORK}>
+              {visit.work || t("reply.history.job", { n: visit.number })}
+            </span>
+            <span style={VISIT_AMOUNT}>{visit.amount === 0 ? "—" : money(visit.amount)}</span>
           </div>
         ))}
       </div>

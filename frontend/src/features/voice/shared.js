@@ -1,5 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useCallback, useContext, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { KEYS } from "@/data/keys.js";
 import { useLang } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 import { replyLook } from "./replyLook.js";
@@ -51,6 +53,8 @@ export function useReplyLook(platform) {
   const voice = useVoice();
   const { lang } = useLang();
   const { me } = useSession();
+  // Read without requiring a provider: a gallery or a test may draw a reply without one.
+  const client = useContext(QueryClientContext);
   const { phase, response, localError, waitMinutes, micAvailable, micBlocked, context } = voice;
   // A DEV preview brings its fixture's own shop kind, person and clock.
   const team = voice._team ?? me?.shop?.kind === "team";
@@ -73,6 +77,9 @@ export function useReplyLook(platform) {
       keptRecording: kept,
       meName,
       now: fixedNow ?? new Date(),
+      // A history answer names the open job by its number, read from the jobs list on screen.
+      numberOf: (jobId) =>
+        client?.getQueryData(KEYS.jobs)?.jobs?.find((job) => job.id === jobId)?.number ?? null,
     });
   }, [
     phase,
@@ -87,6 +94,7 @@ export function useReplyLook(platform) {
     kept,
     meName,
     fixedNow,
+    client,
   ]);
 }
 

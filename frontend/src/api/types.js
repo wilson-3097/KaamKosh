@@ -88,6 +88,9 @@
  * @property {string | null} diagnosis
  * @property {string | null} work_done
  * @property {string | null} needs
+ * @property {Line | null} transcript_t both scripts; null when the API has no pair
+ * @property {Line | null} diagnosis_t both scripts; null when the API has no pair
+ * @property {Line | null} work_done_t both scripts; null when the API has no pair
  * @property {Line | null} work the short line: work done or finding, then the need
  * @property {number | null} amount
  * @property {"charged" | "estimate" | "total" | "payment" | "cost" | null} amount_kind

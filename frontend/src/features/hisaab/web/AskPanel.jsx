@@ -17,34 +17,6 @@ const INTRO = {
   color: "var(--on-shell-muted)",
 };
 
-// FOUNDATION: the solo artboard (en-web-imran-hisaab) draws its chips as <a> (content-box), 50px
-// high (min-height 36 + 12 padding + 2 border); the manager artboard (en-web-meena-hisaab) draws
-// <button> (border-box), 36px high, which is the kit's SuggestionChip. The kit has only the 36px
-// one, so a solo worker's chips are drawn here with the 50px box.
-const CHIP = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  boxSizing: "content-box",
-  minHeight: "36px",
-  padding: "6px 12px",
-  borderRadius: "999px",
-  background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-line)",
-  color: "#ffffff",
-  fontSize: "13px",
-  textDecoration: "none",
-  textAlign: "left",
-  fontFamily: "inherit",
-  cursor: "pointer",
-};
-const CHIP_DOT = {
-  width: "6px",
-  height: "6px",
-  borderRadius: "999px",
-  background: "var(--data-coral)",
-};
-
 // The three chips of each kind of shop, as drawn (the manager's first one asks about people).
 const CHIPS = {
   solo: ["w.hisaab.ask.earned", "w.hisaab.ask.types", "w.hisaab.ask.pending"],
@@ -64,24 +36,11 @@ export default function AskPanel({ solo }) {
       <PanelHeader variant="ask" title={t("nav.ask")} />
       <p style={INTRO}>{t("w.hisaab.ask.intro")}</p>
       <SuggestionList>
-        {CHIPS[solo ? "solo" : "manager"].map((key) =>
-          solo ? (
-            <button
-              key={key}
-              type="button"
-              className="kk-hover-dark"
-              style={CHIP}
-              onClick={() => ask(t(key))}
-            >
-              <span aria-hidden="true" style={CHIP_DOT} />
-              {t(key)}
-            </button>
-          ) : (
-            <SuggestionChip key={key} onClick={() => ask(t(key))}>
-              {t(key)}
-            </SuggestionChip>
-          ),
-        )}
+        {CHIPS[solo ? "solo" : "manager"].map((key) => (
+          <SuggestionChip key={key} box={solo ? "content" : "border"} onClick={() => ask(t(key))}>
+            {t(key)}
+          </SuggestionChip>
+        ))}
       </SuggestionList>
       <PanelMicRow>
         {/* The mic opens the Ask page listening: the page owns recording. */}

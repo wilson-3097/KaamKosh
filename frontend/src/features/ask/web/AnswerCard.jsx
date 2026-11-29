@@ -107,7 +107,7 @@ function Tiles({ tiles }) {
 
 /** The period without its year, as the artboard draws it ("Oct 1 – 31", "1 – 31 अक्टूबर"). */
 function rangeOf(lang, period) {
-  return rangeLabel(lang, period.from, period.to).replace(/,? \d{4}$/, "");
+  return rangeLabel(lang, period.from, period.to, { year: false });
 }
 
 function PeriodLine({ children }) {
@@ -189,7 +189,7 @@ function Series({ result }) {
     key: row.label,
     label: bucketLabel(lang, row.label),
     earned: row.values[0] ?? 0,
-    spent: row.values[1] ?? 0,
+    spent: second ? (row.values[1] ?? 0) : null,
     earnedText: figureText(first, row.values[0] ?? 0),
     spentText: second ? figureText(second, row.values[1] ?? 0) : "",
   }));

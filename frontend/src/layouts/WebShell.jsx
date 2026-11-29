@@ -86,8 +86,9 @@ const LANG_OFF = {
   cursor: "pointer",
 };
 const LANG_ON = { ...LANG_OFF, background: "var(--shell-overlay)", color: "#ffffff" };
-// en-web-meena-home, en-web-raju-jobs: the account pill as a <button> (48px, border box).
-// en-web-imran-menu draws it as an <a> (50px high with its border): the artboards disagree.
+// The account pill: a <button> (border-box, 48px) for a team, as drawn by the manager and
+// technician boards. The solo boards (en-web-imran-*) draw it as an <a> without box-sizing, so
+// it is 50px with its border and the header 66px: ACCOUNT_SOLO.
 const ACCOUNT = {
   display: "inline-flex",
   alignItems: "center",
@@ -101,6 +102,7 @@ const ACCOUNT = {
   fontFamily: "inherit",
   cursor: "pointer",
 };
+const ACCOUNT_SOLO = { ...ACCOUNT, height: "50px" };
 const ACCOUNT_TEXT = {
   display: "flex",
   flexDirection: "column",
@@ -204,7 +206,7 @@ export default function WebShell({ children, overlay = null }) {
               aria-expanded={menuOpen}
               className="kk-hover-dark"
               onClick={() => setMenuOpen((open) => !open)}
-              style={ACCOUNT}
+              style={me.solo ? ACCOUNT_SOLO : ACCOUNT}
             >
               <Avatar name={me.name} size={36} />
               <span style={ACCOUNT_TEXT}>

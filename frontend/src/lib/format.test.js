@@ -19,6 +19,7 @@ import {
   moneyJobs,
   monthDay,
   monthYear,
+  monthYearLocal,
   monthYearLong,
   phoneLabel,
   plateLabel,
@@ -89,6 +90,8 @@ describe("format: the redesign's formats", () => {
     expect(weekdayDate("hi", at)).toBe("शनि, 28 नवंबर");
     expect(dateTime("en", at)).toBe("Sat, Nov 28 · 11:40");
     expect(dateTime("hi", at)).toBe("शनि, 28 नवंबर · 11:40");
+    expect(dateTime("en", at, { joiner: ", " })).toBe("Sat, Nov 28, 11:40");
+    expect(dateTime("hi", at, { joiner: ", " })).toBe("शनि, 28 नवंबर, 11:40");
   });
 
   it("heads a day", () => {
@@ -114,6 +117,9 @@ describe("format: the redesign's formats", () => {
   it("writes month and year in Latin letters in both languages", () => {
     expect(monthYear("en", "2026-08-14")).toBe("Aug 2026");
     expect(monthYear("hi", "2026-08-14")).toBe("Aug 2026");
+    expect(monthYearLocal("hi", "2026-11-14")).toBe("नवंबर 2026");
+    expect(monthYearLocal("hi", "2026-11-14", { short: true })).toBe("नवं 2026");
+    expect(monthYearLocal("en", "2026-06-01")).toBe("Jun 2026");
   });
 
   it("writes a range of days", () => {
@@ -121,6 +127,12 @@ describe("format: the redesign's formats", () => {
     expect(rangeLabel("hi", "2026-11-01", "2026-11-28")).toBe("1 – 28 नवंबर 2026");
     expect(rangeLabel("en", "2026-10-28", "2026-11-27")).toBe("Oct 28 – Nov 27, 2026");
     expect(rangeLabel("hi", "2026-10-28", "2026-11-27")).toBe("28 अक्टूबर – 27 नवंबर 2026");
+    const bare = { year: false };
+    expect(rangeLabel("en", "2026-10-01", "2026-10-31", bare)).toBe("Oct 1 – 31");
+    expect(rangeLabel("en", "2026-06-01", "2026-11-28", bare)).toBe("Jun 1 – Nov 28");
+    expect(rangeLabel("hi", "2026-10-01", "2026-10-31", bare)).toBe("1 – 31 अक्टूबर");
+    expect(rangeLabel("hi", "2026-06-01", "2026-11-28", bare)).toBe("1 जून – 28 नवंबर");
+    expect(rangeLabel("en", "2025-10-28", "2026-01-03", bare)).toBe("Oct 28, 2025 – Jan 3, 2026");
   });
 
   it("names a month for a chart", () => {

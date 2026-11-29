@@ -1,7 +1,7 @@
 // The manager's Home on the web (web-meena-home, web-meena-cost): today, four counts, what waits
 // for an OK, the cost requests, and in the side column the voice panel, the money owed and the
 // team's day. The reason menu of a refused cost request is local state (web-meena-cost).
-import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -31,23 +31,7 @@ export default function WebHome() {
   const queryClient = useQueryClient();
   const summary = useSummary();
   const data = summary.data;
-  const requests = usePendingCostRequests(data?.tiles?.open);
-  // FOUNDATION: usePendingCostRequests hides loading and errors
-  // Same keys and fetchers as the hook, so react-query reads each job once.
-  const requestState = useQueries({
-    queries: (data?.tiles?.open ?? []).map((job) => ({
-      queryKey: KEYS.job(job.id),
-      queryFn: () => api.job(job.id),
-    })),
-    combine: (results) => ({
-      loading: results.some((r) => r.isPending),
-      failed: results.some((r) => r.isError && !r.data),
-      fetching: results.some((r) => r.isFetching),
-      retry: () => {
-        for (const r of results) if (r.isError) r.refetch();
-      },
-    }),
-  });
+  const { requests, ...requestState } = usePendingCostRequests(data?.tiles?.open);
   const costCard = useRef(null);
 
   // Every box starts ticked; this holds the ones the person cleared.

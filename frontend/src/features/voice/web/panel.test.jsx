@@ -72,7 +72,7 @@ describe("the mic dialog", () => {
 
   it("Type instead closes it and puts the keyboard in the panel's text box", () => {
     vi.useFakeTimers();
-    const voice = { dismiss: vi.fn() };
+    const voice = { dismiss: vi.fn(), typeInstead: vi.fn() };
     const view = show(
       <>
         <VoicePanel />
@@ -81,7 +81,7 @@ describe("the mic dialog", () => {
       { name: "permission", value: voice },
     );
     fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(voice.typeInstead).toHaveBeenCalledTimes(1);
     // The loop moves on: the dialog goes, then the keyboard goes to the text box.
     view.rerender(
       tree(
@@ -100,10 +100,10 @@ describe("the mic dialog", () => {
   });
 
   it("Escape is Type instead", () => {
-    const voice = { dismiss: vi.fn(), allowMic: vi.fn() };
+    const voice = { dismiss: vi.fn(), typeInstead: vi.fn(), allowMic: vi.fn() };
     show(<MicPermissionDialog />, { name: "permission", value: voice });
     press(screen.getByRole("dialog"), { key: "Escape" });
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(voice.typeInstead).toHaveBeenCalledTimes(1);
     expect(voice.allowMic).not.toHaveBeenCalled();
   });
 

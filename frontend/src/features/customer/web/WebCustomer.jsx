@@ -2,7 +2,7 @@
 // newest, or ?job=<id>), all their jobs (a row selects a job), the voice panel with the customer as
 // its context, and the totals card. Merge and rename open dialogs.
 import { useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WIconButton } from "@/components/ts/w/WIconButton.jsx";
@@ -40,6 +40,7 @@ export default function WebCustomer() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const voice = useVoice();
+  const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);
   const customerId = positive(id);
   const page = useCustomer(customerId);
@@ -86,6 +87,11 @@ export default function WebCustomer() {
   }
 
   const stats = page.data.stats;
+  // The server's stats.pending counts a job marked received with nothing paid as owed; the rest of
+  // the app counts by payment, so this card does too.
+  const pendingMoney = jobs
+    .filter((job) => job.payment !== "received")
+    .reduce((sum, job) => sum + (job.due_amount ?? job.total ?? 0), 0);
   return (
     <WebShell>
       <WPageHead
@@ -139,7 +145,12 @@ export default function WebCustomer() {
                   {jobs.map((job) => {
                     const on = selected?.id === job.id;
                     return (
-                      <tr key={job.id} data-job={job.id}>
+                      <tr
+                        key={job.id}
+                        data-job={job.id}
+                        onClick={() => navigate(`?job=${job.id}`)}
+                        style={{ cursor: "pointer" }}
+                      >
                         <WTd highlight={on}>
                           <Link
                             to={`?job=${job.id}`}
@@ -171,7 +182,7 @@ export default function WebCustomer() {
             <div style={STATS}>
               <WMiniStat label={t("w.solo.month.jobs")} value={stats.jobs} />
               <WMiniStat label={t("w.solo.month.earned")} value={money(stats.earned)} />
-              <WMiniStat label={t("pay.pending")} value={money(stats.pending)} />
+              <WMiniStat label={t("pay.pending")} value={money(pendingMoney)} />
             </div>
           </WCard>
         </WSide>

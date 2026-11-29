@@ -136,9 +136,13 @@ function Bars({ result }) {
   const t = useT();
   const { lang } = useLang();
   // The API sends work-type ids; an id with no word of its own (or free text) is written as it is.
+  // The by-payment table sends received, pending and none: pay.<label> words those.
   const label = (raw) => {
-    const word = t(`worktype.${raw}`);
-    return word === `worktype.${raw}` ? raw : word;
+    for (const key of [`worktype.${raw}`, `pay.${raw}`]) {
+      const word = t(key);
+      if (word !== key) return word;
+    }
+    return raw;
   };
   const biggest = Math.max(0, ...result.rows.map((row) => row.value));
   return (
@@ -184,8 +188,7 @@ function SeriesBars({ result }) {
 function PeriodLine({ result }) {
   const t = useT();
   const { lang } = useLang();
-  // The artboard draws the period without its year; rangeLabel always ends with one.
-  const range = rangeLabel(lang, result.period.from, result.period.to).replace(/,? \d{4}$/, "");
+  const range = rangeLabel(lang, result.period.from, result.period.to, { year: false });
   const text =
     result.kind === "figures"
       ? t("m.ask.periodFigures", { range, n: result.jobs })

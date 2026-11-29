@@ -99,12 +99,14 @@ describe("usePendingCostRequests", () => {
     const { jobs } = await api.jobs();
     const open = jobs.filter((job) => job.status !== "completed");
     const { result } = render(() => usePendingCostRequests(open));
-    await waitFor(() => expect(result.current).toHaveLength(2));
-    expect(result.current.map((r) => r.job.number).sort()).toEqual([138, 139]);
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.requests).toHaveLength(2));
+    expect(result.current.requests.map((r) => r.job.number).sort()).toEqual([138, 139]);
+    expect(result.current.loading).toBe(false);
   });
 
   it("is empty with no open jobs", () => {
     const { result } = render(() => usePendingCostRequests([]));
-    expect(result.current).toEqual([]);
+    expect(result.current.requests).toEqual([]);
   });
 });

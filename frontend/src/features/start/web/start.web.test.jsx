@@ -172,6 +172,13 @@ describe("WebLanguage", () => {
     fireEvent.click(screen.getByRole("button", { name: "English" }));
     expect(screen.getByTestId("where").textContent).toBe("/login");
   });
+
+  it("has a title in both scripts and keeps the address that asked for the login", () => {
+    show("/language", { state: { from: "/jobs/37" } });
+    expect(screen.getByText("भाषा चुनिए / Choose language")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByTestId("where").textContent).toBe("/login");
+  });
 });
 
 describe("WebSignup", () => {

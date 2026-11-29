@@ -78,7 +78,8 @@ export function WBarCell({ pct, value }) {
  * WTwinBarChart({ months })
  * months: [{ key, label, earned, spent, earnedText, spentText }] oldest first (6 on Hisaab).
  * earned / spent are numbers (rupees) for the heights; earnedText / spentText are the labels drawn
- * over the bars (formatted by the caller with money()).
+ * over the bars (formatted by the caller with money()). spent null: a single bar (a one-measure
+ * series draws no second, empty bar).
  */
 export function WTwinBarChart({ months }) {
   const maxEarned = Math.max(0, ...months.map((m) => m.earned ?? 0));
@@ -98,17 +99,19 @@ export function WTwinBarChart({ months }) {
                 }}
               />
             </div>
-            <div style={STACK}>
-              <span style={SPENT_VALUE}>{m.spentText}</span>
-              <div
-                data-bar="spent"
-                style={{
-                  ...BAR,
-                  height: `${twinBarHeight(m.spent, maxEarned)}px`,
-                  background: SPENT_COLOR,
-                }}
-              />
-            </div>
+            {m.spent !== null && m.spent !== undefined ? (
+              <div style={STACK}>
+                <span style={SPENT_VALUE}>{m.spentText}</span>
+                <div
+                  data-bar="spent"
+                  style={{
+                    ...BAR,
+                    height: `${twinBarHeight(m.spent, maxEarned)}px`,
+                    background: SPENT_COLOR,
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
           <span style={MONTH_LABEL}>{m.label}</span>
         </div>

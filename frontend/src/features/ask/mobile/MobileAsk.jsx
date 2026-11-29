@@ -108,7 +108,7 @@ export default function MobileAsk() {
     if (ask.isPending) return;
     // First use on this device: the voice loop's own explainer comes before the browser asks.
     if (!readStored("kk.micAsked") && (await micPermission()) !== "granted") {
-      voice.startListening();
+      voice.explainMic({ onAllow: () => toggleMic(), onType: () => inputRef.current?.focus() });
       return;
     }
     setMicFailed(null);

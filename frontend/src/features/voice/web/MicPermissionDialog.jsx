@@ -62,7 +62,7 @@ export default function MicPermissionDialog() {
 
   function typeInstead() {
     typing.current = true;
-    voice.dismiss();
+    voice.typeInstead({ openTyping: false });
   }
 
   // The dialog hands focus back to what had it before; the keyboard goes to the text box after that.

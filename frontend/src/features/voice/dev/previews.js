@@ -1,6 +1,7 @@
 // DEV only: the voice states that live data or a headless browser cannot reach, by name.
 // ?voice=<name> on the dev server (PreviewVoice.jsx), <StaticVoice name> in galleries and tests.
 import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
+import { isDeskNow } from "@/layouts/useIsWide.js";
 import { savedJobId } from "@/speech/voiceReducer.js";
 
 const nothing = () => {};
@@ -41,6 +42,8 @@ export const IDLE_VOICE = {
   stopListening: nothing,
   cancel: nothing,
   allowMic: nothing,
+  explainMic: nothing,
+  typeInstead: nothing,
   openTyping: nothing,
   closeTyping: nothing,
   submitText: nothing,
@@ -59,7 +62,8 @@ const reply = (item) => ({
   waitMinutes: item.waitMinutes,
   heard: item.heard,
   keptRecording: item.keptRecording,
-  speaking: item.speaking,
+  // The laptop is drawn silent: the real loop skips speech there.
+  speaking: item.speaking && !isDeskNow(),
   highlightJobId: savedJobId(item.response),
   // Read by useReplyLook only: the fixture's own shop kind, person and clock.
   _team: item.team,

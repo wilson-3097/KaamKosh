@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine, MField, MTextInput } from "@/components/ts/m/MField.jsx";
-import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
+import { MBottomSheet, useColumnHost } from "@/components/ts/m/MSheet.jsx";
 import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -23,6 +23,7 @@ const LABEL_KEY = { customer: "reply.fact.customer", amount: "reply.fact.amount"
 export default function FieldEditSheet({ job, field, current, onClose }) {
   const t = useT();
   const inset = useKeyboardInset();
+  const column = useColumnHost();
   const { present } = useVoice();
   const [value, setValue] = useState(current);
   const inputRef = useRef(null);
@@ -58,7 +59,14 @@ export default function FieldEditSheet({ job, field, current, onClose }) {
   }
 
   return (
-    <MBottomSheet open onClose={onClose} gap="14px" label={label} keyboardInset={inset}>
+    <MBottomSheet
+      open
+      onClose={onClose}
+      gap="14px"
+      label={label}
+      keyboardInset={inset}
+      fallbackFocus={() => (column ?? document).querySelector("[data-dock-primary]")}
+    >
       <form onSubmit={submit} noValidate style={FORM}>
         <MField label={label}>
           <MTextInput

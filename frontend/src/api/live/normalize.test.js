@@ -132,6 +132,14 @@ describe("timeline items", () => {
     expect(raw.text).toEqual({ hi: TIMELINE_ITEM.transcript, en: TIMELINE_ITEM.transcript });
   });
 
+  it("a missing transcript_t, diagnosis_t or work_done_t pair becomes null", () => {
+    const { transcript_t, diagnosis_t, work_done_t, ...bare } = TIMELINE_ITEM;
+    const item = normalizeTimelineItem(bare);
+    expect(item.transcript_t).toBeNull();
+    expect(item.diagnosis_t).toBeNull();
+    expect(item.work_done_t).toBeNull();
+  });
+
   it("a Paid tap has no sentence: the API's own line is not something the worker said", () => {
     // backend/src/say/apply.ts applyPayment: the transcript is empty, the line is written by the API.
     const line = { hi: "1400 रुपये मिले", en: "₹1400 received" };

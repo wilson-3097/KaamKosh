@@ -120,6 +120,31 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.phase).toBe("idle");
   });
 
+  it("explainMic returns Allow to the caller and opens no voice session", async () => {
+    const { hook, engine } = setup("prompt");
+    const onAllow = vi.fn();
+    const onType = vi.fn();
+    act(() => hook.result.current.explainMic({ onAllow, onType }));
+    expect(hook.result.current.phase).toBe("permission");
+    act(() => hook.result.current.allowMic());
+    expect(onAllow).toHaveBeenCalledTimes(1);
+    expect(engine.calls).toHaveLength(0);
+    expect(hook.result.current.phase).toBe("idle");
+    // Asked once: the next call goes straight to the caller.
+    act(() => hook.result.current.explainMic({ onAllow }));
+    expect(onAllow).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("explainMic then Type instead returns to the caller's onType", () => {
+    const { hook } = setup("prompt");
+    const onType = vi.fn();
+    act(() => hook.result.current.explainMic({ onAllow: vi.fn(), onType }));
+    act(() => hook.result.current.typeInstead());
+    expect(onType).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
   it("explains the mic first, then blocks on denial", async () => {
     const { hook, engine } = setup("prompt");
     await act(async () => {

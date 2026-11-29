@@ -236,18 +236,33 @@ function newJobExtras(card, { lang, web, now, t }) {
 }
 
 /** Past work of a customer (solo) or a vehicle (team). */
-function historyParts(response, { team, lang, web, now, t }) {
+function historyParts(response, { team, lang, web, now, t, numberOf }) {
   const card = response.card;
   const about = card.about;
   const list = card.list ?? [];
   // The job that is open right now, if the answer has one: its latest update is the note.
-  const open = team
-    ? (list.find((row) => given(row?.job_id) && row.status && row.status !== "completed") ?? null)
-    : null;
+  // The list has one row per job, newest first, and about.count counts only the earlier visits: a
+  // first row beyond that count is the open job, even when its row carries no status.
+  const earlier = Number.isFinite(about?.count) ? about.count : null;
+  const byStatus = list.find(
+    (row) => given(row?.job_id) && row.status && row.status !== "completed",
+  );
+  const byCount =
+    earlier !== null &&
+    list.length > earlier &&
+    given(list[0]?.job_id) &&
+    list[0].status !== "completed"
+      ? list[0]
+      : null;
+  const open = team ? (byStatus ?? byCount) : null;
   let job = null;
   if (open) {
     const known = response.receipt?.job ?? null;
-    const number = open.job?.number ?? (known && known.id === open.job_id ? known.number : null);
+    const number =
+      open.job?.number ??
+      (known && known.id === open.job_id ? known.number : null) ??
+      numberOf?.(open.job_id) ??
+      null;
     job = { id: open.job_id, number: number ?? null };
   }
   let title = team ? dot(about.customer, about.vehicle) : dot(about.customer, about.place);
@@ -370,6 +385,7 @@ export function replyLook({
   keptRecording = false,
   meName = null,
   now = new Date(),
+  numberOf = null,
 }) {
   const id = replyId({ response, localError, team });
   if (!id) return null;
@@ -422,7 +438,7 @@ export function replyLook({
   } else if (id === "saved") {
     look.facts = savedFacts(card, { team, lang, web, t });
   } else if (id === "history") {
-    Object.assign(look, historyParts(response, { team, lang, web, now, t }));
+    Object.assign(look, historyParts(response, { team, lang, web, now, t, numberOf }));
   } else if (id === "pending_answer") {
     look.title = t("reply.title.pending_answer", { amount: money(card.about?.total ?? 0) });
     look.rows = rowsOf(id, card, { team, lang, web, meName, now, t });
@@ -438,6 +454,11 @@ export function replyLook({
     look.title = t(titleKey, { n: look.rows.length });
     if (web) wanted = [];
   } else if (id === "which_job") {
+    // The server's line is sometimes only the title again: say what to do instead.
+    const plain = (text) => text.toLowerCase().replace(/[\s?]/g, "");
+    if (plain(reply) === plain(look.title) || plain(reply) === plain("कौन सा जॉब")) {
+      look.line = t("reply.line.which_job");
+    }
     look.rows = rowsOf(id, card, { team, lang, web, meName, now, t });
   } else if (id === "new_job_q" || id === "duplicate") {
     look.choice = card.choices?.[0] ?? null;

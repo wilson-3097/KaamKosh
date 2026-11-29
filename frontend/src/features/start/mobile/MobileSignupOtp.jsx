@@ -46,6 +46,7 @@ export default function MobileSignupOtp() {
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={sent.length}
+          autoFocus
           value={typed}
           onChange={(event) => {
             setTyped(event.target.value.replace(/\D/g, ""));

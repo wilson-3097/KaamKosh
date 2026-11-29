@@ -181,6 +181,15 @@ describe("one job", () => {
     expect(costRequestsOf(undefined)).toEqual([]);
   });
 
+  it("timelineOf: a card with no live update was opened at the job's own time", () => {
+    const job = { at: "2026-11-28T07:40:10.229Z" };
+    const removed = { id: 1, kind: "update", at: "2026-11-28T09:40:10.000Z", deleted_at: "x" };
+    expect(timelineOf({ job, timeline: [removed] })[0].at).toBe(job.at);
+    expect(timelineOf({ job, timeline: [] })[0].at).toBe(job.at);
+    const live = { ...removed, deleted_at: null };
+    expect(timelineOf({ job, timeline: [live] })[0].at).toBe(live.at);
+  });
+
   it("timelineOf: oldest first, 'opened' first, the manager's OK last", async () => {
     await loginAs("meena");
     const detail = await api.job(120);
@@ -283,8 +292,9 @@ describe("one job", () => {
     };
     expect(moneyRows(withEstimate)).toEqual([
       { id: "estimate", amount: 1500, old: null, state: "not_added" },
-      { id: "total", amount: 0, old: null, state: null },
     ]);
+    // A total of 0 with nothing charged is no amount yet: no Total row.
+    expect(moneyRows({ job: { total: 0, payment: null }, timeline: [] })).toEqual([]);
     expect(moneyRows({ job: { total: 500, payment: "pending" }, timeline: [] })).toEqual([
       { id: "payment", amount: 500, old: null, state: "pending" },
       { id: "total", amount: 500, old: null, state: null },

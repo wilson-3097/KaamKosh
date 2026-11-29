@@ -10,6 +10,7 @@ import {
   ReplyIconChip,
 } from "@/components/ts/w/dark/ReplyParts.jsx";
 import { TITLE_ID } from "@/features/voice/shared.js";
+import { focusComposer } from "./composerFocus.js";
 
 // web-voice-states S2 to S20, web-salim-history: one reply inside the panel.
 const HEAD = { display: "flex", alignItems: "center", gap: "10px" };
@@ -38,7 +39,10 @@ export default function ReplyCard({ look, onAction, onRow }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for "a new reply"; the look object changes more often than that.
   useEffect(() => {
     if (document.activeElement?.closest?.(TEXT_FIELD)) return;
-    box.current?.querySelector('[data-primary="true"]')?.focus({ preventScroll: true });
+    const primary = box.current?.querySelector('[data-primary="true"]');
+    // A reply with no button (a count, a list) leaves the keyboard with the typist.
+    if (primary) primary.focus({ preventScroll: true });
+    else focusComposer();
   }, [key]);
 
   const facts = look.facts ?? [];

@@ -19,6 +19,7 @@ import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { money, plateLabel, weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { rememberDecide } from "../returnFocus.js";
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -284,10 +285,17 @@ export default function MobileShopJob() {
             !item.deleted_at,
         )
       : null;
+  // Back to Home as it was: one step back when Home is the entry before this page, so the Back
+  // button does not meet a second Home.
+  const backHome = (updateId) => {
+    rememberDecide(updateId);
+    if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+    else navigate("/home", { replace: true });
+  };
   const closeSheet = () => {
     decide.reset();
     setDeciding(null);
-    if (fromHome) navigate("/home", { replace: true });
+    if (fromHome) backHome(deciding);
   };
   const who = detail
     ? [
@@ -310,7 +318,7 @@ export default function MobileShopJob() {
           { updateId: target.id, body: { decision: "no", reason } },
           {
             onSuccess: () => {
-              if (fromHome) navigate("/home", { replace: true });
+              if (fromHome) backHome(target.id);
             },
           },
         )

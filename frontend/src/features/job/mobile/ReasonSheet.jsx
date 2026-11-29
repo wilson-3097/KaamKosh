@@ -28,7 +28,13 @@ export default function ReasonSheet({
   const t = useT();
   const titleId = useId();
   return (
-    <MBottomSheet open={open} onClose={onClose} gap="14px" labelledBy={titleId}>
+    <MBottomSheet
+      open={open}
+      onClose={onClose}
+      gap="14px"
+      labelledBy={titleId}
+      scrimLabel={t("shell.close")}
+    >
       <SheetTitle22 id={titleId}>{t("m.shop.reason.title")}</SheetTitle22>
       <p style={SUB}>{t("m.shop.reason.sub", { who, amount })}</p>
       <div style={OPTIONS}>

@@ -466,6 +466,19 @@ describe("bars", () => {
     expect(twinBarHeight(20000, 17500)).toBe(180);
   });
 
+  it("WTwinBarChart draws one bar per month when spent is null", () => {
+    const { container } = draw(
+      <WTwinBarChart
+        months={[
+          { key: "06", label: "Jun", earned: 12400, spent: null, earnedText: "₹12,400" },
+          { key: "07", label: "Jul", earned: 9000, spent: null, earnedText: "₹9,000" },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll("[data-bar]")).toHaveLength(2);
+    expect(container.querySelectorAll('[data-bar="spent"]')).toHaveLength(0);
+  });
+
   it("WTwinBarChart draws two bars and a label per month", () => {
     const { container } = draw(
       <WTwinBarChart
@@ -724,6 +737,21 @@ describe("reply parts", () => {
     expect(screen.getByText("Ctrl Z").tagName).toBe("KBD");
     fireEvent.click(screen.getByRole("button", { name: "Kiska paisa baaki hai?" }));
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('SuggestionChip box="content" is content-box, the default is not', () => {
+    draw(
+      <>
+        <SuggestionChip box="content">Solo</SuggestionChip>
+        <SuggestionChip>Team</SuggestionChip>
+      </>,
+    );
+    expect(getComputedStyle(screen.getByRole("button", { name: "Solo" })).boxSizing).toBe(
+      "content-box",
+    );
+    expect(getComputedStyle(screen.getByRole("button", { name: "Team" })).boxSizing).not.toBe(
+      "content-box",
+    );
   });
 });
 

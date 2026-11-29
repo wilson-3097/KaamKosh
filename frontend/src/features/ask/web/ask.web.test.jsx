@@ -264,6 +264,7 @@ describe("WebAsk", () => {
           rows: [
             { label: "received", jobs: 2, value: 500 },
             { label: "pending", jobs: 1, value: 300 },
+            { label: "none", jobs: 1, value: 100 },
           ],
         },
         at: "x",
@@ -273,6 +274,9 @@ describe("WebAsk", () => {
     show();
     const card = (await screen.findByText("By payment.")).closest("[data-part=answer]");
     expect(within(card).getByRole("columnheader", { name: "Payment" })).toBeTruthy();
+    for (const word of ["Received", "Pending", "No payment noted"]) {
+      expect(within(card).getByText(word)).toBeTruthy();
+    }
   });
 
   it("series: legend, a pair of bars per month on one scale and the run-to-today note", async () => {

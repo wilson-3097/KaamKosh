@@ -183,6 +183,7 @@ export function VoiceProvider({
   const lastLevel = useRef(0);
   const docks = useRef(0); // how many VoiceDocks are on screen
   const dockTimer = useRef(null);
+  const explainFor = useRef(null); // { onAllow, onType } of a caller that asked for the mic explainer
 
   useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
 
@@ -348,6 +349,7 @@ export function VoiceProvider({
   }, [send, failWith, blockMic]);
 
   const startListening = useCallback(async () => {
+    explainFor.current = null;
     const { state: now, engineKind: kind, capabilities: caps } = live.current;
     if (!kind || session.current) return;
     if (now.phase === "listening" || now.phase === "thinking") return;
@@ -365,12 +367,43 @@ export function VoiceProvider({
     open();
   }, [open, blockMic]);
 
+  /**
+   * The mic explainer for a caller that records by itself (Ask): shown on first use only. Allow
+   * returns to `onAllow` instead of starting the voice loop's own recording; Type instead to `onType`.
+   */
+  const explainMic = useCallback(({ onAllow, onType } = {}) => {
+    if (readStored(ASKED_KEY)) {
+      onAllow?.();
+      return;
+    }
+    live.current.speech.stopSpeaking();
+    explainFor.current = { onAllow, onType };
+    dispatch({ type: "permission" });
+  }, []);
+
   const allowMic = useCallback(() => {
     writeStored(ASKED_KEY, true);
+    const caller = explainFor.current;
+    explainFor.current = null;
+    if (caller) {
+      dispatch({ type: "cancel" });
+      caller.onAllow?.();
+      return;
+    }
     open();
   }, [open]);
 
+  // `openTyping: false` (the web dialog) leaves the phone's typing flag alone when no caller is pending.
+  const typeInstead = useCallback((opts) => {
+    const caller = explainFor.current;
+    explainFor.current = null;
+    dispatch({ type: "cancel" });
+    if (caller) caller.onType?.();
+    else if (opts?.openTyping !== false) dispatch({ type: "typing", open: true });
+  }, []);
+
   const cancel = useCallback(() => {
+    explainFor.current = null;
     const current = session.current;
     session.current = null;
     run.current += 1;
@@ -460,6 +493,7 @@ export function VoiceProvider({
   );
 
   const dismiss = useCallback(() => {
+    explainFor.current = null;
     const current = session.current;
     session.current = null;
     run.current += 1;
@@ -572,6 +606,8 @@ export function VoiceProvider({
       stopListening,
       cancel,
       allowMic,
+      explainMic,
+      typeInstead,
       openTyping,
       closeTyping,
       submitText,
@@ -592,6 +628,8 @@ export function VoiceProvider({
       stopListening,
       cancel,
       allowMic,
+      explainMic,
+      typeInstead,
       openTyping,
       closeTyping,
       submitText,

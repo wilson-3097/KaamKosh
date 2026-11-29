@@ -31,6 +31,7 @@ export default {
     "pay.pending": "बाक़ी",
     "pay.partial": "कुछ मिले",
     "pay.received": "मिले",
+    "pay.none": "बिना payment",
 
     "stamp.self": "खुद दर्ज",
     "stamp.employer": "मालिक की पुष्टि",
@@ -137,6 +138,7 @@ export default {
     "pay.pending": "Pending",
     "pay.partial": "Part paid",
     "pay.received": "Received",
+    "pay.none": "No payment noted",
 
     "stamp.self": "Self recorded",
     "stamp.employer": "Employer attested",

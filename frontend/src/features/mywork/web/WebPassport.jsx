@@ -16,9 +16,9 @@ import { barPct, passportFacts } from "@/data/derive.js";
 import { usePassport } from "@/data/queries.js";
 import { ErrorLine } from "@/features/start/web/parts.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
-import { chartMonth, istDay, jobsCount } from "@/lib/format.js";
+import { jobsCount, monthYearLocal } from "@/lib/format.js";
+import { RECENT_ROWS } from "../recentRows.js";
 
-const RECENT_ROWS = 10;
 const PAGE = {
   minHeight: "100vh",
   boxSizing: "border-box",
@@ -71,13 +71,6 @@ const BLOCK = {
   borderRadius: "24px",
   background: "var(--primary-tint)",
 };
-
-// FOUNDATION: format.js has no short month + year in the screen's script (monthYear is Latin in hi; the hi web artboards draw जून 2026)
-/** "Nov 2026" / "नवं 2026": the short month and the year of a moment (never the day). */
-export function monthShortYear(lang, value) {
-  const month = istDay(value).slice(0, 7);
-  return `${chartMonth(lang, month, "short")} ${month.slice(0, 4)}`;
-}
 
 /** The small brand row every state of the page starts with. */
 function Brand() {
@@ -197,7 +190,10 @@ export default function WebPassport() {
           {since ? (
             <>
               <WStatDivider />
-              <WStatTile label={t("w.passport.stat.since")} value={monthShortYear(lang, since)} />
+              <WStatTile
+                label={t("w.passport.stat.since")}
+                value={monthYearLocal(lang, since, { short: true })}
+              />
             </>
           ) : null}
         </WStatGroup>
@@ -219,7 +215,7 @@ export default function WebPassport() {
                       <tr key={`${row.at}-${pick.line(row.work)}`}>
                         <WTd>{pick.line(row.work)}</WTd>
                         {withVehicle ? <WTd>{row.vehicle ?? ""}</WTd> : null}
-                        <WTd>{monthShortYear(lang, row.at)}</WTd>
+                        <WTd>{monthYearLocal(lang, row.at, { short: true })}</WTd>
                         <WTd>
                           <Stamp stamp={row.stamp} />
                         </WTd>

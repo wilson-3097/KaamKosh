@@ -97,11 +97,26 @@ describe("one sheet across the loop", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
     opener.remove();
   });
+
+  it("returns to the dock's Speak button when the opener is gone (Send, then OK)", async () => {
+    const speak = document.createElement("button");
+    speak.setAttribute("data-dock-primary", "");
+    const send = document.createElement("button");
+    document.body.append(speak, send);
+    send.focus();
+    const view = show("idle");
+    view.rerender(tree("saved-shop", {}, "en"));
+    screen.getByRole("dialog");
+    send.remove();
+    view.rerender(tree("idle", {}, "en"));
+    await waitFor(() => expect(document.activeElement).toBe(speak));
+    speak.remove();
+  });
 });
 
 describe("mic explainer", () => {
   it("Allow mic asks, Type instead closes and opens the text box, scrim does nothing", async () => {
-    const voice = { allowMic: vi.fn(), dismiss: vi.fn(), openTyping: vi.fn() };
+    const voice = { allowMic: vi.fn(), dismiss: vi.fn(), typeInstead: vi.fn() };
     show("permission", { value: voice });
     expect(screen.getByText("KaamKosh needs your mic")).toBeTruthy();
     expect(screen.getByText("Your browser will ask next.")).toBeTruthy();
@@ -110,8 +125,7 @@ describe("mic explainer", () => {
     fireEvent.click(button("Allow mic"));
     expect(voice.allowMic).toHaveBeenCalledTimes(1);
     fireEvent.click(button("Type instead"));
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
-    expect(voice.openTyping).toHaveBeenCalledTimes(1);
+    expect(voice.typeInstead).toHaveBeenCalledTimes(1);
   });
 
   it("speaks Hindi", () => {
@@ -140,6 +154,22 @@ describe("listening", () => {
     expect(voice.stopListening).toHaveBeenCalledTimes(2);
     expect(voice.dismiss).not.toHaveBeenCalled();
     expect(voice.cancel).not.toHaveBeenCalled();
+  });
+
+  it("names the scrim Close in English and बंद करें in Hindi", () => {
+    show("listening18");
+    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("Close");
+    cleanup();
+    show("listening18", { lang: "hi" });
+    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("बंद करें");
+  });
+
+  it("has no scrim name while thinking or asking for the mic", () => {
+    show("thinking");
+    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
+    cleanup();
+    show("permission");
+    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
   });
 
   it("animations are the stylesheet's, so reduced motion switches them off", () => {

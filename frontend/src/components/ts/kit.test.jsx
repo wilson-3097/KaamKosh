@@ -201,6 +201,18 @@ describe("Popover", () => {
     expect(document.activeElement).toBe(anchor);
   });
 
+  it("leaves no aria-modal on a menu, and focuses the first button when asked", () => {
+    render(
+      <Popover open onClose={() => {}} role="menu" initialFocus="first" aria-label="Menu">
+        <button type="button">First</button>
+        <button type="button">Main</button>
+      </Popover>,
+    );
+    const menu = screen.getByRole("menu", { name: "Menu" });
+    expect(menu.hasAttribute("aria-modal")).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "First" }));
+  });
+
   it("closes on a press outside but not on its anchor", () => {
     render(<PopoverHarness />);
     fireEvent.click(screen.getByRole("button", { name: "Anchor" }));

@@ -50,6 +50,32 @@ function show(path, { lang = "en", voice } = {}) {
 }
 
 describe("WebCustomer", () => {
+  it("counts Pending by payment, so paid jobs owe nothing even when stats.pending is above zero", async () => {
+    const real = await api.customer(1);
+    vi.spyOn(api, "customer").mockResolvedValue({
+      ...real,
+      jobs: real.jobs.map((job) => ({ ...job, payment: "received", due_amount: 400 })),
+      stats: { ...real.stats, pending: 1200 },
+    });
+    show("/customers/1");
+    const card = (await screen.findByText("From Sharma ji")).closest("[data-card]");
+    const pending = within(card).getByText("Pending").parentElement;
+    expect(pending.textContent).toContain("₹0");
+    vi.restoreAllMocks();
+  });
+
+  it("selects a job when its row is clicked anywhere", async () => {
+    show("/customers/1");
+    const rows = await waitFor(() => {
+      const found = document.querySelectorAll("tr[data-job]");
+      expect(found.length).toBeGreaterThan(1);
+      return found;
+    });
+    const id = rows[1].getAttribute("data-job");
+    fireEvent.click(within(rows[1]).getAllByRole("cell")[1]);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain(`?job=${id}`));
+  });
+
   it("draws the head, the selected job, the totals and the panel context", async () => {
     show("/customers/1");
     expect(
@@ -220,10 +246,22 @@ describe("WebCustomer", () => {
   });
 
   it("draws the Hindi words", async () => {
+    const realCustomer = api.customer.bind(api);
+    vi.spyOn(api, "customer").mockImplementation(async (id) => {
+      const page = await realCustomer(id);
+      const [first, ...rest] = page.latest.timeline;
+      const diagnosis_t = { hi: "गैस लीक मिली", en: "Found a gas leak" };
+      const timeline = [{ ...first, diagnosis: diagnosis_t.en, diagnosis_t }, ...rest];
+      return { ...page, latest: { ...page.latest, timeline } };
+    });
     show("/customers/1", { lang: "hi" });
     expect(await screen.findByText("चुना हुआ job")).toBeTruthy();
     expect(screen.getByText("यहाँ के सारे job")).toBeTruthy();
     expect(screen.getByRole("button", { name: "बदलें Amount" })).toBeTruthy();
+    // The selected job's diagnosis reads the hi half of diagnosis_t.
+    expect(await screen.findByText("गैस लीक मिली")).toBeTruthy();
+    expect(screen.queryByText("Found a gas leak")).toBeNull();
+    vi.restoreAllMocks();
   });
 });
 

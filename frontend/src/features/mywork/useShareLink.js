@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const SHOWN_MS = 2000;
 
 /** Put text on the clipboard; the old way when the new one is missing or refused. */
-async function copyText(text) {
+export async function copyText(text) {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -36,13 +36,26 @@ export function passportAddress(token) {
 /**
  * Share the public page: the phone's share sheet when there is one, else copy the address,
  * and when that is refused too, open the page.
- * Returns `{ share(), copied }`; `copied` is true for 2 seconds after a copy.
+ * Returns `{ share(), copy(), copied }`; `copied` is true for 2 seconds after a copy.
+ * copy(): copies the address only, never opens the share sheet (the web "Copy link" button).
  */
 export function useShareLink(token, title) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  const showCopied = useCallback(() => {
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), SHOWN_MS);
+  }, []);
+
+  const copy = useCallback(async () => {
+    if (!token || !(await copyText(passportAddress(token)))) return false;
+    showCopied();
+    return true;
+  }, [token, showCopied]);
 
   const share = useCallback(async () => {
     if (!token) return;
@@ -61,10 +74,8 @@ export function useShareLink(token, title) {
       window.location.assign(url);
       return;
     }
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), SHOWN_MS);
-  }, [token, title]);
+    showCopied();
+  }, [token, title, showCopied]);
 
-  return { share, copied };
+  return { share, copy, copied };
 }

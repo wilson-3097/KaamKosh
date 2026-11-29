@@ -116,6 +116,7 @@ export function useTrade() {
 /**
  * The cost requests a manager has not answered, found by reading every open job.
  * @param {import("@/api/types.js").JobSummary[]} openJobs
+ * @returns {{ requests, loading, failed, fetching, retry }}
  */
 export function usePendingCostRequests(openJobs) {
   return useQueries({
@@ -123,6 +124,14 @@ export function usePendingCostRequests(openJobs) {
       queryKey: KEYS.job(job.id),
       queryFn: () => api.job(job.id),
     })),
-    combine: (results) => costRequestsOf(results.map((result) => result.data)),
+    combine: (results) => ({
+      requests: costRequestsOf(results.map((r) => r.data)),
+      loading: results.some((r) => r.isPending),
+      failed: results.some((r) => r.isError && !r.data),
+      fetching: results.some((r) => r.isFetching),
+      retry: () => {
+        for (const r of results) if (r.isError) r.refetch();
+      },
+    }),
   });
 }

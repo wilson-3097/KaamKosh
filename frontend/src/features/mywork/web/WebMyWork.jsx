@@ -1,6 +1,6 @@
 // web-raju-mywork: the finished work with its stamps, a stat strip, tabs, a table, and the card that
 // shares the public work page. No voice panel (the artboard has none).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -11,15 +11,13 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useJobs, useMyWork } from "@/data/queries.js";
-import { passportAddress } from "@/features/mywork/useShareLink.js";
+import { passportAddress, useShareLink } from "@/features/mywork/useShareLink.js";
 import { ErrorLine } from "@/features/start/web/parts.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { monthDay } from "@/lib/format.js";
+import { monthDay, monthYearLocal } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
-import { monthShortYear } from "./WebPassport.jsx";
 
-const SHOWN_MS = 2000;
 const TABS = ["all", "employer", "self"];
 const HINT = { fontSize: "14px", lineHeight: "1.5", color: "var(--ink-muted)" };
 const LINK_FIELD = {
@@ -42,51 +40,6 @@ const BLOCK = {
   background: "var(--surface-subtle)",
   border: "1px solid var(--line)",
 };
-
-// FOUNDATION: useShareLink.js has no copy-only call (its share() opens the share sheet on desktop Chrome); copyText duplicated here until it is exported
-/** Put text on the clipboard; true when it worked. */
-async function copyText(text) {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fall through to the old way
-  }
-  try {
-    const box = document.createElement("textarea");
-    box.value = text;
-    box.setAttribute("readonly", "");
-    box.style.position = "fixed";
-    box.style.opacity = "0";
-    document.body.appendChild(box);
-    box.select();
-    const done = document.execCommand?.("copy") ?? false;
-    box.remove();
-    return done;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The Copy link button's state: `copy()` puts the page's address on the clipboard and `copied` is
- * true for 2 seconds. (useShareLink would open the share sheet where there is one; a button called
- * "Copy link" copies.)
- */
-function useCopyLink(token) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = useCallback(async () => {
-    if (!token || !(await copyText(passportAddress(token)))) return;
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), SHOWN_MS);
-  }, [token]);
-  return { copy, copied };
-}
 
 /** The stamp of a row: employer attested (success) or self recorded (info). */
 function Stamp({ stamp }) {
@@ -115,7 +68,7 @@ export default function WebMyWork() {
   const tab = TABS.includes(asked) ? asked : "all";
   const data = work.data;
   const token = data?.passport_token;
-  const { copy, copied } = useCopyLink(token);
+  const { copy, copied } = useShareLink(token, t("brand.name"));
 
   const rows = useMemo(
     () => [...(data?.rows ?? [])].sort((a, b) => String(b.at).localeCompare(String(a.at))),
@@ -157,7 +110,9 @@ export default function WebMyWork() {
             value={data.count}
             sub={
               data.counts.since
-                ? t("w.mywork.stat.since", { month: monthShortYear(lang, data.counts.since) })
+                ? t("w.mywork.stat.since", {
+                    month: monthYearLocal(lang, data.counts.since, { short: true }),
+                  })
                 : null
             }
           />

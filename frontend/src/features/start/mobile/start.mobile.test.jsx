@@ -119,6 +119,21 @@ describe("MobileLogin", () => {
     show("/login", { lang: "hi" });
     expect(screen.getByRole("button", { name: "OTP लें" })).toBeTruthy();
   });
+
+  it("keeps the address that asked for the login through the language choice", () => {
+    show({ pathname: "/language", state: { from: "/jobs/37" } });
+    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(here.path).toBe("/login");
+    expect(here.state).toEqual({ from: "/jobs/37" });
+  });
+
+  it("takes one history entry for the whole login (the OTP page replaces /login)", () => {
+    show({ pathname: "/login", state: { from: "/jobs/37" } });
+    fireEvent.change(screen.getByPlaceholderText("10 digits"), { target: { value: "9000000001" } });
+    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
+    expect(here.path).toBe("/login/otp");
+    expect(here.state.from).toBe("/jobs/37");
+  });
 });
 
 describe("MobileOtp", () => {

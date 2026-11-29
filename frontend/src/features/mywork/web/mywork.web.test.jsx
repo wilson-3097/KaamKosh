@@ -100,10 +100,12 @@ describe("WebMyWork", () => {
 
   it("Copy link copies the page address and says so for two seconds", async () => {
     const write = vi.fn().mockResolvedValue();
+    const share = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: write },
       configurable: true,
     });
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
     show("/my-work");
     const button = await screen.findByRole("button", { name: "Copy link" });
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -111,11 +113,13 @@ describe("WebMyWork", () => {
       fireEvent.click(button);
     });
     expect(write).toHaveBeenCalledWith(expect.stringMatching(/\/p\/.+/));
+    expect(share).not.toHaveBeenCalled();
     expect(screen.getByText("Link copied")).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(2100);
     });
     expect(screen.getByText("Copy link")).toBeTruthy();
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
   });
 
   it("Open page is a link to the public page in a new tab", async () => {

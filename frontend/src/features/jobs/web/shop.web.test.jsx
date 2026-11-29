@@ -174,6 +174,7 @@ describe("WebShopJobs when the jobs fail to load", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Could not load this.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(world.fail).toHaveBeenCalled();
+    expect(screen.queryByText("Team today")).toBeNull();
   });
 });
 

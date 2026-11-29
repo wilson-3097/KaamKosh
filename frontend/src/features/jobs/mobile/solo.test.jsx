@@ -362,7 +362,8 @@ describe("Pending money", () => {
       (card) => card.dataset.job,
     );
     expect(names).toEqual(["8", "6"]);
-    expect(screen.getByText("Or say: “Khanna ji ne 650 de diye”")).toBeTruthy();
+    // The example is built from the first pending job (Mehta ji), not a fixed sentence.
+    expect(screen.getByText(/^Or say: “Mehta ji ne \d+ de diye”$/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
   });
 
@@ -426,6 +427,6 @@ describe("Pending money", () => {
     show({ lang: "hi", path: "/pending" });
     expect(await screen.findByText("2 job से")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "पैसे मिल गए" })).toHaveLength(2);
-    expect(screen.getByText("या बोलिए: “Khanna ji ने 650 दे दिए”")).toBeTruthy();
+    expect(screen.getByText(/^या बोलिए: “Mehta ji ने \d+ दे दिए”$/)).toBeTruthy();
   });
 });
