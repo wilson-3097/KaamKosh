@@ -1650,3 +1650,9 @@ test("real run 29 Nov (live): a pay mode after the received number, 'poora mil g
   assert.equal(p("hata do", SOLO_CTX).intent, "undo");
   assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
 });
+
+test("live run 29 Nov: 'kaun se jobs ka paisa baaki hai' lists the unpaid jobs, not the open ones", () => {
+  assert.equal(p("kaun se jobs ka paisa baaki hai").count_type, "payment_pending");
+  assert.equal(p("kaun se job late hain").count_type, "overdue");
+  assert.equal(p("kitne job baaki hain").count_type, "open");
+});

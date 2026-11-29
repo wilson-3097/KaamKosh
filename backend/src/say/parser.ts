@@ -1509,6 +1509,19 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))
     return pick("unknown");
   if (has(COUNT_WORDS)) {
+    // "kaun se jobs ka paisa baaki hai": the jobs with money pending, not a count of open ones
+    if (
+      has(COUNT_BAAKI) &&
+      tokens.some((t) => ["paisa", "paise", "पैसा", "पैसे"].includes(t.norm)) &&
+      countType(tokens) !== "awaiting_ok" &&
+      countType(tokens) !== "overdue" &&
+      countType(tokens) !== "waiting_parts" &&
+      r.amounts.length === 0 &&
+      !r.tg.known
+    ) {
+      count = "payment_pending";
+      return pick("ask_count");
+    }
     // 6: with no pair that fits there is nothing to count, and row 7 answers
     count = countType(tokens);
     if (count) return pick("ask_count");

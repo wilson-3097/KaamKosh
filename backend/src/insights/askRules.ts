@@ -28,7 +28,7 @@ const MEASURES: [Measure, Phrase[]][] = [
         "पैसा दिया, पैसे दिए, किसने दिया, ने कितना दिया, ने कितने दिए, टोटल कितना, कुल कितना",
       ),
       ...phrases(
-        "kamaya, kamaai, kamai, kamayi, kitna mila, kitna paisa aaya, kitne paise aaye, ka hisaab, ka hisab, earn, earned, earnings, income, revenue, how much did we make",
+        "kamaya, kamaai, kamai, kamayi, kitna mila, kitna paisa aaya, kitne paise aaye, paisa aaya, paise aaye, paisa mila, paise mile, ka hisaab, ka hisab, earn, earned, earnings, income, revenue, how much did we make",
         "कमाया, कमाई, कितना मिला, कितना पैसा आया, कितने पैसे आए, का हिसाब",
       ),
     ],
