@@ -65,9 +65,14 @@ function show({ lang = "en", entry = "/ask", strict = false } = {}) {
   );
 }
 
-// what was asked before this visit sits behind "Earlier questions"
-const openEarlier = async () =>
+// what was asked before this visit sits in a left pane behind "Earlier questions"; a tap adds a question and its answer
+const openEarlier = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Earlier questions|पहले के सवाल/ }));
+  const pane = await screen.findByRole("navigation", {
+    name: /Hide earlier questions|पहले के सवाल छिपाएँ/,
+  });
+  for (const button of within(pane).getAllByRole("button")) fireEvent.click(button);
+};
 const box = () => screen.findByPlaceholderText("Ask about your work and money");
 const parts = () => [...document.querySelectorAll("[data-part=question],[data-part=answer]")];
 
@@ -168,7 +173,7 @@ describe("WebAsk", () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES });
     show();
     await openEarlier();
-    expect(await screen.findByText("kis kaam se")).toBeTruthy();
+    expect((await screen.findAllByText("kis kaam se")).length).toBeGreaterThan(0);
     expect(parts().map((n) => n.getAttribute("data-part"))).toEqual(
       MESSAGES.map((m) => (m.role === "user" ? "question" : "answer")),
     );
@@ -177,15 +182,20 @@ describe("WebAsk", () => {
     );
   });
 
-  it("opens clean: earlier questions wait behind a button and a new one lands in the thread", async () => {
-    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
+  it("opens clean: earlier questions wait in a closed left pane; a tap adds one with its answer", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 4) });
     show();
-    const button = await screen.findByRole("button", { name: "Earlier questions (1)" });
+    const button = await screen.findByRole("button", { name: "Earlier questions (2)" });
     expect(parts()).toHaveLength(0);
+    expect(screen.queryByRole("navigation", { name: "Hide earlier questions" })).toBeNull();
     expect(screen.getByText(/Ask something new/)).toBeTruthy();
     fireEvent.click(button);
+    const pane = screen.getByRole("navigation", { name: "Hide earlier questions" });
+    expect(parts()).toHaveLength(0);
+    fireEvent.click(within(pane).getByRole("button", { name: "kis kaam se" }));
     expect(parts()).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Hide earlier questions" }));
+    expect(screen.getByText("Wiring earned the most.")).toBeTruthy();
+    fireEvent.click(within(pane).getByRole("button", { name: "kis kaam se" }));
     expect(parts()).toHaveLength(0);
   });
 

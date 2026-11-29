@@ -59,7 +59,8 @@ function show({ lang = "en", path = "/hisaab" } = {}) {
   );
 }
 
-const select = () => screen.getByRole("combobox", { name: "Period" });
+const period6 = () => screen.getByRole("button", { name: "Last 6 months" });
+const chooseDates = () => screen.getByRole("button", { name: "Choose dates" });
 
 describe("WebHisaab", () => {
   it("solo: four figures from the answer, a subtitle with the range, regular customers", async () => {
@@ -105,75 +106,68 @@ describe("WebHisaab", () => {
     );
   });
 
-  it("the period select offers six months, the months of this year and last, and custom dates", async () => {
+  it("the period filter is Last 6 months or Choose dates, and the last 6 months is the default", async () => {
     await as("imran");
-    const data = await api.hisaab();
     show();
     await screen.findByText("Total billed");
-    const values = [...select().querySelectorAll("option")].map((o) => o.value);
-    expect(values[0]).toBe("6m");
-    expect(values[1]).toBe(data.month);
-    expect(values[values.length - 1]).toBe("custom");
-    expect(select().value).toBe("6m");
+    expect(period6().getAttribute("aria-pressed")).toBe("true");
+    expect(chooseDates().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByLabelText("From")).toBeNull();
   });
 
-  it("picking a month asks for that month's days; six months clears it", async () => {
+  it("Choose dates opens two date boxes and asks for those days; Last 6 months goes back", async () => {
     await as("imran");
-    const data = await api.hisaab();
     const spy = vi.spyOn(api, "hisaab");
     show();
     await screen.findByText("Total billed");
-    const earlier = data.totals.months[data.totals.months.length - 2].month;
-    fireEvent.change(select(), { target: { value: earlier } });
+    fireEvent.click(chooseDates());
+    const from = await screen.findByLabelText("From");
+    fireEvent.change(from, { target: { value: "2026-10-05" } });
     await waitFor(() =>
-      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ from: `${earlier}-01` })),
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ from: "2026-10-05" })),
     );
-    await waitFor(() => expect(select().value).toBe(earlier));
-    fireEvent.change(select(), { target: { value: "6m" } });
-    await waitFor(() => expect(select().value).toBe("6m"));
+    expect(screen.getByLabelText("From").value).toBe("2026-10-05");
+    fireEvent.click(period6());
+    await waitFor(() => expect(screen.queryByLabelText("From")).toBeNull());
   });
 
-  it("custom dates: two date boxes, and the page asks for those days", async () => {
+  it("custom dates in the address are honoured", async () => {
     await as("imran");
     const spy = vi.spyOn(api, "hisaab");
     show({ path: "/hisaab?from=2026-10-05&to=2026-11-10" });
     await screen.findByText("Total billed");
-    expect(select().value).toBe("custom");
+    expect(chooseDates().getAttribute("aria-pressed")).toBe("true");
     await waitFor(() =>
       expect(spy).toHaveBeenCalledWith(
         expect.objectContaining({ from: "2026-10-05", to: "2026-11-10" }),
       ),
     );
-    expect(screen.getByLabelText("From").value).toBe("2026-10-05");
     expect(screen.getByLabelText("To").value).toBe("2026-11-10");
   });
 
   it("while another range loads, the old figures stay and the column is busy", async () => {
     await as("imran");
-    const data = await api.hisaab();
-    const earlier = data.totals.months[data.totals.months.length - 2].month;
     const real = api.hisaab.bind(api);
     vi.spyOn(api, "hisaab").mockImplementation((arg) =>
-      arg?.from === `${earlier}-01` ? new Promise(() => {}) : real(arg),
+      arg?.from === "2026-10-05" ? new Promise(() => {}) : real(arg),
     );
-    show();
+    show({ path: "/hisaab?from=2026-06-01&to=2026-11-10" });
     await screen.findByText("Total billed");
-    fireEvent.change(select(), { target: { value: earlier } });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-05" } });
     await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeTruthy());
     expect(screen.getByText("Total billed")).toBeTruthy();
   });
 
-  it("a ?month= in the address is honoured, a future or malformed one is ignored", async () => {
+  it("a malformed or future range in the address is ignored", async () => {
     await as("imran");
-    const data = await api.hisaab();
-    const earlier = data.totals.months[data.totals.months.length - 2].month;
-    const first = show({ path: `/hisaab?month=${earlier}` });
-    await waitFor(() => expect(select().value).toBe(earlier));
-    first.unmount();
-    for (const bad of ["2099-01", "abc", "2026-13", "2019-01"]) {
-      const view = show({ path: `/hisaab?month=${bad}` });
+    for (const bad of [
+      "from=2099-01-01&to=2099-02-01",
+      "from=abc&to=def",
+      "from=2026-11-05&to=2026-11-01",
+    ]) {
+      const view = show({ path: `/hisaab?${bad}` });
       await screen.findByText("Total billed");
-      expect(select().value).toBe("6m");
+      expect(period6().getAttribute("aria-pressed")).toBe("true");
       view.unmount();
     }
   });
@@ -324,7 +318,7 @@ describe("WebHisaab", () => {
     expect(await screen.findByText("कुल बिल")).toBeTruthy();
     expect(screen.getByText("महीने दर महीने")).toBeTruthy();
     expect(screen.getByText("किसने कितने job किए")).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "कौन-सी अवधि" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "पिछले 6 महीने" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "इस महीने किसने कितने job किए?" })).toBeTruthy();
     expect(screen.getByText("Raju")).toBeTruthy();
   });

@@ -22,12 +22,12 @@ import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
-import EarlierChats from "../EarlierChats.jsx";
 import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
 import { AnswerCard, UserBubble } from "./AnswerCard.jsx";
 import AskComposer from "./AskComposer.jsx";
+import HistoryPane from "./HistoryPane.jsx";
 import ScopeCards from "./ScopeCards.jsx";
 
 const ENGINES = { recognition: startRecognition, recorder: startRecorder };
@@ -63,6 +63,8 @@ export default function WebAsk() {
   const arrived = useRef(null);
   const seen = useRef(null);
   const [draft, setDraft] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [shown, setShown] = useState(() => new Set());
   const [listening, setListening] = useState(false);
   const [micFailed, setMicFailed] = useState(null);
 
@@ -192,17 +194,47 @@ export default function WebAsk() {
     );
   }
 
+  // Earlier questions: each with the answer that follows it, in the order they were asked
+  const questions = earlier.filter((m) => m.role === "user");
+  const pairs = earlier.filter((m, i) => {
+    if (m.role === "user") return shown.has(m.id);
+    const before = earlier[i - 1];
+    return before?.role === "user" && shown.has(before.id);
+  });
+  const toggle = (id) =>
+    setShown((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const historyButton =
+    questions.length > 0 ? (
+      <WButton
+        variant="secondary"
+        size={40}
+        icon="clock"
+        aria-expanded={historyOpen}
+        onClick={() => setHistoryOpen(!historyOpen)}
+      >
+        {t("ask.earlier", { n: questions.length })}
+      </WButton>
+    ) : null;
+
   const clearButton = (
-    <WButton
-      variant="ghost"
-      size={40}
-      icon="x"
-      busy={clear.isPending}
-      disabled={all.length === 0}
-      onClick={() => clear.mutate()}
-    >
-      {t("w.ask.clear")}
-    </WButton>
+    <>
+      {historyButton}
+      <WButton
+        variant="ghost"
+        size={40}
+        icon="x"
+        busy={clear.isPending}
+        disabled={all.length === 0}
+        onClick={() => clear.mutate()}
+      >
+        {t("w.ask.clear")}
+      </WButton>
+    </>
   );
 
   let thread;
@@ -213,7 +245,7 @@ export default function WebAsk() {
   } else {
     thread = (
       <div style={THREAD}>
-        <EarlierChats messages={earlier} render={showMessage} />
+        {pairs.map(showMessage)}
         {messages.length === 0 && !ask.isPending && !listening ? (
           <>
             <EmptyLine>{t(earlier.length ? "w.ask.fresh" : "w.ask.empty")}</EmptyLine>
@@ -238,7 +270,17 @@ export default function WebAsk() {
       <WPageHead title={t("nav.ask")} subtitle={t("w.ask.subtitle")} actions={clearButton} />
       <WColumns>
         <WMain>
-          {thread}
+          <div style={{ display: "flex", gap: "16px", alignItems: "flex-start" }}>
+            {historyOpen ? (
+              <HistoryPane
+                questions={questions}
+                shown={shown}
+                onToggle={toggle}
+                label={t("ask.earlier.hide")}
+              />
+            ) : null}
+            <div style={{ flex: "1", minWidth: "0" }}>{thread}</div>
+          </div>
           <AskComposer
             inputRef={inputRef}
             value={draft}
