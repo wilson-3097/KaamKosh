@@ -78,10 +78,13 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
        ON CONFLICT (mobile) DO UPDATE SET name = $2, otp = $3, created_at = $4`,
       [mobile, name, otp, at.toISOString()],
     );
-    // No SMS is wired yet, so the code goes to the server log, where the person running the test reads it. It is
-    // in the reply only when SIGNUP_OTP_IN_REPLY is "true" (the automated tests set it); the public link never does.
+    // No SMS is wired, so the code is in the reply and the app shows it ("pretend OTP"); the person types it on the
+    // next step, and it is the code they log in with later. SHOW_OTP=false sends it to the server log alone.
     req.log.info({ signup_otp: otp, mobile_last4: mobile.slice(-4) }, "sign-up OTP issued");
-    const res: SignupResponse = deps.env.SIGNUP_OTP_IN_REPLY === "true" ? { otp } : { sent: true };
+    const res: SignupResponse =
+      deps.env.SHOW_OTP !== "false" && deps.env.SIGNUP_OTP_IN_REPLY !== "false"
+        ? { otp }
+        : { sent: true };
     return res;
   });
 

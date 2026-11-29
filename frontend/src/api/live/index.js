@@ -285,6 +285,8 @@ const CALLS = {
       await request("GET", `/api/jobs/${part(jobId)}/bill?${params}`, { token }),
     );
   },
+  loginOtp: async (_ctx, body) =>
+    request("POST", "/api/login/otp", { json: { mobile: body?.mobile } }),
   signup: async (_ctx, body) =>
     request("POST", "/api/signup", { json: { name: body?.name, mobile: body?.mobile } }),
   signupVerify: async (_ctx, body) =>

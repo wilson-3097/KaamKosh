@@ -62,7 +62,7 @@ const MAX_AUDIO_BYTES = 800000;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const PUBLIC = new Set(["health", "login", "passport", "signup", "signupVerify"]);
+const PUBLIC = new Set(["health", "login", "loginOtp", "passport", "signup", "signupVerify"]);
 const ONCE = new Set([
   "say",
   "undo",
@@ -400,6 +400,14 @@ function login(ctx, body) {
     throw apiError("bad_login");
   }
   return openSession(ctx.db, user);
+}
+
+function loginOtp(ctx, body) {
+  const mobile = normalizeMobile(body?.mobile);
+  if (!mobile) throw apiError("bad_request");
+  const user = ctx.db.users.find((u) => u.mobile === mobile);
+  if (!user) throw apiError("not_found");
+  return { otp: user.otp, name: user.name, role: user.role };
 }
 
 const me = (ctx) => meOf(ctx.db, ctx.user);
@@ -1884,6 +1892,7 @@ const HANDLERS = {
   saveProfile,
   deleteWord,
   bill,
+  loginOtp,
   signup,
   signupVerify,
 };

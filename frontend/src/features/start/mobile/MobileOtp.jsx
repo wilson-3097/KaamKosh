@@ -11,6 +11,7 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { useSession } from "@/session/index.jsx";
 import { landingFor } from "@/session/sections.js";
+import LoginOtpHint from "../LoginOtpHint.jsx";
 import { afterLogin, errorWords } from "../logic.js";
 import { fullNumber, OtpBoxes64, StartParagraph } from "./parts.jsx";
 
@@ -57,6 +58,7 @@ export default function MobileOtp() {
       </MBackLink>
       <PageTitle24>{t("m.start.enterOtp")}</PageTitle24>
       <StartParagraph>{t("m.start.otpFor", { number: fullNumber(mobile) })}</StartParagraph>
+      <LoginOtpHint mobile={mobile} />
       <OtpBoxes64
         autoFocus
         value={otp}

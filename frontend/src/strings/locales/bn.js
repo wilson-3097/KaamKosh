@@ -80,6 +80,9 @@ export default {
   // start
   "start.mobile": "মোবাইল নম্বর",
   "start.sentTo": "{number}-এ পাঠানো হয়েছে",
+  "start.otpShown": "লগ ইন করতে এই OTP দিন",
+  "start.otpShownSub": "এখনও SMS যায় না, তাই OTP এখানেই দেখানো হচ্ছে। এটি লিখে ভিতরে আসুন।",
+  "start.noAccount": "এই নম্বরে এখনও কোনো অ্যাকাউন্ট নেই। আগে সাইন আপ করুন।",
   "start.wrongOtp": "OTP ভুল",
   "start.noCode": "এখনও SMS যায় না। যিনি এই লিংক দিয়েছেন, তাঁর কাছ থেকে কোড নিন।",
   "start.slowDown": "এক মিনিট পরে আবার চেষ্টা করুন।",

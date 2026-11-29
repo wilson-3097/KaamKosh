@@ -42,7 +42,7 @@ export {
 } from "@/speech/voiceReducer.js";
 
 const ASKED_KEY = "kk.micAsked";
-const HANDS_FREE_KEY = "kk.handsFree"; // a saved `false` is the person's choice to switch hands-free off; else it is on
+const HANDS_FREE_KEY = "kk.handsFree"; // off until the person switches it on; a saved `true` is that choice
 const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
 const REPLY_CLEARS_MS = 10000; // a saved or answered reply goes away by itself
 const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
@@ -175,7 +175,7 @@ export function VoiceProvider({
   const speechLang = useSpeechLang();
   // Hands-free: the wake phrase starts a sentence, a spoken "hata do" cancels a read-back. On for everyone who
   // is signed in, until the person switches it off (that choice stays on this device).
-  const [handsOn, setHandsOn] = useState(() => readStored(HANDS_FREE_KEY) !== false);
+  const [handsOn, setHandsOn] = useState(() => readStored(HANDS_FREE_KEY) === true);
   // "denied": the browser wants a tap to allow the mic; "blocked": it is blocked in the settings; "failed".
   const [handsError, setHandsError] = useState(null);
   const [wakeLive, setWakeLive] = useState(false); // the wake listener is really listening
@@ -739,9 +739,9 @@ export function VoiceProvider({
         ? "wake"
         : null;
 
-  // Off is remembered; on is the default, so it is not stored. Switching on (or tapping to allow) tries again.
+  // Off is the default, so only on is stored. Switching on (or tapping to allow) tries again.
   const setHandsFree = useCallback((on) => {
-    writeStored(HANDS_FREE_KEY, on ? null : false);
+    writeStored(HANDS_FREE_KEY, on ? true : null);
     setHandsError(null);
     setHandsOn(on);
   }, []);

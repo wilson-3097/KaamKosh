@@ -152,6 +152,8 @@ export const api = {
   health: () => call("health", []),
   /** @returns {Promise<import("./types.js").LoginResponse>} */
   login: ({ mobile, otp }) => call("login", [{ mobile, otp }]),
+  /** The code to type for a number: no SMS exists, so the login screen shows it. Rejects not_found for no account. */
+  loginOtp: ({ mobile }) => call("loginOtp", [{ mobile }]),
   /**
    * @param {{ timeoutMs?: number }} [options] how long to wait for the answer (the live API only)
    * @returns {Promise<import("./types.js").Me>}

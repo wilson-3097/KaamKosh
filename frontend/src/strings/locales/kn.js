@@ -80,6 +80,9 @@ export default {
   // start
   "start.mobile": "ಮೊಬೈಲ್ ನಂಬರ್",
   "start.sentTo": "{number} ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
+  "start.otpShown": "ಲಾಗಿನ್ ಆಗಲು ಈ OTP ನಮೂದಿಸಿ",
+  "start.otpShownSub": "ಇನ್ನೂ SMS ಹೋಗುವುದಿಲ್ಲ, ಆದ್ದರಿಂದ OTP ಇಲ್ಲೇ ತೋರಿಸಲಾಗಿದೆ. ಅದನ್ನು ಟೈಪ್ ಮಾಡಿ ಒಳಗೆ ಬನ್ನಿ.",
+  "start.noAccount": "ಈ ನಂಬರ್‌ಗೆ ಇನ್ನೂ ಖಾತೆ ಇಲ್ಲ. ಮೊದಲು ಸೈನ್ ಅಪ್ ಮಾಡಿ.",
   "start.wrongOtp": "OTP ತಪ್ಪಾಗಿದೆ",
   "start.noCode": "ಇನ್ನೂ SMS ಹೋಗುವುದಿಲ್ಲ. ಈ ಲಿಂಕ್ ಕೊಟ್ಟವರಿಂದ ಕೋಡ್ ಪಡೆಯಿರಿ.",
   "start.slowDown": "ಒಂದು ನಿಮಿಷ ಕಾಯಿರಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",

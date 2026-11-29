@@ -97,11 +97,6 @@ export default function HandsFreeToggle({ tone = "light" }) {
             {t(statusKey(hf))}
           </span>
         )}
-        {live && hf.heard ? (
-          <span style={{ fontSize: "12px", color: c.muted, opacity: 0.8 }}>
-            {t("voice.hf.heard", { text: hf.heard })}
-          </span>
-        ) : null}
       </div>
     </div>
   );

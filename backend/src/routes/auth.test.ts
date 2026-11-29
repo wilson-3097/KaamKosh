@@ -263,3 +263,25 @@ test("a full limiter refuses a new key and never forgets a count still in its wi
   assert.doesNotThrow(() => take("c", reply));
   assert.equal(headers["Retry-After"], "60");
 });
+
+test("the login screen can ask for the OTP of a number: a known number gets its own code, an unknown one 404", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const ask = (mobile: unknown) =>
+    kit.app.inject({ method: "POST", url: "/api/login/otp", payload: { mobile } as never });
+  const known = await ask("9000000001");
+  assert.equal(known.statusCode, 200);
+  const body = known.json() as { otp: string; role: string };
+  assert.equal(body.otp, "1111");
+  assert.equal(body.role, "solo");
+  // and the code it shows is the code that logs in
+  assert.equal((await login(kit, "9000000001", body.otp)).statusCode, 200);
+  assert.equal((await ask("9111111111")).statusCode, 404);
+  assert.equal((await ask("12")).statusCode, 400);
+  const off = await makeKit({ seed: "all", env: { SHOW_OTP: "false" } });
+  const hidden = await off.app.inject({
+    method: "POST",
+    url: "/api/login/otp",
+    payload: { mobile: "9000000001" } as never,
+  });
+  assert.equal(hidden.statusCode, 404);
+});

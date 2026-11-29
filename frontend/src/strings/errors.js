@@ -5,6 +5,9 @@
 export default {
   hi: {
     "start.login": "Login करें",
+    "start.otpShown": "लॉग इन के लिए यही OTP डालें",
+    "start.otpShownSub": "अभी SMS नहीं जाता, इसलिए OTP यहीं दिखता है। इसे डालकर अंदर आइए।",
+    "start.noAccount": "इस नंबर का अभी कोई खाता नहीं है। पहले साइन अप कीजिए।",
     "start.taken": "इस नंबर का खाता पहले से है, लॉग इन कीजिए।",
     "start.otpExpired": "यह OTP पुराना हो गया। दोबारा शुरू कीजिए।",
     "start.startAgain": "दोबारा शुरू करें",
@@ -19,6 +22,9 @@ export default {
   },
   en: {
     "start.login": "Log in",
+    "start.otpShown": "Enter this OTP to log in",
+    "start.otpShownSub": "No SMS is sent yet, so the OTP is shown here. Type it to get in.",
+    "start.noAccount": "There is no account for this number yet. Sign up first.",
     "start.taken": "This number already has an account. Log in.",
     "start.otpExpired": "This OTP has expired. Start again.",
     "start.startAgain": "Start again",

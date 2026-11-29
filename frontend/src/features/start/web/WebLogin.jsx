@@ -9,6 +9,7 @@ import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import LoginOtpHint from "../LoginOtpHint.jsx";
 import { afterLogin, errorWords } from "../logic.js";
 import { AuthPage } from "./AuthPage.jsx";
 import { CardHeading, FIELD_INPUT, Field, LinkButton, OtpFieldset, SwitchLine } from "./parts.jsx";
@@ -79,6 +80,7 @@ export default function WebLogin() {
           onChange={(event) => setMobile(mobileDigits(event.target.value))}
         />
       </Field>
+      {asking ? <LoginOtpHint mobile={mobile} /> : null}
       {asking ? (
         <OtpFieldset
           autoFocus

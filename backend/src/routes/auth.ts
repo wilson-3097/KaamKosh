@@ -8,7 +8,7 @@ import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import { FEATURES, LIMITS, LOGIN_TRIES, LOGIN_WINDOW_MS, PUBLISHED_PHONES } from "../config.ts";
-import { ApiException, badRequest, noSession } from "../errors.ts";
+import { ApiException, badRequest, noSession, notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 
 export type Role = "manager" | "technician" | "solo";
@@ -227,6 +227,22 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       name: row.name,
     };
   };
+
+  // No SMS exists, so the OTP is shown on the login screen: the person types the code they are shown. It is the
+  // account's own code (a signed-up person's, or a seeded one), so what is typed is still checked by /api/login.
+  // SHOW_OTP=false switches the hint off.
+  const takeHint = triesLimiter(now, 120, 60 * 60_000);
+  app.post("/api/login/otp", async (req, reply) => {
+    const body = req.body as { mobile?: unknown } | null;
+    if (typeof body?.mobile !== "string") throw badRequest();
+    const mobile = normaliseMobile(body.mobile);
+    if (!mobile) throw badRequest();
+    takeHint(req.ip, reply);
+    if (deps.env.SHOW_OTP === "false") throw notFound();
+    const user = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
+    if (!user || user.otp === null) throw notFound();
+    return { otp: user.otp, name: user.name, role: user.role };
+  });
 
   app.post("/api/login", async (req, reply) => {
     const body = req.body as Partial<LoginRequest> | null;

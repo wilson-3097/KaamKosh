@@ -82,9 +82,20 @@ describe("hands-free", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    localStorage.setItem("kk.handsFree", "true"); // the person switched it on; the default is off
   });
 
-  it("is on by default: with a dock on screen it listens for the wake phrase by itself", async () => {
+  it("is off by default and starts nothing until the person switches it on", async () => {
+    localStorage.clear();
+    const { hook, wakes } = setup();
+    await act(async () => {
+      await later(450);
+    });
+    expect(hook.result.current.handsFree.on).toBe(false);
+    expect(wakes).toHaveLength(0);
+  });
+
+  it("when on, with a dock on screen it listens for the wake phrase by itself", async () => {
     const { hook, wakes } = setup();
     await turnOn(hook);
     expect(hook.result.current.handsFree).toMatchObject({
@@ -107,8 +118,8 @@ describe("hands-free", () => {
     expect(wakes).toHaveLength(0);
   });
 
-  it("a saved off wins; switching on again forgets it", async () => {
-    localStorage.setItem("kk.handsFree", "false");
+  it("switching on is remembered", async () => {
+    localStorage.clear();
     const { hook, wakes } = setup();
     await turnOn(hook);
     expect(hook.result.current.handsFree.on).toBe(false);
@@ -118,15 +129,15 @@ describe("hands-free", () => {
       await later(450);
     });
     expect(wakes).toHaveLength(1);
-    expect(localStorage.getItem("kk.handsFree")).toBeNull();
+    expect(localStorage.getItem("kk.handsFree")).toBe("true");
   });
 
-  it("switching off stops the listener and is remembered", async () => {
+  it("switching off stops the listener and forgets the choice", async () => {
     const { hook, wakes } = setup();
     await turnOn(hook);
     act(() => hook.result.current.handsFree.set(false));
     expect(wakes[0].stop).toHaveBeenCalled();
-    expect(localStorage.getItem("kk.handsFree")).toBe("false");
+    expect(localStorage.getItem("kk.handsFree")).toBeNull();
   });
 
   it("the wake phrase with a sentence after it is sent as a read-back, with no tap", async () => {
