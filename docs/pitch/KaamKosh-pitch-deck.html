@@ -72,6 +72,60 @@ td.f { color: var(--teal-bright); font-weight: 600; }
 .q div { background: var(--ink-2); border: 2px solid #24332f; border-radius: 24px; padding: 28px 34px; }
 .q b { display: block; font-size: 26px; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-bright); margin-bottom: 8px; }
 .q span { font-size: 34px; line-height: 1.25; }
+
+.ico { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.grid3 { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 36px; margin-top: 40px; height: 650px; }
+.stat { background: #fff; border: 2px solid #e3ded2; border-radius: 32px; padding: 40px 44px; display: flex; flex-direction: column; }
+.stat.d { background: var(--ink); color: #fff; border-color: var(--ink); }
+.stat .n { font-size: 130px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--teal); }
+.stat .n small { font-size: 52px; letter-spacing: 0; }
+.stat .l { font-size: 32px; line-height: 1.3; margin-top: 16px; color: #2b3633; }
+.bar { margin-top: 26px; }
+.bar i { display: block; height: 34px; border-radius: 10px; background: var(--teal); }
+.bar i.b { background: var(--amber); }
+.bar span { display: block; font-size: 26px; margin-top: 8px; color: var(--muted); }
+.dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 8px; margin-top: auto; padding-top: 24px; }
+.dots i { aspect-ratio: 1; border-radius: 50%; background: var(--teal); }
+.dots i.o { background: #d6d2c6; }
+.row { display: flex; align-items: center; gap: 26px; padding: 16px 0; border-bottom: 2px solid #24332f; font-size: 38px; font-weight: 700; }
+.row:last-of-type { border-bottom: 0; }
+.row .ico { width: 56px; height: 56px; color: var(--teal-bright); flex: none; }
+.cite { position: absolute; left: 120px; right: 120px; bottom: 36px; font-size: 22px; color: var(--muted); }
+.vt { display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; margin-top: 64px; }
+.vt div { background: var(--ink-2); border: 2px solid #24332f; border-radius: 32px; padding: 44px 36px; }
+.vt .ico { color: var(--teal-bright); width: 100px; height: 100px; }
+.vt b { display: block; font-size: 48px; line-height: 1.1; margin-top: 28px; }
+.vt span { display: block; font-size: 28px; line-height: 1.35; margin-top: 12px; color: var(--muted-dark); }
+.band { margin-top: 44px; font-size: 52px; font-weight: 800; color: var(--teal-bright); letter-spacing: -.01em; }
+.flow { display: flex; align-items: stretch; gap: 14px; margin-top: 56px; }
+.flow .t { flex: 1; background: rgba(0,0,0,.22); border-radius: 32px; padding: 40px 34px; display: flex; flex-direction: column; }
+.flow .t .num { background: #fff; color: var(--teal); }
+.flow .t .ico { color: #fff; width: 96px; height: 96px; margin-top: 30px; }
+.flow .t b { font-size: 50px; line-height: 1.08; margin-top: 26px; display: block; }
+.flow .t span { font-size: 29px; line-height: 1.35; color: #d7efec; margin-top: 14px; display: block; }
+.flow .ar { align-self: center; width: 44px; flex: none; color: #bff3ec; }
+.flow .ar svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.foot { position: absolute; left: 120px; right: 120px; bottom: 44px; font-size: 25px; color: #d7efec; opacity: .9; }
+.say { background: var(--teal-soft); color: #08423d; border-radius: 28px; padding: 30px 36px; font-size: 36px; line-height: 1.35; font-weight: 600; margin-top: 40px; }
+.say em { font-style: normal; background: #fff; border-radius: 10px; padding: 0 8px; }
+.jc { width: 900px; flex: none; align-self: center; background: #fff; border: 8px solid var(--ink); border-radius: 44px; box-shadow: 0 30px 70px rgba(0,0,0,.28); overflow: hidden; }
+.jc .hd { background: var(--ink); color: #fff; padding: 26px 40px; display: flex; justify-content: space-between; align-items: baseline; }
+.jc .hd b { font-size: 46px; } .jc .hd span { font-size: 26px; color: #9fb3ae; }
+.jc .bd { padding: 20px 40px 28px; }
+.jc .chips { display: flex; gap: 12px; margin: 6px 0 12px; }
+.jc .chips span { font-size: 24px; font-weight: 700; padding: 8px 18px; border-radius: 999px; background: #e9f7d5; color: #3f6212; }
+.jc .chips span.p { background: #fdecc6; color: #8a4b00; }
+.jc table { margin-top: 0; }
+.jc th { font-size: 22px; color: var(--muted); border-bottom: 2px solid #e3ded2; padding: 12px 0; }
+.jc td { font-size: 33px; padding: 14px 0; border-bottom: 2px solid #eee9dd; color: var(--ink); }
+.jc td.r, .jc th.r { text-align: right; }
+.jc td.c { color: var(--muted); }
+.jc .sum { display: flex; justify-content: space-between; font-size: 33px; padding: 9px 0; }
+.jc .sum.big { font-size: 40px; font-weight: 800; }
+.jc .sum.g { color: #15803d; font-weight: 800; } .jc .sum.a { color: var(--amber); font-weight: 800; }
+.jc hr { border: 0; border-top: 2px solid #e3ded2; margin: 8px 0; }
+.arrow { align-self: center; width: 90px; flex: none; color: var(--teal); }
+.arrow svg { width: 90px; height: 90px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
@@ -81,65 +135,96 @@ td.f { color: var(--teal-bright); font-weight: 600; }
   <div class="col text">
     <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></i>KaamKosh</div>
     <h1>Say one sentence.<br><span class="accent">The job is saved.</span></h1>
-    <p class="lead">A voice-first job register for India's skilled workers and the service businesses they work in.</p>
+    <p class="lead">A hands-free, voice-first job register for India's skilled workers and the businesses they work in.</p>
     <p class="small">Team Shard Spartans &middot; Theme: Livelihoods and small business &middot; Scaler x Wispr Flow, Round 2</p>
   </div>
   <div class="phones"><img class="phone" src="img/jobs.png" alt="KaamKosh jobs screen with the speak button"></div>
 </section>
 
 <!-- 2 PROBLEM -->
-<section class="s light">
-  <div class="col text">
-    <div class="kicker">The problem</div>
-    <h2>The job lives in a notebook, a WhatsApp chat, or someone's head.</h2>
-    <p class="lead">Hands are greasy. Typing stops the work. So the record never gets made.</p>
-    <div class="fields">
-      <span class="pill">Independent skilled workers</span>
-      <span class="pill">Service centres and workshops</span>
+<section class="s light" style="flex-direction:column; padding-top:84px">
+  <div class="kicker" style="margin-bottom:20px">The problem</div>
+  <h2 style="font-size:72px">The job lives in a notebook, a chat, or a head.</h2>
+  <div class="grid3">
+    <div class="stat">
+      <div class="n">70 <small>lakh</small></div>
+      <div class="l">people work in electrical, electronic and vehicle-repair trades</div>
+      <div class="bar"><i style="width:100%"></i><span>52 lakh electrical and electronic</span></div>
+      <div class="bar"><i class="b" style="width:34.6%"></i><span>18 lakh+ vehicle mechanics</span></div>
     </div>
-    <p class="small">They have it every working day: every job needs recording, and every handover loses detail.</p>
+    <div class="stat">
+      <div class="n">89<small> in 100</small></div>
+      <div class="l">Indians do not speak English. India has 22 scheduled languages.</div>
+      <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div>
+    </div>
+    <div class="stat d">
+      <div class="l" style="margin:0 0 6px; color:var(--teal-bright); font-weight:700; letter-spacing:.1em; text-transform:uppercase; font-size:24px">Where the job lives today</div>
+      <div class="row"><svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>A notebook</div>
+      <div class="row"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>A WhatsApp chat</div>
+      <div class="row"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>Someone's memory</div>
+      <div class="l" style="color:#9fb3ae; font-size:26px; margin-top:auto">Illustrative. Greasy hands, no keyboard: the record never gets made.</div>
+    </div>
   </div>
+  <p class="cite">Sources: ILO, from PLFS 2025 (52 lakh); NCAER, from PLFS 2022-23 (18 lakh+); 70 lakh is our own sum and includes some factory workers; Census of India 2011. The pool, not a forecast of users.</p>
 </section>
 
 <!-- 3 WHY VOICE -->
-<section class="s dark">
-  <div class="col text" style="padding-right:0">
-    <div class="kicker">Why voice</div>
-    <h2>Speaking is the one thing a busy pair of hands can still do.</h2>
-    <div class="cards">
-      <div class="card"><b>Hands are dirty</b><span>Tools in hand, grease on fingers. A sentence takes seconds.</span></div>
-      <div class="card"><b>Typing is hard</b><span>Slow or hard for many workers. Speech needs no keyboard skill.</span></div>
-      <div class="card"><b>Own language</b><span>Hindi, English and Hinglish today. Kannada, Bengali and Tamil next.</span></div>
-    </div>
-    <p class="small">89 in 100 Indians do not speak English (Census of India 2011). India has 22 scheduled languages.</p>
+<section class="s dark" style="flex-direction:column; justify-content:center">
+  <div class="kicker">Why voice</div>
+  <h2 style="font-size:104px">Hands full.<br><span class="accent">Mouth free.</span></h2>
+  <div class="vt">
+    <div><svg class="ico" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><b>Hands are busy</b><span>Tools, grease, a ladder. Typing stops the work.</span></div>
+    <div><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/></svg><b>No keyboard skill</b><span>Speech needs none. Anyone who can talk can use it.</span></div>
+    <div><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><b>Own language</b><span>Hindi, English and Hinglish today. Kannada, Bengali and Tamil next.</span></div>
+    <div><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><b>One sentence</b><span>One sentence is one job on record, in seconds.</span></div>
   </div>
+  <div class="band">The tradesperson already talks about the job. KaamKosh just listens.</div>
 </section>
 
 <!-- 4 HOW IT WORKS -->
-<section class="s teal">
-  <div class="col text">
-    <div class="kicker">How it works</div>
-    <h2>Four moves. No forms.</h2>
-    <div class="step"><div class="num">1</div><div><b>Tap the mic</b></div></div>
-    <div class="step"><div class="num">2</div><div><b>Say one sentence</b><span>"Sharma ji ke ghar naya MCB lagaya, saadhe char sau rupaye liye."</span></div></div>
-    <div class="step"><div class="num">3</div><div><b>Tap to stop</b></div></div>
-    <div class="step"><div class="num">4</div><div><b>Filed and saved</b><span>One line comes back, spoken and on screen. Undo is one tap.</span></div></div>
+<section class="s teal" style="flex-direction:column; justify-content:center; padding-bottom:140px">
+  <div class="kicker">How it works</div>
+  <h2 style="font-size:104px">Totally hands-free. Just talk.</h2>
+  <div class="flow">
+    <div class="t"><div class="num">1</div><svg class="ico" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19 5a10 10 0 0 1 0 14"/></svg><b>Say "Hey KaamKosh"</b><span>The phone starts listening. No tap.</span></div>
+    <div class="ar"><svg class="" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="t"><div class="num">2</div><svg class="ico" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><b>Talk while you work</b><span>"Sharma ji ke ghar naya MCB lagaya, saadhe char sau liye."</span></div>
+    <div class="ar"><svg class="" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="t"><div class="num">3</div><svg class="ico" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3"/></svg><b>Filed by itself</b><span>A short read-back, spoken: "Sharma ji, MCB, 450 rupees."</span></div>
+    <div class="ar"><svg class="" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+    <div class="t"><div class="num">4</div><svg class="ico" viewBox="0 0 24 24"><path d="M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg><b>Wrong? Say "hata do"</b><span>The save is undone by voice.</span></div>
   </div>
-  <div class="phones"><img class="phone" src="img/reply.png" alt="Reply sheet with spoken answer"></div>
+  <p class="foot">Honest note: the read-back and voice undo are in the app today. Today the mic starts with one tap; the "Hey KaamKosh" wake phrase is the next step on the roadmap.</p>
 </section>
 
 <!-- 5 JOB CARD -->
-<section class="s light">
-  <div class="col text">
+<section class="s light" style="gap:36px; padding-right:90px">
+  <div class="col text" style="padding-right:0">
     <div class="kicker">Proof 1 &middot; Job card</div>
-    <h2>One sentence becomes a job card.</h2>
-    <div class="quote">"Fitted two fans, 1,400 rupees"</div>
-    <div class="fields">
-      <span class="pill t">Customer</span><span class="pill t">Work</span><span class="pill t">Amount</span><span class="pill t">Payment</span>
-    </div>
-    <p class="small">Filled in for you. Wrong? Say the fix instead of typing it.</p>
+    <h2 style="font-size:74px">One breath. Every task. Every rupee.</h2>
+    <div class="say">"At Sharma ji's: swapped the fan, <em>1,200</em>, parts <em>700</em>. New MCB, <em>450</em>, parts <em>250</em>. Rewired the switchboard, <em>900</em>, parts <em>300</em>. Got <em>1,500</em>, rest later."</div>
+    <p class="small">Charge, cost, profit and pending money, all from the sentence. Wrong? Say the fix instead of typing it.</p>
   </div>
-  <div class="phones"><img class="phone" src="img/job-card.png" alt="Saved job card"></div>
+  <div class="arrow"><svg class="" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+  <div class="jc">
+    <div class="hd"><b>Sharma ji</b><span>Home visit &middot; 3 tasks</span></div>
+    <div class="bd">
+      <div class="chips"><span>Completed</span><span class="p">Part paid</span></div>
+      <table>
+        <tr><th>Task</th><th class="r">Charged</th><th class="r">Parts cost</th></tr>
+        <tr><td>Fan swapped</td><td class="r">&#8377;1,200</td><td class="r c">&#8377;700</td></tr>
+        <tr><td>New MCB</td><td class="r">&#8377;450</td><td class="r c">&#8377;250</td></tr>
+        <tr><td>Switchboard rewired</td><td class="r">&#8377;900</td><td class="r c">&#8377;300</td></tr>
+      </table>
+      <div class="sum big" style="margin-top:12px"><span>Total charged</span><span>&#8377;2,550</span></div>
+      <div class="sum"><span>Total cost</span><span>&#8377;1,250</span></div>
+      <div class="sum g"><span>Profit</span><span>&#8377;1,300</span></div>
+      <hr>
+      <div class="sum"><span>Received</span><span>&#8377;1,500</span></div>
+      <div class="sum a"><span>Balance due</span><span>&#8377;1,050</span></div>
+    </div>
+  </div>
+  <p class="cite" style="left:120px">Example sentence and figures, not real customers. Card drawn in the app's style; the app's job card shows total, balance due, cost and profit.</p>
 </section>
 
 <!-- 6 MONEY -->
@@ -180,9 +265,8 @@ td.f { color: var(--teal-bright); font-weight: 600; }
     <span class="tag">Hindi and English today. Kannada, Bengali, Tamil next.</span>
   </div>
   <div class="phones" style="flex:1; gap:28px">
-    <img class="phone xs" src="img/ask.png" alt="Ask screen">
-    <img class="phone xs" src="img/hindi.png" alt="Hindi screen">
-    <img class="phone xs" src="img/kannada.png" alt="Kannada screen">
+    <img class="phone sm" src="img/ask.png" alt="Ask screen">
+    <img class="phone sm" src="img/hindi.png" alt="Hindi screen">
   </div>
 </section>
 
@@ -207,7 +291,7 @@ td.f { color: var(--teal-bright); font-weight: 600; }
       <div class="card" style="padding:28px 36px"><b style="font-size:40px;margin-bottom:8px">Service-centre managers</b><span>Approve drafts, see pending money, ask for counts.</span></div>
       <div class="card" style="padding:28px 36px"><b style="font-size:40px;margin-bottom:8px">Technicians</b><span>Speak updates. No money screens.</span></div>
     </div>
-    <p class="small" style="margin-top:22px">About 70 lakh people work in technical repair trades (ILO, NCAER, from PLFS). That is the pool, not a forecast of users.</p>
+    <p class="small" style="margin-top:22px">About 70 lakh people work in electrical, electronic and vehicle-repair trades (ILO, NCAER, from PLFS). That is the pool, not a forecast of users.</p>
   </div>
   <div class="phones"><img class="phone" src="img/manager.png" alt="Service-centre manager home"></div>
 </section>
@@ -256,21 +340,7 @@ td.f { color: var(--teal-bright); font-weight: 600; }
   </div>
 </section>
 
-<!-- 14 HACKATHON FIT -->
-<section class="s dark">
-  <div class="col text" style="padding-right:0">
-    <div class="kicker">Fit with the hackathon</div>
-    <h2>Voice-first, for livelihoods.</h2>
-    <div class="q">
-      <div><b>Problem</b><span>Jobs go unrecorded; handovers lose detail.</span></div>
-      <div><b>Most pained user</b><span>The worker with greasy hands.</span></div>
-      <div><b>Why voice</b><span>Hands busy, typing hard, own language.</span></div>
-      <div><b>What people do today</b><span>Notebook, WhatsApp, memory.</span></div>
-      <div><b>How often, how many</b><span>Every job, daily. About 70 lakh in the trades.</span></div>
-      <div><b>The prototype</b><span>Main task done by speaking. Docker, no keys.</span></div>
-    </div>
-  </div>
-</section>
+
 
 <!-- 15 CLOSE -->
 <section class="s teal" style="align-items:center; text-align:center; justify-content:center">
