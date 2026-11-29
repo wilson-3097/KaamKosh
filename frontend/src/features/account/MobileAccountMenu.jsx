@@ -19,6 +19,9 @@ const PANEL = {
   top: "calc(76px + env(safe-area-inset-top))",
   right: "12px",
   left: "12px",
+  // a short phone scrolls the panel instead of cutting Log out off
+  maxHeight: "calc(100% - 76px - env(safe-area-inset-top) - 12px)",
+  overflowY: "auto",
   background: "var(--surface)",
   borderRadius: "16px",
   boxShadow: "var(--shadow-md)",
