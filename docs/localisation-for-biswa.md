@@ -38,7 +38,7 @@ adapted; its whole frontend suite passes (28 files, 1,012 tests) and the build w
 | `features/account/MobileAccountMenu.jsx`, `WebAccountMenu.jsx`, `layouts/WebShell.jsx` | delete `const LANGS = ["hi", "en"]`, import `LANGS` from `@/i18n/index.jsx` (one word added to the existing import) |
 | `features/voice/VoiceProvider.jsx` | `say(line, spokenIn)` speaks with `spokenIn ?? now`; `failWith` passes `keyLang(now, key)`, the reply passes `lineLang(now, response.reply)`. The mic line stays `now === "en" ? "en-IN" : "hi-IN"` |
 | `speech/speak.js` | `LANG_TAGS` gains `kn-IN`, `bn-IN`, `ta-IN` |
-| `lib/format.js` | `WEEKDAYS` and `MONTHS` get kn/bn/ta from `Intl` (Latin digits); dates are day first for every language but English; `Due`, `ago`, jobs and visit phrases have kn/bn/ta wording, so no function throws or falls to English words. Before this, `WEEKDAYS[lang][...]` threw on the first kn/bn/ta date |
+| `lib/format.js` | `WEEKDAYS` and `MONTHS` get kn/bn/ta from `Intl` (Latin digits); dates are day first for every language but English; `Due`, `ago`, jobs and visit phrases have kn/bn/ta wording, so no function throws and none falls to English words, except `monthYear`, which stays Latin ("Nov 2026") in every language but English, as you drew it for Hindi. Before this, `WEEKDAYS[lang][...]` threw on the first kn/bn/ta date. Names are read in UTC, so the device's time zone cannot shift a weekday |
 | `index.css` | `--font-sans` names Noto Sans Kannada, Bengali and Tamil; `:lang(kn),:lang(bn),:lang(ta){line-height:1.5}` |
 | `i18n/index.jsx`, `strings/index.js`, `strings/locales/*`, `strings/languages.js`, `api/live/*` | the localisation itself (already on `main`) plus the 191 keys of your branch translated into kn/bn/ta |
 | Tests | `VoiceProvider.test.jsx` (kn/bn/ta listen in `hi-IN`; speech follows the text's language), `format.test.js` (every format in every language: no throw, no `undefined`, Latin digits) |
@@ -49,8 +49,9 @@ Conflicts when you merge `main` yourself resolve to your side except: `features/
 `VoiceProvider.jsx` and its test (above), `index.css` (above), `lib/format.test.js` (both of us added tests at the end),
 `features/start/SignupOtpPage.jsx` and `start.test.jsx` (not localisation: the sign-up OTP no longer arrives in the reply).
 
-Checked in the browser at 360 px with the mock API: the shell, the mic dock, the typing panel and the account menu in Tamil,
-Kannada and Bengali; the five-way language switch fits and changes language live. Your jobs, login and language pages are
+Checked in the browser at 360 px with the mock API: the mobile shell, the mic dock and the account menu in Tamil and Kannada,
+the typing panel in Bengali; the five-way language switch fits and changes language live. **Not seen:** the reply cards, the web
+shell and web menu. Your jobs, login and language pages are
 still placeholders, so they were not drawn. **Still to check when they exist:** every chip, tab and button in Tamil and Kannada
 at 360 px.
 
