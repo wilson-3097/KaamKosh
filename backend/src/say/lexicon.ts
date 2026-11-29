@@ -108,8 +108,8 @@ export const ESTIMATE_WORDS = [
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mila, gpay se aaya, gpay se aaye, phonepe se aaya, phonepe se aaye, paytm se aaya, upi se aaya, upi se aaye, online aaya, online aaye, gpay kar diya, phonepe kar diya, paytm kar diya, upi kar diya, online kar diya, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
-  "लिए, लिये, मिले, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
+  "liye, mile, mila, gpay se aaya, gpay se aaye, phonepe se aaya, phonepe se aaye, paytm se aaya, upi se aaya, upi se aaye, online aaya, online aaye, gpay kar diya, phonepe kar diya, paytm kar diya, upi kar diya, online kar diya, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, abhi diye, abhi diya, abhi mile, abhi mila, abhi liye, abhi liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "लिए, लिये, मिले, अभी दिए, अभी दिया, अभी मिले, अभी लिए, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
 );
 /** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
@@ -165,6 +165,8 @@ export const ASSIGNEE = phrases(
   "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",
   "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए",
 );
+/** The closing "do" of "Deepak ko Fernandes ki Pulsar do". */
+export const ASSIGN_GIVE = phrases("de do, dedo, do, dijiye", "दे दो, देदो, दो, दीजिए");
 /** "yeh job mujhe do": the speaker takes the job. */
 export const ASSIGN_SELF = phrases(
   "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do, main lunga, main le lunga, i will take this, ill take this, i take this",

@@ -2,6 +2,7 @@
 import {
   AND_WORDS,
   APPROVE,
+  ASSIGN_GIVE,
   ASSIGN_SELF,
   ASSIGNEE,
   COMMAND_WORDS,
@@ -563,9 +564,11 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
         c === home && amounts.some((a) => tokens[a.start]?.clause === c && a.start < i);
       // "paisa nahi mila", "500 diye nahi": money not received is money pending
       const notPaid = rec > 0 && (cancelled || matchAt(tokens, i + len, NO) === 1) && !afterKe;
-      if (notPaid && (follows || context.length > 0))
+      // "UPI se aaya", "gpay kar diya", "cash mila": a pay mode in the phrase says it was money, wherever it stands
+      const selfPay = rec > 0 && matchAt(tokens, i, PAY_MODE) > 0;
+      if (notPaid && (follows || context.length > 0 || selfPay))
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
-      if (!cancelled && !afterKe && (follows || context.length > 0)) {
+      if (!cancelled && !afterKe && (follows || context.length > 0 || selfPay)) {
         return {
           payment: rec >= pen ? ("received" as const) : ("pending" as const),
           at: { start: i, end: i + len },
@@ -915,6 +918,22 @@ function readAssignee(tokens: Tok[], ctx: ParseCtx): { name: string; span: Span 
         : undefined;
     if (m) return { name: m.name, span: { start: i - 1, end: i + n } };
   }
+  // "Deepak ko Fernandes ki Pulsar do": the member, "ko", a few job words with no number, then "do" ends the clause
+  for (let i = 0; i < tokens.length - 2; i++) {
+    const t = tokens[i];
+    if (!t || (tokens[i + 1]?.norm !== "ko" && tokens[i + 1]?.norm !== "को")) continue;
+    const m = ctx.members.find((x) => sameStrict(t.text, { name: x.name, spoken: x.name_spoken }));
+    if (!m) continue;
+    for (let j = i + 2; j < Math.min(tokens.length, i + 7); j++) {
+      const w = tokens[j];
+      if (!w || w.clause !== t.clause) break;
+      const end = matchAt(tokens, j, ASSIGN_GIVE);
+      // "do" closes the clause (it is also the number two, so it is read before the number test)
+      if (end > 0 && (j + end >= tokens.length || tokens[j + end]?.clause !== t.clause))
+        return { name: m.name, span: { start: i, end: j + end } };
+      if (/\d/.test(w.norm) || NUMBER_WORDS.has(w.norm)) break;
+    }
+  }
   return null;
 }
 
@@ -1225,6 +1244,14 @@ function read(text: string, ctx: ParseCtx) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
     if (matchAt(tokens, n.start - 1, PENDING) === 1) drop({ start: n.start - 1, end: n.start });
+    // "1000 abhi diye", "200 baaki": a split's received and pending words are not work
+    if (split) {
+      const after = n.end + matchAt(tokens, n.end, CURRENCY);
+      drop({
+        start: after,
+        end: after + Math.max(matchAt(tokens, after, RECEIVED), matchAt(tokens, after, PENDING)),
+      });
+    }
   }
   // how it was paid is dropped only beside the money it belongs to
   const nearMoney = (i: number) =>

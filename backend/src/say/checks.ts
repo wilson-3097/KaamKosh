@@ -18,6 +18,9 @@ import {
 
 const TEXT_FIELDS = ["complaint", "diagnosis", "work_done", "needs"] as const;
 
+/** The largest amount one spoken sentence may save: ten lakh rupees. */
+const MAX_SPOKEN_AMOUNT = 1_000_000;
+
 export function check(
   u: Understood,
   text: string,
@@ -111,6 +114,16 @@ export function check(
       f.amount_kind = rules.amount_kind ?? f.amount_kind;
       notes.push("two_amounts");
     }
+  }
+
+  // A single job above ten lakh rupees is a misheard number or a slip, never a bill a shop writes by voice (real run,
+  // 29 Nov: "99999999 rupaye" was saved as a ₹9.99 crore charge). It is dropped like an amount that was not said.
+  if (f.amount !== null && f.amount > MAX_SPOKEN_AMOUNT) {
+    f.amount = null;
+    f.amount_kind = null;
+    delete out.paid_now;
+    delete out.discount;
+    notes.push("amount_dropped");
   }
 
   f.status = agree(f.status, rules.status);

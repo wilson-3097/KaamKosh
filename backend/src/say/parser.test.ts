@@ -1578,3 +1578,13 @@ test("work with an advance and no bill is money received, never a charge (29 Nov
   const u = p("Verma ji ke yahan fan ka capacitor badla, advance 300 liya", SOLO_CTX);
   assert.deepEqual([u.fields.amount, u.paid_now], [null, 300]);
 });
+
+test("real run 29 Nov: 'UPI se aaya' is money received, '1000 abhi diye' is a part payment, a job named between 'ko' and 'do' is assigned", () => {
+  const upi = p("Sharma ji ki Swift, fridge theek ki, saadhe teen sau, UPI se aaya");
+  assert.deepEqual([upi.fields.amount, upi.fields.payment], [350, "received"]);
+  const part = p("Sharma ji ki Swift, motor laga diya, 2500, 1000 abhi diye baaki baad mein");
+  assert.deepEqual([part.fields.amount, part.paid_now], [2500, 1000]);
+  const give = p("Raju ko Sharma ji ki Swift do");
+  assert.equal(give.fields.assignee_said, "Raju");
+  assert.equal(p("Raju ko 500 do").fields.assignee_said, null);
+});

@@ -707,3 +707,13 @@ test("a model's plate digits as the amount are dropped", () => {
   );
   assert.ok("u" in r && r.u.fields.amount === null);
 });
+
+test("an amount above ten lakh is dropped, not saved as a bill (real run, 29 Nov)", () => {
+  const r = check(
+    update({ work_done: "brake pad", amount: 99_999_999, amount_kind: "charged" }),
+    "Sharma ji ki Swift, brake pad, 99999999 rupaye",
+    TEAM_CTX,
+  );
+  assert.ok("u" in r);
+  assert.deepEqual([r.u.fields.amount, r.notes], [null, ["amount_dropped"]]);
+});
