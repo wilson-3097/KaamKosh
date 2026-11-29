@@ -1,10 +1,12 @@
 // The team shop's job list parts: the tab row, the day heading and the job card of the new list
 // (en-gap-jobs-filtered, en-gap-sort-flat, en-gap-tech-jobs). The manager's card shows the money;
 // the technician's never does.
+
 import { Link } from "react-router-dom";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dayDiff, dueText, monthDay } from "@/lib/format.js";
+import ProfitLine from "../ProfitLine.jsx";
 
 const TABS = { display: "flex", gap: "4px", overflow: "hidden" };
 const TAB = {
@@ -142,6 +144,7 @@ export function TeamJobCard({ job, money, flat = false, now }) {
         {money && job.total > 0 ? <span style={AMOUNT}>{job.labels?.total}</span> : null}
       </div>
       {line ? <span style={META}>{line}</span> : null}
+      {money ? <ProfitLine job={job} /> : null}
       {money ? (
         pay || late ? (
           <div style={BADGES}>

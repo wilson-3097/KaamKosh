@@ -334,7 +334,7 @@ test("8: a technician undoes their own payment tap on a job confirmed before it,
   assert.equal(tap.card?.kind, "saved");
   const undo = sayRes(await call(kit, raju, "POST", "/api/undo", { client_id: "u1" }));
   assert.equal(undo.card?.kind, "done");
-  assert.equal((await jobOf(kit, raju, 133)).payment, "pending");
+  assert.equal((await jobOf(kit, meena, 133)).payment, "pending");
 
   // Tapped first, confirmed after: refused.
   await kit.say(raju, { text: S(5) });

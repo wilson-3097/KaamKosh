@@ -10,7 +10,7 @@ import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { LateBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
-import ProfitLine from "./ProfitLine.jsx";
+import ProfitLine from "../ProfitLine.jsx";
 
 const FRAME = {
   overflowX: "auto",

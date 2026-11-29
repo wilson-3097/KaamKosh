@@ -1,47 +1,11 @@
-// The parts only the phone Ask chat draws (lifted from en-imran-chat): the intro card, the two
+// The parts only the phone Ask chat draws (lifted from en-imran-chat): the two
 // kinds of bubble, the answer card with its figures or bars, the suggestion chip and the composer.
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MRankBarRow } from "@/components/ts/m/MBars.jsx";
-import { PANEL_GRADIENT } from "@/components/ts/tokens.js";
 import { VisuallyHidden } from "@/components/ts/VisuallyHidden.jsx";
 import { barPct } from "@/data/derive.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { chartMonth, jobsCount, money, rangeLabel } from "@/lib/format.js";
-
-const INTRO = {
-  padding: "16px",
-  borderRadius: "16px",
-  background: PANEL_GRADIENT,
-  color: "#ffffff",
-  display: "flex",
-  gap: "12px",
-  alignItems: "flex-start",
-  boxShadow: "var(--shadow-md)",
-};
-const INTRO_MARK = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "36px",
-  height: "36px",
-  flex: "none",
-  borderRadius: "999px",
-  background: "var(--primary)",
-};
-const INTRO_TEXT = { fontSize: "16px", lineHeight: "1.5", color: "var(--on-shell-muted)" };
-
-/** The dark card at the top of the thread: what the assistant does and does not do. */
-export function IntroCard() {
-  const t = useT();
-  return (
-    <div data-part="intro" style={INTRO}>
-      <span style={INTRO_MARK}>
-        <Icon name="chart-column" size={20} stroke="#ffffff" strokeWidth={1.75} />
-      </span>
-      <span style={INTRO_TEXT}>{t("m.ask.intro")}</span>
-    </div>
-  );
-}
 
 const USER = {
   alignSelf: "flex-end",

@@ -45,6 +45,7 @@ import { type Audio, transcribe } from "../stt.ts";
 import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
 import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
+import { hideMoney } from "./jobs.ts";
 
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
@@ -224,7 +225,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     const text = sentenceOf(fields, audio);
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
-    return once(deps, auth, clientId, "say", async (token) => {
+    const said = await once(deps, auth, clientId, "say", async (token) => {
       const input: SayInput = {
         text,
         screen,
@@ -379,6 +380,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       }
       return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode, hold);
     });
+    return auth.role === "technician" ? hideMoney(said) : said;
   });
 
   // Read back, then save: the app commits (haan, a tap, silence for commit_after_ms) or cancels. Safe to repeat.
@@ -399,8 +401,9 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     const body = req.body as { client_id?: unknown } | null;
     if (!body || !clientIdOk(body.client_id)) throw badRequest();
     const clientId = body.client_id;
-    return once(deps, req.auth, clientId, "undo", (token) =>
+    const done = await once(deps, req.auth, clientId, "undo", (token) =>
       runUndo(clientId, token, req.auth, deps),
     );
+    return req.auth.role === "technician" ? hideMoney(done) : done;
   });
 }

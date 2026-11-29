@@ -20,6 +20,7 @@ import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import { useSession } from "@/session/index.jsx";
 import RangeFilter from "../RangeFilter.jsx";
 import { spanOf } from "../range.js";
+import GlanceCard from "../web/GlanceCard.jsx";
 
 const BODY = { padding: "20px 20px 28px", gap: "14px" };
 const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "2px" };
@@ -138,6 +139,7 @@ export default function MobileHisaab() {
             />
           ))}
         </MCard>
+        {totals ? <GlanceCard totals={totals} mobile /> : null}
         {data.work_types.length > 0 ? (
           <MCard pad="20" gap="14">
             <CardHead title={t("m.hisaab.workByType")} subtitle={t("m.hisaab.thisMonth")} />

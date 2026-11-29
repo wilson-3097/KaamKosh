@@ -8,7 +8,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WGroupRow, WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayHeader, money } from "@/lib/format.js";
-import ProfitLine from "./ProfitLine.jsx";
+import ProfitLine from "../ProfitLine.jsx";
 
 const TIME = { color: "var(--ink-muted)" };
 const NAME_LINK = { color: "var(--ink)", fontWeight: "500", textDecoration: "none" };

@@ -150,12 +150,15 @@ describe("MobileAsk", () => {
     expect(document.querySelector("[data-part=bars]").textContent).toBe("Oct₹800Nov₹3,950");
   });
 
-  it("a chip sends its own words", async () => {
+  it("an example card sends its own words, under one heading", async () => {
     show(<MobileAsk />);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(
+      await screen.findByRole("heading", { name: "Ask about your work and money" }),
+    ).toBeTruthy();
     const spy = vi.spyOn(api, "ask");
-    fireEvent.click(await screen.findByRole("button", { name: "Har mahine kitna kamaya?" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Har mahine kitna kamaya?" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Pichhle mahine kitna kamaya/ }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Pichhle mahine kitna kamaya?" }));
     await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
   });
 

@@ -12,6 +12,7 @@ import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dayHeader } from "@/lib/format.js";
+import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import { DayCard, EmptyStatePanel, JobRow, LoadFailed, LoadingBlocks } from "./soloParts.jsx";
 
@@ -117,6 +118,7 @@ export default function MobileSoloJobs() {
           jobs={pending.count}
         />
       ) : null}
+      <ExportButton filters={filters} role={role} />
       {content}
       <FilterSheet
         open={sheet}

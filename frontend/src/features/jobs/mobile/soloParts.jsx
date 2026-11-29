@@ -2,6 +2,7 @@
 // the job row, the empty panel, the "As said" box, the pending job card, the payment badge and
 // the still blocks of a loading page. Styles are lifted from en-imran-jobs, en-empty-jobs,
 // en-imran-job and en-imran-pending.
+
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
@@ -12,6 +13,7 @@ import { SERIF } from "@/components/ts/tokens.js";
 import { owedOf } from "@/data/derive.js";
 import { usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
+import ProfitLine from "../ProfitLine.jsx";
 
 // en-imran-jobs: the day heading of a card.
 const DAY_HEAD = { fontSize: "16px", fontWeight: "600", color: "var(--ink-muted)" };
@@ -183,6 +185,7 @@ export function JobRow({ job, first = false, saved = false }) {
       </div>
       <div style={ROW_SIDE}>
         {showAmount ? <span style={ROW_AMOUNT}>{money(job.total)}</span> : null}
+        <ProfitLine job={job} />
         <PayBadge payment={job.payment} />
       </div>
     </Link>

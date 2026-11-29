@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
@@ -20,9 +21,28 @@ import EarlierChats from "../EarlierChats.jsx";
 import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
-import { AnswerCard, Chips, Composer, IntroCard, UserBubble } from "./chatParts.jsx";
+import { AnswerCard, Chips, Composer, UserBubble } from "./chatParts.jsx";
 
 const BODY = { padding: "20px", gap: "14px" };
+const HERO = {
+  flex: "1",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "16px",
+  padding: "16px 0",
+};
+const HERO_ICON = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: "44px",
+  height: "44px",
+  borderRadius: "999px",
+  background: "var(--primary-soft)",
+};
+const HERO_TITLE = { margin: "0", fontSize: "20px", fontWeight: "600", textAlign: "center" };
 const ENGINES = { recognition: startRecognition, recorder: startRecorder };
 
 /** The words of a failed send: no network, or a plain "try again". */
@@ -84,6 +104,7 @@ export default function MobileAsk() {
     chat.data?.messages ?? [],
     Boolean(chat.data),
   );
+  const empty = messages.length === 0 && !ask.isPending && !listening && Boolean(chat.data);
   const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
   const transcribing = ask.isPending && Boolean(ask.variables?.audio);
 
@@ -179,14 +200,19 @@ export default function MobileAsk() {
     >
       <MBackLink to="/hisaab">{t("nav.hisaab")}</MBackLink>
       <PageTitle24>{t("nav.ask")}</PageTitle24>
-      <IntroCard />
       {chat.isError && !chat.data ? (
         <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />
       ) : null}
       {chat.isPending ? <Loading /> : null}
       <EarlierChats messages={earlier} render={showMessage} />
-      {messages.length === 0 && !ask.isPending && !listening && chat.data ? (
-        <Examples onPick={send} busy={ask.isPending} />
+      {empty ? (
+        <div style={HERO}>
+          <span style={HERO_ICON}>
+            <Icon name="sparkle" size={22} stroke="var(--primary)" strokeWidth={1.75} />
+          </span>
+          <h2 style={HERO_TITLE}>{t("ask.hero")}</h2>
+          <Examples onPick={send} busy={ask.isPending} />
+        </div>
       ) : null}
       {messages.map(showMessage)}
       {listening ? <ListeningLine /> : null}
@@ -197,11 +223,13 @@ export default function MobileAsk() {
         </UserBubble>
       ) : null}
       {ask.isPending ? <ThinkingAnswer /> : null}
-      <Chips
-        chips={[t("m.ask.chip.pending"), t("m.ask.chip.monthly")]}
-        busy={ask.isPending}
-        onPick={send}
-      />
+      {empty ? null : (
+        <Chips
+          chips={[t("m.ask.chip.pending"), t("m.ask.chip.monthly")]}
+          busy={ask.isPending}
+          onPick={send}
+        />
+      )}
       {ask.isError ? <MErrorLine>{t(failureKey(ask.error))}</MErrorLine> : null}
       {micFailed ? <MErrorLine icon="mic-off">{t(micFailed)}</MErrorLine> : null}
     </MobileShell>

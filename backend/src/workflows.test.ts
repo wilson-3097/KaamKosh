@@ -24,11 +24,12 @@ const RAJU = ["9000000003", "3333"] as const;
 const MEENA = ["9000000002", "2222"] as const;
 const script = (s: (typeof SAMPLES)[number], deva: boolean) => (deva ? s.deva : s.latin);
 
-async function jobsOf(kit: Kit, token: string): Promise<JobSummary[]> {
+/** `boss`: read the shop's money as its manager does; a technician is never told it. */
+async function jobsOf(kit: Kit, token: string, boss = false): Promise<JobSummary[]> {
   const r = await kit.app.inject({
     method: "GET",
     url: "/api/jobs",
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${boss ? await kit.login(...MEENA) : token}` },
   });
   return (JSON.parse(r.body) as { jobs: JobSummary[] }).jobs;
 }
@@ -36,12 +37,13 @@ async function pageOf(
   kit: Kit,
   token: string,
   number: number,
+  boss = false,
 ): Promise<{ id: number; detail: JobDetail }> {
   const id = (await jobsOf(kit, token)).find((j) => j.number === number)?.id as number;
   const r = await kit.app.inject({
     method: "GET",
     url: `/api/jobs/${id}`,
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${boss ? await kit.login(...MEENA) : token}` },
   });
   return { id, detail: JSON.parse(r.body) as JobDetail };
 }
@@ -80,15 +82,15 @@ for (const deva of [false, true]) {
 
     const finding = await kit.say(t, { text: script(S(4), deva) });
     assert.equal(finding.reply?.en, S(4).en);
-    const j141 = (await jobsOf(kit, t)).find((j) => j.number === 141);
+    const j141 = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.equal(j141?.status, "in_progress");
 
     const work = await kit.say(t, { text: script(S(5), deva) });
     assert.equal(work.reply?.en, S(5).en);
-    const after = (await jobsOf(kit, t)).find((j) => j.number === 141);
+    const after = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.deepEqual([after?.status, after?.total], ["completed", 1500]);
 
-    const page = await pageOf(kit, t, 141);
+    const page = await pageOf(kit, t, 141, true);
     const pay = await kit.say(t, {
       text: deva ? "१५०० रुपये लिए" : "1500 rupaye liye",
       screen: "job",
@@ -98,12 +100,12 @@ for (const deva of [false, true]) {
       pay.reply?.en,
       "Saved on job 141 (Sharma ji, Swift): payment note, ₹1,500 received.",
     );
-    const afterPay = (await jobsOf(kit, t)).find((j) => j.number === 141);
+    const afterPay = (await jobsOf(kit, t, true)).find((j) => j.number === 141);
     assert.deepEqual([afterPay?.total, afterPay?.payment], [1500, "received"]);
 
     const undone = await kit.say(t, { text: script(S(6), deva) });
     assert.equal(undone.reply?.en, "Removed the last change on Sharma ji.");
-    const detail = (await pageOf(kit, t, 141)).detail;
+    const detail = (await pageOf(kit, t, 141, true)).detail;
     assert.equal(detail.timeline[0]?.deleted_by, "Raju");
     assert.equal(detail.job.total, 1500);
   });
@@ -120,13 +122,13 @@ test("Raju's lines out of order: the history leads with the author", async () =>
 test("Money: an estimate, a charge that completes, then a payment", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
-  const id = String((await jobsOf(kit, t)).find((j) => j.number === 141)?.id);
+  const id = String((await jobsOf(kit, t, true)).find((j) => j.number === 141)?.id);
   const page = { screen: "job", job_id: id };
   await kit.say(t, { text: "1500 ka kharcha hai", ...page });
   await kit.say(t, { text: "1500 rupaye, gaadi de di", ...page });
-  assert.equal((await jobsOf(kit, t)).find((j) => j.number === 141)?.total, 1500);
+  assert.equal((await jobsOf(kit, t, true)).find((j) => j.number === 141)?.total, 1500);
   await kit.say(t, { text: "1500 rupaye liye", ...page });
-  const j = (await jobsOf(kit, t)).find((x) => x.number === 141);
+  const j = (await jobsOf(kit, t, true)).find((x) => x.number === 141);
   assert.deepEqual([j?.total, j?.payment], [1500, "received"]);
 });
 
@@ -244,7 +246,7 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
   );
   const two = await kit.say(t, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
   assert.match(two.reply?.en ?? "", /Two amounts heard\. Kept ₹500\.$/);
-  const j = (await jobsOf(kit, t)).find((x) => x.number === 141);
+  const j = (await jobsOf(kit, t, true)).find((x) => x.number === 141);
   assert.deepEqual(
     [j?.total, j?.payment],
     [0, "received"].map((x, i) => (i === 0 ? 500 : x)),
@@ -453,11 +455,11 @@ for (const deva of [false, true]) {
     const r = await kit.say(t, { text: script(S(8), deva) });
     assert.equal(r.reply?.en, S(8).en);
     assert.equal(r.intent, "correct");
-    assert.equal(r.card?.kind === "saved" && r.card.job.total, 1200);
+    assert.equal((await pageOf(kit, t, 141, true)).detail.job.total, 1200);
     assert.deepEqual(r.card?.kind === "saved" && r.card.changes, [
       { field: "amount", value: 1200 },
     ]);
-    const { detail } = await pageOf(kit, t, 141);
+    const { detail } = await pageOf(kit, t, 141, true);
     assert.equal(detail.timeline[0]?.amount, 1200);
     assert.deepEqual(
       detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by, c.update_id]),
@@ -474,7 +476,7 @@ for (const deva of [false, true]) {
     assert.ok(row?.text && row.work && row.work.hi !== "" && row.work.en !== "");
     const undone = await kit.say(t, { text: "hata do" });
     assert.equal(undone.reply?.en, "Removed the last change on Sharma ji.");
-    const back = (await pageOf(kit, t, 141)).detail;
+    const back = (await pageOf(kit, t, 141, true)).detail;
     assert.deepEqual([back.job.total, back.timeline[0]?.amount], [1500, 1500]);
     // Put back by the undo: nothing is struck through any more.
     assert.deepEqual([back.timeline[0]?.old_amount, back.timeline[0]?.changed_by], [null, null]);
@@ -676,7 +678,7 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
   const salim = await kit.login(...SALIM);
   const meena = await kit.login(...MEENA);
   await kit.say(raju, { text: S(5).latin });
-  const id = (await pageOf(kit, raju, 141)).id;
+  const id = (await pageOf(kit, raju, 141, true)).id;
   const res = async (r: Awaited<ReturnType<typeof patch>>) => JSON.parse(r.body) as SayResponse;
 
   // a number or digits, once only per client_id
@@ -689,25 +691,26 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
   );
   assert.deepEqual(
     card?.kind === "saved" && [card.old_amount, card.changes, card.can_undo, card.job.total],
-    [1500, [{ field: "amount", value: 1200 }], true, 1200],
+    [null, [{ field: "amount", value: 1200 }], true, 0], // a technician is told no money
   );
   assert.equal(
     (await patch(kit, raju, id, { client_id: "a1", field: "amount", value: 1200 })).body,
     first.body,
   );
-  const { detail } = await pageOf(kit, raju, 141);
+  const { detail } = await pageOf(kit, raju, 141, true);
   assert.deepEqual(
     detail.changes.map((c) => [c.field, c.old_value, c.new_value, c.by]),
     [["amount", "1500", "1200", "Raju"]],
   );
   const digits = await patch(kit, raju, id, { client_id: "a2", field: "amount", value: " 1300 " });
   const typed = (await res(digits)).card;
-  assert.equal(typed?.kind === "saved" && typed.job.total, 1300);
+  assert.equal(typed?.kind === "saved" && typed.job.total, 0); // no money for a technician
+  assert.equal((await pageOf(kit, raju, 141, true)).detail.job.total, 1300);
 
   // the Undo button puts the last typed amount back
   const undo = await kit.say(raju, { text: "hata do" });
   assert.equal(undo.reply?.en, "Removed the last change on Sharma ji.");
-  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1200);
+  assert.equal((await pageOf(kit, raju, 141, true)).detail.job.total, 1200);
 
   // nothing new, and nobody else's update unless a manager
   assert.equal(
@@ -750,7 +753,7 @@ test("W9: a wrong amount is fixed by typing, like 'nahi, barah sau': the same ru
       400,
       JSON.stringify(bad),
     );
-  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1100);
+  assert.equal((await pageOf(kit, raju, 141, true)).detail.job.total, 1100);
 });
 
 test("W9: an amount typed on a job nobody has priced yet, or on a confirmed job, is refused with a reply", async () => {
@@ -759,14 +762,16 @@ test("W9: an amount typed on a job nobody has priced yet, or on a confirmed job,
   const meena = await kit.login(...MEENA);
   // a new job: no update has an amount to correct
   await kit.say(raju, { text: "Naya job, Verma ji ki Activa, self start nahi ho raha" });
-  const verma = (await jobsOf(kit, raju)).find((j) => j.customer === "Verma ji") as JobSummary;
+  const verma = (await jobsOf(kit, raju, true)).find(
+    (j) => j.customer === "Verma ji",
+  ) as JobSummary;
   const none = JSON.parse(
     (await patch(kit, raju, verma.id, { client_id: "n1", field: "amount", value: 500 })).body,
   ) as SayResponse;
   assert.equal(none.card?.kind, "error");
   // a job the manager confirmed: only the manager changes it
   await kit.say(raju, { text: S(5).latin });
-  const id = (await pageOf(kit, raju, 141)).id;
+  const id = (await pageOf(kit, raju, 141, true)).id;
   await kit.app.inject({
     method: "POST",
     url: `/api/jobs/${id}/confirm`,
@@ -777,13 +782,13 @@ test("W9: an amount typed on a job nobody has priced yet, or on a confirmed job,
     (await patch(kit, raju, id, { client_id: "l1", field: "amount", value: 900 })).body,
   ) as SayResponse;
   assert.equal(locked.card?.kind, "error");
-  assert.equal((await pageOf(kit, raju, 141)).detail.job.total, 1500);
+  assert.equal((await pageOf(kit, raju, 141, true)).detail.job.total, 1500);
 });
 
 test("D1: a complaint fixed by typing loses its old pair and reads as typed in both scripts", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
-  const before = (await pageOf(kit, t, 141)).detail.job;
+  const before = (await pageOf(kit, t, 141, true)).detail.job;
   assert.deepEqual(before.complaint_t, { hi: "ब्रेक से आवाज़ आ रही है", en: "Noise from the brakes" });
   const r = await patch(kit, t, before.id, {
     client_id: "c1",
@@ -1227,7 +1232,7 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
   const id = (await jobsOf(kit, raju)).find((j) => j.number === 133)?.id as number;
   const tapped = await tapJob(kit, raju, `/api/jobs/${id}/payment`, "c1");
   assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.confirmed, true);
-  assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.payment, "received");
+  assert.equal((await jobsOf(kit, meena)).find((j) => j.number === 133)?.payment, "received");
 });
 
 // ---------------------------------------------------------------- W13: cost requests (P1 item 6)

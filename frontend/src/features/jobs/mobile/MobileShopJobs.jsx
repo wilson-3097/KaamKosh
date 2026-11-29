@@ -11,6 +11,7 @@ import { useJobs } from "@/data/queries.js";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import { DayHeading, TabRow, TeamJobCard, TechNote } from "./teamParts.jsx";
 
@@ -193,6 +194,7 @@ export default function MobileShopJobs() {
         onClear={clearRows}
         showClear={!(data && data.jobs.length === 0)}
       />
+      <ExportButton filters={filters} role={role} />
       {content}
       <FilterSheet
         open={sheet}

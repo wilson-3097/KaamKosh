@@ -236,6 +236,16 @@ export type OldJob = {
 const round10 = (x: number) => Math.max(10, Math.round(x / 10) * 10);
 const pick = <T>(rand: () => number, list: T[]): T => list[Math.floor(rand() * list.length)] as T;
 
+/**
+ * Real shops have thin and losing jobs too. By job number, so the random stream is untouched: every
+ * 9th job cost more than it was billed (a loss), every 5th kept little (cost about 70% of the bill).
+ */
+function withBadJobs(j: OldJob): OldJob {
+  if (j.number % 9 === 0) return { ...j, cost: round10(j.amount * 1.2) };
+  if (j.number % 5 === 0) return { ...j, cost: round10(j.amount * 0.7) };
+  return j;
+}
+
 /** Imran's older jobs, oldest first, numbered from 1. Pure: the same list every time. */
 export function imranOldJobs(): OldJob[] {
   const rand = generator(HISTORY_SEED);
@@ -262,7 +272,7 @@ export function imranOldJobs(): OldJob[] {
       });
     }
   }
-  return out;
+  return out.map(withBadJobs);
 }
 
 /** The shop's jobs 61 to 116, oldest first, 180 down to 60 days before the seed. Pure. */
@@ -284,7 +294,7 @@ export function shopOldJobs(): OldJob[] {
       tech: pick(rand, SHOP_TECHS),
     });
   }
-  return out;
+  return out.map(withBadJobs);
 }
 
 /** The UTC instant of `hour`:00 India time, `daysAgo` days before the seed day. */

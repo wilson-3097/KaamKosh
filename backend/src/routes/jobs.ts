@@ -61,6 +61,28 @@ function clientIdOf(req: { body: unknown }): string {
   return clientId;
 }
 
+/** The shop's money is not a technician's: a job summary with every figure of it zeroed. */
+export const noMoney = (j: JobSummary): JobSummary => ({
+  ...j,
+  total: 0,
+  payment: null,
+  paid: 0,
+  advance: 0,
+  due_amount: 0,
+  cost: 0,
+  profit: null,
+  owed: false,
+  labels: { ...j.labels, total: "", paid: "", due_amount: "", payment: null },
+});
+
+/** A technician is never told the shop's money: a saved card keeps its words and loses its figures. */
+export function hideMoney(res: SayResponse): SayResponse {
+  const card = res.card;
+  if (card?.kind !== "saved") return res;
+  const { parts_cost: _cost, ...rest } = card;
+  return { ...res, card: { ...rest, job: noMoney(card.job), old_amount: null } };
+}
+
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
   /** A tap route's once-only rule, keyed on its route. */
@@ -68,7 +90,10 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     req: FastifyRequest,
     clientId: string,
     run: (token: string) => Promise<SayResponse>,
-  ) => onceOn(deps, req.auth, clientId, req.routeOptions.url ?? req.url, run);
+  ) =>
+    onceOn(deps, req.auth, clientId, req.routeOptions.url ?? req.url, run).then((r) =>
+      req.auth.role === "technician" ? hideMoney(r) : r,
+    );
 
   // The jobs, newest first. Optional: ?tab=all|open|new|in_progress|waiting_parts|late|completed_today|pending|
   // this_week|mine, and ?q= (a name, vehicle, plate or number). `counts` are always the whole shop's, so the tabs
@@ -78,7 +103,9 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const { tab = "all", q = "" } = query;
     if (!TABS.includes(tab as Tab) || q.length > 100) throw badRequest();
     const today = istDay(deps.now());
+    const tech = req.auth.role === "technician";
     const filter = readFilter(query, today);
+    if (tech) filter.sort = "newest"; // a money order would tell a technician what each job paid
     const all = await scoped(req.auth.shopId).listJobs();
     const me = req.auth.name;
     const weekFrom = addDays(today, -6);
@@ -116,11 +143,12 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
         .filter((x) => x !== null && x !== undefined)
         .join(" ")
         .toLowerCase();
-    const jobs = applyFilter(
+    const found = applyFilter(
       all.filter((j) => is[tab as Tab](j) && (needle === "" || hay(j).includes(needle))),
       filter,
       me ?? "",
     );
+    const jobs = tech ? found.map(noMoney) : found;
     const groups: JobList["groups"] = [];
     // a money or oldest-first order is not in day order, so it is one group of its own, not day headers
     if (filter.sort !== "newest" && filter.sort !== "oldest") {
@@ -219,7 +247,19 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {
     const job = await scoped(req.auth.shopId).getJob(pathId(req));
     if (!job) throw notFound();
-    return job;
+    if (req.auth.role !== "technician") return job;
+    return {
+      ...job,
+      job: { ...job.job, ...noMoney(job.job) },
+      items: job.items.map((i) => ({ ...i, amount: 0 })),
+      cost_items: [],
+      // what the technician asked for (an estimate) stays; bills, payments and parts costs go
+      timeline: job.timeline.map((t) =>
+        t.amount_kind === "estimate" ? t : { ...t, amount: null, old_amount: null },
+      ),
+      changes: job.changes.filter((c) => c.field !== "amount"),
+      earlier: job.earlier.map((e) => ({ ...e, amount: 0 })),
+    };
   });
 
   // The web customer page: every job here, the totals, the newest job in full.

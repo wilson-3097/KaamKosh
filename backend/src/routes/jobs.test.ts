@@ -36,7 +36,7 @@ test("every job row carries its display strings, made by the backend", async () 
   const token = await kit.login(...RAJU);
   const j141 = (await jobs(kit, token)).find((j) => j.number === 141) as JobSummary;
   assert.equal(j141.labels.title.en, "141 Sharma ji · Swift");
-  assert.equal(j141.labels.total, "₹0");
+  assert.equal(j141.labels.total, "");
   assert.equal(j141.labels.status.en, "New");
   assert.deepEqual(j141.labels.due?.en, "Tomorrow");
   assert.match(j141.labels.time, /^\d\d:\d\d$/);
@@ -346,4 +346,19 @@ test("the pending tab is the owed jobs, the same flag every pending figure uses"
   };
   assert.ok(body.jobs.length > 0);
   assert.ok(body.jobs.every((j) => j.owed));
+});
+
+test("a technician is never told the shop's money: no totals, costs, profit or labels", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const meena = await kit.login(...MEENA);
+  const sum = (list: JobSummary[]) => list.reduce((n, j) => n + j.total + j.cost + j.paid, 0);
+  assert.ok(sum(await jobs(kit, meena)) > 0, "the manager sees money");
+  const mine = await jobs(kit, raju);
+  assert.equal(sum(mine), 0);
+  assert.ok(mine.every((j) => j.profit === null && !j.owed && j.labels.total === ""));
+  const page = JSON.parse((await get(kit, raju, `/api/jobs/${mine[0]?.id}`)).body) as JobDetail;
+  assert.equal(page.job.total, 0);
+  assert.deepEqual(page.cost_items, []);
+  assert.ok(page.items.every((i) => i.amount === 0));
 });
