@@ -68,13 +68,17 @@ export default function MergeDialog({ open, onClose, customer }) {
   const merge = useMutation({
     mutationFn: (target) => api.mergeCustomer(customer.id, { into: target }),
     onSuccess: (result) => {
-      // The merged customer is gone: forget its page before anything asks the server for it again.
-      client.removeQueries({ queryKey: ["customer", customer.id] });
       onClose();
       navigate(`/customers/${result.into}`, { replace: true });
-      for (const key of ["jobs", "customer", "hisaab", "summary"]) {
-        client.invalidateQueries({ queryKey: [key] });
-      }
+      // The merged customer is gone, and its page stays mounted until the address changes. Mark its
+      // query stale without asking the server again: a refetch would answer not_found and send the
+      // page to /jobs, racing the navigation above.
+      const gone = (query) => query.queryKey[0] === "customer" && query.queryKey[1] === customer.id;
+      client.invalidateQueries({ predicate: gone, refetchType: "none" });
+      const touched = ["jobs", "customer", "hisaab", "summary"];
+      client.invalidateQueries({
+        predicate: (query) => touched.includes(query.queryKey[0]) && !gone(query),
+      });
     },
   });
 
