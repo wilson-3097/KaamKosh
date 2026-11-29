@@ -86,15 +86,20 @@ export function check(
   const advance =
     out.paid_now !== undefined &&
     findNumbers(tokenize(text).tokens).some((n) => n.value === out.paid_now) &&
-    f.amount !== null &&
-    out.paid_now <= f.amount &&
+    (f.amount === null || out.paid_now <= f.amount) &&
     /advance|एडवांस/i.test(text);
   if (out.paid_now !== undefined && !split && !advance) delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
   const priced = (out.items !== undefined && out.items.length > 0) || split;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
-    if (!found.includes(f.amount)) {
+    if (!found.includes(f.amount) && new Set(found).size === 1) {
+      // the model's amount was not said, and the rules find exactly one: the model misheard "saadhe char sau", the
+      // rules read it (real Groq run, 29 Nov: 570 for 450)
+      f.amount = found[0] ?? null;
+      f.payment = rules.payment;
+      f.amount_kind = rules.amount_kind ?? f.amount_kind;
+    } else if (!found.includes(f.amount)) {
       // the amount is not a number the rules find in the transcript
       f.amount = null;
       f.amount_kind = null;

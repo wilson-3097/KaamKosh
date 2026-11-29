@@ -26,7 +26,7 @@ test("an amount the transcript says once: unchanged, no notes", () => {
   assert.ok("u" in r && r.u !== u, "a new object");
 });
 
-test("an amount that is not in the transcript is dropped; the rest is kept", () => {
+test("an amount that is not in the transcript is replaced by the one amount the rules read", () => {
   const u = update({
     work_done: "naye brake pad laga diye",
     amount: 1800,
@@ -34,10 +34,8 @@ test("an amount that is not in the transcript is dropped; the rest is kept", () 
     status: "completed",
   });
   const r = check(u, RAJU_WORK, TEAM_CTX);
-  assert.deepEqual(r, {
-    u: update({ work_done: "naye brake pad laga diye", status: "completed" }),
-    notes: ["amount_dropped"],
-  });
+  assert.ok("u" in r);
+  assert.deepEqual([r.u.fields.amount, r.u.fields.status, r.notes], [1500, "completed", []]);
 });
 
 test("an amount the transcript has no number for is dropped", () => {
@@ -51,7 +49,7 @@ test("an amount the transcript has no number for is dropped", () => {
 
 test("a dropped amount with nothing else to save is rejected with reply 19", () => {
   assert.deepEqual(
-    check(update({ amount: 1800, amount_kind: "charged" }), "pandrah sau rupaye", TEAM_CTX),
+    check(update({ amount: 1800, amount_kind: "charged" }), "Sharma ji ki Swift ka kaam", TEAM_CTX),
     { reject: 19 },
   );
 });
@@ -426,7 +424,8 @@ test("P1 item 10: the model's parts_cost stays only when the rules find it as a 
   // the cost read as the price is not an amount the rules find
   const swapped = check({ ...u, fields: { ...u.fields, amount: 180 } }, text, SOLO_CTX);
   assert.ok("u" in swapped);
-  assert.deepEqual([swapped.u.fields.amount, swapped.notes], [null, ["amount_dropped"]]);
+  // the one amount the rules read replaces it
+  assert.deepEqual([swapped.u.fields.amount, swapped.notes], [450, []]);
   // a cost alone is something to save
   const alone = update({ parts_cost: 300 });
   assert.ok("u" in check(alone, "saamaan 300 ka laga", SOLO_CTX));

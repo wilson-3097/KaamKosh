@@ -406,12 +406,14 @@ export async function applyUpdate(
   // A parts cost said alone goes the same way, to a solo customer's newest completed job. Money received with no
   // amount ("paise mil gaye") finds its old job the same way and is then a payment note for that job's total.
   const payOnly = isPayOnly(u);
-  if ((paymentNote || payOnly || costOnly) && FEATURES.includes("money")) {
+  // "100 kam kiye" for a solo customer or an entry with no open job lowers that customer's newest bill, like a cost
+  const discounted = u.discount !== undefined;
+  if ((paymentNote || payOnly || costOnly || discounted) && FEATURES.includes("money")) {
     const old =
       found.kind === "no_active"
         ? await shop.newestJobOf(found.ref, "completed")
         : solo && found.kind === "customer"
-          ? await soloOldJob(found, costOnly, opts.page ?? null, shop)
+          ? await soloOldJob(found, costOnly || discounted, opts.page ?? null, shop)
           : null;
     if (old !== null) {
       // Money for a customer with several unpaid jobs: the one whose due is exactly that amount, else the speaker
@@ -707,6 +709,19 @@ export async function applyUpdate(
   if (paymentNote && summary.total > 0 && summary.total !== f.amount)
     extra.push(reply.r3(summary.total));
   // the due is the job's own after this save, never the sentence's arithmetic
+  if (u.paid_now !== undefined && f.amount === null)
+    extra.push(
+      // a total no bigger than the advance means no bill was said yet (the job's total follows the money received)
+      summary.total > u.paid_now
+        ? {
+            hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
+            en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
+          }
+        : {
+            hi: `₹${grouped(u.paid_now)} एडवांस मिले। बिल तैयार होने पर बोलिए।`,
+            en: `₹${grouped(u.paid_now)} advance received. Say the bill when it is ready.`,
+          },
+    );
   if (u.paid_now !== undefined && f.amount !== null)
     extra.push({
       hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,

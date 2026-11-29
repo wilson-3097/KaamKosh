@@ -1563,3 +1563,18 @@ test("a hundreds word of Kannada, Bengali or Tamil joins the tens after it (29 N
     assert.equal(p(text).fields.amount, 250, text);
   assert.equal(p("Sharma ji ki Swift, পাঁচশো টাকা").fields.amount, 500);
 });
+
+test("a bill, an advance said after its number, and the due make a split (29 Nov, real run)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, 1500 rupaye, 500 advance liya tha, baaki 1000",
+    "Sharma ji ki Swift, 1500 total, 500 advance mila, 1000 baaki",
+  ]) {
+    const u = p(text);
+    assert.deepEqual([u.fields.amount, u.paid_now], [1500, 500], text);
+  }
+});
+
+test("work with an advance and no bill is money received, never a charge (29 Nov, real run)", () => {
+  const u = p("Verma ji ke yahan fan ka capacitor badla, advance 300 liya", SOLO_CTX);
+  assert.deepEqual([u.fields.amount, u.paid_now], [null, 300]);
+});

@@ -1111,8 +1111,20 @@ function read(text: string, ctx: ParseCtx) {
   const pricedAll = nums.filter((n) => !costs.some((c) => c.num === n));
   // "fan 500, advance 300": "advance" before a number belongs to that number (the money already received), never
   // to the number before it
-  const advAt = pricedAll.find((n) => ADVANCE_WORDS.has(tokens[n.start - 1]?.norm ?? ""));
-  const stolen = new Set<number>(advAt ? [advAt.start - 1] : []);
+  // "1500 rupaye, 500 advance liya tha, baaki 1000": with the bill and the due also said, "advance" after its number
+  // marks that number as the money received, and the bill and the due make the split
+  const advBefore = pricedAll.find((n) => ADVANCE_WORDS.has(tokens[n.start - 1]?.norm ?? ""));
+  const advAfter =
+    advBefore || pricedAll.length < 3
+      ? undefined
+      : pricedAll.find(
+          (n) =>
+            ADVANCE_WORDS.has(tokens[n.end]?.norm ?? "") &&
+            tokens[n.end]?.clause === tokens[n.start]?.clause,
+        );
+  const advAt = advBefore ?? advAfter;
+  const advWord = advBefore ? advBefore.start - 1 : (advAfter?.end ?? -1);
+  const stolen = new Set<number>(advAt ? [advWord] : []);
   const priced = pricedAll.filter((n) => n !== advAt);
   // "1200 nahi 1500", "1200, nahi nahi, 1500", "1200 matlab 1500", "1200 sorry 1500": the number after a change of
   // mind that stands between two numbers is the right one
@@ -1205,7 +1217,7 @@ function read(text: string, ctx: ParseCtx) {
   }
   if (advAt) {
     drop(advAt);
-    drop({ start: advAt.start - 1, end: advAt.start });
+    drop({ start: advWord, end: advWord + 1 });
     if (advanceOnly && ADVANCE_DONE.has(tokens[advAt.end]?.norm ?? ""))
       drop({ start: advAt.end, end: advAt.end + 1 });
   }
@@ -1332,6 +1344,7 @@ function read(text: string, ctx: ParseCtx) {
     split,
     editValue,
     advance: advanceOnly ? null : (advAt?.value ?? null),
+    advanceOnly,
     discount,
     who,
     edit,
@@ -1462,6 +1475,19 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.parts_cost = r.costs[0]?.num.value ?? null;
       if (resolved === "update_job" || resolved === "new_job")
         if (r.visit) u.visit_time = r.visit.time;
+      // "fan ka capacitor badla, advance 300 liya": work with an advance and no bill. The 300 is money received now, and
+      // nothing is charged until a bill is said; reading it as a bill of 300 would show the job as paid in full.
+      if (
+        r.advanceOnly &&
+        first &&
+        (f.work_done || f.diagnosis || f.needs) &&
+        (resolved === "update_job" || resolved === "new_job")
+      ) {
+        u.paid_now = first.value;
+        f.amount = null;
+        f.amount_kind = null;
+        f.payment = null;
+      }
       if (r.discount !== null && resolved === "update_job") {
         u.discount = r.discount;
         f.amount = null;

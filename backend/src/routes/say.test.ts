@@ -416,7 +416,7 @@ test("rubbish from the model: the rules parser saves it", async () => {
   );
 });
 
-test("an amount the model made up is dropped, with reply 4", async () => {
+test("an amount the model got wrong is replaced by the one amount the rules read (real Groq run, 29 Nov)", async () => {
   const kit = await makeKit({ env: KEYS });
   const token = await kit.login("9000000001", "1111");
   const ref = await imranRef(kit);
@@ -426,9 +426,8 @@ test("an amount the model made up is dropped, with reply 4", async () => {
       : modelSays({ ...understood({}, { amount: 1800 }), target: { ...understood().target, ref } }),
   );
   const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
-  assert.match(body(r).reply?.en ?? "", /Amount not understood\. Say it again\.$/);
   const card = body(r).card;
-  assert.equal(card?.kind === "saved" && card.job.total, 0);
+  assert.equal(card?.kind === "saved" && card.job.total, 450);
 });
 
 test("only the speech key: no model call", async () => {
@@ -1715,4 +1714,24 @@ test("a spoken sentence leaves its exact words and the engine that heard them in
     ["sarvam", "whisper"],
   );
   assert.ok(rows.every((x) => x.heard_raw === IMRAN_LINE));
+});
+
+test("a solo discount lowers that customer's newest bill, and an advance with work is not a charge (29 Nov, real run)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const say = (text: string) => kit.say(imran, { text });
+  await say("Gupta ji ke yahan tubelight lagayi, 400 rupaye");
+  const off = await say("Gupta ji ka 100 kam kiye");
+  assert.equal(off.card?.kind, "saved");
+  const gupta = (
+    await kit.db.query<{ total: number; n: number }>(
+      `SELECT total, (SELECT count(*) FROM job j2 WHERE j2.customer_id = j.customer_id AND j2.created_at >= j.created_at)::int AS n
+         FROM job j WHERE customer_id = (SELECT id FROM customer WHERE name = 'Gupta ji' ORDER BY id DESC LIMIT 1)
+        ORDER BY id DESC LIMIT 1`,
+    )
+  )[0];
+  assert.equal(gupta?.total, 300, "the discount lowers the bill, it does not start a new job");
+  const adv = await say("Verma ji ke yahan fan ka capacitor badla, advance 300 liya");
+  assert.equal(adv.card?.kind, "saved");
+  if (adv.card?.kind === "saved") assert.equal(adv.card.job.paid, 300);
 });
