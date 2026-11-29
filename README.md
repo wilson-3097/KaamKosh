@@ -303,6 +303,36 @@ Traffic then stays on that revision, also after later deploys, until you send it
 
 Try the exact image on this machine before a risky release: [`infra/gcp/README.md`](infra/gcp/README.md#try-the-image-on-this-machine-first).
 
+## 📲 Install it on a phone
+
+KaamKosh is a web app that installs from the browser, with no app store. Open the live address (the `https://...run.app` one, or your own domain) on the phone and follow the steps for it. The address must be the HTTPS one: the mic and the install both need it.
+
+**Android (Chrome)**
+
+1. Open the live address in Chrome.
+2. Tap the **⋮** menu at the top right.
+3. Tap **Add to Home screen**, then **Install**. Some versions of Chrome show **Install app** in the menu instead, or offer the install in a bar at the bottom of the page.
+4. KaamKosh is now on the home screen and in the app list. Open it from there: it runs full screen, without the browser's bars.
+
+Samsung Internet, Edge and Firefox have the same thing in their own menus, usually as **Add to Home screen** or **Install**.
+
+**iPhone and iPad (Safari)**
+
+1. Open the live address in Safari.
+2. Tap the **Share** button (the square with an arrow pointing up).
+3. Scroll down and tap **Add to Home Screen**, then **Add**.
+4. Open KaamKosh from the home screen.
+
+iOS never offers the install by itself; it is always through Share. On iOS 16.4 and later the same Share step works from Chrome and Edge too.
+
+**After installing**
+
+- **Allow the microphone** the first time the app asks, or the mic button cannot hear. If it was refused on Android: long-press the icon, App info, Permissions. On iPhone the app asks again the next time the mic is used; if it does not, remove the app and add it again.
+- **Log in once.** The app stays logged in on that phone until it has gone unused for 30 days.
+- **Updates need nothing from you.** After a deploy the app fetches the new version the next time it is opened with a connection.
+- **With no connection** the app still opens, but it cannot save or load work until the phone is back online.
+- **To remove it**, long-press the icon and choose Uninstall (Android) or Remove App (iPhone). The work stays on the server.
+
 ## 📚 Documentation
 
 | Doc                                                                                                                      | What it is                                                                            |
