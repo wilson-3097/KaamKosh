@@ -163,7 +163,8 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 }
 
 const gate = createWakeGate();
-const SETTLE_MS = 1100; // a phrase that is not final yet waits this long for more words before it is taken
+const QUIET_MS = 2500; // after the phrase and some words, this much silence ends the sentence (people pause mid-sentence)
+const WAKE_ONLY_MS = 1200; // after the phrase alone, a shorter wait before it answers
 const RESTART_MS = 40; // a session that ended on its own starts again at once
 const BACKOFF_MS = 1000; // after a network or microphone error the browser gets a moment
 const START_TIMEOUT_MS = 5000; // no "start" event by then: the browser is stuck, begin again
@@ -204,6 +205,11 @@ export function listen({
   let settle = null;
   let restart = null;
   let stuck = null;
+  let woke = false;
+  let carry = ""; // what earlier sessions heard after the phrase
+  let latest = "";
+  let wakeSession = null;
+  let wakeRest = "";
   const quick = [];
   if (mode === "wake") gate.reset();
 
@@ -268,11 +274,23 @@ export function listen({
         }
         return;
       }
-      const hit = gate.accept(variants) ?? (settle !== null ? matchWake(variants) : null);
-      if (!hit) return;
+      let said;
+      if (!woke) {
+        const hit = gate.accept(variants);
+        if (!hit) return;
+        woke = true;
+        wakeSession = mine;
+        said = hit.rest;
+      } else if (mine === wakeSession) {
+        said = matchWake(variants)?.rest ?? wakeRest;
+      } else {
+        said = heard;
+      }
+      if (mine === wakeSession) wakeRest = said;
+      latest = [carry, said].filter(Boolean).join(" ");
+      // The browser ends a session at the first pause: keep listening, and take the sentence only after a quiet stretch.
       clearTimeout(settle);
-      // Final: the person stopped, go now. Else wait a moment for the rest of the sentence.
-      settle = setTimeout(() => fire(hit.rest), isFinal ? 0 : SETTLE_MS);
+      settle = setTimeout(() => fire(latest), latest ? QUIET_MS : WAKE_ONLY_MS);
     };
     mine.onerror = (event) => {
       if (!current()) return;
@@ -287,7 +305,11 @@ export function listen({
       clearTimeout(stuck);
       if (!current()) return;
       trace("end", { ms: Date.now() - opened, results: count });
-      if (settle !== null) return; // a phrase is waiting to be taken
+      if (woke) {
+        carry = latest; // more words may follow the pause
+        restart = setTimeout(begin, RESTART_MS);
+        return;
+      }
       const now = Date.now();
       if (now - opened < QUICK_MS && !heardSomething) {
         quick.push(now);

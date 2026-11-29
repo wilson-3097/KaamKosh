@@ -185,6 +185,7 @@ describe("listen", () => {
     expect(onWake).not.toHaveBeenCalled();
     made[0].say([["hey kaamkosh sharma ji fan 500 liye", true]]);
     vi.advanceTimersByTime(10);
+    expect(onWake).not.toHaveBeenCalled(); // it waits for a quiet stretch
     made[0].say([["hey kaamkosh sharma ji fan 500 liye", true]]); // a repeat is ignored
     vi.advanceTimersByTime(5000);
     expect(onWake).toHaveBeenCalledTimes(1);
@@ -197,7 +198,7 @@ describe("listen", () => {
     const onWake = vi.fn();
     listen({ mode: "wake", Recognition: Fake, onWake });
     made[0].say([[["है कानपुर नायर जी के घर", "है कान कोष नायर जी के घर"], true]]);
-    vi.advanceTimersByTime(10);
+    vi.advanceTimersByTime(2600);
     expect(onWake).toHaveBeenCalledWith("नायर जी के घर");
   });
 
@@ -208,8 +209,24 @@ describe("listen", () => {
     made[0].say([["hey kaamkosh", false]]);
     vi.advanceTimersByTime(500);
     expect(onWake).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(700);
+    vi.advanceTimersByTime(800);
     expect(onWake).toHaveBeenCalledWith("");
+  });
+
+  it("wake: a pause in the middle of the sentence does not end it; words after the pause are added", () => {
+    const { Fake, made } = fakeRecognition();
+    const onWake = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onWake });
+    made[0].say([["hey kaamkosh pankha theek kiya 500 lage", true]]);
+    made[0].onend(); // the browser ends the session at the pause
+    vi.advanceTimersByTime(1500);
+    expect(made).toHaveLength(2);
+    made[1].say([["par main hazaar loonga", true]]);
+    made[1].onend();
+    vi.advanceTimersByTime(2000);
+    expect(onWake).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700);
+    expect(onWake).toHaveBeenCalledWith("pankha theek kiya 500 lage par main hazaar loonga");
   });
 
   it("wake: talk without the phrase fires nothing", () => {
