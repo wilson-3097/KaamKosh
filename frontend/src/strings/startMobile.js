@@ -29,7 +29,7 @@ export default {
     "m.start.next": "आगे",
     "m.start.pretendTitle": "आपका नकली OTP",
     "m.start.pretend": "नकली",
-    "m.start.noSms": "कोई SMS नहीं जाता। आगे बढ़ने के लिए यही डालें।",
+    "m.start.noSms": "कोई SMS नहीं जाता। आगे बढ़ने के लिए यही डालें। अगली बार लॉग इन में भी यही OTP चलेगा।",
     "m.start.otp": "OTP",
     "m.start.kindTitle": "आप कैसे काम करते हैं?",
     "m.start.kind.alone": "अकेले",
@@ -61,7 +61,8 @@ export default {
     "m.start.next": "Next",
     "m.start.pretendTitle": "Your pretend OTP",
     "m.start.pretend": "Pretend",
-    "m.start.noSms": "No SMS is sent. Type this to continue.",
+    "m.start.noSms":
+      "No SMS is sent. Type this to continue. It is also your OTP the next time you log in.",
     "m.start.otp": "OTP",
     "m.start.kindTitle": "How do you work?",
     "m.start.kind.alone": "Alone",

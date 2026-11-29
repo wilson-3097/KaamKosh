@@ -9,7 +9,6 @@ import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
-import LanguageChoice from "../LanguageChoice.jsx";
 import LoginOtpHint from "../LoginOtpHint.jsx";
 import { afterLogin, errorWords } from "../logic.js";
 import { AuthPage } from "./AuthPage.jsx";
@@ -104,7 +103,6 @@ export default function WebLogin() {
       >
         {asking ? t("start.login") : t("w.start.getOtp")}
       </WButton>
-      {asking ? null : <LanguageChoice label={t("w.start.language")} />}
       {signupOffered ? (
         <SwitchLine>
           {t("w.start.newHere")}

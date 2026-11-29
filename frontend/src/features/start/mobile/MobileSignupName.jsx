@@ -81,7 +81,7 @@ export default function MobileSignupName() {
         />
       </MField>
       <MField label={t("m.start.language")}>
-        <LanguageChoice label={t("m.start.language")} />
+        <LanguageChoice grid label={t("m.start.language")} />
       </MField>
       {taken ? <TakenLine mobile={mobile} /> : null}
       {error && !taken && !badNumber ? <MErrorLine>{t(error.key, error.vars)}</MErrorLine> : null}

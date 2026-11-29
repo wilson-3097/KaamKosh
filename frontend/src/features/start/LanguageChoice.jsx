@@ -5,10 +5,14 @@ import { LANG_NAMES, LANGS, useLang } from "@/i18n/index.jsx";
 const ROW = { display: "flex", flexWrap: "wrap", gap: "8px" };
 
 /** LanguageChoice({ label }): a radio row of the five languages. */
-export default function LanguageChoice({ label }) {
+export default function LanguageChoice({ label, grid = false }) {
   const { lang, setLang } = useLang();
   return (
-    <div role="radiogroup" aria-label={label} style={ROW}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      style={grid ? { ...ROW, display: "grid", gridTemplateColumns: "repeat(3, 1fr)" } : ROW}
+    >
       {LANGS.map((code) => {
         const on = code === lang;
         return (

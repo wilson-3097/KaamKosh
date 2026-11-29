@@ -31,7 +31,7 @@ export default {
     "w.start.next": "आगे",
     "w.start.pretendOtp": "आपका नकली OTP",
     "w.start.pretend": "नकली",
-    "w.start.noSms": "कोई SMS नहीं जाता। आगे बढ़ने के लिए यही डालें।",
+    "w.start.noSms": "कोई SMS नहीं जाता। आगे बढ़ने के लिए यही डालें। अगली बार लॉग इन में भी यही OTP चलेगा।",
     "w.start.step.name": "नाम और नंबर",
     "w.start.step.otp": "नकली OTP",
     "w.start.step.otpValue": "{otp} · SMS नहीं जाता",
@@ -108,7 +108,8 @@ export default {
     "w.start.next": "Next",
     "w.start.pretendOtp": "Your pretend OTP",
     "w.start.pretend": "Pretend",
-    "w.start.noSms": "No SMS is sent. Type this to continue.",
+    "w.start.noSms":
+      "No SMS is sent. Type this to continue. It is also your OTP the next time you log in.",
     "w.start.step.name": "Name and number",
     "w.start.step.otp": "Pretend OTP",
     "w.start.step.otpValue": "{otp} · no SMS sent",

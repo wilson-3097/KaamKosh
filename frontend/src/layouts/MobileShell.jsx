@@ -1,7 +1,7 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { BrandHeader } from "@/components/ts/m/MBrand.jsx";
+import { BrandHeader, BrandHero } from "@/components/ts/m/MBrand.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import MobileAccountMenu from "@/features/account/MobileAccountMenu.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -196,7 +196,7 @@ export default function MobileShell({
     <MobileFrame>
       <ColumnHostContext.Provider value={column}>
         <div ref={setColumn} style={COLUMN}>
-          {header === "app" ? <AppHeader /> : <BrandHeader />}
+          {header === "app" ? <AppHeader /> : header === "hero" ? <BrandHero /> : <BrandHeader />}
           <div style={SHEET}>
             <Body ref={bodyRef} className="kk-scroll" style={bodyStyle(body)} {...formProps}>
               {children}
