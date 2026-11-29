@@ -44,6 +44,8 @@ export {
 const ASKED_KEY = "kk.micAsked";
 const HANDS_FREE_KEY = "kk.handsFree"; // a saved `false` is the person's choice to switch hands-free off; else it is on
 const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
+const REPLY_CLEARS_MS = 10000; // a saved or answered reply goes away by itself
+const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
 const HANDS_FREE_LANG = "hi-IN"; // what hands-free listens in, on every screen language (see the listener)
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
 // with a second call, so the wait is longer than any of those together.
@@ -819,6 +821,30 @@ export function VoiceProvider({
       setWakeLive(false);
     };
   }, [handsMode, speaking]);
+
+  // Minimal tapping: a finished reply (saved, answered) clears itself ten seconds after the voice stops, or at
+  // once when the person goes to another screen; the dock goes back to its resting view. A question waits.
+  const replyKind = state.response?.card?.kind;
+  const replyOver = state.phase === "reply" && !state.localError && replyKind !== "question";
+  useEffect(() => {
+    if (!replyOver || speaking) return;
+    const path = window.location.pathname;
+    const timer = setTimeout(() => dismiss(), REPLY_CLEARS_MS);
+    const watch = setInterval(() => {
+      if (window.location.pathname !== path) dismiss();
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(watch);
+    };
+  }, [replyOver, speaking, dismiss]);
+
+  // The "Heard:" line is for a moment, not for good.
+  useEffect(() => {
+    if (!wakeHeard) return;
+    const timer = setTimeout(() => setWakeHeard(""), HEARD_CLEARS_MS);
+    return () => clearTimeout(timer);
+  }, [wakeHeard]);
 
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;
