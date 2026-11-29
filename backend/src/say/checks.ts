@@ -68,6 +68,7 @@ export function check(
   // Other intents are the pipeline's business; only a record to save is checked here.
   if (out.intent !== "update_job") return { u: out, notes };
 
+  if (out.amount_unclear) notes.push("amount_dropped");
   const rules = saidFacts(text, ctx);
   // Priced tasks the rules read: their sum is the amount, and each price is a number of the sentence.
   const numbers = findAmounts(text, ctx);

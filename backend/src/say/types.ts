@@ -104,6 +104,8 @@ export type Understood = {
   items?: { description: string; amount: number }[];
   /** What each thing cost the speaker ("fan 500, light 300 cost me"); `fields.parts_cost` is their sum. */
   cost_items?: { description: string; amount: number }[];
+  /** Several tasks with amounts that cannot be told apart (cost or price): no total is saved, the speaker is asked. */
+  amount_unclear?: boolean;
   /** "loss of 500": the cost is the bill plus this, worked out where the bill is known (apply). */
   loss?: number;
   /** When the visit is ("kal subah 10 baje"): "HH:MM" on a 24 hour clock. Read by the rules only. */

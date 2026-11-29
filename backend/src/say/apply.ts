@@ -32,6 +32,7 @@ import {
   toLatin,
 } from "./names.ts";
 import * as reply from "./reply.ts";
+import { tasksRead } from "./tasksRead.ts";
 import {
   emptyUnderstood,
   type Found,
@@ -823,6 +824,9 @@ export async function applyUpdate(
       bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
       ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
     });
+  // Several tasks with their costs: the owner hears each one, the bill and the profit; a technician is told no money.
+  if (u.cost_items && u.cost_items.length > 1 && req.role !== "technician")
+    extra.push(tasksRead(u.cost_items, f.amount));
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
   const note =

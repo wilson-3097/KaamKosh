@@ -75,6 +75,7 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
+import { readTasks } from "./multitask.ts";
 import { isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
 import {
   findNumbers,
@@ -1357,9 +1358,13 @@ function read(raw: string, ctx: ParseCtx) {
   const st = readStatus(tokens, tg.labelEnds);
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
-  const costs = startsNahi ? [] : readCosts(tokens, nums, tg.remove);
-  const loss = startsNahi ? undefined : readLoss(tokens, nums);
-  const pricedAll = nums.filter((n) => !costs.some((c) => c.num === n) && n !== loss);
+  // Several tasks with their own costs, prices and a total: read as a whole, or held when they cannot be told apart.
+  const multi = startsNahi ? null : readTasks(tokens, nums, tg.remove);
+  const costs = multi ? multi.costs : startsNahi ? [] : readCosts(tokens, nums, tg.remove);
+  const loss = startsNahi || multi ? undefined : readLoss(tokens, nums);
+  const pricedAll = multi
+    ? multi.priced
+    : nums.filter((n) => !costs.some((c) => c.num === n) && n !== loss);
   // "fan 500, advance 300": "advance" before a number belongs to that number (the money already received), never
   // to the number before it
   // "1500 rupaye, 500 advance liya tha, baaki 1000": with the bill and the due also said, "advance" after its number
@@ -1422,14 +1427,16 @@ function read(raw: string, ctx: ParseCtx) {
     (startsNahi && (priced.length > 0 || st.idx.size > 0)) ||
     (right !== undefined && swapNahi) ||
     fixRight !== undefined;
-  const picked = right
-    ? [right]
-    : pickAmounts(tokens, priced, ctx, {
-        correction,
-        newJob: newJob !== null,
-        labelEnds: tg.labelEnds,
-        stolen,
-      });
+  const picked = multi
+    ? multi.priced
+    : right
+      ? [right]
+      : pickAmounts(tokens, priced, ctx, {
+          correction,
+          newJob: newJob !== null,
+          labelEnds: tg.labelEnds,
+          stolen,
+        });
   // "advance 300 liya", no bill said: the advance alone is the amount, received (a payment note)
   const advanceOnly = advAt !== undefined && picked.length === 0 && !correction;
   const spoken = advanceOnly ? [advAt] : picked;
@@ -1547,7 +1554,8 @@ function read(raw: string, ctx: ParseCtx) {
     for (let i = 0; i < tokens.length; i++)
       if (matchAt(tokens, i, PAY_MODE) > 0 && nearMoney(i))
         drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
-  const items = correction ? null : readItems(tokens, amounts, remove);
+  for (const i of multi?.drop ?? []) remove.add(i);
+  const items = correction ? null : multi ? multi.items : readItems(tokens, amounts, remove);
 
   const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {
     complaint: [],
@@ -1647,6 +1655,7 @@ function read(raw: string, ctx: ParseCtx) {
     edit,
     bare,
     items,
+    multi,
     kind,
     text: {
       complaint: joined("complaint"),
@@ -1739,6 +1748,7 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
     r.st.idx.size > 0 ||
     r.amounts.length > 0 ||
     r.costs.length > 0 ||
+    r.multi?.hold === true ||
     has(NEED_WORDS) ||
     has(FINDING_WORDS) ||
     r.tg.known ||
@@ -1809,11 +1819,18 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       else if (f.status) u.correct = { field: "status", value: f.status };
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
-      if (resolved === "update_job" || resolved === "decide")
+      if (resolved === "update_job" || resolved === "decide" || r.multi)
         f.parts_cost = r.costs.length > 0 ? r.costs.reduce((n, c) => n + c.num.value, 0) : null;
+      // several tasks said, their amounts not to be told apart: nothing is totalled, the speaker is asked
+      if (r.multi?.hold) u.amount_unclear = true;
       // "fan 500, light 300, TV 1200 cost me": each thing with what it cost, when there are several
       if ((resolved === "update_job" || resolved === "new_job") && r.loss) u.loss = r.loss.value;
-      if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
+      if (
+        r.multi &&
+        (r.multi.costItems.length > 1 || (r.multi.costItems.length > 0 && r.multi.items))
+      )
+        u.cost_items = r.multi.costItems;
+      else if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
         const named = r.costs.map((c) => ({
           description: costName(r.tokens, c),
           amount: c.num.value,

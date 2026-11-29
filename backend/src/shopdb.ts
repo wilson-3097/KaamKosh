@@ -415,6 +415,23 @@ function toSummary(
   };
 }
 
+/** The items and the cost items joined by task name ("fan" charged 800 and "Fan" cost 300 is one row), in the order said. */
+export function breakdownOf(
+  items: { description: string; amount: number }[],
+  costItems: { description: string; amount: number }[],
+): JobDetail["breakdown"] {
+  const rows = new Map<string, JobDetail["breakdown"][number]>();
+  const row = (task: string) => {
+    const key = task.trim().toLowerCase();
+    const have = rows.get(key) ?? { task: task.trim(), charged: null, cost: null };
+    rows.set(key, have);
+    return have;
+  };
+  for (const i of items) row(i.description).charged = (row(i.description).charged ?? 0) + i.amount;
+  for (const c of costItems) row(c.description).cost = (row(c.description).cost ?? 0) + c.amount;
+  return [...rows.values()];
+}
+
 export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
   const today = () => istDay(now());
 
@@ -641,6 +658,8 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           changed_by_hi: struck?.latest.by_hi ?? null,
         };
       });
+      const items = await itemsOf(id);
+      const costItems = await costItemsOf(id);
       return {
         job: {
           ...toSummary(row, today()),
@@ -653,8 +672,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         },
         timeline,
         changes,
-        items: await itemsOf(id),
-        cost_items: await costItemsOf(id),
+        items,
+        cost_items: costItems,
+        breakdown: breakdownOf(items, costItems),
         neighbors: await neighborsOf(row.number),
         earlier: row.customer_id === null ? [] : await earlierOf(row.id, row.customer_id),
       };

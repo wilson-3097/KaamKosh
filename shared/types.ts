@@ -215,6 +215,9 @@ export type JobDetail = {
   items: { id: number; description: string; amount: number; minutes: number | null }[];
   /** What each thing cost the shop ("fan 500, light 300"); empty when only a total cost was said. */
   cost_items: { id: number; description: string; amount: number }[];
+  /** Each task with what it was charged (null when only its cost was said) and what it cost (null when no cost was said),
+   * the items and the cost items joined by task name. Empty for a technician, whom no money is shown. */
+  breakdown: { task: string; charged: number | null; cost: number | null }[];
   /** "Earlier here": up to five other jobs of the same customer, newest first (none when the job has no customer). */
   earlier: { id: number; number: number; at: string; work: string | null; amount: number }[];
 };

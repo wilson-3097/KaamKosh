@@ -41,6 +41,8 @@ export function rulesDecide(rules: Understood, text: string): boolean {
     intent === "edit_field" ||
     ((intent === "update_job" || intent === "new_job") &&
       ((rules.items?.length ?? 0) >= 2 ||
+        (rules.cost_items?.length ?? 0) >= 2 ||
+        rules.amount_unclear === true ||
         rules.paid_now !== undefined ||
         rules.discount !== undefined)) ||
     (intent === "unknown" && hasMeasure(text) && !told)
@@ -118,6 +120,7 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     ...(costItems ? { cost_items: costItems } : {}),
     // a loss said ("500 ka nuksan") is the rules' reading: the model has no place for it
     ...(rules.loss !== undefined ? { loss: rules.loss } : {}),
+    ...(rules.amount_unclear ? { amount_unclear: true } : {}),
     intent: rules.intent,
     fields,
     ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),

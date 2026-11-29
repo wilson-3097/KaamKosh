@@ -263,6 +263,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       job: { ...job.job, ...noMoney(job.job) },
       items: job.items.map((i) => ({ ...i, amount: 0 })),
       cost_items: [],
+      breakdown: [],
       // what the technician asked for (an estimate) stays; bills, payments and parts costs go
       timeline: job.timeline.map((t) =>
         t.amount_kind === "estimate" ? t : { ...t, amount: null, old_amount: null },

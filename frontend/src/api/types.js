@@ -158,6 +158,8 @@
  * @property {TimelineItem[]} timeline every update, newest first, removed ones included
  * @property {ChangeItem[]} changes newest first
  * @property {{ id: number, description: string, amount: number, minutes: number | null }[]} items
+ * @property {{ task: string, charged: number | null, cost: number | null }[]} breakdown each task with its
+ *   price and its cost; empty for a technician
  * @property {{ id: number, number: number, at: string, work: string | null, amount: number }[]} earlier
  *   the vehicle's earlier jobs, at most five; `work` is plain text as said
  */

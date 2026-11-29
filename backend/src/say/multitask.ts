@@ -1,0 +1,423 @@
+// Several tasks in one sentence, each with its own cost and maybe its own price, and the job's total charge:
+// "fixed fan costed me 500, repaired TV costed me 1000, mixer for 100 and I will charge him 2000".
+// The sentence is cut into one part per task; each amount is read as a cost, a price or the job's total from the words
+// beside it. Null when the sentence is not of this shape (the older readers then take it); `hold` when it is, but the
+// amounts cannot be told apart, so no total is guessed. Every amount is used once: as a cost, a price or the total.
+import {
+  AND_WORDS,
+  CURRENCY,
+  DISCOUNT,
+  ITEM_NOISE,
+  LOSS_WORDS,
+  MONEY_WORDS,
+  matchAt,
+  PENDING,
+  type Phrase,
+  phrases,
+  RECEIVED,
+} from "./lexicon.ts";
+import type { Num, Tok } from "./numbers.ts";
+
+type Span = { start: number; end: number };
+type Role = "cost" | "total" | "bare" | "paid";
+type Part = { n: Num; role: Role; mark: number[] };
+
+export type Multi = {
+  costs: { num: Num; span: Span }[];
+  /** The amounts of the job: its total, or each task's price when every task has one. */
+  priced: Num[];
+  items: { description: string; amount: number }[] | null;
+  costItems: { description: string; amount: number }[];
+  /** Tokens that are only the saying of an amount ("costed me", "I will charge him"). */
+  drop: Set<number>;
+  hold: boolean;
+};
+
+// What an amount cost the speaker, said after it or before it.
+const COST_A = phrases(
+  "cost me, costed me, costs me, for parts, for part, for spare parts, for spares, for material, for materials, ke parts, ke part, ka saamaan laga, ka maal laga, ka samaan laga, ka saamaan lagaya, ka maal lagaya, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, mein laga, mein lage, lage, laga, lagi, lag gaye, lag gaya, lag gayi, pade, pada, padi, padhe, ka maal aaya, ka saamaan aaya, ka samaan aaya, ka maal laya, ka maal laaya, ka saamaan laya, ka saamaan laaya, ka maal, ka saamaan, ka samaan, ka part, ka parts, ka kharcha hua, ka kharcha, ka kharch, kharcha hua, kharch hua, kharcha hue, kharcha hui, kharcha aaya, kharcha, kharch, mein aaya, mein aaye, ka kharida, mein kharida, kharida, kharide, cost, costed, spent",
+  "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, लगे, लगा, लगी, लग गए, लग गया, लग गई, पड़े, पड़ा, पड़ी, का माल आया, का सामान आया, का माल, का सामान, का खर्चा, का खर्च, खर्चा हुआ, खर्च हुआ, खर्चा हुए, खर्चा, खर्च, में आया, में आए, खरीदा, खरीदे",
+);
+const COST_B = phrases(
+  "cost me, costed me, costs me, it cost me, it costed me, spent, i spent, kharcha, kharch, saamaan, samaan, maal, parts, part, ka saamaan, ka maal, ka samaan, bought, purchased, parts cost, part cost",
+  "खर्चा, खर्च, सामान, माल, का सामान, का माल, मुझे लगे, मुझे खर्चा, खर्च हुआ",
+);
+// The job's total: "total 2000", "I will charge him 2000", "2000 lunga", "unse 2000 loonga".
+const TOTAL_A = phrases(
+  "mein baat hui, mein baat hui hai, mein tay hua, mein tay hui, mein deal hui, mein deal hua, lunga, loonga, lungi, loongi, lenge, le lunga, le loonga, le lenge, charge karunga, charge karoonga, charge karungi, charge kiya, charge kiye, charge kar diya, charge kar diye, charged, ka bill, ka total, ka hisaab, bill banega, bill banaunga, bill banaya, total, bill, charge, in total, overall",
+  "लूंगा, लूँगा, लूंगी, लेंगे, ले लूंगा, ले लूँगा, चार्ज करूंगा, चार्ज किया, चार्ज किए, का बिल, का टोटल, का हिसाब, बिल बनाऊंगा, बिल बनेगा, टोटल, बिल, चार्ज",
+);
+const TOTAL_B = phrases(
+  "total, kul, overall, bill, charge, charged, charging, will charge, charge him, charge her, charge them, charged him, charged them, charging him, bill him, billed him, quote, quoted, sab milake, sab mila ke, in all, altogether, final, total bill, total charge, kul bill, charge karunga",
+  "कुल, टोटल, बिल, चार्ज, उनसे, सब मिलाकर, सब मिला के, कुल बिल",
+);
+// Fillers that may stand between such a phrase and its number.
+const LINKS = new Set(
+  "ka ke ki ko ne mein me ek around about approx approximately roughly was is of rs rupees rupaye mujhe mera mere meri milake milakar apne apna unse usse unko usko ham hum unhe".split(
+    " ",
+  ),
+);
+const DEVA_LINKS = new Set("का के की को ने में मुझे मेरा मेरे मेरी मैं मैंने उनसे उससे उनको".split(" "));
+// Words that are not the name of a task: pronouns, fillers, verbs that only say work was done, the house, hedges.
+const NOISE = new Set(
+  `he she him her them they it its his their unse usse unko usko unhe unke uske unka uska main mai maine mujhe mera mere meri i me my we hum humne humein hume you aap ne ko se pe par mein me ka ke ki hai hain tha thi the hua hue hui ho gaya gayi gaye kiya kiye kar karna kari diya diye do de ek a an the of for to at on in out and also then phir fir toh to um uh uhh umm hmm matlab basically actually like so well okay ok acha achha haan han yaar bhai boss sir bas wo woh ye yeh went gaya gayi gaye gaya jaake jakar aaya aaye aayi ghar house home yahan wahan shop dukan fixed fix fixing repaired repairing theek thik is are was will would also ji and aur plus tatha with by from this that these those just only about around approx total kul bill charge charged charging cost costed costs spent lagega lagegi hoga hogi lagaya lagaye lagayi lagwaya mine his our your jo wala wali sab saara saare sabka advance abhi mile mila liye liya baaki baki paid received cash upi gpay phonepe paytm online diye diya pending balance udhaar s ll ve d take taking ill kal aaj parson subah shaam raat dopahar baje`.split(
+    /\s+/,
+  ),
+);
+const DEVA_NOISE = new Set(
+  "वो ये ने को से पे पर में का के की है हैं था थी थे हुआ हुए हुई हो गया गई गए किया किए कर करना करी दिया दिए दो दे एक और तो मतलब बस मैं मैंने मुझे मेरा मेरे मेरी हम हमने उनसे उससे उनको उसको उनके उसके घर यहाँ वहाँ दुकान ठीक जी भी फिर लिए जो वाला वाली लगेगा".split(
+    " ",
+  ),
+);
+const AND = AND_WORDS;
+const PAST_CHARGE = phrases(
+  "charge kiya, charge kiye, charge kar diya, charged, bill kiya, bill banaya",
+  "चार्ज किया, चार्ज किए",
+);
+const LABOUR_PRE = new Set("labour labor visit visiting service mazdoori majdoori".split(" "));
+const LABOUR = new Set(
+  "labour labor mazdoori majdoori visit visiting service charges charge कारीगरी मज़दूरी मजदूरी".split(
+    " ",
+  ),
+);
+const STOP_AFTER = new Set("for on ke pe par liye mein me".split(" "));
+const TIME_WORDS = new Set(
+  "din dino ghante ghanta minute baje days day hours hour weeks week hafte hafta inch inches feet watt kg litre ton दिन घंटे घंटा मिनट बजे हफ्ते".split(
+    " ",
+  ),
+);
+// A discount, a loss or an estimate beside several tasks cannot be told apart from their amounts: held, never guessed.
+const BLOCK = [
+  ...DISCOUNT,
+  ...LOSS_WORDS,
+  ...phrases("estimate, quotation, nuksan", "एस्टीमेट"),
+] as Phrase[];
+// Money paid or owed ("500 advance liya", "paid 1000 cash", "baaki 500"): read beside the tasks, never as one of them.
+const PAY_BEFORE = new Set("advance एडवांस".split(" "));
+// "paid 1000 cash": money received that the ledger of the older readers does not read, so it is held
+const PAY_UNREAD = new Set("paid received collected deposit took taken".split(" "));
+const PAY_AFTER = new Set("advance एडवांस".split(" "));
+const noiseAt = (tokens: Tok[], i: number): number => {
+  const norm = tokens[i]?.norm ?? "";
+  if (NOISE.has(norm) || DEVA_NOISE.has(norm)) return 1;
+  return Math.max(
+    matchAt(tokens, i, ITEM_NOISE),
+    matchAt(tokens, i, MONEY_WORDS),
+    matchAt(tokens, i, CURRENCY),
+    matchAt(tokens, i, AND),
+  );
+};
+
+export function readTasks(tokens: Tok[], nums: Num[], remove: Set<number>): Multi | null {
+  if (nums.length < 2) return null;
+  const hold: Multi = {
+    costs: [],
+    priced: [],
+    items: null,
+    costItems: [],
+    drop: new Set(),
+    hold: true,
+  };
+  const blocked = tokens.some((_, i) => matchAt(tokens, i, BLOCK) > 0);
+
+  // base parts: a clause, or what an "and" splits off
+  const seg: number[] = [];
+  let k = 0;
+  for (const [i, t] of tokens.entries()) {
+    if (i > 0 && t.clause !== tokens[i - 1]?.clause) k++;
+    if (matchAt(tokens, i, AND) > 0) {
+      k++;
+      seg.push(-1);
+      k++;
+    } else seg.push(k);
+  }
+  let unread = false;
+  const marks = (n: Num): { role: Role; mark: number[] } => {
+    const id = seg[n.start];
+    const cur = matchAt(tokens, n.end, CURRENCY);
+    const e = n.end + cur;
+    // an after-phrase that runs into the next amount is that amount's lead ("charged 800 costed me 300")
+    const free = (len: number) =>
+      !nums.some(
+        (x) =>
+          x.start > n.end &&
+          seg[x.start] === id &&
+          (x.start === e + len ||
+            (x.start === e + len + 1 && LINKS.has(tokens[e + len]?.norm ?? ""))),
+      );
+    const after = (list: readonly Phrase[]) => {
+      const len = seg[e] === id ? matchAt(tokens, e, list) : 0;
+      return len > 0 && free(len) ? len : 0;
+    };
+    const cost = after(COST_A);
+    const total = after(TOTAL_A);
+    // a cost word straight before the number is part of its saying too: "fan ka saamaan 500 ka aaya"
+    const lead = (list: readonly Phrase[]): number[] => {
+      for (let p = n.start - 1; p >= 0 && seg[p] === id; p--) {
+        for (let len = 4; len >= 1; len--)
+          if (
+            p - len + 1 >= 0 &&
+            seg[p - len + 1] === id &&
+            matchAt(tokens, p - len + 1, list) === len
+          )
+            return range(p - len + 1, n.start);
+        const w = tokens[p]?.norm ?? "";
+        if (!(LINKS.has(w) || DEVA_LINKS.has(w) || matchAt(tokens, p, CURRENCY) > 0)) break;
+      }
+      return [];
+    };
+    if (cost > 0 && cost >= total)
+      return {
+        role: "cost",
+        mark: [...lead(COST_B), ...Array.from({ length: cost + cur }, (_, j) => n.end + j)],
+      };
+    if (total > 0)
+      return {
+        role: "total",
+        mark: [...lead(TOTAL_B), ...Array.from({ length: total + cur }, (_, j) => n.end + j)],
+      };
+    // before the number: the phrase, with fillers between it and the number
+    for (let p = n.start - 1; p >= 0 && seg[p] === id; p--) {
+      for (const [list, role] of [
+        [COST_B, "cost"],
+        [TOTAL_B, "total"],
+      ] as const)
+        for (let len = 4; len >= 1; len--)
+          if (
+            p - len + 1 >= 0 &&
+            seg[p - len + 1] === id &&
+            matchAt(tokens, p - len + 1, list) === len
+          )
+            return role === "total" && LABOUR_PRE.has(tokens[p - len]?.norm ?? "")
+              ? { role: "bare", mark: [] }
+              : { role, mark: range(p - len + 1, n.start) };
+      const w = tokens[p]?.norm ?? "";
+      if (!(LINKS.has(w) || DEVA_LINKS.has(w) || matchAt(tokens, p, CURRENCY) > 0)) break;
+    }
+    const payAfter =
+      seg[e] === id ? Math.max(matchAt(tokens, e, RECEIVED), matchAt(tokens, e, PENDING)) : 0;
+    if (payAfter > 0 || PAY_AFTER.has(seg[e] === id ? (tokens[e]?.norm ?? "") : ""))
+      return { role: "paid", mark: range(n.end, e + Math.max(payAfter, 1)) };
+    const pb = tokens[n.start - 1]?.norm ?? "";
+    if (
+      seg[n.start - 1] === id &&
+      (PAY_BEFORE.has(pb) || matchAt(tokens, n.start - 1, PENDING) > 0)
+    )
+      return { role: "paid", mark: [n.start - 1] };
+    if (seg[n.start - 1] === id && PAY_UNREAD.has(pb)) unread = true;
+    return { role: "bare", mark: [] };
+  };
+  const parts: Part[] = nums.map((n) => ({ n, ...marks(n) }));
+
+  // Two numbers in one base part, with no comma between: cut after the first one's words, or before the second's lead.
+  const cut = new Set<number>();
+  for (let a = 0; a + 1 < parts.length; a++) {
+    const p = parts[a] as Part;
+    const q = parts[a + 1] as Part;
+    if (seg[p.n.start] !== seg[q.n.start]) continue;
+    const afterP = Math.max(p.n.end, ...p.mark.filter((x) => x >= p.n.end).map((x) => x + 1));
+    const lead = q.mark.filter((x) => x < q.n.start);
+    const qLead = lead.length > 0 ? Math.min(...lead) : -1;
+    // words between them: a preposition says they still belong to the first
+    cut.add(qLead > afterP && STOP_AFTER.has(tokens[afterP]?.norm ?? "") ? qLead : afterP);
+  }
+  const id2: number[] = [];
+  let cur = 0;
+  for (const [i, s] of seg.entries()) {
+    if (s === -1) {
+      cur++;
+      id2.push(-1);
+      cur++;
+      continue;
+    }
+    if (i > 0 && (seg[i - 1] !== s || cut.has(i))) cur++;
+    id2.push(cur);
+  }
+  const groups = new Map<number, number[]>();
+  for (const [i, s] of id2.entries()) if (s >= 0) groups.set(s, [...(groups.get(s) ?? []), i]);
+  const used = new Set<number>(parts.flatMap((q) => [...q.mark, ...range(q.n.start, q.n.end)]));
+  for (const q of parts)
+    for (let j = q.n.end; j < q.n.end + matchAt(tokens, q.n.end, CURRENCY); j++) used.add(j);
+
+  type Task = { idx: number[]; words: number[]; cost: Part[]; bare: Part[]; total: Part[] };
+  const tasks: Task[] = [];
+  for (const idx of [...groups.values()].sort((x, y) => (x[0] ?? 0) - (y[0] ?? 0))) {
+    const words: number[] = [];
+    for (let j = 0; j < idx.length; ) {
+      const i = idx[j] as number;
+      const nz = noiseAt(tokens, i);
+      if (used.has(i) || remove.has(i)) j++;
+      else if (nz > 0) j += nz;
+      else {
+        words.push(i);
+        j++;
+      }
+    }
+    const mine = parts.filter((q) => idx.includes(q.n.start));
+    // a number said by itself that is no sum of money ("2 fans", "10 baje") is not an amount of the job
+    const real = mine.filter(
+      (q) =>
+        q.role !== "paid" &&
+        !(
+          q.role === "bare" &&
+          !q.n.hasCurrencyMark &&
+          (q.n.value < 50 || TIME_WORDS.has(tokens[q.n.end]?.norm ?? ""))
+        ),
+    );
+    for (const q of mine)
+      if (!real.includes(q)) for (let j = q.n.start; j < q.n.end; j++) used.add(j);
+    tasks.push({
+      idx,
+      words,
+      cost: real.filter((q) => q.role === "cost"),
+      bare: real.filter((q) => q.role === "bare"),
+      total: real.filter((q) => q.role === "total"),
+    });
+  }
+  // Only a sentence of several named tasks with a cost among them is held when its amounts cannot be told apart.
+  const fail =
+    tasks.filter((t) => t.words.length > 0).length >= 2 && parts.some((q) => q.role === "cost")
+      ? hold
+      : null;
+  const amountsOf = (t: Task) => t.cost.length + t.bare.length + t.total.length;
+  // an amount with no task words ("costed me 500", "I will charge him 2000") joins the task beside it
+  const named = (t: Task) => t.words.length > 0;
+  const totals: Part[] = [];
+  const pastCharge = new Map<Part, boolean>();
+  const clauseOf = new Map<Part, number>();
+  for (const [i, t] of tasks.entries()) {
+    if (named(t) || amountsOf(t) === 0) continue;
+    if (t.bare.length > 0) return fail;
+    for (const q of t.total) {
+      totals.push(q);
+      pastCharge.set(
+        q,
+        matchAt(tokens, q.n.end + matchAt(tokens, q.n.end, CURRENCY), PAST_CHARGE) > 0 ||
+          q.mark.some((i) => tokens[i]?.norm === "charged"),
+      );
+      clauseOf.set(q, tokens[q.n.start]?.clause ?? -1);
+    }
+    for (const q of t.cost) {
+      const side = (list: Task[]) => list.find((x) => named(x) && x.cost.length === 0);
+      const home = side(tasks.slice(0, i).reverse()) ?? side(tasks.slice(i + 1));
+      if (!home) return fail;
+      home.cost.push(q);
+    }
+  }
+  const justLabour = (t: Task) => t.words.every((i) => LABOUR.has(tokens[i]?.norm ?? ""));
+  let work = tasks.filter((t) => named(t) && amountsOf(t) > 0);
+  // "battery 8500 ki aayi, service 500, total 9000": labour with no cost beside it is part of the total (the profit),
+  // not a task of its own; its number stays in the text
+  const priceSaid = work.some((t) => t.cost.length > 0 && t.bare.length + t.total.length > 0);
+  if (totals.length === 1 && !priceSaid)
+    work = work.filter((t) => !(t.cost.length === 0 && t.total.length === 0 && justLabour(t)));
+  const costed = work.filter((t) => t.cost.length > 0).length;
+  // a cost and a total beside one task is the older readers' case; several tasks each with a price said as one
+  // ("fan ka bill 800, TV ka bill 1200") are read here too
+  const allPriced = work.every(
+    (t) => t.cost.length === 0 && t.bare.length === 0 && t.total.length === 1,
+  );
+  const oneCost =
+    work.length === 1 &&
+    costed === 1 &&
+    totals.length === 1 &&
+    work[0]?.bare.length === 0 &&
+    work[0]?.total.length === 0;
+  if ((work.length < 2 && !oneCost) || (costed === 0 && !allPriced)) return null;
+  if (work.some((t) => t.cost.length > 1 || t.bare.length + t.total.length > 1)) return fail;
+  // "fan ke 300 lage aur 600 charge kiya, TV ke 800 lage aur 1500 charge kiya": a past charge said in a task's clause
+  // is that task's price, when every task has one
+  // "fan ke 300 lage aur 600 charge kiya, TV ke 800 lage aur 1500 charge kiya", or one of them with a price of its own:
+  // a past charge said in a task's clause is that task's price
+  const ownPrice = work.some((t) => t.total.length > 0);
+  if (totals.length > 1 || (ownPrice && totals.length > 0)) {
+    const homes = totals.map((q) =>
+      work.find(
+        (t) => t.total.length === 0 && t.idx.some((i) => tokens[i]?.clause === clauseOf.get(q)),
+      ),
+    );
+    if (
+      !totals.every((q) => pastCharge.get(q)) ||
+      homes.some((h) => h === undefined) ||
+      new Set(homes).size !== homes.length
+    )
+      return fail;
+    for (const [i, q] of totals.entries()) (homes[i] as Task).total.push(q);
+    totals.length = 0;
+  }
+
+  // a price beside a cost of its own task is that task's price; with no cost beside it, it is another cost when the
+  // job's total is said, and otherwise it cannot be told
+  const priceOf = new Map<Task, Part>();
+  const costOf = new Map<Task, Part>();
+  for (const t of work) {
+    const own = t.bare[0] ?? t.total[0];
+    if (t.cost[0]) costOf.set(t, t.cost[0]);
+    if (own && (t.cost[0] || t.total[0])) priceOf.set(t, own);
+  }
+  for (const t of work) {
+    const own = t.bare[0];
+    if (!own || priceOf.has(t)) continue;
+    if (priceOf.size > 0) priceOf.set(t, own);
+    else if (justLabour(t))
+      return fail; // labour said with no word: its price, or what the helper cost, cannot be told
+    else if (totals.length === 1) costOf.set(t, own);
+    else return fail;
+  }
+  const taskName = (t: Task) => t.words.map((i) => tokens[i]?.text ?? "").join(" ");
+  const priced = work.filter((t) => priceOf.has(t));
+  let items: Multi["items"] = null;
+  let pricedNums: Num[];
+  const total = totals[0];
+  if (priced.length === 0) pricedNums = total ? [total.n] : [];
+  else if (priced.length === work.length || !total) {
+    // tasks priced one by one: with a total said it must be their sum; with none, the prices are the bill
+    const sum = priced.reduce((s, t) => s + (priceOf.get(t) as Part).n.value, 0);
+    if (total && total.n.value !== sum) return fail;
+    items = priced.map((t) => ({
+      description: taskName(t),
+      amount: (priceOf.get(t) as Part).n.value,
+    }));
+    pricedNums = priced.map((t) => (priceOf.get(t) as Part).n);
+  } else return fail;
+
+  const paidNums = parts.filter((q) => q.role === "paid").map((q) => q.n);
+  // a discount, a loss or an estimate, or a price said task by task with money received too: not guessed
+  if (blocked || unread || paidNums.length > 1 || (items && paidNums.length > 0))
+    return fail ?? hold;
+  pricedNums = [...pricedNums, ...paidNums].sort((a, b) => a.start - b.start);
+  const drop = new Set<number>();
+  const dropMarks = (q: Part) => {
+    for (let j = q.n.start; j < q.n.end + matchAt(tokens, q.n.end, CURRENCY); j++) drop.add(j);
+    for (const j of q.mark) drop.add(j);
+  };
+  const costParts = work.flatMap((t) => (costOf.get(t) ? [costOf.get(t) as Part] : []));
+  for (const q of [...costParts, ...priced.map((t) => priceOf.get(t) as Part), ...totals])
+    dropMarks(q);
+  // an amount said by itself: its whole part is only that saying
+  for (const t of tasks) if (!named(t) && amountsOf(t) > 0) for (const i of t.idx) drop.add(i);
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < tokens.length; i++) {
+      const w = tokens[i]?.norm ?? "";
+      if (
+        (LINKS.has(w) || DEVA_LINKS.has(w) || matchAt(tokens, i, AND) > 0 || STOP_AFTER.has(w)) &&
+        (drop.has(i - 1) || drop.has(i + 1))
+      )
+        drop.add(i);
+    }
+  return {
+    costs: costParts.map((q) => ({ num: q.n, span: { start: q.n.start, end: q.n.end } })),
+    priced: pricedNums,
+    items,
+    costItems: work.flatMap((t) => {
+      const q = costOf.get(t);
+      return q ? [{ description: taskName(t), amount: q.n.value }] : [];
+    }),
+    drop,
+    hold: false,
+  };
+}
+
+function range(a: number, b: number): number[] {
+  return Array.from({ length: b - a }, (_, i) => a + i);
+}
