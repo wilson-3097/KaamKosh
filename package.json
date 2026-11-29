@@ -23,7 +23,9 @@
     "seed:reset": "npm run seed:reset -w backend",
     "i18n:report": "node frontend/scripts/i18n-report.mjs",
     "deploy:aws": "node infra/aws/deploy.mjs",
-    "deploy:gcp": "node infra/gcp/deploy.mjs"
+    "deploy:gcp": "node infra/gcp/deploy.mjs",
+    "db:dump": "scripts/db-dump.sh",
+    "db:restore": "scripts/db-restore.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

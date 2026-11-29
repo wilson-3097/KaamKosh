@@ -8,7 +8,7 @@ export default {
   hi: {
     "m.solo.pendingMoney": "पैसा बाक़ी",
     "m.solo.emptyTitle": "अभी कोई job नहीं",
-    "m.solo.emptyLine": "Mic दबाइए और बोलिए: किसका काम, क्या किया, कितने पैसे। तुरंत save हो जाएगा।",
+    "m.solo.emptyLine": "बस बोलिए: किसका काम, क्या किया, कितने पैसे। तुरंत save हो जाएगा।",
     "m.solo.fromJobs": "{count} से",
     "m.solo.markReceived": "पैसे मिल गए",
     "m.solo.nothingPending": "किसी का पैसा बाक़ी नहीं है।",
@@ -20,7 +20,7 @@ export default {
     "m.solo.pendingMoney": "Pending money",
     "m.solo.emptyTitle": "No jobs yet",
     "m.solo.emptyLine":
-      "Tap the mic and say: whose job, what you did, how much. It is saved at once.",
+      "Just say it: whose job, what you did, how much. It is saved at once.",
     "m.solo.fromJobs": "from {count}",
     "m.solo.markReceived": "Mark received",
     "m.solo.nothingPending": "No money is pending.",

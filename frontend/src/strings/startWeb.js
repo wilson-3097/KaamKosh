@@ -11,9 +11,9 @@ export default {
     "w.start.hero.head3": " हो जाएगा।",
     "w.start.hero.lede":
       "काम संभालें, काम याद रखें, काम साबित करें। Electrician, mechanic और उनकी दुकानों के लिए।",
-    "w.start.hero.step1": "Mic दबाइए",
+    "w.start.hero.step1": "हाथ busy हैं? बस बोलिए",
     "w.start.hero.step2": "एक वाक्य बोलिए",
-    "w.start.hero.step3": "रोकने के लिए tap",
+    "w.start.hero.step3": "Hands-free सुनता रहता है",
     "w.start.hero.step4": "सही job में save",
     "w.start.hero.step5": "एक लाइन जवाब",
     "w.start.hero.sample": "Sharma ji: नया MCB लगाया, 450 रुपये मिले। Save हो गया।",
@@ -88,9 +88,9 @@ export default {
     "w.start.hero.head3": ".",
     "w.start.hero.lede":
       "Manage work, remember work, prove work. For electricians, mechanics and the shops they work in.",
-    "w.start.hero.step1": "Tap the mic",
+    "w.start.hero.step1": "Hands busy? Just talk",
     "w.start.hero.step2": "Say one sentence",
-    "w.start.hero.step3": "Tap to stop",
+    "w.start.hero.step3": "Hands-free keeps listening",
     "w.start.hero.step4": "Filed and saved",
     "w.start.hero.step5": "One line back",
     "w.start.hero.sample": "Sharma ji: naya MCB lagaya, ₹450 received. Saved.",
