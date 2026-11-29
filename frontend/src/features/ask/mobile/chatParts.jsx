@@ -148,7 +148,10 @@ function Bars({ result }) {
 /** A "series" answer: one bar per period, the first measure's value. No words are drawn for it. */
 function SeriesBars({ result }) {
   const { lang } = useLang();
-  const first = (row) => row.values[0] ?? 0;
+  const t = useT();
+  const first = (row) => Math.abs(row.values[0] ?? 0);
+  // a negative "kept" is a loss: the bar stands up and the amount says Loss
+  const loss = (row) => result.measures[0] === "kept" && (row.values[0] ?? 0) < 0;
   const biggest = Math.max(0, ...result.rows.map(first));
   return (
     <div data-part="bars" style={BARS}>
@@ -161,7 +164,7 @@ function SeriesBars({ result }) {
               : row.label
           }
           count=""
-          amount={money(first(row))}
+          amount={loss(row) ? `${t("job.loss")} ${money(first(row))}` : money(first(row))}
           pct={barPct(first(row), biggest)}
         />
       ))}

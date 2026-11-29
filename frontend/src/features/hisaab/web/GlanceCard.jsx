@@ -42,7 +42,7 @@ export default function GlanceCard({ totals, mobile = false }) {
   const Card = mobile ? MCard : WCard;
   const Head = mobile ? CardHead : WCardHead;
   return (
-    <Card pad={mobile ? "20" : "20px"} gap={mobile ? "12" : "12px"}>
+    <Card pad={mobile ? "20" : "20px"} gap={mobile ? "8" : "10px"}>
       <Head title={t("w.hisaab.glance.title")} subtitle={t("w.hisaab.glance.sub")} />
       {rows.map(([label, value, loss]) => (
         <div key={label} style={ROW}>

@@ -55,7 +55,7 @@ export default function EarlierChats({ messages, render }) {
       </button>
       {open
         ? days.map(({ day, items }) => (
-            <div key={day} style={BOX}>
+            <div key={`${day}-${items[0]?.id}`} style={BOX}>
               {day ? <h3 style={DAY}>{dayLabel(lang, day)}</h3> : null}
               {items.map((message) => render(message))}
             </div>

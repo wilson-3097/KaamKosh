@@ -95,7 +95,7 @@ describe("MobileCustomer", () => {
     expect(screen.getByRole("button", { name: "Change Place" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change Phone" })).toBeTruthy();
     expect(screen.getByText(/^Place changed: Sector 12 to Sector 14, by voice, /)).toBeTruthy();
-    for (const label of ["Jobs", "Earned", "Due"])
+    for (const label of ["Jobs", "Billed", "Due"])
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     expect(screen.getByText("Speak about Sharma ji, no name needed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Merge" })).toBeTruthy();

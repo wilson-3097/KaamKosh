@@ -1,5 +1,6 @@
 // The board of a manager's job cards (en-web-meena-board): four status columns of cards. The card
 // of the job just made by voice is highlighted and carries "Just made".
+
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -7,6 +8,7 @@ import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { LateBadge, PaymentBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { dueText, money } from "@/lib/format.js";
+import ProfitLine from "../ProfitLine.jsx";
 
 const BOARD = { display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "flex-start" };
 const COLUMN = {
@@ -80,7 +82,11 @@ function BoardCard({ job, now, made, from }) {
   const done = job.status === "completed";
   const names = [job.customer, job.vehicle].filter(Boolean).join(" · ");
   // A completed job shows its total and the day it was completed; an open one its latest line and due day.
-  const line = done ? t("w.board.total", { amount: money(job.total) }) : pickLine(lang, job.work);
+  // (a technician's jobs carry no money: the work is shown instead)
+  const hasMoney = done && job.labels?.total !== "";
+  const line = hasMoney
+    ? t("w.board.total", { amount: money(job.total) })
+    : pickLine(lang, job.work);
   const day = done ? job.completed_at : job.due;
   const overdue = !done && job.overdue;
   const when = day ? dueText(lang, day, now, { short: true }) : "";
@@ -100,6 +106,7 @@ function BoardCard({ job, now, made, from }) {
         <span style={NAMES}>{names}</span>
       </div>
       <span style={LINE}>{line}</span>
+      {hasMoney ? <ProfitLine job={job} /> : null}
       <div style={META}>
         {job.assignee ? <WPersonChip name={job.assignee} /> : <span />}
         {when ? (

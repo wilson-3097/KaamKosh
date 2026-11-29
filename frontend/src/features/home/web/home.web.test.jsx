@@ -71,7 +71,7 @@ describe("WebHome", () => {
       return found;
     });
     expect(strip.textContent).toMatch(/^Good (morning|afternoon|evening), Meena\. /);
-    for (const label of ["Done today", "Earned today", "Pending", "Waiting for OK"]) {
+    for (const label of ["Done today", "Billed today", "Pending", "Waiting for OK"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.queryByText("Waiting for parts")).toBeNull();

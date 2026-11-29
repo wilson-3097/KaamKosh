@@ -37,7 +37,7 @@ export default {
     "gap.home.greet.afternoon": "Good afternoon, {name}",
     "gap.home.greet.evening": "Good evening, {name}",
     "gap.home.doneToday": "Done today",
-    "gap.home.earnedToday": "Earned today",
+    "gap.home.earnedToday": "Billed today",
     "gap.home.pending": "Pending",
     "gap.home.waitingOk": "Waiting for OK",
     "gap.home.sub.done": "completed",

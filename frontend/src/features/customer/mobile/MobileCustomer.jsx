@@ -1,5 +1,6 @@
 // The phone's customer page (en-gap-customer): Place and Phone with their pencils, the "changed by
 // voice" note, the three stats, Coming up, the jobs, Merge and Remind, and the dock hint.
+
 import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -13,6 +14,7 @@ import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import { groupMobile, money, monthDay } from "@/lib/format.js";
+import { customerProfit, isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import {
   changedNote,
   comingUp,
@@ -158,6 +160,7 @@ export default function MobileCustomer() {
   if (!page.data) return <Quiet />;
 
   const { customer, stats, jobs, latest } = page.data;
+  const kept = customerProfit(jobs);
   const name = pickField(lang, customer, "name");
   const place = pickField(lang, customer, "place");
   const phone = customer.phone ? groupMobile(customer.phone) : "";
@@ -232,6 +235,14 @@ export default function MobileCustomer() {
           <span style={STAT_LABEL}>{t("gap.customer.due")}</span>
           <span style={STAT_VALUE}>{money(owedOf(jobs))}</span>
         </div>
+        {kept === null ? null : (
+          <div style={STAT_NEXT}>
+            <span style={STAT_LABEL}>{t(profitKey(kept, "job.profit", "job.loss"))}</span>
+            <span style={isLoss(kept) ? { ...STAT_VALUE, color: LOSS_COLOR } : STAT_VALUE}>
+              {profitMoney(kept)}
+            </span>
+          </div>
+        )}
       </div>
       {soon.length > 0 ? (
         <>

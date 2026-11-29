@@ -221,7 +221,7 @@ function JobBody({
         ) : null}
       </div>
       <FieldCard rows={rows} />
-      <BillCard detail={detail} />
+      {manager ? <BillCard detail={detail} /> : null}
       {manager ? <BillActions job={job} onOpen={onBill} /> : null}
       {manager ? <ConfirmButton job={job} /> : null}
       <ChangesCard detail={detail} />

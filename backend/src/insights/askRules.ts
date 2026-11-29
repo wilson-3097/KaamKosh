@@ -81,8 +81,20 @@ const PERIODS: [PeriodAsked, Phrase[]][] = [
   ]),
 ];
 const GROUPS: [GroupBy, Phrase[]][] = [
-  ["month", phrases("har mahine, mahine ke hisaab se", "हर महीने, महीने के हिसाब से")],
-  ["week", phrases("har hafte, hafte ke hisaab se", "हर हफ्ते, हर हफ़्ते")],
+  [
+    "month",
+    phrases(
+      "har mahine, mahine ke hisaab se, each month, every month, per month, monthly, month by month",
+      "हर महीने, महीने के हिसाब से",
+    ),
+  ],
+  [
+    "week",
+    phrases(
+      "har hafte, hafte ke hisaab se, each week, every week, per week, weekly, week by week",
+      "हर हफ्ते, हर हफ़्ते",
+    ),
+  ],
   ["work_type", phrases("kis kaam, kaam ke hisaab se", "किस काम, काम के हिसाब से")],
   [
     "customer",
@@ -172,11 +184,13 @@ export function saysPeriod(text: string): boolean {
   return (
     hits(tokens, PERIODS).length > 0 ||
     tokens.some(
-      (t) =>
+      (t, i) =>
         /^\d+$/.test(t.norm) ||
-        ["din", "hafte", "mahine", "days", "weeks", "months", "saal", "year", "years"].includes(
-          t.norm,
-        ),
+        // "har mahine" (every month) groups the answer; it does not name a period
+        (!["har", "हर", "every", "each", "per"].includes(tokens[i - 1]?.norm ?? "") &&
+          ["din", "hafte", "mahine", "days", "weeks", "months", "saal", "year", "years"].includes(
+            t.norm,
+          )),
     )
   );
 }

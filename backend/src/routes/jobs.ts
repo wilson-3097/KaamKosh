@@ -83,6 +83,16 @@ export function hideMoney(res: SayResponse): SayResponse {
   return { ...res, card: { ...rest, job: noMoney(card.job), old_amount: null } };
 }
 
+/** Every job summary inside a response (the summary's tiles, OK list, cost requests) without its money. */
+function scrubJobs<T>(x: T): T {
+  if (Array.isArray(x)) return x.map(scrubJobs) as T;
+  if (x === null || typeof x !== "object") return x;
+  const o = x as Record<string, unknown>;
+  if ("labels" in o && "due_amount" in o && "cost" in o)
+    return noMoney(o as unknown as JobSummary) as T;
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, scrubJobs(v)])) as T;
+}
+
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
   /** A tap route's once-only rule, keyed on its route. */
@@ -308,8 +318,10 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
     const out = await summaryOf(scoped(req.auth.shopId), deps.now());
     // the shop's money is not a technician's: the tiles and the OK list stay, the pending money goes
-    if (req.auth.role === "technician" && "pending" in out) out.pending = { total: 0, jobs: [] };
-    return out;
+    if (req.auth.role !== "technician") return out;
+    const safe = scrubJobs(out);
+    if ("pending" in safe) safe.pending = { total: 0, jobs: [] };
+    return safe;
   });
 
   // P1 item 3: the OK by tap. ConfirmRequest in, SayResponse out, once only per client_id.

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KaamKosh pitch deck</title>
+<style>
+@page { size: 1920px 1080px; margin: 0; }
+:root {
+  --teal: #0f766e; --teal-bright: #2dd4bf; --teal-soft: #d7efec;
+  --ink: #0b1110; --ink-2: #16211f; --paper: #f4f1ea; --muted: #5c6663; --muted-dark: #9fb3ae;
+  --amber: #b45309; --red: #be123c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #888; }
+body { font-family: Inter, "Helvetica Neue", Arial, "Noto Sans Devanagari", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.s { width: 1920px; height: 1080px; position: relative; overflow: hidden; page-break-after: always; break-after: page; padding: 96px 120px; display: flex; }
+.dark { background: var(--ink); color: #fff; }
+.light { background: var(--paper); color: var(--ink); }
+.teal { background: var(--teal); color: #fff; }
+.col { display: flex; flex-direction: column; justify-content: center; }
+.text { flex: 1; padding-right: 60px; }
+.kicker { font-size: 28px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); margin-bottom: 28px; }
+.dark .kicker, .teal .kicker { color: var(--teal-bright); }
+.teal .kicker { color: #bff3ec; }
+h1 { font-size: 132px; line-height: 1.02; font-weight: 800; letter-spacing: -.03em; }
+h2 { font-size: 84px; line-height: 1.06; font-weight: 800; letter-spacing: -.025em; }
+.lead { font-size: 40px; line-height: 1.35; margin-top: 36px; max-width: 900px; }
+.dark .lead { color: #d5e2df; }
+.light .lead { color: #2b3633; }
+.small { font-size: 28px; line-height: 1.4; color: var(--muted); margin-top: 28px; max-width: 880px; }
+.dark .small { color: var(--muted-dark); }
+.accent { color: var(--teal-bright); }
+.light .accent { color: var(--teal); }
+.phones { display: flex; gap: 36px; align-items: center; justify-content: center; }
+.phone { height: 860px; width: auto; aspect-ratio: 780/1688; border-radius: 48px; border: 10px solid #1d2a28; box-shadow: 0 30px 70px rgba(0,0,0,.35); display: block; object-fit: cover; background: #fff; }
+.phone.sm { height: 800px; }
+.phone.xs { height: 700px; border-width: 8px; border-radius: 40px; }
+.light .phone { border-color: #0b1110; }
+.cards { display: flex; gap: 36px; margin-top: 56px; }
+.card { flex: 1; border-radius: 28px; padding: 44px 40px; }
+.dark .card { background: var(--ink-2); border: 2px solid #24332f; }
+.light .card { background: #fff; border: 2px solid #e3ded2; }
+.card b { display: block; font-size: 44px; line-height: 1.1; margin-bottom: 18px; }
+.card span { font-size: 32px; line-height: 1.35; color: var(--muted-dark); }
+.light .card span { color: var(--muted); }
+.num { width: 76px; height: 76px; border-radius: 50%; background: var(--teal-bright); color: var(--ink); font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+.step { display: flex; gap: 36px; align-items: center; margin-top: 34px; }
+.step b { font-size: 56px; line-height: 1.1; display: block; }
+.step span { font-size: 32px; color: #bcd0cb; display: block; margin-top: 6px; }
+.quote { background: var(--teal-soft); color: #08423d; border-radius: 28px; padding: 36px 44px; font-size: 44px; line-height: 1.3; font-weight: 600; margin-top: 44px; max-width: 900px; }
+.fields { display: flex; gap: 20px; margin-top: 28px; flex-wrap: wrap; max-width: 900px; }
+.pill { font-size: 32px; font-weight: 700; padding: 16px 30px; border-radius: 999px; background: var(--ink); color: #fff; }
+.pill.t { background: var(--teal); }
+.pill.o { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.big { font-size: 150px; font-weight: 800; line-height: 1; letter-spacing: -.03em; }
+.tag { display: inline-block; font-size: 26px; font-weight: 700; padding: 10px 22px; border-radius: 999px; background: #fde68a; color: #6b3f00; margin-top: 28px; }
+table { border-collapse: collapse; width: 100%; margin-top: 44px; }
+td, th { text-align: left; vertical-align: top; padding: 22px 26px; font-size: 30px; line-height: 1.3; border-bottom: 2px solid #24332f; }
+th { font-size: 24px; letter-spacing: .1em; text-transform: uppercase; color: var(--teal-bright); font-weight: 700; }
+td.k { font-weight: 800; font-size: 34px; width: 230px; }
+td.f { color: var(--teal-bright); font-weight: 600; }
+.tiny { position: absolute; left: 120px; bottom: 40px; font-size: 22px; opacity: .6; }
+.pg { position: absolute; right: 120px; bottom: 40px; font-size: 22px; opacity: .6; }
+.logo { display: flex; align-items: center; gap: 22px; font-size: 44px; font-weight: 800; margin-bottom: 60px; }
+.logo i { width: 76px; height: 76px; border-radius: 20px; background: var(--teal); display: flex; align-items: center; justify-content: center; }
+.logo svg { width: 42px; height: 42px; }
+.tgt { display: flex; gap: 36px; margin-top: 48px; }
+.tgt div { flex: 1; background: #fff; border: 2px solid #e3ded2; border-radius: 28px; padding: 38px; }
+.tgt b { font-size: 86px; display: block; color: var(--teal); letter-spacing: -.02em; line-height: 1; }
+.tgt span { font-size: 30px; line-height: 1.3; display: block; margin-top: 14px; color: #2b3633; }
+.q { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 40px; margin-top: 44px; }
+.q div { background: var(--ink-2); border: 2px solid #24332f; border-radius: 24px; padding: 28px 34px; }
+.q b { display: block; font-size: 26px; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-bright); margin-bottom: 8px; }
+.q span { font-size: 34px; line-height: 1.25; }
+</style>
+</head>
+<body>
+
+<!-- 1 TITLE -->
+<section class="s dark">
+  <div class="col text">
+    <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></i>KaamKosh</div>
+    <h1>Say one sentence.<br><span class="accent">The job is saved.</span></h1>
+    <p class="lead">A voice-first job register for Indian electricians, mechanics and service centres.</p>
+    <p class="small">Team Shard Spartans &middot; Theme: Livelihoods and small business &middot; Scaler x Wispr Flow, Round 2</p>
+  </div>
+  <div class="phones"><img class="phone" src="img/jobs.png" alt="KaamKosh jobs screen with the speak button"></div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="s light">
+  <div class="col text">
+    <div class="kicker">The problem</div>
+    <h2>The job lives in a notebook, a WhatsApp chat, or someone's head.</h2>
+    <p class="lead">Hands are greasy. Typing stops the work. So the record never gets made.</p>
+    <div class="fields">
+      <span class="pill">Independent electricians and mechanics</span>
+      <span class="pill">Garages, appliance and AC service centres</span>
+    </div>
+    <p class="small">They have it every working day: every job needs recording, and every handover loses detail.</p>
+  </div>
+</section>
+
+<!-- 3 WHY VOICE -->
+<section class="s dark">
+  <div class="col text" style="padding-right:0">
+    <div class="kicker">Why voice</div>
+    <h2>Speaking is the one thing a busy pair of hands can still do.</h2>
+    <div class="cards">
+      <div class="card"><b>Hands are dirty</b><span>Tools in hand, grease on fingers. A sentence takes seconds.</span></div>
+      <div class="card"><b>Typing is hard</b><span>Slow or hard for many workers. Speech needs no keyboard skill.</span></div>
+      <div class="card"><b>Own language</b><span>Hindi, English and Hinglish today. Kannada, Bengali and Tamil next.</span></div>
+    </div>
+    <p class="small">89 in 100 Indians do not speak English (Census of India 2011). India has 22 scheduled languages.</p>
+  </div>
+</section>
+
+<!-- 4 HOW IT WORKS -->
+<section class="s teal">
+  <div class="col text">
+    <div class="kicker">How it works</div>
+    <h2>Four moves. No forms.</h2>
+    <div class="step"><div class="num">1</div><div><b>Tap the mic</b></div></div>
+    <div class="step"><div class="num">2</div><div><b>Say one sentence</b><span>"Sharma ji ke ghar naya MCB lagaya, saadhe char sau rupaye liye."</span></div></div>
+    <div class="step"><div class="num">3</div><div><b>Tap to stop</b></div></div>
+    <div class="step"><div class="num">4</div><div><b>Filed and saved</b><span>One line comes back, spoken and on screen. Undo is one tap.</span></div></div>
+  </div>
+  <div class="phones"><img class="phone" src="img/reply.png" alt="Reply sheet with spoken answer"></div>
+</section>
+
+<!-- 5 JOB CARD -->
+<section class="s light">
+  <div class="col text">
+    <div class="kicker">Proof 1 &middot; Job card</div>
+    <h2>One sentence becomes a job card.</h2>
+    <div class="quote">"Fitted two fans, 1,400 rupees"</div>
+    <div class="fields">
+      <span class="pill t">Customer</span><span class="pill t">Work</span><span class="pill t">Amount</span><span class="pill t">Payment</span>
+    </div>
+    <p class="small">Filled in for you. Wrong? Say the fix instead of typing it.</p>
+  </div>
+  <div class="phones"><img class="phone" src="img/job-card.png" alt="Saved job card"></div>
+</section>
+
+<!-- 6 MONEY -->
+<section class="s dark">
+  <div class="col text" style="flex:0 0 600px; padding-right:30px">
+    <div class="kicker">Proof 2 &middot; Money</div>
+    <h2>Billed, cost, profit <span class="accent">or loss.</span></h2>
+    <p class="lead">On every job, and added up for the month.</p>
+    <p class="small">Screens show seeded sample data, not real customers.</p>
+  </div>
+  <div class="phones" style="flex:1; gap:28px">
+    <img class="phone xs" src="img/jobs-profit.png" alt="Jobs with profit shown">
+    <img class="phone xs" src="img/job-loss.png" alt="Job showing a loss">
+    <img class="phone xs" src="img/insights.png" alt="Insights totals">
+  </div>
+</section>
+
+<!-- 7 PENDING + WHATSAPP -->
+<section class="s light">
+  <div class="col text">
+    <div class="kicker">Proof 3 &middot; Pending money</div>
+    <h2>Know who owes you. Send the bill on WhatsApp.</h2>
+    <p class="lead">Mark received or remind in one tap, or say "Bose ji ne 1400 de diye".</p>
+    <p class="small">Nothing is sent until the worker taps WhatsApp.</p>
+  </div>
+  <div class="phones" style="gap:28px">
+    <img class="phone sm" src="img/pending.png" alt="Pending money list">
+    <img class="phone sm" src="img/bill.png" alt="Send bill sheet with WhatsApp">
+  </div>
+</section>
+
+<!-- 8 ASK -->
+<section class="s dark">
+  <div class="col text" style="flex:0 0 640px; padding-right:30px">
+    <div class="kicker">Ask in your language</div>
+    <h2>Ask your own books, out loud.</h2>
+    <p class="lead">"Kiska paisa baaki hai?" The answer comes as a picture and a spoken line.</p>
+    <span class="tag">Hindi and English today. Kannada, Bengali, Tamil next.</span>
+  </div>
+  <div class="phones" style="flex:1; gap:28px">
+    <img class="phone xs" src="img/ask.png" alt="Ask screen">
+    <img class="phone xs" src="img/hindi.png" alt="Hindi screen">
+    <img class="phone xs" src="img/kannada.png" alt="Kannada screen">
+  </div>
+</section>
+
+<!-- 9 PASSPORT -->
+<section class="s light">
+  <div class="col text">
+    <div class="kicker">Proof 4 &middot; Work passport</div>
+    <h2>Every spoken job adds to a record the worker owns.</h2>
+    <p class="lead">Entries are labelled self recorded or employer attested. Share the page with a customer or employer.</p>
+    <p class="small">Sample account shown: 83 self-recorded jobs, 0 attested yet.</p>
+  </div>
+  <div class="phones"><img class="phone" src="img/passport.png" alt="My work passport"></div>
+</section>
+
+<!-- 10 WHO FOR -->
+<section class="s dark">
+  <div class="col text">
+    <div class="kicker">Who it is for</div>
+    <h2>Three people, one voice.</h2>
+    <div class="cards" style="flex-direction:column; gap:22px; margin-top:44px">
+      <div class="card" style="padding:28px 36px"><b style="font-size:40px;margin-bottom:8px">Solo workers</b><span>Own jobs, own money, own passport.</span></div>
+      <div class="card" style="padding:28px 36px"><b style="font-size:40px;margin-bottom:8px">Service-centre managers</b><span>Approve drafts, see pending money, ask for counts.</span></div>
+      <div class="card" style="padding:28px 36px"><b style="font-size:40px;margin-bottom:8px">Technicians</b><span>Speak updates. No money screens.</span></div>
+    </div>
+    <p class="small" style="margin-top:22px">About 70 lakh people work in electrical, electronic and vehicle-mechanic trades (ILO, NCAER, from PLFS). That is the pool, not a forecast of users.</p>
+  </div>
+  <div class="phones"><img class="phone" src="img/manager.png" alt="Service-centre manager home"></div>
+</section>
+
+<!-- 11 DEPENDS ON -->
+<section class="s dark">
+  <div class="col text" style="padding-right:0">
+    <div class="kicker">What it depends on</div>
+    <h2>If a service gets costly or stops, the core flow still runs.</h2>
+    <table>
+      <tr><th>Part</th><th>Used today</th><th>If it stops or costs too much</th></tr>
+      <tr><td class="k">Speech</td><td>Sarvam speech to text; Whisper on Groq as backup</td><td class="f">With no speech key the mic is hidden; typing still works.</td></tr>
+      <tr><td class="k">Understanding</td><td>Claude, then Groq, then Gemini</td><td class="f">A rules parser reads the sentence alone.</td></tr>
+      <tr><td class="k">Money</td><td>Code checks every amount against the words</td><td class="f">A model can never save a rupee not said.</td></tr>
+      <tr><td class="k">Hosting</td><td>Docker app and Postgres database</td><td class="f">Starts with one command, no secret keys.</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 12 WHO PAYS / MARKETING -->
+<section class="s light">
+  <div class="col text" style="padding-right:0">
+    <div class="kicker">Who pays &middot; how we reach them</div>
+    <h2>The shop owner is the door.</h2>
+    <div class="cards">
+      <div class="card"><b>Who pays</b><span>Idea: a small monthly fee per shop, technicians included. Solo-worker terms and price: to be tested.</span></div>
+      <div class="card"><b>First users</b><span>Shop owners and managers, then their technicians. Independents through the same trade circles.</span></div>
+      <div class="card"><b>How it spreads</b><span>Trade groups and local associations. Every WhatsApp bill carries the shop's name.</span></div>
+    </div>
+    <p class="small">Plan, not results. No customers or revenue yet.</p>
+  </div>
+</section>
+
+<!-- 13 LAUNCH PLAN -->
+<section class="s light">
+  <div class="col text" style="padding-right:0">
+    <div class="kicker">Launch plan</div>
+    <h2>Eight-week pilot: 100 technicians.</h2>
+    <p class="lead">70 in 25 service centres, 30 independents. Managers count status calls for two weeks beforehand.</p>
+    <div class="tgt">
+      <div><b>70%</b><span>of jobs get a spoken update the same day, from week four</span></div>
+      <div><b>85%</b><span>of read-backs saved uncorrected</span></div>
+      <div><b>1/2</b><span>of the baseline status calls by week eight</span></div>
+    </div>
+    <p class="small">These are our targets, not results. Tests with real technicians are still to come.</p>
+  </div>
+</section>
+
+<!-- 14 HACKATHON FIT -->
+<section class="s dark">
+  <div class="col text" style="padding-right:0">
+    <div class="kicker">Fit with the hackathon</div>
+    <h2>Voice-first, for livelihoods.</h2>
+    <div class="q">
+      <div><b>Problem</b><span>Jobs go unrecorded; handovers lose detail.</span></div>
+      <div><b>Most pained user</b><span>The worker with greasy hands.</span></div>
+      <div><b>Why voice</b><span>Hands busy, typing hard, own language.</span></div>
+      <div><b>What people do today</b><span>Notebook, WhatsApp, memory.</span></div>
+      <div><b>How often, how many</b><span>Every job, daily. About 70 lakh in the trades.</span></div>
+      <div><b>The prototype</b><span>Main task done by speaking. Docker, no keys.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 15 CLOSE -->
+<section class="s teal" style="align-items:center; text-align:center; justify-content:center">
+  <div>
+    <div class="logo" style="justify-content:center"><i style="background:#0b1110"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></i>KaamKosh</div>
+    <h1>Manage work.<br>Remember work.<br>Prove work.</h1>
+    <p class="lead" style="margin:44px auto 0; color:#d7efec">By voice. Team Shard Spartans.</p>
+  </div>
+</section>
+
+</body>
+</html>

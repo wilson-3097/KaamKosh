@@ -79,7 +79,7 @@ export default {
     "w.solo.pending.received": "Received",
     "w.solo.pending.none": "No money is pending.",
     "w.solo.month.title": "This month",
-    "w.solo.month.earned": "Earned",
+    "w.solo.month.earned": "Billed",
     "w.solo.month.jobs": "Jobs",
     "w.solo.welcome": "Welcome, {name}",
     "w.solo.empty.title": "No jobs yet",

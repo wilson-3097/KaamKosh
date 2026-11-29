@@ -222,11 +222,11 @@ function ProfileForm({ wide }) {
           </div>
         </aside>
         <div style={MAIN}>
-          <WCard pad="24px" gap="16px">
+          <WCard pad="20px" gap="14px">
             <b style={SECTION}>{t("profile.section.about")}</b>
             <div style={GRID}>{byKey(["name", "profession", "address"])}</div>
           </WCard>
-          <WCard pad="24px" gap="16px">
+          <WCard pad="20px" gap="14px">
             <b style={SECTION}>{t("profile.section.work")}</b>
             <div style={GRID}>{byKey(["expertise", "areas"])}</div>
           </WCard>

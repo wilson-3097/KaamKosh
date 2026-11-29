@@ -164,12 +164,16 @@ function Series({ result }) {
   const t = useT();
   const { lang } = useLang();
   const [first, second] = result.measures;
+  // a negative "kept" is a loss: its bar stands up like any other and its label says Loss
+  const lossy = (measure, v) => measure === "kept" && v < 0;
   const months = result.rows.map((row) => ({
     key: row.label,
     label: bucketLabel(lang, row.label),
-    earned: row.values[0] ?? 0,
-    spent: second ? (row.values[1] ?? 0) : null,
-    earnedText: figureText(first, row.values[0] ?? 0),
+    earned: Math.abs(row.values[0] ?? 0),
+    spent: second ? Math.abs(row.values[1] ?? 0) : null,
+    earnedText: lossy(first, row.values[0])
+      ? `${t("job.loss")} ${money(Math.abs(row.values[0]))}`
+      : figureText(first, row.values[0] ?? 0),
     spentText: second ? figureText(second, row.values[1] ?? 0) : "",
   }));
   const legend = result.measures.slice(0, 2).map((measure, index) => ({

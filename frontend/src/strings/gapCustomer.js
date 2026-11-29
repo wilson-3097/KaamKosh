@@ -32,7 +32,7 @@ export default {
     "gap.customer.notSaved": "Not saved",
     "gap.customer.change": "Change {field}",
     "gap.customer.jobs": "Jobs",
-    "gap.customer.earned": "Earned",
+    "gap.customer.earned": "Billed",
     "gap.customer.due": "Due",
     "gap.customer.stillDue": "Still due",
     "gap.customer.comingUp": "Coming up",

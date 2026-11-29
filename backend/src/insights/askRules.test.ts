@@ -11,3 +11,15 @@ test("a day said with its month is that day alone, in either order, and a day ah
   assert.deepEqual(day("kitna kamaya 5 december ko"), one("2025-12-05"));
   assert.equal(day("how much in November"), null);
 });
+
+test("'har mahine' groups by month and names no period; 'pichhle 3 mahine' does", async () => {
+  const { saysPeriod, readByRules } = await import("./askRules.ts");
+  assert.equal(saysPeriod("Har mahine kitna bacha?"), false);
+  assert.equal(saysPeriod("profit each month"), false);
+  assert.equal(saysPeriod("pichhle 3 mahine ka hisaab"), true);
+  assert.equal(
+    readByRules("Har mahine kitna bacha?", { trade: "vehicle", shopKind: "team", customers: [] })
+      .query?.group_by,
+    "month",
+  );
+});

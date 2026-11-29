@@ -362,3 +362,11 @@ test("a technician is never told the shop's money: no totals, costs, profit or l
   assert.deepEqual(page.cost_items, []);
   assert.ok(page.items.every((i) => i.amount === 0));
 });
+
+test("a technician's summary tiles carry no job money", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login(...RAJU);
+  const res = await get(kit, raju, "/api/summary");
+  const rows = JSON.stringify(res.body).match(/"(total|paid|due_amount|cost)\\":[1-9]/g);
+  assert.equal(rows, null);
+});

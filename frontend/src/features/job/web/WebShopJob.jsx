@@ -61,6 +61,8 @@ export default function WebShopJob({ now }) {
   const query = useJob(jobId);
   const detail = query.data;
   const { me } = useSession();
+  // the shop's money is not a technician's
+  const showMoney = me?.user?.role !== "technician";
   const { present } = useVoice();
   const [menuFor, setMenuFor] = useState(null);
   const decide = useMutation({
@@ -196,32 +198,36 @@ export default function WebShopJob({ now }) {
               sub={job.visit_time ? t("gap.pw.visitAt", { time: job.visit_time }) : undefined}
               small
             />
-            <WStatDivider />
-            <WStatTile
-              label={t("w.job.total")}
-              value={bill.hasTotal ? money(job.total) : NONE}
-              sub={
-                !bill.hasTotal && job.amount_kind === "estimate" && job.estimate
-                  ? t("gap.pw.estimateSub", { amount: money(job.estimate.amount) })
-                  : undefined
-              }
-            />
-            <WStatDivider />
-            <WStatTile
-              label={t("gap.pw.balanceDue")}
-              value={
-                bill.hasTotal ? (
-                  <span style={bill.due > 0 ? AMBER : undefined}>{money(bill.due)}</span>
-                ) : (
-                  NONE
-                )
-              }
-              sub={
-                bill.advance > 0
-                  ? t("gap.pw.advanceSub", { amount: money(bill.advance) })
-                  : undefined
-              }
-            />
+            {showMoney ? (
+              <>
+                <WStatDivider />
+                <WStatTile
+                  label={t("w.job.total")}
+                  value={bill.hasTotal ? money(job.total) : NONE}
+                  sub={
+                    !bill.hasTotal && job.amount_kind === "estimate" && job.estimate
+                      ? t("gap.pw.estimateSub", { amount: money(job.estimate.amount) })
+                      : undefined
+                  }
+                />
+                <WStatDivider />
+                <WStatTile
+                  label={t("gap.pw.balanceDue")}
+                  value={
+                    bill.hasTotal ? (
+                      <span style={bill.due > 0 ? AMBER : undefined}>{money(bill.due)}</span>
+                    ) : (
+                      NONE
+                    )
+                  }
+                  sub={
+                    bill.advance > 0
+                      ? t("gap.pw.advanceSub", { amount: money(bill.advance) })
+                      : undefined
+                  }
+                />
+              </>
+            ) : null}
           </WStatGroup>
           {complaint ? (
             <WCard pad="16px" gap="14px">
@@ -241,7 +247,7 @@ export default function WebShopJob({ now }) {
               </div>
             </WCard>
           ) : null}
-          <BillCard detail={detail} />
+          {showMoney ? <BillCard detail={detail} /> : null}
           <ChangesCard detail={detail} />
           <WCard pad="20px" gap="14px">
             <WCardHead

@@ -40,7 +40,7 @@ beforeEach(async () => {
   setMockDelay(0);
   world.detail = null;
   world.fail = null;
-  const { token: _token, ...me } = await loginAs("raju");
+  const { token: _token, ...me } = await loginAs("meena");
   world.me = me;
 });
 afterEach(cleanup);
@@ -249,6 +249,15 @@ describe("WebShopJob on the canvas job", () => {
     expect(label("Due").parentElement.textContent).toBe("DueSun, Nov 29");
     expect(label("Total").parentElement.textContent).toBe("Total₹1,200");
     expect(label("Balance due").parentElement.textContent).toBe("Balance due₹0");
+  });
+
+  it("shows a technician no total, balance or bill", async () => {
+    const { token: _token, ...tech } = await loginAs("raju");
+    world.me = tech;
+    show();
+    expect(screen.queryByText("Total")).toBeNull();
+    expect(screen.queryByText("Balance due")).toBeNull();
+    expect(screen.getAllByText("With").length).toBeGreaterThan(0);
   });
 
   it("draws the complaint card", () => {

@@ -222,7 +222,7 @@ export default function WebHisaab() {
                   {people.length > 0 ? (
                     <WTableFrame>
                       <WTable
-                        minWidth={520}
+                        minWidth={560}
                         label={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
                       >
                         <WTHead>

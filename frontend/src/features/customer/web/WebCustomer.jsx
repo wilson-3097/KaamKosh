@@ -1,6 +1,7 @@
 // /customers/:id on the web (en-web-imran-customer): the customer's head, the selected job (the
 // newest, or ?job=<id>), all their jobs (a row selects a job), the voice panel with the customer as
 // its context, and the totals card. Merge and rename open dialogs.
+
 import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -19,6 +20,7 @@ import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { groupMobile, money, monthDay, monthYear } from "@/lib/format.js";
+import { customerProfit, isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import {
   changedNote,
   comingUp,
@@ -143,6 +145,7 @@ export default function WebCustomer() {
   const change = lastContactChange(customer, latest?.log);
   const note = change ? changedNote(lang, change) : null;
   const soon = comingUp(jobs);
+  const kept = customerProfit(jobs);
   const remind = remindJob(jobs);
   return (
     <WebShell>
@@ -185,6 +188,19 @@ export default function WebCustomer() {
             <WStatTile label={t("gap.customer.earned")} value={money(stats.earned)} />
             <WStatDivider />
             <WStatTile label={t("gap.customer.stillDue")} value={money(owedOf(jobs))} />
+            {kept === null ? null : (
+              <>
+                <WStatDivider />
+                <WStatTile
+                  label={t(profitKey(kept, "job.profit", "job.loss"))}
+                  value={
+                    <span style={isLoss(kept) ? { color: LOSS_COLOR } : undefined}>
+                      {profitMoney(kept)}
+                    </span>
+                  }
+                />
+              </>
+            )}
           </WStatGroup>
           {soon.length > 0 ? (
             <WCard pad="20px" gap="14px">
