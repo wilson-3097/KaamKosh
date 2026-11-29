@@ -52,6 +52,7 @@ import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
 import {
   emptyUnderstood,
+  type Found,
   type Intent,
   type Note,
   type Outcome,
@@ -1031,7 +1032,11 @@ async function decide(
   const justNow = () =>
     pageJobId === null && !u.target.named ? recentJob(q, shop, auth.sessionId, now) : null;
   if (u.intent === "remove_job") {
-    const found = await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() });
+    // "Rao ji ka job galti se bana tha, hata do": a named solo customer's, or an entry's, newest job
+    const found = await newestOfNamed(
+      await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() }),
+      shop,
+    );
     const out = await applyRemove(found, req, shop, now);
     return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
   }
@@ -1141,13 +1146,7 @@ async function decide(
     }
     // A solo customer (or a shop's entry with no open job) named in the sentence: the correction is for that
     // customer's newest job ("Mehta ji ka bill 3000 tha, galti se 2400 likha"), never a new one.
-    if (found.kind === "customer" && found.customer_id !== null) {
-      const id = await shop.newestJobOf(`c${found.customer_id}`, "completed");
-      if (id !== null) found = { kind: "job", job_id: id, chosen_by: "named" };
-    } else if (found.kind === "no_active") {
-      const id = await shop.newestJobOf(found.ref, "completed");
-      if (id !== null) found = { kind: "job", job_id: id, chosen_by: "named" };
-    }
+    found = await newestOfNamed(found, shop);
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {
@@ -1179,6 +1178,19 @@ async function decide(
     done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
   }
   return done;
+}
+
+/** A customer (solo) or an entry with no open job, named in a command about a job, is that customer's newest job. */
+async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
+  const ref =
+    found.kind === "customer" && found.customer_id !== null
+      ? `c${found.customer_id}`
+      : found.kind === "no_active"
+        ? found.ref
+        : null;
+  if (ref === null) return found;
+  const id = await shop.newestJobOf(ref, "completed");
+  return id === null ? found : { kind: "job", job_id: id, chosen_by: "named" };
 }
 
 const NO_OTHER = { hi: "दूसरा जॉब नहीं है।", en: "There is no other job to move it to." };

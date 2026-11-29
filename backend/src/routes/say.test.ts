@@ -1770,3 +1770,24 @@ test("a solo 'bill 3000 tha, galti se 2400 likha' edits that customer's job inst
   )[0];
   assert.equal(job?.total, 3000);
 });
+
+test("a solo 'hata do' and 'amount N kar do' reach the named customer's newest job, and bare filler makes no job (29 Nov)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  const jobs = async () =>
+    (
+      await kit.db.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM job WHERE deleted_at IS NULL",
+      )
+    )[0]?.n;
+  await kit.say(imran, { text: "Verma ji ke yahan wiring ki, 1200 rupaye" });
+  const n0 = await jobs();
+  await kit.say(imran, { text: "Verma ji ka amount 1500 kar do" });
+  assert.equal(await jobs(), n0, "an edit adds no job");
+  const filler = await kit.say(imran, { text: "kar diya" });
+  assert.equal(filler.card?.kind, "error");
+  assert.equal(await jobs(), n0, "filler adds no job");
+  const gone = await kit.say(imran, { text: "Verma ji ka job galti se bana tha, hata do" });
+  assert.equal(gone.card?.kind, "done");
+  assert.equal(await jobs(), (n0 ?? 0) - 1);
+});

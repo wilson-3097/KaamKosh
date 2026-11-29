@@ -717,3 +717,14 @@ test("an amount above ten lakh is dropped, not saved as a bill (real run, 29 Nov
   assert.ok("u" in r);
   assert.deepEqual([r.u.fields.amount, r.notes], [null, ["amount_dropped"]]);
 });
+
+test("filler with no name, amount or anything else is rejected, not saved as a job (real run, 29 Nov)", () => {
+  for (const said of ["kar diya", "ho gaya", "theek hai"]) {
+    const u = update({ work_done: said });
+    u.target.named = false;
+    u.target.ref = null;
+    assert.deepEqual(check(u, said, SOLO_CTX), { reject: 19 }, said);
+  }
+  const named = check(update({ work_done: "kar diya" }), "Sharma ji ka kar diya", SOLO_CTX);
+  assert.ok("u" in named || "reject" in named);
+});

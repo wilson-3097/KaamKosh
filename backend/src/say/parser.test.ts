@@ -1613,3 +1613,24 @@ test("'kaun se job late hain' is a question about late jobs, like 'kitne job lat
     assert.deepEqual([u.intent, u.count_type], ["ask_count", "overdue"], text);
   }
 });
+
+test("real run 29 Nov: a bill with prices, a total and money received is one ledger, not a sum of everything", () => {
+  const a = p("Rao ji ke yahan 3 tubelight lagayi 150 ki ek, total 450, 200 abhi diye", SOLO_CTX);
+  assert.deepEqual([a.fields.amount, a.paid_now], [450, 200]);
+  const b = p(
+    "Mehta ji ke yahan inverter ki battery badli 8500, service 500, UPI se 9000 aaye",
+    SOLO_CTX,
+  );
+  assert.deepEqual([b.fields.amount, b.paid_now], [9000, 9000]);
+  const c = p(
+    "Joshi ji ke yahan MCB badla 250 mein, wiring check 300 ki, socket 120 ka, kul 670, usme se 500 abhi mile baaki Diwali ke baad denge",
+    SOLO_CTX,
+  );
+  assert.deepEqual([c.fields.amount, c.paid_now], [670, 500]);
+});
+
+test("real run 29 Nov: 'amount 1500 kar do' sets the bill, '200 kam kar do' lowers it", () => {
+  const set = p("Gupta ji ka amount 1500 kar do", SOLO_CTX);
+  assert.deepEqual([set.intent, set.correct], ["correct", { field: "amount", value: 1500 }]);
+  assert.equal(p("Gupta ji ka 200 kam kar do", SOLO_CTX).discount, 200);
+});

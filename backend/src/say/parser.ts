@@ -62,6 +62,7 @@ import {
   RECEIVED,
   RECEIVED_NE,
   REMOVE_JOB,
+  SET_TO,
   STATUS_Q,
   TODAY_Q,
   TOTAL_WORDS,
@@ -513,6 +514,9 @@ const DISCOUNT_NOUNS = new Set(["discount", "rebate", "डिस्काउं�
 const ADVANCE_DONE = new Set(
   "liya liye mila mile diya diye aaya aaye लिया लिए मिला मिले दिया दिए आया आए".split(" "),
 );
+const EDIT_NOUNS = new Set(
+  "amount total bill rate price kimat rakam daam रकम बिल टोटल कीमत दाम".split(" "),
+);
 const MISTAKE_WORDS = new Set(["galti", "galat", "ghalat", "गलती", "गलत"]);
 /** "2400 likha", "2400 daal diya": the amount that was written down wrongly. */
 const WROTE_WORDS = new Set(
@@ -711,6 +715,9 @@ function pickAmounts(
         n === top ||
         (n.value < top.value &&
           !DISCOUNT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
+          // a number with a received or pending word is a payment, left for the ledger to read
+          matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), RECEIVED) === 0 &&
+          matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), PENDING) === 0 &&
           matchAt(tokens, discountAt(tokens, n.end), DISCOUNT) === 0),
     )
   )
@@ -780,6 +787,40 @@ function readVisitTime(tokens: Tok[]): { span: Span; time: string } | null {
     };
   }
   return null;
+}
+
+/**
+ * A sentence with several prices, and a total or the money received: "MCB 180, wire 220, labour 300, total 700, 200
+ * abhi diye" is a bill of 700 with 200 paid; "battery 8500, service 500, UPI se 9000 aaye" is a bill of 9000 (the
+ * parts) with 9000 paid, never 18000. The numbers followed by a received word are the payment, the number after a
+ * total word is the bill, and without one the other prices add up to it.
+ */
+function readLedger(
+  tokens: Tok[],
+  amounts: Num[],
+): { amounts: Num[]; split: { paid: number; due: number } } | null {
+  if (amounts.length < 3) return null;
+  const word = (n: Num) => n.end + matchAt(tokens, n.end, CURRENCY);
+  const received = amounts.filter(
+    (n) =>
+      matchAt(tokens, word(n), RECEIVED) > 0 && tokens[word(n)]?.clause === tokens[n.start]?.clause,
+  );
+  if (received.length === 0) return null;
+  const rest = amounts.filter((n) => !received.includes(n));
+  const paid = received.reduce((sum, n) => sum + n.value, 0);
+  const named = rest.filter(
+    (n) =>
+      matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1 ||
+      (matchAt(tokens, n.end, TOTAL_WORDS) === 1 &&
+        tokens[n.end]?.clause === tokens[n.start]?.clause),
+  );
+  const total = named.length === 1 ? named[0] : undefined;
+  const bill = total ? total.value : rest.length >= 2 ? rest.reduce((n, x) => n + x.value, 0) : 0;
+  if (bill <= 0 || paid > bill) return null;
+  return {
+    amounts,
+    split: { paid, due: bill - paid },
+  };
 }
 
 /** "500 liye, 200 baaki" (either order): two amounts, one with a received word after it and one with "baaki". */
@@ -1204,7 +1245,13 @@ function read(text: string, ctx: ParseCtx) {
     ? priced.find((n) => WROTE_WORDS.has(tokens[n.end]?.norm ?? ""))
     : undefined;
   const others = mistaken ? priced.filter((n) => n !== mistaken && n.value >= 50) : [];
-  const fixRight = others.length === 1 ? others[0] : undefined;
+  // "amount 1500 kar do", "total 2000 rakho": the bill is set to the number after the noun
+  const setTo = priced.find(
+    (n) =>
+      EDIT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
+      matchAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY), SET_TO) > 0,
+  );
+  const fixRight = others.length === 1 ? others[0] : setTo;
   const right = swapped ? priced[priced.indexOf(swapped) + 1] : fixRight;
   // starts with nahi or galat and carries a value: a number, or a status word
   const correction =
@@ -1221,15 +1268,17 @@ function read(text: string, ctx: ParseCtx) {
       });
   // "advance 300 liya", no bill said: the advance alone is the amount, received (a payment note)
   const advanceOnly = advAt !== undefined && picked.length === 0 && !correction;
-  const amounts = advanceOnly ? [advAt] : picked;
+  const spoken = advanceOnly ? [advAt] : picked;
+  const ledger = readLedger(tokens, spoken);
+  const amounts = ledger ? ledger.amounts : spoken;
   const pay = advanceOnly
     ? {
         payment: "received" as const,
         at: { start: advAt.end, end: advAt.end },
         context: [] as number[],
       }
-    : readPayment(tokens, amounts);
-  const split = readSplit(tokens, amounts);
+    : readPayment(tokens, spoken);
+  const split = ledger ? ledger.split : readSplit(tokens, amounts);
   // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
   // "100 kam kiye, bill 900 tha" too: the amount the discount words follow, wherever it stands
   const discountAmount =

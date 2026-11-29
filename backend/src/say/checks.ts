@@ -153,6 +153,19 @@ export function check(
     if (out.translations?.transcript) out.translations.work_done = out.translations.transcript;
   }
 
+  // "kar diya", "ho gaya", "theek hai" and the like, with no name, amount or anything else, is not a record: it would be
+  // a job with nobody's name (real run, 29 Nov).
+  if (
+    !out.target.named &&
+    out.target.ref === null &&
+    f.work_done !== null &&
+    [f.diagnosis, f.needs, f.amount, f.parts_cost, f.payment, f.status].every((v) => v === null) &&
+    out.paid_now === undefined &&
+    out.discount === undefined &&
+    tokenize(f.work_done).tokens.every((t) => FILLER.has(t.norm))
+  )
+    return { reject: 19 };
+
   // something to save: a finding, work, a need, an amount, a payment or a status
   const something = [
     f.diagnosis,
@@ -166,6 +179,11 @@ export function check(
   return something ? { u: pairsFollow(negativePairs(out, text)), notes } : { reject: 19 };
 }
 
+const FILLER = new Set(
+  "kar diya diye kiya kiye kari karo do de dena ho hogaya gaya gayi hua hui theek thik hai ok okay done haan han ji acha accha bas sab".split(
+    " ",
+  ),
+);
 const NEGATION = new Set(NEGATIONS.map((p) => p.join(" ")));
 
 /**

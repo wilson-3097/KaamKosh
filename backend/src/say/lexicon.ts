@@ -118,8 +118,8 @@ export const RECEIVED = phrases(
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
 /** "100 kam kiye", "50 chhod diye": a discount on the bill. */
 export const DISCOUNT = phrases(
-  "kam kiye, kam kiya, kam liye, kam liya, kam kar diye, kam kar diya, maaf kar diye, maaf kar diya, rebate, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
-  "कम किए, कम किया, कम कर दिए, कम कर दिया, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
+  "kam kiye, kam kiya, kam liye, kam liya, kam kar diye, kam kar diya, kam kar do, kam kardo, kam karo, kam kar dena, ghata do, ghatao, chhod do, chod do, maaf kar do, maaf karo, maaf kar diye, maaf kar diya, rebate, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
+  "कम किए, कम किया, कम कर दिए, कम कर दिया, कम कर दो, कम करो, घटा दो, छोड़ दो, माफ़ कर दो, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
 );
 /** How it was paid: dropped from the work text, never part of it. */
 export const PAY_MODE = phrases(
@@ -170,6 +170,11 @@ export const ASSIGNEE = phrases(
 );
 /** The closing "do" of "Deepak ko Fernandes ki Pulsar do". */
 export const ASSIGN_GIVE = phrases("de do, dedo, do, dijiye", "दे दो, देदो, दो, दीजिए");
+/** "amount 1500 kar do": the bill is set to that number. */
+export const SET_TO = phrases(
+  "kar do, kardo, karo, kar dena, rakho, likho, kijiye, kar dijiye",
+  "कर दो, करो, रखो, लिखो, कीजिए",
+);
 /** "yeh job mujhe do": the speaker takes the job. */
 export const ASSIGN_SELF = phrases(
   "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do, main lunga, main le lunga, i will take this, ill take this, i take this",
