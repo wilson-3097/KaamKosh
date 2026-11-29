@@ -1656,3 +1656,16 @@ test("live run 29 Nov: 'kaun se jobs ka paisa baaki hai' lists the unpaid jobs, 
   assert.equal(p("kaun se job late hain").count_type, "overdue");
   assert.equal(p("kitne job baaki hain").count_type, "open");
 });
+
+test("live run 29 Nov (3): 'abhi 350 diye', 'X ka kaam hata do' and 'X ka kaam undo'", () => {
+  const a = p(
+    "Bedi ji ka fan 1100 ka lagaya aur regulator 250 ka, 1350 total, abhi 350 diye baaki baad mein",
+    SOLO_CTX,
+  );
+  assert.deepEqual([a.fields.amount, a.paid_now], [1350, 350]);
+  const b = p("Rao ji ka kaam 1000, abhi 400 diye", SOLO_CTX);
+  assert.deepEqual([b.fields.amount, b.paid_now], [1000, 400]);
+  assert.equal(p("Kohli ji ka kaam hata do", SOLO_CTX).intent, "remove_job");
+  assert.equal(p("Malhotra sahab ka kaam undo", SOLO_CTX).intent, "undo");
+  assert.equal(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "update_job");
+});

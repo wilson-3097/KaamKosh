@@ -668,7 +668,8 @@ function pickAmounts(
       n.hasCurrencyMark ||
       // "500 UPI se mile", "500 cash mila": a received phrase right after the number, in its clause
       (matchAt(tokens, n.end, RECEIVED) > 0 &&
-        matchAt(tokens, n.end, PAY_MODE) > 0 &&
+        (matchAt(tokens, n.end, PAY_MODE) > 0 ||
+          ["abhi", "अभी"].includes(tokens[n.end]?.norm ?? "")) &&
         tokens[n.end]?.clause === tokens[n.start]?.clause) ||
       (matchAt(tokens, n.end, MONEY_WORDS) > 0 &&
         !o.stolen.has(n.end) &&
@@ -1129,7 +1130,12 @@ function clauseHasContent(toks: Tok[], rem: number[], status: Set<number>): bool
 
 type Read = ReturnType<typeof read>;
 
-function read(text: string, ctx: ParseCtx) {
+function read(raw: string, ctx: ParseCtx) {
+  // "abhi 350 diye": the amount stands between the two words of "abhi diye", a received phrase; say it in that order
+  const text = raw.replace(
+    /(?<![\p{L}\p{N}])(abhi|अभी)\s+(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupay|rs\.?|₹|रुपये)?\s+(diye|diya|liye|liya|mile|mila|दिए|दिया|लिए|लिया|मिले|मिला)(?![\p{L}\p{N}])/giu,
+    "$2 $1 $3",
+  );
   const { tokens } = tokenize(text);
   const newJob = findPhrase(tokens, NEW_JOB);
   const job = findJob(tokens) ?? leadingJob(tokens, ctx);
@@ -1548,14 +1554,16 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
     return pick("remove_job");
   // "Joshi ji ka hata do": a customer's name, then the words of an undo, and nothing else
   const undoAt = tokens.findIndex((_, i) => matchAt(tokens, i, UNDO) > 0);
-  if (
-    undoAt >= 2 &&
-    plain &&
-    !negated &&
-    tokens.length <= 5 &&
-    ["ka", "ki", "ke", "का", "की", "के"].includes(tokens[undoAt - 1]?.norm ?? "")
-  )
-    return pick("remove_job");
+  const KA = ["ka", "ki", "ke", "का", "की", "के"];
+  const WORK_NOUN = ["kaam", "job", "entry", "काम", "जॉब"];
+  const before = tokens[undoAt - 1]?.norm ?? "";
+  const nameThenCommand =
+    KA.includes(before) ||
+    (WORK_NOUN.includes(before) && KA.includes(tokens[undoAt - 2]?.norm ?? ""));
+  if (undoAt >= 2 && plain && !negated && tokens.length <= 7 && nameThenCommand) {
+    // "Malhotra ji ka kaam undo" takes back the last change; "hata do" removes the customer's job
+    return pick(["undo", "अनडू"].includes(tokens[undoAt]?.norm ?? "") ? "undo" : "remove_job");
+  }
   if (clean && r.amounts.length <= 1 && r.bare && readDecision(tokens)) return pick("decide");
   // A place is said in one clause: another clause is work, which an edit would lose.
   const oneClause = tokens.every((t) => t.clause === tokens[0]?.clause);
