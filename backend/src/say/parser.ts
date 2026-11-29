@@ -391,6 +391,13 @@ function findTarget(
     const narrowed = byCust.filter((h) => h.veh);
     cands =
       byCust.length > 0 ? (narrowed.length > 0 ? narrowed : byCust) : hits.filter((h) => h.veh);
+    // A customer named with another customer's vehicle ("Joshi ji ki Activa", the Activa being Verma ji's): both
+    // are listed and the speaker is asked, neither is guessed
+    if (byCust.length > 0 && narrowed.length === 0) {
+      const owners = new Set(byCust.map((h) => h.e.customer));
+      const strays = hits.filter((h) => h.veh && !h.cust && !owners.has(h.e.customer));
+      if (strays.length > 0) cands = [...byCust, ...strays];
+    }
   }
   const placed = cands.filter((h) => h.place);
   if (placed.length > 0) cands = placed;

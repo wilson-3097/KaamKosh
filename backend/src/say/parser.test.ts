@@ -1684,3 +1684,12 @@ test("Biswa's partial payment: 'unhone mujhe 500 diye, labor ke 300 pending' is 
   assert.equal(u.fields.amount, 800);
   assert.equal(u.paid_now, 500);
 });
+
+test("a customer named with another customer's vehicle is asked about, not guessed", () => {
+  const u = p("Joshi ji ki Activa me nayi battery lagegi, 2500 ka kharcha aayega");
+  assert.equal(u.target.ref, null);
+  assert.deepEqual(u.target.alternatives, ["v5", "v10"]);
+  const own = p("Verma ji ki Activa ki battery 2500");
+  assert.equal(own.target.ref, "v10");
+  assert.equal(p("Sharma ji ki Swift ka kaam ho gaya").target.ref, "v1");
+});

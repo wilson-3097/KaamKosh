@@ -491,11 +491,17 @@ function mention(e: ParseCtx["entries"][number], text: string): 0 | 1 | 2 | 3 {
 const entryMentioned = (e: ParseCtx["entries"][number], text: string): boolean =>
   mention(e, text) > 0;
 
-/** The entries the sentence names most firmly: one when it names a vehicle or a plate, else every one of the customer. */
+/** The entries the sentence names most firmly: one when it names a vehicle or a plate, else every one of the customer.
+ * A customer named with another customer's vehicle ("Joshi ji ki Activa", the Activa being Verma ji's) points at both:
+ * neither is firm, the speaker is asked. */
 function strongest(ctx: ParseCtx, text: string): string[] {
-  const hits = ctx.entries.map((e) => ({ ref: e.ref, m: mention(e, text) })).filter((h) => h.m > 0);
+  const hits = ctx.entries.map((e) => ({ e, m: mention(e, text) })).filter((h) => h.m > 0);
   const top = Math.max(0, ...hits.map((h) => h.m));
-  return hits.filter((h) => h.m === top).map((h) => h.ref);
+  const firm = hits.filter((h) => h.m === top);
+  if (top < 2) return firm.map((h) => h.e.ref);
+  const owners = new Set(firm.map((h) => h.e.customer));
+  const strays = hits.filter((h) => h.m === 1 && !owners.has(h.e.customer));
+  return [...firm, ...strays].map((h) => h.e.ref);
 }
 
 /**
