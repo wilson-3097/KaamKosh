@@ -83,8 +83,18 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
   }
   for (const k of FACTS) if (m[k] === null) fields[k] = r[k] as never;
   if (TEXTS.every((k) => m[k] === null)) for (const k of FILLED) fields[k] = r[k];
+  // Priced tasks ("brake pads 1500, labor 500"): the model has no place for them, so the rules' items are kept when they
+  // add up to the amount the job will carry. The breakdown is then shown on the job.
+  const items =
+    model.items === undefined &&
+    rules.items !== undefined &&
+    rules.items.length > 1 &&
+    rules.items.reduce((n, x) => n + x.amount, 0) === fields.amount
+      ? rules.items
+      : undefined;
   const out = {
     ...model,
+    ...(items ? { items } : {}),
     intent: rules.intent,
     fields,
     ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),

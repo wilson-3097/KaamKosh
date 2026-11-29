@@ -1,0 +1,585 @@
+[
+  {
+    "id": "pay.bn.01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের ব্রেক প্যাড, পনেরোশো টাকা দিয়ে দিল",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "Swift named so not ambiguous; amount said in words, paid on the spot"
+  },
+  {
+    "id": "pay.bn.02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেব পাঁচশো টাকা দিলেন, বাকি তিনশো পরে দেবেন",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 800,
+      "paid_now": 500
+    },
+    "note": "Splendor is the only Khan sahab job; part payment with balance to come"
+  },
+  {
+    "id": "pay.bn.03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "অগ্রিম তিনশো টাকা নিলাম মেহতা বাবুর থেকে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "paid_now": 300
+    },
+    "note": "advance taken, native word for advance (agrim); no bill said"
+  },
+  {
+    "id": "pay.bn.04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ারের পুরো টাকা পেয়ে গেছি, আড়াই হাজার",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2500,
+      "payment": "received"
+    },
+    "note": "paid in full, aray hajar = 2500"
+  },
+  {
+    "id": "pay.bn.05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "যাদব বাবু এখনও টাকা দেয়নি, বারোশো বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1200,
+      "payment": "pending"
+    },
+    "note": "pending balance, barosho = 1200"
+  },
+  {
+    "id": "pay.bn.06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর সাড়ে তিন হাজারের বিল, দুই হাজার পেয়েছি, দেড় হাজার বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500,
+      "paid_now": 2000
+    },
+    "note": "bill 3500, 2000 received, 1500 still to come; sare tin hajar and der hajar"
+  },
+  {
+    "id": "pay.bn.07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "রাও বাবু... না না, নায়ার বাবু, এক হাজার টাকা দিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1000,
+      "payment": "received"
+    },
+    "note": "false start and self-correction: the payer is Nair, not Rao"
+  },
+  {
+    "id": "pay.bn.08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভার চারশো টাকা এখনও আসেনি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 400,
+      "payment": "pending"
+    },
+    "note": "Verma Activa has no open job; payment still pending"
+  },
+  {
+    "id": "pay.bn.09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "পাটেল জির আলটোর ক্লাচ প্লেটের ৩৫০০ টাকা পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "Bengali numerals; work word clutch plate"
+  },
+  {
+    "id": "pay.bn.10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "গুপ্তা জি ৫০০ টাকা দিয়েছে, ৩০০ বাকি আছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 800,
+      "paid_now": 500
+    },
+    "note": "part payment, Bengali numerals"
+  },
+  {
+    "id": "pay.bn.11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "আইয়ার জির আই-টোয়েন্টির অগ্রিম ৫০০০ টাকা নিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "paid_now": 5000
+    },
+    "note": "advance only, no bill said"
+  },
+  {
+    "id": "pay.bn.12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "নায়ার বাবুর কাছে ২২০০ টাকা পাওনা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 2200,
+      "payment": "pending"
+    },
+    "note": "paona = owed to us"
+  },
+  {
+    "id": "pay.bn.13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডার ৯০০ টাকা বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "short imperfect, no verb"
+  },
+  {
+    "id": "pay.bn.14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "সেক্টর ১২-র শর্মা জি ইউপিআই-তে ১৫০০ পাঠিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "solo Sharma ji (Sector 12); UPI payment"
+  },
+  {
+    "id": "pay.bn.15",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "জোশী জির পালসার, ৪০০ টাকা অ্যাডভান্স",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "paid_now": 400
+    },
+    "note": "advance on the Pulsar"
+  },
+  {
+    "id": "pay.bn.16",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "মেহতা জি পুরো ১২০০ টাকা মিটিয়ে দিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1200,
+      "payment": "received"
+    },
+    "note": "settled in full"
+  },
+  {
+    "id": "pay.bn.17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের 1500 টাকা পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "typical speech-to-text with Latin digits; Swift named"
+  },
+  {
+    "id": "pay.bn.18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জি 500 টাকা দিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "Sharma ji has Swift and WagonR open and no vehicle named: ambiguous"
+  },
+  {
+    "id": "pay.bn.19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "থমাস জির এক্সেসের 450 টাকা বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "payment": "pending"
+    },
+    "note": "Access, pending"
+  },
+  {
+    "id": "pay.bn.20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "বোস বাবু 300 টাকা অ্যাডভান্স দিল",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "paid_now": 300
+    },
+    "note": "advance, honorific Babu"
+  },
+  {
+    "id": "pay.bn.21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ারের পুরো পেমেন্ট হয়ে গেছে, 2200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "payment": "received"
+    },
+    "note": "payment on a job already billed and completed"
+  },
+  {
+    "id": "pay.bn.22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "রাও জি 1000 দিয়েছে, 500 বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 1500,
+      "paid_now": 1000
+    },
+    "note": "1000 received, 500 to come, bill 1500"
+  },
+  {
+    "id": "pay.bn.23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর ইউপিআই-তে 3500 এসেছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "UPI received"
+  },
+  {
+    "id": "pay.bn.24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "যাদব বাবুর বিল 1800, এখনও পেমেন্ট আসেনি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1800,
+      "payment": "pending"
+    },
+    "note": "bill said, payment not yet in"
+  },
+  {
+    "id": "pay.bn.25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভা, ব্রেক শু চেঞ্জ, পেমেন্ট ডান, থ্রি ফিফটি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "all English words in Bengali script; three fifty = 350"
+  },
+  {
+    "id": "pay.bn.26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "গুপ্তা জির ঘরে এমসিবি চেঞ্জ, ফাইভ হান্ড্রেড ক্যাশ পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "MCB, cash received"
+  },
+  {
+    "id": "pay.bn.27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "জোশী জির পালসার, ব্যাটারি, ফোর থাউজেন্ড, ব্যালান্স পেন্ডিং",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 4000,
+      "payment": "pending"
+    },
+    "note": "balance pending in English words"
+  },
+  {
+    "id": "pay.bn.28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "নায়ার জি ইউপিআই-তে টু থাউজেন্ড পেমেন্ট করে দিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 2000,
+      "payment": "received"
+    },
+    "note": "UPI payment, English number words"
+  },
+  {
+    "id": "pay.bn.29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডার, চেইন সেট, অ্যাডভান্স থ্রি হান্ড্রেড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "paid_now": 300
+    },
+    "note": "advance three hundred"
+  },
+  {
+    "id": "pay.bn.30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "মেহতা জির গিজার রিপেয়ার, টোটাল ফিফটিন হান্ড্রেড, ফাইভ হান্ড্রেড অ্যাডভান্স নিয়েছি, ব্যালান্স পেন্ডিং",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1500,
+      "paid_now": 500
+    },
+    "note": "total 1500, advance 500, rest pending"
+  },
+  {
+    "id": "pay.bn.31",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "পাটেল জির অল্টো, ফুল পেমেন্ট রিসিভড, সিক্স হান্ড্রেড",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "full payment received in English words"
+  },
+  {
+    "id": "pay.bn.32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji er Swift er 1500 taka peyechi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "Banglish typed on a phone"
+  },
+  {
+    "id": "pay.bn.33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta ji 500 taka dilo, baki 300 pore debe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 800,
+      "paid_now": 500
+    },
+    "note": "Banglish part payment"
+  },
+  {
+    "id": "pay.bn.34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji r Bolero r bill 3500, ekhono kichu dey ni",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500,
+      "payment": "pending"
+    },
+    "note": "nothing paid yet"
+  },
+  {
+    "id": "pay.bn.35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta babu 300 taka advance dilo",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "paid_now": 300
+    },
+    "note": "advance"
+  },
+  {
+    "id": "pay.bn.36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheb er Splendor er 900 taka baki ache",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "balance pending"
+  },
+  {
+    "id": "pay.bn.38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Banerjee babu 1200 taka dilo, Alto r kaj er",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 1200,
+      "payment": "received"
+    },
+    "note": "Banerjee is not in the team shop list; the Alto belongs to Patel ji, so the customer is unknown"
+  },
+  {
+    "id": "pay.bn.39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "বোস বাবু UPI করেছে 2000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 2000,
+      "payment": "received"
+    },
+    "note": "UPI in Latin letters"
+  },
+  {
+    "id": "pay.bn.40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "আইয়ার জির i20 এর advance 3000 নিলাম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "paid_now": 3000
+    },
+    "note": "advance, i20 in Latin"
+  },
+  {
+    "id": "pay.bn.41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "থমাস জির Access এর balance 500 pending আছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 500,
+      "payment": "pending"
+    },
+    "note": "balance pending"
+  },
+  {
+    "id": "pay.bn.42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "রাও জি payment করে দিয়েছে, 1500 cash",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "cash"
+  },
+  {
+    "id": "pay.bn.43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "জোশী জির Pulsar এর full payment হয়ে গেছে, ভাই 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1800,
+      "payment": "received"
+    },
+    "note": "filler word bhai in the middle"
+  }
+]

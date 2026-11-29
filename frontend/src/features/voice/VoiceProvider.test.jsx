@@ -584,6 +584,26 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.keptRecording).toBe(false);
   });
 
+  it("sends the chosen speech language, not the screen language, with a recorded clip", async () => {
+    const { hook, engine } = setup("granted", { kind: "recorder", lang: "kn" });
+    apiMock.say.mockResolvedValue(saved);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      engine.calls[0].resolve({
+        blob: new Blob(["x"], { type: "audio/webm" }),
+        filename: "speech.webm",
+        type: "audio/webm",
+      });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(apiMock.say.mock.calls[0][0]).toMatchObject({ source: "voice", lang: "hi", hold: true });
+  });
+
   it("hands its context to whoever supplies a value", () => {
     const wrapper = ({ children }) => (
       <VoiceContext.Provider value={{ phase: "reply" }}>{children}</VoiceContext.Provider>

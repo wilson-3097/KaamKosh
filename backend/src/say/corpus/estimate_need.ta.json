@@ -1,0 +1,649 @@
+[
+  {
+    "id": "estimate_need.ta.01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் ப்ரேக் பேட் தேய்ஞ்சு போச்சு, புதுசு போடணும், ஆயிரத்து ஐநூறு ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v1"
+    },
+    "note": "Sharma + Swift, number in words"
+  },
+  {
+    "id": "estimate_need.ta.02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "மேத்தா அண்ணா வீட்டு மெயின் வயரிங் எரிஞ்சு போச்சு, புதுசா இழுக்கணும், ஆறாயிரம் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 6000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c3"
+    },
+    "note": "wiring need, honorific அண்ணா"
+  },
+  {
+    "id": "estimate_need.ta.04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "கான் சாப் ஸ்ப்ளெண்டர் செயின் செட் ஜாம், புதுசு மாத்தணும், எண்ணூறு ரூபா ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 800,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v3"
+    },
+    "note": "chain set"
+  },
+  {
+    "id": "estimate_need.ta.05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "குப்தா ஜி கடையில ஃபேன் மோட்டார் போச்சு, புதுசு வாங்கணும், ஆயிரத்து இருநூறு ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c2"
+    },
+    "note": "fan motor"
+  },
+  {
+    "id": "estimate_need.ta.06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் பேட்டரி டெட், புதுசு போடணும், மூவாயிரத்து ஐநூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v5"
+    },
+    "note": "no verb for cost, only 'rupaay'"
+  },
+  {
+    "id": "estimate_need.ta.07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ராவ் சார் வீட்டு கீசர் எலிமெண்ட் போச்சு, மாத்தணும், இரண்டாயிரம் ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 2000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c7"
+    },
+    "note": "geyser element"
+  },
+  {
+    "id": "estimate_need.ta.08",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்ட்டோ க்ளட்ச் பிளேட் தேஞ்சிடுச்சு, புது பிளேட் வேணும், ௩௦௦௦ ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v6"
+    },
+    "note": "Tamil numerals"
+  },
+  {
+    "id": "estimate_need.ta.09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "யாதவ் அண்ணா வீட்டு எம்சிபி அடிக்கடி ட்ரிப் ஆகுது, புதுசு போடணும், ௬௫௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 650,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c4"
+    },
+    "note": "MCB"
+  },
+  {
+    "id": "estimate_need.ta.10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ நாலு டயரும் தேய்ஞ்சு போச்சு, மாத்தணும், ௧௮௦௦௦ ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 18000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v7"
+    },
+    "note": "four tyres"
+  },
+  {
+    "id": "estimate_need.ta.11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "தாமஸ் ஜி ஆக்சஸ் ஆயில் சீல் லீக் ஆகுது, மாத்தணும், ௪௫௦ ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 450,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v9"
+    },
+    "note": "oil seal"
+  },
+  {
+    "id": "estimate_need.ta.12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "போஸ் ஜி இன்வெர்ட்டர் பேட்டரி வீக், புதுசு போடணும், ௧௦௦௦௦ ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 10000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c5"
+    },
+    "note": "inverter battery"
+  },
+  {
+    "id": "estimate_need.ta.13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா ப்ரேக் ஷூ தேய்மானம், மாத்தணும், ௩௫௦ ரூபா",
+    "expect": {
+      "intent": "update_job",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v10"
+    },
+    "note": "Verma has no open job but ref v10"
+  },
+  {
+    "id": "estimate_need.ta.14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "நாயர் சார் வீட்டு சுவிட்ச் போர்டு எரிஞ்சிருச்சு, புது போர்டு வேணும், ௧௨௦௦ ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c6"
+    },
+    "note": "switch board"
+  },
+  {
+    "id": "estimate_need.ta.15",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "துபே ஜி டிசையர் ஏசி கேஸ் தீர்ந்து போச்சு, ரீஃபில் பண்ணணும், 1800 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v8"
+    },
+    "note": "AC gas"
+  },
+  {
+    "id": "estimate_need.ta.16",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "சர்மா ஜி வீட்டு டியூப் லைட் சோக் போச்சு, புதுசு போடணும், 250 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 250,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c1"
+    },
+    "note": "tube light choke"
+  },
+  {
+    "id": "estimate_need.ta.17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் கிளட்ச் ப்ளேட் தேஞ்சு போச்சு, 4500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v1"
+    },
+    "note": "Swift named, so not ambiguous"
+  },
+  {
+    "id": "estimate_need.ta.18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சர்மா ஜி வேகன் ஆர் பேட்டரி டெட் ஆயிடுச்சு, புதுசு வேணும், 5200 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 5200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v2"
+    },
+    "note": "WagonR named"
+  },
+  {
+    "id": "estimate_need.ta.19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி வண்டி ப்ரேக் பேட் தேஞ்சு போச்சு, 1500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji with two open jobs, no vehicle"
+  },
+  {
+    "id": "estimate_need.ta.20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "மேத்தா சார் மீட்டர் போர்டு வயர் உருகிடுச்சு, புது வயரிங் 7500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 7500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c3"
+    },
+    "note": "meter board wiring"
+  },
+  {
+    "id": "estimate_need.ta.21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "அய்யர் அண்ணா ஐ20 ப்ரேக் பேட் முடிஞ்சிடுச்சு, முன்னாடி பின்னாடி 3200 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 3200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v4"
+    },
+    "note": "front and rear"
+  },
+  {
+    "id": "estimate_need.ta.22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "குப்தாஜி கடை இன்வெர்ட்டர் ஸ்விட்ச் சரியில்ல, மாத்த 2500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c2"
+    },
+    "note": "name and ji joined"
+  },
+  {
+    "id": "estimate_need.ta.23",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் ஸ்பார்க் ப்ளக் அண்ட் ஏர் ஃபில்டர் மாத்தணும், 600 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 600,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v5"
+    },
+    "note": "two parts, one price"
+  },
+  {
+    "id": "estimate_need.ta.24",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்ட்டோ ரேடியேட்டர் லீக் ஆகுது, ரீப்ளேஸ் பண்ணணும், 4000 எஸ்டிமேட்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 4000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v6"
+    },
+    "note": "estimate word in Tamil script"
+  },
+  {
+    "id": "estimate_need.ta.25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "யாதவ் ஜி வீட்டு ஸ்டெபிலைசர் ஃபெயில், ரீப்ளேஸ் பண்ணணும், எஸ்டிமேட் 3500",
+    "expect": {
+      "intent": "update_job",
+      "amount": 3500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c4"
+    },
+    "note": "estimate word before amount"
+  },
+  {
+    "id": "estimate_need.ta.26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ ஷாக் அப்சார்பர் லீக், ரெண்டும் மாத்தணும், 6000 எஸ்டிமேட்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 6000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v7"
+    },
+    "note": "two shock absorbers"
+  },
+  {
+    "id": "estimate_need.ta.28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "தாமஸ் ஜி ஆக்சஸ் கார்பரேட்டர் ஜெட் ப்ளாக், கிளீனிங் பண்ணணும், 500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v9"
+    },
+    "note": "carburettor cleaning"
+  },
+  {
+    "id": "estimate_need.ta.29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நாயர் ஜி ஃபேன் கண்டென்சர் கட் ஆயிடுச்சு, 150 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 150,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c6"
+    },
+    "note": "fan capacitor"
+  },
+  {
+    "id": "estimate_need.ta.30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா ஸ்டார்ட்டர் மோட்டார் ஃபெயிலியர், 2200 எஸ்டிமேட்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 2200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v10"
+    },
+    "note": "starter motor"
+  },
+  {
+    "id": "estimate_need.ta.31",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji gaadi brake pad theinjuduchu, pudhusu podanum, 1500 aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Tanglish, no vehicle, ambiguous Sharma"
+  },
+  {
+    "id": "estimate_need.ta.32",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer sir i20 AC compressor poiduchu, 8000 aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v4"
+    },
+    "note": "Tanglish short"
+  },
+  {
+    "id": "estimate_need.ta.33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta anna kadai fan motor burn aayiduchu, new motor vaanganum, 1200 aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1200,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c2"
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "estimate_need.ta.34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Ganesh anna Pulsar chain set theinjuduchu, 1100 aagum",
+    "expect": {
+      "amount": 1100,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in shop list"
+  },
+  {
+    "id": "estimate_need.ta.35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Rao sir veetu MCB trip aaguthu, pudhusu podanum, 400 aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 400,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c7"
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "estimate_need.ta.36",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero clutch plate theinjiduchu, 4500 selavu aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v7"
+    },
+    "note": "selavu aagum = will cost"
+  },
+  {
+    "id": "estimate_need.ta.37",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Dubey ji Dzire battery weak, maathanum, 4800 aagum pola",
+    "expect": {
+      "intent": "update_job",
+      "amount": 4800,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v8"
+    },
+    "note": "aagum pola = probably will cost"
+  },
+  {
+    "id": "estimate_need.ta.38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Yadav anna inverter battery dead, new battery 9500 aagum",
+    "expect": {
+      "intent": "update_job",
+      "amount": 9500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c4"
+    },
+    "note": "Tanglish with English mixed in"
+  },
+  {
+    "id": "estimate_need.ta.39",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "வர்மா ஜி Activa brake shoe தேஞ்சு போச்சு, change பண்ணணும், 350 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 350,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v10"
+    },
+    "note": "Latin brand and part words"
+  },
+  {
+    "id": "estimate_need.ta.40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "மேத்தா அண்ணா வீட்ல wiring எல்லாம் old, முழுசா மாத்தணும், 15000 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 15000,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c3"
+    },
+    "note": "whole house rewiring"
+  },
+  {
+    "id": "estimate_need.ta.41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ஐயர் சார் i20 la clutch plate வீக், புதுசு போடணும், ரெண்டாயிரத்து ஐநூறு ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v4"
+    },
+    "note": "Latin i20 with locative la, number in words"
+  },
+  {
+    "id": "estimate_need.ta.42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "குப்தா ஜி geyser element போச்சு, replace பண்ணணும், 1800 estimate",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1800,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c2"
+    },
+    "note": "estimate in Latin"
+  },
+  {
+    "id": "estimate_need.ta.43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "தாமஸ் ஜி Access ku tyre மாத்தணும், 1400 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 1400,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v9"
+    },
+    "note": "mid-sentence script switch"
+  },
+  {
+    "id": "estimate_need.ta.44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "சர்மா ஜி வீட்டு inverter, battery weak, new battery வேணும், 8500 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 8500,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "c1"
+    },
+    "note": "false start, fragments"
+  },
+  {
+    "id": "estimate_need.ta.45",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "கான் சாப் Splendor ல engine oil leak, gasket மாத்தணும், 600 ஆகும்",
+    "expect": {
+      "intent": "update_job",
+      "amount": 600,
+      "amount_kind": "estimate",
+      "payment": null,
+      "ref": "v3"
+    },
+    "note": "oil leak gasket"
+  }
+]

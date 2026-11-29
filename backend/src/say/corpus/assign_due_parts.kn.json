@@ -1,0 +1,597 @@
+[
+  {
+    "id": "asg_kn_01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್ ರಾಜುಗೆ ಕೊಡಿ, ನಾಳೆ ಸಂಜೆ ಒಳಗೆ ಬೇಕು",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "assign to Raju plus due tomorrow evening; no money"
+  },
+  {
+    "id": "asg_kn_02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರ ಸ್ಪ್ಲೆಂಡರ್ ಚೈನ್ ಸೆಟ್ ಒಂಬೈನೂರು ರೂಪಾಯಿ, ನಾಡಿದ್ದು ಕೊಡ್ತೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "due": "day_after"
+    },
+    "note": "amount in words, due day after tomorrow"
+  },
+  {
+    "id": "asg_kn_03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ ಐ ಟ್ವೆಂಟಿ ಎಸಿ ಗ್ಯಾಸ್ ಬಾಕಿ ಇದೆ, ದೀಪಕ್‌ಗೆ ಕೊಡಿ, ಒಂದು ಸಾವಿರದ ಐನೂರು ರೂಪಾಯಿ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 1500,
+      "amount_kind": "estimate"
+    },
+    "note": "assign Deepak plus estimate; ಬಾಕಿ here means work left, not payment pending"
+  },
+  {
+    "id": "asg_kn_04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೆ ಎಂಸಿಬಿ ನೂರ ಎಂಬತ್ತು ರೂಪಾಯಿಗೆ ಬಂತು, ಮುನ್ನೂರ ಐವತ್ತು ತಗೊಂಡೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "parts cost 180, charged and received 350"
+  },
+  {
+    "id": "asg_kn_05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಜಿ ಮನೆ ಟಿವಿ ಒಂದು ಸಾವಿರ ಮತ್ತೆ ಫ್ಯಾನ್ ಐನೂರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1500
+    },
+    "note": "two priced tasks summed"
+  },
+  {
+    "id": "asg_kn_06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ ಬಿಲ್ ಎರಡು ಸಾವಿರ ಇತ್ತು, ನೂರು ರೂಪಾಯಿ ಕಡಿಮೆ ಮಾಡಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "discount": 100
+    },
+    "note": "discount 100 on bill 2000"
+  },
+  {
+    "id": "asg_kn_07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಜಿ ಮನೆ ವೈರಿಂಗ್ ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಮುಗಿಸಿಕೊಡ್ತೀನಿ, ಮೂರು ಸಾವಿರ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 3000,
+      "amount_kind": "estimate",
+      "due": "tomorrow"
+    },
+    "note": "due tomorrow morning plus estimate"
+  },
+  {
+    "id": "asg_kn_08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಅವರ ಪಲ್ಸರ್ ಬ್ಯಾಟರಿ ಬಂತು, ಇನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ, ಸಲೀಂಗೆ ಕೊಟ್ಟಿದ್ದೀನಿ",
+    "expect": {
+      "ref": "v5"
+    },
+    "note": "battery part came for 250 (parts cost, not the job amount), job handed to Salim; amount left out on purpose"
+  },
+  {
+    "id": "asg_kn_09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ೩೫೦೦ ರೂಪಾಯಿ, ರಾಜುಗೆ ಕೊಡಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500
+    },
+    "note": "Kannada numerals, assign Raju"
+  },
+  {
+    "id": "asg_kn_10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಅಂಗಡಿ ಟ್ಯೂಬ್ ಲೈಟ್ ೬೦೦, ಸಾಕೆಟ್ ೨೫೦, ಒಟ್ಟು ೮೫೦",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 850
+    },
+    "note": "two tasks and a stated total"
+  },
+  {
+    "id": "asg_kn_11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ದುಬೆ ಜಿ ಡಿಸೈರ್ ಸರ್ವೀಸ್ ೨೨೦೦ ಬಾಕಿ, ನಾಡಿದ್ದು ಕೊಡ್ತೀವಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "payment": "pending"
+    },
+    "note": "pending payment; due key removed by checker because ನಾಡಿದ್ದು ಕೊಡ್ತೀವಿ could be delivery or payment date"
+  },
+  {
+    "id": "asg_kn_12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಜಿ ಮನೆ ಗೀಸರ್ ಎಲಿಮೆಂಟ್ ೪೫೦ ಬಂತು, ೯೦೦ ತಗೊಂಡೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 900,
+      "payment": "received"
+    },
+    "note": "part 450, charged and received 900"
+  },
+  {
+    "id": "asg_kn_13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಬ್ರೇಕ್ ಶೂ ೩೫೦, ೫೦ ಕಡಿಮೆ ಮಾಡಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "discount": 50
+    },
+    "note": "discount 50; amount left out (350 or 300 ambiguous)"
+  },
+  {
+    "id": "asg_kn_14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅವರ ಆಕ್ಸೆಸ್ ಪಂಕ್ಚರ್ ೧೦೦ ಮತ್ತೆ ಆಯಿಲ್ ೪೫೦, ದೀಪಕ್‌ಗೆ ಹೇಳಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 550
+    },
+    "note": "two tasks summed, Deepak told"
+  },
+  {
+    "id": "asg_kn_15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಜಿ ಇನ್ವರ್ಟರ್ ನಾಳೆ ಸಂಜೆ ಒಳಗೆ ಸರಿ ಮಾಡಿಕೊಡಬೇಕು, ೫೦೦೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 5000,
+      "amount_kind": "estimate",
+      "due": "tomorrow"
+    },
+    "note": "due tomorrow evening plus estimate"
+  },
+  {
+    "id": "asg_kn_16",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ವ್ಯಾಗನ್ಆರ್ ಕ್ಲಚ್ ೩೫೦೦, ಇವತ್ತು ಸಂಜೆ ಕೊಡ್ತೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3500,
+      "due": "today"
+    },
+    "note": "due today evening; vehicle named so not ambiguous"
+  },
+  {
+    "id": "asg_kn_17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ 1500 ರೂಪಾಯಿ, ರಾಜುಗೆ ಕೊಡಿ ನಾಳೆ ಒಳಗೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "due": "tomorrow"
+    },
+    "note": "typical speech-to-text with digits"
+  },
+  {
+    "id": "asg_kn_18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೆ ಎಂಸಿಬಿ 180 ರೂಪಾಯಿದು ಬಂತು, 350 ತಗೊಂಡೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB 180 came, got 350"
+  },
+  {
+    "id": "asg_kn_19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರ ಸ್ಪ್ಲೆಂಡರ್ ಕ್ಲಚ್ ಕೇಬಲ್ 120 ಬಂತು, ಸಲೀಂಗೆ ಕೊಟ್ಟಿದ್ದೀನಿ, ನಾಡಿದ್ದು ಒಳಗೆ ಆಗ್ಬೇಕು",
+    "expect": {
+      "ref": "v3",
+      "due": "day_after"
+    },
+    "note": "part cost 120 only, so amount left out; assign Salim, due day after"
+  },
+  {
+    "id": "asg_kn_20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಜಿ ಮನೆ ಫ್ಯಾನ್ 500 ಮತ್ತೆ ಟಿವಿ 1000, 100 ಕಡಿಮೆ ಮಾಡಿದ್ದೀನಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "discount": 100
+    },
+    "note": "tasks plus 100 less; amount left out (1500 or 1400 ambiguous)"
+  },
+  {
+    "id": "asg_kn_21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ ಎಸಿ ಗ್ಯಾಸ್ 1800, ದೀಪಕ್ ನೋಡ್ತಾನೆ, ನಾಳೆ ಸಂಜೆ ಒಳಗೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 1800,
+      "due": "tomorrow"
+    },
+    "note": "assign Deepak, due tomorrow evening"
+  },
+  {
+    "id": "asg_kn_22",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಬ್ಯಾಟರಿ 4500, 500 ಕಡಿಮೆ ಮಾಡಿ ಕೊಟ್ಟೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "discount": 500
+    },
+    "note": "discount 500"
+  },
+  {
+    "id": "asg_kn_23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಜಿ ಮನೆ ಸ್ವಿಚ್ ಬೋರ್ಡ್ 900, ಮೀಟರ್ ವೈರ್ 300",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1200
+    },
+    "note": "two priced tasks summed"
+  },
+  {
+    "id": "asg_kn_24",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಜಿ ಐ20 ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಪಾರ್ಟ್ಸ್ ಬಂದಿಲ್ಲ, 2500 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "estimate",
+      "status": "waiting_parts"
+    },
+    "note": "parts not arrived, estimate 2500"
+  },
+  {
+    "id": "asg_kn_25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಜಿ ಪಲ್ಸರ್ ಚೈನ್ ಸೆಟ್ ಬಿಲ್ 1100, ಯುಪಿಐ ಮಾಡಿದ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1100,
+      "payment": "received"
+    },
+    "note": "UPI paid"
+  },
+  {
+    "id": "asg_kn_26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಶಾಪ್ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಬಂತು, ಬಿಲ್ 6500, ಅಡ್ವಾನ್ಸ್ 2000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 6500,
+      "paid_now": 2000
+    },
+    "note": "bill 6500 advance 2000"
+  },
+  {
+    "id": "asg_kn_27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ದುಬೆ ಜಿ ಡಿಸೈರ್ ಏರ್ ಫಿಲ್ಟರ್ ಬಂತು, ಸರ್ವೀಸ್ ಬಿಲ್ 2400, ಡಿಸ್ಕೌಂಟ್ 200, ದೀಪಕ್ ಡೆಲಿವರಿ ಮಾಡ್ತಾನೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "discount": 200
+    },
+    "note": "discount 200, Deepak delivers; amount left out"
+  },
+  {
+    "id": "asg_kn_28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಜಿ ಮನೆ ಗೀಸರ್ ಥರ್ಮೋಸ್ಟಾಟ್ 350 ಬಂತು, ಲೇಬರ್ 400, ಬಿಲ್ 750",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 750
+    },
+    "note": "part 350 plus labour 400, stated bill 750"
+  },
+  {
+    "id": "asg_kn_29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಟೈರ್ ಪಂಕ್ಚರ್ ಬಿಲ್ 100, ಕ್ಯಾಶ್ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 100,
+      "payment": "received"
+    },
+    "note": "cash paid"
+  },
+  {
+    "id": "asg_kn_30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಜಿ ಆಕ್ಸೆಸ್ ಬ್ಯಾಟರಿ ಚೇಂಜ್, ಬಿಲ್ 2800, ಟುಮಾರೊ ಡೆಲಿವರಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 2800,
+      "due": "tomorrow"
+    },
+    "note": "English word tomorrow written in Kannada script"
+  },
+  {
+    "id": "asg_kn_31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಜಿ ಎಲ್ಇಡಿ ಟ್ಯೂಬ್ ಲೈಟ್ ಥ್ರೀ ಪೀಸ್ 600 ಬಿಲ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 600
+    },
+    "note": "3 pieces is quantity, 600 is the bill"
+  },
+  {
+    "id": "asg_kn_32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji avara Swift brake pad hakide, 1500 aytu, Rajuge kodi, nale sanjege bekagide",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "due": "tomorrow"
+    },
+    "note": "Kanglish, assign Raju, due tomorrow evening"
+  },
+  {
+    "id": "asg_kn_33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji WagonR clutch plate bandide 1200 aytu, Salimge kodi nadiddu olage",
+    "expect": {
+      "ref": "v2",
+      "due": "day_after"
+    },
+    "note": "1200 may be part cost so amount left out; assign Salim, due day after"
+  },
+  {
+    "id": "asg_kn_34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta ji angadi MCB 180 bantu, 350 togonde",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB part 180, got 350"
+  },
+  {
+    "id": "asg_kn_35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta ji mane fan 500 mattu TV 1000, 100 kadime madide",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "discount": 100
+    },
+    "note": "two tasks and 100 less; amount left out"
+  },
+  {
+    "id": "asg_kn_36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero battery nale kodtini, 4500 agutte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4500,
+      "amount_kind": "estimate",
+      "due": "tomorrow"
+    },
+    "note": "delivery tomorrow, estimate 4500"
+  },
+  {
+    "id": "asg_kn_37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto service nadiddu kodbeku, Deepak nodtane",
+    "expect": {
+      "ref": "v6",
+      "due": "day_after"
+    },
+    "note": "due day after, assign Deepak, no money"
+  },
+  {
+    "id": "asg_kn_38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saab Splendor puncture 100 mattu oil 450, UPI madidru",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 550,
+      "payment": "received"
+    },
+    "note": "two tasks summed, paid by UPI"
+  },
+  {
+    "id": "asg_kn_39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಅವರ Pulsar ಬ್ರೇಕ್ ಪ್ಯಾಡ್ 900, Raju ಗೆ assign ಮಾಡಿ, ನಾಳೆ ಒಳಗೆ ready ಬೇಕು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 900,
+      "due": "tomorrow"
+    },
+    "note": "assign Raju, due tomorrow"
+  },
+  {
+    "id": "asg_kn_40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Yadav ಜಿ ಮನೆ MCB 180 ಬಂತು, 350 charge ಮಾಡಿದೆ, UPI ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "part 180, charged 350, UPI received"
+  },
+  {
+    "id": "asg_kn_42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Bose ಜಿ ಮನೆ wiring ₹3000, advance ₹1000 ಬಂತು, ಉಳಿದದ್ದು ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 3000,
+      "paid_now": 1000
+    },
+    "note": "advance 1000 of 3000, rest pending"
+  },
+  {
+    "id": "asg_kn_43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಜಿ i20 ದು AC gas ಮತ್ತೆ oil ಬದಲಾವಣೆ, 1800 ಆಯ್ತು, 200 ಕಡಿಮೆ ಮಾಡಿದ್ವಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "discount": 200
+    },
+    "note": "discount 200 on 1800; amount left out"
+  },
+  {
+    "id": "asg_kn_44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Nair ಜಿ ಮನೆ geyser element ಬಂದಿಲ್ಲ, ಬಂದ ಮೇಲೆ ಮಾಡ್ತೀನಿ, ನಾಡಿದ್ದು ಒಳಗೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "waiting_parts",
+      "due": "day_after"
+    },
+    "note": "part not arrived, due day after"
+  },
+  {
+    "id": "asg_kn_45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Dubey ಜಿ Dzire ಸರ್ವೀಸ್ ಆಯ್ತು, Deepak ಮಾಡಿದ್ದು, 2200, ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "payment": "pending"
+    },
+    "note": "done by Deepak, 2200 pending"
+  }
+]

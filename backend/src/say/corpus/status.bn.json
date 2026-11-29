@@ -1,0 +1,623 @@
+[
+  {
+    "id": "st-bn-01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের কাজ হয়ে গেছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "completed, no amount"
+  },
+  {
+    "id": "st-bn-02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারের পার্টস এখনো আসেনি, অপেক্ষা করছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "waiting_parts"
+    },
+    "note": "waiting for parts"
+  },
+  {
+    "id": "st-bn-03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "মেহতা বাবুর বাড়ির তারের কাজ শুরু করেছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "in_progress"
+    },
+    "note": "started; wiring said as native word tar"
+  },
+  {
+    "id": "st-bn-04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "পাটেল জির আলটোর কাজ এখনো শেষ হয়নি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "not complete yet"
+  },
+  {
+    "id": "st-bn-05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর কাজ শেষ, দেড় হাজার টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "completed with amount in words"
+  },
+  {
+    "id": "st-bn-06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "গুপ্তাবাবুর দোকানের পাখা সারানো হয়ে গেছে, সাতশো পঞ্চাশ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 750
+    },
+    "note": "completed with amount 750"
+  },
+  {
+    "id": "st-bn-07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "জোশী জির পালসারের পার্টস আসার অপেক্ষায়, কাজ বন্ধ আছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "waiting parts, work stopped"
+  },
+  {
+    "id": "st-bn-08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "যাদবদার ঘরের পাখার কাজ চলছে, আড়াই হাজার টাকা লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress",
+      "amount": 2500,
+      "amount_kind": "estimate"
+    },
+    "note": "in progress with estimate; adai hajar = 2500"
+  },
+  {
+    "id": "st-bn-09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ার ডেলিভারি দিয়ে দিয়েছি, ২২০০ টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed",
+      "amount": 2200
+    },
+    "note": "delivered, Bengali digits"
+  },
+  {
+    "id": "st-bn-10",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "থমাসের অ্যাক্সেসের কাজ চলছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "in_progress"
+    },
+    "note": "in progress"
+  },
+  {
+    "id": "st-bn-11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "নায়ার বাবুর গিজারের কাজ হয়ে গেছে, ৯০০ টাকা বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "completed",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "completed, money pending"
+  },
+  {
+    "id": "st-bn-12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "আয়ার জির আই টোয়েন্টির পার্টস আসেনি, ৮০০০ টাকার কাজ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts",
+      "amount": 8000
+    },
+    "note": "waiting parts with amount"
+  },
+  {
+    "id": "st-bn-13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "রাও জির ইনভার্টারের কাজ শুরু করেছি, ৫০০০ লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "in_progress",
+      "amount": 5000,
+      "amount_kind": "estimate"
+    },
+    "note": "started with estimate"
+  },
+  {
+    "id": "st-bn-14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভার কাজ শেষ, ৩৫০ টাকা পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "completed",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "completed, money received"
+  },
+  {
+    "id": "st-bn-15",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির ওয়াগনআর-এর কাজ এখনও চলছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "in_progress"
+    },
+    "note": "WagonR named so no ambiguity"
+  },
+  {
+    "id": "st-bn-16",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "বোসদার সুইচ বোর্ডের কাজ হয়নি এখনো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "in_progress"
+    },
+    "note": "not done yet"
+  },
+  {
+    "id": "st-bn-17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের কাজ শেষ, 1500 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "typical STT output"
+  },
+  {
+    "id": "st-bn-18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারের কাজ শুরু করলাম, 900 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "in_progress",
+      "amount": 900,
+      "amount_kind": "estimate"
+    },
+    "note": "started with estimate"
+  },
+  {
+    "id": "st-bn-19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "মেহতা জির বাড়ির এমসিবির কাজ হয়ে গেছে, 350 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 350
+    },
+    "note": "completed with amount"
+  },
+  {
+    "id": "st-bn-20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "প্যাটেল জির আলটো পার্টসের জন্য আটকে আছে, 4500 টাকার কাজ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "waiting_parts",
+      "amount": 4500
+    },
+    "note": "stuck for parts"
+  },
+  {
+    "id": "st-bn-21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর কাজ চলছে, 2000 টাকা অ্যাডভান্স নিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress",
+      "paid_now": 2000
+    },
+    "note": "in progress, advance taken"
+  },
+  {
+    "id": "st-bn-22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "গুপ্তা বাবুর দোকানের টিউব লাইটের কাজ শেষ, 600 টাকা বাকি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "completed",
+      "amount": 600,
+      "payment": "pending"
+    },
+    "note": "completed, pending money"
+  },
+  {
+    "id": "st-bn-23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ারের কাজ এখনও শেষ হয়নি, 3000 টাকার মতো হবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "in_progress",
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "not complete, rough estimate"
+  },
+  {
+    "id": "st-bn-24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "নায়ার বাবুর ইনভার্টারের ব্যাটারির জন্য অপেক্ষা, 7500 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "waiting_parts"
+    },
+    "note": "waiting for battery; the 7500 may be the battery price, so no amount asserted"
+  },
+  {
+    "id": "st-bn-25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের ব্রেক প্যাড চেঞ্জ করে ডেলিভারি দিয়ে দিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "delivered"
+  },
+  {
+    "id": "st-bn-26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "জোশী জির পালসারের ক্লাচ প্লেটের পার্টস ওয়েটিং",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "parts waiting"
+  },
+  {
+    "id": "st-bn-27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "বোস জির বাড়ির ওয়্যারিং কমপ্লিট, পনেরোশো টাকা ক্যাশ পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "status": "completed",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "completed, cash received"
+  },
+  {
+    "id": "st-bn-28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "প্যাটেল জির আলটোর সার্ভিস স্টার্ট করেছি, ইউপিআই-তে দুশো অ্যাডভান্স",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress",
+      "paid_now": 200
+    },
+    "note": "started, UPI advance"
+  },
+  {
+    "id": "st-bn-29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "মেহতা জির গিজারের থার্মোস্ট্যাট ওয়েটিং ফর পার্টস",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "waiting_parts"
+    },
+    "note": "English phrase in Bengali script"
+  },
+  {
+    "id": "st-bn-30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভার টায়ার পাংচার রেডি, বিল দুশো টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "status": "completed",
+      "amount": 200
+    },
+    "note": "ready = completed"
+  },
+  {
+    "id": "st-bn-31",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "যাদবদার ইনভার্টারের কাজ ইন প্রোগ্রেস, এখনো কমপ্লিট হয়নি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress"
+    },
+    "note": "not complete"
+  },
+  {
+    "id": "st-bn-32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r Swift er kaj hoye gechhe, der hajar taka",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed",
+      "amount": 1500
+    },
+    "note": "Banglish; der hajar = 1500"
+  },
+  {
+    "id": "st-bn-33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheber Splendor er parts ekhono ashe ni, wait korchi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "waiting_parts"
+    },
+    "note": "Banglish waiting parts"
+  },
+  {
+    "id": "st-bn-34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta babur dokaner fan er kaj shuru korechi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "status": "in_progress"
+    },
+    "note": "Banglish started"
+  },
+  {
+    "id": "st-bn-35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer ji r i20 r kaj sesh, 8000 taka peyechi",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "completed",
+      "amount": 8000,
+      "payment": "received"
+    },
+    "note": "Banglish done and paid"
+  },
+  {
+    "id": "st-bn-36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji r Bolero r kaj ekhono complete hoyni",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress"
+    },
+    "note": "not complete yet, Banglish"
+  },
+  {
+    "id": "st-bn-37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair babur geyser er kaj hoye geche, 900 taka baki",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "status": "completed",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "done, money pending"
+  },
+  {
+    "id": "st-bn-38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Dubey ji r Dzire r parts er jonno wait, kaj bondho",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "waiting_parts"
+    },
+    "note": "waiting parts, work stopped"
+  },
+  {
+    "id": "st-bn-39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Thomas ji এর Access এর কাজ complete, গাড়ি ডেলিভারি করে দিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed"
+    },
+    "note": "completed and delivered"
+  },
+  {
+    "id": "st-bn-40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Rao ji র বাড়ির MCB এর parts এখনো আসেনি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "waiting_parts"
+    },
+    "note": "parts not yet come"
+  },
+  {
+    "id": "st-bn-41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Sharma ji র WagonR এর কাজ শুরু করেছি, 3500 লাগবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "status": "in_progress",
+      "amount": 3500,
+      "amount_kind": "estimate"
+    },
+    "note": "WagonR named, started with estimate"
+  },
+  {
+    "id": "st-bn-42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Mehta ji র ঘরের wiring এর কাজ এখনো চলছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "in_progress"
+    },
+    "note": "still going on"
+  },
+  {
+    "id": "st-bn-43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Patel ji র Alto র clutch plate এসে গেছে, কাজ হয়ে গেছে, 2500 টাকা",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "completed",
+      "amount": 2500
+    },
+    "note": "part arrived and work done: final state completed"
+  },
+  {
+    "id": "st-bn-44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Sharma ji র গাড়ির কাজ হয়ে গেছে, ready আছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "status": "completed"
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "st-bn-45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Banerjee বাবুর গাড়ির parts এখনো আসেনি",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "status": "waiting_parts"
+    },
+    "note": "customer not in shop list"
+  }
+]

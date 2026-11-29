@@ -14,7 +14,7 @@ export const SAVED_TITLE = {
     en: "New job created",
     kn: "ಹೊಸ job ಆಯಿತು",
     bn: "নতুন job হয়েছে",
-    ta: "புதிய job ஆனது",
+    ta: "புதிய ஜாப் உருவானது",
   },
 };
 

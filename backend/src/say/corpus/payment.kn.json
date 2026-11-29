@@ -1,0 +1,630 @@
+[
+  {
+    "id": "pay-kn-01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದ್ವಿ, ಒಂದು ಸಾವಿರದ ಐನೂರು ರೂಪಾಯಿ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "customer gave full amount, Kannada number words"
+  },
+  {
+    "id": "pay-kn-02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರು ಸ್ಪ್ಲೆಂಡರ್ ಚೈನ್ ಸೆಟ್, ಒಂಬೈನೂರು ರೂಪಾಯಿ ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "payment": "received"
+    },
+    "note": "ಬಂತು = came/received, honorific ಸಾಹೇಬ್ರು"
+  },
+  {
+    "id": "pay-kn-03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ ಕ್ಲಚ್ ಪ್ಲೇಟ್, ಮೂರು ಸಾವಿರದ ಐನೂರು ಬಿಲ್ಲು, ಎರಡು ಸಾವಿರ ಕೊಟ್ರು, ಉಳಿದದ್ದು ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3500,
+      "paid_now": 2000
+    },
+    "note": "bill 3500, part payment 2000, rest balance"
+  },
+  {
+    "id": "pay-kn-04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ ಐ ಟ್ವೆಂಟಿ ಎಸಿ ಗ್ಯಾಸ್, ಅಡ್ವಾನ್ಸ್ ಐನೂರು ತಗೊಂಡೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "paid_now": 500
+    },
+    "note": "advance taken, no bill said; payment key dropped (advance is part payment, as in golden r18)"
+  },
+  {
+    "id": "pay-kn-05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೆ ಎಂಸಿಬಿ ಬದಲಾಯಿಸಿದ್ದು, ಮುನ್ನೂರ ಐವತ್ತು ರೂಪಾಯಿ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB written in Kannada script, 350 in words"
+  },
+  {
+    "id": "pay-kn-06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಅವರ ಮನೆ ಫ್ಯಾನ್ ರಿಪೇರಿ, ಆರುನೂರು ರೂಪಾಯಿ ಇನ್ನೂ ಬರಬೇಕು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 600,
+      "payment": "pending"
+    },
+    "note": "ಇನ್ನೂ ಬರಬೇಕು = still to come"
+  },
+  {
+    "id": "pay-kn-07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಸರ್ ಗೀಸರ್ ಎಲಿಮೆಂಟ್ ಬದಲಾಯಿಸಿದ್ದು, ಒಂಬೈನೂರು ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "short, balance pending"
+  },
+  {
+    "id": "pay-kn-08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಅವರು ಪೂರ್ತಿ ದುಡ್ಡು ಕೊಟ್ಟರು, ಎರಡು ಸಾವಿರದ ಐನೂರು ರೂಪಾಯಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 2500,
+      "payment": "received"
+    },
+    "note": "paid in full, amount after the verb"
+  },
+  {
+    "id": "pay-kn-09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಬ್ರೇಕ್ ಶೂ, ೩೫೦ ರೂಪಾಯಿ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "Kannada digits"
+  },
+  {
+    "id": "pay-kn-10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಕೆಲಸ ಮುಗೀತು, ಬಿಲ್ ೩೫೦೦, ೨೦೦೦ ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500,
+      "paid_now": 2000,
+      "status": "completed"
+    },
+    "note": "bill with part payment and job done"
+  },
+  {
+    "id": "pay-kn-11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ದುಬೆ ಜಿ ಡಿಸೈರ್ ಸರ್ವಿಸ್, ದುಡ್ಡು ಇನ್ನೂ ಕೊಟ್ಟಿಲ್ಲ, ೨೨೦೦ ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "payment": "pending"
+    },
+    "note": "has not paid yet"
+  },
+  {
+    "id": "pay-kn-12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಸರ್ ಪಲ್ಸರ್ ಅಡ್ವಾನ್ಸ್ ೫೦೦ ತಗೊಂಡೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "paid_now": 500
+    },
+    "note": "advance only; payment key dropped"
+  },
+  {
+    "id": "pay-kn-13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅಣ್ಣ ಆಕ್ಸೆಸ್ ಆಯಿಲ್ ಚೇಂಜ್, ೪೫೦ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "honorific ಅಣ್ಣ"
+  },
+  {
+    "id": "pay-kn-14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಅವರು ಮತ್ತೆ ೫೦೦ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "payment on an existing job, no work named"
+  },
+  {
+    "id": "pay-kn-15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಅಂಗಡಿ ವೈರಿಂಗ್ ೫೦೦೦ ಬಿಲ್, ೩೦೦೦ ಕೊಟ್ರು, ೨೦೦೦ ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 5000,
+      "paid_now": 3000
+    },
+    "note": "part payment and balance"
+  },
+  {
+    "id": "pay-kn-16",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ೧೦೦೦ ರೂಪಾಯಿ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 1000,
+      "payment": "received"
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle said"
+  },
+  {
+    "id": "pay-kn-17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ವ್ಯಾಗನ್ಆರ್ ಕ್ಲಚ್ ಬದಲಾಯಿಸಿದ್ವಿ 3500 ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "typical STT output with 0-9 digits"
+  },
+  {
+    "id": "pay-kn-18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರು 500 ಕೊಟ್ರು, 400 ಬಾಕಿ ಇದೆ ಸ್ಪ್ಲೆಂಡರ್ ಗೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "paid_now": 500
+    },
+    "note": "part payment, balance said, vehicle at the end"
+  },
+  {
+    "id": "pay-kn-19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ ಐ20 ಗೆ 1000 ಅಡ್ವಾನ್ಸ್ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "paid_now": 1000
+    },
+    "note": "advance given; payment key dropped"
+  },
+  {
+    "id": "pay-kn-20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ ಬ್ಯಾಟರಿ 4500, ಪೂರ್ತಿ ಕೊಟ್ಟಾಯ್ತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "payment": "received"
+    },
+    "note": "paid in full"
+  },
+  {
+    "id": "pay-kn-21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ದುಡ್ಡು ನಾಳೆ ಕೊಡ್ತಾರೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "payment": "pending"
+    },
+    "note": "pays tomorrow, no amount"
+  },
+  {
+    "id": "pay-kn-22",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಅವರ ಮನೆ 2 ಫ್ಯಾನ್ ಹಾಕಿದ್ದು 1800 ಬಂತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1800,
+      "payment": "received"
+    },
+    "note": "the 2 is a count of fans, not money"
+  },
+  {
+    "id": "pay-kn-23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಸರ್ ಮನೆ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ 1200 ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1200,
+      "payment": "pending"
+    },
+    "note": "balance pending"
+  },
+  {
+    "id": "pay-kn-24",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ರಮೇಶ್ ಅವರ ಮನೆ ಸ್ವಿಚ್ ಬೋರ್ಡ್ 600 ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "Ramesh is not in the solo shop list"
+  },
+  {
+    "id": "pay-kn-25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೊ ಬಿಲ್ ಥ್ರೀ ಥೌಸಂಡ್ ಫೈವ್ ಹಂಡ್ರೆಡ್, ಫುಲ್ ಪೇಮೆಂಟ್ ಆಯ್ತು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 3500,
+      "payment": "received"
+    },
+    "note": "English number words in Kannada script"
+  },
+  {
+    "id": "pay-kn-26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಹೇಬ್ರು ಸ್ಪ್ಲೆಂಡರ್ ಯುಪಿಐ ಮಾಡಿದ್ರು 800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 800,
+      "payment": "received"
+    },
+    "note": "UPI as ಯುಪಿಐ, amount at the end"
+  },
+  {
+    "id": "pay-kn-27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ಬ್ಯಾಟರಿ ಅಡ್ವಾನ್ಸ್ 300 ಟೇಕ್ ಮಾಡಿದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "paid_now": 300
+    },
+    "note": "advance taken; payment key dropped"
+  },
+  {
+    "id": "pay-kn-28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಸರ್ ಪಲ್ಸರ್ ಬ್ಯಾಲೆನ್ಸ್ ಪೆಂಡಿಂಗ್ 700",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 700,
+      "payment": "pending"
+    },
+    "note": "balance pending in English words"
+  },
+  {
+    "id": "pay-kn-29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಅವರ ಮನೆ ಟ್ಯೂಬ್ ಲೈಟ್ ಬಿಲ್ 450, ಗೂಗಲ್ ಪೇ ಮಾಡಿದ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "Google Pay"
+  },
+  {
+    "id": "pay-kn-30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಶಾಪ್ ಎಂಸಿಬಿ ಬಿಲ್ ಥ್ರೀ ಫಿಫ್ಟಿ, ಕ್ಯಾಶ್ ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "three fifty = 350, cash"
+  },
+  {
+    "id": "pay-kn-31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಜಿ ಇನ್ವರ್ಟರ್ ಸರ್ವಿಸ್ ಟೂ ಥೌಸಂಡ್ ಪೆಂಡಿಂಗ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 2000,
+      "payment": "pending"
+    },
+    "note": "pending"
+  },
+  {
+    "id": "pay-kn-32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji Swift brake pad change maadidvi, 1500 kottru",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "Kanglish"
+  },
+  {
+    "id": "pay-kn-33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sahab Splendor 500 kottaru, 300 baaki ide",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 800,
+      "paid_now": 500
+    },
+    "note": "Kanglish part payment"
+  },
+  {
+    "id": "pay-kn-34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer avara i20 AC gas, advance 500 togondidde",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "paid_now": 500
+    },
+    "note": "Kanglish advance; payment key dropped"
+  },
+  {
+    "id": "pay-kn-35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto bill 2500, innu bandilla",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 2500,
+      "payment": "pending"
+    },
+    "note": "innu bandilla = not come yet"
+  },
+  {
+    "id": "pay-kn-36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta avara mane geyser element 900 bantu",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 900,
+      "payment": "received"
+    },
+    "note": "Kanglish"
+  },
+  {
+    "id": "pay-kn-37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose sir fan repair 400 baaki ide, nale kodtare",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 400,
+      "payment": "pending"
+    },
+    "note": "pays tomorrow"
+  },
+  {
+    "id": "pay-kn-38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair avaru full payment madidru, 2800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 2800,
+      "payment": "received"
+    },
+    "note": "full payment, amount last"
+  },
+  {
+    "id": "pay-kn-39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ WagonR ಗೆ brake pad ಹಾಕಿದ್ವಿ, 1200 UPI ಮಾಡಿದ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 1200,
+      "payment": "received"
+    },
+    "note": "UPI in Latin"
+  },
+  {
+    "id": "pay-kn-40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅಣ್ಣ Access ಪಂಕ್ಚರ್ 100 ರೂಪಾಯಿ ಕೊಟ್ರು, payment done",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 100,
+      "payment": "received"
+    },
+    "note": "small amount"
+  },
+  {
+    "id": "pay-kn-41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ದುಬೆ ಜಿ Dzire AC gas ಬಿಲ್ 3000, advance 1000 ಬಂತು, balance ನಾಳೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 3000,
+      "paid_now": 1000
+    },
+    "note": "advance on a stated bill"
+  },
+  {
+    "id": "pay-kn-42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೆ MCB ಬದಲಾಯಿಸಿದ್ದು 350, cash ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "cash"
+  },
+  {
+    "id": "pay-kn-43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಅವರ inverter ಬ್ಯಾಟರಿ ಬಿಲ್ 6500, ಇನ್ನೂ pending ಇದೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 6500,
+      "payment": "pending"
+    },
+    "note": "pending"
+  },
+  {
+    "id": "pay-kn-44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಸುರೇಶ್ ಗೌಡ್ರು ಮನೆ wiring ಕೆಲಸ, 3000 ಕೊಟ್ರು",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 3000,
+      "payment": "received"
+    },
+    "note": "Suresh Gowdru is not in the solo shop list"
+  },
+  {
+    "id": "pay-kn-45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ Swift ಗೆ 1500 ಬಂತು, 300 ಬಾಕಿ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1800,
+      "paid_now": 1500
+    },
+    "note": "1500 received, 300 still to come"
+  }
+]

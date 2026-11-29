@@ -4,7 +4,7 @@
 
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { NEGATIONS } from "./lexicon.ts";
-import { nameKey, sameLoose, sameStrict } from "./names.ts";
+import { forms, indicScript, nameKey, sameLoose, sameStrict, sound } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
 import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
 import {
@@ -510,7 +510,14 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
   const t = u.target;
   const toks = tokenize(text).tokens;
   const norms = new Set(toks.map((w) => w.norm));
-  const keys = new Set(toks.map((w) => nameKey(w.text)));
+  const keys = new Set(toks.flatMap((w) => forms(w.text).map(nameKey)));
+  // a name in Kannada, Bengali or Tamil letters is told by its sound: a model may give it in Latin letters
+  const sounds = new Set(
+    toks
+      .filter((w) => indicScript(w.text) !== null)
+      .flatMap((w) => forms(w.text).map(sound))
+      .filter((k) => k.length >= 2),
+  );
   // A spelling the shop fixed before is the entry's name said: the model naming the real customer is not nulled.
   for (const e of ctx.entries) {
     for (const [name, aliases] of [
@@ -540,7 +547,7 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
   const saidName = (v: string) =>
     tokenize(v).tokens.every((w) => {
       const k = nameKey(w.text);
-      return norms.has(w.norm) || k === "" || keys.has(k);
+      return norms.has(w.norm) || k === "" || keys.has(k) || sounds.has(sound(w.text));
     });
   for (const k of ["customer_said", "vehicle_said", "place_said"] as const) {
     const v = t[k];

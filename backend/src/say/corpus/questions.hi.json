@@ -1,0 +1,702 @@
+[
+  {
+    "id": "qh01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "कितने जॉब खुले हुए हैं",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open job count"
+  },
+  {
+    "id": "qh02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "कितने जॉब लेट चल रहे हैं",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count"
+  },
+  {
+    "id": "qh03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "आज कौन-कौन सी गाड़ियाँ निकलीं",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "what was delivered today, hyphenated reduplication"
+  },
+  {
+    "id": "qh04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "आज मुझे क्या-क्या काम करना है",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "qh05",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "खान साहब की स्प्लेंडर का काम कहाँ तक पहुँचा",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "status phrased as how far has it got"
+  },
+  {
+    "id": "qh06",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "आज कौन-कौन से काम निपटे",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "solo shop, done today, nipte verb"
+  },
+  {
+    "id": "qh07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "एक सौ इकतालीस नंबर वाले जॉब का क्या हाल है",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job number in words, 141 is Sharma ji Swift"
+  },
+  {
+    "id": "qh08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "एक सौ अड़तीस नंबर वाली गाड़ी की पुरानी हिस्ट्री बताओ",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v4"
+    },
+    "note": "job 138 in words, Iyer ji i20, history"
+  },
+  {
+    "id": "qh09",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "मेरे हिस्से में आज कौन-कौन सी गाड़ियाँ हैं",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "mine phrased as my share of vehicles"
+  },
+  {
+    "id": "qh10",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "किसका कितना पैसा बाकी है",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure question, not a job count"
+  },
+  {
+    "id": "qh11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "5678 वाली एक्टिवा का क्या हुआ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v10"
+    },
+    "note": "plate last four digits, Verma ji Activa with no open job"
+  },
+  {
+    "id": "qh12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "1234 वाली स्विफ्ट में पहले क्या-क्या काम हुआ है",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v1"
+    },
+    "note": "plate digits, history"
+  },
+  {
+    "id": "qh13",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "जॉब 135 की पूरी हिस्ट्री निकालो",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v7"
+    },
+    "note": "job number digits, Singh ji Bolero"
+  },
+  {
+    "id": "qh14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "शर्माजी की वैगनआर का क्या हुआ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "joined शर्माजी and वैगनआर spelling variant"
+  },
+  {
+    "id": "qh15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "शर्मा जी की गाड़ी का क्या हुआ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR, vehicle not named"
+  },
+  {
+    "id": "qh16",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "मेहता जी के घर पहले क्या काम किया था",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c3"
+    },
+    "note": "solo shop customer history"
+  },
+  {
+    "id": "qh17",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "कपूर जी की क्रेटा का क्या हुआ",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer and vehicle not in shop list"
+  },
+  {
+    "id": "qh18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अच्छा सुनो, वो पटेल जी की ऑल्टो का क्या चल रहा है",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v6"
+    },
+    "note": "leading fillers, चल रहा है"
+  },
+  {
+    "id": "qh19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "मतलब ये बताओ कि कितने जॉब पार्ट्स के इंतज़ार में अटके हैं",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "waiting for parts count with मतलब filler"
+  },
+  {
+    "id": "qh20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "ज़रा बताना, इस महीने कितनी कमाई हुई",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "how much earned this month, money-measure"
+  },
+  {
+    "id": "qx01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "total kitne open job hain",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "qx02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "kitni gaadiyan late ho gayi hain",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count worded as vehicles"
+  },
+  {
+    "id": "qx03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "aaj kitni gaadiyan nikal gayi",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "delivered today"
+  },
+  {
+    "id": "qx04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "aaj mujhe kya kya karna hai",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "qx05",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "meri aaj ki list batao",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my list for today"
+  },
+  {
+    "id": "qx06",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji ke yahan ka kaam kahan tak pahuncha",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c2"
+    },
+    "note": "solo shop status"
+  },
+  {
+    "id": "qx07",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "kiska paisa pending hai",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "whose money is pending, money-measure"
+  },
+  {
+    "id": "qx08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "ek sau ikatalis number ka job kahan atka hai",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 in words"
+  },
+  {
+    "id": "qx09",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "ek sau chauntis number wali gaadi ka pichhla record dikhao",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v9"
+    },
+    "note": "job 134 in words, Thomas ji Access"
+  },
+  {
+    "id": "qx10",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "paanch chhe saat aath wali Activa ka kya scene hai",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v10"
+    },
+    "note": "plate 5678 said digit by digit as words"
+  },
+  {
+    "id": "qx11",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Kapoor ji ki Creta ka kya hua",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in shop list"
+  },
+  {
+    "id": "qx12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "7788 wali i20 mein pehle kya kya hua tha",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v4"
+    },
+    "note": "plate digits history"
+  },
+  {
+    "id": "qx13",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "9090 wali Pulsar ready hai kya",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v5"
+    },
+    "note": "plate digits, is it ready"
+  },
+  {
+    "id": "qx14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji ki Wagon R ka kya update hai",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "Sarma spelling and split Wagon R"
+  },
+  {
+    "id": "qx15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sharmaji ki gaadi ka kya hua",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "two open Sharma ji jobs, no vehicle named"
+  },
+  {
+    "id": "qx16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab ki Splender ka history batana",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v3"
+    },
+    "note": "saab and Splender spelling variants"
+  },
+  {
+    "id": "qx17",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Nayar ji ke ghar pe kaam hua ki nahi",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c6"
+    },
+    "note": "Nayar for Nair, solo shop"
+  },
+  {
+    "id": "qx18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "haan toh bhaiya ye batao, Dubey ji ki Desire nikli ya nahi",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v8"
+    },
+    "note": "Desire for Dzire, fillers"
+  },
+  {
+    "id": "qx19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "umm aaj ka kaam kitna hua, matlab kitna nipta",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today with fillers"
+  },
+  {
+    "id": "qx20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "ek minute, is mahine kitna kamaya maine",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "earned this month, money-measure"
+  },
+  {
+    "id": "qe01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "How many jobs are open right now",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "qe02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "How many jobs are running late",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count"
+  },
+  {
+    "id": "qe03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "What all got done today",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "Indian English what all"
+  },
+  {
+    "id": "qe04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "What is my work for today",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work"
+  },
+  {
+    "id": "qe05",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "What is the status of Khan sahab's bike",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "bike means the Splendor, Khan sahab has one open job"
+  },
+  {
+    "id": "qe06",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "How many jobs are pending",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "solo shop count"
+  },
+  {
+    "id": "qe07",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Whose money is pending",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure"
+  },
+  {
+    "id": "qe08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "What is the status of job one forty one",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 spoken as one forty one"
+  },
+  {
+    "id": "qe09",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Show me the history of job number one thirty eight",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v4"
+    },
+    "note": "job 138, Iyer ji i20"
+  },
+  {
+    "id": "qe10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Status of job 133 please",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v8"
+    },
+    "note": "job 133, Dubey ji Dzire"
+  },
+  {
+    "id": "qe11",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "What was done earlier on the 5678 Activa",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v10"
+    },
+    "note": "plate digits, Verma ji Activa"
+  },
+  {
+    "id": "qe12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Is the 3141 Alto ready yet",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v6"
+    },
+    "note": "plate digits, is it ready"
+  },
+  {
+    "id": "qe13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "What is the status of Sharma ji's car",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Swift and WagonR are both cars, ambiguous"
+  },
+  {
+    "id": "qe14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "What happened with Sharmaji's Wagon R",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "joined Sharmaji and split Wagon R"
+  },
+  {
+    "id": "qe15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Tell me what was done on Iyer sir's i 20 last time",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v4"
+    },
+    "note": "sir instead of ji, split i 20"
+  },
+  {
+    "id": "qe16",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Any update on Rao ji's work",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c7"
+    },
+    "note": "solo shop customer"
+  },
+  {
+    "id": "qe17",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "What is the status of Kapoor ji's Creta",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in shop list"
+  },
+  {
+    "id": "qe18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Hey, so, how many jobs are waiting for parts, yaar",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "waiting for parts count with fillers"
+  },
+  {
+    "id": "qe19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Okay tell me, uh, how much did I earn this month",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money-measure with fillers"
+  },
+  {
+    "id": "qe20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Uh, so what all did I finish today",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "solo shop done today with fillers"
+  }
+]

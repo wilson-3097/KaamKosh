@@ -1,0 +1,508 @@
+[
+  {
+    "id": "q-ta-01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "இப்போ எத்தனை வண்டி வேலைல இருக்கு",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open jobs count"
+  },
+  {
+    "id": "q-ta-02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "எத்தனை வேலை தாமதமா இருக்கு, சொல்லு",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count"
+  },
+  {
+    "id": "q-ta-03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "இன்னைக்கு எத்தனை வேலை முடிஞ்சுது",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "q-ta-04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி வண்டி என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "q-ta-05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "கான் சாஹப் ஸ்ப்ளெண்டர்ல முன்னாடி என்ன வேலை பண்ணினோம்",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v3"
+    },
+    "note": "history of Splendor"
+  },
+  {
+    "id": "q-ta-06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "நூத்தி நாற்பத்தொண்ணு நம்பர் வேலை என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 is Sharma ji's Swift"
+  },
+  {
+    "id": "q-ta-07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "எனக்கு இன்னைக்கு என்ன வேலை",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-08",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "இந்த மாசம் எவ்வளவு சம்பாதிச்சேன்",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "month earnings is a money measure"
+  },
+  {
+    "id": "q-ta-09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ஜாப் ௧௪௧ என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 Swift"
+  },
+  {
+    "id": "q-ta-10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "௧௩௮ நம்பர் வேலை முடிஞ்சுதா",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v4"
+    },
+    "note": "job 138 is Iyer ji's i20"
+  },
+  {
+    "id": "q-ta-11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "௧௩௭ ஜாப் ஹிஸ்டரி காட்டு",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v5"
+    },
+    "note": "job 137 is Joshi ji's Pulsar"
+  },
+  {
+    "id": "q-ta-12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "௩ நாளா பென்டிங்ல இருக்கற ஜாப் எத்தனை",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "pending count"
+  },
+  {
+    "id": "q-ta-13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "இந்த ௩௦ நாள்ல எவ்வளவு வந்துச்சு",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "30 days money"
+  },
+  {
+    "id": "q-ta-14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்டோ ௨ நாளா இருக்கு, என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v6"
+    },
+    "note": "Alto status"
+  },
+  {
+    "id": "q-ta-15",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "இன்னைக்கு ௫ மணிக்குள்ள எனக்கு என்ன வேலை",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-16",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "யாதவ் ஜி வீட்டு வேலை ௩ நாள் ஆச்சு, முடிஞ்சுதா",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c4"
+    },
+    "note": "Yadav ji status"
+  },
+  {
+    "id": "q-ta-17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஜாப் 140 இன்னும் முடியலையா",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "job 140 is Sharma ji's WagonR"
+  },
+  {
+    "id": "q-ta-18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஜாப் 133 டன் ஆயிடுச்சா",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v8"
+    },
+    "note": "job 133 is Dubey ji's Dzire"
+  },
+  {
+    "id": "q-ta-19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "கடந்த 30 நாள்ல எவ்வளவு சம்பாதிச்சேன்",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "earnings"
+  },
+  {
+    "id": "q-ta-21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "இன்னைக்கு 5 மணிக்குள்ள என் வேலை என்ன",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "மேத்தா ஜி வீட்டு வேலை 2 நாளா, அது... என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c3"
+    },
+    "note": "false start; Mehta ji"
+  },
+  {
+    "id": "q-ta-23",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவாவுக்கு 1 மாசம் முன்னாடி என்ன பண்ணினோம்",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v10"
+    },
+    "note": "Verma ji Activa history"
+  },
+  {
+    "id": "q-ta-24",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ரமேஷ் அண்ணா வீட்டு வேலை 3 நாளா, என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "Ramesh not in the shop list"
+  },
+  {
+    "id": "q-ta-25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ஓபன் ஜாப்ஸ் எத்தனை இருக்கு",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "q-ta-26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "லேட் ஆன ஜாப்ஸ் எத்தனை",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count"
+  },
+  {
+    "id": "q-ta-27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "டுடே எத்தனை ஜாப் டன்",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "q-ta-28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "பெண்டிங் பேமெண்ட் யார் யார்கிட்ட இருக்கு",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "whose money is pending is a money measure"
+  },
+  {
+    "id": "q-ta-29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் ஸ்டேட்டஸ் என்ன",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "Swift status"
+  },
+  {
+    "id": "q-ta-30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "மை ஒர்க் டுடே என்ன",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-31",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ சர்வீஸ் ஹிஸ்டரி என்ன",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v7"
+    },
+    "note": "Bolero history"
+  },
+  {
+    "id": "q-ta-32",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ippo ethana job open la irukku",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "q-ta-33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ethana job late ah irukku",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late count"
+  },
+  {
+    "id": "q-ta-34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji Swift enna aachu",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "Swift status"
+  },
+  {
+    "id": "q-ta-35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "enakku innaiki enna velai",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-36",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta ji veetu velai status enna",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c2"
+    },
+    "note": "Gupta ji status"
+  },
+  {
+    "id": "q-ta-37",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "intha maasam evlo sambaadhichen",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "month earnings"
+  },
+  {
+    "id": "q-ta-38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "innaiki ethana vandi mudinjadhu",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "q-ta-39",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "இன்னைக்கு total எத்தனை job open ல இருக்கு",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "q-ta-40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Sharma ji WagonR ஓட status என்ன",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "WagonR status"
+  },
+  {
+    "id": "q-ta-41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "pending payment யார் யார்கிட்ட இருக்கு",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money measure"
+  },
+  {
+    "id": "q-ta-42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "என் today's work என்ன",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today"
+  },
+  {
+    "id": "q-ta-43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Singh ji Bolero க்கு முன்னாடி என்ன service பண்ணினோம்",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v7"
+    },
+    "note": "Bolero history"
+  },
+  {
+    "id": "q-ta-44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "இந்த month எவ்வளவு earn பண்ணேன்",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "month earnings"
+  },
+  {
+    "id": "q-ta-45",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Nair ji வீட்டு work என்ன ஆச்சு",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c6"
+    },
+    "note": "Nair ji status"
+  }
+]

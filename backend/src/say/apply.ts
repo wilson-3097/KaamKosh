@@ -22,7 +22,15 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
-import { aliasWorthKeeping, nameKey, sameStrict, toLatin } from "./names.ts";
+import {
+  aliasWorthKeeping,
+  indicScript,
+  isIndic,
+  latinName,
+  nameKey,
+  sameStrict,
+  toLatin,
+} from "./names.ts";
 import * as reply from "./reply.ts";
 import {
   emptyUnderstood,
@@ -98,10 +106,13 @@ const STATUS_EN: Record<JobStatus, string> = {
   completed: "completed",
 };
 
-/** A name said in Devanagari is stored in Latin letters, with the spoken form beside it. */
+/** A name said in an Indian script is stored in Latin letters. Devanagari keeps its spoken form beside it (the Hindi
+ * screens show it); Kannada, Bengali and Tamil letters are never stored as a spoken form, because a Hindi screen would
+ * show them: the next sentence in that script finds the name again by its sound (names.ts). */
 function customerName(said: string): { name: string; spoken: string | null } {
   const text = said.trim();
-  if (!/[ऀ-ॿ]/.test(text)) return { name: text, spoken: null };
+  if (!isIndic(text)) return { name: text, spoken: null };
+  if (indicScript(text) !== null) return { name: latinName(text), spoken: null };
   const latin = toLatin(text)
     .split(" ")
     .map((w) => (w ? w[0]?.toUpperCase() + w.slice(1) : w))

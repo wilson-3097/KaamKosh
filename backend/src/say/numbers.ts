@@ -1,5 +1,15 @@
 // Tokenizer and number reading (design 4.4 "Numbers" and "Matching"; plan decision 10).
 import { normDeva } from "./names.ts";
+import {
+  INDIC_AMBIGUOUS,
+  INDIC_AND,
+  INDIC_HALF,
+  INDIC_RUPEE,
+  INDIC_SHIFT,
+  INDIC_TENS,
+  INDIC_UNITS,
+  INDIC_WORDS,
+} from "./numbersIndic.ts";
 
 // value, Latin spellings, Devanagari spellings. Keys are folded when the map is built.
 const WORDS: [number, string, string][] = [
@@ -175,6 +185,14 @@ export const NUMBER_WORDS: ReadonlyMap<string, number> = (() => {
     }
   }
   for (const [value, list] of MORE_WORDS) for (const w of list.split(" ")) map.set(fold(w), value);
+  for (const [value, list] of INDIC_WORDS)
+    for (const w of list.split(" ")) {
+      const key = fold(w);
+      const have = map.get(key);
+      if (have !== undefined && have !== value)
+        throw new Error(`number word ${key}: ${have} and ${value}`);
+      map.set(key, value);
+    }
   return map;
 })();
 
@@ -228,12 +246,15 @@ const UNIT = new Map([
   ["lacs", 100000],
   ["लाख", 100000],
 ]);
-for (const [value, list] of MORE_UNITS) for (const w of list.split(" ")) UNIT.set(fold(w), value);
+for (const [value, list] of [...MORE_UNITS, ...INDIC_UNITS])
+  for (const w of list.split(" ")) UNIT.set(fold(w), value);
 /** The words that name rupees. lexicon.ts builds its CURRENCY phrases from the same two lists. */
 export const RUPEE_LATIN = "rupaye, rupay, rupees, rs";
 export const RUPEE_DEVA = "रुपये, रुपए, रूपये, ರೂಪಾಯಿ, ರೂ, টাকা, রুপি, ரூபாய், ரூ";
 const RUPEES = new Set(
-  [...RUPEE_LATIN.split(","), ...RUPEE_DEVA.split(",")].map((w) => fold(w.trim())),
+  [...RUPEE_LATIN.split(","), ...RUPEE_DEVA.split(","), ...INDIC_RUPEE.split(" ")]
+    .map((w) => fold(w.trim()))
+    .filter(Boolean),
 );
 const HALF_WORDS = new Map([
   ["dedh", 1.5],
@@ -264,6 +285,9 @@ const SHIFT = new Map([
   ["poune", -0.25],
   ["पौने", -0.25],
 ]);
+for (const [value, list] of INDIC_HALF)
+  for (const w of list.split(" ")) HALF_WORDS.set(fold(w), value);
+for (const [value, list] of INDIC_SHIFT) for (const w of list.split(" ")) SHIFT.set(fold(w), value);
 
 export type Tok = {
   text: string; // as said
@@ -285,7 +309,7 @@ const PIECE = new RegExp(
     `|(?<post>/-)` +
     `|(?<decimal>[${D}]+\\.[${D}]+(?![\\p{L}\\p{M}\\p{N}.]))` +
     `|(?<suffixed>[${D}]+(?:\\.[${D}]+)?(?:k|rs|rupaye|rupees)(?![\\p{L}\\p{M}\\p{N}]))` +
-    `|(?<word>[\\p{L}\\p{M}\\p{N}]+)` +
+    `|(?<word>[\\p{L}\\p{M}\\p{N}\\u200c\\u200d]+)` +
     `|(?<brk>[,.?!;।॥…])`,
   "giu",
 );
@@ -339,7 +363,11 @@ export function tokenize(text: string): { tokens: Tok[]; clauseOf: number[] } {
   return { tokens, clauseOf: tokens.map((t) => t.clause) };
 }
 
-const AND = new Set(["aur", "और"]);
+const AND = new Set(["aur", "और", ...INDIC_AND.split(" ").map(fold)]);
+// Tamil tens said apart from the unit ("இருபத்து ஐந்து"), and number words that are also ordinary words
+const TENS = new Map<string, number>();
+for (const [value, list] of INDIC_TENS) for (const w of list.split(" ")) TENS.set(fold(w), value);
+const AMBIGUOUS = new Set(INDIC_AMBIGUOUS.split(" ").map(fold));
 
 export type Num = { value: number; start: number; end: number; hasCurrencyMark: boolean };
 
@@ -366,6 +394,12 @@ function readTerm(toks: Tok[], i: number): Term | null {
       )
         return null;
     }
+    // an ordinary word too ("ஒரு" is "a"): a number only where one can stand, as "saath" above
+    if (AMBIGUOUS.has(t.norm) && /^\P{ASCII}/u.test(t.norm)) {
+      const near = (x: Tok | undefined) =>
+        x !== undefined && (UNIT.has(x.norm) || RUPEES.has(x.norm) || x.cur === true);
+      if (!t.cur && !near(at(k + 1)) && !near(at(k - 1))) return null;
+    }
     return NUMBER_WORDS.get(t.norm) ?? null;
   };
   let q: number;
@@ -375,12 +409,23 @@ function readTerm(toks: Tok[], i: number): Term | null {
   const shift = SHIFT.get(w);
   if (n !== null) {
     q = n;
+  } else if (TENS.has(w)) {
+    // "இருபத்து ஐந்து": a tens word, then a one-digit word, is one number
+    const m = whole(i + 1);
+    q = TENS.get(w) ?? 0;
+    if (m !== null && m < 10) {
+      q += m;
+      j = i + 2;
+    }
   } else if (HALF_WORDS.has(w)) {
     q = HALF_WORDS.get(w) ?? 0;
   } else if (shift !== undefined) {
     const m = whole(i + 1);
     if (m !== null) {
-      q = m + shift;
+      // "সাড়ে তিনশো": the half is of the hundred that the word says
+      const word = !/^\d/.test(at(i + 1)?.norm ?? "");
+      const scale = word && m >= 100 && m % 100 === 0 ? (m >= 1000 ? 1000 : 100) : 1;
+      q = m + shift * scale;
       j = i + 2;
     } else if (shift !== 0.5 && UNIT.has(at(i + 1)?.norm ?? "")) {
       q = 1 + shift; // "sava sau", "paune sau"
@@ -399,7 +444,7 @@ function readTerm(toks: Tok[], i: number): Term | null {
   const hundredWord = unit === 1 && n !== null && n >= 100 && n % 100 === 0 && !/^\d/.test(w);
   return {
     value,
-    unit: hundredWord ? 100 : unit,
+    unit: hundredWord ? (n >= 1000 ? 1000 : 100) : unit,
     next: unit === 1 ? j : j + 1,
     ok: Number.isInteger(value) && value > 0,
   };

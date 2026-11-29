@@ -8,6 +8,7 @@ import { EARNED_Q, findPhrase, matchAt, type Phrase, phrases } from "../say/lexi
 import { nameKey } from "../say/names.ts";
 import { type Tok, tokenize } from "../say/numbers.ts";
 import { parse } from "../say/parser.ts";
+import { INDIC_HISAAB } from "./hisaabIndic.ts";
 
 export type Read = { kind: "insight" | "work_sentence" | "other"; query: InsightQuery | null };
 
@@ -98,6 +99,23 @@ const GROUPS: [GroupBy, Phrase[]][] = [
     ),
   ],
 ];
+
+// Kannada, Bengali and Tamil words join the lists above (hisaabIndic.ts)
+const addTo = (list: Phrase[], text: string | undefined) => {
+  const have = new Set(list.map((p) => p.join(" ")));
+  for (const p of phrases(text ?? "")) if (!have.has(p.join(" "))) list.push(p);
+};
+for (const [m, list] of MEASURES) addTo(list, INDIC_HISAAB.MEASURES[m]);
+for (const [p, list] of PERIODS)
+  addTo(
+    list,
+    p.kind === "named"
+      ? INDIC_HISAAB.PERIODS[p.name]
+      : p.kind === "month"
+        ? INDIC_HISAAB.MONTHS[String(p.month)]
+        : undefined,
+  );
+for (const [g, list] of GROUPS) addTo(list, INDIC_HISAAB.GROUPS[g]);
 
 /** Every match of a list, with where it starts, in sentence order. */
 function hits<T>(tokens: Tok[], lists: [T, Phrase[]][]): { what: T; at: number }[] {

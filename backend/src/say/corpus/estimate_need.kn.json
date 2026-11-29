@@ -1,0 +1,615 @@
+[
+  {
+    "id": "estimate_need.kn.01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಸವೆದಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, ಒಂದೂವರೆ ಸಾವಿರ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "estimate"
+    },
+    "note": "Swift brake pad, ಒಂದೂವರೆ ಸಾವಿರ"
+  },
+  {
+    "id": "estimate_need.kn.02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ವ್ಯಾಗನ್ಆರ್ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಸವೆದು ಹೋಗಿದೆ ಸರ್, ಹೊಸದು ಬೇಕು, ಮೂರು ಸಾವಿರ ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "WagonR clutch plate"
+  },
+  {
+    "id": "estimate_need.kn.03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಸರ್ ಐ ಟ್ವೆಂಟಿ ಎಸಿ ಕಂಪ್ರೆಸರ್ ಕೆಟ್ಟಿದೆ, ಎಂಟು ಸಾವಿರ ಬೇಕಾಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate"
+    },
+    "note": "i20 AC compressor"
+  },
+  {
+    "id": "estimate_need.kn.04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಅವರ ಆಲ್ಟೋಗೆ ಬ್ಯಾಟರಿ ವೀಕ್ ಆಗಿದೆ, ಹೊಸ ಬ್ಯಾಟರಿ ಹಾಕಬೇಕು, ನಾಲ್ಕೂವರೆ ಸಾವಿರ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "amount_kind": "estimate"
+    },
+    "note": "Alto battery, ನಾಲ್ಕೂವರೆ ಸಾವಿರ"
+  },
+  {
+    "id": "estimate_need.kn.05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಮನೇಲಿ ವೈರಿಂಗ್ ಸುಟ್ಟು ಹೋಗಿದೆ, ಹೊಸ ವೈರಿಂಗ್ ಮಾಡ್ಬೇಕು, ಆರು ಸಾವಿರ ಖರ್ಚು ಬರುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 6000,
+      "amount_kind": "estimate"
+    },
+    "note": "wiring, ಖರ್ಚು ಬರುತ್ತೆ"
+  },
+  {
+    "id": "estimate_need.kn.06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಅವರ ಗೀಸರ್ ಎಲಿಮೆಂಟ್ ಹೋಗಿದೆ, ಬದಲಾಯಿಸಬೇಕು, ಒಂದು ಸಾವಿರದ ಇನ್ನೂರು ರೂಪಾಯಿ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1200,
+      "amount_kind": "estimate"
+    },
+    "note": "geyser element, full number words"
+  },
+  {
+    "id": "estimate_need.kn.07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಬ್ ಸ್ಪ್ಲೆಂಡರ್ ಚೈನ್ ಸೆಟ್ ಸವೆದಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, ಒಂಬೈನೂರು ರೂಪಾಯಿ ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "estimate"
+    },
+    "note": "Splendor chain set 900"
+  },
+  {
+    "id": "estimate_need.kn.08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ನಾಯರ್ ಅವರ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಡೆಡ್ ಆಗಿದೆ, ಹೊಸದು ಬೇಕು, ಒಂಬತ್ತು ಸಾವಿರ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 9000,
+      "amount_kind": "estimate"
+    },
+    "note": "inverter battery 9000"
+  },
+  {
+    "id": "estimate_need.kn.09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿ ಬೊಲೆರೋ ಟೈರ್ ಸವೆದಿದೆ, ನಾಲ್ಕು ಟೈರ್ ಬದಲಾಯಿಸ್ಬೇಕು, ೧೬೦೦೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 16000,
+      "amount_kind": "estimate"
+    },
+    "note": "Bolero four tyres, Kannada digits"
+  },
+  {
+    "id": "estimate_need.kn.10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಅವರ ಪಲ್ಸರ್ ಚೈನ್ ಸೆಟ್ ಹಾಳಾಗಿದೆ, ಹೊಸದು ಬೇಕು, ೧೪೦೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1400,
+      "amount_kind": "estimate"
+    },
+    "note": "Pulsar chain set"
+  },
+  {
+    "id": "estimate_need.kn.11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ದುಬೆ ಸರ್ ಡಿಜೈರ್ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಹೋಗಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, ೩೫೦೦ ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 3500,
+      "amount_kind": "estimate"
+    },
+    "note": "Dzire clutch plate (job completed, new estimate)"
+  },
+  {
+    "id": "estimate_need.kn.12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಅವರ ಆಕ್ಸೆಸ್ ಬ್ರೇಕ್ ಶೂ ಸವೆದಿದೆ, ಬದಲಾಯಿಸ್ಬೇಕು, ೮೦೦ ರೂಪಾಯಿ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 800,
+      "amount_kind": "estimate"
+    },
+    "note": "Access brake shoe"
+  },
+  {
+    "id": "estimate_need.kn.13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೇಲಿ ಎಂಸಿಬಿ ಟ್ರಿಪ್ ಆಗ್ತಿದೆ, ಹೊಸ ಎಂಸಿಬಿ ಬೇಕು, ೩೫೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "amount_kind": "estimate"
+    },
+    "note": "MCB tripping"
+  },
+  {
+    "id": "estimate_need.kn.14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಅವರ ಫ್ಯಾನ್ ಮೋಟಾರ್ ಸುಟ್ಟಿದೆ, ರಿವೈಂಡಿಂಗ್ ಮಾಡ್ಬೇಕು, ೮೫೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 850,
+      "amount_kind": "estimate"
+    },
+    "note": "fan motor rewinding"
+  },
+  {
+    "id": "estimate_need.kn.15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಅವರ ಮೀಟರ್ ಬೋರ್ಡ್ ಸುಟ್ಟು ಹೋಗಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, ೨೫೦೦ ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 2500,
+      "amount_kind": "estimate"
+    },
+    "note": "meter board"
+  },
+  {
+    "id": "estimate_need.kn.16",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ಸ್ವಿಫ್ಟ್ ಎಸಿ ಗ್ಯಾಸ್ ಲೀಕ್ ಆಗಿದೆ, ಗ್ಯಾಸ್ ತುಂಬಬೇಕು, ೨೨೦೦ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 2200,
+      "amount_kind": "estimate"
+    },
+    "note": "Swift AC gas leak"
+  },
+  {
+    "id": "estimate_need.kn.17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಅಣ್ಣ ಆಲ್ಟೋ ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಸವೆದಿದೆ, ಹೊಸದು ಬೇಕು, 3000 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "Alto clutch plate"
+  },
+  {
+    "id": "estimate_need.kn.18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ ಐ20 ಆಯಿಲ್ ಫಿಲ್ಟರ್ ಜಾಮ್ ಆಗಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, 600 ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 600,
+      "amount_kind": "estimate"
+    },
+    "note": "i20 oil filter"
+  },
+  {
+    "id": "estimate_need.kn.19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಜಿಯ ಬೊಲೆರೋ ಸಸ್ಪೆನ್ಷನ್ ಬುಷ್ ಸವೆದಿದೆ, ಬದಲಾಯಿಸ್ಬೇಕು, 2800 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 2800,
+      "amount_kind": "estimate"
+    },
+    "note": "Bolero suspension bush, case ending -ಯ"
+  },
+  {
+    "id": "estimate_need.kn.20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ವ್ಯಾಗನ್ಆರ್ ರೇಡಿಯೇಟರ್ ಲೀಕ್ ಆಗ್ತಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, 4500 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 4500,
+      "amount_kind": "estimate"
+    },
+    "note": "WagonR radiator"
+  },
+  {
+    "id": "estimate_need.kn.21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಶರ್ಮಾ ಜಿ ಮನೆ ಗೀಸರ್ ಥರ್ಮೋಸ್ಟಾಟ್ ಹೋಗಿದೆ, ಬದಲಾಯಿಸ್ಬೇಕು, 700 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 700,
+      "amount_kind": "estimate"
+    },
+    "note": "geyser thermostat, solo Sharma ji"
+  },
+  {
+    "id": "estimate_need.kn.22",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಅವರ ಅಂಗಡಿ ವೈರಿಂಗ್ ಎಲ್ಲಾ ಹಳೇದು, ಪೂರ್ತಿ ಬದಲಾಯಿಸ್ಬೇಕು, 12000 ಬೀಳುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 12000,
+      "amount_kind": "estimate"
+    },
+    "note": "shop wiring"
+  },
+  {
+    "id": "estimate_need.kn.23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಯಾದವ್ ಸರ್ ಮನೆ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ವೀಕ್, ಹೊಸದು ಬೇಕು, 11000 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 11000,
+      "amount_kind": "estimate"
+    },
+    "note": "inverter battery, dropped verb"
+  },
+  {
+    "id": "estimate_need.kn.24",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಕುಮಾರ್ ಅಣ್ಣನ ಮನೇಲಿ ಸ್ವಿಚ್ ಬೋರ್ಡ್ ಕರಗಿದೆ, ಹೊಸದು ಹಾಕ್ಬೇಕು, 450 ಆಗುತ್ತೆ",
+    "expect": {
+      "ref": null,
+      "amount": 450,
+      "amount_kind": "estimate"
+    },
+    "note": "customer Kumar not in the solo list; ref null (unknown_customer flag removed, not a golden.ts key)"
+  },
+  {
+    "id": "estimate_need.kn.25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಖಾನ್ ಸಾಬ್ ಸ್ಪ್ಲೆಂಡರ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ವೇರ್ ಆಗಿದೆ, ನ್ಯೂ ಪ್ಯಾಡ್ ಹಾಕ್ಬೇಕು, ಎಸ್ಟಿಮೇಟ್ 700",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 700,
+      "amount_kind": "estimate"
+    },
+    "note": "Splendor brake pad, ಎಸ್ಟಿಮೇಟ್"
+  },
+  {
+    "id": "estimate_need.kn.26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ದುಬೆ ಅವರ ಡಿಜೈರ್ ಬ್ಯಾಟರಿ ಡೆಡ್ ಆಗಿದೆ, ನ್ಯೂ ಬ್ಯಾಟರಿ ಬೇಕು, ಫೈವ್ ಥೌಸಂಡ್ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 5000,
+      "amount_kind": "estimate"
+    },
+    "note": "Dzire battery, English number words in Kannada script"
+  },
+  {
+    "id": "estimate_need.kn.27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಜೋಶಿ ಜಿ ಪಲ್ಸರ್ ಕ್ಲಚ್ ಕೇಬಲ್ ಬ್ರೇಕ್ ಆಗಿದೆ, ರಿಪ್ಲೇಸ್ ಮಾಡ್ಬೇಕು, 300 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 300,
+      "amount_kind": "estimate"
+    },
+    "note": "Pulsar clutch cable"
+  },
+  {
+    "id": "estimate_need.kn.28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಸರ್ ಆಕ್ಸೆಸ್ ಸ್ಪಾರ್ಕ್ ಪ್ಲಗ್ ಮತ್ತೆ ಏರ್ ಫಿಲ್ಟರ್ ಚೇಂಜ್ ಮಾಡ್ಬೇಕು, ಸುಮಾರು 450 ಎಸ್ಟಿಮೇಟ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "amount_kind": "estimate"
+    },
+    "note": "Access spark plug and air filter"
+  },
+  {
+    "id": "estimate_need.kn.29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಗಾಡಿ ಬ್ರೇಕ್ ಆಯಿಲ್ ಚೇಂಜ್ ಮಾಡ್ಬೇಕು, ಎಸ್ಟಿಮೇಟ್ 700",
+    "expect": {
+      "ref": null,
+      "amount": 700,
+      "amount_kind": "estimate"
+    },
+    "note": "Sharma ji with no vehicle named: Swift or WagonR, ref null (ambiguous flag removed, not a golden.ts key)"
+  },
+  {
+    "id": "estimate_need.kn.30",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಸರ್ ಟ್ಯೂಬ್ ಲೈಟ್ ಚೋಕ್ ಫಾಲ್ಟ್ ಇದೆ, ನ್ಯೂ ಚೋಕ್ ಬೇಕು, 250 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 250,
+      "amount_kind": "estimate"
+    },
+    "note": "tube light choke"
+  },
+  {
+    "id": "estimate_need.kn.31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಅವರ ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಡೌನ್ ಆಗಿದೆ, ರಿಪ್ಲೇಸ್ ಮಾಡ್ಬೇಕು, ಟೆನ್ ಥೌಸಂಡ್ ಎಸ್ಟಿಮೇಟ್",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 10000,
+      "amount_kind": "estimate"
+    },
+    "note": "inverter battery, ಟೆನ್ ಥೌಸಂಡ್"
+  },
+  {
+    "id": "estimate_need.kn.32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji Swift brake pad theeru hogide, hosadu haakbeku, 1500 aaguthe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish, Swift brake pad"
+  },
+  {
+    "id": "estimate_need.kn.33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel avra Alto clutch plate hogide, hosadu beku, mooru saavira aaguthe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish, number word mooru saavira"
+  },
+  {
+    "id": "estimate_need.kn.34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer sir i20 AC compressor haalagide, hosadu haakbeku, entu saavira beelutte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish, entu saavira"
+  },
+  {
+    "id": "estimate_need.kn.35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta ji mane fan capacitor hogide, hosadu haakbeku, 200 aagutte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 200,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish, fan capacitor"
+  },
+  {
+    "id": "estimate_need.kn.36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Rao avra geyser element sutthogide, change maadbeku, eradu saavira aagutte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 2000,
+      "amount_kind": "estimate"
+    },
+    "note": "Kanglish, eradu saavira"
+  },
+  {
+    "id": "estimate_need.kn.37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Kumar avra Pulsar chain set hogide, hosadu haakbeku, 1300 aagutte",
+    "expect": {
+      "ref": null,
+      "amount": 1300,
+      "amount_kind": "estimate"
+    },
+    "note": "customer Kumar not in the team list; ref null (unknown_customer flag removed, not a golden.ts key)"
+  },
+  {
+    "id": "estimate_need.kn.39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ brake pad ಸವೆದಿದೆ, ಹೊಸದು ಬೇಕು, estimate 2000",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 2000,
+      "amount_kind": "estimate"
+    },
+    "note": "Swift brake pad, English estimate"
+  },
+  {
+    "id": "estimate_need.kn.40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ದುಬೆ ಅವರ Dzire ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಹೋಗಿದೆ, new ಹಾಕ್ಬೇಕು, ಸುಮಾರು 3800 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 3800,
+      "amount_kind": "estimate"
+    },
+    "note": "Dzire clutch plate"
+  },
+  {
+    "id": "estimate_need.kn.41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಸರ್ Access ಟೈರ್ ಸವೆದಿದೆ, puncture ಅಲ್ಲ, ಬದಲಾಯಿಸ್ಬೇಕು, 1400 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 1400,
+      "amount_kind": "estimate"
+    },
+    "note": "Access tyre worn, false start"
+  },
+  {
+    "id": "estimate_need.kn.42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಶರ್ಮಾ ಜಿ ಮನೇಲಿ MCB ಟ್ರಿಪ್ ಆಗ್ತಿದೆ, ಹೊಸ MCB ಹಾಕ್ಬೇಕು, ತೀನ್ ಸೌ ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 300,
+      "amount_kind": "estimate"
+    },
+    "note": "MCB, Hindi number teen sau"
+  },
+  {
+    "id": "estimate_need.kn.43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಮೆಹ್ತಾ ಜಿ ಮನೆ inverter battery ಹೋಗಿದೆ, ಹೊಸದು ಬೇಕು, ಅಂದಾಜು 9500",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 9500,
+      "amount_kind": "estimate"
+    },
+    "note": "inverter battery, ಅಂದಾಜು"
+  },
+  {
+    "id": "estimate_need.kn.44",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಸರ್ ಮನೆ wiring ಸುಟ್ಟಿದೆ, ಪೂರ್ತಿ ಬದಲಾಯಿಸ್ಬೇಕು, ಸುಮಾರು 7000 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 7000,
+      "amount_kind": "estimate"
+    },
+    "note": "wiring"
+  },
+  {
+    "id": "estimate_need.kn.45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ WagonR ನ AC gas ಲೀಕ್ ಇದೆ, ಗ್ಯಾಸ್ ಹಾಕ್ಬೇಕು, 1800 ಆಗುತ್ತೆ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 1800,
+      "amount_kind": "estimate"
+    },
+    "note": "WagonR AC gas"
+  }
+]

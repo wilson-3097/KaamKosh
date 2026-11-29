@@ -1,0 +1,591 @@
+[
+  {
+    "id": "adp-bn-01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটটা রাজুকে দিয়ে দাও, কাল সন্ধ্যার মধ্যে চাই",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "assign to Raju, due tomorrow; pure schedule (golden uses intent schedule) so intent left out"
+  },
+  {
+    "id": "adp-bn-02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "শর্মাজির বাড়ির এমসিবি একশো আশি টাকার এসেছে, তিনশো পঞ্চাশ নিলাম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "parts cost 180 is not the amount; charged and got 350"
+  },
+  {
+    "id": "adp-bn-03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডার, চেইন সেট নশো আর পাংচার একশো, পরশু দেব",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1000,
+      "due": "day_after"
+    },
+    "note": "two priced tasks 900+100, porshu = day after tomorrow"
+  },
+  {
+    "id": "adp-bn-04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "যোশী জির পালসার, সার্ভিস দুই হাজার, একশো টাকা কম করে দিলাম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "discount": 100
+    },
+    "note": "discount 100 off the 2000 service"
+  },
+  {
+    "id": "adp-bn-05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "গুপ্তা বাবুর দোকানে টিউব লাইট ছশো আর ফ্যান আটশো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 1400
+    },
+    "note": "two priced items summed 600+800"
+  },
+  {
+    "id": "adp-bn-06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "সালিমকে দাও থমাস জির অ্যাক্সেসটা, আজ বিকেলের মধ্যে হয়ে যাবে",
+    "expect": {
+      "ref": "v9",
+      "due": "today"
+    },
+    "note": "assign to Salim, due today; pure schedule"
+  },
+  {
+    "id": "adp-bn-07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "আইয়ার জির আই টোয়েন্টি, এসি গ্যাস দেড় হাজার আর ফিল্টার সাড়ে সাতশো, কাজ চলছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2250,
+      "status": "in_progress"
+    },
+    "note": "1500 + 750 summed; work in progress"
+  },
+  {
+    "id": "adp-bn-08",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "যাদব বাবুর ঘরে গিজারের এলিমেন্ট ২২০ এর এসেছে, ৬০০ নিলাম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "parts 220 came, got 600"
+  },
+  {
+    "id": "adp-bn-09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "পটেল জির আল্টো, ক্লাচ প্লেট ৪৫০০, রাজুকে লাগাতে বলো, পরশু ডেলিভারি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "due": "day_after"
+    },
+    "note": "Raju does the job, delivery day after tomorrow"
+  },
+  {
+    "id": "adp-bn-10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "রাও বাবুর ইনভার্টার ব্যাটারির বিল ৯০০০ ছিল, ৫০০ কম করে দিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "discount": 500
+    },
+    "note": "bill 9000, 500 less"
+  },
+  {
+    "id": "adp-bn-11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরো, তেল ফিল্টার ৩৫০ আর সার্ভিস ১২০০, দীপককে দাও",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1550
+    },
+    "note": "two items 350+1200 summed; assigned to Deepak"
+  },
+  {
+    "id": "adp-bn-12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "রাও জির বাড়িতে এমসিবি ১৮০ এর এসেছে, ৩৫০ পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB 180 parts cost, got 350"
+  },
+  {
+    "id": "adp-bn-13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "খান সাবের স্প্লেন্ডার কাল দুপুরের মধ্যে, বিল ১২০০",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1200,
+      "due": "tomorrow"
+    },
+    "note": "due tomorrow noon, bill 1200"
+  },
+  {
+    "id": "adp-bn-14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "বর্মা জির অ্যাক্টিভা, ব্রেক শু ৩৫০, টায়ার ৯০০, মোট ১২৫০",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 1250,
+      "amount_kind": "total"
+    },
+    "note": "spoken total 1250 equals 350+900"
+  },
+  {
+    "id": "adp-bn-15",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জির ওয়াগনআর টা সালিমকে দাও, কাল সকালে লাগবে",
+    "expect": {
+      "ref": "v2",
+      "due": "tomorrow"
+    },
+    "note": "assign to Salim, due tomorrow morning; pure schedule"
+  },
+  {
+    "id": "adp-bn-16",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "শর্মা জির গাড়ির কাজটা রাজুকে দিয়ে দাও",
+    "expect": {
+      "ref": null
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named, so no single ref; assign to Raju. Verifier removed the 'ambiguous' key: golden.test.ts never reads it"
+  },
+  {
+    "id": "adp-bn-17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "নায়ার জির বাড়িতে 2টা ফ্যান লাগিয়েছি, 900 করে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 1800
+    },
+    "note": "2 fans at 900 each = 1800"
+  },
+  {
+    "id": "adp-bn-18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "দুবে জির ডিজায়ার, ব্রেক প্যাড 800 এর এসেছে, 1500 নিলাম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "parts cost 800, charged and got 1500"
+  },
+  {
+    "id": "adp-bn-19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "বোস বাবুর বাড়ির বিল 1000 ছিল, 100 কম করলাম, 900 দিয়ে দিয়েছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "discount": 100,
+      "payment": "received"
+    },
+    "note": "discount 100 and the rest paid"
+  },
+  {
+    "id": "adp-bn-20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "যোশী জির পালসার, চেইন সেট 1100 আর পাংচার 80, দীপক কাল দিয়ে দেবে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1180,
+      "due": "tomorrow"
+    },
+    "note": "two items summed; Deepak hands over tomorrow"
+  },
+  {
+    "id": "adp-bn-21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "গুপ্তা বাবুর দোকানে সুইচ বোর্ড 450 আর সকেট 150, আজই শেষ করে দেব",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 600,
+      "due": "today"
+    },
+    "note": "two items 450+150, finish today"
+  },
+  {
+    "id": "adp-bn-22",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আইয়ার জির আই20 পরশু দিতে হবে, কম্প্রেসার লাগবে, 8000 পড়বে, রাজু দেখছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 8000,
+      "amount_kind": "estimate",
+      "due": "day_after"
+    },
+    "note": "estimate 8000, Raju on it, due day after tomorrow"
+  },
+  {
+    "id": "adp-bn-23",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের ব্রেক প্যাড চেঞ্জ, রাজুকে অ্যাসাইন করো, টুমরো ডেলিভারি",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "English words in Bengali script; assign to Raju, due tomorrow"
+  },
+  {
+    "id": "adp-bn-24",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "মেহতা জির এমসিবি একশো আশির এসেছে, ফাইনাল তিনশো পঞ্চাশ ইউপিআইতে নিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "MCB cost 180, final 350 by UPI"
+  },
+  {
+    "id": "adp-bn-25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "সিং জির বোলেরোর ব্যাটারি চার হাজার আর এয়ার ফিল্টার তিনশো, পুরোটা গুগল পে-তে এসেছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4300,
+      "payment": "received"
+    },
+    "note": "two items 4000+300, all paid by Google Pay"
+  },
+  {
+    "id": "adp-bn-26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "রাও জির ইনভার্টারের ব্যাটারি চেঞ্জ, পাঁচশো টাকা ডিসকাউন্ট দিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "discount": 500
+    },
+    "note": "discount 500"
+  },
+  {
+    "id": "adp-bn-27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডার, ক্লাচ প্লেট এক হাজার আর চেইন সেট নশো, সালিমকে দাও, ডে আফটার টুমরো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1900,
+      "due": "day_after"
+    },
+    "note": "two items 1000+900, Salim, due day after tomorrow"
+  },
+  {
+    "id": "adp-bn-28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "বোস সাহেবের গিজার তিনশো আর ইনভার্টার সার্ভিস আটশো, অ্যাডভান্স দুশো",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 1100,
+      "paid_now": 200
+    },
+    "note": "two items 300+800, advance 200"
+  },
+  {
+    "id": "adp-bn-29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "থমাস জির অ্যাক্সেসের ওয়েল চেঞ্জ, দীপক করেছে, চারশো পঞ্চাশ ইউপিআই করেছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 450,
+      "payment": "received"
+    },
+    "note": "Deepak did it; 450 paid by UPI"
+  },
+  {
+    "id": "adp-bn-30",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r Swift ta Raju ke dao, kal bikele er moddhe chai",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "Banglish; assign to Raju, due tomorrow afternoon"
+  },
+  {
+    "id": "adp-bn-31",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheber Splendor er chain set 900 ar puncture 100, porshu debo",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1000,
+      "due": "day_after"
+    },
+    "note": "porshu = day after tomorrow; items summed"
+  },
+  {
+    "id": "adp-bn-32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta babur dokane MCB 180 er elo, 350 nilam",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "parts cost 180, got 350"
+  },
+  {
+    "id": "adp-bn-33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji r Alto r clutch plate 4500, Deepak ke bolo aajkei shesh korte",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "due": "today"
+    },
+    "note": "Deepak to finish today"
+  },
+  {
+    "id": "adp-bn-34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose babur barite fan 900 ar switch board 450, 50 taka kom nilam",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "discount": 50
+    },
+    "note": "discount 50 off the two items"
+  },
+  {
+    "id": "adp-bn-35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r gari ta Raju dekhche, porshu debo",
+    "expect": {
+      "ref": null,
+      "due": "day_after"
+    },
+    "note": "no vehicle named for Sharma ji, Raju is on it, due day after tomorrow. Verifier removed the 'ambiguous' key: golden.test.ts never reads it"
+  },
+  {
+    "id": "adp-bn-36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair babur barir geyser, element 220 er elo, 600 nilam",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "element cost 220, got 600"
+  },
+  {
+    "id": "adp-bn-37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Verma ji r Activa, brake shoe 350 ar tyre 900, mot 1250, kal dite hobe",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 1250,
+      "amount_kind": "total",
+      "due": "tomorrow"
+    },
+    "note": "total 1250, due tomorrow"
+  },
+  {
+    "id": "adp-bn-38",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "শর্মা জির Swift টা Raju কে দাও, kal evening এর মধ্যে delivery",
+    "expect": {
+      "ref": "v1",
+      "due": "tomorrow"
+    },
+    "note": "assign to Raju, due tomorrow evening"
+  },
+  {
+    "id": "adp-bn-39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "মেহতা জির ঘরে geyser এর thermostat 220 এর এল, 600 পেয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 600,
+      "payment": "received"
+    },
+    "note": "part cost 220, got 600"
+  },
+  {
+    "id": "adp-bn-40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "সিং জির Bolero, clutch plate 3500 আর brake pad 1200, Deepak দেখছে",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 4700
+    },
+    "note": "two items summed; Deepak on it"
+  },
+  {
+    "id": "adp-bn-42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "গুপ্তা জি, দোকানে wiring 2500 আর tube light 300, advance 1000 নিয়েছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2800,
+      "paid_now": 1000
+    },
+    "note": "two items summed, advance 1000"
+  },
+  {
+    "id": "adp-bn-43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "দুবে জির Dzire, service 2000, 200 কম",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "discount": 200
+    },
+    "note": "discount 200"
+  },
+  {
+    "id": "adp-bn-44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "সিং জির Bolero টা Raju কে assign করো, aaj শেষ করতে হবে",
+    "expect": {
+      "ref": "v7",
+      "due": "today"
+    },
+    "note": "assign to Raju, due today; pure schedule"
+  },
+  {
+    "id": "adp-bn-45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "নায়ার জির geyser এর bill 1500 ছিল, 100 less করেছি",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "discount": 100
+    },
+    "note": "bill 1500, 100 less"
+  }
+]
