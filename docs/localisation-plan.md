@@ -11,11 +11,11 @@ are byte for byte what they were.
 | Part | State |
 |---|---|
 | Language state, picker, fonts named, dates | Done on the current screens. `LANGS` and `LANG_NAMES` in `frontend/src/i18n/index.jsx` are the one list; the start page and the account menu draw five buttons |
-| Static strings | Done for the current screens: 114 keys in `frontend/src/strings/locales/{kn,bn,ta}.js`. Hindi and English files are untouched. `npm run i18n:report` lists what a language lacks |
+| Static strings | Done for the current screens (114 keys) and ready for the redesign (185 more, unused until it lands; the report lists them as "not in English"), in `frontend/src/strings/locales/{kn,bn,ta}.js`. Hindi and English files are untouched. `npm run i18n:report` lists what a language lacks |
 | Server lines | `Line` is `{ hi, en, kn?, bn?, ta? }`. 66% of the lines in a 1,150-answer test run carry all three; the rest are job text people typed or said, and a few interface sentences (below) |
 | Speaking a reply | The voice reads a text in the language the text is in. A line with no Kannada falls back to English and is read as English |
 | Listening | Stays Hindi or English on every screen (see Decisions) |
-| New screens (Biswa's redesign, `redesign/tessera-frontend`) | Not on main yet. Needs the steps in `docs/localisation-for-biswa.md` |
+| New screens (Biswa's redesign, `redesign/tessera-frontend`) | Not on main yet. Adapted and tested in a scratch merge (branch `integration/localisation-on-redesign`); its 191 new keys are translated and in `strings/locales/*`; steps in `docs/localisation-for-biswa.md` |
 | Native review | Not done |
 
 ## How it works
@@ -55,8 +55,8 @@ dates are placed into the template as parameters and are never translated.
 2. **Names and speech in these scripts.** Match a Kannada, Bengali or Tamil name to a customer (transliterate to Latin
    for matching only), then let the mic listen in `kn-IN`, `bn-IN`, `ta-IN`. `POST /api/say` already takes `lang` for
    audio (section 31 of `api_completion.md`); the app does not send it yet.
-3. **The new screens.** Biswa's branch has 229 keys (191 not on main), three language pickers fixed to two languages
-   and its own fonts. See `docs/localisation-for-biswa.md`.
+3. **The new screens.** Done in a trial merge (pickers, voice, formats, fonts, the 191 keys); lands when his branch does. See
+   `docs/localisation-for-biswa.md`. His jobs, login and language pages are placeholders, so Tamil and Kannada widths there are unchecked.
 4. **Native review** of every Kannada, Bengali and Tamil text, in this order: words a shop owner sees every day (status,
    payment, buttons), then replies, then the rest. Until then label the three languages "beta" in the picker.
 5. **Size.** Responses carry three more texts per line: job lists are about 23% larger, say replies about 40%.
