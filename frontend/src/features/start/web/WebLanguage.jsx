@@ -2,11 +2,9 @@
 // languages as full-width secondary buttons. Built only from the auth parts and the web kit.
 import { useLocation, useNavigate } from "react-router-dom";
 import { WButton } from "@/components/ts/w/WButton.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { LANG_NAMES, LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { AuthPage } from "./AuthPage.jsx";
 import { CardHeading } from "./parts.jsx";
-
-const LANGUAGES = ["hi", "en"];
 
 /** Choose the screen language, then log in. */
 export default function WebLanguage() {
@@ -17,7 +15,7 @@ export default function WebLanguage() {
   return (
     <AuthPage label={t("w.start.languageTitle")}>
       <CardHeading title={t("w.start.languageTitle")} />
-      {LANGUAGES.map((code) => (
+      {LANGS.map((code) => (
         <WButton
           key={code}
           lang={code}
@@ -27,7 +25,7 @@ export default function WebLanguage() {
             navigate("/login", { state });
           }}
         >
-          {t(`lang.${code}.name`)}
+          {LANG_NAMES[code]}
         </WButton>
       ))}
     </AuthPage>
