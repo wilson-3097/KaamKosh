@@ -190,13 +190,15 @@ describe("WebCustomer", () => {
   });
 
   it("puts the keyboard in the panel's Sentence box for the pencils the API cannot edit", async () => {
-    await showOpen("/customers/1");
     for (const label of ["Finding", "Work done", "Payment", "Parts cost"]) {
+      // The pencil closes the pane and puts the keyboard in the panel's Sentence box.
+      await showOpen("/customers/1");
       fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Sentence" })),
       );
       document.activeElement.blur();
+      cleanup();
     }
   });
 
@@ -263,7 +265,9 @@ describe("WebCustomer", () => {
     expect(screen.getByRole("button", { name: "बदलें Amount" })).toBeTruthy();
     // The selected job's diagnosis reads the hi half of diagnosis_t.
     expect(await screen.findByText("गैस लीक मिली")).toBeTruthy();
-    expect(screen.queryByText("Found a gas leak")).toBeNull();
+    expect(
+      within(document.querySelector("[data-selected-job]")).queryByText("Found a gas leak"),
+    ).toBeNull();
     vi.restoreAllMocks();
   });
 });

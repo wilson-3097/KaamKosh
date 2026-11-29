@@ -13,9 +13,11 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
+import WebTimeline from "@/features/job/web/WebTimeline.jsx";
 import { FailedLine, LoadingBlock, PayBadge } from "@/features/jobs/web/soloTable.jsx";
 import { contextLabel } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
+import { focusComposer } from "@/features/voice/web/composerFocus.js";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
@@ -46,6 +48,86 @@ function insights(jobs, lang) {
     rows.push(["w.customer.paidShare", `${Math.round(((billed - owedOf(jobs)) / billed) * 100)}%`]);
   if (jobs[0]) rows.push(["w.customer.lastJob", monthDay(lang, jobs[0].at)]);
   return rows;
+}
+
+/** The pane's top: what the job was, when, its state, and the close X. */
+function PaneHead({ job, detail, onClose, closeLabel }) {
+  const t = useT();
+  const { lang } = useLang();
+  const status = detail?.job.status ?? job.status;
+  return (
+    <div
+      style={{
+        background: "#101010",
+        color: "#fff",
+        borderRadius: "16px",
+        padding: "16px 18px",
+        display: "flex",
+        alignItems: "flex-start",
+        gap: "12px",
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: "13px", color: "#b9b6ad" }}>{monthDay(lang, job.at)}</div>
+        <div style={{ fontSize: "18px", fontWeight: 700, margin: "2px 0 8px" }}>
+          {pickLine(lang, job.work)}
+        </div>
+        <WBadge tone={status === "completed" ? "success" : "info"}>{t(`status.${status}`)}</WBadge>
+      </div>
+      <button
+        type="button"
+        aria-label={closeLabel}
+        onClick={onClose}
+        style={{ all: "unset", cursor: "pointer", padding: "6px", color: "#fff" }}
+      >
+        <Icon name="x" size={20} stroke="#fff" strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
+/** Total, paid, still due, cost and profit of the open job, as small tiles. */
+function PaneMoney({ job }) {
+  const t = useT();
+  if (!(job.total > 0)) return null;
+  const tiles = [
+    ["gap.customer.earned", job.total, null],
+    ["pay.received", job.paid, null],
+    ["gap.customer.stillDue", job.due_amount, job.due_amount > 0 ? "#b45309" : null],
+  ];
+  if (job.cost > 0) tiles.push(["w.ask.spent", job.cost, null]);
+  if (job.profit !== null && job.profit !== undefined)
+    tiles.push([
+      profitKey(job.profit, "job.profit", "job.loss"),
+      job.profit,
+      isLoss(job.profit) ? LOSS_COLOR : "#15803d",
+    ]);
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+        gap: "8px",
+      }}
+    >
+      {tiles.map(([key, value, color]) => (
+        <div
+          key={key}
+          style={{
+            background: "#fff",
+            border: "1px solid var(--line)",
+            borderRadius: "12px",
+            padding: "10px 14px",
+          }}
+        >
+          <div style={{ fontSize: "12px", color: "var(--ink-muted)" }}>{t(key)}</div>
+          <div style={{ fontSize: "20px", fontWeight: 700, color: color ?? "var(--ink)" }}>
+            {key.startsWith("job.") ? profitMoney(value) : money(value)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const BillDialog = lazy(() => import("@/features/bill/web/BillDialog.jsx"));
@@ -326,7 +408,7 @@ export default function WebCustomer() {
                   right: 0,
                   bottom: 0,
                   width: "min(560px, 100vw)",
-                  background: "var(--surface, #fff)",
+                  background: "#f4f2eb",
                   zIndex: 41,
                   overflowY: "auto",
                   padding: "16px",
@@ -335,14 +417,22 @@ export default function WebCustomer() {
                   gap: "12px",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <WIconButton icon="x" label={t("w.customer.close")} onClick={closeJob} />
-                </div>
+                <PaneHead
+                  job={selected}
+                  detail={detail}
+                  onClose={closeJob}
+                  closeLabel={t("w.customer.close")}
+                />
+                {detail ? <PaneMoney job={detail.job} /> : null}
                 {detail ? (
                   <SelectedJobCard
                     key={detail.job.id}
                     detail={detail}
                     saved={voice.highlightJobId === detail.job.id}
+                    onAsk={() => {
+                      closeJob();
+                      setTimeout(focusComposer, 120);
+                    }}
                   />
                 ) : selected === null ? null : other.isError ? (
                   otherCode === "not_found" || otherCode === "not_allowed" ? (
@@ -353,6 +443,12 @@ export default function WebCustomer() {
                 ) : (
                   <LoadingBlock height={240} />
                 )}
+                {detail ? (
+                  <WCard pad="20px" gap="14px">
+                    <WCardHead title={t("w.customer.updates")} />
+                    <WebTimeline detail={detail} showRemoved={false} now={new Date()} />
+                  </WCard>
+                ) : null}
               </aside>
             </>
           ) : null}

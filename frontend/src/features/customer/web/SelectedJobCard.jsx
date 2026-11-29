@@ -107,7 +107,7 @@ function factsOf(detail, lang) {
  * SelectedJobCard({ detail, saved })
  * detail: the job in full (`JobDetail`). saved: the job is the one the open reply is about.
  */
-export default function SelectedJobCard({ detail, saved = false }) {
+export default function SelectedJobCard({ detail, saved = false, onAsk }) {
   const t = useT();
   const { lang } = useLang();
   const [editing, setEditing] = useState(false);
@@ -116,7 +116,10 @@ export default function SelectedJobCard({ detail, saved = false }) {
   const facts = factsOf(detail, lang);
   const [tone, icon] = STATUS[job.status] ?? STATUS.completed;
   const notSaid = <span style={NOT_SAID}>{t("w.customer.notSaid")}</span>;
-  const ask = () => focusComposer();
+  const ask = () => {
+    if (onAsk) onAsk();
+    else focusComposer();
+  };
   const finding = t("reply.fact.finding");
   const workDone = t("w.customer.workDone");
   const amount = t("reply.fact.amount");
