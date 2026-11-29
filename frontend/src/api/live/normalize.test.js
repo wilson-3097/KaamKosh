@@ -54,11 +54,11 @@ describe("sessions", () => {
 
 describe("jobs", () => {
   it("keeps a real job as it is", () => {
-    expect(normalizeJobs({ jobs: [JOB] })).toEqual({ jobs: [JOB] });
+    expect(normalizeJobs({ jobs: [JOB] })).toMatchObject({ jobs: [JOB], shown: 1 });
   });
 
   it("answers an empty list for a missing one", () => {
-    expect(normalizeJobs(null)).toEqual({ jobs: [] });
+    expect(normalizeJobs(null)).toMatchObject({ jobs: [], groups: [], shown: 0, flat: false });
   });
 
   it("job detail: the place pair, the timeline and the change log are always there", () => {
@@ -793,9 +793,10 @@ describe("hisaab, the chat, a customer and a held sentence", () => {
   it("a held result reads its response as a say, or keeps it null", () => {
     const committed = normalizeHeld({ status: "committed", response: SAVED }, { team: true });
     expect(committed.response.card.title).toEqual(SAVED_TITLE.saved);
-    expect(normalizeHeld({ status: "cancelled", response: null })).toEqual({
+    expect(normalizeHeld({ status: "cancelled", response: null }, { call: "cancel" })).toEqual({
       status: "cancelled",
       response: null,
+      outcome: "cancelled",
     });
   });
 });

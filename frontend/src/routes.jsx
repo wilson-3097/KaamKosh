@@ -18,6 +18,7 @@ import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
+import WordsPage from "@/features/words/WordsPage.jsx";
 import { useLang } from "@/i18n/index.jsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import Unreachable from "@/layouts/Unreachable.jsx";
@@ -85,6 +86,14 @@ function SignedIn({ wrap: Wrap }) {
 function Section({ name, children }) {
   const sections = useSections();
   if (!sections.some((item) => item.key === name)) return <Navigate to="/jobs" replace />;
+  return children;
+}
+
+/** A page for the owner (manager or solo worker) only: a technician is sent to the jobs. */
+function OwnerOnly({ children }) {
+  const { me } = useSession();
+  const role = me?.user?.role;
+  if (role !== "manager" && role !== "solo") return <Navigate to="/jobs" replace />;
   return children;
 }
 
@@ -189,6 +198,14 @@ export default function AppRoutes({ wrap = Fragment }) {
               <Section name="mywork">
                 <MyWorkPage />
               </Section>
+            }
+          />
+          <Route
+            path="/words"
+            element={
+              <OwnerOnly>
+                <WordsPage />
+              </OwnerOnly>
             }
           />
           <Route path="/summary" element={<SummaryPage />} />

@@ -1,6 +1,12 @@
 // DEV only: the voice states that live data or a headless browser cannot reach, by name.
 // ?voice=<name> on the dev server (PreviewVoice.jsx), <StaticVoice name> in galleries and tests.
-import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
+import {
+  FIXTURE_NOW,
+  FIXTURES,
+  GAP_FIXTURES,
+  HELD_RESPONSE,
+  HINTS_SAMPLE,
+} from "@/features/voice/fixtures.js";
 import { isDeskNow } from "@/layouts/useIsWide.js";
 import { savedJobId } from "@/speech/voiceReducer.js";
 
@@ -27,9 +33,15 @@ const REST = {
   response: null,
   localError: null,
   waitMinutes: null,
+  waitSeconds: null,
+  held: null,
+  ending: null,
   speaking: false,
   highlightJobId: null,
   keptRecording: false,
+  speechLang: "hi",
+  speechLangVisible: true,
+  _hints: undefined,
 };
 
 /** A complete voice value at rest whose actions do nothing. */
@@ -49,6 +61,13 @@ export const IDLE_VOICE = {
   submitText: nothing,
   choose: nothing,
   undo: nothing,
+  saveHeld: nothing,
+  cancelHeld: nothing,
+  setSpeechLang: nothing,
+  speechLangRows: ["hi", "en", "kn", "bn", "ta"].map((code) => ({
+    code,
+    name: { hi: "हिंदी", en: "English", kn: "ಕನ್ನಡ", bn: "বাংলা", ta: "தமிழ்" }[code],
+  })),
   retry: nothing,
   present: nothing,
   dismiss: nothing,
@@ -60,6 +79,9 @@ const reply = (item) => ({
   response: item.response,
   localError: item.localError,
   waitMinutes: item.waitMinutes,
+  waitSeconds: item.waitSeconds ?? null,
+  ending: item.ending ?? null,
+  speechLang: item.speechLang ?? "hi",
   heard: item.heard,
   keptRecording: item.keptRecording,
   // The laptop is drawn silent: the real loop skips speech there.
@@ -71,6 +93,25 @@ const reply = (item) => ({
   _now: FIXTURE_NOW,
 });
 
+// The read-back of en-gap-held: 4 s of 5 s left. `held-saving` and `held-cancelling` are its busy states.
+const heldState = (status = "waiting") => ({
+  phase: "held",
+  response: HELD_RESPONSE,
+  held: {
+    id: "held-1",
+    line: HELD_RESPONSE.held.line,
+    response: HELD_RESPONSE,
+    commitAfterMs: 5000,
+    msLeft: 4000,
+    secondsLeft: 4,
+    fraction: 0.8,
+    status,
+  },
+  _team: true,
+  _meName: "Raju",
+  _now: FIXTURE_NOW,
+});
+
 /** name -> the state fields that preview sets. */
 export const PREVIEWS = {
   idle: {},
@@ -79,7 +120,16 @@ export const PREVIEWS = {
   permission: { phase: "permission" },
   listening18: { phase: "listening", secondsLeft: 18, levels: LEVELS },
   thinking: { phase: "thinking", heard: HEARD },
-  ...Object.fromEntries(Object.entries(FIXTURES).map(([name, item]) => [name, reply(item)])),
+  held: heldState(),
+  "held-saving": heldState("saving"),
+  "held-cancelling": heldState("cancelling"),
+  // The speech language chosen on the device (the picker's chip shows its name).
+  lang_kn: { speechLang: "kn" },
+  // The server's example sentences for the screen (en-gap-hints, en-gap-web-hints).
+  hints: { _hints: HINTS_SAMPLE },
+  ...Object.fromEntries(
+    Object.entries({ ...FIXTURES, ...GAP_FIXTURES }).map(([name, item]) => [name, reply(item)]),
+  ),
 };
 
 /** `base` with the state of one preview on top, or null for a name that is not a preview. */

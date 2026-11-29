@@ -19,6 +19,7 @@ const TABLE_BY = {
   480: tableStyle("480px"),
   560: tableStyle("560px"),
   640: tableStyle("640px"),
+  680: tableStyle("680px"),
   720: tableStyle("720px"),
   760: tableStyle("760px"),
   900: tableStyle("900px"),
@@ -67,7 +68,7 @@ export function WTableFrame({ children, ...rest }) {
 
 /**
  * WTable({ minWidth, label, children })
- * minWidth: 300 | 420 | 480 | 560 | 640 | 720 | 760 | 900 (px, as drawn). `label` names the table
+ * minWidth: 300 | 420 | 480 | 560 | 640 | 680 | 720 | 760 | 900 (px, as drawn). `label` names the table
  * for screen readers (aria-label) when given.
  */
 export function WTable({ minWidth, label, children }) {

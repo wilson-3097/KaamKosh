@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n/index.jsx";
-import { FIXTURE_NOW, FIXTURES } from "./fixtures.js";
-import { countKind, replyId, replyLook } from "./replyLook.js";
-import { closeSurface, runReplyAction, runReplyRow, surfaceKind } from "./surface.js";
+import { FIXTURE_NOW, FIXTURES, GAP_FIXTURES, HELD_RESPONSE } from "./fixtures.js";
+import { countKind, heldLook, replyId, replyLook } from "./replyLook.js";
+import { closeSurface, runNextChip, runReplyAction, runReplyRow, surfaceKind } from "./surface.js";
 
 const look = (name, platform = "phone", lang = "en", more = {}) => {
   const f = FIXTURES[name];
@@ -116,7 +116,7 @@ describe("replyLook", () => {
       network: ["danger", "wifi-off"],
       not_heard: ["danger", "mic-off"],
       slow_down: ["warning", "clock"],
-      too_large: ["danger", "triangle-alert"],
+      too_large: ["warning", "clock"],
       not_saved: ["danger", "triangle-alert"],
       new_job: ["success", "plus"],
       no_amount: ["warning", "triangle-alert"],
@@ -219,7 +219,7 @@ describe("replyLook", () => {
     expect(look("not_heard", "web").line).toBe("No sound came. Bring the mic closer and speak.");
     expect(look("slow_down").line).toBe("Wait a minute and try again.");
     expect(look("slow_down-minutes").line).toBe("Wait 3 minutes and try again.");
-    expect(look("too_large").line).toBe(translate("en", "voice.tooLong"));
+    expect(look("too_large").line).toBe(translate("en", "gap.tooLong"));
     expect(look("not_saved").line).toBe(translate("en", "voice.notSaved"));
     for (const name of ["network", "not_understood", "job_closed"]) {
       expect(look(name).lineSize).toBe("18");
@@ -622,5 +622,293 @@ describe("runReplyAction and runReplyRow", () => {
     expect(pick.voice.choose).toHaveBeenCalledWith(choice);
     expect(pick.voice.dismiss).not.toHaveBeenCalled();
     expect(pick.navigate).not.toHaveBeenCalled();
+  });
+});
+
+// ---- The gap screens ----
+const gap = (name, more = {}, platform = "phone", lang = "en") => {
+  const f = GAP_FIXTURES[name];
+  return replyLook({
+    response: f.response,
+    localError: f.localError,
+    waitMinutes: f.waitMinutes,
+    waitSeconds: f.waitSeconds,
+    ending: f.ending,
+    speechLang: f.speechLang,
+    lang,
+    team: f.team,
+    platform,
+    meName: f.meName,
+    now: FIXTURE_NOW,
+    ...more,
+  });
+};
+
+describe("replyLook: the gap cards", () => {
+  // name -> [id, title, the card's text, button ids]
+  const CARDS = {
+    "held-cancelled": ["cancelled", "Cancelled", "Cancelled. Nothing saved.", ["ok"]],
+    "held-gave_up": [
+      "gave_up",
+      "Could not save",
+      "Could not save, please say it again.",
+      ["type", "speak"],
+    ],
+    "held-drifted": [
+      "drifted",
+      "Not saved",
+      "The job changed meanwhile. Nothing saved. Say it again.",
+      ["speak"],
+    ],
+    nothing_saved: [
+      "nothing_saved",
+      "Nothing saved",
+      "Nothing to save. Say whose job, what was done, and how much.",
+      ["ok"],
+    ],
+    edit_locked: [
+      "job_closed",
+      "Job closed",
+      "This job is closed. Only Meena can change it now. A payment can still be noted.",
+      ["ok"],
+    ],
+    not_allowed: [
+      "not_allowed",
+      "Not allowed",
+      "Only the manager can change a phone number. Tell Meena.",
+      ["ok"],
+    ],
+    hisaab_not_yours: [
+      "manager_only",
+      "Manager only",
+      "Accounts are the manager’s. Ask “mera aaj ka kaam” for your own work.",
+      ["ok"],
+    ],
+    speech_down: ["speech_down", "Could not hear", "Could not hear, type instead.", ["type"]],
+    "slow_down-seconds": ["slow_down", "Wait", "Too fast, try again in 12 s.", ["retry"]],
+    repeat_payment: [
+      "repeat_payment",
+      "Already saved",
+      "Same payment already saved: Sharma ji, ₹1,500 received at 12:20.",
+      ["add_again", "ok"],
+    ],
+    discount: ["discount", "Discount", "Reddy ji, i20: ₹200 off.", ["undo", "ok"]],
+    edit_place: [
+      "edit_field",
+      "Place changed",
+      "Sharma ji: place Sector 12 to Sector 14.",
+      ["undo", "ok"],
+    ],
+    schedule: [
+      "schedule",
+      "Scheduled",
+      "Patel ji, Innova: due Tuesday, given to Deepak.",
+      ["undo", "ok"],
+    ],
+    decide: [
+      "decided",
+      "Approved by voice",
+      "137 Fernandes, Pulsar: clutch wire, ₹350. Approved by voice.",
+      ["undo", "ok"],
+    ],
+    remove_job: [
+      "job_removed",
+      "Job removed",
+      "Gupta ji: tubelight lagayi, ₹400 removed. Undo brings it back.",
+      ["undo", "ok"],
+    ],
+    other_one: [
+      "moved",
+      "Moved",
+      "Moved to the other job: 140 Sharma ji · WagonR.",
+      ["undo", "ok"],
+    ],
+    ask_status: [
+      "status_answer",
+      "WagonR · 140",
+      "In progress with Salim. Latest: gas refill karni hai. Due today.",
+      ["open_job", "ok"],
+    ],
+    ask_mine: [
+      "mine_answer",
+      "Your work today",
+      "2 done today, 1 in progress: 136 Patel ji · Innova.",
+      ["ok"],
+    ],
+    payment_noted: ["payment_noted", "Payment noted", null, ["undo", "ok"]],
+    advance: [
+      "advance",
+      "Advance saved",
+      "₹300 advance received. Say the bill when it is ready.",
+      ["undo", "ok"],
+    ],
+    amount_unusual: [
+      "saved",
+      "Saved",
+      "Gupta ji: tubelight lagayi, ₹4,000 received. Saved.",
+      ["undo", "ok"],
+    ],
+    insight: ["insight", "October", null, ["open_hisaab", "ok"]],
+    "held-no_answer": ["saved", "Saved", null, ["undo", "ok"]],
+  };
+
+  it.each(Object.entries(CARDS))("%s", (name, [id, title, line, buttons]) => {
+    const l = gap(name);
+    expect(l.id).toBe(id);
+    expect(l.title).toBe(title);
+    if (line) expect(l.line).toBe(line);
+    expect(ids(l)).toEqual(buttons);
+  });
+
+  it("draws every gap fixture in both languages and both platforms without a missing word", () => {
+    for (const name of Object.keys(GAP_FIXTURES)) {
+      for (const lang of ["en", "hi"]) {
+        for (const platform of ["phone", "web"]) {
+          const l = gap(name, {}, platform, lang);
+          expect(l, name).not.toBeNull();
+          expect(`${l.title}${l.line}`, name).not.toMatch(/\b(reply|voice|gap)\.[a-z_]+/);
+          for (const action of l.actions) expect(action.label, name).not.toMatch(/^(reply|gap)\./);
+        }
+      }
+    }
+  });
+
+  it("shows the server's reason, not the app's words, on every refusal", () => {
+    expect(gap("edit_locked").line).toBe(
+      "This job is closed. Only Meena can change it now. A payment can still be noted.",
+    );
+    // A refusal the server words in Hindi is shown in Hindi.
+    expect(gap("not_allowed", {}, "phone", "hi").line).toBe(
+      "फ़ोन नंबर सिर्फ़ manager बदल सकते हैं। Meena से कहिए।",
+    );
+  });
+
+  it("gives before to after for a correction, a place and a schedule", () => {
+    expect(gap("receipt_correction").changes).toEqual([
+      expect.objectContaining({ label: "Amount", before: "₹2,400", after: "₹3,000" }),
+      expect.objectContaining({ label: "Still due", before: "₹2,400", after: "₹3,000" }),
+    ]);
+    expect(gap("receipt_correction").changesTitle).toBe("What changed");
+    expect(gap("edit_place").changes[0]).toMatchObject({ before: "Sector 12", after: "Sector 14" });
+    expect(gap("schedule").changes).toEqual([
+      expect.objectContaining({ label: "Due", before: "Mon", after: "Tue" }),
+      expect.objectContaining({ label: "With", before: "Raju", after: "Deepak" }),
+    ]);
+    expect(gap("discount").changes[0]).toMatchObject({ before: "₹3,000", after: "₹2,800" });
+  });
+
+  it("keeps the unusual-amount warning as a quiet note and gives the next chips", () => {
+    expect(gap("amount_unusual").quietNote).toBe(
+      "₹4,000 is far from your usual for this kind of work.",
+    );
+    const l = gap("receipt_correction");
+    expect(l.nextChips.map((chip) => [chip.action, chip.label, chip.text])).toEqual([
+      ["say", "Send bill", "bill bhejo"],
+      ["say", "Remind", "yaad dilao"],
+      ["say", "Mark received", "paisa mil gaya"],
+    ]);
+    expect(gap("nothing_saved").quietNote).toBeNull();
+  });
+
+  it("sends a chip as a typed sentence, a choice as a choice", () => {
+    const voice = { submitText: vi.fn(), choose: vi.fn(), dismiss: vi.fn() };
+    const navigate = vi.fn();
+    runNextChip({ action: "say", text: "bill bhejo" }, { voice, navigate });
+    expect(voice.submitText).toHaveBeenCalledWith("bill bhejo");
+    runNextChip({ action: "choose", text: "141", jobId: 141, create: false }, { voice, navigate });
+    expect(voice.choose).toHaveBeenCalledWith({ text: "141", job_id: 141, create: false });
+    runNextChip({ action: "open_job", jobId: 141 }, { voice, navigate });
+    expect(navigate).toHaveBeenCalledWith("/jobs/141");
+  });
+
+  it("repeat-payment: Add again sends the sentence with phir se", () => {
+    const l = gap("repeat_payment");
+    expect(l.again).toEqual({ text: "Sharma ji 1500 mile phir se" });
+    const voice = { submitText: vi.fn() };
+    runReplyAction("add_again", { voice, look: l, navigate: vi.fn() });
+    expect(voice.submitText).toHaveBeenCalledWith("Sharma ji 1500 mile phir se");
+  });
+
+  it("underlines what was heard and says why the reply is English", () => {
+    const l = gap("lang_heard");
+    expect(l.heardSpans.text).toContain("ಶರ್ಮಾ");
+    expect(l.heardSpans.spans.map((span) => span.kind)).toEqual(["name", "money"]);
+    expect(l.heardLabel).toBe("Heard · ಕನ್ನಡ");
+    expect(l.replyNote).toBe("Reply is in English because you spoke Kannada.");
+    expect(gap("heard_spans").heardLabel).toBe("Heard");
+    expect(gap("heard_spans").replyNote).toBeNull();
+  });
+
+  it("offers the language picker when the words were in another script", () => {
+    const l = gap("lang_wrong");
+    expect(l.id).toBe("not_understood");
+    expect(l.heardLabel).toBe("Heard · set to தமிழ்");
+    expect(l.wrongLang).toEqual({ current: "ta", currentName: "தமிழ்", heardLang: "bn" });
+  });
+
+  it("lists the bill's lines and money rows of a part-paid save", () => {
+    const l = gap("heard_spans");
+    expect(l.itemRows.map((row) => [row.label, row.value])).toEqual([
+      ["Wiring", "₹800"],
+      ["Switch", "₹200"],
+    ]);
+    expect(l.moneyRows.map((row) => [row.label, row.value])).toEqual([
+      ["Total", "₹1,000"],
+      ["Received", "₹600"],
+      ["Still due", "₹400"],
+    ]);
+    expect(l.payBadge.label).toBe("Part paid");
+  });
+
+  it("subtitles a payment's job choices with what each owes", () => {
+    const l = gap("which_job-payment");
+    expect(l.id).toBe("which_job");
+    expect(l.rows.map((row) => [row.title, row.subtitle])).toEqual([
+      ["140 Sharma ji · WagonR", "₹2,000 due"],
+      ["141 Sharma ji · Swift", "₹1,500 due"],
+    ]);
+  });
+
+  it("says a saved-after-no-answer line first", () => {
+    expect(gap("held-no_answer").line).toBe(
+      "Saved after you did not answer. Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete. Saved.",
+    );
+    expect(gap("held-no_answer").lateSave).toBe(true);
+  });
+
+  it("an insight reply is its title, line and range", () => {
+    const l = gap("insight");
+    expect(l.insight.range).toBe("Oct 1 – 31 · same numbers as Hisaab");
+    expect(l.line).toContain("₹16,900 earned from 26 jobs");
+  });
+
+  it("the read-back card: title, ring, hint, line and the two buttons", () => {
+    const held = {
+      id: "held-1",
+      line: HELD_RESPONSE.held.line,
+      response: HELD_RESPONSE,
+      secondsLeft: 4,
+      fraction: 0.8,
+      status: "waiting",
+    };
+    const l = heldLook({ held, lang: "en", speechLang: "hi" });
+    expect(l.title).toBe("Saving in 4 s");
+    expect(l.hint).toBe("Say “haan” to save now, “nahi” to cancel");
+    expect(l.line).toBe("Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete.");
+    expect(l.actions.map((a) => [a.id, a.label])).toEqual([
+      ["cancel_held", "Cancel"],
+      ["save_held", "Save now"],
+    ]);
+    expect(l.heardSpans.spans).toHaveLength(2);
+    expect(heldLook({ held: { ...held, status: "saving" }, lang: "en" }).busy).toBe(true);
+  });
+
+  it("surfaceKind: a read-back is its own surface; an ending with no answer is a message", () => {
+    expect(surfaceKind({ phase: "held" })).toBe("held");
+    expect(surfaceKind({ phase: "reply", response: null, ending: "cancelled" })).toBe("message");
+    expect(surfaceKind({ phase: "reply", response: null, ending: null })).toBeNull();
+    const voice = { phase: "held", dismiss: vi.fn(), stopListening: vi.fn() };
+    closeSurface(voice);
+    expect(voice.dismiss).not.toHaveBeenCalled();
   });
 });

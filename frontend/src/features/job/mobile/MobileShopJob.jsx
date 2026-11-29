@@ -1,25 +1,34 @@
 // /jobs/:id for a team (technician or manager) on the phone: the job and its updates
 // (raju-job141), and the reasons sheet a manager's "No" opens (meena-job137).
 import { useMutation } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
-import { MErrorLine, MField, MTextInput } from "@/components/ts/m/MField.jsx";
-import { MFieldRow, MRowList } from "@/components/ts/m/MRowList.jsx";
-import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
-import { PageTitle24, SectionTitle17, SheetTitle22 } from "@/components/ts/m/MTitles.jsx";
-import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
+import { MErrorLine } from "@/components/ts/m/MField.jsx";
+import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
+import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import { money, plateLabel, weekdayDate } from "@/lib/format.js";
+import { money, plateLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { rememberDecide } from "../returnFocus.js";
+import FieldEditSheet from "./FieldEditSheet.jsx";
+import {
+  BillActions,
+  BillCard,
+  ChangesCard,
+  ConfirmButton,
+  completedWhen,
+  dueValue,
+  FieldCard,
+  RemoveButton,
+} from "./JobFormParts.jsx";
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
@@ -46,7 +55,7 @@ const STATUS = {
 const PAYMENT = {
   received: { tone: "success", icon: "wallet", key: "pay.paid" },
   pending: { tone: "warning", icon: "clock", key: "pay.pending" },
-  partial: { tone: "warning", icon: "clock", key: "pay.partial" },
+  partial: { tone: "warning", icon: "wallet", key: "pay.partial" },
 };
 
 function Loading() {
@@ -78,10 +87,22 @@ function LoadFailed({ error, onRetry }) {
   );
 }
 
-/** The job, its fields and its updates (the part of the page that needs the data). */
-function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId, error, errorId }) {
+/** The job as a form: header, badges, With / Due / Complaint, the bill, actions, changes, updates. */
+function JobBody({
+  detail,
+  manager,
+  onApprove,
+  onSendBack,
+  onEdit,
+  onBill,
+  onRemoved,
+  busyId,
+  error,
+  errorId,
+}) {
   const t = useT();
   const { lang } = useLang();
+  const { openTyping } = useVoice();
   const { job } = detail;
   const rest = [job.vehicle].filter(Boolean);
   const title =
@@ -89,29 +110,44 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId,
     pickLine(lang, job.work) ||
     t("m.shop.job.number", { n: job.number });
   const plate = plateLabel(job.plate_last4);
+  const completed =
+    job.status === "completed" && job.completed_at
+      ? t("gap.pm.completed", { when: completedWhen(lang, job.completed_at) })
+      : null;
+  const subline = [plate, completed].filter(Boolean).join(" · ");
   const status = STATUS[job.status];
   const complaint = pickLine(lang, job.complaint_t) || job.complaint;
   const payment = PAYMENT[job.payment];
   const showMoney = job.total > 0 || Boolean(job.payment);
+  const change = (label) => t("gap.pm.changeField", { field: label });
 
   const rows = [];
-  if (job.assignee)
-    rows.push({ key: "assigned", label: t("m.shop.field.assigned"), value: job.assignee });
-  if (job.due)
-    rows.push({ key: "due", label: t("m.shop.field.due"), value: weekdayDate(lang, job.due) });
-  if (complaint)
-    rows.push({ key: "complaint", label: t("m.shop.field.complaint"), value: complaint });
-  if (showMoney)
-    rows.push({ key: "total", label: t("m.shop.field.total"), value: money(job.total) });
-  if (payment) {
+  if (job.assignee || manager) {
     rows.push({
-      key: "payment",
-      label: t("m.shop.field.payment"),
-      value: (
-        <MBadge tone={payment.tone} icon={payment.icon}>
-          {t(payment.key)}
-        </MBadge>
-      ),
+      key: "assigned",
+      label: t("reply.fact.with"),
+      value: job.assignee ? pickField(lang, job, "assignee") : t("gap.pm.notGiven"),
+      // The API has no call for it: the server takes it as a sentence ("yeh job Raju ko do").
+      onEdit: manager ? openTyping : null,
+      editLabel: change(t("reply.fact.with")),
+    });
+  }
+  if (job.due || manager) {
+    rows.push({
+      key: "due",
+      label: t("reply.fact.due"),
+      value: job.due ? dueValue(lang, job.due) : "—",
+      onEdit: manager ? openTyping : null,
+      editLabel: change(t("reply.fact.due")),
+    });
+  }
+  if (complaint) {
+    rows.push({
+      key: "complaint",
+      label: t("reply.fact.complaint"),
+      value: complaint,
+      onEdit: manager ? () => onEdit("complaint") : null,
+      editLabel: change(t("reply.fact.complaint")),
     });
   }
 
@@ -126,7 +162,7 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId,
                 type="button"
                 className="kk-btn-reset"
                 style={{ font: "inherit", color: "inherit" }}
-                onClick={onEditName}
+                onClick={() => onEdit("customer")}
               >
                 {job.customer}
               </button>
@@ -136,12 +172,22 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId,
             title
           )}
         </PageTitle24>
-        {plate ? <span style={PLATE}>{plate}</span> : null}
+        {subline ? <span style={PLATE}>{subline}</span> : null}
       </div>
       <div style={BADGES}>
         {status ? (
           <MBadge tone={status.tone} icon={status.icon}>
             {t(`status.${job.status}`)}
+          </MBadge>
+        ) : null}
+        {job.confirm?.state === "awaiting" ? (
+          <MBadge tone="primary" icon="shield-check">
+            {t("gap.pm.awaiting")}
+          </MBadge>
+        ) : null}
+        {payment && showMoney ? (
+          <MBadge tone={payment.tone} icon={payment.icon}>
+            {t(payment.key)}
           </MBadge>
         ) : null}
         {job.overdue ? (
@@ -160,83 +206,23 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId,
           </MBadge>
         ) : null}
       </div>
-      {rows.length > 0 ? (
-        <MRowList pad="4">
-          {rows.map((row, index) => (
-            <MFieldRow key={row.key} label={row.label} first={index === 0}>
-              {row.value}
-            </MFieldRow>
-          ))}
-        </MRowList>
-      ) : null}
+      <FieldCard rows={rows} />
+      <BillCard detail={detail} />
+      {manager ? <BillActions job={job} onOpen={onBill} /> : null}
+      {manager ? <ConfirmButton job={job} /> : null}
+      <ChangesCard detail={detail} />
       <SectionTitle17 top="6">{t("m.shop.updates")}</SectionTitle17>
       <Timeline
         detail={detail}
-        canDecide={canDecide}
+        canDecide={manager}
         busyId={busyId}
         error={error}
         errorId={errorId}
         onApprove={onApprove}
         onSendBack={onSendBack}
       />
+      {manager ? <RemoveButton job={job} onRemoved={onRemoved} /> : null}
     </>
-  );
-}
-
-/** The sheet that edits the customer's name (tap the title): OK saves, the reply sheet has Undo. */
-function NameSheet({ job, onClose }) {
-  const t = useT();
-  const titleId = useId();
-  const inset = useKeyboardInset();
-  const { present } = useVoice();
-  const [value, setValue] = useState(job.customer ?? "");
-  const save = useMutation({
-    mutationFn: (next) => api.editJob(job.id, { field: "customer", value: next }),
-    onSuccess: (response) => {
-      onClose();
-      present(response);
-    },
-  });
-  function submit(event) {
-    event.preventDefault();
-    const text = value.trim();
-    if (!text || text === job.customer) {
-      onClose();
-      return;
-    }
-    if (!save.isPending) save.mutate(text);
-  }
-  return (
-    <MBottomSheet open onClose={onClose} gap="14px" labelledBy={titleId} keyboardInset={inset}>
-      <SheetTitle22 id={titleId}>{t("reply.fact.customer")}</SheetTitle22>
-      <form
-        onSubmit={submit}
-        noValidate
-        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
-      >
-        <MField label={t("reply.fact.customer")}>
-          <MTextInput
-            autoFocus
-            maxLength={80}
-            enterKeyHint="done"
-            autoComplete="off"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-        </MField>
-        {save.isError ? (
-          <MErrorLine icon={save.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
-            {save.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
-          </MErrorLine>
-        ) : null}
-        <MButton type="submit" variant="primary" size="56" busy={save.isPending}>
-          {t("action.ok")}
-        </MButton>
-        <MButton variant="ghost" onClick={onClose}>
-          {t("action.cancel")}
-        </MButton>
-      </form>
-    </MBottomSheet>
   );
 }
 
@@ -250,6 +236,7 @@ export default function MobileShopJob() {
   const { id } = useParams();
   const jobId = Number(id);
   const t = useT();
+  const { lang } = useLang();
   const navigate = useNavigate();
   const location = useLocation();
   const { me } = useSession();
@@ -267,7 +254,8 @@ export default function MobileShopJob() {
       setDeciding(null);
     },
   });
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [bill, setBill] = useState(null);
   const busyId = decide.isPending ? decide.variables?.updateId : null;
   const errorId = decide.isError ? decide.variables?.updateId : null;
 
@@ -328,12 +316,29 @@ export default function MobileShopJob() {
   ) : null;
 
   const overlay =
-    sheet || editing ? (
+    sheet || editing || bill ? (
       <>
         {sheet}
         {editing && detail ? (
-          <NameSheet job={detail.job} onClose={() => setEditing(false)} />
+          <FieldEditSheet
+            key={editing}
+            job={detail.job}
+            field={editing}
+            current={
+              editing === "complaint" ? (detail.job.complaint ?? "") : (detail.job.customer ?? "")
+            }
+            subtitle={[detail.job.customer, detail.job.vehicle, pickLine(lang, detail.job.work)]
+              .filter(Boolean)
+              .join(" · ")}
+            onClose={() => setEditing(null)}
+          />
         ) : null}
+        <BillSheet
+          open={Boolean(bill)}
+          kind={bill ?? "bill"}
+          jobId={jobId}
+          onClose={() => setBill(null)}
+        />
       </>
     ) : null;
 
@@ -342,11 +347,13 @@ export default function MobileShopJob() {
     content = (
       <JobBody
         detail={detail}
-        canDecide={manager}
+        manager={manager}
         busyId={busyId}
         error={target ? null : decide.error}
         errorId={errorId}
-        onEditName={() => setEditing(true)}
+        onEdit={setEditing}
+        onBill={setBill}
+        onRemoved={() => navigate("/jobs", { replace: true })}
         onApprove={(item) => decide.mutate({ updateId: item.id, body: { decision: "yes" } })}
         onSendBack={(item) => {
           decide.reset();

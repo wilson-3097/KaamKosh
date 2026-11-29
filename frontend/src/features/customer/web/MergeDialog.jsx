@@ -42,7 +42,7 @@ const COUNT = { fontWeight: "400", color: "var(--ink-muted)" };
 const ALERT = { fontSize: "13px", fontWeight: "500", color: "var(--danger-text)" };
 
 /** The other customers of the shop, from the job list: { id, name, jobs }, by name. */
-function othersOf(jobs, currentId) {
+export function othersOf(jobs, currentId) {
   const byId = new Map();
   for (const job of jobs ?? []) {
     if (!job.customer_id || job.customer_id === currentId || !job.customer) continue;

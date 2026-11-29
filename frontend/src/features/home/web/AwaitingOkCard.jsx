@@ -6,7 +6,7 @@ import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useT } from "@/i18n/index.jsx";
-import { clock24, money } from "@/lib/format.js";
+import { money } from "@/lib/format.js";
 import { EmptyLine, FailedLine } from "./homeParts.jsx";
 
 const CHECKBOX = { width: "18px", height: "18px", accentColor: "var(--primary)" };
@@ -16,7 +16,7 @@ function named(job) {
   return [job.customer, job.vehicle].filter(Boolean).join(" · ");
 }
 
-/** The payment mark of a row: Pending or Paid as drawn; part paid is not drawn (warning, as Pending). */
+/** The payment mark of a row: Pending or Paid as drawn; Part paid carries the wallet icon as in en-gap-web-home. */
 function Payment({ job, t }) {
   if (job.payment === "received") {
     return (
@@ -27,7 +27,7 @@ function Payment({ job, t }) {
   }
   if (job.payment === "pending" || job.payment === "partial") {
     return (
-      <WBadge tone="warning" icon="clock">
+      <WBadge tone="warning" icon={job.payment === "partial" ? "wallet" : "clock"}>
         {job.payment === "partial" ? t("pay.partial") : t("pay.pending")}
       </WBadge>
     );
@@ -56,19 +56,19 @@ export default function AwaitingOkCard({
   return (
     <WCard>
       <WCardHead
-        title={t("w.home.awaiting.title")}
-        subtitle={t("w.home.awaiting.sub")}
+        title={t("gap.home.awaiting.title")}
+        subtitle={t("gap.home.awaiting.sub")}
         action={
           jobs.length > 0 ? (
             <WButton
               variant="primary"
               size={40}
-              icon="check"
+              icon="shield-check"
               disabled={busy || count === 0}
               busy={busyId === "all"}
               onClick={onOkAll}
             >
-              {t("w.home.awaiting.okAll", { n: count })}
+              {t("gap.home.confirmAll", { n: count })}
             </WButton>
           ) : null
         }
@@ -77,13 +77,12 @@ export default function AwaitingOkCard({
         <EmptyLine>{t("w.home.awaiting.empty")}</EmptyLine>
       ) : (
         <WTableFrame>
-          <WTable minWidth={760} label={t("w.home.awaiting.table")}>
+          <WTable minWidth={720} label={t("w.home.awaiting.table")}>
             <WTHead>
               <WTh />
               <WTh>{t("w.home.col.no")}</WTh>
               <WTh>{t("w.home.col.customerVehicle")}</WTh>
               <WTh>{t("w.home.col.doneBy")}</WTh>
-              <WTh>{t("w.home.col.completed")}</WTh>
               <WTh align="right">{t("w.home.col.total")}</WTh>
               <WTh>{t("w.home.col.payment")}</WTh>
               <WTh align="right" />
@@ -106,7 +105,6 @@ export default function AwaitingOkCard({
                   </WTd>
                   <WTd>{named(job)}</WTd>
                   <WTd>{job.assignee ? <WPersonChip name={job.assignee} /> : null}</WTd>
-                  <WTd>{job.completed_at ? clock24(job.completed_at) : ""}</WTd>
                   <WTd align="right">{money(job.total)}</WTd>
                   <WTd>
                     <Payment job={job} t={t} />
@@ -120,7 +118,7 @@ export default function AwaitingOkCard({
                       busy={busyId === job.id}
                       onClick={() => onOk(job.id)}
                     >
-                      {t("w.home.ok")}
+                      {t("gap.home.confirm")}
                     </WButton>
                   </WTd>
                 </tr>

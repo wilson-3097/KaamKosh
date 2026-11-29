@@ -2,14 +2,18 @@
 // Methods, paths and bodies: docs/frontend-integration-notes.md section 1.
 
 import { apiError, toApiError } from "../errors.js";
+import { filterQuery } from "../filters.js";
 import { request, requestText } from "./http.js";
 import {
   decisionBody,
   normalizeAsk,
+  normalizeBill,
+  normalizeBrief,
   normalizeChat,
   normalizeCustomer,
   normalizeHealth,
   normalizeHeld,
+  normalizeHints,
   normalizeHisaab,
   normalizeJobDetail,
   normalizeJobs,
@@ -18,6 +22,8 @@ import {
   normalizePassport,
   normalizeSay,
   normalizeSummary,
+  normalizeToday,
+  normalizeWords,
 } from "./normalize.js";
 
 const part = (value) => encodeURIComponent(String(value));
@@ -45,7 +51,7 @@ function clipName(blob) {
 /** The multipart body of /api/say. A field the API would refuse as null or false is left out. */
 function sayForm(
   clientId,
-  { screen, source, text, audio, job_id, create, hold, in_cancel_window },
+  { screen, source, text, audio, job_id, create, hold, in_cancel_window, lang },
 ) {
   const form = new FormData();
   form.append("client_id", clientId);
@@ -58,6 +64,8 @@ function sayForm(
   if (create === true) form.append("create", "true");
   if (in_cancel_window === true) form.append("in_cancel_window", "true");
   if (hold === true) form.append("hold", "true");
+  // The language of the audio only: typed text needs none (the API reads it as it is).
+  if (audio && typeof lang === "string" && lang) form.append("lang", lang);
   return form;
 }
 
@@ -134,7 +142,12 @@ const CALLS = {
     await request("POST", "/api/logout", { token });
     return null;
   },
-  jobs: async ({ token }) => normalizeJobs(await request("GET", "/api/jobs", { token })),
+  jobs: async ({ token }, filters) => {
+    const query = filterQuery(filters);
+    return normalizeJobs(
+      await request("GET", query ? `/api/jobs?${query}` : "/api/jobs", { token }),
+    );
+  },
   job: async ({ token }, id) =>
     normalizeJobDetail(await request("GET", `/api/jobs/${part(id)}`, { token })),
   editJob: async ({ token, clientId }, id, edit) =>
@@ -144,6 +157,18 @@ const CALLS = {
         json: { client_id: clientId, field: edit?.field, value: edit?.value },
       }),
     ),
+  // A customer's phone or place has no PATCH field: the server reads it from a sentence said
+  // on the job's page ("number 98765 43210 hai", "jagah Rohini hai"), as the voice does.
+  editContact: async ({ token, clientId }, jobId, edit) => {
+    const value = String(edit?.value ?? "").trim();
+    const text = edit?.field === "phone" ? `number ${value} hai` : `jagah ${value} hai`;
+    return said(
+      await request("POST", "/api/say", {
+        token,
+        form: sayForm(clientId, { screen: "job", source: "typed", text, job_id: jobId }),
+      }),
+    );
+  },
   say: async ({ token, clientId }, payload) => {
     const response = await request("POST", "/api/say", {
       token,
@@ -210,17 +235,49 @@ const CALLS = {
     await request("POST", `/api/customers/${part(id)}/merge`, { token, json: { into } });
     return { merged: true, into };
   },
-  exportJobs: async ({ token }) => {
-    const { text, filename } = await requestText("GET", "/api/jobs/export.csv", { token });
+  exportJobs: async ({ token }, filters) => {
+    const query = filterQuery(filters);
+    const { text, filename } = await requestText(
+      "GET",
+      query ? `/api/jobs/export.csv?${query}` : "/api/jobs/export.csv",
+      { token },
+    );
     return {
       filename: filename ?? "kaamkosh-jobs.csv",
       blob: new Blob([text], { type: "text/csv;charset=utf-8" }),
     };
   },
   commitHeld: async ({ token }, heldId) =>
-    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/commit`, { token }), { team }),
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/commit`, { token }), {
+      team,
+      call: "commit",
+    }),
   cancelHeld: async ({ token }, heldId) =>
-    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/cancel`, { token }), { team }),
+    normalizeHeld(await request("POST", `/api/held/${part(heldId)}/cancel`, { token }), {
+      team,
+      call: "cancel",
+    }),
+  hints: async ({ token }, screen) =>
+    normalizeHints(await request("GET", `/api/hints?screen=${part(screen)}`, { token })),
+  brief: async ({ token }) => normalizeBrief(await request("GET", "/api/brief", { token })),
+  today: async ({ token }) => normalizeToday(await request("GET", "/api/today", { token })),
+  words: async ({ token }) => normalizeWords(await request("GET", "/api/words", { token })),
+  deleteWord: async ({ token }, word) => {
+    const params = new URLSearchParams({
+      entity: String(word?.entity),
+      id: String(word?.id),
+      alias: String(word?.alias),
+    });
+    await request("DELETE", `/api/words?${params}`, { token });
+    return { ok: true };
+  },
+  bill: async ({ token }, jobId, kind, options) => {
+    const params = new URLSearchParams({ kind: kind === "remind" ? "remind" : "bill" });
+    if (options?.lang) params.set("lang", options.lang);
+    return normalizeBill(
+      await request("GET", `/api/jobs/${part(jobId)}/bill?${params}`, { token }),
+    );
+  },
   signup: async (_ctx, body) =>
     request("POST", "/api/signup", { json: { name: body?.name, mobile: body?.mobile } }),
   signupVerify: async (_ctx, body) =>

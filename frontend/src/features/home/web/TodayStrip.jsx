@@ -1,6 +1,6 @@
-// The "Today" strip above the four tiles (en-web-meena-home): the server's one-line summary.
+// The brief strip above the day's figures (en-gap-web-home): the greeting and the server's
+// morning line, with the sparkle icon, on the mist background.
 import { Icon } from "@/components/ts/Icon.jsx";
-import { useT } from "@/i18n/index.jsx";
 
 const STRIP = {
   display: "flex",
@@ -9,19 +9,16 @@ const STRIP = {
   gap: "12px",
   padding: "14px 18px",
   borderRadius: "12px",
-  background: "var(--surface-subtle)",
+  background: "var(--primary-mist)",
   border: "1px solid var(--line)",
 };
-const LABEL = { fontSize: "14px", color: "var(--ink-muted)" };
 const LINE = { fontSize: "16px", fontWeight: "500" };
 
-/** TodayStrip({ line }): `line` is the sentence of `summary.today.line` in the screen language. */
+/** TodayStrip({ line }): `line` is the greeting and the brief sentence in the screen language. */
 export default function TodayStrip({ line }) {
-  const t = useT();
   return (
-    <div style={STRIP}>
-      <Icon name="calendar" size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
-      <span style={LABEL}>{t("date.today")}</span>
+    <div data-part="brief" style={STRIP}>
+      <Icon name="sparkle" size={18} stroke="var(--primary-text)" strokeWidth={1.75} />
       <span style={LINE}>{line}</span>
     </div>
   );

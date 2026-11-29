@@ -714,8 +714,8 @@ export const FIXTURES = {
   ),
   done: fixture(
     respond(
-      "cancel_held",
-      L("ठीक है, कुछ save नहीं हुआ।", "Okay, nothing saved."),
+      "mark_paid",
+      L("ठीक है, हो गया।", "Okay, done."),
       { kind: "done", can_undo: false },
       { receipt: receipt("done") },
     ),
@@ -776,3 +776,763 @@ export const FIXTURES = {
     }),
   ),
 };
+
+// ---- The gap screens (en-gap-states, en-gap-web-states and the voice artboards) ----
+// The new answer shape: heard, reply_lang, held, insight, refused and repeatPayment are always there.
+
+/** A SayResponse with the fields the seam always adds. */
+const answer = (intent, reply, card, more = {}) =>
+  respond(intent, reply, card, {
+    heard: null,
+    reply_lang: null,
+    held: null,
+    insight: null,
+    refused: null,
+    repeatPayment: false,
+    ...more,
+  });
+
+/** One entry of receipt.changes. */
+const ch = (field, label, before, after) => ({
+  field,
+  label,
+  from: before,
+  to: after,
+  before,
+  after,
+});
+const next = (action, more = {}) => ({ action, label: null, ...more });
+const warn = (code, text) => ({ code, text });
+const refused = (code, text) => ({ code, text });
+
+/** A failed receipt: nothing saved, the reason in the server's words. */
+const refusal = (intent, code, text, more = {}) =>
+  answer(
+    intent,
+    text,
+    { kind: "error", retry: false, doubt: more.doubt === true },
+    {
+      refused: refused(code, text),
+      receipt: receipt("failed", { reason: { code, text } }),
+      ...more.fields,
+    },
+  );
+
+const sharmaReadBack = L(
+  "Sharma ji, Swift: नए brake pad लगा दिए, 1500 रुपये, complete।",
+  "Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete.",
+);
+const SHARMA_SAID = "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di";
+const spanOf = (text, part, kind, value = null) => ({
+  start: text.indexOf(part),
+  end: text.indexOf(part) + part.length,
+  kind,
+  value,
+});
+const SHARMA_HEARD = {
+  text: SHARMA_SAID,
+  spans: [
+    spanOf(SHARMA_SAID, "Sharma ji ki Swift", "name"),
+    spanOf(SHARMA_SAID, "pandrah sau rupaye", "money", 1500),
+  ],
+};
+
+/** The sentence read back and waiting (en-gap-held, en-gap-web-held): 4 s of 5 s left. */
+export const HELD_RESPONSE = answer(
+  "update_job",
+  sharmaReadBack,
+  {
+    kind: "saved",
+    title: L("Save हो गया", "Saved"),
+    is_new: false,
+    job: j141,
+    line: null,
+    note: null,
+    amount: 1500,
+    amount_kind: "charged",
+    payment: null,
+    status: "completed",
+    old_amount: null,
+    changes: [],
+    can_undo: false,
+  },
+  {
+    held: { id: "held-1", line: sharmaReadBack, commit_after_ms: 5000 },
+    heard: SHARMA_HEARD,
+    reply_lang: "hi",
+    receipt: receipt("held", {
+      next: [next("commit", { held_id: "held-1" }), next("cancel", { held_id: "held-1" })],
+    }),
+  },
+);
+
+const savedReply = L(
+  "Sharma ji, Swift: नए brake pad लगा दिए, 1500 रुपये, complete। Save हो गया।",
+  "Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete. Saved.",
+);
+const savedSharma = (more = {}) =>
+  answer(
+    "update_job",
+    savedReply,
+    {
+      kind: "saved",
+      title: L("Save हो गया", "Saved"),
+      is_new: false,
+      job: j141,
+      line: null,
+      note: null,
+      amount: 1500,
+      amount_kind: "charged",
+      payment: null,
+      status: "completed",
+      old_amount: null,
+      changes: [],
+      can_undo: true,
+    },
+    { receipt: receipt("saved"), ...more },
+  );
+
+const GUPTA = L(
+  "Gupta ji: tubelight लगाई, 4000 रुपये मिले। Save हो गया।",
+  "Gupta ji: tubelight lagayi, ₹4,000 received. Saved.",
+);
+const guptaJob = job({
+  id: 90,
+  number: 90,
+  customer: "Gupta ji",
+  status: "completed",
+  total: 4000,
+  paid: 4000,
+  payment: "received",
+  assignee: "Imran",
+  work: L("tubelight लगाई", "tubelight lagayi"),
+});
+const MEHTA_REPLY = L(
+  "Mehta ji: amount 2400 से 3000 कर दिया। Save हो गया।",
+  "Mehta ji: amount ₹2,400 to ₹3,000. Saved.",
+);
+const mehtaJob = job({
+  id: 91,
+  number: 91,
+  customer: "Mehta ji",
+  status: "completed",
+  total: 3000,
+  payment: "pending",
+  assignee: "Imran",
+  work: L("geyser का thermostat बदला", "geyser ka thermostat badla"),
+});
+const correctionSolo = (more = {}) =>
+  answer(
+    "correct",
+    MEHTA_REPLY,
+    {
+      kind: "saved",
+      title: L("Save हो गया", "Saved"),
+      is_new: false,
+      job: mehtaJob,
+      line: null,
+      note: null,
+      amount: 3000,
+      amount_kind: "charged",
+      payment: null,
+      status: null,
+      old_amount: 2400,
+      changes: [],
+      can_undo: true,
+    },
+    {
+      receipt: receipt("saved", {
+        changes: [
+          ch("amount", L("रकम", "Amount"), 2400, 3000),
+          ch("due_amount", L("बाकी", "Still due"), 2400, 3000),
+        ],
+        warnings: [
+          warn(
+            "amount_unusual",
+            L(
+              "3000 रुपये आपके आम काम से बहुत ज़्यादा हैं।",
+              "₹3,000 is far from your usual for this kind of work.",
+            ),
+          ),
+        ],
+        next: [
+          next("say", { label: L("बिल भेजें", "Send bill"), hint: L("bill bhejo", "bill bhejo") }),
+          next("say", { label: L("याद दिलाएँ", "Remind"), hint: L("yaad dilao", "yaad dilao") }),
+          next("say", {
+            label: L("पैसे मिले", "Mark received"),
+            hint: L("paisa mil gaya", "paisa mil gaya"),
+          }),
+        ],
+      }),
+      transcript: L(
+        "Mehta ji का बिल 3000 था, ग़लती से 2400 लिखा।",
+        "Mehta ji ka bill 3000 tha, galti se 2400 likha.",
+      ),
+      ...more,
+    },
+  );
+const GUPTA_SAID = "Gupta ji ke yahan wiring 800, switch 200, total 1000, 600 mile";
+const KANNADA_SAID = "ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್, ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ, ಐನೂರು ರೂಪಾಯಿ ಬಂತು";
+const BENGALI_SAID = "শর্মা জি, দুইশো পঞ্চাশ টাকা বাকি";
+const NAMED_PADS = "ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ";
+const solo = { team: false, meName: "Imran" };
+
+/** One fixture per card of the gap artboards; names listed in specs/gap/CORE.md. Not in FIXTURES: the galleries and their tests keep to the earlier set. */
+export const GAP_FIXTURES = {
+  // 1, 4 · endings of the read-back
+  "held-cancelled": fixture(null, { ending: "cancelled" }),
+  "held-cancelled-voice": fixture(
+    answer(
+      "cancel_held",
+      L("ठीक है, कुछ save नहीं हुआ।", "Okay, nothing saved."),
+      { kind: "done", can_undo: false },
+      { receipt: receipt("done") },
+    ),
+  ),
+  "held-gave_up": fixture(null, { ending: "gave_up" }),
+  "held-no_answer": fixture(savedSharma(), { ending: "no_answer" }),
+  "held-drifted": fixture(
+    answer(
+      "answer",
+      L(
+        "बीच में job बदल गया, कुछ save नहीं हुआ। दोबारा बोलिए।",
+        "The job changed meanwhile. Nothing saved. Say it again.",
+      ),
+      { kind: "error", retry: false, doubt: true },
+    ),
+    { ending: "drifted" },
+  ),
+  // H · filler: no job, a reason
+  nothing_saved: fixture(
+    refusal(
+      "update_job",
+      "name_missing",
+      L(
+        "कुछ save करने को नहीं है। किसका job, क्या काम हुआ और कितना, बोलिए।",
+        "Nothing to save. Say whose job, what was done, and how much.",
+      ),
+      { doubt: true },
+    ),
+  ),
+  // H · discount by voice
+  discount: fixture(
+    answer(
+      "update_job",
+      L("Reddy ji, i20: 200 रुपये की छूट।", "Reddy ji, i20: ₹200 off."),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: job({
+          id: 92,
+          number: 92,
+          customer: "Reddy ji",
+          vehicle: "i20",
+          total: 2800,
+          assignee: "Raju",
+        }),
+        line: null,
+        note: null,
+        amount: 200,
+        amount_kind: "discount",
+        payment: null,
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      { receipt: receipt("saved", { changes: [ch("amount", L("कुल", "Total"), 3000, 2800)] }) },
+    ),
+  ),
+  // 17 · edit_field
+  edit_place: fixture(
+    answer(
+      "edit_field",
+      L("Sharma ji: जगह Sector 12 से Sector 14।", "Sharma ji: place Sector 12 to Sector 14."),
+      {
+        kind: "saved",
+        title: L("बदल दिया", "Changed"),
+        is_new: false,
+        job: s82,
+        line: null,
+        note: null,
+        amount: null,
+        amount_kind: null,
+        payment: null,
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      {
+        receipt: receipt("saved", {
+          changes: [ch("place", L("जगह", "Place"), "Sector 12", "Sector 14")],
+        }),
+      },
+    ),
+    solo,
+  ),
+  // 16 · ask_status
+  ask_status: fixture(
+    answer(
+      "ask_status",
+      L(
+        "Salim के पास चल रहा है। आख़िरी: gas refill करनी है। आज देना है।",
+        "In progress with Salim. Latest: gas refill karni hai. Due today.",
+      ),
+      {
+        kind: "answer",
+        about: null,
+        list: [
+          { title: "", subtitle: "", amount: null, payment: null, job_id: j140.id, job: j140 },
+        ],
+        can_undo: false,
+      },
+      { receipt: receipt("answered", { job: { id: 140, number: 140 } }) },
+    ),
+  ),
+  // 28 · locked job
+  edit_locked: fixture(
+    refusal(
+      "edit_field",
+      "job_locked",
+      L(
+        "ये job बंद है। अब सिर्फ़ Meena बदल सकती हैं। पेमेंट फिर भी लिख सकते हैं।",
+        "This job is closed. Only Meena can change it now. A payment can still be noted.",
+      ),
+    ),
+  ),
+  // 5 · repeat-payment guard
+  repeat_payment: fixture(
+    answer(
+      "update_job",
+      L(
+        "वही पेमेंट पहले से save है: Sharma ji, 1500 रुपये, 12:20 पर।",
+        "Same payment already saved: Sharma ji, ₹1,500 received at 12:20.",
+      ),
+      { kind: "error", retry: false, doubt: false },
+      {
+        repeatPayment: true,
+        transcript: L("Sharma ji 1500 mile", "Sharma ji 1500 mile"),
+        receipt: receipt("failed", { reason: { code: "failed" } }),
+      },
+    ),
+  ),
+  // C · payment on a closed job
+  payment_noted: fixture(
+    answer(
+      "update_job",
+      L(
+        "Sharma ji, Swift: बंद job 141 पर 1200 रुपये मिले। कुल 1200 ही रहा।",
+        "Sharma ji, Swift: ₹1,200 received on closed job 141. Total stays ₹1,200.",
+      ),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: { ...j141, status: "completed", confirmed: true },
+        line: null,
+        note: null,
+        amount: 1200,
+        amount_kind: "payment",
+        payment: "received",
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      { receipt: receipt("saved") },
+    ),
+  ),
+  // H · correction in a solo shop
+  correction_solo: fixture(
+    correctionSolo({
+      receipt: receipt("saved", { changes: [ch("amount", L("रकम", "Amount"), 2400, 3000)] }),
+    }),
+    solo,
+  ),
+  // 2, 3 · the correction with its receipt, the quiet note and the next chips (en-gap-receipt)
+  receipt_correction: fixture(
+    {
+      ...correctionSolo(),
+      response: {
+        ...correctionSolo().response,
+        heard: { text: "Mehta ji ka bill 3000 tha, galti se 2400 likha.", spans: [] },
+      },
+    },
+    solo,
+  ),
+  // 18 · schedule
+  schedule: fixture(
+    answer(
+      "schedule",
+      L(
+        "Patel ji, Innova: मंगलवार तक, Deepak को दिया।",
+        "Patel ji, Innova: due Tuesday, given to Deepak.",
+      ),
+      {
+        kind: "saved",
+        title: L("तय हो गया", "Scheduled"),
+        is_new: false,
+        job: j136,
+        line: null,
+        note: null,
+        amount: null,
+        amount_kind: null,
+        payment: null,
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      {
+        receipt: receipt("saved", {
+          changes: [
+            ch("due", L("देना है", "Due"), "2026-11-30", "2026-12-01"),
+            ch("assignee", L("किसके पास", "With"), "Raju", "Deepak"),
+          ],
+        }),
+      },
+    ),
+    { meName: "Meena" },
+  ),
+  // 16 · ask_mine
+  ask_mine: fixture(
+    answer(
+      "ask_mine",
+      L(
+        "आज 2 हो गए, 1 चल रहा है: 136 Patel ji · Innova।",
+        "2 done today, 1 in progress: 136 Patel ji · Innova.",
+      ),
+      { kind: "answer", about: null, list: [], can_undo: false },
+      { receipt: receipt("answered") },
+    ),
+  ),
+  // D · speech failing
+  speech_down: fixture(
+    answer(
+      "unknown",
+      L("नेटवर्क नहीं है।", "No network."),
+      { kind: "error", retry: true, doubt: false },
+      {
+        refused: refused("no_network", L("नेटवर्क नहीं है।", "No network.")),
+        receipt: receipt("failed", {
+          reason: { code: "no_network" },
+          next: [next("retry"), next("type")],
+        }),
+      },
+    ),
+  ),
+  // 6 · slow_down with its seconds
+  "slow_down-seconds": fixture(null, { localError: "slow_down", waitSeconds: 12 }),
+  // C · which job? for a payment
+  "which_job-payment": fixture(
+    answer(
+      "update_job",
+      L(
+        "Sharma ji के 2 job में पैसे बाकी हैं। ये 1500 रुपये किसके लिए हैं?",
+        "Sharma ji has 2 unpaid jobs. Which one is this ₹1,500 for?",
+      ),
+      {
+        kind: "question",
+        form: "pick",
+        choices: [
+          { title: "", job_id: 140, job: { ...j140, due_amount: 2000 }, text: "140" },
+          { title: "", job_id: 141, job: { ...j141, due_amount: 1500 }, text: "141" },
+        ],
+      },
+      { receipt: receipt("needs_input") },
+    ),
+  ),
+  // 20 · remove a job
+  remove_job: fixture(
+    answer(
+      "remove_job",
+      L(
+        "Gupta ji: tubelight लगाई, 400 रुपये हटाए। Undo से वापस आ जाएगा।",
+        "Gupta ji: tubelight lagayi, ₹400 removed. Undo brings it back.",
+      ),
+      { kind: "done", can_undo: true },
+      { receipt: receipt("done") },
+    ),
+    solo,
+  ),
+  // 19 · decide
+  decide: fixture(
+    answer(
+      "decide",
+      L(
+        "137 Fernandes, Pulsar: clutch wire, 350 रुपये। आवाज़ से मंज़ूर।",
+        "137 Fernandes, Pulsar: clutch wire, ₹350. Approved by voice.",
+      ),
+      { kind: "done", can_undo: true },
+      {
+        receipt: receipt("done", {
+          changes: [ch("decision", L("फ़ैसला", "Decision"), null, "approved")],
+        }),
+      },
+    ),
+    { meName: "Meena" },
+  ),
+  // 9, 29 · technician refusals in the server's words
+  not_allowed: fixture(
+    refusal(
+      "edit_field",
+      "not_allowed",
+      L(
+        "फ़ोन नंबर सिर्फ़ manager बदल सकते हैं। Meena से कहिए।",
+        "Only the manager can change a phone number. Tell Meena.",
+      ),
+    ),
+  ),
+  hisaab_not_yours: fixture(
+    refusal(
+      "ask_hisaab",
+      "not_allowed",
+      L(
+        "हिसाब manager का है। अपना काम जानने के लिए “mera aaj ka kaam” बोलिए।",
+        "Accounts are the manager’s. Ask “mera aaj ka kaam” for your own work.",
+      ),
+    ),
+  ),
+  // 3 · an unusual amount: a quiet note beside Undo
+  amount_unusual: fixture(
+    answer(
+      "update_job",
+      GUPTA,
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: guptaJob,
+        line: null,
+        note: null,
+        amount: 4000,
+        amount_kind: "charged",
+        payment: "received",
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      {
+        receipt: receipt("saved", {
+          warnings: [
+            warn(
+              "amount_unusual",
+              L(
+                "4000 रुपये आपके आम काम से बहुत ज़्यादा हैं।",
+                "₹4,000 is far from your usual for this kind of work.",
+              ),
+            ),
+          ],
+        }),
+      },
+    ),
+    solo,
+  ),
+  // D, H · advance with no bill yet
+  advance: fixture(
+    answer(
+      "update_job",
+      L(
+        "300 रुपये advance मिले। बिल तैयार हो तो बोलिए।",
+        "₹300 advance received. Say the bill when it is ready.",
+      ),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: { ...j141, total: 0, paid: 300, payment: "partial" },
+        line: null,
+        note: null,
+        amount: 300,
+        amount_kind: "payment",
+        payment: "partial",
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      {
+        receipt: receipt("saved", {
+          money: { total: 0, paid: 300, advance: 300, due_amount: 0, payment: "partial" },
+        }),
+      },
+    ),
+  ),
+  // 21 · other_one
+  other_one: fixture(
+    answer(
+      "other_one",
+      L(
+        "दूसरे job पर चला गया: 140 Sharma ji · WagonR।",
+        "Moved to the other job: 140 Sharma ji · WagonR.",
+      ),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: j140,
+        line: null,
+        note: null,
+        amount: null,
+        amount_kind: null,
+        payment: null,
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      { receipt: receipt("saved") },
+    ),
+  ),
+  // 15 · insight inside the voice reply
+  insight: fixture(
+    answer(
+      "ask_hisaab",
+      L(
+        "अक्टूबर: 26 job से 16,900 रुपये कमाए।",
+        "₹16,900 earned from 26 jobs. ₹3,800 on parts, ₹13,100 kept.",
+      ),
+      { kind: "answer", about: null, list: [], can_undo: false },
+      {
+        insight: {
+          reply: L(
+            "अक्टूबर: 26 job से 16,900 रुपये कमाए। 3,800 parts पर, 13,100 बचे।",
+            "₹16,900 earned from 26 jobs. ₹3,800 on parts, ₹13,100 kept.",
+          ),
+          result: {
+            kind: "figures",
+            period: {
+              from: "2026-10-01",
+              to: "2026-10-31",
+              label_hi: "अक्टूबर",
+              label_en: "October",
+            },
+            figures: [{ measure: "earned", value: 16900 }],
+            jobs: 26,
+          },
+        },
+        receipt: receipt("answered"),
+      },
+    ),
+    { meName: "Meena" },
+  ),
+  // heard spans (en-gap-heard-spans): part paid, with its lines
+  heard_spans: fixture(
+    answer(
+      "update_job",
+      L(
+        "Gupta ji: कुल 1000 रुपये, 600 मिले, 400 बाकी। Save हो गया।",
+        "Gupta ji: total ₹1,000, ₹600 received, ₹400 due. Saved.",
+      ),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: { ...guptaJob, total: 1000, paid: 600, payment: "partial", due_amount: 400 },
+        line: null,
+        note: null,
+        amount: 1000,
+        amount_kind: "total",
+        payment: "partial",
+        status: null,
+        old_amount: null,
+        changes: [],
+        can_undo: true,
+      },
+      {
+        heard: {
+          text: GUPTA_SAID,
+          spans: [
+            spanOf(GUPTA_SAID, "Gupta ji", "name"),
+            { ...spanOf(GUPTA_SAID, "800", "money", 800) },
+            { ...spanOf(GUPTA_SAID, "200", "money", 200) },
+            { ...spanOf(GUPTA_SAID, "1000", "money", 1000) },
+            { ...spanOf(GUPTA_SAID, "600", "money", 600) },
+          ],
+        },
+        receipt: receipt("saved", {
+          items: [
+            { id: 1, description: "Wiring", amount: 800, minutes: null },
+            { id: 2, description: "Switch", amount: 200, minutes: null },
+          ],
+          money: { total: 1000, paid: 600, advance: 0, due_amount: 400, payment: "partial" },
+        }),
+      },
+    ),
+    solo,
+  ),
+  // F · Kannada said, English reply
+  lang_heard: fixture(
+    answer(
+      "update_job",
+      L(
+        "Sharma ji, Swift: ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ, ₹500 received. Saved.",
+        `Sharma ji, Swift: ${NAMED_PADS}, ₹500 received. Saved.`,
+      ),
+      {
+        kind: "saved",
+        title: L("Save हो गया", "Saved"),
+        is_new: false,
+        job: j141,
+        line: L(NAMED_PADS, NAMED_PADS),
+        note: null,
+        amount: 500,
+        amount_kind: "charged",
+        payment: "received",
+        status: null,
+        old_amount: null,
+        changes: [
+          change("work_done", L(NAMED_PADS, NAMED_PADS)),
+          change("amount", 500),
+          change("payment", "received"),
+        ],
+        can_undo: true,
+      },
+      {
+        heard: {
+          text: KANNADA_SAID,
+          spans: [
+            spanOf(KANNADA_SAID, "ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್", "name"),
+            spanOf(KANNADA_SAID, "ಐನೂರು ರೂಪಾಯಿ", "money", 500),
+          ],
+        },
+        reply_lang: "en",
+        receipt: receipt("saved"),
+      },
+    ),
+    { speechLang: "kn" },
+  ),
+  // F · set to Tamil, spoke Bengali: not understood
+  lang_wrong: fixture(
+    answer(
+      "unknown",
+      L("समझ नहीं आया, दोबारा बोलिए।", "Didn’t understand, please say again."),
+      { kind: "error", retry: false, doubt: false },
+      {
+        heard: { text: BENGALI_SAID, spans: [] },
+        refused: refused(
+          "not_understood",
+          L("समझ नहीं आया, दोबारा बोलिए।", "Didn’t understand, please say again."),
+        ),
+        receipt: receipt("failed", { reason: { code: "not_understood" } }),
+      },
+    ),
+    { speechLang: "ta" },
+  ),
+};
+
+/** The sample example sentences of en-gap-hints and en-gap-web-hints (the server sends the real ones). */
+export const HINTS_SAMPLE = [
+  {
+    say: L("Gupta ji ke yahan fan lagaya, 300 liye", "Gupta ji ke yahan fan lagaya, 300 liye"),
+    why: null,
+  },
+  {
+    say: L("Sharma ji ke yahan pehle kya kiya tha?", "Sharma ji ke yahan pehle kya kiya tha?"),
+    why: null,
+  },
+  { say: L("Pichhle mahine kitna kamaya?", "Pichhle mahine kitna kamaya?"), why: null },
+];

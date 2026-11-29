@@ -78,7 +78,12 @@ vi.mock("@/features/hisaab/mobile/MobileHisaab.jsx", () => ({ default: () => "Mo
 vi.mock("@/features/hisaab/web/WebHisaab.jsx", () => ({ default: () => "WebHisaab" }));
 vi.mock("@/features/ask/mobile/MobileAsk.jsx", () => ({ default: () => "MobileAsk" }));
 vi.mock("@/features/ask/web/WebAsk.jsx", () => ({ default: () => "WebAsk" }));
+vi.mock("@/features/customer/mobile/MobileCustomer.jsx", () => ({
+  default: () => "MobileCustomer",
+}));
 vi.mock("@/features/customer/web/WebCustomer.jsx", () => ({ default: () => "WebCustomer" }));
+vi.mock("@/features/words/mobile/MobileWords.jsx", () => ({ default: () => "MobileWords" }));
+vi.mock("@/features/words/web/WebWords.jsx", () => ({ default: () => "WebWords" }));
 vi.mock("@/features/mywork/mobile/MobileMyWork.jsx", () => ({ default: () => "MobileMyWork" }));
 vi.mock("@/features/mywork/web/WebMyWork.jsx", () => ({ default: () => "WebMyWork" }));
 
@@ -402,13 +407,8 @@ describe("addresses", () => {
     expect(path()).toBe("/jobs/5");
   });
 
-  it.each([
-    [{ data: { jobs: [{ id: 11 }, { id: 3 }] }, error: null }, "/jobs/11"],
-    [{ data: { jobs: [] }, error: null }, "/jobs"],
-    [{ data: undefined, error: Object.assign(new Error("x"), { code: "not_found" }) }, "/jobs"],
-  ])("opens the newest job of a phone customer (%#)", async (customer, expected) => {
-    queries.customer = customer;
-    await expectAt("/customers/8", { me: person("solo") }, expected);
+  it("shows the customer page itself on the phone", async () => {
+    await expectAt("/customers/8", { me: person("solo") }, "MobileCustomer");
   });
 
   it.each([
@@ -518,5 +518,25 @@ describe("sections", () => {
     expect(sectionAt("/hisaab")).toBe("hisaab");
     expect(sectionAt("/jobsx")).toBeNull();
     expect(sectionAt("/p/abc")).toBeNull();
+  });
+});
+
+describe("/words", () => {
+  it.each(["solo", "manager"])("is open to a %s: the phone page, the web page", async (role) => {
+    open("/words", { me: person(role) });
+    expect(await screen.findByText("MobileWords")).toBeTruthy();
+    cleanup();
+    open("/words", { me: person(role), wide: true });
+    expect(await screen.findByText("WebWords")).toBeTruthy();
+  });
+
+  it("sends a technician to the jobs", async () => {
+    open("/words", { me: person("technician") });
+    await waitFor(() => expect(path()).toBe("/jobs"));
+  });
+
+  it("asks someone signed out to log in first", async () => {
+    open("/words");
+    await waitFor(() => expect(path()).toBe("/login"));
   });
 });

@@ -1,6 +1,6 @@
 // /pending on a phone (a solo worker, and a manager): imran-pending.
 import { useMutation } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
@@ -8,6 +8,7 @@ import { MetricLg } from "@/components/ts/m/MMetric.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { pendingOf } from "@/data/derive.js";
 import { useJobs } from "@/data/queries.js";
+import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import {
   LoadFailed,
   LoadingBlocks,
@@ -35,6 +36,7 @@ export default function MobilePending() {
   const jobs = query.data?.jobs;
   const pending = pendingOf(jobs ?? []);
   const team = useIsTeam();
+  const [remindId, setRemindId] = useState(null);
 
   const paid = useMutation({
     mutationFn: (id) => api.markPaid(id),
@@ -78,6 +80,7 @@ export default function MobilePending() {
               busy={paid.isPending && paid.variables === job.id}
               disabled={paid.isPending}
               onPaid={(id) => paid.mutate(id)}
+              onRemind={setRemindId}
             />
             {paid.isError && paid.variables === job.id ? (
               <MErrorLine icon={paid.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
@@ -95,6 +98,12 @@ export default function MobilePending() {
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
       <PageTitle24>{t("m.solo.pendingMoney")}</PageTitle24>
       {content}
+      <BillSheet
+        open={remindId !== null}
+        onClose={() => setRemindId(null)}
+        jobId={remindId}
+        kind="remind"
+      />
     </MobileShell>
   );
 }

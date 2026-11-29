@@ -1,6 +1,7 @@
 // Values shared by more than one kit file. Colours are token variables (src/index.css).
 
-export const FONT = "Inter, 'Noto Sans Devanagari', system-ui, sans-serif";
+export const FONT =
+  "Inter, 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Bengali', 'Noto Sans Tamil', system-ui, sans-serif";
 export const SERIF = "'Instrument Serif', 'Iowan Old Style', Georgia, serif";
 export const SCRIM = "rgba(16,16,16,0.5)";
 export const SCRIM_WEB = "rgba(16,16,16,0.55)";

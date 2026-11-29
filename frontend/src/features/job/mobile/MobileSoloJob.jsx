@@ -1,12 +1,13 @@
 // /jobs/:id for a solo worker on a phone: imran-job.
 import { useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
+import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import {
   AsSaidBox,
   LoadFailed,
@@ -19,6 +20,7 @@ import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dateTime, money, monthDay } from "@/lib/format.js";
 import FieldEditSheet from "./FieldEditSheet.jsx";
+import { BillActions, BillCard, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
 
 const BODY = { padding: "20px", gap: "12px" };
 // en-imran-job: the title and the time under it.
@@ -74,6 +76,8 @@ export default function MobileSoloJob() {
   const { openTyping } = useVoice();
   const query = useJob(jobId);
   const [editing, setEditing] = useState(null);
+  const [bill, setBill] = useState(null);
+  const navigate = useNavigate();
 
   if (!Number.isInteger(jobId) || jobId <= 0) return <Navigate to="/jobs" replace />;
   const code = query.error?.code;
@@ -118,15 +122,24 @@ export default function MobileSoloJob() {
       body={BODY}
       footer={dock}
       overlay={
-        editing ? (
-          <FieldEditSheet
-            key={editing}
-            job={job}
-            field={editing}
-            current={editing === "amount" ? String(job.total) : customer}
-            onClose={() => setEditing(null)}
+        <>
+          {editing ? (
+            <FieldEditSheet
+              key={editing}
+              job={job}
+              field={editing}
+              current={editing === "amount" ? String(job.total) : customer}
+              subtitle={[title, work ? pick.line(work) : null].filter(Boolean).join(" · ")}
+              onClose={() => setEditing(null)}
+            />
+          ) : null}
+          <BillSheet
+            open={Boolean(bill)}
+            kind={bill ?? "bill"}
+            jobId={jobId}
+            onClose={() => setBill(null)}
           />
-        ) : null
+        </>
       }
     >
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
@@ -170,6 +183,9 @@ export default function MobileSoloJob() {
           {value(PAY_KEY[job.payment] ? t(PAY_KEY[job.payment]) : NONE, openTyping)}
         </MFieldRow>
       </MRowList>
+      <BillCard detail={detail} />
+      <BillActions job={job} onOpen={setBill} />
+      <ChangesCard detail={detail} />
       {earlier.length > 0 ? (
         <>
           <SectionTitle17 top="4">{t("m.solo.earlierHere", { n: earlier.length })}</SectionTitle17>
@@ -186,6 +202,7 @@ export default function MobileSoloJob() {
           </MRowList>
         </>
       ) : null}
+      <RemoveButton job={job} onRemoved={() => navigate("/jobs", { replace: true })} />
     </MobileShell>
   );
 }

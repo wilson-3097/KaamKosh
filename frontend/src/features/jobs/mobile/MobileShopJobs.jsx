@@ -1,13 +1,18 @@
-// /jobs for a team (technician or manager) on the phone: the shop's open job cards (raju-jobs).
+// /jobs for a team (technician or manager) on the phone: "Job cards" with its tabs, the search box,
+// the Filter button and sheet, one chip per active filter, the jobs by day (or one flat list for an
+// amount sort), and "No jobs match" (en-gap-jobs-filtered, en-gap-filter-sheet, en-gap-sort-flat,
+// en-gap-filter-empty, en-gap-tech-jobs, en-gap-tech-filter). A technician never sees money.
+import { Fragment, useMemo, useState } from "react";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
-import { MJobCard } from "@/components/ts/m/MJobCard.jsx";
-import { ListTitle22 } from "@/components/ts/m/MTitles.jsx";
-import { filterShop } from "@/data/derive.js";
+import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
+import { clearFilters, isNarrowed, withFilter } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
-import { useT } from "@/i18n/index.jsx";
+import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
+import { DayHeading, TabRow, TeamJobCard, TechNote } from "./teamParts.jsx";
 
 const BODY = { padding: "20px", gap: "12px" };
 
@@ -45,23 +50,108 @@ function LoadFailed({ error, onRetry }) {
   );
 }
 
+/** The rows of the list in the groups the API made; `flat` has one group and no heading. */
+function Groups({ data, money, now }) {
+  const { lang } = useLang();
+  const byId = new Map(data.jobs.map((job) => [job.id, job]));
+  return data.groups.map((group) => (
+    <Fragment key={group.day || "flat"}>
+      {data.flat ? null : <DayHeading>{pickLine(lang, group.label)}</DayHeading>}
+      {group.ids
+        .map((id) => byId.get(id))
+        .filter(Boolean)
+        .map((job) => (
+          <TeamJobCard key={job.id} job={job} money={money} flat={data.flat} now={now} />
+        ))}
+    </Fragment>
+  ));
+}
+
 /**
- * Raju's and Salim's list, and Meena's "Job cards" (raju-jobs): the open jobs of the whole shop
- * in the order the API sends, each a card that opens the job.
+ * Raju's and Salim's list, and Meena's "Job cards": every job of the shop, by day, narrowed by
+ * the tab, the search words and the filters that live in the page's URL.
  */
 export default function MobileShopJobs() {
   const t = useT();
-  const query = useJobs();
-  const jobs = query.data ? filterShop(query.data.jobs, "open") : null;
+  const { filters, set, role } = useJobFilters();
+  const technician = role === "technician";
+  const [sheet, setSheet] = useState(false);
+  const query = useJobs(filters);
+  // The unfiltered list gives the names to give jobs to and to name a customer chip.
+  const everything = useJobs();
+  const data = query.data;
+  const counts = data?.counts;
+
+  const people = useMemo(() => {
+    const names = new Set();
+    for (const job of everything.data?.jobs ?? []) if (job.assignee) names.add(job.assignee);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [everything.data]);
+  const customers = useMemo(() => {
+    const names = {};
+    for (const job of everything.data?.jobs ?? []) {
+      if (job.customer_id) names[job.customer_id] = job.customer;
+    }
+    return names;
+  }, [everything.data]);
+
+  const mineTab = technician && filters.assignee === "me" && !filters.tab;
+  const tabs = [
+    technician && {
+      id: "mine",
+      label: t("gap.jm.tab.mine"),
+      count: counts?.mine,
+      on: mineTab,
+      onClick: () => set(withFilter({ ...filters, tab: undefined }, { assignee: "me" })),
+    },
+    {
+      id: "all",
+      label: t("gap.jm.tab.all"),
+      count: counts?.all,
+      on: !filters.tab && !mineTab,
+      onClick: () =>
+        set(
+          withFilter(
+            { ...filters, tab: undefined },
+            technician && filters.assignee === "me" ? { assignee: null } : {},
+          ),
+        ),
+    },
+    !technician && {
+      id: "pending",
+      label: t("gap.jm.tab.pending"),
+      count: counts?.pending,
+      on: filters.tab === "pending",
+      onClick: () => set({ ...filters, tab: "pending" }),
+    },
+    {
+      id: "this_week",
+      label: t("gap.jm.tab.week"),
+      count: counts?.this_week,
+      on: filters.tab === "this_week",
+      onClick: () => set({ ...filters, tab: "this_week" }),
+    },
+  ].filter(Boolean);
+
+  const clearRows = () => set(clearFilters(filters));
+  const clearAll = () => set({});
+  const narrowed = isNarrowed(filters);
+  const shown = data ? data.shown : null;
 
   let content;
-  if (jobs) {
-    content =
-      jobs.length === 0 ? (
-        <p style={EMPTY}>{t("m.shop.jobs.empty")}</p>
-      ) : (
-        jobs.map((job) => <MJobCard key={job.id} job={job} />)
-      );
+  if (data && data.jobs.length === 0) {
+    content = narrowed ? (
+      <NoMatch onClear={clearAll} />
+    ) : (
+      <p style={EMPTY}>{t("m.shop.jobs.empty")}</p>
+    );
+  } else if (data) {
+    content = (
+      <>
+        <Groups data={data} money={!technician} now={new Date()} />
+        {technician ? <TechNote>{t("gap.jm.techNote")}</TechNote> : null}
+      </>
+    );
   } else if (query.isError) {
     content = <LoadFailed error={query.error} onRetry={() => query.refetch()} />;
   } else {
@@ -70,8 +160,31 @@ export default function MobileShopJobs() {
 
   return (
     <MobileShell body={BODY} footer={<VoiceDock screen="jobs" />}>
-      <ListTitle22 count={jobs ? jobs.length : null}>{t("m.shop.jobs.title")}</ListTitle22>
+      <PageTitle22>{t("nav.jobCards")}</PageTitle22>
+      <TabRow tabs={tabs} />
+      <SearchBar
+        filters={filters}
+        onOpen={() => setSheet(true)}
+        onSearch={(q) => set({ ...filters, q }, { replace: true })}
+      />
+      <ChipRow
+        filters={filters}
+        role={role}
+        shown={shown}
+        names={customers}
+        onChange={(next) => set(next)}
+        onClear={clearRows}
+        showClear={!(data && data.jobs.length === 0)}
+      />
       {content}
+      <FilterSheet
+        open={sheet}
+        onClose={() => setSheet(false)}
+        filters={filters}
+        role={role}
+        people={people}
+        onApply={(next) => set(next)}
+      />
     </MobileShell>
   );
 }

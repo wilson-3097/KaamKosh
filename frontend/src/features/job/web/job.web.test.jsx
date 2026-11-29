@@ -242,13 +242,13 @@ describe("WebShopJob on the canvas job", () => {
     expect(backLink().getAttribute("href")).toBe("/jobs?filter=late&q=sh");
   });
 
-  it("draws the stat strip: With, Due, Total, Payment", () => {
+  it("draws the stat strip: With, Due, Total, Balance due", () => {
     show();
     const label = (name) => screen.getAllByText(name)[0];
     expect(label("With").parentElement.textContent).toBe("WithRaju");
     expect(label("Due").parentElement.textContent).toBe("DueSun, Nov 29");
     expect(label("Total").parentElement.textContent).toBe("Total₹1,200");
-    expect(label("Payment").parentElement.textContent).toBe("PaymentReceived");
+    expect(label("Balance due").parentElement.textContent).toBe("Balance due₹0");
   });
 
   it("draws the complaint card", () => {
@@ -303,14 +303,13 @@ describe("WebShopJob on the canvas job", () => {
     expect(screen.queryByRole("button", { name: "Show removed" })).toBeNull();
   });
 
-  it("draws the Money card: estimate not added, charged with the old amount, payment, total", () => {
+  it("draws the estimate under a total that is not there yet", () => {
+    const detail = canvasJob();
+    detail.job = { ...detail.job, total: 0, paid: 0, due_amount: 0, amount_kind: "estimate" };
+    detail.job.estimate = { amount: 1500, update_id: 1, at: at("10:42") };
+    world.detail = detail;
     show();
-    const card = screen.getByText("Money").closest("[data-card]");
-    expect(within(card).getByText("· not added")).toBeTruthy();
-    expect(card.textContent).toContain("Estimate₹1,500 · not added");
-    expect(card.textContent).toContain("Charged₹1,500 ₹1,200");
-    expect(card.textContent).toContain("Payment₹1,200 received");
-    expect(within(card).getByText("Total").nextSibling.textContent).toBe("₹1,200");
+    expect(screen.getByText("Estimate ₹1,500 · not added")).toBeTruthy();
   });
 
   it("draws the Confirmed card and the Earlier visits", () => {
@@ -353,7 +352,7 @@ describe("WebShopJob on the canvas job", () => {
     expect(screen.getByRole("button", { name: "हटाए हुए दिखाएँ" })).toBeTruthy();
     expect(screen.getByText("Meena ने OK दिया, शनि 18:05")).toBeTruthy();
     expect(screen.getByText("मालिक की पुष्टि", { selector: "span" })).toBeTruthy();
-    expect(screen.getByText("पैसा")).toBeTruthy();
+    expect(screen.getAllByText("बाकी").length).toBeGreaterThan(0);
     expect(screen.getByText(/खर्चे की मंज़ूरी · Meena ने OK किया, /)).toBeTruthy();
     expect(screen.getByText("पेमेंट कुल में नहीं जुड़ता।")).toBeTruthy();
   });

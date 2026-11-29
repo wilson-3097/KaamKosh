@@ -19,8 +19,8 @@ vi.mock("@/data/queries.js", async (original) => {
   const real = await original();
   return {
     ...real,
-    useJobs: () => {
-      const live = real.useJobs();
+    useJobs: (filters) => {
+      const live = real.useJobs(filters);
       return world.fail
         ? { ...live, data: undefined, isError: true, error: new Error("x"), refetch: world.fail }
         : live;
@@ -74,38 +74,39 @@ describe("WebShopJobs as a technician", () => {
     await rowsLoaded();
     expect(screen.getByRole("heading", { name: "Job cards" })).toBeTruthy();
     expect(screen.getByText(/Meena Service Centre · /)).toBeTruthy();
-    const open = screen.getByRole("button", { name: /^Open/ });
-    expect(open.getAttribute("aria-pressed")).toBe("true");
-    expect(within(open).getByText("7")).toBeTruthy();
-    for (const name of ["New", "In progress", "Waiting for parts", "Late", "Completed today"]) {
-      expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
-    }
+    const mine = screen.getByRole("button", { name: /^Mine/ });
+    expect(mine.getAttribute("aria-pressed")).toBe("true");
+    expect(within(mine).getByText("3")).toBeTruthy();
+    expect(within(screen.getByRole("button", { name: /^All/ })).getByText("14")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^This week/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Late/ })).toBeNull();
+    expect(rows().sort()).toEqual(["135", "138", "141"]);
     expect(screen.queryByRole("group", { name: "Job cards" })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Sentence" })).toBeTruthy();
   });
 
   it("links every row to its job and hands the list address on", async () => {
-    show({ path: "/jobs?filter=late" });
+    show({ path: "/jobs?tab=all" });
     await rowsLoaded();
     const link = screen.getAllByRole("link", { name: /Patel ji · Alto/ })[0];
     expect(link.getAttribute("href")).toBe("/jobs/136");
   });
 
-  it("filters with ?filter= and writes the tab back", async () => {
+  it("changes the tab with ?tab= and writes it back", async () => {
     show();
     await rowsLoaded();
-    expect(rows()).toHaveLength(7);
-    fireEvent.click(screen.getByRole("button", { name: /^Late/ }));
-    expect(screen.getByTestId("where").textContent).toBe("/jobs?filter=late");
-    expect(rows().sort()).toEqual(["136", "139"]);
-    fireEvent.click(screen.getByRole("button", { name: /^Open/ }));
+    expect(rows()).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/jobs?tab=all");
+    await waitFor(() => expect(rows()).toHaveLength(14));
+    fireEvent.click(screen.getByRole("button", { name: /^Mine/ }));
     expect(screen.getByTestId("where").textContent).toBe("/jobs");
   });
 
   it("opens on the tab named in the address", async () => {
-    show({ path: "/jobs?filter=waiting_parts" });
-    await rowsLoaded();
-    expect(rows().sort()).toEqual(["137", "138", "139"]);
+    show({ path: "/jobs?tab=all" });
+    await waitFor(() => expect(rows()).toHaveLength(14));
+    expect(screen.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("searches by name, plate or number with ?q=", async () => {
@@ -113,18 +114,18 @@ describe("WebShopJobs as a technician", () => {
     await rowsLoaded();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Bolero" } });
     expect(screen.getByTestId("where").textContent).toBe("/jobs?q=Bolero");
-    expect(rows()).toEqual(["135"]);
+    await waitFor(() => expect(rows()).toEqual(["135"]));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
+    expect(await screen.findByText("No jobs match")).toBeTruthy();
     expect(rows()).toEqual([]);
-    expect(screen.getByText("No job card matches.")).toBeTruthy();
   });
 
-  it("marks a late job: due day in red words and the Late badge", async () => {
-    show({ path: "/jobs?filter=late" });
+  it("marks a late job: the server's due label and the Late badge", async () => {
+    show({ path: "/jobs?tab=all" });
     await rowsLoaded();
     const row = document.querySelector('tr[data-job="139"]');
     expect(within(row).getByText("Late")).toBeTruthy();
-    expect(within(row).getByText("Nov 25")).toBeTruthy();
+    expect(within(row).getByText("Yesterday")).toBeTruthy();
   });
 
   it("shows With you: the open jobs of the signed-in technician", async () => {
@@ -143,7 +144,7 @@ describe("WebShopJobs as a technician", () => {
     show({ voice: "history-shop" });
     await rowsLoaded();
     expect(document.querySelector('tr[data-job="141"]').hasAttribute("data-highlight")).toBe(true);
-    expect(document.querySelector('tr[data-job="140"]').hasAttribute("data-highlight")).toBe(false);
+    expect(document.querySelector('tr[data-job="138"]').hasAttribute("data-highlight")).toBe(false);
     expect(screen.getByText("Earlier visits · Swift")).toBeTruthy();
     expect(screen.queryByText("With you")).toBeNull();
   });
@@ -158,9 +159,10 @@ describe("WebShopJobs as a technician", () => {
   it("speaks Hindi: tabs, columns and the subtitle", async () => {
     show({ lang: "hi" });
     await rowsLoaded();
-    expect(screen.getByRole("button", { name: /^खुले/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^आज Complete/ })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "शिकायत या नया update" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^मेरे/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^सब/ })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "ताज़ा" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
     expect(screen.getByText(/Meena Service Centre · /)).toBeTruthy();
     expect(screen.getByText("आपके पास")).toBeTruthy();
   });
@@ -237,10 +239,9 @@ describe("WebShopJobs as a manager", () => {
     await cardsLoaded();
     fireEvent.click(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByTestId("where").textContent).toBe("/jobs?view=table");
-    await rowsLoaded();
-    expect(rows()).toHaveLength(7);
+    await waitFor(() => expect(rows()).toHaveLength(7));
     expect(screen.getByRole("button", { name: /^Open/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
     expect(screen.getByTestId("where").textContent).toBe("/jobs?view=board");
     await cardsLoaded();

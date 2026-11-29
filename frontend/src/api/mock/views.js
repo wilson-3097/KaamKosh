@@ -636,12 +636,12 @@ const csvCell = (value) => {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-/** The CSV of every job of the shop: one header line and one line per job. */
-export function jobsCsv(db, shop, today) {
+/** The CSV of these job rows: one header line and one line per job. */
+export function csvOfJobs(rows) {
   const lines = [
     ["Job", "Date", "Customer", "Vehicle", "Work", "Status", "Total", "Paid", "Due", "Payment"],
   ];
-  for (const j of listJobs(db, shop, today)) {
+  for (const j of rows) {
     lines.push([
       j.number,
       j.at.slice(0, 10),
@@ -657,3 +657,6 @@ export function jobsCsv(db, shop, today) {
   }
   return `${lines.map((line) => line.map(csvCell).join(",")).join("\n")}\n`;
 }
+
+/** The CSV of every job of the shop. */
+export const jobsCsv = (db, shop, today) => csvOfJobs(listJobs(db, shop, today));

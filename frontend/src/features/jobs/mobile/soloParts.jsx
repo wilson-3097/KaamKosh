@@ -156,7 +156,7 @@ export function PayBadge({ payment }) {
 export function DayCard({ label, children }) {
   return (
     <MCard pad="16" gap="4">
-      <div style={DAY_HEAD}>{label}</div>
+      {label ? <div style={DAY_HEAD}>{label}</div> : null}
       {children}
     </MCard>
   );
@@ -217,7 +217,7 @@ export function AsSaidBox({ children }) {
 }
 
 /** A pending job and its Mark received button (en-imran-pending). */
-export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid }) {
+export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid, onRemind }) {
   const t = useT();
   const pick = usePick();
   return (
@@ -240,6 +240,11 @@ export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid })
       >
         {t("m.solo.markReceived")}
       </MButton>
+      {onRemind ? (
+        <MButton variant="secondary" size="48" icon="clock" onClick={() => onRemind(job.id)}>
+          {t("gap.home.remind")}
+        </MButton>
+      ) : null}
     </MCard>
   );
 }

@@ -3,6 +3,7 @@
 // `useMutation`s; after a save the voice provider invalidates these keys.
 
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { filterKey } from "@/api/filters.js";
 import { api } from "@/api/index.js";
 import { useSession } from "@/session/index.jsx";
 import { costRequestsOf } from "./derive.js";
@@ -17,10 +18,22 @@ function usePollMs() {
   return (me?.features ?? []).includes("refresh") ? REFRESH_MS : false;
 }
 
-/** The shop's jobs. */
-export function useJobs() {
+/**
+ * The shop's jobs: the whole list, or filtered (see data/jobFilters.js). The answer has `jobs`,
+ * the tab `counts` of the whole shop, the day `groups` and `shown`. With no filters the key is
+ * `["jobs"]`, as it always was; filtered lists are `["jobs", <query>]`. Switching filters keeps
+ * the old list on screen until the new one is in.
+ * @param {import("@/api/filters.js").JobFilters} [filters]
+ */
+export function useJobs(filters) {
   const refetchInterval = usePollMs();
-  return useQuery({ queryKey: KEYS.jobs, queryFn: () => api.jobs(), refetchInterval });
+  const filtered = filterKey(filters) !== "";
+  return useQuery({
+    queryKey: filtered ? KEYS.jobsFiltered(filters) : KEYS.jobs,
+    queryFn: () => api.jobs(filters),
+    refetchInterval,
+    placeholderData: filtered ? keepPreviousData : undefined,
+  });
 }
 
 /** One job in full; waits for a whole-number id. */
@@ -75,6 +88,61 @@ export function useCustomer(id) {
     queryKey: KEYS.customer(number),
     queryFn: () => api.customer(number),
     enabled: Number.isInteger(number) && number > 0,
+  });
+}
+
+/**
+ * "Try saying" sentences for a screen: `{ screen, hints: [{ say, why }] }`.
+ * @param {"first_run" | "jobs" | "job" | "hisaab" | "ask"} screen
+ * @param {{ enabled?: boolean }} [options] false waits (for example until the panel opens)
+ */
+export function useHints(screen, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: KEYS.hints(screen),
+    queryFn: () => api.hints(screen),
+    enabled: Boolean(screen) && enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** The morning line under the greeting: `{ line, due_today, late, pending_total, pending_jobs, say }`. */
+export function useBrief() {
+  return useQuery({ queryKey: KEYS.brief, queryFn: () => api.brief() });
+}
+
+/** The value strip: `{ sentences, jobs_saved, money, taps_saved, line, month }`. */
+export function useToday() {
+  return useQuery({ queryKey: KEYS.today, queryFn: () => api.today() });
+}
+
+/**
+ * The words the shop taught the app. Only for a manager or a solo worker: a technician's read is
+ * refused, so pass `enabled: false` for them.
+ * @param {{ enabled?: boolean }} [options]
+ */
+export function useWords({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: KEYS.words,
+    queryFn: () => api.words(),
+    enabled,
+    retry: false,
+  });
+}
+
+/**
+ * The bill or reminder message of a job, ready to copy or send. Read when `enabled` (open the
+ * preview sheet, then turn it on); the text is the server's.
+ * @param {number | string} jobId
+ * @param {"bill" | "remind"} kind
+ * @param {{ lang?: "hi" | "en", enabled?: boolean }} [options]
+ */
+export function useBill(jobId, kind, { lang, enabled = true } = {}) {
+  const number = Number(jobId);
+  return useQuery({
+    queryKey: KEYS.bill(number, kind, lang),
+    queryFn: () => api.bill(number, kind, { lang }),
+    enabled: enabled && Number.isInteger(number) && number > 0,
+    retry: false,
   });
 }
 

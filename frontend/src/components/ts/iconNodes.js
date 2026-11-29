@@ -15,6 +15,7 @@ export const ICON_NODES = {
     ["path", { d: "M18 17V9M13 17V5M8 17v-3" }],
   ],
   check: [["path", { d: "M20 6 9 17l-5-5" }]],
+  "chevron-down": [["path", { d: "m6 9 6 6 6-6" }]],
   "chevron-left": [["path", { d: "m15 18-6-6 6-6" }]],
   "chevron-right": [["path", { d: "m9 18 6-6-6-6" }]],
   "circle-help": [
@@ -106,6 +107,7 @@ export const ICON_NODES = {
     ],
     ["path", { d: "m9 12 2 2 4-4" }],
   ],
+  sparkle: [["path", { d: "M12 3v4M12 17v4M3 12h4M17 12h4" }]],
   square: [["rect", { width: "14", height: "14", x: "5", y: "5", rx: "2" }]],
   store: [
     ["path", { d: "M3 9 4.5 4h15L21 9" }],

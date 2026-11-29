@@ -1,12 +1,17 @@
 /**
  * Which surface the voice loop's state asks for, or null when nothing is open:
- * permission | listening | thinking | saved | answer | question | message.
+ * permission | listening | thinking | held | saved | answer | question | message.
+ * "held" is the read-back: the sentence waits for Save now, Cancel or the countdown.
  */
-export function surfaceKind({ phase, response, localError }) {
-  if (phase === "permission" || phase === "listening" || phase === "thinking") return phase;
+export function surfaceKind({ phase, response, localError, ending }) {
+  if (phase === "permission" || phase === "listening" || phase === "thinking" || phase === "held") {
+    return phase;
+  }
   if (phase !== "reply") return null;
   if (localError && localError !== "mic_blocked") return "message";
-  if (!response) return null;
+  // A read-back that ended in nothing saved has no answer, only its ending.
+  if (!response) return ending ? "message" : null;
+  if (ending === "drifted") return "message";
   const kind = response.card?.kind;
   if (kind === "saved" || kind === "answer" || kind === "question") return kind;
   return "message";
@@ -19,7 +24,8 @@ export function surfaceKind({ phase, response, localError }) {
 export function closeSurface(voice) {
   const kind = surfaceKind(voice);
   if (kind === "listening") voice.stopListening();
-  else if (kind !== null && kind !== "thinking") voice.dismiss();
+  // A read-back is answered with its own buttons, not by a tap beside it.
+  else if (kind !== null && kind !== "thinking" && kind !== "held") voice.dismiss();
 }
 
 /**
@@ -59,6 +65,21 @@ export function runReplyAction(id, { voice, look, navigate, focusComposer }) {
       voice.dismiss();
       navigate("/ask");
       return;
+    case "open_hisaab":
+      voice.dismiss();
+      navigate("/hisaab");
+      return;
+    // The repeat-payment guard: the same sentence again, with "phir se". Typed, so not read back.
+    case "add_again":
+      if (look?.again) voice.submitText(look.again.text);
+      return;
+    // The read-back card's two buttons.
+    case "save_held":
+      voice.saveHeld();
+      return;
+    case "cancel_held":
+      voice.cancelHeld();
+      return;
     default:
   }
 }
@@ -71,4 +92,29 @@ export function runReplyRow(row, { voice, navigate }) {
   }
   voice.dismiss();
   if (row.jobId !== null && row.jobId !== undefined) navigate(`/jobs/${row.jobId}`);
+}
+
+/**
+ * What a "next" chip of a receipt does (look.nextChips): `say` sends its example sentence as a
+ * typed one, `choose` answers with that choice, `open_job` and `open_chat` go there.
+ */
+export function runNextChip(chip, { voice, navigate }) {
+  switch (chip.action) {
+    case "say":
+      if (chip.text) voice.submitText(chip.text);
+      return;
+    case "choose":
+      voice.choose({ text: chip.text, job_id: chip.jobId, create: chip.create });
+      return;
+    case "open_job":
+      voice.dismiss();
+      if (chip.jobId !== null) navigate(`/jobs/${chip.jobId}`);
+      return;
+    case "open_chat":
+      voice.dismiss();
+      navigate("/ask", { state: { text: chip.text } });
+      return;
+    default:
+      voice.dismiss();
+  }
 }

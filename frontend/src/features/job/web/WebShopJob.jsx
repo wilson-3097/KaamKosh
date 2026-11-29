@@ -1,6 +1,6 @@
 // /jobs/:id on the web for a team shop (en-web-raju-job141): the head with Previous and Next, the
 // stat strip, the complaint, the Updates timeline, and in the side column the voice panel scoped to
-// this job, the Money card, the Confirmed card and the Earlier visits.
+// this job, the Bill and Changes cards, the Confirmed card and the Earlier visits.
 import { useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -10,8 +10,12 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
-import { moneyRows, timelineOf } from "@/data/derive.js";
+import { timelineOf } from "@/data/derive.js";
 import { useJob } from "@/data/queries.js";
+import ActionsCard from "@/features/job/web/ActionsCard.jsx";
+import BillCard from "@/features/job/web/BillCard.jsx";
+import { billModel } from "@/features/job/web/billModel.js";
+import ChangesCard from "@/features/job/web/ChangesCard.jsx";
 import {
   ConfirmedCard,
   EarlierVisitsCard,
@@ -19,7 +23,6 @@ import {
   LoadingBlock,
   StatusBadge,
 } from "@/features/job/web/jobParts.jsx";
-import MoneyCard from "@/features/job/web/MoneyCard.jsx";
 import WebTimeline from "@/features/job/web/WebTimeline.jsx";
 import { contextLabel } from "@/features/voice/shared.js";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
@@ -32,6 +35,7 @@ const COMPLAINT_TEXT = { display: "flex", flexDirection: "column", gap: "2px" };
 const COMPLAINT_META = { fontSize: "13px", color: "var(--ink-muted)" };
 const COMPLAINT_LINE = { fontSize: "15px", fontWeight: "500" };
 const NONE = "—";
+const AMBER = { color: "#b45309" };
 
 /** The page the Back link returns to: the list as it was (tab and search), else the list. */
 function backAddress(location) {
@@ -82,8 +86,8 @@ export default function WebShopJob({ now }) {
   }
 
   const { job, neighbors, earlier = [] } = detail;
-  // A total of 0 with nothing charged is "no amount yet": the strip and the Money card say so.
-  const hasTotal = moneyRows(detail).some((row) => row.id === "total");
+  // A total of 0 with nothing charged is "no amount yet": the strip says so.
+  const bill = billModel(detail);
   const hasRemoved = (detail.timeline ?? []).some((item) => item.deleted_at);
   const showRemoved = removedShown ?? hasRemoved;
   const shownCount = timelineOf(detail, { showRemoved }).filter(
@@ -98,9 +102,6 @@ export default function WebShopJob({ now }) {
     .join(" · ");
   const opened = timelineOf(detail)[0]?.at ?? null;
   const complaint = pickLine(lang, job.complaint_t) || job.complaint;
-  const payWord = { received: "pay.received", pending: "pay.pending", partial: "pay.partial" }[
-    job.payment
-  ];
   const context = contextLabel(
     t,
     { number: job.number, customer: job.customer, vehicle: job.vehicle },
@@ -121,6 +122,11 @@ export default function WebShopJob({ now }) {
             {job.confirmed ? (
               <WBadge tone="success" icon="shield-check">
                 {t("status.confirmed")}
+              </WBadge>
+            ) : null}
+            {job.confirm?.state === "awaiting" ? (
+              <WBadge tone="primary" icon="shield-check">
+                {t("w.board.awaitingOk")}
               </WBadge>
             ) : null}
             {job.is_repeat ? (
@@ -161,12 +167,35 @@ export default function WebShopJob({ now }) {
             <WStatTile
               label={t("reply.fact.due")}
               value={job.due ? weekdayDateShort(lang, job.due) : NONE}
+              sub={job.visit_time ? t("gap.pw.visitAt", { time: job.visit_time }) : undefined}
               small
             />
             <WStatDivider />
-            <WStatTile label={t("w.job.total")} value={hasTotal ? money(job.total) : NONE} />
+            <WStatTile
+              label={t("w.job.total")}
+              value={bill.hasTotal ? money(job.total) : NONE}
+              sub={
+                !bill.hasTotal && job.amount_kind === "estimate" && job.estimate
+                  ? t("gap.pw.estimateSub", { amount: money(job.estimate.amount) })
+                  : undefined
+              }
+            />
             <WStatDivider />
-            <WStatTile label={t("reply.fact.payment")} value={payWord ? t(payWord) : NONE} small />
+            <WStatTile
+              label={t("gap.pw.balanceDue")}
+              value={
+                bill.hasTotal ? (
+                  <span style={bill.due > 0 ? AMBER : undefined}>{money(bill.due)}</span>
+                ) : (
+                  NONE
+                )
+              }
+              sub={
+                bill.advance > 0
+                  ? t("gap.pw.advanceSub", { amount: money(bill.advance) })
+                  : undefined
+              }
+            />
           </WStatGroup>
           {complaint ? (
             <WCard pad="16px" gap="14px">
@@ -186,6 +215,8 @@ export default function WebShopJob({ now }) {
               </div>
             </WCard>
           ) : null}
+          <BillCard detail={detail} />
+          <ChangesCard detail={detail} />
           <WCard pad="20px" gap="14px">
             <WCardHead
               title={t("w.job.updates")}
@@ -214,8 +245,8 @@ export default function WebShopJob({ now }) {
           </WCard>
         </WMain>
         <WSide>
+          <ActionsCard detail={detail} />
           <VoicePanel screen="job" jobId={jobId} context={context} />
-          <MoneyCard detail={detail} />
           {job.confirmed ? <ConfirmedCard job={job} /> : null}
           {earlier.length > 0 ? <EarlierVisitsCard earlier={earlier} /> : null}
         </WSide>

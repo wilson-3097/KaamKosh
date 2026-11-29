@@ -227,7 +227,7 @@ describe("the web account menu", () => {
     const menu = screen.getByRole("dialog", { name: "Account menu" });
     expect(within(menu).getByText("Imran")).toBeTruthy();
     expect(within(menu).getByText("Electrician · works alone · +91 90000 00001")).toBeTruthy();
-    expect(within(menu).getByRole("group", { name: "Language" })).toBeTruthy();
+    expect(within(menu).getByRole("group", { name: "Screen language" })).toBeTruthy();
     expect(within(menu).getByRole("link", { name: "My work" })).toBeTruthy();
     expect(within(menu).getByRole("button", { name: "Log out" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement.textContent).toBe("हिं"));

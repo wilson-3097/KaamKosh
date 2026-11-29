@@ -44,7 +44,9 @@ async function errorOf(response) {
   const body = await bodyOf(response);
   const said = body !== NOT_JSON && body !== null && typeof body === "object" ? body.error : null;
   const known = typeof said === "string" && said !== "network" && Object.hasOwn(STATUS_OF, said);
-  return new ApiError(response.status, known ? said : "server_error", {
+  // A recording over the size limit is refused by the web server itself, with its own body.
+  const code = known ? said : response.status === 413 ? "too_large" : "server_error";
+  return new ApiError(response.status, code, {
     retryAfter: retryAfterOf(response),
   });
 }

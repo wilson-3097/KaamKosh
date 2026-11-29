@@ -164,6 +164,8 @@ const FIELD = {
   vehicle: L("गाड़ी", "vehicle"),
   complaint: L("शिकायत", "complaint"),
   payment: L("पैसे", "payment"),
+  phone: L("फ़ोन नंबर", "phone number"),
+  place: L("जगह", "place"),
 };
 const PAYMENT_WORD = {
   hi: { received: "मिले", pending: "बाकी" },
@@ -282,6 +284,8 @@ const FIELD_LABEL = {
   customer: L("ग्राहक", "Customer"),
   vehicle: L("गाड़ी", "Vehicle"),
   complaint: L("शिकायत", "Complaint"),
+  phone: L("फ़ोन नंबर", "Phone number"),
+  place: L("जगह", "Place"),
 };
 
 /** The reason codes, matched on the English reply as the API does; the first pattern that fits. */
@@ -338,7 +342,7 @@ const NEXT_FOR_REASON = {
  * The receipt of a reply that carries a card (a reply with no card has none).
  * @param {{ reply: {hi:string,en:string}|null, card: object|null }} response
  */
-export function receiptOf({ reply, card }) {
+export function receiptOf({ reply, card }, froms = {}) {
   if (!card) return undefined;
   const what = reply ?? L("", "");
   const base = {
@@ -379,7 +383,7 @@ export function receiptOf({ reply, card }) {
       changes: (card.changes ?? []).map((change) => ({
         field: change.field,
         label: FIELD_LABEL[change.field] ?? L(change.field, change.field),
-        from: change.field === "amount" ? (card.old_amount ?? null) : null,
+        from: change.field === "amount" ? (card.old_amount ?? null) : (froms[change.field] ?? null),
         to: change.value,
       })),
       created: card.is_new && job ? [{ type: "job", id: job.id, label: label(job) }] : [],
@@ -450,3 +454,20 @@ export function receiptOf({ reply, card }) {
     next,
   };
 }
+
+/** A phone that is not ten digits, or a place left empty, when it is edited from the job page. */
+export const badContact = () => L("नंबर दस अंकों का होना चाहिए।", "A phone number has ten digits.");
+
+/** A held sentence whose job changed before it was saved (the commit-time refusal). */
+export const jobChangedMeanwhile = () =>
+  L(
+    "इस बीच जॉब बदल गया, इसलिए कुछ सेव नहीं किया। फिर से बोलिए।",
+    "The job changed meanwhile, so nothing was saved. Please say it again.",
+  );
+
+/** A payment said twice a moment apart: nothing is added unless the speaker says "phir se". */
+export const paymentAgain = (amount) =>
+  L(
+    `${money(amount)} अभी सेव हुए हैं। फिर से जोड़ने के लिए "फिर से" बोलिए।`,
+    `${money(amount)} was just saved. To add it again, say "phir se".`,
+  );

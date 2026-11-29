@@ -6,6 +6,7 @@ import { FONT } from "@/components/ts/tokens.js";
 import { LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
+import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
 // en-web-imran-menu, at a one-row header.
@@ -17,20 +18,20 @@ function menuStyle({ top, right }) {
     position: "absolute",
     top,
     right,
-    width: "300px",
+    width: "320px",
     background: "var(--surface)",
     borderRadius: "12px",
     border: "1px solid var(--line)",
     boxShadow: "var(--shadow-md)",
-    padding: "12px",
+    padding: "14px",
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "12px",
     fontFamily: FONT,
     color: "var(--ink)",
   };
 }
-const IDENTITY = { display: "flex", alignItems: "center", gap: "10px", padding: "4px" };
+const IDENTITY = { display: "flex", alignItems: "center", gap: "10px" };
 const IDENTITY_TEXT = { display: "flex", flexDirection: "column" };
 const NAME = { fontSize: "15px", fontWeight: "600" };
 const SUBLINE = { fontSize: "13px", color: "var(--ink-muted)" };
@@ -48,8 +49,8 @@ const TEAM_CODE_VALUE = {
   color: "var(--ink)",
   fontVariantNumeric: "tabular-nums",
 };
-const LANG_BLOCK = { display: "flex", flexDirection: "column", gap: "6px", padding: "4px" };
-const LANG_LABEL = { fontSize: "13px", color: "var(--ink-muted)" };
+const LANG_BLOCK = { display: "flex", flexDirection: "column", gap: "6px" };
+const LANG_LABEL = { fontSize: "13px", fontWeight: "600", color: "var(--ink-muted)" };
 const LANG_TRACK = {
   display: "flex",
   gap: "2px",
@@ -87,8 +88,8 @@ const ITEM = {
   display: "flex",
   alignItems: "center",
   gap: "10px",
-  height: "44px",
-  padding: "0 10px",
+  height: "40px",
+  padding: "0 8px",
   borderRadius: "8px",
   textDecoration: "none",
   color: "var(--ink)",
@@ -132,6 +133,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
   const labelId = useId();
   const place = useAnchoredPlace(open, anchorRef);
   const hasMyWork = sections.some((item) => item.key === "mywork");
+  const owner = me.role === "manager" || me.role === "solo";
   const subline = [me.roleLine, me.phone].filter(Boolean).join(" · ");
 
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       style={menuStyle(place)}
     >
       <div style={IDENTITY}>
-        <Avatar name={me.name} size={40} />
+        <Avatar name={me.name} size={36} />
         <div style={IDENTITY_TEXT}>
           <span style={NAME}>{me.name}</span>
           <span style={SUBLINE}>{subline}</span>
@@ -189,7 +191,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       </div>
       <div style={LANG_BLOCK}>
         <span id={labelId} style={LANG_LABEL}>
-          {t("shell.language")}
+          {t("gap.account.screenLang")}
         </span>
         {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
         <div role="group" aria-labelledby={labelId} style={LANG_TRACK}>
@@ -209,11 +211,18 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
           ))}
         </div>
       </div>
+      <SpeechLangPicker variant="web" />
       <div style={LINKS}>
         {hasMyWork ? (
           <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ITEM}>
-            <Icon name="shield-check" size={18} stroke="var(--ink)" strokeWidth={1.75} />
+            <Icon name="shield-check" size={16} stroke="var(--ink)" strokeWidth={1.75} />
             {t("shell.mywork")}
+          </Link>
+        ) : null}
+        {owner ? (
+          <Link to="/words" onClick={onClose} className="kk-hover-surface" style={ITEM}>
+            <Icon name="list" size={16} stroke="var(--ink)" strokeWidth={1.75} />
+            {t("gap.account.words")}
           </Link>
         ) : null}
         <button
@@ -224,7 +233,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
           className="kk-btn-reset kk-hover-surface"
           style={ITEM_DANGER}
         >
-          <Icon name="log-out" size={18} stroke="var(--danger-text)" strokeWidth={1.75} />
+          <Icon name="log-out" size={16} stroke="var(--danger-text)" strokeWidth={1.75} />
           {t("shell.logout")}
         </button>
       </div>

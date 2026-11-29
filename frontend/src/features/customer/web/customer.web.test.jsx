@@ -8,6 +8,7 @@ import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import WebSoloJob from "@/features/job/web/WebSoloJob.jsx";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { istDay } from "@/lib/format.js";
 import WebCustomer from "./WebCustomer.jsx";
 
 const world = vi.hoisted(() => ({ me: null }));
@@ -50,7 +51,7 @@ function show(path, { lang = "en", voice } = {}) {
 }
 
 describe("WebCustomer", () => {
-  it("counts Pending by payment, so paid jobs owe nothing even when stats.pending is above zero", async () => {
+  it("counts Still due by payment, so paid jobs owe nothing even when stats.pending is above zero", async () => {
     const real = await api.customer(1);
     vi.spyOn(api, "customer").mockResolvedValue({
       ...real,
@@ -58,9 +59,8 @@ describe("WebCustomer", () => {
       stats: { ...real.stats, pending: 1200 },
     });
     show("/customers/1");
-    const card = (await screen.findByText("From Sharma ji")).closest("[data-card]");
-    const pending = within(card).getByText("Pending").parentElement;
-    expect(pending.textContent).toContain("₹0");
+    const due = (await screen.findByText("Still due")).parentElement;
+    expect(due.textContent).toContain("₹0");
     vi.restoreAllMocks();
   });
 
@@ -78,9 +78,7 @@ describe("WebCustomer", () => {
 
   it("draws the head, the selected job, the totals and the panel context", async () => {
     show("/customers/1");
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Sharma ji · Sector 12" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sharma ji" })).toBeTruthy();
     expect(screen.getByText(/^Customer since /)).toBeTruthy();
     expect(
       screen
@@ -90,9 +88,9 @@ describe("WebCustomer", () => {
     expect(screen.getByRole("button", { name: "Merge customer" })).toBeTruthy();
     expect(screen.getByText("Selected job")).toBeTruthy();
     expect(screen.getByText("As said")).toBeTruthy();
-    expect(screen.getByText("From Sharma ji")).toBeTruthy();
+    expect(screen.getByText("Details")).toBeTruthy();
     expect(screen.getByText("· no name needed")).toBeTruthy();
-    expect(screen.getByText("All jobs here")).toBeTruthy();
+    expect(screen.getByText("Jobs here")).toBeTruthy();
   });
 
   it("draws the five field cards with pencils and Not said for a missing one", async () => {
@@ -115,7 +113,7 @@ describe("WebCustomer", () => {
         String(second.id),
       ),
     );
-    const table = screen.getByRole("table", { name: "All jobs here" });
+    const table = screen.getByRole("table", { name: "Jobs here" });
     const firstRow = table.querySelector(`tr[data-job="${first.id}"] a`);
     fireEvent.click(firstRow);
     expect(screen.getByTestId("where").textContent).toBe(`/customers/1?job=${first.id}`);
@@ -256,11 +254,57 @@ describe("WebCustomer", () => {
     });
     show("/customers/1", { lang: "hi" });
     expect(await screen.findByText("चुना हुआ job")).toBeTruthy();
-    expect(screen.getByText("यहाँ के सारे job")).toBeTruthy();
+    expect(screen.getByText("यहाँ के job")).toBeTruthy();
     expect(screen.getByRole("button", { name: "बदलें Amount" })).toBeTruthy();
     // The selected job's diagnosis reads the hi half of diagnosis_t.
     expect(await screen.findByText("गैस लीक मिली")).toBeTruthy();
     expect(screen.queryByText("Found a gas leak")).toBeNull();
+    vi.restoreAllMocks();
+  });
+});
+
+describe("WebCustomer gap additions", () => {
+  it("draws Details with Place and Phone, Coming up with the visit chip and the Actions pair", async () => {
+    const real = await api.customer(1);
+    const tomorrow = istDay(new Date(Date.now() + 86400000));
+    const [first, ...rest] = real.jobs;
+    vi.spyOn(api, "customer").mockResolvedValue({
+      ...real,
+      customer: { ...real.customer, place: "Sector 14", phone: null },
+      jobs: [
+        {
+          ...first,
+          status: "new",
+          due: tomorrow,
+          visit_time: "10:00",
+          labels: { ...first.labels, due: { en: "Tomorrow", hi: "कल" } },
+        },
+        ...rest,
+      ],
+    });
+    show("/customers/1");
+    expect(await screen.findByText("Details")).toBeTruthy();
+    expect(screen.getByText("Sector 14")).toBeTruthy();
+    expect(screen.getByText("Not saved")).toBeTruthy();
+    expect(screen.getByText("Coming up")).toBeTruthy();
+    expect(screen.getAllByText("Visit 10:00").length).toBeGreaterThan(0);
+    expect(screen.getByRole("columnheader", { name: "Work, as said" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it("saves a phone number from the pencil and hands the answer to the panel", async () => {
+    const present = vi.fn();
+    const edit = vi.spyOn(api, "editContact");
+    show("/customers/1", { voice: { present } });
+    fireEvent.click(await screen.findByRole("button", { name: "Change Phone" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Phone" }), {
+      target: { value: "98765 43210" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
+    expect(edit).toHaveBeenCalledWith(expect.any(Number), { field: "phone", value: "9876543210" });
     vi.restoreAllMocks();
   });
 });

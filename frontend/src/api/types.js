@@ -42,6 +42,20 @@
 /** @typedef {Me & { token: string }} LoginResponse */
 
 /**
+ * @typedef {object} JobLabels The display strings of a job row, made by the server.
+ * @property {string} total "₹1,200" (Indian grouping): also `paid` and `due_amount`
+ * @property {string} paid
+ * @property {string} due_amount
+ * @property {Line} day "Today · Sat, Nov 28"
+ * @property {string} time "11:40", 24 hours
+ * @property {Line | null} due "Today", "Tomorrow", "Mon", "Nov 26"
+ * @property {Line} status
+ * @property {Line | null} payment "Paid", "Pending", "Part paid"
+ * @property {Line | null} late "Late"
+ * @property {Line} title "141 Sharma ji · Swift"
+ */
+
+/**
  * @typedef {object} JobSummary
  * @property {number} id
  * @property {number} number
@@ -71,6 +85,7 @@
  * @property {string | null} completed_at ISO time
  * @property {Line | null} work the job's latest "what was done" line
  * @property {string} at ISO time of the latest activity (for day groups)
+ * @property {JobLabels} labels
  */
 
 /**
@@ -124,9 +139,21 @@
  */
 
 /**
+ * @typedef {object} JobForm What the job page draws beside the summary (added by the adapter).
+ * @property {"unpaid" | "partial" | "paid"} payment_state
+ * @property {{ amount: number, update_id: number, at: string } | null} estimate the newest live estimate
+ * @property {"total" | "estimate" | null} amount_kind "estimate" when only an estimate is said
+ * @property {number | null} discount items add up to more than the total (null: not known)
+ * @property {{ state: "confirmed" | "awaiting" | "not_ready", by: string | null, by_hi: string | null, at: string | null }} confirm
+ */
+
+/**
  * @typedef {object} JobDetail
- * @property {JobSummary & { complaint: string | null, complaint_t: Line | null, place: string | null, place_hi: string | null, visit_number: number | null }} job
+ * @property {JobSummary & JobForm & { complaint: string | null, complaint_t: Line | null, place: string | null, place_hi: string | null, visit_number: number | null }} job
  *   `visit_number`: the nth visit of this vehicle; null with no vehicle
+ * @property {{ id: number, update_id: number | null, field: string, before: string | null, after: string | null, by: string | null, by_hi: string | null, at: string }[]} log
+ *   the change log, newest first (`changes` holds the API's rows: old_value, new_value)
+ * @property {number} items_total the sum of `items`
  * @property {{ prev_id: number | null, next_id: number | null }} neighbors by job number in the shop
  * @property {TimelineItem[]} timeline every update, newest first, removed ones included
  * @property {ChangeItem[]} changes newest first
@@ -243,7 +270,7 @@
  * @property {boolean | null} ok true worked, false failed, null waiting for a choice
  * @property {boolean} saved whether anything was written
  * @property {Line} what the reply
- * @property {{ field: string, label: Line, from: string | number | null, to: string | number }[]} changes
+ * @property {{ field: string, label: Line, from: string | number | null, to: string | number, before: string | number | null, after: string | number }[]} changes `before` and `after` are `from` and `to`
  * @property {{ type: "job" | "payment" | "items", id: number | null, label: Line }[]} created
  * @property {{ type: "job", id: number, label: Line }[]} updated
  * @property {{ type: "job" | "update", id: number | null, label: Line }[]} removed
@@ -251,19 +278,54 @@
  *   `name_missing`, `not_understood`, `no_audio`, `no_network`, `no_mic`, `not_allowed`, `job_locked`,
  *   `undo_refused`, `nothing_to_undo`, `nothing_to_change`, `not_by_voice`, `not_available`,
  *   `already_answered`, `reason_needed`, `nothing_to_decide`, `timed_out`, else `failed`
- * @property {{ code: string, text: Line }[]} warnings `amount_unclear`, `two_amounts`
+ * @property {{ code: string, text: Line }[]} warnings `amount_unclear`, `two_amounts`, `amount_unusual`
  * @property {NextAction[]} next
  * @property {JobSummary | null} job
  * @property {{ id: number, description: string, amount: number, minutes: number | null }[]} items
  * @property {{ total: number, paid: number, advance: number, due_amount: number, payment: JobSummary["payment"] } | null} money
  */
 
-/** @typedef {{ id: string, commit_after_ms: number }} Held a sentence read back and not yet saved */
+/** @typedef {{ id: string, line: Line, commit_after_ms: number }} Held a sentence read back and not yet saved; `line` is the read-back (the reply) */
 
 /**
  * @typedef {object} HeldResult
  * @property {"committed" | "cancelled"} status
+ * @property {"saved" | "drifted" | "cancelled" | "gave_up"} outcome "drifted": the job changed
+ *   meanwhile, nothing saved; "gave_up": a commit that finds the sentence dropped (nothing saved)
  * @property {SayResponse | null} response
+ */
+
+/** @typedef {{ start: number, end: number, kind: "money" | "phone" | "name", value: number | null }} HeardSpan offsets into `heard.text` */
+/** @typedef {{ text: string, spans: HeardSpan[] }} Heard */
+/** @typedef {{ say: Line, why: Line | null }} Hint */
+/** @typedef {{ screen: string, hints: Hint[] }} Hints */
+/**
+ * @typedef {object} Brief
+ * @property {Line | null} line null when there is nothing to say
+ * @property {number} due_today
+ * @property {number} late
+ * @property {number | null} pending_total null for a technician
+ * @property {{ job_id: number, title: Line, due_amount: string }[]} pending_jobs up to three
+ * @property {Hint[]} say follow-up chips
+ */
+/**
+ * @typedef {object} TodayStrip
+ * @property {number} sentences
+ * @property {number} jobs_saved
+ * @property {number | null} money null for a technician
+ * @property {number} taps_saved
+ * @property {Line} line
+ * @property {{ sentences: number, jobs: number, money: number | null, line: Line }} month
+ */
+/** @typedef {{ kind: "bill" | "remind", text: Line, phone: string | null, wa_url: string | null, upi_url: string | null, due: number }} BillMessage */
+/** @typedef {{ entity: "customer" | "vehicle", id: number, name: string, alias: string }} LearnedWord */
+/**
+ * @typedef {object} JobList
+ * @property {JobSummary[]} jobs the rows shown
+ * @property {Record<"all" | "open" | "new" | "in_progress" | "waiting_parts" | "late" | "completed_today" | "pending" | "this_week" | "mine", number>} counts the whole shop's, whatever the filters
+ * @property {{ day: string, label: Line, ids: number[] }[]} groups by India day; with an amount sort one group with an empty label
+ * @property {number} shown jobs.length
+ * @property {boolean} flat one group with an empty label: draw a plain list, no day headers
  */
 
 /**
@@ -275,6 +337,7 @@
  * @property {number} [job_id] required when screen is "job", unless `create` is true
  * @property {boolean} [create] a "New job" tap: it wins over `job_id`
  * @property {boolean} [hold] read a sentence that would save back, and do not save it yet
+ * @property {"hi" | "en" | "kn" | "bn" | "ta"} [lang] the language of the audio (not of typed text); Hindi when absent
  * @property {boolean} [in_cancel_window] hands-free: the sentence was said inside a cancel window
  * @property {string} [client_id] the caller's own id for this action; the seam makes one when absent
  */
@@ -283,7 +346,7 @@
  * @typedef {object} SayResponse
  * @property {Mode} mode
  * @property {string | null} transcript null for a tap action
- * @property {"update_job" | "new_job" | "correct" | "schedule" | "decide" | "cost_decision" | "ask_history" | "ask_count" | "ask_today" | "ask_hisaab" | "confirm_jobs" | "undo" | "remove_job" | "edit_field" | "answer" | "cancel_held" | "ignored" | "unknown"} intent
+ * @property {"update_job" | "new_job" | "correct" | "schedule" | "decide" | "cost_decision" | "ask_history" | "ask_count" | "ask_today" | "ask_hisaab" | "ask_status" | "ask_mine" | "confirm_jobs" | "undo" | "remove_job" | "edit_field" | "other_one" | "answer" | "cancel_held" | "ignored" | "unknown"} intent
  *   A payment tap is "update_job", "paisa baaki" is "ask_count", a tapped decision is
  *   "cost_decision" and a spoken one "decide", a spoken "nahi" to a question is "answer", and
  *   to a held sentence "cancel_held".
@@ -291,8 +354,13 @@
  * @property {{ title: Line, line: Line }} [reply_parts] only for "several jobs match"
  * @property {Card | null} card
  * @property {{ stt: number, nlu: number, total: number }} ms
- * @property {Held} [held] only with `hold`: the sentence waits to be saved
+ * @property {Held | null} held only with `hold`: the sentence waits to be saved
  * @property {Receipt} [receipt] present whenever `card` is not null
+ * @property {Heard | null} heard the sentence with its marked spans
+ * @property {"hi" | "en" | null} reply_lang the script the speaker used; "en" for kn, bn, ta
+ * @property {{ reply: Line, result: InsightResult } | null} insight a Hisaab question answered in this reply
+ * @property {{ code: string, text: Line } | null} refused the receipt's reason when nothing was saved
+ * @property {boolean} repeatPayment a payment said twice: nothing added, say "phir se" to add it
  */
 
 /**

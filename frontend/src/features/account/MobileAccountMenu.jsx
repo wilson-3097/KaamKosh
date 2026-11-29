@@ -8,6 +8,7 @@ import { LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { useColumnHost } from "@/layouts/columnHost.js";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
+import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
 // en-imran-menu: the tappable scrim over the whole column (drawn as <a aria-label="Close">).
@@ -17,7 +18,7 @@ const PANEL = {
   position: "absolute",
   top: "calc(76px + env(safe-area-inset-top))",
   right: "12px",
-  width: "312px",
+  left: "12px",
   background: "var(--surface)",
   borderRadius: "16px",
   boxShadow: "var(--shadow-md)",
@@ -44,13 +45,7 @@ const TEAM_CODE_VALUE = {
   fontVariantNumeric: "tabular-nums",
 };
 const LANG_BLOCK = { display: "flex", flexDirection: "column", gap: "8px" };
-const LANG_CAPTION = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  fontSize: "16px",
-  color: "var(--ink-muted)",
-};
+const LANG_CAPTION = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
 const LANG_TRACK = {
   display: "flex",
   gap: "4px",
@@ -61,11 +56,11 @@ const LANG_TRACK = {
 };
 const LANG_OFF = {
   flex: "1",
-  height: "44px",
+  height: "40px",
   borderRadius: "999px",
   border: "0",
   fontFamily: "inherit",
-  fontSize: "17px",
+  fontSize: "16px",
   fontWeight: "600",
   cursor: "pointer",
   background: "transparent",
@@ -83,7 +78,7 @@ const ROW = {
   display: "flex",
   alignItems: "center",
   gap: "12px",
-  height: "56px",
+  height: "52px",
   padding: "0 4px",
   textDecoration: "none",
   color: "var(--ink)",
@@ -108,6 +103,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
   const { leave, leaving } = useLogout(onClose);
   const captionId = useId();
   const hasMyWork = sections.some((item) => item.key === "mywork");
+  const owner = me.role === "manager" || me.role === "solo";
   const opener = useRef(null);
 
   // The element focused when the menu opens is where focus goes back to when it closes.
@@ -143,7 +139,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
           }}
         >
           <div style={IDENTITY}>
-            <Avatar name={me.name} size={48} />
+            <Avatar name={me.name} size={44} />
             <div style={IDENTITY_TEXT}>
               <Dialog.Title asChild>
                 <span style={NAME}>{me.name}</span>
@@ -160,8 +156,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
           </div>
           <div style={LANG_BLOCK}>
             <span id={captionId} style={LANG_CAPTION}>
-              <Icon name="languages" size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
-              {t("shell.language")}
+              {t("gap.account.screenLang")}
             </span>
             {/* biome-ignore lint/a11y/useSemanticElements: a two-button switch, not a form fieldset */}
             <div role="group" aria-labelledby={captionId} style={LANG_TRACK}>
@@ -181,11 +176,19 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
               ))}
             </div>
           </div>
+          <SpeechLangPicker variant="phone" />
           <div style={ROWS}>
             {hasMyWork ? (
               <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ROW}>
                 <Icon name="shield-check" size={22} stroke="var(--ink)" strokeWidth={1.75} />
                 <span style={ROW_LABEL}>{t("shell.mywork")}</span>
+                <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
+              </Link>
+            ) : null}
+            {owner ? (
+              <Link to="/words" onClick={onClose} className="kk-hover-surface" style={ROW}>
+                <Icon name="list" size={22} stroke="var(--ink)" strokeWidth={1.75} />
+                <span style={ROW_LABEL}>{t("gap.account.words")}</span>
                 <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
               </Link>
             ) : null}

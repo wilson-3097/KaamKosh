@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MicButton52 } from "@/components/ts/w/dark/DarkButton.jsx";
 import { DarkComposer } from "@/components/ts/w/dark/DarkComposer.jsx";
-import { PanelHeader, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
+import { PanelHeader, PanelMark, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
 import { ContextChip, Kbd } from "@/components/ts/w/dark/ReplyParts.jsx";
 import { useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { closeSurface, surfaceKind } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
+import { storedSpeechLang } from "@/speech/speechLang.js";
 import { registerComposer } from "./composerFocus.js";
+import HintsBox from "./HintsBox.jsx";
+import { LangChip, LangPopover } from "./LangChip.jsx";
 import PanelBody from "./PanelBody.jsx";
 
 // web-voice-states S1: the row of the mic button and the text box.
@@ -32,6 +35,16 @@ const HINTS = {
 };
 const HINT_ITEM = { display: "inline-flex", alignItems: "center", gap: "6px" };
 
+// en-gap-web-lang-popover: the header when the language chip stands where "Silent here" was.
+const TOP = { display: "flex", alignItems: "center", gap: "10px" };
+const TOP_TITLE = {
+  flex: "1",
+  fontSize: "16px",
+  fontWeight: "500",
+  color: "#ffffff",
+  whiteSpace: "nowrap",
+};
+
 // Where a key already means something of its own.
 const TEXT_FIELDS = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const SPACE_TAKEN =
@@ -45,16 +58,36 @@ const textFrom = (next) => (typeof next === "string" ? next : (next?.target?.val
  * The voice on the web: an always-open dark card first in a page's side column (web-voice-states).
  * This file is the frame: header, context chip, mic row, text box, keyboard hints and shortcuts.
  * Listening, saving and the reply are PanelBody's. `context` is the strong part of the chip on a
- * job or customer page (see contextLabel in ../shared.js).
+ * job or customer page (see contextLabel in ../shared.js). `firstRun` asks for the first-run
+ * examples even before the jobs list is known (an empty list asks for them on its own).
  */
-export default function VoicePanel({ screen = "jobs", jobId = null, context = null }) {
+export default function VoicePanel({
+  screen = "jobs",
+  jobId = null,
+  context = null,
+  firstRun = false,
+}) {
   const voice = useVoice();
   const t = useT();
   const web = useIsWide();
   const input = useRef(null);
   const [text, setText] = useState("");
-  const { attachDock, setContext, phase, micAvailable, micBlocked, startListening, submitText } =
-    voice;
+  const {
+    attachDock,
+    setContext,
+    phase,
+    micAvailable,
+    micBlocked,
+    startListening,
+    submitText,
+    speechLang,
+    setSpeechLang,
+    speechLangRows,
+    speechLangVisible,
+  } = voice;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [picked, setPicked] = useState(false);
+  const chipAnchor = useRef(null);
 
   const id = jobId === null || jobId === undefined || jobId === "" ? null : Number(jobId);
   const job = Number.isFinite(id) ? id : null;
@@ -68,14 +101,14 @@ export default function VoicePanel({ screen = "jobs", jobId = null, context = nu
   const kind = surfaceKind(voice);
   // What PanelBody draws: listening, thinking, or a reply. Null at rest and under the mic dialog.
   const body =
-    kind === "listening" || kind === "thinking"
+    kind === "listening" || kind === "thinking" || kind === "held"
       ? kind
       : kind !== null && kind !== "permission"
         ? "reply"
         : null;
   const look = useReplyLook("web");
   const focusComposer = useCallback(() => input.current?.focus(), []);
-  const { onAction: act, onRow } = useReplyActions(look, { focusComposer });
+  const { onAction: act, onRow, onChip } = useReplyActions(look, { focusComposer });
   // OK closes the reply: the keyboard goes back to the text box instead of the page body.
   const onAction = useCallback(
     (actionId) => {
@@ -87,6 +120,15 @@ export default function VoicePanel({ screen = "jobs", jobId = null, context = nu
   const micUsable = micAvailable && !micBlocked;
   // While listening and while saving the panel shows only its header and that block.
   const quiet = body === "listening" || body === "thinking";
+
+  // The language chip stands where "Silent here" was once a language was chosen on this device (or
+  // a reply asks about it); Hindi, never chosen, keeps the hint and the account menu's picker.
+  const chosen = speechLang !== "hi" || picked || storedSpeechLang() !== null;
+  const showChip =
+    speechLangVisible !== false && (chosen || pickerOpen || Boolean(look?.wrongLang));
+  const langName = speechLangRows?.find((row) => row.code === speechLang)?.name ?? speechLang;
+  const openPicker = useCallback(() => setPickerOpen(true), []);
+  const closePicker = useCallback(() => setPickerOpen(false), []);
 
   useEffect(() => registerComposer(focusComposer), [focusComposer]);
 
@@ -156,13 +198,49 @@ export default function VoicePanel({ screen = "jobs", jobId = null, context = nu
 
   return (
     <PanelShell ring={body === "listening"} label={t("voice.panel.aria")}>
-      <PanelHeader
-        title={t("voice.panel.title")}
-        hintTitle={t("voice.panel.silentTitle")}
-        hint={t("voice.panel.silent")}
-      />
+      {showChip ? (
+        <div style={TOP}>
+          <PanelMark />
+          <span style={TOP_TITLE}>{t("voice.panel.title")}</span>
+          <div ref={chipAnchor} style={{ position: "relative" }}>
+            <LangChip
+              name={langName}
+              expanded={pickerOpen}
+              onClick={() => setPickerOpen((open) => !open)}
+            />
+            <LangPopover
+              open={pickerOpen}
+              onClose={closePicker}
+              anchorRef={chipAnchor}
+              rows={speechLangRows ?? []}
+              value={speechLang}
+              onPick={(code) => {
+                setPicked(true);
+                setSpeechLang(code);
+                closePicker();
+              }}
+            />
+          </div>
+        </div>
+      ) : (
+        <PanelHeader
+          title={t("voice.panel.title")}
+          hintTitle={t("voice.panel.silentTitle")}
+          hint={t("voice.panel.silent")}
+        />
+      )}
       {context && !quiet ? <ContextChip label={context} note={t("voice.panel.noName")} /> : null}
-      {body ? <PanelBody kind={body} look={look} onAction={onAction} onRow={onRow} /> : null}
+      {body ? (
+        <PanelBody
+          kind={body}
+          look={look}
+          onAction={onAction}
+          onRow={onRow}
+          onChip={onChip}
+          onChangeLang={openPicker}
+        />
+      ) : null}
+      {kind === null ? <HintsBox screen={screen} firstRun={firstRun} /> : null}
       {!quiet && !micUsable ? (
         <div style={MIC_OFF}>
           <Icon name="mic-off" size={16} stroke="var(--on-shell-muted)" strokeWidth={1.75} />

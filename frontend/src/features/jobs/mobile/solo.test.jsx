@@ -223,8 +223,8 @@ describe("Job", () => {
     ).toBeTruthy();
     for (const label of ["Finding", "Work", "Amount", "Payment"])
       expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getByText("₹650", { selector: "span" })).toBeTruthy();
-    expect(screen.getByText("Received")).toBeTruthy();
+    expect(screen.getAllByText("₹650", { selector: "span" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Received").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(4);
     expect(screen.getByText("Say more for Gupta ji, no name needed")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
@@ -289,7 +289,7 @@ describe("Job", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
     const box = await screen.findByRole("textbox", { name: "Amount" });
     expect(box.value).toBe("650");
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull());
     expect((await api.job(9)).job.total).toBe(650);
   });
@@ -300,7 +300,7 @@ describe("Job", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull());
     expect((await api.job(9)).job.total).toBe(650);
   });
@@ -312,7 +312,7 @@ describe("Job", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[2]);
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "700" } });
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
     const response = present.mock.calls[0][0];
     expect(response.card.kind).toBe("saved");
@@ -327,7 +327,7 @@ describe("Job", () => {
     const box = await screen.findByRole("textbox", { name: "Customer" });
     expect(box.value).toBe("Gupta ji");
     fireEvent.change(box, { target: { value: "Gupta sahab" } });
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
     expect((await api.job(9)).job.customer).toBe("Gupta sahab");
   });

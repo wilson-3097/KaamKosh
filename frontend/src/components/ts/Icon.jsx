@@ -1,7 +1,7 @@
 import { ICON_NODES } from "./iconNodes.js";
 
 /**
- * One of the 40 icons the artboards draw. Pass the size, stroke and stroke width the generated JSX
+ * One of the 42 icons the artboards draw (the 40 of the first design, chevron-down and sparkle). Pass the size, stroke and stroke width the generated JSX
  * of the artboard prints: they differ per use.
  */
 export function Icon({

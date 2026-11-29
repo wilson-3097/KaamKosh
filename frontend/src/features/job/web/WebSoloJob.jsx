@@ -5,6 +5,9 @@ import { Navigate, useParams } from "react-router-dom";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { useJob } from "@/data/queries.js";
 import SelectedJobCard from "@/features/customer/web/SelectedJobCard.jsx";
+import ActionsCard from "@/features/job/web/ActionsCard.jsx";
+import BillCard from "@/features/job/web/BillCard.jsx";
+import ChangesCard from "@/features/job/web/ChangesCard.jsx";
 import { FailedLine, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
@@ -38,7 +41,11 @@ export default function WebSoloJob() {
       <WColumns>
         <WMain>
           {detail ? (
-            <SelectedJobCard detail={detail} saved={voice.highlightJobId === detail.job.id} />
+            <>
+              <SelectedJobCard detail={detail} saved={voice.highlightJobId === detail.job.id} />
+              <BillCard detail={detail} />
+              <ChangesCard detail={detail} />
+            </>
           ) : query.isError ? (
             <FailedLine onRetry={() => query.refetch()} />
           ) : (
@@ -46,6 +53,7 @@ export default function WebSoloJob() {
           )}
         </WMain>
         <WSide>
+          {detail ? <ActionsCard detail={detail} /> : null}
           <VoicePanel screen={jobId ? "job" : "jobs"} jobId={jobId} />
         </WSide>
       </WColumns>

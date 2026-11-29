@@ -16,6 +16,13 @@ vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
 }));
 vi.mock("@/features/voice/web/MicPermissionDialog.jsx", () => ({ default: () => null }));
+const bill = vi.hoisted(() => ({ calls: [] }));
+vi.mock("@/features/bill/web/BillDialog.jsx", () => ({
+  default: (props) => {
+    bill.calls.push(props);
+    return null;
+  },
+}));
 
 beforeEach(async () => {
   freshWorld();
@@ -44,7 +51,7 @@ function show(ui, { lang = "en", voice } = {}) {
 }
 
 const awaitingRows = async () => {
-  await screen.findByText("Awaiting your OK");
+  await screen.findByText("Waiting for your OK");
   return [...document.querySelectorAll("tr[data-job]")];
 };
 const requestRows = async () => {
@@ -54,21 +61,23 @@ const requestRows = async () => {
 const net = () => Object.assign(new Error("x"), { code: "network" });
 
 describe("WebHome", () => {
-  it("draws the title, the today line, four tiles and their links", async () => {
+  it("draws the title, the brief with the greeting, four figures and their links", async () => {
     show(<WebHome />);
-    const summary = await api.summary();
+    const brief = await api.brief();
     expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
-    expect(await screen.findByText(summary.today.line.en)).toBeTruthy();
-    const link = (name) => screen.getByRole("link", { name: new RegExp(`^${name}`) });
-    expect(link("Open").getAttribute("href")).toBe("/jobs?view=table&filter=open");
-    expect(link("Late").getAttribute("href")).toBe("/jobs?view=table&filter=late");
-    expect(link("Waiting for parts").getAttribute("href")).toBe(
-      "/jobs?view=table&filter=waiting_parts",
-    );
-    expect(link("Open").textContent).toContain(String(summary.counts.open));
-    // Awaiting OK is a plain tile: the list below it is the answer.
-    expect(screen.queryByRole("link", { name: /^Awaiting OK/ })).toBeNull();
-    expect(screen.getByText("Awaiting OK")).toBeTruthy();
+    const strip = await waitFor(() => {
+      const found = document.querySelector("[data-part=brief]");
+      expect(found?.textContent).toContain(brief.line.en);
+      return found;
+    });
+    expect(strip.textContent).toMatch(/^Good (morning|afternoon|evening), Meena\. /);
+    for (const label of ["Done today", "Earned today", "Pending", "Waiting for OK"]) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+    expect(screen.queryByText("Waiting for parts")).toBeNull();
+    const pending = screen.getByRole("link", { name: /^Pending/ });
+    expect(pending.getAttribute("href")).toBe("/jobs?payment=due&sort=due_high");
+    expect(pending.textContent).toContain(money(brief.pending_total));
     expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
     expect(screen.getByLabelText("Voice")).toBeTruthy();
   });
@@ -83,38 +92,38 @@ describe("WebHome", () => {
     for (const box of screen.getAllByRole("checkbox", { name: "Select" })) {
       expect(box.checked).toBe(true);
     }
-    expect(screen.getByRole("button", { name: `OK all (${rows.length})` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Confirm all (${rows.length})` })).toBeTruthy();
   });
 
-  it("OK on a row confirms that job and shows the answer", async () => {
+  it("Confirm on a row confirms that job and shows the answer", async () => {
     const present = vi.fn();
     show(<WebHome />, { voice: { present } });
     const rows = await awaitingRows();
     const id = Number(rows[0].getAttribute("data-job"));
     const spy = vi.spyOn(api, "confirmJob");
-    fireEvent.click(within(rows[0]).getByRole("button", { name: "OK" }));
+    fireEvent.click(within(rows[0]).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith(id);
   });
 
-  it("OK all with every box ticked confirms everything", async () => {
+  it("Confirm all with every box ticked confirms everything", async () => {
     const present = vi.fn();
     show(<WebHome />, { voice: { present } });
     const rows = await awaitingRows();
     const all = vi.spyOn(api, "confirmAll");
-    fireEvent.click(screen.getByRole("button", { name: `OK all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(all).toHaveBeenCalledTimes(1);
   });
 
-  it("a cleared box lowers the count and OK all confirms only the ticked jobs", async () => {
+  it("a cleared box lowers the count and Confirm all confirms only the ticked jobs", async () => {
     const present = vi.fn();
     show(<WebHome />, { voice: { present } });
     const rows = await awaitingRows();
     expect(rows.length).toBeGreaterThan(1);
     const [first, ...rest] = rows;
     fireEvent.click(within(first).getByRole("checkbox"));
-    const button = screen.getByRole("button", { name: `OK all (${rest.length})` });
+    const button = screen.getByRole("button", { name: `Confirm all (${rest.length})` });
     const all = vi.spyOn(api, "confirmAll");
     const one = vi.spyOn(api, "confirmJob");
     fireEvent.click(button);
@@ -125,11 +134,11 @@ describe("WebHome", () => {
     );
   });
 
-  it("OK all is disabled when no box is ticked", async () => {
+  it("Confirm all is disabled when no box is ticked", async () => {
     show(<WebHome />);
     const rows = await awaitingRows();
     for (const row of rows) fireEvent.click(within(row).getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "OK all (0)" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Confirm all (0)" }).disabled).toBe(true);
   });
 
   it("every button waits while a confirm is on its way, then a failure is said", async () => {
@@ -142,14 +151,14 @@ describe("WebHome", () => {
           fail = () => reject(net());
         }),
     );
-    fireEvent.click(screen.getByRole("button", { name: `OK all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
     await waitFor(() =>
-      expect(within(rows[0]).getByRole("button", { name: "OK" }).disabled).toBe(true),
+      expect(within(rows[0]).getByRole("button", { name: "Confirm" }).disabled).toBe(true),
     );
     for (const box of screen.getAllByRole("checkbox")) expect(box.disabled).toBe(true);
     fail();
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
-    expect(within(rows[0]).getByRole("button", { name: "OK" }).disabled).toBe(false);
+    expect(within(rows[0]).getByRole("button", { name: "Confirm" }).disabled).toBe(false);
   });
 
   it("OK on a cost request approves it", async () => {
@@ -223,53 +232,56 @@ describe("WebHome", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
   });
 
-  it("pending money is the jobs marked pending, with their total", async () => {
+  it("pending money: the server's total, most owed first, Remind per row, Export of these rows", async () => {
     show(<WebHome />);
-    const { jobs } = await api.jobs();
-    const owed = jobs.filter((job) => job.payment === "pending");
-    const sum = owed.reduce((all, job) => all + job.total, 0);
-    expect(await screen.findByText("Pending money")).toBeTruthy();
-    await waitFor(() =>
-      expect(document.querySelectorAll("[data-pending]")).toHaveLength(owed.length),
+    const brief = await api.brief();
+    const list = await api.jobs({ payment: "due", sort: "due_high" });
+    const card = (await screen.findByText(`Pending money · ${money(brief.pending_total)}`)).closest(
+      "[data-card]",
     );
-    if (owed.length === 0) {
-      expect(await screen.findByText("No job has money pending.")).toBeTruthy();
-      expect(screen.queryByText(money(0))).toBeNull();
-    } else {
-      expect(screen.getByText(money(sum))).toBeTruthy();
-    }
+    await waitFor(() =>
+      expect(card.querySelectorAll("[data-owed]")).toHaveLength(list.jobs.length),
+    );
+    expect(
+      [...card.querySelectorAll("[data-owed]")].map((row) => Number(row.getAttribute("data-owed"))),
+    ).toEqual(list.groups.flatMap((group) => group.ids));
+    expect(within(card).getAllByRole("button", { name: "Remind" })).toHaveLength(list.jobs.length);
+    expect(within(card).getByRole("button", { name: `Export these ${list.shown}` })).toBeTruthy();
   });
 
-  it("lists each pending job as number, customer and vehicle, amount", async () => {
-    const real = await api.jobs();
-    const [a, b] = real.jobs;
-    const owed = [
-      { ...a, payment: "pending", total: 2800, at: "2026-11-26T10:00:00Z" },
-      { ...b, payment: "pending", total: 3100, at: "2026-11-27T10:00:00Z" },
-    ];
-    vi.spyOn(api, "jobs").mockResolvedValue({
-      jobs: [...owed, { ...real.jobs[2], payment: "received" }],
-    });
+  it("Remind opens the bill dialog for that job in remind mode", async () => {
     show(<WebHome />);
-    await waitFor(() => expect(document.querySelectorAll("[data-pending]")).toHaveLength(2));
-    const rows = [...document.querySelectorAll("[data-pending]")];
-    expect(rows.map((row) => row.getAttribute("data-pending"))).toEqual([
-      String(b.id),
-      String(a.id),
-    ]);
-    expect(rows[0].textContent).toContain(`${b.number}`);
-    expect(rows[0].textContent).toContain("₹3,100");
-    expect(screen.getByText("₹5,900")).toBeTruthy();
-    expect(screen.getByText("· 2 jobs")).toBeTruthy();
+    const row = await waitFor(() => {
+      const found = document.querySelector("[data-owed]");
+      expect(found).toBeTruthy();
+      return found;
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Remind" }));
+    expect(bill.calls.at(-1)).toMatchObject({
+      open: true,
+      jobId: Number(row.getAttribute("data-owed")),
+      kind: "remind",
+    });
+  });
+
+  it("Export sends the filters of the list on screen", async () => {
+    show(<WebHome />);
+    const spy = vi
+      .spyOn(api, "exportJobs")
+      .mockResolvedValue({ filename: "jobs.csv", blob: new Blob(["x"]) });
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    fireEvent.click(await screen.findByRole("button", { name: /^Export these/ }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ payment: "due", sort: "due_high" }));
   });
 
   it("speaks Hindi as the Hindi artboard words it", async () => {
     show(<WebHome />, { lang: "hi" });
     expect(await screen.findByText("आपका OK बाक़ी", { selector: "span" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^सब OK \(/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^सब confirm करें \(/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "सारे job card" })).toBeTruthy();
     expect(screen.getByText("आज की team")).toBeTruthy();
-    expect(screen.getByText("पैसा बाक़ी")).toBeTruthy();
+    expect((await screen.findAllByRole("button", { name: "याद दिलाएँ" })).length).toBeGreaterThan(0);
   });
 
   it("says nothing is waiting for an OK when no job is, with no OK all", async () => {
@@ -281,7 +293,7 @@ describe("WebHome", () => {
     });
     show(<WebHome />);
     expect(await screen.findByText("Nothing is waiting for your OK.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^OK all/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
   });
 
   it("every button waits while a cost decision is on its way", async () => {
@@ -347,7 +359,7 @@ describe("WebHome", () => {
     expect(alert[0].textContent).toContain("Could not load this.");
     vi.restoreAllMocks();
     fireEvent.click(within(alert[0]).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Awaiting your OK")).toBeTruthy();
+    expect(await screen.findByText("Waiting for your OK")).toBeTruthy();
   });
 });
 

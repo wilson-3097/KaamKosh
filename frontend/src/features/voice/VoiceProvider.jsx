@@ -22,6 +22,12 @@ import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import { isSpeaking, onSpeakingChange, speak, stopSpeaking } from "@/speech/speak.js";
 import {
+  readSpeechLang,
+  SPEECH_TAGS,
+  storedSpeechLang,
+  useSpeechLang,
+} from "@/speech/speechLang.js";
+import {
   changesData,
   initialVoiceState,
   inputModeOf,
@@ -44,6 +50,13 @@ const ASKED_KEY = "kk.micAsked";
 const SAY_TIMEOUT_MS = 30000;
 const BUSY_WAIT_MS = 1000;
 const BUSY_TRIES = 10;
+// The read-back: the clock ticks this often; the server saves a sentence nobody answered after 20 s.
+// The server refuses a recording over this many bytes (MAX_AUDIO_BYTES of @/api).
+const MAX_CLIP_BYTES = 800000;
+const HOLD_TICK_MS = 200;
+const SERVER_SWEEP_MS = 20000;
+const HOLD_TRIES = 4;
+const HOLD_RETRY_MS = 1500;
 const LEVEL_EVERY_MS = 70;
 const CHANGED_KEYS = [["jobs"], ["job"], ["summary"], ["mywork"], ["hisaab"], ["customer"]];
 // What a "no such job" answer makes stale: the list, and every open job page (["job", id]).
@@ -52,7 +65,7 @@ const LOCAL_LINES = {
   network: "reply.network",
   not_heard: "voice.notHeard",
   slow_down: "voice.slowDown",
-  too_large: "voice.tooLong",
+  too_large: "gap.tooLong",
   not_saved: "voice.notSaved",
 };
 // Only these may be sent again as the same action. A 429 (slow_down) is too, after a wait.
@@ -79,6 +92,7 @@ export function isFinalFailure(error) {
 export function slowDownWords(retryAfter) {
   const seconds = Number(retryAfter);
   if (seconds > 60) return { key: "voice.slowDownMinutes", vars: { n: Math.ceil(seconds / 60) } };
+  if (seconds > 0) return { key: "gap.slowDownSeconds", vars: { n: Math.ceil(seconds) }, seconds };
   return { key: "voice.slowDown" };
 }
 
@@ -157,6 +171,7 @@ export function VoiceProvider({
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
   const [speaking, setSpeaking] = useState(() => speech.isSpeaking?.() ?? false);
+  const speechLang = useSpeechLang();
 
   const mode = me?.mode ?? null;
   const signedIn = me !== null && me !== undefined;
@@ -184,6 +199,7 @@ export function VoiceProvider({
   const docks = useRef(0); // how many VoiceDocks are on screen
   const dockTimer = useRef(null);
   const explainFor = useRef(null); // { onAllow, onType } of a caller that asked for the mic explainer
+  const heldRef = useRef(null); // the read-back being waited on: { id, startedAt, busy }
 
   useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
 
@@ -203,11 +219,25 @@ export function VoiceProvider({
     voice.speak(line, spokenIn ?? now);
   }, []);
 
+  /** Say a reply aloud in the language the speaker used (`reply_lang`), else the screen's. */
+  const sayReply = useCallback(
+    (response, line) => {
+      const spoken = response?.reply_lang ?? live.current.lang;
+      say(pickLine(spoken, line), lineLang(spoken, line));
+    },
+    [say],
+  );
+
   /** `retryAfter`: with "slow_down", the seconds the server said to wait. */
   const failWith = useCallback(
     (error, retryAfter = null) => {
       const words = error === "slow_down" ? slowDownWords(retryAfter) : { key: LOCAL_LINES[error] };
-      dispatch({ type: "fail", error, waitMinutes: words.vars?.n ?? null });
+      dispatch({
+        type: "fail",
+        error,
+        waitMinutes: words.seconds === undefined ? (words.vars?.n ?? null) : null,
+        waitSeconds: words.seconds ?? null,
+      });
       const { lang: now } = live.current;
       say(translate(now, words.key, words.vars), keyLang(now, words.key));
     },
@@ -218,17 +248,96 @@ export function VoiceProvider({
   const take = useCallback(
     (response, show) => {
       if (!response) return;
-      const { setMode: applyMode, queryClient: client, lang: now } = live.current;
+      const { setMode: applyMode, queryClient: client } = live.current;
       if (response.mode) applyMode(response.mode);
       if (changesData(response)) {
         for (const queryKey of CHANGED_KEYS) client.invalidateQueries({ queryKey });
       }
       if (!show) return;
+      // Read back, not saved yet: the countdown starts, and the line is spoken.
+      if (response.held) {
+        heldRef.current = { id: response.held.id, startedAt: Date.now(), busy: false };
+        dispatch({ type: "hold", response, now: Date.now() });
+        sayReply(response, response.held.line ?? response.reply);
+        return;
+      }
       dispatch({ type: "reply", response });
-      say(pickLine(now, response.reply), lineLang(now, response.reply));
+      sayReply(response, response.reply);
     },
-    [say],
+    [sayReply],
   );
+
+  /** Save or cancel the read-back. Asks again on a failure that may pass; never waits for ever. */
+  const runHeld = useCallback(
+    async (which) => {
+      const held = heldRef.current;
+      if (!held || held.busy) return;
+      held.busy = true;
+      dispatch({ type: "holdBusy", status: which === "commit" ? "saving" : "cancelling" });
+      let result = null;
+      for (let attempt = 0; attempt < HOLD_TRIES; attempt += 1) {
+        try {
+          result = await (which === "commit" ? api.commitHeld(held.id) : api.cancelHeld(held.id));
+          break;
+        } catch (error) {
+          if (heldRef.current !== held) return;
+          if (error?.code === "no_session") {
+            heldRef.current = null;
+            dispatch({ type: "cancel" });
+            live.current.logout?.();
+            return;
+          }
+          if (isFinalFailure(error)) {
+            heldRef.current = null;
+            failWith("not_saved");
+            return;
+          }
+          if (attempt === HOLD_TRIES - 1) {
+            // Kept for Retry: the same call is safe to send again.
+            held.busy = false;
+            lastAction.current = { kind: "held", which };
+            failWith("network");
+            return;
+          }
+          await wait(HOLD_RETRY_MS);
+        }
+      }
+      if (heldRef.current !== held) return;
+      heldRef.current = null;
+      const late = Date.now() - held.startedAt >= SERVER_SWEEP_MS;
+      const outcome = result?.outcome;
+      const response = result?.response ?? null;
+      if (outcome === "saved" && response) {
+        take(response, false);
+        dispatch({ type: "reply", response, ending: late ? "no_answer" : null });
+      } else if (outcome === "drifted" && response) {
+        dispatch({ type: "reply", response, ending: "drifted" });
+        sayReply(response, response.reply);
+      } else if (outcome === "cancelled") {
+        dispatch({ type: "reply", response, ending: "cancelled" });
+      } else {
+        dispatch({ type: "reply", response: null, ending: "gave_up" });
+      }
+    },
+    [take, failWith, sayReply],
+  );
+
+  /** The reader closed the card without answering: the sentence is kept, as after the countdown. */
+  const flushHeld = useCallback(() => {
+    const held = heldRef.current;
+    if (!held) return;
+    heldRef.current = null;
+    if (held.busy) return;
+    api.commitHeld(held.id).then(
+      (result) => {
+        if (result?.outcome === "saved") {
+          for (const queryKey of CHANGED_KEYS)
+            live.current.queryClient.invalidateQueries({ queryKey });
+        }
+      },
+      () => {},
+    );
+  }, []);
 
   const perform = useCallback(
     async (action) => {
@@ -278,11 +387,27 @@ export function VoiceProvider({
     (fields, heard) => {
       const { context } = live.current.state;
       live.current.speech.stopSpeaking();
+      // A new sentence while a read-back waits: the server saves the waiting one first.
+      const sweeping = heldRef.current !== null && !heldRef.current.busy;
+      heldRef.current = null;
       dispatch({ type: "think", heard });
+      // A spoken sentence is read back before it is saved (hold); a typed one or a tap is deliberate.
+      const spoken = fields.source === "voice" || fields.source === "device_speech";
       // One client_id per action: Retry sends this same payload again.
       perform({
         kind: "say",
-        payload: { screen: context.screen, job_id: context.jobId, client_id: newId(), ...fields },
+        payload: {
+          screen: context.screen,
+          job_id: context.jobId,
+          client_id: newId(),
+          ...(spoken ? { hold: true } : {}),
+          ...(fields.audio ? { lang: readSpeechLang() } : {}),
+          ...fields,
+        },
+      }).then(() => {
+        if (!sweeping) return;
+        for (const queryKey of CHANGED_KEYS)
+          live.current.queryClient.invalidateQueries({ queryKey });
       });
     },
     [perform],
@@ -303,7 +428,8 @@ export function VoiceProvider({
     session.current = current;
 
     const handle = all[kind].start({
-      lang: now === "en" ? "en-IN" : "hi-IN",
+      // The language chosen for speaking wins; before one is chosen the screen's language decides.
+      lang: storedSpeechLang() ? SPEECH_TAGS[storedSpeechLang()] : now === "en" ? "en-IN" : "hi-IN",
       onStart: () => {
         if (session.current !== current) return;
         current.started = true;
@@ -324,6 +450,11 @@ export function VoiceProvider({
         if (session.current !== current || mine !== run.current) return;
         session.current = null;
         if (kind === "recorder") {
+          // A clip over the server's limit would only be refused: say so here.
+          if (result.blob?.size > MAX_CLIP_BYTES) {
+            failWith("too_large");
+            return;
+          }
           const audio =
             typeof File === "function"
               ? new File([result.blob], result.filename, { type: result.type })
@@ -411,8 +542,9 @@ export function VoiceProvider({
     run.current += 1;
     lastAction.current = null;
     current?.handle?.cancel();
+    flushHeld();
     dispatch({ type: "cancel" });
-  }, []);
+  }, [flushHeld]);
 
   const stopListening = useCallback(() => {
     const current = session.current;
@@ -464,6 +596,12 @@ export function VoiceProvider({
 
   const retry = useCallback(() => {
     const action = lastAction.current;
+    if (action?.kind === "held") {
+      lastAction.current = null;
+      dispatch({ type: "think" });
+      runHeld(action.which);
+      return;
+    }
     if (!action) {
       // Nothing was kept (the device could not hear): listen again.
       dispatch({ type: "dismiss" });
@@ -473,7 +611,7 @@ export function VoiceProvider({
     live.current.speech.stopSpeaking();
     dispatch({ type: "think" });
     perform(action);
-  }, [perform, startListening]);
+  }, [perform, startListening, runHeld]);
 
   const present = useCallback(
     (response, { show = true } = {}) => {
@@ -502,8 +640,9 @@ export function VoiceProvider({
     lastAction.current = null;
     current?.handle?.cancel();
     live.current.speech.stopSpeaking();
+    flushHeld();
     dispatch({ type: "dismiss" });
-  }, []);
+  }, [flushHeld]);
 
   /**
    * A VoiceDock is on screen; call the returned function when it leaves. When the last one is
@@ -541,6 +680,21 @@ export function VoiceProvider({
     if (listening && state.secondsLeft === 0) stopListening();
   }, [listening, state.secondsLeft, stopListening]);
 
+  // The read-back's clock: a tick every 200 ms, and the save when it runs out.
+  const heldId = state.held?.id;
+  const heldStatus = state.held?.status;
+  const heldMsLeft = state.held?.msLeft;
+  useEffect(() => {
+    if (!heldId || heldStatus !== "waiting") return;
+    const timer = setInterval(() => dispatch({ type: "holdTick", now: Date.now() }), HOLD_TICK_MS);
+    return () => clearInterval(timer);
+  }, [heldId, heldStatus]);
+  useEffect(() => {
+    if (heldId && heldStatus === "waiting" && heldMsLeft === 0) runHeld("commit");
+  }, [heldId, heldStatus, heldMsLeft, runHeld]);
+  const saveHeld = useCallback(() => runHeld("commit"), [runHeld]);
+  const cancelHeld = useCallback(() => runHeld("cancel"), [runHeld]);
+
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;
   useEffect(() => {
@@ -569,6 +723,7 @@ export function VoiceProvider({
     session.current = null;
     run.current += 1;
     lastAction.current = null;
+    heldRef.current = null;
     live.current.speech.stopSpeaking();
     dispatch({ type: "reset" });
   }, [signedIn]);
@@ -596,6 +751,25 @@ export function VoiceProvider({
       response: state.response,
       localError: state.localError,
       waitMinutes: state.waitMinutes,
+      waitSeconds: state.waitSeconds,
+      // The sentence read back and not saved yet, or null: { id, line, commitAfterMs, msLeft,
+      // secondsLeft, fraction (0..1 still to run), status "waiting" | "saving" | "cancelling", response }.
+      held: state.held
+        ? {
+            ...state.held,
+            secondsLeft: Math.ceil(state.held.msLeft / 1000),
+            fraction:
+              state.held.commitAfterMs > 0 ? state.held.msLeft / state.held.commitAfterMs : 0,
+          }
+        : null,
+      // How a read-back ended: "cancelled" | "no_answer" | "gave_up" | "drifted" | null.
+      ending: state.ending,
+      saveHeld,
+      cancelHeld,
+      speechLang: speechLang.speechLang,
+      setSpeechLang: speechLang.setSpeechLang,
+      speechLangRows: speechLang.rows,
+      speechLangVisible: speechLang.visible,
       speaking,
       // True while Retry would send a recording again (the reply can then say "your recording is kept").
       keptRecording:
@@ -641,6 +815,9 @@ export function VoiceProvider({
       present,
       dismiss,
       stopVoice,
+      saveHeld,
+      cancelHeld,
+      speechLang,
     ],
   );
 

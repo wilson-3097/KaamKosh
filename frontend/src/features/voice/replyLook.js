@@ -1,8 +1,9 @@
 // One pure mapping from an answer of the voice loop to what a reply shows: the phone's bottom sheet
 // and the web's panel card are both drawn from it. The 28 ids are the 20 states of the "replies" and
 // "web-voice-states" boards plus the undrawn ones. No React in here.
-import { pickLine, translate } from "@/i18n/index.jsx";
-import { ago, dueText, money, monthDay, weekdayDate, whenShort } from "@/lib/format.js";
+import { LANG_NAMES, pickLine, translate } from "@/i18n/index.jsx";
+import { ago, dueText, money, monthDay, rangeLabel, weekdayDate, whenShort } from "@/lib/format.js";
+import { ENGLISH_REPLY_LANGS, scriptOf } from "@/speech/speechLang.js";
 
 // id -> [tone, icon of the head, phone line size, actions]. "undo?" needs card.can_undo,
 // "open_job?" needs the web, a team and a known job.
@@ -35,7 +36,63 @@ const BASE = {
   nothing_to_undo: ["neutral", "undo-2", "18", ["ok"]],
   not_yet: ["neutral", "circle-help", "18", ["ok"]],
   not_understood: ["danger", "circle-help", "18", ["type", "speak"]],
+  // The gap screens: read-back endings, refusals, receipts of the newer intents.
+  cancelled: ["neutral", "x", "19", ["ok"]],
+  gave_up: ["danger", "triangle-alert", "19", ["type", "speak"]],
+  drifted: ["warning", "triangle-alert", "19", ["speak"]],
+  nothing_saved: ["neutral", "circle-help", "19", ["ok"]],
+  not_allowed: ["neutral", "lock", "18", ["ok"]],
+  discount: ["success", "indian-rupee", "19", ["undo?", "ok"]],
+  edit_field: ["primary", "pencil", "19", ["undo?", "ok"]],
+  schedule: ["primary", "calendar", "19", ["undo?", "ok"]],
+  decided: ["success", "check", "19", ["undo?", "ok"]],
+  job_removed: ["neutral", "x", "19", ["undo?", "ok"]],
+  moved: ["primary", "undo-2", "19", ["undo?", "ok"]],
+  status_answer: ["info", "car", "19", ["open_job!", "ok"]],
+  mine_answer: ["info", "user", "19", ["ok"]],
+  payment_noted: ["success", "wallet", "19", ["undo?", "ok"]],
+  advance: ["success", "wallet", "19", ["undo?", "ok"]],
+  repeat_payment: ["warning", "wallet", "19", ["add_again", "ok"]],
+  speech_down: ["danger", "mic-off", "18", ["type"]],
+  insight: ["info", "chart-column", "19", ["open_hisaab", "ok"]],
 };
+// The intents whose receipt has a card of its own (the receipt did not fail).
+const INTENT_IDS = {
+  cancel_held: "cancelled",
+  edit_field: "edit_field",
+  schedule: "schedule",
+  decide: "decided",
+  remove_job: "job_removed",
+  other_one: "moved",
+  ask_status: "status_answer",
+  ask_mine: "mine_answer",
+};
+// Refusals that say "nothing was saved" and give the reason in the server's own words.
+const NOTHING_SAVED = new Set([
+  "no_open_job",
+  "job_unclear",
+  "name_missing",
+  "nothing_to_change",
+  "nothing_to_decide",
+  "already_answered",
+  "reason_needed",
+  "timed_out",
+]);
+// Changed values drawn as money.
+const MONEY_FIELDS = new Set(["amount", "total", "discount", "paid", "advance", "due_amount"]);
+// The cards that say no: the card's text is the server's reason.
+const REFUSAL_IDS = new Set([
+  "nothing_saved",
+  "not_allowed",
+  "manager_only",
+  "job_closed",
+  "cant_undo",
+  "nothing_to_undo",
+  "not_yet",
+  "not_understood",
+  "drifted",
+]);
+const NEXT_CHIPS = new Set(["say", "choose", "open_job", "open_chat", "ask_manager"]);
 
 const SAVED_IDS = new Set(["new_job", "no_amount", "two_amounts", "correction", "saved"]);
 const HEARD_IDS = new Set(["history", "pending_answer", "count", "answer", "ask", "new_job"]);
@@ -66,6 +123,10 @@ const ACTION_ICON = {
   retry: "rotate-ccw",
   open_job: "chevron-right",
   open_ask: "chevron-right",
+  add_again: "plus",
+  open_hisaab: "chart-column",
+  cancel_held: "x",
+  save_held: "check",
 };
 
 const given = (value) => value !== null && value !== undefined && value !== "";
@@ -80,12 +141,22 @@ const textOf = (value, lang) =>
       : "";
 
 /** Which of the 28 reply ids an answer is, or null when there is nothing to show. */
-export function replyId({ response = null, localError = null, team = false }) {
+export function replyId({ response = null, localError = null, team = false, ending = null }) {
   const card = response?.card ?? null;
   const receipt = response?.receipt ?? null;
-  const reason = receipt?.reason?.code ?? null;
+  const reason = receipt?.reason?.code ?? response?.refused?.code ?? null;
   const warned = (code) => (receipt?.warnings ?? []).some((warning) => warning?.code === code);
+  const failed = receipt?.status === "failed";
 
+  // How a read-back ended.
+  if (ending === "cancelled" || ending === "gave_up" || ending === "drifted") {
+    return ending === "cancelled" ? "cancelled" : ending;
+  }
+  // The speech services are down, or there is no microphone on the server: type instead.
+  if (response && (reason === "no_mic" || (reason === "no_network" && card?.retry === true))) {
+    return "speech_down";
+  }
+  if (response?.repeatPayment === true) return "repeat_payment";
   if (localError === "network" || (card?.kind === "error" && card.retry === true)) return "network";
   if (localError === "not_heard" || reason === "no_audio") return "not_heard";
   if (localError === "slow_down" || localError === "too_large" || localError === "not_saved") {
@@ -94,8 +165,19 @@ export function replyId({ response = null, localError = null, team = false }) {
   // "mic_blocked" is the text dock's banner, not a reply; and with no answer there is nothing to show.
   if (localError || !response) return null;
 
+  const answered = card !== null && card.kind !== "question" && card.kind !== "error";
+  if (!failed && answered && INTENT_IDS[response.intent]) {
+    return INTENT_IDS[response.intent];
+  }
+  if (!failed && answered && response.insight) return "insight";
+
   if (card?.kind === "saved") {
     if (card.is_new && team) return "new_job";
+    if (card.amount_kind === "discount") return "discount";
+    if (card.amount_kind === "payment" && card.job?.confirmed === true) return "payment_noted";
+    if (card.amount_kind === "payment" && receipt?.money?.total === 0 && receipt.money.paid > 0) {
+      return "advance";
+    }
     // Older answers carry no receipt: the note alone says something was unclear.
     const noted = !receipt && given(card.note);
     if (warned("amount_unclear") || (noted && !given(card.amount))) return "no_amount";
@@ -116,18 +198,22 @@ export function replyId({ response = null, localError = null, team = false }) {
       return card.choices?.[0]?.create === true ? "new_job_q" : "duplicate";
     return "which_job";
   }
-  if (response.intent === "ask_hisaab") return "ask";
+  if (response.intent === "ask_hisaab" && !failed) return "ask";
   if (card?.kind === "done") {
     if (response.intent === "undo") return "removed";
     if (response.intent === "confirm_jobs") return "confirmed";
     return "done";
   }
-  if (reason === "not_allowed") return "manager_only";
+  if (reason === "not_allowed") {
+    return response.refused && response.intent !== "ask_hisaab" ? "not_allowed" : "manager_only";
+  }
   if (reason === "job_locked") return "job_closed";
   if (reason === "undo_refused") return "cant_undo";
   if (reason === "nothing_to_undo") return "nothing_to_undo";
   if (!receipt && card?.kind === "error" && response.intent === "undo") return "nothing_to_undo";
+  if (response.refused && NOTHING_SAVED.has(reason)) return "nothing_saved";
   if (reason === "not_available" || reason === "not_by_voice" || card === null) return "not_yet";
+  if (response.refused && reason !== "not_understood") return "nothing_saved";
   return "not_understood";
 }
 
@@ -296,7 +382,11 @@ function rowsOf(id, card, { kind, team, lang, web, meName, now, t }) {
     return (card.choices ?? []).map((choice, index) => {
       const job = choice.job ?? null;
       let subtitle = "";
-      if (job) {
+      // A payment with several unpaid jobs: what each one still owes.
+      const owing = (card.choices ?? []).every((item) => item.job?.due_amount > 0);
+      if (job && owing) {
+        subtitle = t("gap.dueAmount", { amount: money(job.due_amount) });
+      } else if (job) {
         const who = team ? job.assignee : null;
         const when = job.at ? ago(lang, job.at, now) : "";
         const shown = web && who && who === meName ? t("reply.you") : who;
@@ -349,8 +439,9 @@ function actionsOf(wanted, { card, look, team, micUsable, web, t }) {
   const ids = wanted
     .filter((id) => id !== "undo?" || card?.can_undo === true)
     .filter((id) => id !== "open_job?" || (web && team && look.job))
+    .filter((id) => id !== "open_job!" || look.job)
     .filter((id) => id !== "speak" || micUsable)
-    .map((id) => id.replace("?", ""));
+    .map((id) => id.replace(/[?!]/, ""));
   const label = (id) => {
     if (id === "ok") return t(web ? "reply.action.ok.web" : "reply.action.ok");
     if (id === "open_ask") return t("reply.seeAnswer");
@@ -369,6 +460,110 @@ function actionsOf(wanted, { card, look, team, micUsable, web, t }) {
   }));
 }
 
+/** One changed value as text: money, a weekday, a status word, a name; "" for nothing. */
+function changeText(field, value, { lang, t }) {
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "object") return pickLine(lang, value);
+  if (MONEY_FIELDS.has(field) && Number.isFinite(Number(value))) return money(Number(value));
+  if (field === "due" && /^\d{4}-\d{2}-\d{2}/.test(String(value))) {
+    return weekdayDate(lang, value).split(",")[0];
+  }
+  if (field === "status") return t(`status.${value}`);
+  if (field === "payment") {
+    const key = { received: "pay.paid", pending: "pay.pending", partial: "pay.partial" }[value];
+    return key ? t(key) : String(value);
+  }
+  return String(value);
+}
+
+/** The rows of "What changed": the receipt's changes as label, before and after. */
+function changesOf(receipt, { lang, t }) {
+  return (receipt?.changes ?? [])
+    .filter((change) => change && change.field !== "amount_kind" && change.label)
+    .map((change, index) => ({
+      key: `${change.field}-${index}`,
+      field: change.field,
+      label: pickLine(lang, change.label) || change.field,
+      before: changeText(change.field, change.before, { lang, t }),
+      after: changeText(change.field, change.after, { lang, t }),
+    }))
+    .filter((row) => row.before !== "" || row.after !== "");
+}
+
+/** A hint or a label that may be a { hi, en } line or a plain string, as one sentence to send. */
+const sentenceOf = (line) =>
+  typeof line === "string" ? line : (line?.en ?? line?.hi ?? Object.values(line ?? {})[0] ?? "");
+
+/** The chips of receipt.next that are drawn (Undo, Save and Cancel have buttons of their own). */
+function nextChipsOf(receipt, lang) {
+  return (receipt?.next ?? [])
+    .filter((item) => item && NEXT_CHIPS.has(item.action))
+    .map((item, index) => {
+      const hint = item.action === "say" ? sentenceOf(item.hint) : null;
+      const label = pickLine(lang, item.label) || (hint ? `“${hint}”` : "");
+      return {
+        key: `${item.action}-${index}`,
+        action: item.action,
+        label,
+        text: hint ?? item.text ?? null,
+        jobId: item.job_id ?? null,
+        create: item.create === true,
+      };
+    })
+    .filter((chip) => chip.label || chip.text);
+}
+
+/** The period of an insight result, in the screen's language. */
+function insightPeriod(result, lang) {
+  const period = result?.period ?? result?.now?.period ?? null;
+  if (!period) return { title: "", range: "" };
+  const own = period[`label_${lang}`] ?? period.label_en ?? period.label_hi ?? "";
+  const range =
+    period.from && period.to ? rangeLabel(lang, period.from, period.to, { year: false }) : "";
+  return { title: own, range };
+}
+
+/**
+ * The look of the read-back card ("Saving in 4 s"): `held` is the provider's `held`. The title,
+ * the countdown, the server's line and the two buttons, worded. Never null for a held sentence.
+ */
+export function heldLook({ held, lang, speechLang = "hi" }) {
+  const t = (key, vars) => translate(lang, key, vars);
+  const busy = held.status !== "waiting";
+  const title =
+    held.status === "saving"
+      ? t("gap.hold.saving")
+      : held.status === "cancelling"
+        ? t("gap.hold.cancelling")
+        : t("gap.hold.title", { n: held.secondsLeft });
+  const heard = held.response?.heard ?? null;
+  return {
+    id: "held",
+    title,
+    busy,
+    secondsLeft: held.secondsLeft,
+    fraction: held.fraction,
+    ringLabel: t("gap.hold.title", { n: held.secondsLeft }),
+    hint: t("gap.hold.hint"),
+    line: pickLine(lang, held.line),
+    heardSpans: heard?.text ? heard : null,
+    heardLabel: heardLabel({ speechLang, wrong: false, t }),
+    actions: [
+      { id: "cancel_held", label: t("gap.hold.cancel"), icon: "x", primary: false },
+      { id: "save_held", label: t("gap.hold.saveNow"), icon: "check", primary: true },
+    ],
+  };
+}
+
+/** "Heard", "Heard · ಕನ್ನಡ" (a language with no replies of its own), "Heard · set to தமிழ்". */
+function heardLabel({ speechLang, wrong, t }) {
+  if (wrong) return t("gap.heard.setTo", { lang: LANG_NAMES[speechLang] });
+  if (ENGLISH_REPLY_LANGS.includes(speechLang)) {
+    return t("gap.heard.in", { lang: LANG_NAMES[speechLang] });
+  }
+  return t("gap.heard");
+}
+
 /**
  * Everything a reply shows, worded, for one platform ("phone": the bottom sheet, "web": the panel
  * card). Null when there is nothing to show. See the typedef ReplyLook in the brief of step F4.
@@ -377,6 +572,9 @@ export function replyLook({
   response = null,
   localError = null,
   waitMinutes = null,
+  waitSeconds = null,
+  ending = null,
+  speechLang = "hi",
   lang,
   team = false,
   micUsable = true,
@@ -387,11 +585,12 @@ export function replyLook({
   now = new Date(),
   numberOf = null,
 }) {
-  const id = replyId({ response, localError, team });
+  const id = replyId({ response, localError, team, ending });
   if (!id) return null;
   const web = platform === "web";
   const t = (key, vars) => translate(lang, key, vars);
   const card = response?.card ?? null;
+  const receipt = response?.receipt ?? null;
   const reply = pickLine(lang, response?.reply);
   const [tone, icon, lineSize, base] = BASE[id];
   let wanted = base;
@@ -413,8 +612,43 @@ export function replyLook({
     actions: [],
     job: null,
     choice: null,
+    // The gap screens (null or empty when the server sent nothing for them):
+    heardSpans: null, // { text, spans } of what was understood, with heardLabel
+    heardLabel: null,
+    replyNote: null, // "Reply is in English because you spoke Kannada."
+    wrongLang: null, // { current, currentName, heardLang }: "Wrong language? Change it here"
+    changes: [], // "What changed": { key, field, label, before, after }
+    changesTitle: null,
+    quietNote: null, // amount_unusual, the server's words, beside Undo
+    warnings: [], // { code, text }
+    nextChips: [], // { key, action, label, text, jobId, create }
+    again: null, // the repeat-payment guard: { text } to send for "Add again"
+    insight: null, // { range } under the title
+    lateSave: false, // saved after nobody answered the read-back
+    payBadge: null, // { tone, icon, label }: "Part paid", beside the title
+    itemRows: [], // the bill's lines: { key, label, value }
+    moneyRows: [], // Total, Received, Still due: { key, label, value }
   };
 
+  const spoke = response?.heard?.text ? scriptOf(response.heard.text) : null;
+  const wrong = id === "not_understood" && spoke !== null && spoke !== speechLang;
+  if (response?.heard?.text) {
+    look.heardSpans = response.heard;
+    look.heardLabel = heardLabel({ speechLang, wrong, t });
+  }
+  if (wrong) {
+    look.wrongLang = {
+      current: speechLang,
+      currentName: LANG_NAMES[speechLang],
+      heardLang: spoke,
+    };
+  }
+  const spokenIn = spoke ?? speechLang;
+  if (response?.reply_lang === "en" && ENGLISH_REPLY_LANGS.includes(spokenIn)) {
+    look.replyNote = t("gap.replyEnglish", { language: t(`gap.speechLang.${spokenIn}`) });
+  }
+  // The server's reason is the card's own text, whatever refused.
+  const refusedText = response?.refused?.text ? pickLine(lang, response.refused.text) : "";
   const said = pickLine(lang, response?.transcript);
   if (HEARD_IDS.has(id) && said) look.heard = `“${said}”`;
   if (SAVED_IDS.has(id) && card?.job)
@@ -427,9 +661,15 @@ export function replyLook({
     if (localError) look.line = t(web ? "voice.notHeard.web" : "voice.notHeard");
   } else if (id === "slow_down") {
     look.line =
-      waitMinutes > 1 ? t("voice.slowDownMinutes", { n: waitMinutes }) : t("voice.slowDown");
+      waitMinutes > 1
+        ? t("voice.slowDownMinutes", { n: waitMinutes })
+        : waitSeconds > 0
+          ? t("gap.slowDownSeconds", { n: waitSeconds })
+          : t("voice.slowDown");
   } else if (id === "too_large") {
-    look.line = t("voice.tooLong");
+    look.tone = "warning";
+    look.icon = "clock";
+    look.line = t("gap.tooLong");
   } else if (id === "not_saved") {
     look.line = t("voice.notSaved");
   } else if (id === "new_job") {
@@ -467,6 +707,81 @@ export function replyLook({
     if (web && screen === "job") wanted = [];
   } else if (id === "not_understood") {
     if (card?.doubt) look.tone = "warning";
+  } else if (id === "cancelled") look.line = reply || t("gap.held.cancelled");
+  else if (id === "gave_up") look.line = t("gap.held.gaveUp");
+  else if (id === "speech_down") look.line = t("gap.speechDown");
+  else if (id === "repeat_payment") {
+    const raw = response.transcript;
+    const sentence = typeof raw === "string" ? raw : (raw?.en ?? raw?.hi ?? said);
+    look.again = { text: `${sentence} phir se`.trim() };
+  } else if (id === "status_answer") {
+    const row = (card?.list ?? []).find((item) => item?.job) ?? null;
+    const job = row?.job ?? response.receipt?.job ?? null;
+    if (job) {
+      look.job = { id: job.id, number: job.number ?? null };
+      look.title = team
+        ? dot(job.vehicle ?? job.customer, job.number)
+        : (job.customer ?? look.title);
+    }
+  } else if (id === "insight") {
+    const period = insightPeriod(response.insight.result, lang);
+    look.line = pickLine(lang, response.insight.reply) || look.line;
+    look.title = period.title || look.title;
+    look.insight = { range: dot(period.range, t("gap.insight.same")) };
+  } else if (id === "decided") {
+    const after = String(
+      (receipt?.changes ?? []).find((change) => change?.field === "decision")?.after ?? "",
+    );
+    look.title = t(
+      /declin|reject|^no/i.test(after)
+        ? "reply.title.decided.declined"
+        : "reply.title.decided.approved",
+    );
+  } else if (id === "edit_field") {
+    const field = receipt?.changes?.[0]?.field;
+    if (field === "phone" || field === "place") look.title = t(`reply.title.edit_field.${field}`);
+  }
+
+  if (refusedText && REFUSAL_IDS.has(id)) look.line = refusedText;
+  if (response?.drifted === true && !look.line) look.line = reply;
+
+  // The receipt: what changed (before to after), the quiet warning, the next chips.
+  const rows = changesOf(receipt, { lang, t });
+  const sheet = new Set(["edit_field", "schedule", "discount", "correction"]);
+  if (rows.length > 0 && (sheet.has(id) || rows.some((row) => row.before !== ""))) {
+    look.changes = rows;
+    look.changesTitle = t("gap.changes");
+    if (id === "correction") look.title = t("reply.title.changed");
+  }
+  look.warnings = (receipt?.warnings ?? [])
+    .filter((warning) => warning?.text)
+    .map((warning) => ({ code: warning.code, text: pickLine(lang, warning.text) }));
+  look.quietNote = look.warnings.find((warning) => warning.code === "amount_unusual")?.text ?? null;
+  look.nextChips = nextChipsOf(receipt, lang);
+  const money_ = receipt?.money ?? null;
+  const payment = card?.payment ?? money_?.payment ?? null;
+  if (payment && (SAVED_IDS.has(id) || id === "advance" || id === "payment_noted")) {
+    look.payBadge = payBadge(payment, t);
+  }
+  if ((receipt?.items ?? []).length > 0 && money_ && SAVED_IDS.has(id)) {
+    look.itemRows = receipt.items.map((item, index) => ({
+      key: String(item.id ?? index),
+      label: item.description,
+      value: money(item.amount),
+    }));
+    look.moneyRows = [
+      { key: "total", label: t("gap.money.total"), value: money(money_.total) },
+      ...(money_.paid > 0
+        ? [{ key: "paid", label: t("gap.money.paid"), value: money(money_.paid) }]
+        : []),
+      ...(money_.due_amount > 0
+        ? [{ key: "due", label: t("gap.money.due"), value: money(money_.due_amount) }]
+        : []),
+    ];
+  }
+  if (ending === "no_answer") {
+    look.lateSave = true;
+    look.line = t("gap.held.noAnswer", { line: look.line });
   }
 
   look.actions = actionsOf(wanted, { card, look, team, micUsable, web, t });

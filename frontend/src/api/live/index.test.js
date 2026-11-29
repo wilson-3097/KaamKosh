@@ -128,7 +128,8 @@ describe("the reads", () => {
     const { result, path, init } = await sent("jobs", [], answer(200, { jobs: [JOB] }));
     expect([init.method, path]).toEqual(["GET", "/api/jobs"]);
     expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
-    expect(result).toEqual({ jobs: [JOB] });
+    expect(result).toMatchObject({ jobs: [JOB], shown: 1, flat: false });
+    expect(result.counts.all).toBe(0);
   });
 
   it("job: GET /api/jobs/:id, with the cost request's words as the screens read them", async () => {
@@ -687,7 +688,7 @@ describe("the calls added for the redesign", () => {
       answer(200, { status: "cancelled", response: null }),
     );
     expect(cancel.path).toBe(`/api/held/${held}/cancel`);
-    expect(cancel.result).toEqual({ status: "cancelled", response: null });
+    expect(cancel.result).toEqual({ status: "cancelled", response: null, outcome: "cancelled" });
   });
 
   it("say: hold and in_cancel_window go in the form only when true", async () => {

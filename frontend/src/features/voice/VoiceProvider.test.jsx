@@ -433,7 +433,7 @@ describe("VoiceProvider", () => {
 
   it("says how many minutes to wait when the server says more than one", async () => {
     expect(slowDownWords(null)).toEqual({ key: "voice.slowDown" });
-    expect(slowDownWords(60)).toEqual({ key: "voice.slowDown" });
+    expect(slowDownWords(60)).toEqual({ key: "gap.slowDownSeconds", vars: { n: 60 }, seconds: 60 });
     expect(slowDownWords(61)).toEqual({ key: "voice.slowDownMinutes", vars: { n: 2 } });
     expect(slowDownWords(3600)).toEqual({ key: "voice.slowDownMinutes", vars: { n: 60 } });
 
@@ -446,14 +446,15 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.localError).toBe("slow_down");
     expect(hook.result.current.waitMinutes).toBe(10);
     expect(speech.speak).toHaveBeenCalledWith("Wait 10 minutes and try again.", "en");
-    // Under a minute, or not said: "a minute", and Retry still sends the same thing.
+    // Up to a minute, the seconds are said; Retry still sends the same thing.
     apiMock.say.mockRejectedValueOnce({ code: "slow_down", status: 429, retryAfter: 30 });
     await act(async () => {
       hook.result.current.retry();
     });
     await act(async () => {});
     expect(hook.result.current.waitMinutes).toBeNull();
-    expect(speech.speak).toHaveBeenLastCalledWith("Wait a minute and try again.", "en");
+    expect(hook.result.current.waitSeconds).toBe(30);
+    expect(speech.speak).toHaveBeenLastCalledWith("Too fast, try again in 30 s.", "en");
     expect(apiMock.say.mock.calls[1][0]).toBe(apiMock.say.mock.calls[0][0]);
   });
 

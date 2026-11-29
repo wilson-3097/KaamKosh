@@ -5,8 +5,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/index.js";
 import { Modal } from "@/components/ts/Modal.jsx";
+import { mobileDigits } from "@/components/ts/m/MField.jsx";
 import { FONT, SCRIM_WEB } from "@/components/ts/tokens.js";
 import { WButton } from "@/components/ts/w/WButton.jsx";
+import { useEditContact } from "@/data/mutations.js";
 import { failedWords } from "@/features/jobs/web/soloTable.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -48,6 +50,7 @@ const FIELD = {
 };
 const FORM = { display: "flex", flexDirection: "column", gap: "8px" };
 const BUTTONS = { display: "flex", gap: "8px" };
+const HELP = { fontSize: "13px", color: "var(--ink-muted)" };
 const ALERT = { fontSize: "13px", fontWeight: "500", color: "var(--danger-text)" };
 
 /** The frame of a dialog of this page: scrim, the box, its heading (named by `titleId`). */
@@ -195,6 +198,73 @@ export function RenameDialog({ open, onClose, jobId, name }) {
           onChange={(event) => setText(event.target.value)}
           style={FIELD}
         />
+        {save.isError ? (
+          <span role="alert" style={ALERT}>
+            {failedWords(save.error, t)}
+          </span>
+        ) : null}
+        <div style={DIALOG_BUTTONS}>
+          <WButton variant="secondary" onClick={onClose}>
+            {t("action.cancel")}
+          </WButton>
+          <WButton variant="primary" type="submit" busy={save.isPending}>
+            {t("w.customer.save")}
+          </WButton>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+/**
+ * ContactDialog({ open, onClose, jobId, field: "place" | "phone", current })
+ * The Place or Phone pencil of the Details card (not drawn): one field. The answer goes to the
+ * voice panel with Undo. `jobId` is any job of the customer (the API reads a sentence said on it).
+ */
+export function ContactDialog({ open, onClose, jobId, field, current }) {
+  const t = useT();
+  const voice = useVoice();
+  const input = useFocusOnMount();
+  const phone = field === "phone";
+  const [text, setText] = useState(phone ? mobileDigits(current) : (current ?? ""));
+  const save = useEditContact();
+  const label = t(phone ? "gap.customer.phone" : "gap.customer.place");
+
+  function submit(event) {
+    event.preventDefault();
+    if (save.isPending) return;
+    const next = text.trim();
+    if (!next || next === (current ?? "")) {
+      onClose();
+      return;
+    }
+    save.mutate(
+      { jobId, field, value: next },
+      {
+        onSuccess: (response) => {
+          voice.present(response);
+          onClose();
+        },
+      },
+    );
+  }
+
+  return (
+    <DialogFrame open={open} onClose={onClose} titleId="customer-contact-title" title={label}>
+      <form noValidate style={FORM} onSubmit={submit}>
+        <input
+          ref={input}
+          type={phone ? "tel" : "text"}
+          inputMode={phone ? "numeric" : undefined}
+          maxLength={phone ? 14 : 80}
+          aria-label={label}
+          value={text}
+          onChange={(event) =>
+            setText(phone ? mobileDigits(event.target.value) : event.target.value)
+          }
+          style={FIELD}
+        />
+        {phone ? <span style={HELP}>{t("gap.customer.edit.phoneHelp")}</span> : null}
         {save.isError ? (
           <span role="alert" style={ALERT}>
             {failedWords(save.error, t)}

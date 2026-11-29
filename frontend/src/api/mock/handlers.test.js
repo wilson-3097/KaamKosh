@@ -990,9 +990,9 @@ describe("export", () => {
     expect(text).toContain(',"Verma, Sons",');
   });
 
-  it("a technician may export too", async () => {
+  it("a technician may not export (the real API refuses too)", async () => {
     await loginAs("raju");
-    expect((await (await api.exportJobs()).blob.text()).startsWith("Job,Date")).toBe(true);
+    expect((await failure(api.exportJobs())).code).toBe("not_allowed");
   });
 });
 

@@ -8,18 +8,19 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { KEYS } from "@/data/keys.js";
-import { usePendingCostRequests, useSummary } from "@/data/queries.js";
+import { useBrief, usePendingCostRequests, useSummary } from "@/data/queries.js";
 import TeamTodayCard from "@/features/team/web/TeamTodayCard.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { weekdayDate } from "@/lib/format.js";
+import { jobsCount, money, weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { greetKey, istHour, useDayFigures, useOwed } from "../gapShared.js";
 import AwaitingOkCard from "./AwaitingOkCard.jsx";
 import CostRequestsCard from "./CostRequestsCard.jsx";
 import { failedWords, LoadFailed, LoadingBlock } from "./homeParts.jsx";
-import ManagerPendingCard from "./ManagerPendingCard.jsx";
+import OwedCard from "./OwedCard.jsx";
 import TodayStrip from "./TodayStrip.jsx";
 
 /** /home for a manager on a wide screen. */
@@ -32,6 +33,9 @@ export default function WebHome() {
   const summary = useSummary();
   const data = summary.data;
   const { requests, ...requestState } = usePendingCostRequests(data?.tiles?.open);
+  const brief = useBrief();
+  const figures = useDayFigures();
+  const owed = useOwed();
   const costCard = useRef(null);
 
   // Every box starts ticked; this holds the ones the person cleared.
@@ -111,39 +115,44 @@ export default function WebHome() {
           {!data && !summary.isError ? <LoadingBlock rows={4} /> : null}
           {data ? (
             <>
-              <TodayStrip line={pickLine(lang, data.today?.line)} />
+              <TodayStrip
+                line={[
+                  t(greetKey(istHour()), { name: pickField(lang, me?.user, "name") }),
+                  pickLine(lang, brief.data?.line),
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
+              />
               <WStatGroup>
                 <WStatTile
-                  label={t("w.home.tile.open")}
-                  value={counts.open}
-                  sub={t("w.home.sub.open")}
-                  icon="list"
-                  tone="info"
-                  to="/jobs?view=table&filter=open"
+                  label={t("gap.home.doneToday")}
+                  value={figures.done ?? "–"}
+                  sub={t("gap.home.sub.done")}
+                  icon="check"
+                  tone="success"
                 />
                 <WStatDivider />
                 <WStatTile
-                  label={t("status.late")}
-                  value={counts.overdue}
-                  sub={t("w.home.sub.late")}
-                  icon="triangle-alert"
-                  tone="danger"
-                  to="/jobs?view=table&filter=late"
+                  label={t("gap.home.earnedToday")}
+                  value={figures.earned === null ? "–" : money(figures.earned)}
+                  sub={t("gap.home.sub.earned")}
+                  icon="indian-rupee"
+                  tone="primary"
                 />
                 <WStatDivider />
                 <WStatTile
-                  label={t("status.waiting_parts")}
-                  value={counts.waiting_parts}
-                  sub={t("w.home.sub.parts")}
-                  icon="package"
+                  label={t("gap.home.pending")}
+                  value={owed.total === null ? "–" : money(owed.total)}
+                  sub={t("gap.home.sub.pending", { jobs: jobsCount(lang, owed.count) })}
+                  icon="clock"
                   tone="warning"
-                  to="/jobs?view=table&filter=waiting_parts"
+                  to="/jobs?payment=due&sort=due_high"
                 />
                 <WStatDivider />
                 <WStatTile
-                  label={t("w.home.tile.awaiting")}
+                  label={t("gap.home.waitingOk")}
                   value={counts.to_confirm}
-                  sub={t("w.home.sub.awaiting")}
+                  sub={t("gap.home.sub.waiting")}
                   icon="shield-check"
                   tone="primary"
                 />
@@ -173,12 +182,12 @@ export default function WebHome() {
                 failedId={decide.isError ? decide.variables.updateId : null}
                 failed={decide.isError ? failedWords(t, decide.error) : null}
               />
+              <OwedCard />
             </>
           ) : null}
         </WMain>
         <WSide>
           <VoicePanel screen="home" />
-          <ManagerPendingCard />
           <TeamTodayCard />
         </WSide>
       </WColumns>

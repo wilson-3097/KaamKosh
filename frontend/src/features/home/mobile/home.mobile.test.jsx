@@ -7,7 +7,7 @@ import { api, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
-import { moneyJobs } from "@/lib/format.js";
+import { money } from "@/lib/format.js";
 import MobileHome from "./MobileHome.jsx";
 import MobileTileList from "./MobileTileList.jsx";
 
@@ -16,6 +16,13 @@ vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
 }));
 vi.mock("@/features/voice/mobile/VoiceOverlay.jsx", () => ({ default: () => null }));
+const bill = vi.hoisted(() => ({ calls: [] }));
+vi.mock("@/features/bill/mobile/BillSheet.jsx", () => ({
+  default: (props) => {
+    bill.calls.push(props);
+    return null;
+  },
+}));
 
 beforeEach(async () => {
   freshWorld();
@@ -53,51 +60,52 @@ function show(path, { lang = "en", voice } = {}) {
 }
 
 describe("MobileHome", () => {
-  it("draws the today box, four tiles that open their lists, and the dock", async () => {
+  it("draws the greeting, the server's brief, the day strip, and the dock", async () => {
     show("/home");
-    expect(await screen.findByText(/^Today · /)).toBeTruthy();
-    const summary = await api.summary();
-    for (const tile of ["open", "late", "parts", "awaiting"]) {
-      expect(document.querySelector(`[data-tile="${tile}"]`).getAttribute("href")).toBe(
-        `/home/${tile}`,
-      );
-    }
-    expect(document.querySelector('[data-tile="open"]').textContent).toContain(
-      String(summary.counts.open),
-    );
+    const brief = await api.brief();
+    expect(
+      await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Meena$/ }),
+    ).toBeTruthy();
+    expect(await screen.findByText(brief.line.en)).toBeTruthy();
+    const strip = document.querySelector("[data-part=today]");
+    expect(
+      [...strip.querySelectorAll("[data-cell]")].map((c) => c.getAttribute("data-cell")),
+    ).toEqual(["done", "earned", "pending"]);
+    expect(strip.textContent).toContain(money(brief.pending_total));
+    expect(document.querySelector("[data-tile]")).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
   });
 
-  it("OK on a row confirms that job and shows the answer", async () => {
-    const present = vi.fn();
-    show("/home", { voice: { present } });
-    const card = await screen.findByText(/^Awaiting your OK/);
-    const rows = card.closest("[data-part=awaiting]").querySelectorAll("[data-job]");
-    const id = Number(rows[0].getAttribute("data-job"));
-    const spy = vi.spyOn(api, "confirmJob");
-    fireEvent.click(within(rows[0]).getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(present).toHaveBeenCalled());
-    expect(spy).toHaveBeenCalledWith(id);
+  it("the waiting card counts the jobs, shows each one's payment, and has no per-row OK", async () => {
+    show("/home");
+    const summary = await api.summary();
+    const n = summary.to_confirm.length;
+    const card = (await screen.findByText(`Waiting for your OK · ${n}`)).closest(
+      "[data-part=awaiting]",
+    );
+    expect(card.querySelectorAll("[data-job]")).toHaveLength(n);
+    expect(within(card).queryByRole("button", { name: "OK" })).toBeNull();
+    expect(within(card).getByRole("button", { name: `Confirm all (${n})` })).toBeTruthy();
   });
 
-  it("OK all confirms everything", async () => {
+  it("Confirm all confirms everything and shows the answer", async () => {
     const present = vi.fn();
     show("/home", { voice: { present } });
     const spy = vi.spyOn(api, "confirmAll");
-    fireEvent.click(await screen.findByRole("button", { name: "OK all" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("a failed OK keeps the row and says so", async () => {
+  it("a failed Confirm all keeps the card and says so", async () => {
     show("/home");
     vi.spyOn(api, "confirmAll").mockRejectedValue(
       Object.assign(new Error("x"), { code: "network" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "OK all" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
-    expect(screen.getByRole("button", { name: "OK all" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Confirm all \(/ })).toBeTruthy();
   });
 
   it("OK on a cost request approves it", async () => {
@@ -155,22 +163,39 @@ describe("MobileHome", () => {
     expect(card.textContent).toContain("work is not waiting");
   });
 
-  it("the pending-money banner shows the total and count and links to Hisaab", async () => {
-    const real = await api.jobs();
-    const jobs = real.jobs.map((j, i) =>
-      i < 2 ? { ...j, payment: "pending", total: 1000 } : { ...j, payment: "received" },
-    );
-    vi.spyOn(api, "jobs").mockResolvedValue({ ...real, jobs });
+  it("pending money: the server's total and count, most owed first, a Remind per row", async () => {
     show("/home");
-    const link = await screen.findByRole("link", { name: /Pending money/ });
-    expect(link.getAttribute("href")).toBe("/hisaab");
-    expect(link.textContent).toContain(moneyJobs("en", 2000, 2));
+    const brief = await api.brief();
+    const list = await api.jobs({ payment: "due", sort: "due_high" });
+    const card = (await screen.findByText("Pending money")).closest("[data-part=owed]");
+    expect(card.textContent).toContain("Most owed first");
+    expect(card.textContent).toContain(money(brief.pending_total));
+    expect(card.textContent).toContain(`${list.shown} job`);
+    const rows = [...card.querySelectorAll("[data-owed]")];
+    expect(rows.map((row) => Number(row.getAttribute("data-owed")))).toEqual(
+      list.groups.flatMap((group) => group.ids),
+    );
+    for (const row of rows)
+      expect(within(row).getByRole("button", { name: "Remind" })).toBeTruthy();
+  });
+
+  it("Remind opens the bill sheet for that job in remind mode", async () => {
+    show("/home");
+    const card = (await screen.findByText("Pending money")).closest("[data-part=owed]");
+    const row = card.querySelector("[data-owed]");
+    fireEvent.click(within(row).getByRole("button", { name: "Remind" }));
+    expect(bill.calls.at(-1)).toMatchObject({
+      open: true,
+      jobId: Number(row.getAttribute("data-owed")),
+      kind: "remind",
+    });
   });
 
   it("speaks Hindi as the Hindi artboard words it", async () => {
     show("/home", { lang: "hi" });
-    expect(await screen.findByRole("button", { name: "सब OK" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^सब confirm करें \(/ })).toBeTruthy();
     expect(screen.getByText("सारे job card")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "याद दिलाएँ" }).length).toBeGreaterThan(0);
   });
 });
 
