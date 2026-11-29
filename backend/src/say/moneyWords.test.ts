@@ -50,3 +50,19 @@ test("'N ka part laga' beside a payment keeps the cost", () => {
   assert.equal(u.fields.amount, 1200);
   assert.equal(u.fields.payment, "received");
 });
+
+test("'took N from Gupta ji' with the cost in words: charged, paid, and the cost kept (30 Nov)", () => {
+  const u = read(
+    "Went to Gupta ji's house to fix his scooter. Then his chain was making noise, that was the issue. I fixed his chain, it costed me two hundred rupees and I took three hundred rupees from Gupta ji.",
+  );
+  assert.equal(u.fields.amount, 300);
+  assert.equal(u.fields.payment, "received");
+  assert.equal(u.fields.parts_cost, 200);
+  const v = read("took 300 from Gupta ji, chain costed me 200");
+  assert.deepEqual([v.fields.amount, v.fields.parts_cost], [300, 200]);
+});
+
+test("a lone 'do' stays a word: 'hata do' is not 2", () => {
+  assert.equal(moneyWords("hata do"), "hata do");
+  assert.equal(moneyWords("do sau ka part laga"), "200 ka part laga");
+});
