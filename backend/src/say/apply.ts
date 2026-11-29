@@ -458,7 +458,8 @@ export async function applyUpdate(
   if (found.kind === "no_active" || found.kind === "none_fit") {
     if (opts.create && !solo) place = await placeFor(found, u, shop);
     if (!place && asks && found.kind === "no_active") {
-      const e = (await shop.entries()).find((x) => x.ref === found.ref);
+      const noActiveRef = found.ref;
+      const e = (await shop.entries()).find((x) => x.ref === noActiveRef);
       const line = reply.r25({
         customer: e?.customer ?? null,
         customerSpoken: e?.customer_spoken,
@@ -543,6 +544,20 @@ export async function applyUpdate(
     const since = new Date(now.getTime() - 2 * 60_000).toISOString();
     if (await shop.recentPayment(paidFor[0], paidFor[1], f.amount, since))
       return { ...errorCard(reply.samePayment(f.amount)), change: null };
+  }
+
+  // A solo customer who paid an advance with no bill has a job of money notes only. The bill said next belongs to
+  // that job, or the advance would sit on one job and the bill on another with the whole amount still due.
+  if (solo && found.kind === "customer" && found.customer_id !== null && f.amount !== null) {
+    const newest = (await shop.historyJobs({ customerId: found.customer_id })).at(-1);
+    if (
+      newest &&
+      newest.updates.length > 0 &&
+      newest.updates.every(
+        (x) => x.amount_kind === "payment" && !x.work_done && !x.diagnosis && !x.needs,
+      )
+    )
+      found = { kind: "job", job_id: newest.id, chosen_by: "named" };
   }
 
   let jobId: number;

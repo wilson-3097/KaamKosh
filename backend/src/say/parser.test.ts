@@ -1588,3 +1588,21 @@ test("real run 29 Nov: 'UPI se aaya' is money received, '1000 abhi diye' is a pa
   assert.equal(give.fields.assignee_said, "Raju");
   assert.equal(p("Raju ko 500 do").fields.assignee_said, null);
 });
+
+test("real run 29 Nov: 'total 9000' after 'service 500' is the amount; 'paid in cash' and 'paid by UPI' are received", () => {
+  const u = p(
+    "Verma ji ke ghar inverter ki battery 8500 ki aayi, service 500, total 9000",
+    SOLO_CTX,
+  );
+  assert.deepEqual(
+    [u.fields.amount, u.fields.amount_kind, u.fields.parts_cost],
+    [9000, "total", 8500],
+  );
+  for (const text of [
+    "Replaced the MCB at Gupta ji house, charged 450, paid in cash",
+    "Gupta ji, MCB lagaya, 450, paid by UPI",
+  ]) {
+    const x = p(text, SOLO_CTX);
+    assert.deepEqual([x.fields.amount, x.fields.payment], [450, "received"], text);
+  }
+});

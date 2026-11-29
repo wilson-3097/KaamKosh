@@ -565,7 +565,9 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
       // "paisa nahi mila", "500 diye nahi": money not received is money pending
       const notPaid = rec > 0 && (cancelled || matchAt(tokens, i + len, NO) === 1) && !afterKe;
       // "UPI se aaya", "gpay kar diya", "cash mila": a pay mode in the phrase says it was money, wherever it stands
-      const selfPay = rec > 0 && matchAt(tokens, i, PAY_MODE) > 0;
+      const selfPay =
+        rec > 0 &&
+        Array.from({ length: rec }, (_, k) => matchAt(tokens, i + k, PAY_MODE)).some((m) => m > 0);
       if (notPaid && (follows || context.length > 0 || selfPay))
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (!cancelled && !afterKe && (follows || context.length > 0 || selfPay)) {
@@ -651,7 +653,10 @@ function pickAmounts(
   const money = nums.filter(
     (n) =>
       n.hasCurrencyMark ||
-      (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)) ||
+      (matchAt(tokens, n.end, MONEY_WORDS) > 0 &&
+        !o.stolen.has(n.end) &&
+        // the money word belongs to its own clause: "service 500, total 9000" does not make 500 a total
+        tokens[n.end]?.clause === tokens[n.start]?.clause) ||
       // "500 mile, baaki 200": the pending word comes before its number
       (matchAt(tokens, n.start - 1, PENDING) === 1 &&
         tokens[n.start - 1]?.clause === tokens[n.start]?.clause),
@@ -674,7 +679,7 @@ function pickAmounts(
     return money;
   }
   const plates = new Set(ctx.entries.map((e) => e.plate_last4));
-  return nums.filter((n) => {
+  const said = nums.filter((n) => {
     const norm = tokens[n.start]?.norm ?? "";
     const aPlate = n.end - n.start === 1 && /^\d{4}$/.test(norm) && (o.newJob || plates.has(norm));
     return (
@@ -689,6 +694,23 @@ function pickAmounts(
       !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
     );
   });
+  // "service 500, total 9000": one amount named the total, and it is the biggest, so the others are its parts
+  const named = said.filter((n) => matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1);
+  const top = named[0];
+  if (
+    named.length === 1 &&
+    top &&
+    said.length > 1 &&
+    said.every(
+      (n) =>
+        n === top ||
+        (n.value < top.value &&
+          !DISCOUNT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") &&
+          matchAt(tokens, discountAt(tokens, n.end), DISCOUNT) === 0),
+    )
+  )
+    return [top];
+  return said;
 }
 
 const HOUR_WORDS = new Map([

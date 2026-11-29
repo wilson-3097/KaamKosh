@@ -1735,3 +1735,17 @@ test("a solo discount lowers that customer's newest bill, and an advance with wo
   assert.equal(adv.card?.kind, "saved");
   if (adv.card?.kind === "saved") assert.equal(adv.card.job.paid, 300);
 });
+
+test("a solo customer's bill after an advance lands on the advance's job, so the due is the bill less the advance (29 Nov, real run)", async () => {
+  const kit = await makeKit();
+  const imran = await kit.login("9000000001", "1111");
+  await kit.say(imran, { text: "Sethi ji ne 5000 advance diya" });
+  const r = await kit.say(imran, { text: "Sethi ji ka kaam ho gaya, bill 7500" });
+  assert.equal(r.card?.kind, "saved");
+  const jobs = await kit.db.query<{ total: number; paid: number }>(
+    `SELECT total, paid FROM job WHERE customer_id = (SELECT id FROM customer WHERE name = 'Sethi ji' ORDER BY id DESC LIMIT 1)
+      ORDER BY id DESC LIMIT 2`,
+  );
+  const mine = jobs.find((j) => j.total === 7500);
+  assert.equal(mine?.paid, 5000, "the advance and the bill are one job");
+});
