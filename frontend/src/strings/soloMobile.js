@@ -19,8 +19,7 @@ export default {
   en: {
     "m.solo.pendingMoney": "Pending money",
     "m.solo.emptyTitle": "No jobs yet",
-    "m.solo.emptyLine":
-      "Just say it: whose job, what you did, how much. It is saved at once.",
+    "m.solo.emptyLine": "Just say it: whose job, what you did, how much. It is saved at once.",
     "m.solo.fromJobs": "from {count}",
     "m.solo.markReceived": "Mark received",
     "m.solo.nothingPending": "No money is pending.",
