@@ -52,7 +52,7 @@ function show(ui, { lang = "en", path = "/jobs", voice } = {}) {
 /** The day group rows of the table, once the jobs are there. */
 const days = () =>
   waitFor(() => {
-    const rows = document.querySelectorAll('td[colspan="5"]');
+    const rows = document.querySelectorAll('td[colspan="5"], td[colspan="6"]');
     expect(rows.length).toBeGreaterThan(0);
     return rows;
   });

@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { LateBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
+import RowDelete, { useCanDelete } from "@/features/job/web/RowDelete.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { dueText, plateLabel } from "@/lib/format.js";
 
@@ -27,6 +28,7 @@ export default function JobsTable({ jobs, now, highlightId = null, from }) {
   const t = useT();
   const { lang } = useLang();
   const navigate = useNavigate();
+  const canDelete = useCanDelete();
   // The whole row opens the job; the name link inside still works for the keyboard and a new tab.
   const open = (job) => (event) => {
     if (event.target.closest("a, button")) return;
@@ -42,6 +44,7 @@ export default function JobsTable({ jobs, now, highlightId = null, from }) {
           <WTh>{t("reply.fact.with")}</WTh>
           <WTh>{t("reply.fact.due")}</WTh>
           <WTh>{t("reply.fact.status")}</WTh>
+          {canDelete ? <WTh align="right" /> : null}
         </WTHead>
         <tbody>
           {jobs.map((job) => {
@@ -88,6 +91,11 @@ export default function JobsTable({ jobs, now, highlightId = null, from }) {
                     {job.overdue ? <LateBadge /> : null}
                   </div>
                 </WTd>
+                {canDelete ? (
+                  <WTd align="right" highlight={hit}>
+                    <RowDelete job={job} />
+                  </WTd>
+                ) : null}
               </tr>
             );
           })}

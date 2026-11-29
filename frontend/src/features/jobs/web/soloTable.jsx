@@ -6,6 +6,7 @@ import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WGroupRow, WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
+import RowDelete, { useCanDelete } from "@/features/job/web/RowDelete.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayHeader, money } from "@/lib/format.js";
 import ProfitLine from "../ProfitLine.jsx";
@@ -118,6 +119,7 @@ export function SoloTable({ days, now, highlightId = null }) {
   const t = useT();
   const { lang } = useLang();
   const navigate = useNavigate();
+  const canDelete = useCanDelete();
   const counts = new Map();
   for (const group of days)
     for (const job of group.jobs)
@@ -136,10 +138,11 @@ export function SoloTable({ days, now, highlightId = null }) {
           <WTh>{t("w.solo.col.work")}</WTh>
           <WTh align="right">{t("w.solo.col.amount")}</WTh>
           <WTh>{t("w.solo.col.payment")}</WTh>
+          {canDelete ? <WTh align="right" /> : null}
         </WTHead>
         <tbody>
           {days.flatMap((group) => [
-            <WGroupRow key={`day-${group.day}`} colSpan={5}>
+            <WGroupRow key={`day-${group.day}`} colSpan={canDelete ? 6 : 5}>
               {dayHeader(lang, group.day, now)}
             </WGroupRow>,
             ...group.jobs.map((job) => {
@@ -160,6 +163,11 @@ export function SoloTable({ days, now, highlightId = null }) {
                   <WTd highlight={saved}>
                     <PayBadge payment={job.payment} />
                   </WTd>
+                  {canDelete ? (
+                    <WTd align="right" highlight={saved}>
+                      <RowDelete job={job} />
+                    </WTd>
+                  ) : null}
                 </tr>
               );
             }),
