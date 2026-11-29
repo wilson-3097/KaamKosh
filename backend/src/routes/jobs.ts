@@ -10,6 +10,7 @@ import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "..
 import { shopDb } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
+import { applyFilter, type JobFilter, readFilter } from "./jobFilters.ts";
 import { clientIdOk } from "./say.ts";
 
 const TABS = [
@@ -71,10 +72,12 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   // this_week|mine, and ?q= (a name, vehicle, plate or number). `counts` are always the whole shop's, so the tabs
   // keep their numbers whatever is shown; `groups` are the India-day groups of the rows shown, headers made here.
   app.get("/api/jobs", { onRequest: authHook, onSend: etag }, async (req): Promise<JobList> => {
-    const { tab = "all", q = "" } = req.query as { tab?: string; q?: string };
+    const query = req.query as Record<string, string | undefined>;
+    const { tab = "all", q = "" } = query;
     if (!TABS.includes(tab as Tab) || q.length > 100) throw badRequest();
-    const all = await scoped(req.auth.shopId).listJobs();
     const today = istDay(deps.now());
+    const filter = readFilter(query, today);
+    const all = await scoped(req.auth.shopId).listJobs();
     const me = req.auth.name;
     const weekFrom = addDays(today, -6);
     const is: Record<Tab, (j: JobSummary) => boolean> = {
@@ -109,8 +112,18 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
         .filter((x) => x !== null && x !== undefined)
         .join(" ")
         .toLowerCase();
-    const jobs = all.filter((j) => is[tab as Tab](j) && (needle === "" || hay(j).includes(needle)));
+    const jobs = applyFilter(
+      all.filter((j) => is[tab as Tab](j) && (needle === "" || hay(j).includes(needle))),
+      filter,
+      me ?? "",
+    );
     const groups: JobList["groups"] = [];
+    // a money or oldest-first order is not in day order, so it is one group of its own, not day headers
+    if (filter.sort !== "newest" && filter.sort !== "oldest") {
+      if (jobs.length)
+        groups.push({ day: "", label: { hi: "", en: "" }, ids: jobs.map((j) => j.id) });
+      return { jobs, counts, groups };
+    }
     for (const j of jobs) {
       const day = dayKey(j.at);
       const g = groups[groups.length - 1];
@@ -124,7 +137,9 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   app.get("/api/jobs/export.csv", { onRequest: authHook }, async (req, reply) => {
     // the shop's whole money record is the owner's, as Hisaab is
     if (req.auth.role === "technician") throw notAllowed();
-    const jobs = await scoped(req.auth.shopId).listJobs();
+    const query = req.query as Record<string, string | undefined>;
+    const filter: JobFilter = readFilter(query, istDay(deps.now()));
+    const jobs = applyFilter(await scoped(req.auth.shopId).listJobs(), filter, req.auth.name ?? "");
     const cell = (v: string | number | null) => {
       const s = v === null ? "" : String(v);
       // a formula-looking cell is made text, so a spreadsheet never runs what a customer's name says

@@ -1020,3 +1020,21 @@ When a sentence sets an amount and the job's resulting total is more than five t
 - Typed or heard text in those scripts is read by the rules: their digits, number words (1 to 99, the tens and hundreds as one word, thousand, lakh), the rupee words (ರೂಪಾಯಿ, টাকা, ரூபாய்), and the words for received, due and done. The model reads the rest.
 - Replies are written in Hindi and English only. A sentence in these scripts answers with `reply_lang: "en"`; show `reply.en`, or `reply.hi` if the app's own language is Hindi.
 - Not yet: replies in these languages, names and work words in their scripts for the rules path, and per-user language setting.
+
+---
+
+## 32. Jobs filters (29 Nov)
+
+Additive. `GET /api/jobs` and `GET /api/jobs/export.csv` take these optional query filters, combined with AND, together with the existing `tab=` and `q=`. A bad value is 400. `counts` stay the whole shop's.
+
+- `status=new,in_progress,waiting_parts,completed` (one or more, comma list)
+- `payment=unpaid|partial|paid|due` (`due` is any job with money still owed)
+- `assignee=<name>|me|none`
+- `customer_id=<id>`
+- `period=today|yesterday|week|month`, or `from=YYYY-MM-DD` and `to=YYYY-MM-DD` (India day of the job's latest activity)
+- `min_amount=`, `max_amount=` (rupees, on the job total)
+- `repeat=1|0`, `confirmed=1|0`
+- `sort=newest|oldest|amount_high|amount_low|due_high`. With an amount sort `groups` is one group with an empty label (no day headers).
+
+Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The design list and screens are in `docs/design-gap-for-biswa.md`, section G.
+

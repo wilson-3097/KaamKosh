@@ -1,4 +1,6 @@
-# Backend has it, design does not (29 Nov, rechecked for Biswa)
+# Backend has it, design does not: the one document for Biswa (29 Nov, final)
+
+This is the single list. Sections: A must draw, B calls with no screen, C money states, D behaviours, F languages, G filters, H new from the live-database run, E order of work.
 
 Checked against the shared canvas "KaamKosh webapp design" (https://claude.ai/artifact/8fbjnYfrVy2SffQxeP9Kaf, 53 screens: 29 phone, 24 web, now in English and Hindi, file names `en-*` and `hi-*`) and the earlier v2 canvas (PYgB6E14JRC2acNES5XkbE). The new canvas already has: "Which job?" cards, "Several jobs fit", duplicate guard, "Manager only", Undo, no-network, nothing heard, Merge customer, Export, Ask chat, Hisaab, pending money, Hindi/English toggle in the account menu. Rechecked on 29 Nov against the published files: nothing in A, B or C has been drawn since the first list. The design has no Kannada, Bengali or Tamil, no held card, no receipt "before to after", no Advance, Discount or Balance rows, no Send bill, no Words I learned. Everything below is in the backend and in `shared/types.ts` but is **not drawn**. Section numbers are `api_completion.md`.
 
@@ -80,6 +82,48 @@ Sample lines for the mockups (all give ₹500 received or ₹250 pending, the re
 | Bengali | শর্মা জি, দুইশো পঞ্চাশ টাকা বাকি | Sharma ji, ₹250 pending |
 | Tamil | ஷர்மா ஜி, இருநூறு ஐம்பது ரூபாய் கிடைத்தது | Sharma ji, ₹250 received |
 
+## G. Filters (the backend supports all of these now; the design has only tabs and a search box)
+
+The design today: Jobs has tabs All, Pending, This week with counts, and a search box on web only. The phone Jobs list has no search. Hisaab has a month picker. Nothing else filters. The backend `GET /api/jobs` now takes every filter below (all optional, combine with AND, a bad value is 400). The tab counts stay the whole shop's, so chips never change while you filter. Draw one **Filter** button beside the search box that opens a sheet (bottom sheet on phone, popover on web) with these rows, and a "Clear" link. Show a chip per active filter under the search box, and the number of jobs shown.
+
+| Filter row | Why a shop owner wants it | Query | Values |
+|---|---|---|---|
+| Status | "What is still open?" | `status=` | one or more of `new`, `in_progress`, `waiting_parts`, `completed` (comma list) |
+| Payment | "Who owes me?" The most used one | `payment=` | `unpaid` (nothing received), `partial`, `paid`, `due` (anything still owed) |
+| Assigned to | Manager: "what is Deepak doing?" Technician: only "Mine" | `assignee=` | a name, `me`, or `none` (not given to anyone) |
+| Customer | From the customer page and the search result | `customer_id=` | the id |
+| When | "Today", "this week", "this month", or a date range | `period=` or `from=` and `to=` | `today`, `yesterday`, `week`, `month`; dates `YYYY-MM-DD` |
+| Amount | "Big jobs", "small jobs" | `min_amount=`, `max_amount=` | rupees |
+| Repeat customer | "Who comes back?" | `repeat=` | `1` or `0` |
+| Waiting for my OK | The manager's Confirm queue | `confirmed=` | `0` (not confirmed) or `1` |
+| Sort | "Biggest first", "most owed first" | `sort=` | `newest` (default), `oldest`, `amount_high`, `amount_low`, `due_high` |
+
+Existing and unchanged: `tab=` (all, open, new, in_progress, waiting_parts, late, completed_today, pending, this_week, mine) and `q=` (name, vehicle, plate digits, job number, work words).
+
+Rules for the screen:
+- With `sort=newest` or `oldest` the response `groups` are India-day headers as before. With any amount sort there is **one group with an empty label**: draw it as a flat list with no day header.
+- The same filters work on `GET /api/jobs/export.csv`, so **Export** should send whatever filter is on screen ("Export these 12 jobs").
+- Technician: no Payment, Amount or Customer rows (money and customer records are the manager's), only Status, When, and Mine.
+- Empty result: "No jobs match. Clear filters" with the button.
+- Not filterable yet, so do not draw: work type, and the full number plate (only the last four digits are stored).
+
+Other screens, product view (draw as chips, not sheets):
+- **Hisaab**: the month picker exists. Add a period chip row (This month, Last month, Last 3 months) and, for the manager, a "By person" tap that filters the earnings to one technician. Backend: `month=` works today; the person and range chips are next, ask before drawing.
+- **Customers list**: filter "Owes money" and "Repeat"; sort by owed. Backend serves the customer page only; a list endpoint is next.
+- **Pending money list** on Home: sort by most owed first (`/api/jobs?payment=due&sort=due_high`), and a Remind button per row (item 11).
+- **Ask chat**: no filters, the sentence is the filter ("Sharma ji ka kitna baaki", "kaun se job late hain", "kis technician ne sabse zyada kaam kiya" all answer).
+
+## H. New from the live-database run (29 Nov)
+
+- **A bill with prices, a total and money received** ("wiring 800, switch 200, total 1000, 600 mile") is one job with items, total ₹1,000, paid ₹600, due ₹400. The job page needs the item rows (item 25) and the Paid/Due rows; the receipt says it in one line.
+- **A correction in a solo shop** ("Mehta ji ka bill 3000 tha, galti se 2400 likha", "amount 1500 kar do") edits the newest job of that customer; it never makes a second job. The receipt shows before to after (item 2). Draw the Undo.
+- **Remove** ("Gupta ji ka hata do") in a solo shop removes the newest job of that customer; draw the "Removed" receipt with Undo (item 20).
+- **A sentence of only filler** ("haan ji", "acha") makes no job and the receipt carries a reason (item 29). Do not draw an empty saved card.
+- **Discount** by voice ("200 kam kar do") lowers the bill; draw the discount line (section C).
+- **Pending money means money still due**: a finished job, or one marked pending, with total more than paid; the value is total less paid. Home, Hisaab, the Jobs "Pending" tab and the chat use the same number, so the screens must not add their own.
+- **Advance with no bill** shows "₹300 advance received. Say the bill when it is ready." until the bill is said (see D).
+- Known limits, no design needed: a priced list in words ("ek 600 ka ek 800 ka") is not summed; refunds are not supported.
+
 ## E. Status
 
-Draw A first (1 to 9), then 26 and 29 (they change every job page and every refusal). B 10 to 14 can follow. The backend contract for all of these is fixed and tested. See `docs/frontend-handoff.md` for the call list.
+Draw A first (1 to 9), then 26 and 29 (they change every job page and every refusal). Then G (the Filter sheet, one screen and one chip row), then B 10 to 14. The backend contract for all of these is fixed and tested. See `docs/frontend-handoff.md` for the call list.
