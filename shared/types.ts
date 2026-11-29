@@ -100,6 +100,9 @@ export type JobSummary = {
   paid: number;
   advance: number;
   due_amount: number;
+  /** Money is owed on this job (the one rule every pending figure uses): due and finished, or marked pending/part
+   * paid. Draw "owed" from this, never from `due_amount` or `payment` alone. */
+  owed: boolean;
   /** The time of day of the visit ("10:30"), when one was said; `due` is its day. */
   visit_time: string | null;
   due: string | null;

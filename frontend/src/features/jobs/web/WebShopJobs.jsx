@@ -47,11 +47,12 @@ import { weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 
 // The tabs of the table: the API's own tab names, whose counts are the whole shop's.
-const MANAGER_TABS = ["open", "late", "completed_today", "pending", "this_week"];
+const MANAGER_TABS = ["open", "late", "awaiting_ok", "completed_today", "pending", "this_week"];
 const TECH_TABS = ["mine", "all", "this_week"];
 const TAB_KEY = {
   open: "w.shop.tab.open",
   late: "status.late",
+  awaiting_ok: "w.board.awaitingOk",
   completed_today: "w.shop.tab.completed_today",
   pending: "pay.pending",
   this_week: "gap.jw.tab.week",

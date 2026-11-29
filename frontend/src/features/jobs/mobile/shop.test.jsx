@@ -63,10 +63,22 @@ describe("Job cards (manager)", () => {
     await show("meena");
     expect(await screen.findByRole("heading", { name: "Job cards" })).toBeTruthy();
     const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.dataset.tab)).toEqual(["all", "pending", "this_week"]);
+    expect(tabs.map((tab) => tab.dataset.tab)).toEqual([
+      "all",
+      "awaiting_ok",
+      "pending",
+      "this_week",
+    ]);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     expect(document.body.textContent).toMatch(/₹[\d,]+/);
     expect(screen.getAllByText(/^(Today|Yesterday) · /).length).toBeGreaterThan(0);
+  });
+
+  it("keeps the Awaiting OK tab in the URL", async () => {
+    await show("meena");
+    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("tab", { name: /Awaiting OK/ }));
+    await waitFor(() => expect(here.search).toBe("?tab=awaiting_ok"));
   });
 
   it("keeps the Pending tab in the URL", async () => {

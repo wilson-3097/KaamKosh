@@ -41,7 +41,11 @@ export default function MobileSignupOtp() {
       </MBackLink>
       <StepMeter step={2} />
       <PageTitle24>{t("m.start.pretendTitle")}</PageTitle24>
-      {sent ? <PretendOtpCard otp={sent} /> : null}
+      {sent ? (
+        <PretendOtpCard otp={sent} />
+      ) : (
+        <span style={{ fontSize: "16px", color: "var(--ink-muted)" }}>{t("start.noCode")}</span>
+      )}
       <MField label={t("m.start.otp")} error={wrong ? t("start.wrongOtp") : false}>
         <MTextInput
           type="tel"

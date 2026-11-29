@@ -81,6 +81,7 @@ export default {
   "start.mobile": "মোবাইল নম্বর",
   "start.sentTo": "{number}-এ পাঠানো হয়েছে",
   "start.wrongOtp": "OTP ভুল",
+  "start.noCode": "এখনও SMS যায় না। যিনি এই লিংক দিয়েছেন, তাঁর কাছ থেকে কোড নিন।",
   "start.slowDown": "এক মিনিট পরে আবার চেষ্টা করুন।",
   "start.tryAgain": "আবার চেষ্টা করুন।",
   "start.newAccount": "নতুন অ্যাকাউন্ট",

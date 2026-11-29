@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { api } from "@/api";
+import { GONE_KEYS, refresh } from "@/data/mutations.js";
 import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
 import { isDeskNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
@@ -58,18 +59,7 @@ const SERVER_SWEEP_MS = 20000;
 const HOLD_TRIES = 4;
 const HOLD_RETRY_MS = 1500;
 const LEVEL_EVERY_MS = 70;
-const CHANGED_KEYS = [
-  ["jobs"],
-  ["job"],
-  ["summary"],
-  ["brief"],
-  ["today"],
-  ["mywork"],
-  ["hisaab"],
-  ["customer"],
-];
-// What a "no such job" answer makes stale: the list, and every open job page (["job", id]).
-const GONE_KEYS = [["jobs"], ["job"]];
+
 const LOCAL_LINES = {
   network: "reply.network",
   not_heard: "voice.notHeard",
@@ -260,7 +250,7 @@ export function VoiceProvider({
       const { setMode: applyMode, queryClient: client } = live.current;
       if (response.mode) applyMode(response.mode);
       if (changesData(response)) {
-        for (const queryKey of CHANGED_KEYS) client.invalidateQueries({ queryKey });
+        refresh(client);
       }
       if (!show) return;
       // Read back, not saved yet: the countdown starts, and the line is spoken.
@@ -340,8 +330,7 @@ export function VoiceProvider({
     api.commitHeld(held.id).then(
       (result) => {
         if (result?.outcome === "saved") {
-          for (const queryKey of CHANGED_KEYS)
-            live.current.queryClient.invalidateQueries({ queryKey });
+          refresh(live.current.queryClient);
         }
       },
       () => {},
@@ -382,8 +371,7 @@ export function VoiceProvider({
           // there is no Retry. The job it named may be gone: the lists are read again.
           lastAction.current = null;
           if (error.code === "not_found") {
-            for (const queryKey of GONE_KEYS)
-              live.current.queryClient.invalidateQueries({ queryKey });
+            refresh(live.current.queryClient, GONE_KEYS);
           }
           failWith("not_saved");
         } else failWith("network");
@@ -415,8 +403,7 @@ export function VoiceProvider({
         },
       }).then(() => {
         if (!sweeping) return;
-        for (const queryKey of CHANGED_KEYS)
-          live.current.queryClient.invalidateQueries({ queryKey });
+        refresh(live.current.queryClient);
       });
     },
     [perform],

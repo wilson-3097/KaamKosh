@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { api } from "@/api";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
+import { isOwed } from "@/data/derive.js";
 import { useConfirmJob } from "@/data/mutations.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
 import { failedWords } from "@/features/jobs/web/soloTable.jsx";
@@ -39,9 +40,11 @@ export default function ActionsCard({ detail }) {
   const canConfirm = !solo && role === "manager" && job.confirm?.state === "awaiting";
   const canSend = Number(job.total) > 0;
   const canRemind = Number(job.due_amount) > 0;
+  const canMarkPaid = isOwed(job);
   const canRemove = !job.confirmed;
   const customerPage = !solo && job.customer_id;
-  if (!canConfirm && !canSend && !canRemind && !canRemove && !customerPage) return null;
+  if (!canConfirm && !canSend && !canRemind && !canMarkPaid && !canRemove && !customerPage)
+    return null;
   return (
     <WCard gap="10px">
       <WCardHead title={t("gap.pw.actions")} />
@@ -57,14 +60,14 @@ export default function ActionsCard({ detail }) {
           {t("gap.pw.confirm")}
         </WButton>
       ) : null}
-      {canSend || canRemind ? (
+      {canSend || canRemind || canMarkPaid ? (
         <div style={ROW}>
           {canSend ? (
             <WButton icon="send" onClick={() => setDialog("bill")}>
               {t("gap.pw.sendBill")}
             </WButton>
           ) : null}
-          {canRemind ? (
+          {canMarkPaid ? (
             <WButton
               icon="check"
               busy={paid.isPending}

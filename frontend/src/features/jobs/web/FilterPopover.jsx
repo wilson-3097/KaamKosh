@@ -39,6 +39,9 @@ const POPOVER = {
   boxShadow: "var(--shadow-md)",
   display: "flex",
   flexDirection: "column",
+  // a short window scrolls the panel; the foot below stays in view
+  maxHeight: "calc(100vh - 260px)",
+  overflowY: "auto",
 };
 const MANAGER_POPOVER = {
   ...POPOVER,
@@ -69,7 +72,17 @@ const CHIP_ON = {
   background: "var(--primary-soft)",
   color: "var(--primary-text)",
 };
-const FOOT = { display: "flex", justifyContent: "space-between", alignItems: "center" };
+const FOOT = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  position: "sticky",
+  bottom: "-18px",
+  margin: "0 -18px -18px",
+  padding: "12px 18px",
+  background: "var(--surface)",
+  borderTop: "1px solid var(--line)",
+};
 const CLEAR = {
   fontSize: "14px",
   fontWeight: "500",

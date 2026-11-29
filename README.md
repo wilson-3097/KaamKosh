@@ -54,6 +54,8 @@ Seeded logins (mobile / OTP):
 | **Raju**      | Technician (My work, Work Passport)     | `9000000003`               | `3333`         |
 | Salim, Deepak | Team technicians                        | `9000000004`, `9000000005` | `4444`, `5555` |
 
+**New sign-ups.** No SMS is wired, so a new person's code goes to the server log (`sign-up OTP issued`). For a demo build where people sign up themselves, start the server with `SIGNUP_OTP_IN_REPLY=true`: the code then shows on the sign-up screen. Never set it on a public link.
+
 **A 30-second demo** (type it or say it, as Imran):
 
 1. `Michael ke ghar TV repair 1000, fan 500, advance 300` → three tasks, a total of ₹1,500, ₹300 advance, ₹1,200 due, chip _Part paid_.

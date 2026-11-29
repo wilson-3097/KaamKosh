@@ -8,6 +8,7 @@ after(closeTestDb);
 
 const RAJU = ["9000000003", "3333"] as const;
 const IMRAN = ["9000000001", "1111"] as const;
+const MEENA = ["9000000002", "2222"] as const;
 
 async function jobs(kit: Kit, token: string): Promise<JobSummary[]> {
   const res = await kit.app.inject({
@@ -68,6 +69,7 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
       paid: 0,
       advance: 0,
       due_amount: 0,
+      owed: false,
       visit_time: null,
       due: "2026-11-29",
       is_repeat: true,
@@ -316,4 +318,30 @@ test("a job page lists the customer's earlier jobs, newest first, never itself",
   assert.ok(d.earlier.every((e) => e.id !== j141.id));
   const times = d.earlier.map((e) => e.at);
   assert.deepEqual(times, [...times].sort().reverse());
+});
+
+test("the awaiting_ok tab is the manager's finished, unconfirmed jobs, and nobody else's", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const meena = await kit.login(...MEENA);
+  const res = await get(kit, meena, "/api/jobs?tab=awaiting_ok");
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body) as { jobs: JobSummary[]; counts: Record<string, number> };
+  assert.ok(body.jobs.length > 0);
+  assert.ok(body.jobs.every((j) => j.status === "completed" && !j.confirmed));
+  assert.equal(body.counts.awaiting_ok, body.jobs.length);
+  const raju = await kit.login(...RAJU);
+  const theirs = JSON.parse((await get(kit, raju, "/api/jobs?tab=awaiting_ok")).body) as {
+    jobs: JobSummary[];
+  };
+  assert.equal(theirs.jobs.length, 0);
+});
+
+test("the pending tab is the owed jobs, the same flag every pending figure uses", async () => {
+  const kit = await makeKit({ seed: "all" });
+  const meena = await kit.login(...MEENA);
+  const body = JSON.parse((await get(kit, meena, "/api/jobs?tab=pending")).body) as {
+    jobs: JobSummary[];
+  };
+  assert.ok(body.jobs.length > 0);
+  assert.ok(body.jobs.every((j) => j.owed));
 });

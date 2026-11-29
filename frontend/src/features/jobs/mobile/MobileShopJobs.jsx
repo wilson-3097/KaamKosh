@@ -118,6 +118,13 @@ export default function MobileShopJobs() {
         ),
     },
     !technician && {
+      id: "awaiting_ok",
+      label: t("w.board.awaitingOk"),
+      count: counts?.awaiting_ok,
+      on: filters.tab === "awaiting_ok",
+      onClick: () => set({ ...filters, tab: "awaiting_ok" }),
+    },
+    !technician && {
       id: "pending",
       label: t("gap.jm.tab.pending"),
       count: counts?.pending,

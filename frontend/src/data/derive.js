@@ -42,15 +42,16 @@ function matches(q, fields) {
 export const owedOf = (job) =>
   job.payment === "partial" ? (job.due_amount ?? 0) : (job.total ?? 0);
 
+/** Money is owed on this job: the server's one rule (`owed`); a job from an older reply falls back to its mark. */
+export const isOwed = (job) => job.owed ?? (job.payment === "pending" || job.payment === "partial");
+
 /**
  * The jobs that still wait for money (pending or part paid), newest first; total is what is owed.
  * @param {import("@/api/types.js").JobSummary[]} jobs
  * @returns {{ jobs: import("@/api/types.js").JobSummary[], total: number, count: number }}
  */
 export function pendingOf(jobs) {
-  const owing = (jobs ?? [])
-    .filter((job) => job.payment === "pending" || job.payment === "partial")
-    .sort(newestFirst);
+  const owing = (jobs ?? []).filter(isOwed).sort(newestFirst);
   return { jobs: owing, total: sum(owing, owedOf), count: owing.length };
 }
 
@@ -119,6 +120,7 @@ const SHOP_TESTS = {
   in_progress: (job) => job.status === "in_progress",
   waiting_parts: (job) => job.status === "waiting_parts",
   late: (job) => job.overdue === true,
+  awaiting_ok: (job) => job.status === "completed" && !job.confirmed,
   completed_today: (job, now) => doneToday(job, now),
 };
 

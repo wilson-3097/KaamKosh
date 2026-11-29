@@ -81,9 +81,12 @@ export function metrics(db: Db, shopId: number) {
       if (span) where.push(`u.created_at >= ${p(span[0])}`, `u.created_at < ${p(span[1])}`);
     } else {
       if (b === "earned") where.push("j.completed_at IS NOT NULL");
-      // money still due on a finished job (or one said to be pending): less received than the total, whatever the last payment word was
+      // money still due on a finished job or one said to be pending or part paid (owed.ts is the same rule)
       if (b === "pending") {
-        where.push("j.total > j.paid", "(j.payment = 'pending' OR j.completed_at IS NOT NULL)");
+        where.push(
+          "j.total > j.paid",
+          "(j.payment IN ('pending', 'partial') OR j.completed_at IS NOT NULL)",
+        );
         value = "(j.total - j.paid)";
       }
       if (span) where.push(`j.completed_at >= ${p(span[0])}`, `j.completed_at < ${p(span[1])}`);

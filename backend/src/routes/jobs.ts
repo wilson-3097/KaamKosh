@@ -15,6 +15,7 @@ import { clientIdOk } from "./say.ts";
 
 const TABS = [
   "all",
+  "awaiting_ok",
   "open",
   "new",
   "in_progress",
@@ -89,7 +90,9 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       late: (j) => j.overdue,
       completed_today: (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
       // pending money is the manager's: a technician's pending tab is empty and counts 0
-      pending: (j) => req.auth.role !== "technician" && j.due_amount > 0,
+      pending: (j) => req.auth.role !== "technician" && j.owed,
+      // finished and not yet confirmed: the manager's own queue
+      awaiting_ok: (j) => req.auth.role === "manager" && j.status === "completed" && !j.confirmed,
       this_week: (j) => dayKey(j.at) >= weekFrom,
       mine: (j) => j.status !== "completed" && j.assignee === me,
     };

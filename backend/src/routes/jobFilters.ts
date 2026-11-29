@@ -93,7 +93,7 @@ export function applyFilter(jobs: JobSummary[], f: JobFilter, me: string): JobSu
     if (f.payment === "unpaid" && !(j.total > 0 && j.paid === 0)) return false;
     if (f.payment === "partial" && j.payment !== "partial") return false;
     if (f.payment === "paid" && !(j.total > 0 && j.paid >= j.total)) return false;
-    if (f.payment === "due" && !(j.due_amount > 0)) return false;
+    if (f.payment === "due" && !j.owed) return false;
     if (who === "none" && j.assignee !== null) return false;
     if (who && who !== "none") {
       const name = `${j.assignee ?? ""} ${j.assignee_hi ?? ""}`.toLowerCase();

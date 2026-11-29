@@ -14,6 +14,7 @@ import type {
 import { ACTIVE_HOURS } from "./config.ts";
 import type { Db } from "./db.ts";
 import { clock, dayHeader, dayKey, dueLine, inr, PAYMENT_LINE, STATUS_LINE } from "./display.ts";
+import { isOwed } from "./owed.ts";
 import { recomputeJob } from "./recompute.ts";
 import { indicScript } from "./say/names.ts";
 import type { Pair, Pairs, RefEntry } from "./say/types.ts";
@@ -381,6 +382,11 @@ function toSummary(
   return {
     ...row,
     at: last_at,
+    owed: isOwed({
+      due_amount: Number(row.due_amount),
+      payment: row.payment,
+      completed_at: row.completed_at,
+    }),
     labels: {
       total: inr(row.total),
       paid: inr(row.paid),

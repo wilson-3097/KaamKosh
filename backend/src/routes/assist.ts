@@ -148,7 +148,7 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const money = role !== "technician";
     const owing = money
       ? (await scoped(shopId).listJobs())
-          .filter((j) => j.due_amount > 0)
+          .filter((j) => j.owed)
           .sort((a, b) => b.due_amount - a.due_amount)
       : [];
     const pendingTotal = money ? owing.reduce((n, j) => n + j.due_amount, 0) : null;

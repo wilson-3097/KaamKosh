@@ -184,7 +184,9 @@ function StepOtp({ t, navigate, state }) {
           </div>
           <span style={{ fontSize: "13px", color: "var(--ink-muted)" }}>{t("w.start.noSms")}</span>
         </div>
-      ) : null}
+      ) : (
+        <span style={{ fontSize: "14px", color: "var(--ink-muted)" }}>{t("start.noCode")}</span>
+      )}
       <OtpFieldset
         autoFocus
         value={otp}

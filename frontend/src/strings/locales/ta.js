@@ -81,6 +81,7 @@ export default {
   "start.mobile": "மொபைல் எண்",
   "start.sentTo": "{number} எண்ணுக்கு அனுப்பப்பட்டது",
   "start.wrongOtp": "OTP தவறு",
+  "start.noCode": "இன்னும் SMS செல்லாது. இந்த இணைப்பை கொடுத்தவரிடம் குறியீட்டைக் கேளுங்கள்.",
   "start.slowDown": "ஒரு நிமிடம் காத்திருந்து மீண்டும் முயற்சிக்கவும்.",
   "start.tryAgain": "மீண்டும் முயற்சிக்கவும்.",
   "start.newAccount": "புதிய கணக்கு",

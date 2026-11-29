@@ -71,6 +71,11 @@ describe("a solo worker's jobs (Imran)", () => {
     expect(out.total).toBe(650 + 700);
   });
 
+  it("pendingOf follows the server's owed flag when it is sent", () => {
+    const flagged = jobs.map((j) => ({ ...j, owed: j.number === 8 }));
+    expect(numbers(pendingOf(flagged).jobs)).toEqual([8]);
+  });
+
   it("pendingOf ignores due_amount: a pending job with a stale zero due is still pending", () => {
     const stale = jobs.map((j) => ({ ...j, due_amount: j.payment === "received" ? j.total : 0 }));
     expect(numbers(pendingOf(stale).jobs)).toEqual([8, 6]);
@@ -128,13 +133,14 @@ describe("a shop's jobs (Meena's shop)", () => {
     jobs = (await api.jobs()).jobs;
   });
 
-  it("shopTabs counts the six tabs", () => {
+  it("shopTabs counts the seven tabs", () => {
     expect(shopTabs(jobs, NOW)).toEqual({
       open: 7,
       new: 1,
       in_progress: 3,
       waiting_parts: 3,
       late: 2,
+      awaiting_ok: 2,
       completed_today: 2,
     });
   });

@@ -24,7 +24,11 @@ export function didChange(response) {
   return response?.card?.kind === "saved" || response?.card?.kind === "done";
 }
 
-function refresh(client, keys) {
+/** What a "no such job" answer makes stale: the lists and every open job page. */
+export const GONE_KEYS = [KEYS.jobs, ["job"]];
+
+/** Refreshes every read of `keys` (a save's, by default): the one place a write says what it made stale. */
+export function refresh(client, keys = SAVED_KEYS) {
   for (const queryKey of keys) client.invalidateQueries({ queryKey });
 }
 

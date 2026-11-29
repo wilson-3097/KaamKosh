@@ -1457,8 +1457,7 @@ export async function applyPayment(
 ): Promise<Outcome & { change: LastChange | null }> {
   const j = await shop.summary(jobId);
   // a part-paid job still has its rest to receive, and so has a charged job nobody marked (the owed lists count it)
-  if (j.payment !== "pending" && j.payment !== "partial" && !(j.due_amount > 0))
-    return { ...errorCard(reply.nothingPending()), change: null };
+  if (!j.owed) return { ...errorCard(reply.nothingPending()), change: null };
   const u = emptyUnderstood("update_job");
   u.fields.amount = j.total > 0 ? j.total : null;
   u.fields.payment = "received";
@@ -1701,8 +1700,8 @@ function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
 
 /** Money pending (design 6.1): every job with payment pending, of any date. One sum for the tile, H5 and reply 35. */
 function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
-  // a part-paid job still owes its balance: the sum is what is due, not the bill
-  const pending = jobs.filter((j) => j.payment === "pending" || j.payment === "partial");
+  // the one owed rule (owed.ts): the sum is what is due, not the bill
+  const pending = jobs.filter((j) => j.owed);
   return { jobs: pending, total: pending.reduce((sum, j) => sum + j.due_amount, 0) };
 }
 

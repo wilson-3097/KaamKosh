@@ -5,6 +5,7 @@
 /** Every value a filter may take. A value outside these is a 400 on the real API. */
 export const TABS = [
   "all",
+  "awaiting_ok",
   "open",
   "new",
   "in_progress",
