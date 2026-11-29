@@ -82,7 +82,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       },
     );
 
-    await t.test("team shops hold jobs 97 to 141 with the table's statuses", async () => {
+    await t.test("team shops hold jobs 97 to 143 with the table's statuses", async () => {
       for (const shop of await teamShops()) {
         const jobs = await db.query<{ number: number; status: string }>(
           "SELECT number, status FROM job WHERE shop_id = $1 ORDER BY number",
@@ -90,10 +90,12 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         );
         assert.deepEqual(
           jobs.map((j) => j.number),
-          Array.from({ length: 45 }, (_, i) => 97 + i),
+          Array.from({ length: 47 }, (_, i) => 97 + i),
         );
         const status = (num: number) => jobs.find((j) => j.number === num)?.status;
+        assert.equal(status(142), "new");
         assert.equal(status(141), "new");
+        assert.equal(status(143), "in_progress");
         assert.equal(status(140), "in_progress");
         for (const x of [139, 138, 137]) assert.equal(status(x), "waiting_parts");
         for (const x of [136, 135]) assert.equal(status(x), "in_progress");
@@ -149,7 +151,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
              FROM job WHERE shop_id = $1`,
           [shop, today],
         );
-        assert.deepEqual([c.open, c.waiting, c.overdue, c.awaiting], [7, 3, 2, 2]);
+        assert.deepEqual([c.open, c.waiting, c.overdue, c.awaiting], [9, 3, 2, 2]);
       }
     });
 
@@ -220,9 +222,13 @@ for (const [label, at] of Object.entries(CLOCKS)) {
              FROM job j LEFT JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 GROUP BY j.number`,
             [shop],
           );
-          // 135 and 137 wait to be assigned: nobody owns them yet
+          // 135, 137 and 142 wait to be assigned: nobody owns them yet
           for (const r of rows)
-            assert.equal(r.by_owner >= 1, ![135, 137, 141].includes(r.number), `job ${r.number}`);
+            assert.equal(
+              r.by_owner >= 1,
+              ![135, 137, 141, 142].includes(r.number),
+              `job ${r.number}`,
+            );
         }
       },
     );
@@ -234,7 +240,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
           payment: string | null;
           completed_at: string;
         }>("SELECT status, payment, completed_at FROM job WHERE shop_id = $1", [shop]);
-        assert.equal(jobs.length, 40);
+        assert.equal(jobs.length, 41);
         // four staged open jobs: Deshmukh ji, Patil ji's estimate, Rane ji's advance (the fourth, Joglekar ji, is done and part paid)
         assert.equal(jobs.filter((j) => j.status !== "completed").length, 3);
         assert.equal(jobs.filter((j) => j.payment === "partial").length, 2);

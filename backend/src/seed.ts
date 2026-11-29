@@ -188,6 +188,17 @@ const TEXT: Record<string, { hi: string; en: string }> = {
     hi: "इन्वर्टर और बैटरी लगाई",
     en: "Installed an inverter and battery",
   },
+  // the playbook's pre-done jobs: a job of three tasks that ran at a loss, and two new team jobs
+  "fan, geyser aur switch ka kaam kiya": {
+    hi: "पंखा, गीज़र और स्विच का काम किया",
+    en: "Did the fan, geyser and switch",
+  },
+  "engine garam ho jaata hai": { hi: "इंजन गरम हो जाता है", en: "The engine overheats" },
+  "steering bhaari hai": { hi: "स्टीयरिंग भारी है", en: "The steering is heavy" },
+  "XUV700 ka kaam chalu hai": {
+    hi: "एक्सयूवी सात सौ का काम चालू है",
+    en: "Work on the XUV700 is in progress",
+  },
 };
 
 /** The pair of a seeded text. Throws on a text with none, so no seeded text goes without. */
@@ -404,6 +415,17 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     { name: "Verma ji", spoken: "वर्मा जी" },
     { label: "Activa", spoken: "एक्टिवा", last4: "5678" },
   );
+  // Two for the playbook: Rathod ji's job waits to be given to someone, Kohli ji's is with Raju
+  await add(
+    "rathod",
+    { name: "Rathod ji", spoken: "राठौड़ जी" },
+    { label: "Ecosport", spoken: "इकोस्पोर्ट", last4: "2929" },
+  );
+  await add(
+    "kohli",
+    { name: "Kohli ji", spoken: "कोहली जी" },
+    { label: "XUV700", spoken: "एक्सयूवी सात सौ", last4: "7007" },
+  );
   const others: { c: number; m: number }[] = [];
   for (const o of OTHERS) {
     const cid = await customer(o.c);
@@ -582,6 +604,27 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       repeat: true,
     },
   ];
+  // Jobs 142 and 143, for the manager's voice assign and for Raju's own work: a new job nobody has, and one in progress with Raju.
+  open.push(
+    {
+      n: 142,
+      c: named.rathod?.c ?? 0,
+      m: named.rathod?.m ?? 0,
+      complaint: "engine garam ho jaata hai",
+      due: addDays(today, 1),
+      to: null,
+      created: hoursAgo(1),
+    },
+    {
+      n: 143,
+      c: named.kohli?.c ?? 0,
+      m: named.kohli?.m ?? 0,
+      complaint: "steering bhaari hai",
+      due: addDays(today, 1),
+      to: "Raju",
+      created: hoursAgo(6),
+    },
+  );
   // Jobs 135 and 137 are given to nobody (their update came from Raju and Salim, who took a look): the manager
   // assigns them by voice ("Raju ko do").
   for (const j of open) if (j.n === 135 || j.n === 137) j.to = null;
@@ -628,6 +671,13 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       by: "Salim",
       at: hoursAgo(5),
       transcript: "WagonR ka kaam chalu hai",
+      status: "in_progress",
+    },
+    {
+      job: 143,
+      by: "Raju",
+      at: hoursAgo(3),
+      transcript: "XUV700 ka kaam chalu hai",
       status: "in_progress",
     },
   );
@@ -702,6 +752,7 @@ const IMRAN_PEOPLE: Record<
   patil: { name: "Patil ji", spoken: "पाटिल जी" },
   rane: { name: "Rane ji", spoken: "राणे जी" },
   joglekar: { name: "Joglekar ji", spoken: "जोगलेकर जी" },
+  dalal: { name: "Dalal ji", spoken: "दलाल जी" },
 };
 
 async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
@@ -773,6 +824,56 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     );
   }
   const first = n - 3; // Deshmukh ji, Patil ji, Rane ji, Joglekar ji
+  // A fifth, done in three tasks with what each cost: the geyser cost more than it was billed, so the job ran at a loss
+  // (the playbook's pre-done "multi-task with a loss"; the live one is Verma ji's).
+  n++;
+  const dalalAt = daysAgoAt(now, 5);
+  const dalalJob = await insertId(
+    q,
+    "INSERT INTO job (shop_id, number, customer_id, created_by, created_at) VALUES ($1, $2, $3, $4, $5)",
+    [shopId, n, customers.get("dalal"), imran, iso(new Date(dalalAt.getTime() - 3_600_000))],
+  );
+  jobIds.set(n, dalalJob);
+  const dalalCosts: [string, number][] = [
+    ["fan", 400],
+    ["geyser", 1800],
+    ["switch", 60],
+  ];
+  const dalalCost = dalalCosts.reduce((sum, [, c]) => sum + c, 0);
+  const costUpdate = await insertId(
+    q,
+    `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, source, created_at, translations)
+     VALUES ($1, $2, $3, $4, 'cost', 'seed', $5, $6)`,
+    [
+      dalalJob,
+      imran,
+      `saamaan ${dalalCost} ka aaya`,
+      dalalCost,
+      iso(new Date(dalalAt.getTime() - 30 * 60_000)),
+      JSON.stringify({
+        transcript: {
+          hi: `सामान ${dalalCost} का आया`,
+          en: `Parts cost ${dalalCost.toLocaleString("en-IN")} rupees`,
+        },
+      }),
+    ],
+  );
+  for (const [description, amount] of dalalCosts)
+    await q.query(
+      "INSERT INTO job_item (job_id, update_id, description, amount, kind) VALUES ($1, $2, $3, $4, 'cost')",
+      [dalalJob, costUpdate, description, amount],
+    );
+  ups.push({
+    job: n,
+    by: "Imran",
+    at: dalalAt,
+    transcript: "fan, geyser aur switch ka kaam kiya, 1750 rupaye",
+    work: "fan, geyser aur switch ka kaam kiya",
+    amount: 1750,
+    kind: "charged",
+    payment: "received",
+    status: "completed",
+  });
   const rane = daysAgoAt(now, 5);
   const joglekar = daysAgoAt(now, 4);
   const minute = (d: Date) => new Date(d.getTime() + 60_000);

@@ -54,6 +54,7 @@ export function SessionProvider({ children }) {
   const drop = useCallback(() => {
     setToken(null);
     writeStored(KEY, null);
+    writeStored("kk.handsFree", null); // hands-free starts off for whoever signs in next on this device
     // Everything read with the session goes; the public passport page keeps its own query, which
     // would otherwise stay a skeleton for ever if it was still loading.
     queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "passport" });

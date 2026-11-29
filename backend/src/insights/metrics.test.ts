@@ -392,6 +392,7 @@ const IMRAN_RECENT: Rec[] = [
   recent(9, 1400, "fan", "Bose ji", 500, "pending"),
   recent(8, 7800, "inverter_battery", "Kapadia ji", 5400),
   recent(6, 300, "fan", "Sharma ji", 450),
+  recent(5, 1750, "fan", "Dalal ji", 2260), // three tasks, each with its cost; the geyser ran at a loss
   { ...recent(4, 3500, "wiring", "Joglekar ji", 1600, "pending"), paid: 2000 }, // part paid
   { ...recent(5, 7500, "wiring", "Rane ji", null, "pending"), paid: 2000, open: true }, // advance on a job still going
   recent(3, 200, "switch_socket", "Nair ji"),
@@ -521,16 +522,16 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
     `SELECT c.id, c.name FROM customer c JOIN shop s ON s.id = c.shop_id WHERE s.kind = 'solo'`,
   );
   assert.deepEqual(h, handCount(recs, "solo", ids));
-  // Pinned from seed.ts: November is the ten newest finished jobs (the open Rane ji job is not among them).
-  assert.deepEqual(h.earned, { value: 19100, jobs: 10, average: 1910, last_month: 4150 });
-  assert.deepEqual(h.spent, { value: 11030, kept: 8070 });
+  // Pinned from seed.ts: November is the eleven newest finished jobs (the open Rane ji job is not among them).
+  assert.deepEqual(h.earned, { value: 20850, jobs: 11, average: 1895, last_month: 4150 });
+  assert.deepEqual(h.spent, { value: 13290, kept: 7560 });
   // Mehta ji 2,400 and Bose ji 1,400 unpaid, Joglekar ji 1,500 and Rane ji 5,500 still due
   assert.deepEqual(h.pending, { value: 10800, jobs: 4 });
   assert.deepEqual(h.work_types, [
     { type: "inverter_battery", jobs: 1, value: 7800 },
     { type: "wiring", jobs: 3, value: 7000 },
+    { type: "fan", jobs: 3, value: 3450 },
     { type: "switch_socket", jobs: 2, value: 2000 },
-    { type: "fan", jobs: 2, value: 1700 },
     { type: "other", jobs: 2, value: 600 },
   ]);
   // The older months come from seedHistory.ts's fixed generator; pinned so a change to it shows here.
@@ -543,7 +544,7 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
       ["2026-08", 9600, 3190],
       ["2026-09", 2050, 1330],
       ["2026-10", 4150, 5970],
-      ["2026-11", 19100, 11030],
+      ["2026-11", 20850, 13290],
     ],
   );
   assert.deepEqual(

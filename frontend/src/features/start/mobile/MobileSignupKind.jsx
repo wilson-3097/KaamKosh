@@ -1,6 +1,7 @@
 // en-signup-kind / hi-signup-kind: sign-up step 3, three radio cards. Start opens the account and
 // the session in one call (`verifySignup` of logic.js, which also recovers a lost answer and names
 // an expired OTP). The trade is not asked (ARCHITECTURE 10.3): the server default applies.
+
 import { useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
@@ -11,6 +12,7 @@ import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { rememberMobile } from "@/lib/device.js";
+import { writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
 import { landingFor } from "@/session/sections.js";
 import { normaliseTeamCode, verifySignup } from "../logic.js";
@@ -57,6 +59,7 @@ export default function MobileSignupKind() {
       if (kind === "join") form.team_code = teamCode;
       const result = await verifySignup(api, form);
       if (result.ok) {
+        writeStored("kk.handsFree", null); // a new account starts with hands-free off
         const me = adopt(result.response);
         rememberMobile(mobile);
         navigate(landingFor(me), { replace: true });

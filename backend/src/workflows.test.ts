@@ -273,14 +273,14 @@ const tap = (kit: Kit, token: string, c: Choices[number]) =>
   });
 
 for (const deva of [false, true]) {
-  test(`W8: Meena's new-job line makes job 142, ${deva ? "Devanagari" : "Latin"}`, async () => {
+  test(`W8: Meena's new-job line makes job 144, ${deva ? "Devanagari" : "Latin"}`, async () => {
     const kit = await makeKit();
     const t = await kit.login(...MEENA);
     const r = await kit.say(t, { text: script(S(7), deva) });
     assert.equal(r.reply?.en, S(7).en);
     assert.equal(r.intent, "new_job");
     assert.equal(r.card?.kind, "saved");
-    const { detail } = await pageOf(kit, t, 142);
+    const { detail } = await pageOf(kit, t, 144);
     const j = detail.job;
     assert.deepEqual(
       [j.customer, j.vehicle, j.status, j.assignee, j.due, j.is_repeat],
@@ -302,13 +302,13 @@ test("W8: a second new job for an open vehicle asks before a duplicate; both tap
   const jobCount = (await jobsOf(kit, t)).length;
 
   const added = await tap(kit, t, add);
-  assert.equal(added.reply?.en, "Saved on job 142 (Verma ji, Activa): finding.");
+  assert.equal(added.reply?.en, "Saved on job 144 (Verma ji, Activa): finding.");
   assert.equal((await jobsOf(kit, t)).length, jobCount, "no duplicate");
-  const { detail } = await pageOf(kit, t, 142);
+  const { detail } = await pageOf(kit, t, 144);
   assert.equal(detail.timeline[0]?.diagnosis, "brake dheela hai");
 
   const made = await tap(kit, t, make);
-  assert.equal(made.reply?.en, "New job 143 for Verma ji.");
+  assert.equal(made.reply?.en, "New job 145 for Verma ji.");
   assert.equal((await jobsOf(kit, t)).length, jobCount + 1);
 });
 
@@ -321,8 +321,8 @@ test("W8: 'New job' tapped on a job's page makes a new job, whether or not the p
   assert.ok(page);
   const onPage = { screen: "job", job_id: String(page.id) };
   for (const [label, sentence, extra, expectNumber] of [
-    ["no job_id", "Reddy ji ki Baleno, oil leak hai, kaam ho gaya", { screen: "job" }, 142],
-    ["the page's job_id", "Kapoor ji ki Innova, clutch ghis gaya, kaam ho gaya", onPage, 143],
+    ["no job_id", "Reddy ji ki Baleno, oil leak hai, kaam ho gaya", { screen: "job" }, 144],
+    ["the page's job_id", "Kapoor ji ki Innova, clutch ghis gaya, kaam ho gaya", onPage, 145],
   ] as const) {
     const q = await kit.say(t, { text: sentence, ...onPage });
     const [make] = choicesOf(q);
@@ -374,9 +374,9 @@ test("W8: an update that fits no job asks 'Naya job banaoon?', answered by a tap
   const made = await tap(kit, t, make);
   assert.equal(
     made.reply?.en,
-    "New job 142. Saved on job 142 (Reddy ji, Baleno): finding, completed.",
+    "New job 144. Saved on job 144 (Reddy ji, Baleno): finding, completed.",
   );
-  const j = (await jobsOf(kit, t)).find((x) => x.number === 142);
+  const j = (await jobsOf(kit, t)).find((x) => x.number === 144);
   assert.deepEqual(
     [j?.customer, j?.vehicle, j?.status, j?.assignee, j?.is_repeat],
     ["Reddy ji", "Baleno", "completed", "Raju", false],
@@ -386,15 +386,15 @@ test("W8: an update that fits no job asks 'Naya job banaoon?', answered by a tap
   const [make2] = choicesOf(q2);
   assert.ok(make2);
   const made2 = await tap(kit, t, make2);
-  assert.match(made2.reply?.en ?? "", /^New job 143\. Saved on job 143 \(Verma ji, Activa\)/);
-  assert.equal((await jobsOf(kit, t)).find((x) => x.number === 143)?.is_repeat, true);
+  assert.match(made2.reply?.en ?? "", /^New job 145\. Saved on job 145 \(Verma ji, Activa\)/);
+  assert.equal((await jobsOf(kit, t)).find((x) => x.number === 145)?.is_repeat, true);
   // Undo removes the job made with the update.
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
     "Removed the last change on Verma ji.",
   );
   assert.equal(
-    (await jobsOf(kit, t)).find((x) => x.number === 143),
+    (await jobsOf(kit, t)).find((x) => x.number === 145),
     undefined,
   );
 });
@@ -434,7 +434,7 @@ test("W8: a new job with nothing named asks for the name; undo removes a new job
     "Removed the last change on Verma ji.",
   );
   assert.equal(
-    (await jobsOf(kit, t)).find((x) => x.number === 142),
+    (await jobsOf(kit, t)).find((x) => x.number === 144),
     undefined,
   );
 });
@@ -589,7 +589,7 @@ test("W9: a solo correction changes Imran's last job; undo restores it", async (
   const t = await kit.login(...IMRAN);
   await kit.say(t, { text: S(2).latin });
   const r = await kit.say(t, { text: "Nahi, amount saat sau hai" });
-  assert.equal(r.reply?.en, "Job 41 (Sharma ji): amount changed from ₹450 to ₹700.");
+  assert.equal(r.reply?.en, "Job 42 (Sharma ji): amount changed from ₹450 to ₹700.");
   assert.equal(r.card?.kind === "saved" && r.card.job.total, 700);
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
@@ -922,7 +922,7 @@ test("W10: the four tiles match the lists behind them, and the spoken counts mat
   const kit = await makeKit();
   const t = await kit.login(...MEENA);
   const jobs = await jobsOf(kit, t);
-  assert.equal(jobs.length, 45);
+  assert.equal(jobs.length, 47);
   const s = await summaryOf(kit, t);
   assert.deepEqual(ids(s.tiles.open), ids(jobs.filter((j) => j.status !== "completed")));
   assert.deepEqual(ids(s.tiles.overdue), ids(jobs.filter((j) => j.overdue)));
@@ -934,14 +934,14 @@ test("W10: the four tiles match the lists behind them, and the spoken counts mat
     ids(s.tiles.awaiting_ok),
     ids(jobs.filter((j) => j.status === "completed" && !j.confirmed)),
   );
-  // Design 10: on the day of the seed, 7 open, 3 waiting for parts, 2 overdue, 2 awaiting the OK.
+  // Design 10: on the day of the seed, 9 open, 3 waiting for parts, 2 overdue, 2 awaiting the OK.
   assert.deepEqual(
     [s.tiles.open, s.tiles.waiting_parts, s.tiles.overdue, s.tiles.awaiting_ok].map(
       (x) => x.length,
     ),
-    [7, 3, 2, 2],
+    [9, 3, 2, 2],
   );
-  assert.equal(s.today.line.en, "7 open, 3 waiting for parts, 2 completed today.");
+  assert.equal(s.today.line.en, "9 open, 3 waiting for parts, 2 completed today.");
 
   const spoken = async (text: string) => (await kit.say(t, { text, screen: "home" })).reply?.en;
   assert.equal(await spoken(S(9).latin), S(9).en);
@@ -1047,12 +1047,12 @@ test("H1, W14: the manager's counts, the jobs to confirm, the open jobs by techn
   const meena = await kit.login(...MEENA);
   const raju = await kit.login(...RAJU);
   const s = await teamSummary(kit, meena);
-  assert.deepEqual(s.counts, { open: 7, overdue: 2, waiting_parts: 3, to_confirm: 2 });
+  assert.deepEqual(s.counts, { open: 9, overdue: 2, waiting_parts: 3, to_confirm: 2 });
   assert.deepEqual(ids(s.to_confirm), ids(s.tiles.awaiting_ok));
   assert.deepEqual(
     s.by_technician.map((t) => [t.name, t.name_hi, t.open]),
     [
-      ["Raju", "राजू", 2],
+      ["Raju", "राजू", 3],
       ["Deepak", "दीपक", 2],
       ["Salim", "सलीम", 1],
     ],
@@ -1078,18 +1078,18 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   const { kind, tiles, today, counts, pending_jobs, ...money } = s;
   assert.equal(kind, "solo");
   assert.deepEqual([counts.open, today.open], [tiles.open.length, tiles.open.length]); // the common part is there
-  // November (seeded 28 Nov): ten jobs done, ₹11,800 received; pending: Mehta ji's ₹2,400, Bose ji's ₹1,400, Rane ji's
+  // November (seeded 28 Nov): eleven jobs done, ₹13,550 received; pending: Mehta ji's ₹2,400, Bose ji's ₹1,400, Rane ji's
   // ₹5,500 (a ₹7,500 bill with a ₹2,000 advance) and Joglekar ji's ₹1,500 (₹3,500 with ₹2,000 paid).
   assert.deepEqual(money, {
     month: "2026-11",
-    received: 11800,
+    received: 13550,
     pending: 10800,
-    jobs: 10,
+    jobs: 11,
     weeks: [
       { from: "2026-11-02", to: "2026-11-08", earned: 2850 },
       { from: "2026-11-09", to: "2026-11-15", earned: 150 },
       { from: "2026-11-16", to: "2026-11-22", earned: 11300 },
-      { from: "2026-11-23", to: "2026-11-29", earned: 4800 },
+      { from: "2026-11-23", to: "2026-11-29", earned: 6550 },
     ],
   });
   assert.deepEqual(
@@ -1174,7 +1174,7 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
   );
   assert.equal(await updates(kit), (before ?? 0) + 1);
   const money = await soloSummary(kit, imran);
-  assert.deepEqual([money.received, money.pending], [14200, 8400]);
+  assert.deepEqual([money.received, money.pending], [15950, 8400]);
   const page = (await pageOf(kit, imran, mehta.number)).detail.timeline[0];
   assert.deepEqual(
     [page?.transcript, page?.transcript_t?.en, page?.amount_kind],
@@ -1524,7 +1524,7 @@ test("W14: 'haan' makes the new job; 'nahi' closes the question with reply 30 an
   const yes = await kit.say(t, { text: "haan ji" });
   assert.equal(
     yes.reply?.en,
-    "New job 142. Saved on job 142 (Reddy ji, Baleno): finding, completed.",
+    "New job 144. Saved on job 144 (Reddy ji, Baleno): finding, completed.",
   );
 
   // a save, then a question answered no: the save stays, nothing is made
@@ -1571,7 +1571,7 @@ test("W14: a question closes after 60 s, on any other sentence, and belongs to i
     "nothing made",
   );
   // the asking session can still answer
-  assert.match((await kit.say(t, { text: "haan" })).reply?.en ?? "", /^New job 142\./);
+  assert.match((await kit.say(t, { text: "haan" })).reply?.en ?? "", /^New job 144\./);
 });
 
 test("W14: in the cancel window only an undo or a correction counts; anything else is dropped", async () => {
@@ -1631,16 +1631,16 @@ test("W14: a spoken answer to a question asked on a job page saves where a tap w
   const q26 = await kit.say(meena, { ...onPage, text: "Reddy ji ki Baleno, oil leak hai" });
   assert.equal(q26.reply?.en, "Not found. Start a new job for Reddy ji?");
   const made = await kit.say(meena, { ...onPage, text: "haan" });
-  assert.match(made.reply?.en ?? "", /^New job 142\. Saved on job 142 \(Reddy ji, Baleno\)/);
+  assert.match(made.reply?.en ?? "", /^New job 144\. Saved on job 144 \(Reddy ji, Baleno\)/);
   assert.equal((await pageOf(kit, meena, 141)).detail.timeline.length, page.detail.timeline.length);
 
-  await kit.say(meena, { text: S(7).latin }); // Verma ji's Activa: job 143
+  await kit.say(meena, { text: S(7).latin }); // Verma ji's Activa: job 145
   const q27 = await kit.say(meena, {
     ...onPage,
     text: "Naya job, Verma ji ki Activa, brake dheela hai",
   });
   assert.equal(q27.reply?.en, "A job is already open for Verma ji's Activa. Add to it?");
   const added = await kit.say(meena, { ...onPage, text: "haan" });
-  assert.equal(added.reply?.en, "Saved on job 143 (Verma ji, Activa): finding.");
+  assert.equal(added.reply?.en, "Saved on job 145 (Verma ji, Activa): finding.");
   assert.equal((await pageOf(kit, meena, 141)).detail.timeline.length, page.detail.timeline.length);
 });

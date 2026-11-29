@@ -746,6 +746,13 @@ export function VoiceProvider({
     setHandsOn(on);
   }, []);
 
+  // Signed out (or not yet signed up): hands-free starts off for the next person to sign in on this device.
+  useEffect(() => {
+    if (me !== null) return;
+    writeStored(HANDS_FREE_KEY, null);
+    setHandsOn(false);
+  }, [me]);
+
   // The browser may want a tap before it lets the mic open: the first tap anywhere tries again.
   useEffect(() => {
     if (!handsOn || handsError !== "denied") return;

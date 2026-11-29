@@ -124,7 +124,7 @@ test("solo: Imran's work line makes a finished job under Sharma ji", async () =>
   );
   assert.deepEqual(
     [out.card.job.status, out.card.job.total, out.card.job.payment, out.card.job.number],
-    ["completed", 450, "received", 41],
+    ["completed", 450, "received", 42],
   );
   assert.equal(out.change?.made_job, true);
   assert.equal(out.change?.kind, "update");
@@ -181,7 +181,7 @@ test("solo: a new customer is created, no customer is allowed, a said status win
   );
   if (c.card.kind === "saved") {
     assert.equal(c.card.job.status, "in_progress");
-    assert.equal(c.card.job.number, 43, "numbers follow: 41, 42, 43");
+    assert.equal(c.card.job.number, 44, "numbers follow: 42, 43, 44");
   }
   const after = await counts(w);
   assert.equal(Number(after?.j) - Number(before?.j), 3);
@@ -625,7 +625,7 @@ test("undo: a solo save removes its job, the customer stays, the history count d
   );
   const out = await applyUndo(last, req(w, "Imran", "hata do"), w.solo, nowOf(w));
   assert.equal(out.reply.en, "Removed the last change on Sharma ji.");
-  assert.equal((await w.solo.listJobs()).length, 40);
+  assert.equal((await w.solo.listJobs()).length, 41);
   assert.equal(
     (
       await applyHistory(

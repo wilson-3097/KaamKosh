@@ -128,7 +128,7 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
     [compare.result.now.value, compare.result.before.value],
     [h.earned.value, h.earned.last_month],
   );
-  assert.equal(compare.reply.en, "1–28 Nov: ₹19,100. October: ₹4,150. ₹14,950 more.");
+  assert.equal(compare.reply.en, "1–28 Nov: ₹20,850. October: ₹4,150. ₹16,700 more.");
   const spent = await ask(kit, t, "Is mahine saamaan pe kitna laga?");
   assert.ok(spent.result?.kind === "figures");
   assert.equal(spent.result.figures[0]?.value, h.spent.value);
@@ -148,7 +148,7 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
   );
   assert.equal(byCustomer.reply.en, "So far: most from Rane ji, ₹5,500 from 1 job.");
   const avg = await ask(kit, t, "Is mahine ka ausat kitna?");
-  assert.equal(avg.reply.en, `1–28 Nov: ₹1,910 a job on average.`);
+  assert.equal(avg.reply.en, `1–28 Nov: ₹1,895 a job on average.`);
   const jobs = await ask(kit, t, "Is mahine kitne job kiye?");
   assert.equal(jobs.reply.en, `1–28 Nov: ${h.earned.jobs} jobs.`);
 });

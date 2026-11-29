@@ -66,7 +66,7 @@ export const SAMPLES: Sample[] = [
     who: "Meena",
     latin: "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai.",
     deva: "नया job, वर्मा जी की Activa, self start नहीं हो रहा, राजू को दो, कल तक देनी है।",
-    en: "New job 142 for Verma ji.",
+    en: "New job 144 for Verma ji.",
     tier: "P1",
     feature: "new_job",
   },

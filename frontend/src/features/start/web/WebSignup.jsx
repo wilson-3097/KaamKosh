@@ -1,6 +1,7 @@
 // web-signup: the three sign-up steps on one card with a stepper. Step 3 is drawn; steps 1 and 2 are
 // built from the same parts (the phone's signup-name and signup-otp words). The steps pass
 // `{ name, mobile, otp }` to each other in router state, as the phone does.
+
 import { useId, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
@@ -10,6 +11,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
+import { writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
 import LanguageChoice from "../LanguageChoice.jsx";
 import { errorWords, normaliseTeamCode, verifySignup } from "../logic.js";
@@ -245,6 +247,7 @@ function StepKind({ t, navigate, state }) {
       team_code: teamCode || undefined,
     });
     if (result.ok) {
+      writeStored("kk.handsFree", null); // a new account starts with hands-free off
       adopt(result.response);
       rememberMobile(mobile);
       navigate("/", { replace: true });
