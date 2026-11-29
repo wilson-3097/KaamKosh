@@ -29,16 +29,31 @@ keeps your new screens working in all five from the first commit. Hindi and Engl
 
 ## When your branch lands
 
-A trial merge of your branch with the localisation (29 Nov) conflicted only where both of us edit one file; nothing in
-`strings/` conflicts any more. The files to resolve to your side, then apply rules 1, 5 and 7 to:
+Nothing here needs a decision from you. On 29 Nov the redesign (tip `ca52cf8`) was merged with `main` in a scratch clone and
+adapted; its whole frontend suite passes (28 files, 1,012 tests) and the build works. The result is the branch
+`integration/localisation-on-redesign`: take it, or apply the same edits by hand. What it changes in your files:
 
-| File | Why |
+| File | Edit |
 |---|---|
-| `features/start/LanguagePage.jsx` (switch), `features/start/mobile/MobileLanguage.jsx`, `web/WebLanguage.jsx` | main draws five buttons; yours are placeholders |
-| `features/account/AccountBody.jsx` (you deleted it), `AccountControls.test.jsx` | main's five-way switch and its test; yours are the three menus above. Delete the test with the file |
-| `features/voice/VoiceProvider.jsx` and its test | main speaks each text in its own language (`lineLang`, `keyLang`) |
-| `index.css` | main names the three font families and sets a taller line height for them |
-| `lib/format.test.js` | both of us added tests at the end |
-| `features/start/SignupOtpPage.jsx`, `start.test.jsx` | not localisation: the sign-up OTP no longer arrives in the reply |
+| `features/account/MobileAccountMenu.jsx`, `WebAccountMenu.jsx`, `layouts/WebShell.jsx` | delete `const LANGS = ["hi", "en"]`, import `LANGS` from `@/i18n/index.jsx` (one word added to the existing import) |
+| `features/voice/VoiceProvider.jsx` | `say(line, spokenIn)` speaks with `spokenIn ?? now`; `failWith` passes `keyLang(now, key)`, the reply passes `lineLang(now, response.reply)`. The mic line stays `now === "en" ? "en-IN" : "hi-IN"` |
+| `speech/speak.js` | `LANG_TAGS` gains `kn-IN`, `bn-IN`, `ta-IN` |
+| `lib/format.js` | `WEEKDAYS` and `MONTHS` get kn/bn/ta from `Intl` (Latin digits); dates are day first for every language but English; `Due`, `ago`, jobs and visit phrases have kn/bn/ta wording, so no function throws or falls to English words. Before this, `WEEKDAYS[lang][...]` threw on the first kn/bn/ta date |
+| `index.css` | `--font-sans` names Noto Sans Kannada, Bengali and Tamil; `:lang(kn),:lang(bn),:lang(ta){line-height:1.5}` |
+| `i18n/index.jsx`, `strings/index.js`, `strings/locales/*`, `strings/languages.js`, `api/live/*` | the localisation itself (already on `main`) plus the 191 keys of your branch translated into kn/bn/ta |
+| Tests | `VoiceProvider.test.jsx` (kn/bn/ta listen in `hi-IN`; speech follows the text's language), `format.test.js` (every format in every language: no throw, no `undefined`, Latin digits) |
 
-The exact edits are prepared in a follow-up so the merge is mechanical.
+Conflicts when you merge `main` yourself resolve to your side except: `features/start/LanguagePage.jsx`, `MobileLanguage.jsx`,
+`WebLanguage.jsx` (main draws five buttons; yours are placeholders: draw `LANGS` with `LANG_NAMES`),
+`features/account/AccountBody.jsx` and `AccountControls.test.jsx` (you deleted the file; delete the test too),
+`VoiceProvider.jsx` and its test (above), `index.css` (above), `lib/format.test.js` (both of us added tests at the end),
+`features/start/SignupOtpPage.jsx` and `start.test.jsx` (not localisation: the sign-up OTP no longer arrives in the reply).
+
+Checked in the browser at 360 px with the mock API: the shell, the mic dock, the typing panel and the account menu in Tamil,
+Kannada and Bengali; the five-way language switch fits and changes language live. Your jobs, login and language pages are
+still placeholders, so they were not drawn. **Still to check when they exist:** every chip, tab and button in Tamil and Kannada
+at 360 px.
+
+**Fonts.** The three families are named, not bundled: a phone without them draws the script with its own font, as Devanagari
+was before you bundled it. Bundling `@fontsource/noto-sans-kannada|bengali|tamil` (400/500/600) adds roughly 150 to 300 KiB to
+the PWA precache (now 959 KiB); that is your call.
