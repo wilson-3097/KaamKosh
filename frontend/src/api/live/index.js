@@ -61,6 +61,9 @@ const askId = (clientId) => `${String(clientId).slice(0, 60)}-ask`;
 export const NO_ANSWER_HERE = {
   hi: "यह सवाल अभी यहाँ नहीं देखा जा सकता।",
   en: "This question cannot be answered here yet.",
+  kn: "ಈ ಪ್ರಶ್ನೆಗೆ ಇಲ್ಲಿ ಇನ್ನೂ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+  bn: "এই প্রশ্নের উত্তর এখানে এখনও দেওয়া যায় না।",
+  ta: "இந்தக் கேள்விக்கு இங்கே இன்னும் பதில் சொல்ல முடியாது.",
 };
 
 // A failure of the chat call that sending the say again can mend, or that ends the session. It

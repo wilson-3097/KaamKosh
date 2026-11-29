@@ -382,7 +382,8 @@ describe("an accounts question (open_chat)", () => {
     stubFetch(answer(200, OPEN_CHAT), second);
     const result = await liveAdapter("say", { token: TOKEN, args: payload, clientId: ID });
     expect(result.reply).toEqual(NO_ANSWER_HERE);
-    expect(result.reply).toEqual({
+    // hi and en are pinned here; kn, bn and ta are the same line's other languages
+    expect(result.reply).toMatchObject({
       hi: "यह सवाल अभी यहाँ नहीं देखा जा सकता।",
       en: "This question cannot be answered here yet.",
     });

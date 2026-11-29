@@ -64,6 +64,13 @@ describe("pickLine", () => {
   });
 });
 
+// These tests make up their own keys: nothing here depends on the words of any screen, so the Hindi and
+// English files can change freely.
+const KEY = "zz.test";
+afterEach(() => {
+  for (const lang of LANGS) delete STRINGS[lang][KEY];
+});
+
 describe("lineLang and keyLang: the language a text was really picked in", () => {
   it("is the screen's language when the line has it, else English, else Hindi", () => {
     expect(lineLang("kn", { hi: "हाँ", en: "Yes", kn: "ಹೌದು" })).toBe("kn");
@@ -73,29 +80,34 @@ describe("lineLang and keyLang: the language a text was really picked in", () =>
     expect(lineLang("ta", "as is")).toBe("ta");
     expect(lineLang("ta", null)).toBe("ta");
   });
-  it("says English for a key a language lacks", () => {
-    expect(keyLang("ta", "action.yes")).toBe("ta");
-    expect(keyLang("hi", "action.yes")).toBe("hi");
-    expect(keyLang("xx", "action.yes")).toBe("en");
+  it("says English for a key a language lacks, Hindi when English lacks it too", () => {
+    STRINGS.hi[KEY] = "हाँ";
+    STRINGS.en[KEY] = "Yes";
+    STRINGS.ta[KEY] = "ஆம்";
+    expect(keyLang("ta", KEY)).toBe("ta");
+    expect(keyLang("hi", KEY)).toBe("hi");
+    expect(keyLang("kn", KEY)).toBe("en");
+    expect(keyLang("xx", KEY)).toBe("en");
+    delete STRINGS.en[KEY];
+    expect(keyLang("kn", KEY)).toBe("hi");
   });
 });
 
 describe("translate", () => {
   it("fills placeholders in every language", () => {
-    for (const lang of LANGS) expect(translate(lang, "job.number", { n: 7 })).toContain("7");
+    for (const lang of LANGS) STRINGS[lang][KEY] = "n={n}";
+    for (const lang of LANGS) expect(translate(lang, KEY, { n: 7 })).toBe("n=7");
   });
   it("falls back to English, then Hindi, then the key", () => {
     expect(translate("kn", "no.such.key")).toBe("no.such.key");
-    expect(translate("xx", "action.yes")).toBe("Yes"); // unknown language: English
-    expect(translate("ta", "action.yes")).toBe("ஆம்");
+    STRINGS.en[KEY] = "Yes";
+    STRINGS.hi[KEY] = "हाँ";
+    expect(translate("xx", KEY)).toBe("Yes"); // unknown language: English
+    STRINGS.ta[KEY] = "ஆம்";
+    expect(translate("ta", KEY)).toBe("ஆம்");
   });
 
   describe("a key one language lacks, or has for an older sentence", () => {
-    const KEY = "zz.test";
-    afterEach(() => {
-      for (const lang of ["hi", "en", "kn", "ta"]) delete STRINGS[lang][KEY];
-    });
-
     it("shows English, not the key, when Kannada has no text", () => {
       STRINGS.en[KEY] = "Only English";
       STRINGS.hi[KEY] = "सिर्फ हिंदी";
