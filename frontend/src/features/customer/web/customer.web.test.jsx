@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, setMockDelay } from "@/api";
+import { freshWorld, loginAs } from "@/api/mock/testkit.js";
+import WebSoloJob from "@/features/job/web/WebSoloJob.jsx";
+import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { LanguageProvider } from "@/i18n/index.jsx";
+import WebCustomer from "./WebCustomer.jsx";
+
+const world = vi.hoisted(() => ({ me: null }));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
+}));
+vi.mock("@/features/voice/web/MicPermissionDialog.jsx", () => ({ default: () => null }));
+
+beforeEach(async () => {
+  freshWorld();
+  setMockDelay(0);
+  const { token: _token, ...me } = await loginAs("imran");
+  world.me = me;
+});
+afterEach(cleanup);
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.pathname + location.search}</output>;
+}
+
+function show(path, { lang = "en", voice } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <LanguageProvider initial={lang}>
+        <MemoryRouter initialEntries={[path]}>
+          <StaticVoice name="idle" value={voice}>
+            <Routes>
+              <Route path="/customers/:id" element={<WebCustomer />} />
+              <Route path="/jobs/:id" element={<WebSoloJob />} />
+              <Route path="/jobs" element={<p>the jobs list</p>} />
+            </Routes>
+            <Where />
+          </StaticVoice>
+        </MemoryRouter>
+      </LanguageProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("WebCustomer", () => {
+  it("draws the head, the selected job, the totals and the panel context", async () => {
+    show("/customers/1");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Sharma ji · Sector 12" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Customer since /)).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("link", { name: "Jobs" })
+        .some((link) => link.getAttribute("href") === "/jobs"),
+    ).toBe(true);
+    expect(screen.getByRole("button", { name: "Merge customer" })).toBeTruthy();
+    expect(screen.getByText("Selected job")).toBeTruthy();
+    expect(screen.getByText("As said")).toBeTruthy();
+    expect(screen.getByText("From Sharma ji")).toBeTruthy();
+    expect(screen.getByText("· no name needed")).toBeTruthy();
+    expect(screen.getByText("All jobs here")).toBeTruthy();
+  });
+
+  it("draws the five field cards with pencils and Not said for a missing one", async () => {
+    show("/customers/1");
+    await screen.findByText("Selected job");
+    for (const label of ["Finding", "Work done", "Amount", "Payment", "Parts cost"]) {
+      expect(screen.getByRole("button", { name: `Edit ${label}` })).toBeTruthy();
+    }
+    expect(screen.getAllByText("Not said").length).toBeGreaterThan(0);
+  });
+
+  it("selects the newest job, or the one in ?job=, and a row of the table selects another", async () => {
+    const page = await api.customer(1);
+    expect(page.jobs.length).toBeGreaterThan(1);
+    const [first, second] = page.jobs;
+    show(`/customers/1?job=${second.id}`);
+    await screen.findByText("Selected job");
+    await waitFor(() =>
+      expect(document.querySelector("[data-selected-job]")?.getAttribute("data-selected-job")).toBe(
+        String(second.id),
+      ),
+    );
+    const table = screen.getByRole("table", { name: "All jobs here" });
+    const firstRow = table.querySelector(`tr[data-job="${first.id}"] a`);
+    fireEvent.click(firstRow);
+    expect(screen.getByTestId("where").textContent).toBe(`/customers/1?job=${first.id}`);
+    await waitFor(() =>
+      expect(document.querySelector("[data-selected-job]")?.getAttribute("data-selected-job")).toBe(
+        String(first.id),
+      ),
+    );
+  });
+
+  it("edits the amount in place with Save and Cancel and hands the answer to the panel", async () => {
+    const present = vi.fn();
+    show("/customers/1", { voice: { present } });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
+    const field = screen.getByRole("textbox", { name: "Amount" });
+    fireEvent.change(field, { target: { value: "777" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
+    expect(present.mock.calls[0][0].intent).toBe("correct");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull());
+  });
+
+  it("closes the amount editor on Cancel and rejects an empty amount", async () => {
+    show("/customers/1");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Amount" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
+  });
+
+  it("merges into another customer after a confirm step", async () => {
+    show("/customers/1");
+    fireEvent.click(await screen.findByRole("button", { name: "Merge customer" }));
+    const dialog = await screen.findByRole("dialog");
+    const choice = await waitFor(() => {
+      const found = within(dialog)
+        .getAllByRole("button")
+        .find((button) => /jobs?$/.test(button.textContent ?? ""));
+      expect(found).toBeTruthy();
+      return found;
+    });
+    fireEvent.click(choice);
+    expect(within(dialog).getByText(/Merge Sharma ji into /)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Merge" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("where").textContent).toMatch(/^\/customers\/(?!1$)\d+$/),
+    );
+  });
+
+  it("sends an unknown customer to /jobs", async () => {
+    show("/customers/9999");
+    expect(await screen.findByText("the jobs list")).toBeTruthy();
+  });
+
+  it("draws the Hindi words", async () => {
+    show("/customers/1", { lang: "hi" });
+    expect(await screen.findByText("चुना हुआ job")).toBeTruthy();
+    expect(screen.getByText("यहाँ के सारे job")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "बदलें Amount" })).toBeTruthy();
+  });
+});
+
+describe("WebSoloJob", () => {
+  it("redirects a job with a customer to the customer page", async () => {
+    const { jobs } = await api.jobs();
+    const job = jobs.find((item) => item.customer_id);
+    show(`/jobs/${job.id}`);
+    await waitFor(() =>
+      expect(screen.getByTestId("where").textContent).toBe(
+        `/customers/${job.customer_id}?job=${job.id}`,
+      ),
+    );
+  });
+});

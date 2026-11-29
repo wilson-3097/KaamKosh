@@ -73,8 +73,8 @@ const COLUMNS = [
 ];
 
 /**
- * PLACEHOLDER (step F4; unit U7 owns this file afterwards). DEV only, at /dev/voice-states: the
- * 20 states of the web voice panel as the board web-voice-states draws them, each from a fixture.
+ * DEV only, at /dev/voice-states: the 20 states of the web voice panel as the board
+ * web-voice-states draws them, each from a fixture.
  */
 export default function StatesGallery() {
   const { lang } = useLang();

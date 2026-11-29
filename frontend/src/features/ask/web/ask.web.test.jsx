@@ -1,0 +1,383 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api, setMockDelay } from "@/api";
+import { freshWorld, loginAs } from "@/api/mock/testkit.js";
+import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { LanguageProvider } from "@/i18n/index.jsx";
+import WebAsk from "./WebAsk.jsx";
+
+const world = vi.hoisted(() => ({ me: null, engine: null, session: null }));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
+}));
+vi.mock("@/features/voice/web/MicPermissionDialog.jsx", () => ({ default: () => null }));
+vi.mock("@/speech/capabilities.js", async (original) => ({
+  ...(await original()),
+  pickEngine: () => world.engine,
+}));
+vi.mock("@/speech/recognition.js", async (original) => ({
+  ...(await original()),
+  start: (...args) => world.session(...args),
+}));
+vi.mock("@/speech/recorder.js", async (original) => ({
+  ...(await original()),
+  start: (...args) => world.session(...args),
+}));
+
+async function as(who) {
+  const { token: _token, ...me } = await loginAs(who);
+  world.me = me;
+}
+
+beforeEach(() => {
+  freshWorld();
+  setMockDelay(0);
+  world.engine = null;
+  world.session = null;
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function show({ lang = "en", entry = "/ask" } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <LanguageProvider initial={lang}>
+        <MemoryRouter initialEntries={[entry]}>
+          <StaticVoice name="idle">
+            <Routes>
+              <Route path="/ask" element={<WebAsk />} />
+              <Route path="/hisaab" element={<p>the hisaab page</p>} />
+            </Routes>
+          </StaticVoice>
+        </MemoryRouter>
+      </LanguageProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const box = () => screen.findByPlaceholderText("Ask about your work and money");
+const parts = () => [...document.querySelectorAll("[data-part=question],[data-part=answer]")];
+
+const PERIOD = {
+  from: "2026-10-01",
+  to: "2026-10-31",
+  label_en: "October",
+  label_hi: "अक्टूबर",
+};
+const MESSAGES = [
+  { id: 1, role: "user", text: "pichhle mahine kitna kamaya", reply: null, result: null, at: "x" },
+  {
+    id: 2,
+    role: "app",
+    text: "October: earned",
+    reply: { en: "October: ₹16,900 earned from 26 jobs.", hi: "अक्टूबर में ₹16,900 की कमाई।" },
+    result: {
+      kind: "figures",
+      period: PERIOD,
+      jobs: 26,
+      figures: [
+        { measure: "earned", value: 16900 },
+        { measure: "spent", value: 3800 },
+        { measure: "kept", value: 13100 },
+      ],
+    },
+    at: "x",
+  },
+  { id: 3, role: "user", text: "kis kaam se", reply: null, result: null, at: "x" },
+  {
+    id: 4,
+    role: "app",
+    text: "wiring",
+    reply: { en: "Wiring earned the most.", hi: "Wiring से सबसे ज़्यादा।" },
+    result: {
+      kind: "table",
+      period: { ...PERIOD, from: "2026-11-01", to: "2026-11-28" },
+      measure: "earned",
+      rows: [
+        { label: "wiring", jobs: 6, value: 4800 },
+        { label: "mcb_fuse", jobs: 5, value: 2400 },
+      ],
+    },
+    at: "x",
+  },
+  { id: 5, role: "user", text: "har mahine", reply: null, result: null, at: "x" },
+  {
+    id: 6,
+    role: "app",
+    text: "series",
+    reply: { en: "September earned the most.", hi: "सितंबर में सबसे ज़्यादा।" },
+    result: {
+      kind: "series",
+      period: { ...PERIOD, from: "2026-09-01", to: "2026-10-31" },
+      unit: "month",
+      measures: ["earned", "spent"],
+      rows: [
+        { label: "2026-09", values: [17500, 4200] },
+        { label: "2026-10", values: [8750, 2100] },
+      ],
+    },
+    at: "x",
+  },
+  { id: 7, role: "user", text: "compare", reply: null, result: null, at: "x" },
+  {
+    id: 8,
+    role: "app",
+    text: "compare",
+    reply: { en: "More than last month.", hi: "पिछले महीने से ज़्यादा।" },
+    result: {
+      kind: "compare",
+      measure: "earned",
+      now: { period: { ...PERIOD }, value: 16900 },
+      before: {
+        period: { ...PERIOD, label_en: "September", label_hi: "सितंबर" },
+        value: 15000,
+      },
+    },
+    at: "x",
+  },
+  { id: 9, role: "user", text: "agle mahine", reply: null, result: null, at: "x" },
+  {
+    id: 10,
+    role: "app",
+    text: "nope",
+    reply: { en: "This is not available yet.", hi: "यह अभी अनुपलब्ध है।" },
+    result: null,
+    at: "x",
+  },
+];
+
+describe("WebAsk", () => {
+  beforeEach(async () => {
+    await as("imran");
+  });
+
+  it("draws the thread oldest first, a bubble then a card for each pair", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES });
+    show();
+    expect(await screen.findByText("kis kaam se")).toBeTruthy();
+    expect(parts().map((n) => n.getAttribute("data-part"))).toEqual(
+      MESSAGES.map((m) => (m.role === "user" ? "question" : "answer")),
+    );
+    expect(parts().map((n) => n.textContent.slice(0, 8))).toEqual(
+      MESSAGES.map((m) => (m.role === "user" ? m.text : m.reply.en).slice(0, 8)),
+    );
+  });
+
+  it("figures: three tiles and the period line with the job count", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
+    show();
+    const card = (await screen.findByText(/earned from 26 jobs/)).closest("[data-part=answer]");
+    expect(card.getAttribute("data-result")).toBe("figures");
+    for (const word of ["Earned", "Spent", "Kept", "₹16,900", "₹3,800", "₹13,100"]) {
+      expect(within(card).getByText(word)).toBeTruthy();
+    }
+    expect(within(card).getByText("Oct 1 – 31 · 26 completed jobs")).toBeTruthy();
+  });
+
+  it("table: rows worded from work type ids, bars scaled to the largest, the period line sums jobs", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(2, 4) });
+    show();
+    const card = (await screen.findByText("Wiring earned the most.")).closest("[data-part=answer]");
+    expect(within(card).getByText("Wiring")).toBeTruthy();
+    expect(within(card).getByText("MCB and fuse")).toBeTruthy();
+    expect(within(card).getByText("6 jobs")).toBeTruthy();
+    expect(within(card).getByText("₹4,800")).toBeTruthy();
+    expect(within(card).getByRole("columnheader", { name: "Type" })).toBeTruthy();
+    const widths = [...card.querySelectorAll("td div div div")].map((d) => d.style.width);
+    expect(widths).toEqual(["100%", "50%"]);
+    expect(within(card).getByText("Nov 1 – 28 · 11 jobs")).toBeTruthy();
+  });
+
+  it("series: legend, a pair of bars per month on one scale and the run-to-today note", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(4, 6) });
+    show();
+    const card = (await screen.findByText("September earned the most.")).closest(
+      "[data-part=answer]",
+    );
+    expect(within(card).getByText("Earned")).toBeTruthy();
+    expect(within(card).getByText("Spent on parts")).toBeTruthy();
+    expect(within(card).getByText("Sep")).toBeTruthy();
+    expect(within(card).getByText("Oct")).toBeTruthy();
+    const heights = [...card.querySelectorAll("[data-bar=earned]")].map((b) => b.style.height);
+    expect(heights).toEqual(["180px", "90px"]);
+    expect(within(card).getByText(/^Sep 1 – Oct 31/)).toBeTruthy();
+  });
+
+  it("compare (not drawn): two figure tiles named by their periods", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(6, 8) });
+    show();
+    const card = (await screen.findByText("More than last month.")).closest("[data-part=answer]");
+    expect(card.getAttribute("data-result")).toBe("compare");
+    expect(within(card).getByText("October")).toBeTruthy();
+    expect(within(card).getByText("September")).toBeTruthy();
+    expect(within(card).getByText("₹16,900")).toBeTruthy();
+    expect(within(card).getByText("₹15,000")).toBeTruthy();
+  });
+
+  it("a line-only answer is the not-available card", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(8) });
+    show();
+    const card = (await screen.findByText("This is not available yet.")).closest(
+      "[data-part=answer]",
+    );
+    expect(card.getAttribute("data-result")).toBe("line");
+  });
+
+  it("says Hindi: replies by language, period line and the page words", async () => {
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
+    show({ lang: "hi" });
+    expect(await screen.findByText("अक्टूबर में ₹16,900 की कमाई।")).toBeTruthy();
+    expect(screen.getByText("1 – 31 अक्टूबर · 26 complete job")).toBeTruthy();
+    expect(screen.getByText("अपने काम और पैसे के सवाल · पिछले 50 रखे जाते हैं")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "पूछें" })).toBeTruthy();
+    expect(screen.getByText("मैं क्या बता सकता हूँ")).toBeTruthy();
+  });
+
+  it("Enter sends the typed question: the question and the answer join the thread, the box empties", async () => {
+    show();
+    const input = await box();
+    fireEvent.change(input, { target: { value: "pichhle mahine kitna kamaya" } });
+    fireEvent.submit(input.closest("form"));
+    expect(await screen.findByText("pichhle mahine kitna kamaya")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-result=figures]")).toBeTruthy());
+    expect(parts().map((n) => n.getAttribute("data-part"))).toEqual(["question", "answer"]);
+    expect(input.value).toBe("");
+  });
+
+  it("the Ask button sends too, once, and an empty question sends nothing", async () => {
+    show();
+    const input = await box();
+    const spy = vi.spyOn(api, "ask");
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "  har mahine kitna kamaya  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "har mahine kitna kamaya" }));
+    await waitFor(() => expect(document.querySelector("[data-result=series]")).toBeTruthy());
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("while an answer is on its way: the question shows, Ask is busy, one status block", async () => {
+    let finish;
+    vi.spyOn(api, "ask").mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    show();
+    const input = await box();
+    fireEvent.change(input, { target: { value: "kitna kamaya" } });
+    fireEvent.submit(input.closest("form"));
+    expect(await screen.findByText("kitna kamaya")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "The answer is on its way" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask" }).getAttribute("aria-busy")).toBe("true");
+    await act(async () => {
+      finish({ reply: { en: "ok", hi: "ok" }, result: null, transcript: null });
+    });
+    await waitFor(() => expect(screen.queryByRole("status", { name: /on its way/ })).toBeNull());
+  });
+
+  it("a failed send keeps the words in the box and says why", async () => {
+    vi.spyOn(api, "ask").mockRejectedValue(new ApiError(0, "network"));
+    show();
+    const input = await box();
+    fireEvent.change(input, { target: { value: "kitna kamaya" } });
+    fireEvent.submit(input.closest("form"));
+    expect((await screen.findByRole("alert")).textContent).toBe("No network");
+    expect(input.value).toBe("kitna kamaya");
+  });
+
+  it("Clear empties the thread after clearChat", async () => {
+    await api.ask({ text: "pichhle mahine kitna kamaya" });
+    const spy = vi.spyOn(api, "clearChat");
+    show();
+    expect(await screen.findByText(/^October|^November|^September|^August/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(parts()).toHaveLength(0));
+    expect(
+      screen.getByText("Nothing asked yet. Ask about your work and money below."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
+    expect((await api.chat()).messages).toEqual([]);
+  });
+
+  it("a question handed over in router state is sent once on arrival", async () => {
+    const spy = vi.spyOn(api, "ask");
+    show({ entry: { pathname: "/ask", state: { question: "Kiska paisa baaki hai?" } } });
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Kiska paisa baaki hai?" }));
+    expect(await screen.findByText("Kiska paisa baaki hai?")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("a mic tap from Hisaab only focuses the box", async () => {
+    show({ entry: { pathname: "/ask", state: { focus: true } } });
+    const input = await box();
+    await waitFor(() => expect(document.activeElement).toBe(input));
+  });
+
+  it("the mic with no engine hands over the text box", async () => {
+    show();
+    const input = await box();
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("the mic with an engine records, becomes Stop, and sends what was said", async () => {
+    world.engine = "recognition";
+    let done;
+    const stop = vi.fn(() => {
+      done({ text: "kis kaam se sabse zyada kamaai hui" });
+      return Promise.resolve();
+    });
+    world.session = vi.fn(() => ({
+      result: new Promise((resolve) => {
+        done = resolve;
+      }),
+      stop,
+      cancel: vi.fn(),
+    }));
+    show();
+    await box();
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    expect(world.session).toHaveBeenCalledWith({ lang: "en-IN" });
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(stop).toHaveBeenCalled();
+    expect(await screen.findByText("kis kaam se sabse zyada kamaai hui")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-result=table]")).toBeTruthy());
+  });
+
+  it("the side cards list what can and cannot be answered, and link to Hisaab", async () => {
+    show();
+    await box();
+    const can = screen.getByText("What I can answer").closest("[data-card]");
+    expect(within(can).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(can).getByText("Advice and forecasts")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Hisaab" }).getAttribute("href")).toBe("/hisaab");
+  });
+
+  it("while the thread loads: still blocks with a status, the composer already there", async () => {
+    vi.spyOn(api, "chat").mockReturnValue(new Promise(() => {}));
+    show();
+    expect(await screen.findByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(await box()).toBeTruthy();
+  });
+
+  it("a failed read of the thread shows the line and Retry reads again", async () => {
+    const spy = vi.spyOn(api, "chat").mockRejectedValueOnce(new Error("x"));
+    show();
+    expect(await screen.findByText("Could not load this.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByText("Nothing asked yet. Ask about your work and money below."),
+    ).toBeTruthy();
+    expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});

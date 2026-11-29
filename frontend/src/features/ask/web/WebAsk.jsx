@@ -1,11 +1,226 @@
-// Placeholder written by F2. U11 replaces this whole file (web-imran-ask).
+// /ask on the web (en-web-imran-ask): the thread of questions and answers (oldest first, the last
+// 50), the light composer under it and the scope cards on the side. A question typed or said here
+// is sent with api.ask; a question that arrives in router state (a chip or the panel composer of
+// Hisaab) is sent once on arrival. There is no voice panel on this page.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { api } from "@/api";
+import { WButton } from "@/components/ts/w/WButton.jsx";
+import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
+import { KEYS } from "@/data/keys.js";
+import { useChat } from "@/data/queries.js";
+import {
+  EmptyLine,
+  ErrorLine,
+  LoadFailed,
+  StillBlocks,
+} from "@/features/hisaab/web/hisaabParts.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
+import { useSession } from "@/session/index.jsx";
+import { pickEngine } from "@/speech/capabilities.js";
+import { start as startRecognition } from "@/speech/recognition.js";
+import { start as startRecorder } from "@/speech/recorder.js";
+import { AnswerCard, UserBubble, WaitingAnswer } from "./AnswerCard.jsx";
+import AskComposer from "./AskComposer.jsx";
+import ScopeCards from "./ScopeCards.jsx";
 
-/** Placeholder of WebAsk. */
+const ENGINES = { recognition: startRecognition, recorder: startRecorder };
+const THREAD = { display: "flex", flexDirection: "column", gap: "14px" };
+
+/** The words of a failed send. */
+function failureKey(error) {
+  if (error?.code === "network") return "err.network";
+  if (error?.code === "too_large") return "voice.tooLong";
+  if (error?.code === "slow_down") return "voice.slowDown";
+  return "err.tryAgain";
+}
+
+/** The Ask page. */
 export default function WebAsk() {
+  const t = useT();
+  const { lang } = useLang();
+  const { me } = useSession();
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const chat = useChat();
+  const inputRef = useRef(null);
+  const recording = useRef(null);
+  const arrived = useRef(null);
+  const seen = useRef(null);
+  const [draft, setDraft] = useState("");
+  const [listening, setListening] = useState(false);
+  const [micFailed, setMicFailed] = useState(null);
+
+  const ask = useMutation({
+    mutationFn: (input) => api.ask(input),
+    onSuccess: (response, input) => {
+      const question = input.text ?? response.transcript;
+      const at = new Date().toISOString();
+      const stamp = Date.now();
+      // The question, then the answer, at the end of the thread; the read that follows replaces
+      // these with what the server kept.
+      queryClient.setQueryData(KEYS.chat, (old) => ({
+        messages: [
+          ...(old?.messages ?? []),
+          ...(question
+            ? [{ id: -stamp, role: "user", text: question, reply: null, result: null, at }]
+            : []),
+          {
+            id: -stamp - 1,
+            role: "app",
+            text: response.reply?.en ?? "",
+            reply: response.reply,
+            result: response.result,
+            at,
+          },
+        ],
+      }));
+      if (input.text !== undefined && input.text === draft.trim()) setDraft("");
+      queryClient.invalidateQueries({ queryKey: KEYS.chat });
+    },
+  });
+  const clear = useMutation({
+    mutationFn: () => api.clearChat(),
+    onSuccess: () => queryClient.setQueryData(KEYS.chat, { messages: [] }),
+  });
+
+  const messages = chat.data?.messages ?? [];
+  const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
+
+  function send(text) {
+    const said = String(text ?? "").trim();
+    if (!said || ask.isPending) return;
+    setMicFailed(null);
+    ask.mutate({ text: said });
+  }
+
+  // A question handed over by the Hisaab panel is sent once; a mic tap there only wants the box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one send per arrival, keyed by the location
+  useEffect(() => {
+    if (arrived.current === location.key) return;
+    const state = location.state;
+    if (!state?.question && !state?.focus) return;
+    arrived.current = location.key;
+    if (state.question) ask.mutate({ text: state.question });
+    else inputRef.current?.focus();
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.key]);
+
+  // The newest line stays in view: a new question or answer brings the composer back on screen.
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = messages.length;
+    if (before !== null && (messages.length > before || waiting)) {
+      inputRef.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [messages.length, waiting]);
+
+  // Leaving the page closes an open mic.
+  useEffect(() => () => recording.current?.cancel(), []);
+
+  function toggleMic() {
+    const kind = pickEngine(me?.mode);
+    // No microphone path here: the mic hands the person the text box.
+    if (!kind) {
+      inputRef.current?.focus();
+      return;
+    }
+    if (recording.current) {
+      recording.current.stop().catch(() => {});
+      return;
+    }
+    if (ask.isPending) return;
+    setMicFailed(null);
+    const handle = ENGINES[kind]({ lang: lang === "en" ? "en-IN" : "hi-IN" });
+    recording.current = handle;
+    setListening(true);
+    handle.result.then(
+      (result) => {
+        recording.current = null;
+        setListening(false);
+        if (kind === "recorder") {
+          const audio =
+            typeof File === "function"
+              ? new File([result.blob], result.filename, { type: result.type })
+              : result.blob;
+          ask.mutate({ audio });
+          return;
+        }
+        const text = String(result?.text ?? "").trim();
+        if (text) ask.mutate({ text });
+        else setMicFailed("voice.notHeard.web");
+      },
+      (error) => {
+        recording.current = null;
+        setListening(false);
+        if (error?.code === "cancelled") return;
+        setMicFailed(error?.code === "not_heard" ? "voice.notHeard.web" : "voice.panel.noMic");
+      },
+    );
+  }
+
+  const clearButton = (
+    <WButton
+      variant="ghost"
+      size={40}
+      icon="x"
+      busy={clear.isPending}
+      disabled={messages.length === 0}
+      onClick={() => clear.mutate()}
+    >
+      {t("w.ask.clear")}
+    </WButton>
+  );
+
+  let thread;
+  if (chat.isError && !chat.data) {
+    thread = <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />;
+  } else if (chat.isPending) {
+    thread = <StillBlocks heights={[44, 140, 44, 220]} label={t("w.ask.loading")} />;
+  } else if (messages.length === 0 && !ask.isPending) {
+    thread = <EmptyLine>{t("w.ask.empty")}</EmptyLine>;
+  } else {
+    thread = (
+      <div style={THREAD}>
+        {messages.map((message) =>
+          message.role === "user" ? (
+            <UserBubble key={message.id}>{message.text}</UserBubble>
+          ) : (
+            <AnswerCard key={message.id} message={message} />
+          ),
+        )}
+        {waiting ? <UserBubble>{waiting}</UserBubble> : null}
+        {ask.isPending ? <WaitingAnswer /> : null}
+      </div>
+    );
+  }
+
   return (
     <WebShell>
-      <p data-placeholder="WebAsk">WebAsk</p>
+      <WPageHead title={t("nav.ask")} subtitle={t("w.ask.subtitle")} actions={clearButton} />
+      <WColumns>
+        <WMain>
+          {thread}
+          <AskComposer
+            inputRef={inputRef}
+            value={draft}
+            onChange={setDraft}
+            onSubmit={() => send(draft)}
+            onMic={toggleMic}
+            recording={listening}
+            busy={ask.isPending}
+          />
+          {ask.isError ? <ErrorLine>{t(failureKey(ask.error))}</ErrorLine> : null}
+          {micFailed ? <ErrorLine>{t(micFailed)}</ErrorLine> : null}
+          {clear.isError ? <ErrorLine>{t(failureKey(clear.error))}</ErrorLine> : null}
+        </WMain>
+        <WSide>
+          <ScopeCards />
+        </WSide>
+      </WColumns>
     </WebShell>
   );
 }

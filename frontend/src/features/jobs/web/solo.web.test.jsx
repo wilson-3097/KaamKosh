@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, setMockDelay } from "@/api";
+import { CANVAS_NOW, freshWorld, loginAs } from "@/api/mock/testkit.js";
+import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
+import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { LanguageProvider } from "@/i18n/index.jsx";
+import WebSoloJobs from "./WebSoloJobs.jsx";
+
+const world = vi.hoisted(() => ({ me: null }));
+vi.mock("@/session/index.jsx", () => ({
+  useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
+}));
+vi.mock("@/features/voice/web/MicPermissionDialog.jsx", () => ({ default: () => null }));
+const download = vi.hoisted(() => ({ saveBlob: vi.fn() }));
+vi.mock("@/lib/download.js", () => download);
+
+beforeEach(async () => {
+  freshWorld();
+  setMockDelay(0);
+  download.saveBlob.mockClear();
+  const { token: _token, ...me } = await loginAs("imran");
+  world.me = me;
+});
+afterEach(cleanup);
+
+function Where() {
+  const location = useLocation();
+  return <output data-testid="where">{location.pathname + location.search}</output>;
+}
+
+function show(ui, { lang = "en", path = "/jobs", voice } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <LanguageProvider initial={lang}>
+        <MemoryRouter initialEntries={[path]}>
+          <StaticVoice name="idle" value={voice}>
+            {ui}
+            <Where />
+          </StaticVoice>
+        </MemoryRouter>
+      </LanguageProvider>
+    </QueryClientProvider>,
+  );
+}
+
+/** The day group rows of the table, once the jobs are there. */
+const days = () =>
+  waitFor(() => {
+    const rows = document.querySelectorAll('td[colspan="5"]');
+    expect(rows.length).toBeGreaterThan(0);
+    return rows;
+  });
+
+describe("WebSoloJobs", () => {
+  it("groups the jobs by day and shows the counts and the side cards", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    expect((await days()).length).toBeGreaterThan(1);
+    expect(screen.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Pending/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^This week/ })).toBeTruthy();
+    expect(screen.getByText("Pending money")).toBeTruthy();
+    expect(screen.getByText("This month")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Sentence" })).toBeTruthy();
+  });
+
+  it("filters with ?filter= and writes it back", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    await days();
+    const rows = () => document.querySelectorAll("tr[data-job]").length;
+    const all = rows();
+    fireEvent.click(screen.getByRole("button", { name: /^Pending/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/jobs?filter=pending");
+    expect(rows()).toBeGreaterThan(0);
+    expect(rows()).toBeLessThan(all);
+  });
+
+  it("reads ?filter= and ?q= from the address", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />, { path: "/jobs?filter=pending" });
+    await days();
+    expect(screen.getByRole("button", { name: /^Pending/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("searches, writes ?q= and says when nothing matches", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    await days();
+    const box = screen.getByRole("searchbox");
+    fireEvent.change(box, { target: { value: "zzzz nothing" } });
+    expect(screen.getByTestId("where").textContent).toBe("/jobs?q=zzzz+nothing");
+    expect(screen.getByText("No jobs match this search.")).toBeTruthy();
+  });
+
+  it("links customer names to the customer page with the job selected", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    const link = (await screen.findAllByRole("link", { name: "Sharma ji" }))[0];
+    expect(link.getAttribute("href")).toMatch(/^\/customers\/\d+\?job=\d+$/);
+  });
+
+  it("tints the just-saved row and adds the badge", async () => {
+    const { jobs } = await api.jobs();
+    const saved = jobs[0];
+    show(<WebSoloJobs now={CANVAS_NOW} />, { voice: { highlightJobId: saved.id } });
+    expect(await screen.findByText("Just saved")).toBeTruthy();
+    const row = document.querySelector(`tr[data-job="${saved.id}"]`);
+    expect(row.querySelector("td").style.background).toContain("primary-soft");
+  });
+
+  it("downloads the export", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Export" }));
+    await waitFor(() => expect(download.saveBlob).toHaveBeenCalledTimes(1));
+    expect(download.saveBlob.mock.calls[0][0]).toMatch(/\.csv$/);
+  });
+
+  it("draws the Hindi words", async () => {
+    show(<WebSoloJobs now={CANVAS_NOW} />, { lang: "hi" });
+    expect((await days()).length).toBeGreaterThan(1);
+    expect(screen.getByText("समय")).toBeTruthy();
+    expect(screen.getByText("पैसा बाक़ी")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^सब/ })).toBeTruthy();
+  });
+});
+
+describe("PendingMoneyCard", () => {
+  it("marks a job received and hands the answer to the voice panel", async () => {
+    const present = vi.fn();
+    show(<PendingMoneyCard />, { voice: { present } });
+    const buttons = await screen.findAllByRole("button", { name: "Received" });
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
+    expect(present.mock.calls[0][0].intent).toBe("mark_paid");
+  });
+
+  it("shows the total with the job count", async () => {
+    show(<PendingMoneyCard />);
+    const card = (await screen.findByText("Pending money")).closest("[data-card]");
+    await waitFor(() => expect(within(card).getAllByRole("button").length).toBeGreaterThan(0));
+    expect(card.textContent).toMatch(/₹[\d,]+ · \d+ jobs?/);
+  });
+});
+
+describe("WebSoloJobs, a worker with no jobs", () => {
+  it("draws the hero, the dashed card and no filters, Export or side cards", async () => {
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: [] });
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    expect(await screen.findByText("No jobs yet")).toBeTruthy();
+    expect(screen.getByText("Whose job")).toBeTruthy();
+    expect(screen.getByText("Your jobs will be listed here, newest first.")).toBeTruthy();
+    expect(screen.getByText(/^Welcome, /)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.queryByText("Pending money")).toBeNull();
+    expect(screen.queryByText("This month")).toBeNull();
+    vi.restoreAllMocks();
+  });
+});
