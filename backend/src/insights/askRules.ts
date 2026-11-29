@@ -15,18 +15,21 @@ const MEASURES: [Measure, Phrase[]][] = [
   [
     "jobs",
     phrases(
-      "kitne job, kitne kaam, how many jobs, how many job, number of jobs",
-      "कितने job, कितने जॉब, कितने काम",
+      "kitne job, kitne kaam, sabse zyada kaam, kisne kaam kiya, kaam kisne kiya, kitna kaam hua, kitna kaam kiya, how many jobs, how many job, number of jobs",
+      "कितने job, कितने जॉब, कितने काम, कितना काम हुआ, कितना काम किया",
     ),
   ],
   [
     "earned",
     [
       ...EARNED_Q,
-      ...phrases("paisa diya, paise diye, kisne diya", "पैसा दिया, पैसे दिए, किसने दिया"),
       ...phrases(
-        "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
-        "कमाया, कमाई, कितना मिला",
+        "paisa diya, paise diye, kisne diya, ne kitna diya, ne kitne diye, total kitna, kul kitna, kitna total",
+        "पैसा दिया, पैसे दिए, किसने दिया, ने कितना दिया, ने कितने दिए, टोटल कितना, कुल कितना",
+      ),
+      ...phrases(
+        "kamaya, kamaai, kamai, kamayi, kitna mila, kitna paisa aaya, kitne paise aaye, paisa aaya, paise aaye, paisa mila, paise mile, ka hisaab, ka hisab, earn, earned, earnings, income, revenue, how much did we make",
+        "कमाया, कमाई, कितना मिला, कितना पैसा आया, कितने पैसे आए, का हिसाब",
       ),
     ],
   ],
@@ -87,7 +90,13 @@ const GROUPS: [GroupBy, Phrase[]][] = [
       "किस customer, किसका, किसके, किसने दिया",
     ),
   ],
-  ["technician", phrases("kisne", "किसने")],
+  [
+    "technician",
+    phrases(
+      "kisne, kis technician, kaun sa technician, kaun technician, kis mechanic, kaun sa mechanic",
+      "किसने, किस technician, कौन सा technician",
+    ),
+  ],
 ];
 
 /** Every match of a list, with where it starts, in sentence order. */

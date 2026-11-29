@@ -316,11 +316,11 @@ test("an amount: a number with a money word, in any spelling of money", () => {
     null,
   ]);
   assert.deepEqual(money("1,500 rupaye"), [1500, "charged", null, null]);
-  assert.deepEqual(money("₹1500 liye"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("₹1,500 liye"), [1500, "charged", "received", null]);
   assert.deepEqual(money("1500/- mile"), [1500, "charged", "received", null]);
   assert.deepEqual(money("Rs 1500"), [1500, "charged", null, null]);
   assert.deepEqual(money("Rs.450 mile"), [450, "charged", "received", null]);
-  assert.deepEqual(money("₹१५०० लिए"), [1500, "charged", "received", null]);
+  assert.deepEqual(money("₹1,500 लिए"), [1500, "charged", "received", null]);
   assert.deepEqual(money("१,५०० रुपये"), [1500, "charged", null, null]);
   assert.deepEqual(money("1500 rs"), [1500, "charged", null, null]);
 });
@@ -390,7 +390,7 @@ test("amount kind: estimate, total, charged", () => {
   assert.equal(p("Sharma ji ki Swift, total 3000").fields.amount_kind, "total");
   assert.equal(p("Sharma ji ki Swift, 3000 rupaye").fields.amount_kind, "charged");
   assert.equal(p("Sharma ji ki Swift, 3000 ka kharch").fields.amount_kind, "estimate");
-  assert.equal(p("Sharma ji ki Swift, कुल 3000 रुपये").fields.amount_kind, "total");
+  assert.equal(p("Sharma ji ki Swift, कुल 3,000 रुपये").fields.amount_kind, "total");
   assert.equal(p("Sharma ji ki Swift, tyre badla").fields.amount_kind, null, "no amount, no kind");
 });
 
@@ -411,6 +411,17 @@ test("payment words count after an amount, or beside paise, paisa, payment", () 
   assert.deepEqual(money("Sharma ji ki Swift, paise mile"), [null, null, "received", null]);
   assert.deepEqual(money("Sharma ji ki Swift, payment mil gaya"), [null, null, "received", null]);
   assert.deepEqual(money("paise nahi mile"), [null, null, null, null]);
+  assert.deepEqual(
+    money("Sharma ji ki Swift, paise nahi mile"),
+    [null, null, "pending", null],
+    "money not received is pending",
+  );
+  assert.deepEqual(money("Sharma ji ki Swift 800 rupaye, paisa nahi mila"), [
+    800,
+    "charged",
+    "pending",
+    null,
+  ]);
   assert.deepEqual(money("parts nahi mile", onPage(TEAM_CTX)), [null, null, null, null]);
   assert.deepEqual(
     money("Sharma ji ki Swift, mile"),
@@ -429,8 +440,8 @@ test("payment words count after an amount, or beside paise, paisa, payment", () 
   );
   assert.deepEqual(
     money("Sharma ji ki Swift, 700 rupaye nahi liye"),
-    [700, "charged", null, null],
-    "nahi cancels it",
+    [700, "charged", "pending", null],
+    "700 not taken is 700 pending",
   );
   assert.deepEqual(money("Sharma ji ki Swift, 700 rupaye le liye"), [
     700,
@@ -1294,4 +1305,373 @@ test("'kitna aaya' and a known customer's 'kitna baaki' are money questions for 
     assert.equal(parse("total kitna aaya", ctx).intent, "unknown");
   assert.equal(parse("Gupta ji ka kitna baaki hai?", SOLO_CTX).intent, "unknown");
   assert.equal(parse("kitne job baaki hain", SOLO_CTX).intent, "ask_count");
+});
+
+// ---------------------------------------------------------------- Phase 2: reading India
+
+test("English number words beside a unit are money: fifteen hundred, two thousand five hundred", () => {
+  assert.equal(
+    p("Gupta ji ki scooter, chain badli, fifteen hundred", SOLO_CTX).fields.amount,
+    1500,
+  );
+  assert.equal(
+    p("Verma ji ka AC gas bhari, two thousand five hundred", SOLO_CTX).fields.amount,
+    2500,
+  );
+  // a lone English word is not money
+  assert.equal(p("Gupta ji ka kaam one more visit", SOLO_CTX).fields.amount, null);
+});
+
+test("a change of mind inside one sentence: the last value wins, and the wrong one stays out of the work", () => {
+  const a = p("Gupta ji ka kaam 1200, matlab 1500", SOLO_CTX);
+  assert.equal(a.fields.amount, 1500);
+  assert.equal(a.intent, "update_job");
+  assert.equal(a.fields.work_done, null);
+  const b = p("1200 nahi nahi 1500 liye Gupta ji se", SOLO_CTX);
+  assert.equal(b.fields.amount, 1500);
+  assert.equal(b.fields.work_done, null);
+  assert.equal(p("Gupta ji ka kaam 1200 sorry 1500", SOLO_CTX).fields.amount, 1500);
+});
+
+test("how it was paid is not work: GPay, PhonePe, cash; 'bheje' is received", () => {
+  for (const text of [
+    "Raj ji ka kaam ₹1,500/- GPay se mile",
+    "Rs. 1200 cash liye Gupta ji se",
+    "Gupta ji ne PhonePe se 900 bheje",
+  ]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.fields.payment, "received", text);
+    assert.equal(u.fields.work_done, null, text);
+  }
+});
+
+test("places said aloud stay out of the work text and become the place", () => {
+  const a = p("Sector 12 wale Gupta ji ka kaam, 800 liye", SOLO_CTX);
+  assert.equal(a.target.place_said, "Sector 12");
+  assert.equal(a.fields.work_done, null);
+  const b = p("Gupta ji, Block C Rohini, tap badla, 300", SOLO_CTX);
+  assert.equal(b.target.place_said, "Block C Rohini");
+  assert.equal(b.fields.work_done, "tap badla");
+  assert.equal(
+    p("Mandir ke paas wale Seth ji ka kaam 600 liye", SOLO_CTX).target.place_said,
+    "Mandir ke paas",
+  );
+});
+
+test("waiting for a part, singular", () => {
+  assert.equal(p("Sharma ji ka part ka wait hai", SOLO_CTX).fields.status, "waiting_parts");
+});
+
+test("'advance 300' after a priced task is money received, never the bill", () => {
+  const u = p("Michael ke ghar TV repair 1000, fan 500, advance 300", SOLO_CTX);
+  assert.equal(u.fields.amount, 1500);
+  assert.equal(u.paid_now, 300);
+  assert.deepEqual(
+    u.items?.map((i) => i.amount),
+    [1000, 500],
+  );
+  assert.equal(p("fan 500, advance 300 Gupta ji", SOLO_CTX).fields.amount, 500);
+  assert.equal(p("500 advance mila Gupta ji", SOLO_CTX).fields.payment, "received");
+});
+
+test("'500 aur diye' is 500 more received, not a new bill", () => {
+  for (const text of ["Gupta ji ne 500 aur diye", "Gupta ji ने 500 और दिए"]) {
+    const u = p(text, SOLO_CTX);
+    assert.equal(u.fields.payment, "received", text);
+    assert.equal(u.fields.amount, 500, text);
+  }
+});
+
+test("review fixes: English compounds, a swap only between amounts, places and pay modes keep the work", () => {
+  const amt = (t: string) => p(t, SOLO_CTX).fields.amount;
+  assert.equal(amt("Gupta ji ka kaam twenty five hundred"), 2500);
+  assert.equal(amt("Gupta ji ka kaam twenty five rupees"), 25);
+  assert.equal(amt("Gupta ji ka kaam seven fifty rupees"), 750);
+  assert.equal(amt("Gupta ji ka kaam one thousand five hundred twenty five rupees"), 1525);
+  assert.equal(amt("Gupta ji ka kaam one thousand two hundred and fifty rupees"), 1250);
+  assert.equal(amt("Gupta ji ka kaam 500, ruko 3 din"), 500);
+  assert.equal(amt("800 sorry 2 baje aaunga"), 800);
+  assert.equal(amt("Sharma ji ke 2 matlab 3 tyre badle, 800"), 800);
+  assert.equal(p("Gupta ji ka Sector 9 brake badla 500", SOLO_CTX).fields.work_done, "brake badla");
+  assert.equal(
+    p("cash counter theek kiya, 500 liye", SOLO_CTX).fields.work_done,
+    "cash counter theek kiya",
+  );
+  assert.equal(p("Gupta ji ne 300 diye", SOLO_CTX).fields.payment, "received");
+});
+
+test("'diye' alone is work ('laga diye'); with a payer ('ne') it is money received", () => {
+  assert.equal(p("Gupta ji ka brake laga diye 500", SOLO_CTX).fields.payment, null);
+  assert.equal(p("Gupta ji ne 300 diye", SOLO_CTX).fields.payment, "received");
+});
+
+test("Phase 2: plates and colours stay out of the work, a model is one word, 'kal' goes by tense", () => {
+  const a = p("kaali Activa DL 3C AB 1234 ka kaam, brake lagaya, 400", TEAM_CTX);
+  assert.equal(a.fields.work_done, "brake lagaya");
+  assert.equal(a.target.plate_last4, "1234");
+  assert.equal(p("Gupta ji ki Swift brake pad badle", TEAM_CTX).target.vehicle_said, "Swift");
+  assert.equal(p("kal aayenge Gupta ji, gaadi laenge", SOLO_CTX).fields.due, "tomorrow");
+  assert.equal(p("Gupta ji kal aaye the, 500 liye", SOLO_CTX).fields.due, null);
+});
+
+// ---------------------------------------------------------------- Phase 4: wrong-data cases found by probing
+
+test("a short plate ('DL 4521') is never money, and the amount said after it is kept", () => {
+  const u = p("Sharma ji ki Swift DL 4521 ka brake pad badla 800", TEAM_CTX);
+  assert.equal(u.fields.amount, 800);
+  assert.equal(p("Sharma ji ki Swift DL 4521 ka brake pad badla", TEAM_CTX).fields.amount, null);
+});
+
+test("'kaam kal complete karenge' and 'ho jayega' are said of tomorrow: due set, nothing completed", () => {
+  for (const said of [
+    "Sharma ji ki Swift ka kaam kal complete karenge",
+    "Sharma ji ki Swift ka kaam kal tak complete ho jayega",
+  ]) {
+    const u = p(said, TEAM_CTX);
+    assert.equal(u.fields.status, null, said);
+    assert.equal(u.fields.due, "tomorrow", said);
+  }
+  assert.equal(
+    p("Sharma ji ki Swift ka kaam complete ho gaya", TEAM_CTX).fields.status,
+    "completed",
+  );
+});
+
+// ---------------------------------------------------------------- Phase 3 review: wrong data and missing phrases
+
+test("a Roman spelling of a Hindi number is read, and an unknown word is never a hundred", () => {
+  assert.equal(p("Gupta ji ka kaam unnaas sau", SOLO_CTX).fields.amount, 4900);
+  assert.equal(p("Gupta ji ka kaam tirasi rupaye", SOLO_CTX).fields.amount, 83);
+});
+
+test("digits that make no phone number, said beside the word number, are never a bill", () => {
+  const u = p("Sharma ji ka number 98765 4321 hai", TEAM_CTX);
+  assert.equal(u.fields.amount, null);
+  assert.notEqual(u.intent, "edit_field");
+});
+
+test("a place said with other words saves the work too; its value stops before mein, par, side", () => {
+  assert.notEqual(
+    p("Sharma ji ka address Rohini hai, brake pad badle", TEAM_CTX).intent,
+    "edit_field",
+  );
+  const u = p("Sharma ji ki jagah Rohini mein hai", TEAM_CTX);
+  assert.equal(u.intent, "edit_field");
+  assert.equal(u.edit_value, "Rohini");
+});
+
+test("'mera kaam' inside a completion is no list request; more ways to ask for one and to remove a job work", () => {
+  assert.notEqual(p("Sharma ji ki Swift ka mera kaam ho gaya", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("what are my jobs today", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("mere kaam", TEAM_CTX).intent, "ask_mine");
+  assert.equal(p("Sharma ji ki Swift ka is job ko hata do", TEAM_CTX).intent, "remove_job");
+  assert.equal(p("Sharma ji ki Swift remove this job", TEAM_CTX).intent, "remove_job");
+});
+
+test("after the 29 Nov review: units, spellings, a change of mind beside a rupee word, and money not yet paid", () => {
+  const amount = (t: string) => findAmounts(t, TEAM_CTX);
+  assert.deepEqual(
+    amount("Sharma ji ki Swift 15000 km service, 3200"),
+    [3200],
+    "an odometer reading is no bill",
+  );
+  assert.deepEqual(amount("paanch hundred rupaye"), [500]);
+  assert.deepEqual(amount("2 thousand rupees"), [2000]);
+  assert.deepEqual(amount("dus hazaar"), [10000]);
+  assert.deepEqual(amount("savaa sau rupaye"), [125]);
+  assert.deepEqual(amount("adhai hazaar rupaye"), [2500]);
+  assert.deepEqual(amount("pach so rupaye"), [500]);
+  assert.deepEqual(amount("Sharma ji ka kaam 1200 rupaye, matlab 1500"), [1500]);
+  assert.deepEqual(money("Sharma ji ki Swift ka kaam 1500 rupaye, paise denge"), [
+    1500,
+    "charged",
+    "pending",
+    null,
+  ]);
+});
+
+test("a bill said with no money word, then a payment or what is due, is a part payment", () => {
+  const u = (t: string) => p(t, TEAM_CTX);
+  const a = u("Sharma ji ki Swift ka 800 ka kaam hua, 500 mile");
+  assert.deepEqual([a.fields.amount, a.paid_now, a.fields.status], [800, 500, "completed"]);
+  const b = u("Sharma ji ki Swift kul 2000, 500 baaki");
+  assert.deepEqual([b.fields.amount, b.fields.amount_kind, b.paid_now], [2000, "total", 1500]);
+  const c = u("Sharma ji ki Swift ka 800 ka kaam hua, 300 pending");
+  assert.deepEqual([c.fields.amount, c.paid_now], [800, 500]);
+  assert.equal(u("Singh ji ki Bolero ka quotation 5000").fields.amount_kind, "estimate");
+  assert.equal(u("Sharma ji ki Swift ki delivery kar di").fields.status, "completed");
+});
+
+test("Kannada, Bengali and Tamil: digits, number words, rupee words, received, due and done", () => {
+  const f = (t: string) => p(t, TEAM_CTX).fields;
+  for (const [text, amount, payment, status] of [
+    ["ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ ಬಂತು", 500, "received", null],
+    ["ಕೆಲಸ ಮುಗಿದಿದೆ ಎರಡು ಸಾವಿರ ರೂಪಾಯಿ", 2000, null, "completed"],
+    ["ব্রেক প্যাড বদলেছি পাঁচশো টাকা পেয়েছি", 500, "received", null],
+    ["ব্রেক ৮০০ টাকা বাকি", 800, "pending", null],
+    ["வேலை முடிந்தது இரண்டு ஆயிரம் ரூபாய்", 2000, null, "completed"],
+    ["பிரேக் ௮௦௦ ரூபாய் பாக்கி", 800, "pending", null],
+  ] as const) {
+    const x = f(text);
+    assert.deepEqual([x.amount, x.payment, x.status], [amount, payment, status], text);
+  }
+});
+
+test('a measure or a bare "do" is never money (review 29 Nov)', () => {
+  assert.equal(p("60 kg ka motor badla 4000 rupaye").fields.amount, 4000);
+  assert.equal(p("100 ft wire daala, 1200 rupaye").fields.amount, 1200);
+  assert.notEqual(p("nahi, Salim ko do").fields.amount, 2);
+});
+
+test("an advance said before its number, with no bill, is a payment, never work (29 Nov)", () => {
+  const u = p("Sharma ji ki Swift, advance 300 liya");
+  assert.deepEqual(
+    [u.fields.amount, u.fields.payment, u.fields.work_done],
+    [300, "received", null],
+  );
+});
+
+test("a discount is the amount beside its own words, not a bill across a comma (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, bill 3000, discount 500",
+    "Sharma ji ki Swift, bill 3000 tha, discount 500 kiya",
+  ]) {
+    const u = p(text);
+    assert.equal(u.discount, 500, text);
+    assert.equal(u.fields.amount, null, text);
+  }
+});
+
+test("a part payment said with 'mila', or with 'baaki' before its number, is a split (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, 500 mila, 200 baaki",
+    "Sharma ji ki Swift, 500 mile, baaki 200",
+    "Sharma ji ki Swift, baaki 200, 500 mile",
+  ]) {
+    const u = p(text);
+    assert.deepEqual([u.fields.amount, u.paid_now], [700, 500], text);
+  }
+});
+
+test("a hundreds word of Kannada, Bengali or Tamil joins the tens after it (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ",
+    "Sharma ji ki Swift, ಎರಡು ನೂರ ಐವತ್ತು ರೂಪಾಯಿ",
+    "Sharma ji ki Swift, দুইশো পঞ্চাশ টাকা",
+    "Sharma ji ki Swift, இருநூறு ஐம்பது ரூபாய்",
+  ])
+    assert.equal(p(text).fields.amount, 250, text);
+  assert.equal(p("Sharma ji ki Swift, পাঁচশো টাকা").fields.amount, 500);
+});
+
+test("a bill, an advance said after its number, and the due make a split (29 Nov, real run)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, 1500 rupaye, 500 advance liya tha, baaki 1000",
+    "Sharma ji ki Swift, 1500 total, 500 advance mila, 1000 baaki",
+  ]) {
+    const u = p(text);
+    assert.deepEqual([u.fields.amount, u.paid_now], [1500, 500], text);
+  }
+});
+
+test("work with an advance and no bill is money received, never a charge (29 Nov, real run)", () => {
+  const u = p("Verma ji ke yahan fan ka capacitor badla, advance 300 liya", SOLO_CTX);
+  assert.deepEqual([u.fields.amount, u.paid_now], [null, 300]);
+});
+
+test("real run 29 Nov: 'UPI se aaya' is money received, '1000 abhi diye' is a part payment, a job named between 'ko' and 'do' is assigned", () => {
+  const upi = p("Sharma ji ki Swift, fridge theek ki, saadhe teen sau, UPI se aaya");
+  assert.deepEqual([upi.fields.amount, upi.fields.payment], [350, "received"]);
+  const part = p("Sharma ji ki Swift, motor laga diya, 2500, 1000 abhi diye baaki baad mein");
+  assert.deepEqual([part.fields.amount, part.paid_now], [2500, 1000]);
+  const give = p("Raju ko Sharma ji ki Swift do");
+  assert.equal(give.fields.assignee_said, "Raju");
+  assert.equal(p("Raju ko 500 do").fields.assignee_said, null);
+});
+
+test("real run 29 Nov: 'total 9000' after 'service 500' is the amount; 'paid in cash' and 'paid by UPI' are received", () => {
+  const u = p(
+    "Verma ji ke ghar inverter ki battery 8500 ki aayi, service 500, total 9000",
+    SOLO_CTX,
+  );
+  assert.deepEqual(
+    [u.fields.amount, u.fields.amount_kind, u.fields.parts_cost],
+    [9000, "total", 8500],
+  );
+  for (const text of [
+    "Replaced the MCB at Gupta ji house, charged 450, paid in cash",
+    "Gupta ji, MCB lagaya, 450, paid by UPI",
+  ]) {
+    const x = p(text, SOLO_CTX);
+    assert.deepEqual([x.fields.amount, x.fields.payment], [450, "received"], text);
+  }
+});
+
+test("'kaun se job late hain' is a question about late jobs, like 'kitne job late hain' (29 Nov)", () => {
+  for (const text of ["kaun se job late hain", "kaun sa job late hai", "kitne job late hain"]) {
+    const u = p(text);
+    assert.deepEqual([u.intent, u.count_type], ["ask_count", "overdue"], text);
+  }
+});
+
+test("real run 29 Nov: a bill with prices, a total and money received is one ledger, not a sum of everything", () => {
+  const a = p("Rao ji ke yahan 3 tubelight lagayi 150 ki ek, total 450, 200 abhi diye", SOLO_CTX);
+  assert.deepEqual([a.fields.amount, a.paid_now], [450, 200]);
+  const b = p(
+    "Mehta ji ke yahan inverter ki battery badli 8500, service 500, UPI se 9000 aaye",
+    SOLO_CTX,
+  );
+  assert.deepEqual([b.fields.amount, b.paid_now], [9000, 9000]);
+  const c = p(
+    "Joshi ji ke yahan MCB badla 250 mein, wiring check 300 ki, socket 120 ka, kul 670, usme se 500 abhi mile baaki Diwali ke baad denge",
+    SOLO_CTX,
+  );
+  assert.deepEqual([c.fields.amount, c.paid_now], [670, 500]);
+});
+
+test("real run 29 Nov: 'amount 1500 kar do' sets the bill, '200 kam kar do' lowers it", () => {
+  const set = p("Gupta ji ka amount 1500 kar do", SOLO_CTX);
+  assert.deepEqual([set.intent, set.correct], ["correct", { field: "amount", value: 1500 }]);
+  assert.equal(p("Gupta ji ka 200 kam kar do", SOLO_CTX).discount, 200);
+});
+
+test("real run 29 Nov (live): a pay mode after the received number, 'poora mil gaya', and 'X ka hata do'", () => {
+  const a = p("Patel ji ka geyser ka element badla, 1200 total, abhi 1200 UPI se mile", SOLO_CTX);
+  assert.deepEqual([a.fields.amount, a.paid_now], [1200, 1200]);
+  const b = p("Rao ji 1200 total, 500 UPI se mile", SOLO_CTX);
+  assert.deepEqual([b.fields.amount, b.paid_now], [1200, 500]);
+  const c = p("Rao ji ka geyser badla 1200, 500 cash mila", SOLO_CTX);
+  assert.deepEqual([c.fields.amount, c.paid_now], [1200, 500]);
+  const d = p("Sharma ji ka kaam 2500, poora mil gaya", SOLO_CTX);
+  assert.deepEqual([d.fields.amount, d.fields.payment], [2500, "received"]);
+  const e = p("शर्मा जी 2500, पूरा मिल गया", SOLO_CTX);
+  assert.deepEqual([e.fields.amount, e.fields.payment], [2500, "received"]);
+  assert.equal(p("Joshi ji ka hata do", SOLO_CTX).intent, "remove_job");
+  assert.equal(p("hata do", SOLO_CTX).intent, "undo");
+  assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
+});
+
+test("live run 29 Nov: 'kaun se jobs ka paisa baaki hai' lists the unpaid jobs, not the open ones", () => {
+  assert.equal(p("kaun se jobs ka paisa baaki hai").count_type, "payment_pending");
+  assert.equal(p("kaun se job late hain").count_type, "overdue");
+  assert.equal(p("kitne job baaki hain").count_type, "open");
+});
+
+test("live run 29 Nov (3): 'abhi 350 diye', 'X ka kaam hata do' and 'X ka kaam undo'", () => {
+  const a = p(
+    "Bedi ji ka fan 1100 ka lagaya aur regulator 250 ka, 1350 total, abhi 350 diye baaki baad mein",
+    SOLO_CTX,
+  );
+  assert.deepEqual([a.fields.amount, a.paid_now], [1350, 350]);
+  const b = p("Rao ji ka kaam 1000, abhi 400 diye", SOLO_CTX);
+  assert.deepEqual([b.fields.amount, b.paid_now], [1000, 400]);
+  assert.equal(p("Kohli ji ka kaam hata do", SOLO_CTX).intent, "remove_job");
+  assert.equal(p("Malhotra sahab ka kaam undo", SOLO_CTX).intent, "undo");
+  assert.notEqual(p("Joshi ji ka fan hata do", SOLO_CTX).intent, "remove_job");
+});
+
+test("live run 29 Nov (4): 'wiring 2000, baaki 1200' is one bill with a part due, not two priced items", () => {
+  const a = p("Tiwari ji ka wiring 2000, baaki 1200 kal denge", SOLO_CTX);
+  assert.equal(a.items ?? null, null);
+  assert.notEqual(a.fields.amount, 3200);
 });

@@ -4,14 +4,12 @@ import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import WebAccountMenu from "@/features/account/WebAccountMenu.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import { useIdentity } from "./useIdentity.js";
 
 const MicPermissionDialog = lazy(() => import("@/features/voice/web/MicPermissionDialog.jsx"));
-
-const LANGS = ["hi", "en"];
 
 // en-web-imran-menu: the dark page; the white sheet sits 12px inside it.
 const ROOT = {

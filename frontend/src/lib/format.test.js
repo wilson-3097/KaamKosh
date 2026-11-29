@@ -201,3 +201,63 @@ describe("format: the redesign's formats", () => {
     expect(monthYearLong("hi", "2026-10-05")).toBe("अक्टूबर 2026");
   });
 });
+
+describe("format in Kannada, Bengali and Tamil", () => {
+  const now = "2026-11-28T10:00:00+05:30";
+  const LANGS = ["hi", "en", "kn", "bn", "ta"];
+  const calls = (lang) => [
+    dateLabel(lang, "2026-11-24"),
+    dayLabel(lang, "2026-11-24T03:00:00.000Z", new Date(now)),
+    dayLabel(lang, "2026-11-28T03:00:00.000Z", new Date(now)),
+    dueLabel(lang, "2026-11-29", new Date(now)),
+    dueLabel(lang, "2026-11-20", new Date(now)),
+    weekdayDate(lang, "2026-11-29"),
+    weekdayDateShort(lang, "2026-11-29"),
+    dayHeader(lang, "2026-11-24", now),
+    monthDay(lang, "2026-11-24"),
+    monthDay(lang, "2026-11-24", { short: true }),
+    dateTime(lang, "2026-11-24T04:30:00.000Z"),
+    whenShort(lang, "2026-11-24T04:30:00.000Z", now),
+    monthYear(lang, "2026-11-28"),
+    monthYearLong(lang, "2026-11-28"),
+    rangeLabel(lang, "2026-11-01", "2026-11-28"),
+    rangeLabel(lang, "2026-10-20", "2026-11-28"),
+    chartMonth(lang, "2026-11", "long"),
+    chartMonth(lang, "2026-11", "short"),
+    dueText(lang, "2026-11-26", now),
+    dueText(lang, "2026-11-26", now, { phrase: true }),
+    dueInline(lang, "2026-11-26", now),
+    ago(lang, "2026-11-28T09:59:00+05:30", now),
+    ago(lang, "2026-11-28T09:00:00+05:30", now),
+    ago(lang, "2026-11-25T09:00:00+05:30", now),
+    jobsCount(lang, 1),
+    jobsCount(lang, 3),
+    moneyJobs(lang, 1450, 2),
+    visitOrdinal(lang, 3),
+  ];
+
+  it("answers every date and phrase in every language, with Latin digits and no hole", () => {
+    for (const lang of LANGS) {
+      for (const text of calls(lang)) {
+        expect(typeof text, lang).toBe("string");
+        expect(text.length, lang).toBeGreaterThan(0);
+        expect(text, lang).not.toMatch(/undefined|NaN|null|Invalid/);
+        expect(text, lang).not.toMatch(/(?![0-9])\p{Nd}/u);
+      }
+    }
+  });
+
+  it("writes Kannada, Bengali and Tamil dates day first, in their own letters", () => {
+    expect(weekdayDate("kn", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Kannada}+/u);
+    expect(weekdayDate("bn", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Bengali}+/u);
+    expect(weekdayDate("ta", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Tamil}+/u);
+    expect(dueInline("ta", "2026-11-27", now)).toMatch(/\p{Script=Tamil}/u);
+    expect(chartMonth("kn", "2026-11", "long")).toMatch(/^\p{Script=Kannada}+$/u);
+    expect(chartMonth("bn", "2026-11", "short")).toMatch(/^\p{Script=Bengali}+$/u);
+    // 29 Nov 2026 is a Sunday: the names are read in UTC, so the device's time zone cannot shift them.
+    expect(weekdayDate("ta", "2026-11-29")).toMatch(/^ஞாயி/u);
+    expect(weekdayDate("bn", "2026-11-29")).toMatch(/^রবি/u);
+    expect(weekdayDate("kn", "2026-11-29")).toMatch(/^ಭಾನು/u);
+    expect(ago("kn", "2026-11-28T09:00:00+05:30", now)).toMatch(/^1 \p{Script=Kannada}+/u);
+  });
+});

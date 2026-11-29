@@ -27,6 +27,12 @@ export type UserRef = {
   name_hi: string;
   role: "manager" | "technician" | "solo";
   shop_name: string;
+  /** "+91 90000 00001", ready to show; null when the account has no mobile. */
+  phone_label: string | null;
+  /** "Electrician · works alone", "Vehicle technician · manager": the account menu's line, both scripts. */
+  subtitle: Line;
+  /** The shop's trade, with its label ("Electrician"). */
+  trade: { id: string; label: Line };
 };
 export type Me = {
   user: UserRef;
@@ -41,7 +47,8 @@ export type LoginResponse = Me & { token: string };
 /** POST /api/signup (P1 item 9, J3): mobile is read like LoginRequest.mobile. 409 mobile_taken if it has an account. */
 export type SignupRequest = { name: string; mobile: string };
 /** The test OTP, shown on the OTP step (J4) and labelled as pretend. It stays the account's OTP for later logins. */
-export type SignupResponse = { otp: string };
+/** The sign-up code is not in the reply: it goes to the person by the server's channel (today the server log). */
+export type SignupResponse = { sent: true } | { otp: string };
 /** POST /api/signup/verify (J4 and J5). Answers LoginResponse, so the app skips a second login. A wrong or expired
  * OTP: 401 bad_login. kind "team" with a team_code joins the shop with that code as a technician (no such code: 404
  * bad_team_code); with no team_code (or an empty one) it starts a new team, and the person is its manager, with a
@@ -52,6 +59,26 @@ export type SignupVerifyRequest = {
   kind: "solo" | "team";
   team_code?: string;
   trade?: Trade;
+};
+
+/** What a job row shows, made by the backend in both scripts: the frontend only displays it. */
+export type JobLabels = {
+  /** "₹1,200" (Indian grouping): the total, what is paid, and what is due. */
+  total: string;
+  paid: string;
+  due_amount: string;
+  /** The day of the latest activity ("Today · Sat, Nov 28", "Yesterday · …", "Wed, Nov 25") and its time "11:40". */
+  day: Line;
+  time: string;
+  /** "Today", "Tomorrow", "Mon", "Nov 26"; null with no due day. */
+  due: Line | null;
+  status: Line;
+  /** "Paid", "Pending", "Part paid"; null before any payment word. */
+  payment: Line | null;
+  /** "Late" when overdue. */
+  late: Line | null;
+  /** "141 Sharma ji · Swift" (the customer or the vehicle alone when only one is known). */
+  title: Line;
 };
 
 export type JobSummary = {
@@ -88,6 +115,8 @@ export type JobSummary = {
   completed_at: string | null;
   /** Latest activity: the newest live update, else the job's creation. For day groups. */
   at: string;
+  /** The display strings of this row, ready to show (money, dates, status, payment). */
+  labels: JobLabels;
   /** The newest live update's work (else finding), then its need, in both scripts; a job with no such update
    * shows its complaint; else null. B1 and J1 rows, the G1 box. */
   work: Line | null;
@@ -299,7 +328,7 @@ export type SayResponse = {
   mode: Mode;
   transcript: string | null;
   intent: string;
-  reply: { hi: string; en: string } | null;
+  reply: Line | null;
   /** Only for a reply drawn in two parts (reply 12: "2 जॉब मिले" then "जॉब खोलकर बोलिए।"); reply is still whole. */
   reply_parts?: { title: Line; line: Line };
   card: Card | null;
@@ -309,6 +338,19 @@ export type SayResponse = {
   held?: { id: string; commit_after_ms: number };
   /** The detailed answer: what happened, what changed, success or failure, why, and what to do next. */
   receipt?: Receipt;
+  /** The sentence with its amounts, phone numbers and customer name marked, so a wrong one is caught at a glance. */
+  heard?: Heard | null;
+  /** A Hisaab question said on the main mic, answered in this reply with the same chart-ready result the chat
+   * draws (`reply` is its spoken line too). Absent for anything else. The `open_chat` card still comes with it
+   * for older apps; an app that reads `insight` need not call /api/ask. */
+  insight?: { reply: Line; result: InsightResult };
+  /** "hi" or "en": the script the speaker used, so the reply can be shown in it. Absent when nothing was said. */
+  reply_lang?: "hi" | "en";
+};
+
+export type Heard = {
+  text: string;
+  spans: { start: number; end: number; kind: "money" | "phone" | "name"; value?: number }[];
 };
 
 /** POST /api/held/:id/commit and /cancel. Safe to repeat: a second call answers what the first did. */
@@ -328,7 +370,12 @@ type SummaryBase = {
     open: number;
     waiting_parts: number;
     completed_today: number;
-    line: { hi: string; en: string };
+    line: Line;
+    /** Manager only: updates saved today and jobs opened today, and the sentence "2 jobs completed, 6 updates, 1 new
+     * job." made from them. */
+    updates?: number;
+    new_jobs?: number;
+    day_line?: Line;
   };
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
@@ -358,6 +405,18 @@ export type ManagerSummary = SummaryBase & {
   to_confirm: JobSummary[];
   /** H1 "By technician": each technician, and anyone else with open jobs, by open jobs. */
   by_technician: { id: number; name: string; name_hi: string; open: number; done_today: number }[];
+  /** The cost requests waiting for the manager's OK, oldest first, each with its job. */
+  cost_requests: {
+    update_id: number;
+    job: JobSummary;
+    author: string;
+    author_hi: string;
+    at: string;
+    amount: number | null;
+    text: Line | null;
+  }[];
+  /** Money pending on the shop's jobs (a part-paid job counts what is still due): the sum and the jobs. */
+  pending: { total: number; jobs: JobSummary[] };
 };
 /** A solo worker's summary (H4, W15, gap doc D3): the money fields sit at the top level, beside the tiles. */
 export type SoloSummary = SummaryBase & { kind: "solo" } & Money;
@@ -409,15 +468,59 @@ export type ApiError = {
  * three regular customers of the last six months (solo), or this month's jobs per technician (team). */
 export type Hisaab = {
   month: string; // "2026-11"
-  earned: { value: number; jobs: number; average: number | null; last_month: number };
-  spent: { value: number; kept: number };
-  pending: { value: number; jobs: number };
-  months: { month: string; earned: number; spent: number }[]; // the last six, oldest first
-  work_types: { type: string; jobs: number; value: number }[]; // this month: the top four, then "other"
+  earned: {
+    value: number;
+    jobs: number;
+    average: number | null;
+    last_month: number;
+    /** Ready to show: "₹14,250", "21 jobs · ₹679 per job", "October ₹16,900". */
+    value_label: string;
+    summary: Line;
+    last_month_line: Line;
+  };
+  spent: { value: number; kept: number; value_label: string; kept_label: string };
+  pending: { value: number; jobs: number; value_label: string; jobs_label: Line };
+  /** The last six, oldest first. `label` is the axis name ("Jun" / "जून"); `earned_pct` and `spent_pct` are bar
+   * lengths, 0 to 100, against the largest value shown. */
+  months: {
+    month: string;
+    earned: number;
+    spent: number;
+    label: Line;
+    earned_label: string;
+    spent_label: string;
+    earned_pct: number;
+    spent_pct: number;
+  }[];
+  /** This month: the top four, then "other". `pct` is the bar against the largest. */
+  work_types: {
+    type: string;
+    jobs: number;
+    value: number;
+    label: Line;
+    jobs_label: Line;
+    value_label: string;
+    pct: number;
+  }[];
   people: {
     kind: "customers" | "technicians";
-    rows: { id: number; name: string; jobs: number; value: number }[];
+    rows: {
+      id: number;
+      name: string;
+      name_hi: string;
+      jobs: number;
+      value: number;
+      jobs_label: Line;
+      value_label: string;
+      pct: number;
+    }[];
   };
+  /** "Nov 1 – 28, 2026": the days this Hisaab covers. */
+  range: Line;
+  /** "November 2026": the month shown, for the web picker's button. */
+  month_label: Line;
+  /** Every month from the first record to now, newest first, for the picker. */
+  available_months: { month: string; label: Line }[];
 };
 
 // The chat (P1 item 11, design 6.7). The model, or the no-key rules, only read a question into an InsightQuery;
@@ -462,7 +565,16 @@ export type InsightQuery = {
   limit: number | null;
 };
 /** India days, both ends included, with the label every answer names. */
-export type Period = { from: string; to: string; label_hi: string; label_en: string };
+export type Period = {
+  from: string;
+  to: string;
+  label_hi: string;
+  label_en: string;
+  /** kn, bn, ta: draft, needs native review. A reader falls back to label_en. */
+  label_kn?: string;
+  label_bn?: string;
+  label_ta?: string;
+};
 /** table rows: label is a customer's or member's name, a work type id of shared/workTypes.ts, or a payment
  * ("received", "pending", "none"); value is money, also when measure is "jobs" (rows are then ordered by jobs). */
 export type InsightResult =
@@ -496,7 +608,7 @@ export type InsightResult =
 export type AskResponse = {
   mode: Mode;
   transcript: string | null;
-  reply: { hi: string; en: string };
+  reply: Line;
   result: InsightResult | null;
   ms: { stt: number; nlu: number; total: number };
 };
@@ -506,7 +618,7 @@ export type ChatMessage = {
   id: number;
   role: "user" | "app";
   text: string;
-  reply: { hi: string; en: string } | null;
+  reply: Line | null;
   result: InsightResult | null;
   at: string;
 };
@@ -521,8 +633,13 @@ export type MyWork = {
   count: number;
   /** The stamps counted, and the day of the first job ("since Jun 2026"). */
   counts: { employer: number; self: number; since: string | null };
+  /** "since Jun 2026" / "जून 2026 से"; null with no jobs. */
+  since_label: Line | null;
   rows: {
     job_id: number;
+    /** The job number ("141"), and the completion day ready to show ("Today", "Nov 28"). */
+    number: number;
+    date_label: Line;
     at: string;
     customer: string | null;
     customer_hi: string | null;
@@ -542,5 +659,66 @@ export type Passport = {
   name_hi: string;
   trade: Line;
   count: number;
-  rows: { at: string; work: Line | null; stamp: Stamp }[];
+  /** The stamps counted, as on MyWork; no customer, price or phone is ever in a passport. */
+  counts: { employer: number; self: number };
+  since_label: Line | null;
+  rows: { at: string; date_label: Line; work: Line | null; stamp: Stamp }[];
+};
+
+/** GET /api/hints?screen=jobs|job|hisaab|ask|first_run: sentences worth saying on this screen, for the role. The
+ * app draws them as "Try saying" chips; tapping one sends `say` as typed text. */
+export type Hints = { screen: string; hints: { say: Line; why: Line }[] };
+
+/** GET /api/brief: the morning line the app says first ("3 jobs due today, ₹1,450 pending"). `line` is null when
+ * there is nothing to say. `say` are follow-up sentences ("yaad dila do") for chips. */
+export type Brief = {
+  line: Line | null;
+  due_today: number;
+  late: number;
+  pending_total: number | null;
+  pending_jobs: { job_id: number; title: Line; due_amount: string }[];
+  say: { say: Line; why: Line }[];
+};
+
+/** GET /api/today: the value strip ("12 sentences, 5 jobs saved, ₹4,300 noted, about 48 taps saved"). `taps_saved`
+ * is an estimate (four taps a sentence). `money` is null for a technician. */
+export type TodayStrip = {
+  sentences: number;
+  jobs_saved: number;
+  money: number | null;
+  taps_saved: number;
+  line: Line;
+  month: { sentences: number; jobs: number; money: number | null; line: Line };
+};
+
+/** GET /api/jobs/:id/bill?kind=bill|remind: the message to send the customer, ready for WhatsApp. `wa_url` needs the
+ * customer's phone and `upi_url` needs UPI_ID in the server's environment and money still due; each is null
+ * otherwise. Not for a technician. */
+export type BillMessage = {
+  kind: "bill" | "remind";
+  text: Line;
+  phone: string | null;
+  wa_url: string | null;
+  upi_url: string | null;
+  due: number;
+};
+
+/** GET /api/jobs: the rows shown (filtered by ?tab= and ?q=), the tab counts of the whole shop, and the rows grouped
+ * by India day with the header ready ("Today · Sat, Nov 28"). Rows inside a group keep the list's order. */
+export type JobList = {
+  jobs: JobSummary[];
+  counts: Record<
+    | "all"
+    | "open"
+    | "new"
+    | "in_progress"
+    | "waiting_parts"
+    | "late"
+    | "completed_today"
+    | "pending"
+    | "this_week"
+    | "mine",
+    number
+  >;
+  groups: { day: string; label: Line; ids: number[] }[];
 };

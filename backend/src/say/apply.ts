@@ -1,3 +1,4 @@
+// kn, bn, ta: draft, needs native review.
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -7,9 +8,11 @@ import type {
   JobStatus,
   JobSummary,
   Money,
+  SoloSummary,
   Summary,
 } from "@kaamkosh/shared/types";
 import { FEATURES } from "../config.ts";
+import { grouped } from "../display.ts";
 import {
   type Entity,
   type HistoryJob,
@@ -19,7 +22,7 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
-import { sameStrict, toLatin } from "./names.ts";
+import { aliasWorthKeeping, nameKey, sameStrict, toLatin } from "./names.ts";
 import * as reply from "./reply.ts";
 import {
   emptyUnderstood,
@@ -31,7 +34,7 @@ import {
 } from "./types.ts";
 
 export type LastChange = {
-  kind: "update" | "naya job" | "badlav" | "confirm";
+  kind: "update" | "naya job" | "badlav" | "confirm" | "hataya";
   job_ids: number[];
   update_id: number;
   at: string;
@@ -73,13 +76,13 @@ function isCostOnly(u: Understood): boolean {
 }
 
 /** `doubt`: the speaker should name or open the job (replies 11, 13, 14, 29), drawn amber, not red. */
-const errorCard = (line: { hi: string; en: string }, doubt = false): Outcome => ({
+const errorCard = (line: Line, doubt = false): Outcome => ({
   card: { kind: "error", retry: false, doubt },
   reply: line,
 });
 
 /** The lock (design 6.1, from P1 item 3): once a job is confirmed, only the manager changes it. */
-const locked = (facts: JobFacts | null, req: Req) =>
+export const isLocked = (facts: JobFacts | null, req: Req) =>
   FEATURES.includes("manager") && !!facts?.confirmed && req.role !== "manager";
 const closed = () => ({ ...errorCard(reply.r18()), change: null });
 
@@ -147,7 +150,7 @@ function severalOutcome(jobs: JobSummary[]): Outcome {
 // A tap answers a question: the app sends the same sentence again with `job_id` and source "choice", or `create`.
 
 type Choice = Extract<Card, { kind: "question" }>["choices"][number];
-const question = (line: { hi: string; en: string }, choices: Choice[]): Outcome => ({
+const question = (line: Line, choices: Choice[]): Outcome => ({
   reply: line,
   card: { kind: "question", choices },
 });
@@ -160,7 +163,7 @@ const pickJob = (j: JobSummary, text: string): Choice => ({
 });
 const makeNew = (who: (string | null)[], text: string): Choice => ({
   title: "New job",
-  title_t: { hi: "नया जॉब", en: "New job" },
+  title_t: { hi: "नया जॉब", en: "New job", kn: "ಹೊಸ job", bn: "নতুন job", ta: "புதிய job" },
   subtitle: who.filter(Boolean).join(" · "),
   text,
   create: true,
@@ -207,6 +210,21 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 }
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
+/** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
+const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
+
+/** The jobs with money due of the entry or customer a payment was said for, oldest first. */
+async function unpaidOf(found: Found, shop: ShopDb): Promise<{ id: number; due: number }[]> {
+  if (found.kind === "customer" && found.customer_id !== null)
+    return shop.pendingJobsOf("customer", found.customer_id);
+  if (found.kind === "no_active") {
+    const id = Number(found.ref.slice(1));
+    if (Number.isInteger(id))
+      return shop.pendingJobsOf(found.ref[0] === "v" ? "machine" : "customer", id);
+  }
+  return [];
+}
+
 async function repeatFor(p: Place, shop: ShopDb): Promise<boolean> {
   const target =
     p.machineId !== null
@@ -231,6 +249,25 @@ export function dueDate(due: string | null, now: Date): string | null {
     d.toISOString().startsWith(due)
     ? due
     : null;
+}
+
+/** A new job opens with no update, so an amount or work said with it is not saved: the reply says so, and the heard
+ * spans in the response must not be read as saved. */
+function unsaved(line: Line, u: Understood): Line {
+  const f = u.fields;
+  if (f.amount === null && !f.work_done && !u.items) return line;
+  const what = f.amount !== null ? `₹${grouped(f.amount)}` : "";
+  return {
+    hi: `${line.hi} ${what ? `${what} अभी सेव नहीं हुए` : "काम अभी सेव नहीं हुआ"}: जॉब खोलकर फिर बोलिए।`,
+    en: `${line.en} ${what ? `${what} is not saved yet` : "The work is not saved yet"}: open the job and say it again.`,
+    ...(line.kn && line.bn && line.ta
+      ? {
+          kn: `${line.kn} ${what ? `${what} ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ` : "ಕೆಲಸ ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ"}: job ತೆರೆದು ಮತ್ತೆ ಹೇಳಿ.`,
+          bn: `${line.bn} ${what ? `${what} এখনো সেভ হয়নি` : "কাজ এখনো সেভ হয়নি"}: job খুলে আবার বলুন।`,
+          ta: `${line.ta} ${what ? `${what} இன்னும் சேவ் ஆகவில்லை` : "வேலை இன்னும் சேவ் ஆகவில்லை"}: job-ஐ திறந்து மீண்டும் சொல்லுங்கள்.`,
+        }
+      : {}),
+  };
 }
 
 /** new_job (P1 item 1, design 5.4). Opens a job card with no update, so the job stays `new`. */
@@ -288,11 +325,7 @@ export async function applyNewJob(
   const place = await placeFor(found, u, shop);
   if (!place) return { ...errorCard(reply.r29(), true), change: null };
 
-  const member = f.assignee_said
-    ? (await shop.members()).find((m) =>
-        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
-      )
-    : undefined;
+  const member = await memberOf(shop, f.assignee_said, req);
   const due = dueDate(f.due, now);
   const job = await shop.insertJob({
     visitTime: u.visit_time ?? null,
@@ -313,7 +346,10 @@ export async function applyNewJob(
   if (member) changes.push({ field: "assignee", value: member.name });
   if (due) changes.push({ field: "due", value: due });
   return {
-    reply: reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
+    reply: unsaved(
+      reply.r24(job.number, facts?.customer ?? null, facts?.customer_spoken ?? null),
+      u,
+    ),
     card: {
       kind: "saved",
       is_new: true,
@@ -371,6 +407,32 @@ export async function applyUpdate(
 ): Promise<Outcome & { change: LastChange | null }> {
   const solo = (await shop.shop()).kind === "solo";
   const asks = opts.asks && !solo;
+  // A lone "baaki 1200" for a solo customer who already owes: a note on that debt, never a second bill
+  if (solo && u.due_only && found.kind === "customer" && FEATURES.includes("money")) {
+    const owed = await unpaidOf(found, shop);
+    const newest = owed.at(-1);
+    if (newest) {
+      const job = await shop.summary(newest.id);
+      return {
+        reply: reply.dueNoted(job.customer ?? "?", job.customer_hi, job.number, job.due_amount),
+        card: {
+          kind: "answer",
+          about: null,
+          list: [
+            {
+              title: jobTitle(job),
+              subtitle: jobSubtitle(job),
+              amount: null,
+              payment: null,
+              job_id: job.id,
+              job,
+            },
+          ],
+        },
+        change: null,
+      };
+    }
+  }
   let paymentNote = isPaymentNote(u);
   const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
@@ -378,17 +440,36 @@ export async function applyUpdate(
   // A parts cost said alone goes the same way, to a solo customer's newest completed job. Money received with no
   // amount ("paise mil gaye") finds its old job the same way and is then a payment note for that job's total.
   const payOnly = isPayOnly(u);
-  if ((paymentNote || payOnly || costOnly) && FEATURES.includes("money")) {
+  // "100 kam kiye" for a solo customer or an entry with no open job lowers that customer's newest bill, like a cost
+  const discounted = u.discount !== undefined;
+  if ((paymentNote || payOnly || costOnly || discounted) && FEATURES.includes("money")) {
     const old =
       found.kind === "no_active"
         ? await shop.newestJobOf(found.ref, "completed")
         : solo && found.kind === "customer"
-          ? await soloOldJob(found, costOnly, opts.page ?? null, shop)
+          ? await soloOldJob(found, costOnly || discounted, opts.page ?? null, shop)
           : null;
     if (old !== null) {
-      found = { kind: "job", job_id: old, chosen_by: "named" };
-      if (payOnly) {
-        const total = (await shop.summary(old)).total;
+      // Money for a customer with several unpaid jobs: the one whose due is exactly that amount, else the speaker
+      // is asked which (never the newest by guess, and never split across jobs).
+      let several: number[] | null = null;
+      if (paymentNote || payOnly) {
+        const ids = await unpaidOf(found, shop);
+        // one unpaid job: the payment is for it, not for the newest job (which may be paid already)
+        if (ids.length === 1)
+          found = { kind: "job", job_id: ids[0]?.id as number, chosen_by: "named" };
+        if (ids.length >= 2) {
+          const said = u.fields.amount;
+          const exact = said === null ? [] : ids.filter((j) => j.due === said);
+          if (exact.length === 1)
+            found = { kind: "job", job_id: exact[0]?.id as number, chosen_by: "named" };
+          else several = ids.slice(-3).map((j) => j.id);
+        }
+      }
+      if (several) found = { kind: "several", job_ids: several };
+      else if (found.kind !== "job") found = { kind: "job", job_id: old, chosen_by: "named" };
+      if (payOnly && found.kind === "job") {
+        const total = (await shop.summary(found.job_id)).total;
         if (total > 0) u = { ...u, fields: { ...u.fields, amount: total } };
         paymentNote = u.fields.amount !== null;
       }
@@ -411,7 +492,8 @@ export async function applyUpdate(
   if (found.kind === "no_active" || found.kind === "none_fit") {
     if (opts.create && !solo) place = await placeFor(found, u, shop);
     if (!place && asks && found.kind === "no_active") {
-      const e = (await shop.entries()).find((x) => x.ref === found.ref);
+      const noActiveRef = found.ref;
+      const e = (await shop.entries()).find((x) => x.ref === noActiveRef);
       const line = reply.r25({
         customer: e?.customer ?? null,
         customerSpoken: e?.customer_spoken,
@@ -451,7 +533,9 @@ export async function applyUpdate(
   if (found.kind === "job" && !paymentNote) {
     const total = (await shop.summary(found.job_id)).total;
     if (u.discount !== undefined) {
-      if (total <= 0 || u.discount > total) return { ...errorCard(reply.r19()), change: null };
+      // a technician does not lower a bill; a discount of the whole bill is not a bill (amount must stay above 0)
+      if (req.role === "technician") return { ...errorCard(reply.r33()), change: null };
+      if (total <= 0 || u.discount >= total) return { ...errorCard(reply.r19()), change: null };
       u = {
         ...u,
         fields: { ...u.fields, amount: total - u.discount, amount_kind: "total", payment: null },
@@ -461,7 +545,8 @@ export async function applyUpdate(
       (u.fields.amount_kind ?? "charged") === "charged" &&
       u.fields.status === "completed" &&
       total > 0 &&
-      u.fields.amount === total
+      u.fields.amount === total &&
+      !u.fields.work_done // "doosra tyre bhi badla, 1500" is new work of 1500, not the bill said again
     )
       u = { ...u, fields: { ...u.fields, amount_kind: "total" } };
   }
@@ -470,8 +555,44 @@ export async function applyUpdate(
 
   // Anyone may still add a payment note to a confirmed job; one that also says a status is a change like any other.
   const noteOnly = paymentNote && f.status === null;
-  if (found.kind === "job" && !noteOnly && locked(await shop.jobFacts(found.job_id), req))
-    return closed();
+  if (found.kind === "job" && isLocked(await shop.jobFacts(found.job_id), req)) {
+    // a payment note on a confirmed job may not set a bill that was never said
+    if (!noteOnly || (await shop.summary(found.job_id)).total <= 0) return closed();
+  }
+
+  // The same payment said twice in two minutes (a repeated sentence, a double tap) is asked about, not added twice. A
+  // customer who pays again finds no unpaid job and would otherwise start a new one with it.
+  const paidFor =
+    found.kind === "job"
+      ? (["job", found.job_id] as const)
+      : found.kind === "customer" && found.customer_id !== null
+        ? (["customer", found.customer_id] as const)
+        : null;
+  if (
+    paidFor &&
+    paymentNote &&
+    f.amount !== null &&
+    (req.transcript ?? "") !== "" && // a tap on मिले says nothing, and is once-only by its client id
+    !AGAIN.test(req.transcript ?? "")
+  ) {
+    const since = new Date(now.getTime() - 2 * 60_000).toISOString();
+    if (await shop.recentPayment(paidFor[0], paidFor[1], f.amount, since))
+      return { ...errorCard(reply.samePayment(f.amount)), change: null };
+  }
+
+  // A solo customer who paid an advance with no bill has a job of money notes only. The bill said next belongs to
+  // that job, or the advance would sit on one job and the bill on another with the whole amount still due.
+  if (solo && found.kind === "customer" && found.customer_id !== null && f.amount !== null) {
+    const newest = (await shop.historyJobs({ customerId: found.customer_id })).at(-1);
+    if (
+      newest &&
+      newest.updates.length > 0 &&
+      newest.updates.every(
+        (x) => x.amount_kind === "payment" && !x.work_done && !x.diagnosis && !x.needs,
+      )
+    )
+      found = { kind: "job", job_id: newest.id, chosen_by: "named" };
+  }
 
   let jobId: number;
   let madeJob = false;
@@ -560,6 +681,15 @@ export async function applyUpdate(
           "",
         )
       : undefined;
+  // "500 liye, 200 baaki" on a job that already has a bill, with no new work: the money is a payment on that bill, not
+  // a new charge of 700 on top of it.
+  const onBill =
+    u.paid_now !== undefined &&
+    place === null &&
+    !f.work_done &&
+    !f.diagnosis &&
+    !f.needs &&
+    (await shop.summary(jobId)).total > 0;
   // "500 liye, 200 baaki": the 500 received is a payment row of its own, saved before the update like a parts cost.
   const paidId =
     u.paid_now !== undefined && !costOnly
@@ -575,8 +705,8 @@ export async function applyUpdate(
           status: null,
           translations: {
             transcript: {
-              hi: `₹${u.paid_now} मिले`,
-              en: `₹${u.paid_now.toLocaleString("en-IN")} received`,
+              hi: `₹${grouped(u.paid_now)} मिले`,
+              en: `₹${grouped(u.paid_now)} received`,
             },
           },
         })
@@ -588,9 +718,9 @@ export async function applyUpdate(
         diagnosis: f.diagnosis,
         work: f.work_done,
         needs: f.needs,
-        amount: f.amount,
-        kind,
-        payment: f.payment,
+        amount: onBill ? null : f.amount,
+        kind: onBill ? null : kind,
+        payment: onBill ? null : f.payment,
         status,
         translations: u.translations ?? {},
       });
@@ -613,24 +743,47 @@ export async function applyUpdate(
     diagnosis: hi(f.diagnosis, t.diagnosis),
     work: hi(f.work_done, t.work_done),
     needs: hi(f.needs, t.needs),
-    amount: f.amount,
-    kind,
-    payment: f.payment,
+    amount: onBill ? null : f.amount,
+    kind: onBill ? null : kind,
+    payment: onBill ? null : f.payment,
     // The implied "completed" of a solo job is not spoken, so it is not read back.
     status: f.status,
     cost: f.parts_cost,
   } as const;
   let line = solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
-  const extra: { hi: string; en: string }[] = [];
+  const extra: Line[] = [];
   if (hadPrice && !paymentNote && (kind === "charged" || kind === "total"))
     extra.push(reply.r3(summary.total));
   // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.
   if (paymentNote && summary.total > 0 && summary.total !== f.amount)
     extra.push(reply.r3(summary.total));
+  // the due is the job's own after this save, never the sentence's arithmetic
+  if (u.paid_now !== undefined && f.amount === null)
+    extra.push(
+      // a total no bigger than the advance means no bill was said yet (the job's total follows the money received)
+      summary.total > u.paid_now
+        ? {
+            hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
+            en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
+            kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
+            bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
+            ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
+          }
+        : {
+            hi: `₹${grouped(u.paid_now)} एडवांस मिले। बिल तैयार होने पर बोलिए।`,
+            en: `₹${grouped(u.paid_now)} advance received. Say the bill when it is ready.`,
+            kn: `₹${grouped(u.paid_now)} advance ಬಂದಿದೆ. bill ಸಿದ್ಧವಾದಾಗ ಹೇಳಿ.`,
+            bn: `₹${grouped(u.paid_now)} advance পাওয়া গেছে। bill তৈরি হলে বলুন।`,
+            ta: `₹${grouped(u.paid_now)} advance வந்தது. bill தயாரானதும் சொல்லுங்கள்.`,
+          },
+    );
   if (u.paid_now !== undefined && f.amount !== null)
     extra.push({
-      hi: `₹${u.paid_now} मिले, ₹${f.amount - u.paid_now} बाकी।`,
-      en: `₹${u.paid_now.toLocaleString("en-IN")} received, ₹${(f.amount - u.paid_now).toLocaleString("en-IN")} due.`,
+      hi: `₹${grouped(u.paid_now)} मिले, ₹${grouped(summary.due_amount)} बाकी।`,
+      en: `₹${grouped(u.paid_now)} received, ₹${grouped(summary.due_amount)} due.`,
+      kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
+      bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
+      ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
     });
   if (notes.includes("amount_dropped")) extra.push(reply.r4());
   if (notes.includes("two_amounts") && f.amount !== null) extra.push(reply.r5(f.amount));
@@ -638,7 +791,16 @@ export async function applyUpdate(
     extra.length === 0
       ? null
       : { hi: extra.map((e) => e.hi).join(" "), en: extra.map((e) => e.en).join(" ") };
-  if (note) line = { hi: `${line.hi} ${note.hi}`, en: `${line.en} ${note.en}` };
+  if (note) {
+    // kn, bn, ta join only when the whole line and every note has them: never half a sentence in one language
+    const all = [line, ...extra];
+    const three = Object.fromEntries(
+      (["kn", "bn", "ta"] as const)
+        .filter((l) => all.every((e) => e[l] !== undefined))
+        .map((l) => [l, all.map((e) => e[l]).join(" ")]),
+    );
+    line = { hi: `${line.hi} ${note.hi}`, en: `${line.en} ${note.en}`, ...three };
+  }
 
   const changes: { field: string; value: string | number }[] = [];
   const push = (field: string, value: string | number | null) => {
@@ -714,11 +876,7 @@ function historyRows(jobs: HistoryJob[]): Extract<Card, { kind: "answer" }>["lis
 
 type About = NonNullable<Extract<Card, { kind: "answer" }>["about"]>;
 
-function answer(
-  line: { hi: string; en: string },
-  about: About | null,
-  jobs: HistoryJob[],
-): Outcome {
+function answer(line: Line, about: About | null, jobs: HistoryJob[]): Outcome {
   return { reply: line, card: { kind: "answer", about, list: historyRows(jobs) } };
 }
 
@@ -796,6 +954,134 @@ export async function applyHistory(_u: Understood, found: Found, shop: ShopDb): 
   }
 }
 
+/** "Sharma ji ki gaadi ka kya hua?": the newest job's status, work, bill, what was paid and what is due, read back
+ * and opened (the answer's list holds the job). */
+/** The job a sentence is about: the one found, or the newest of the customer or vehicle found. Null when none. */
+/** The member a sentence names, or the speaker themselves for "mujhe do". */
+async function memberOf(shop: ShopDb, said: string | null, req: Req) {
+  if (!said) return undefined;
+  const members = await shop.members();
+  if (said === "@me") return members.find((m) => m.id === req.userId);
+  return members.find((m) => sameStrict(said, { name: m.name, spoken: m.name_spoken }));
+}
+
+/** "mera aaj ka kaam": the speaker's own open jobs (a solo shop: every open job), and how many of theirs were
+ * finished today, so a day of finished work never reads as "no jobs". */
+export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outcome> {
+  const info = await shop.shop();
+  const me = (await shop.members()).find((m) => m.id === req.userId)?.name ?? null;
+  const mine = (await shop.listJobs()).filter(
+    (j) => info.kind === "solo" || (me !== null && j.assignee === me),
+  );
+  const jobs = mine.filter((j) => j.status !== "completed");
+  const today = istDay(now);
+  const done = mine.filter(
+    (j) => j.completed_at !== null && istDay(new Date(j.completed_at)) === today,
+  ).length;
+  const doneLine =
+    done === 0 ? { en: "", hi: "" } : { en: ` ${done} done today.`, hi: ` आज ${done} पूरे हुए।` };
+  const open =
+    jobs.length === 0
+      ? { en: "You have no open jobs.", hi: "आपके पास कोई खुला जॉब नहीं है।" }
+      : {
+          en: `You have ${jobs.length} open job${jobs.length === 1 ? "" : "s"}: ${jobs
+            .slice(0, 3)
+            .map((j) => `${j.number} ${j.customer ?? ""}`.trim())
+            .join(", ")}${jobs.length > 3 ? "…" : ""}.`,
+          hi: `आपके ${jobs.length} जॉब खुले हैं: ${jobs
+            .slice(0, 3)
+            .map((j) => `${j.number} ${j.customer_hi ?? j.customer ?? ""}`.trim())
+            .join(", ")}${jobs.length > 3 ? "…" : ""}।`,
+        };
+  const line = { en: open.en + doneLine.en, hi: open.hi + doneLine.hi };
+  return { reply: line, card: { kind: "answer", about: null, list: jobRows(jobs) } };
+}
+
+/** "yeh job galti se bana, hata do": a soft delete, taken back by "undo". Not for a technician, not for a job the
+ * manager has confirmed. */
+export async function applyRemove(
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  if (req.role === "technician") return { ...errorCard(reply.r33()), change: null };
+  const at = await commandJob(found, req, shop);
+  if (!("facts" in at)) return at;
+  const { facts } = at;
+  if (isLocked(facts, req)) return closed();
+  const { logId } = await shop.setField(
+    "job",
+    facts.id,
+    "deleted_at",
+    now.toISOString(),
+    req.userId,
+    now,
+  );
+  const who = [facts.customer, facts.vehicle].filter(Boolean).join(", ");
+  const spoken = [facts.customer_spoken ?? facts.customer, facts.vehicle_spoken ?? facts.vehicle]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    reply: {
+      en: `Job ${facts.number}${who ? ` (${who})` : ""} removed. Say undo to bring it back.`,
+      hi: `जॉब ${facts.number}${spoken ? ` (${spoken})` : ""} हटा दिया। वापस लाने के लिए undo बोलिए।`,
+    },
+    card: { kind: "done", can_undo: true },
+    change: {
+      kind: "hataya",
+      job_ids: [facts.id],
+      update_id: 0,
+      at: now.toISOString(),
+      made_job: false,
+      log_ids: [logId],
+    },
+  };
+}
+
+export async function jobOfFound(found: Found, shop: ShopDb): Promise<number | null> {
+  if (found.kind === "job") return found.job_id;
+  if (found.kind === "customer" && found.customer_id !== null) {
+    const jobs = await shop.historyJobs({ customerId: found.customer_id });
+    return jobs[jobs.length - 1]?.id ?? null;
+  }
+  if (found.kind === "no_active") {
+    const t = await refTarget(shop, found.ref);
+    const jobs = t ? await shop.historyJobs(t.target) : [];
+    return jobs[jobs.length - 1]?.id ?? null;
+  }
+  return null;
+}
+
+export async function applyStatus(
+  found: Found,
+  shop: ShopDb,
+  role?: Req["role"],
+): Promise<Outcome> {
+  if (found.kind === "several") return severalOutcome(await severalJobs(shop, found.job_ids));
+  const jobId = await jobOfFound(found, shop);
+  if (jobId === null)
+    return errorCard(found.kind === "none_named" ? reply.r11() : reply.r10(), true);
+  const j = await shop.summary(jobId);
+  const l = j.labels;
+  const work = j.work;
+  const who = j.customer ?? "";
+  const money =
+    role === "technician"
+      ? { en: "", hi: "" } // the shop's money is the manager's
+      : j.total > 0
+        ? {
+            en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
+            hi: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "कुछ बाकी नहीं"}।`,
+          }
+        : { en: " No amount yet.", hi: " अभी रकम नहीं है।" };
+  const line = {
+    en: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.en}.${work ? ` ${work.en}.` : ""}${money.en}`,
+    hi: `जॉब ${j.number}${j.customer_hi ? ` (${j.customer_hi})` : ""}: ${l.status.hi}।${work ? ` ${work.hi}।` : ""}${money.hi}`,
+  };
+  return { reply: line, card: { kind: "answer", about: null, list: jobRows([j]) } };
+}
+
 async function historyOfJob(
   f: JobFacts | null,
   jobId: number,
@@ -852,12 +1138,22 @@ export async function applyUndo(
     const n = await shop.unconfirm(last.job_ids, req.userId);
     return { card: { kind: "done", can_undo: false }, reply: reply.r38(n), cleared: true };
   }
+  if (last.kind === "hataya") {
+    // A removed job comes back: its deleted_at goes back to what it was (null).
+    for (const id of [...(last.log_ids ?? [])].reverse())
+      await shop.revertChange(id, req.userId, now);
+    return {
+      card: { kind: "done", can_undo: false },
+      reply: { en: "The job is back.", hi: "जॉब वापस आ गया।" },
+      cleared: true,
+    };
+  }
   const facts = await shop.jobFacts(jobId);
   // The job is already gone (removed some other way): there is nothing left to remove.
   if (!facts) return { ...errorCard(reply.r16()), cleared: true };
   // Confirmed since: only the manager may still take a change back (reply 18). A payment note on a job that was
   // already confirmed when it was made is still its author's to take back.
-  if (locked(facts, req) && facts.confirmed_at !== last.confirmed_at)
+  if (isLocked(facts, req) && facts.confirmed_at !== last.confirmed_at)
     return { ...errorCard(reply.r18()), cleared: false };
 
   // "Changed since" (reply 17): a later update (decision 7), a later change_log row on the job by anyone (a typed
@@ -971,7 +1267,7 @@ export async function applyCorrect(
   if (!c || found.kind !== "job") return none;
   const facts = await shop.jobFacts(found.job_id);
   if (!facts) return none;
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const value = String(c.value).trim();
   // The database's checks would refuse these with an error: refuse them here with a reply.
   if (c.field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) return none;
@@ -993,28 +1289,67 @@ export async function applyCorrect(
   return changed(shop, facts, c.field, old, value, [logId], now);
 }
 
+/**
+ * Phase 5: a name fixed by typing, when the old one sounds like the new one, is remembered as a spelling of it, so the
+ * next time the speech service gives the old one the right customer or vehicle is found. A different person's name
+ * (Sharma to Gupta) is never kept, nor one that is exactly another entry's name.
+ */
+export async function learnSpelling(
+  shop: ShopDb,
+  entity: "customer" | "machine",
+  id: number,
+  heard: string | null,
+  meant: string,
+): Promise<void> {
+  if (!heard || !aliasWorthKeeping(heard, meant)) return;
+  const key = nameKey(heard);
+  const taken = (await shop.entries()).some(
+    (e) => nameKey(e.customer ?? "") === key || nameKey(e.vehicle ?? "") === key,
+  );
+  if (!taken) await shop.addAlias(entity, id, heard);
+}
+
 /** PATCH /api/jobs/:id: a field fixed by typing, logged like a correction (design 6.2). */
 export async function applyEdit(
   jobId: number,
-  edit: { field: "customer" | "vehicle" | "complaint"; value: string },
+  edit: {
+    field: "customer" | "vehicle" | "complaint" | "phone" | "place" | "plate";
+    value: string;
+  },
   req: Req,
   shop: ShopDb,
   now: Date,
 ): Promise<Outcome & { change: LastChange | null }> {
   const facts = await shop.jobFacts(jobId);
   if (!facts) return { ...errorCard(reply.r32()), change: null };
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
+  // A phone or place is the customer's, across all of their jobs: the manager's or the owner's. A technician still fixes
+  // a misheard name or plate (W9).
+  if (req.role === "technician" && (edit.field === "phone" || edit.field === "place"))
+    return { ...errorCard(reply.r33()), change: null };
   const value = edit.value.trim();
+  // a phone is ten digits starting 6 to 9, a plate is its last four digits: anything else is not saved
+  if (edit.field === "phone" && !/^[6-9]\d{9}$/.test(value))
+    return { ...errorCard(reply.r32()), change: null };
+  if (edit.field === "plate" && !/^\d{4}$/.test(value))
+    return { ...errorCard(reply.r32()), change: null };
+  if (value === "") return { ...errorCard(reply.r32()), change: null };
   const old =
     edit.field === "customer"
       ? facts.customer
       : edit.field === "vehicle"
         ? facts.vehicle
-        : facts.complaint;
+        : edit.field === "phone"
+          ? ((await shop.customer(facts.customer_id ?? 0))?.phone ?? null)
+          : edit.field === "place"
+            ? facts.place
+            : edit.field === "plate"
+              ? facts.plate_last4
+              : facts.complaint;
   const id =
-    edit.field === "customer"
+    edit.field === "customer" || edit.field === "phone" || edit.field === "place"
       ? facts.customer_id
-      : edit.field === "vehicle"
+      : edit.field === "vehicle" || edit.field === "plate"
         ? facts.machine_id
         : jobId;
   if (id === null || value === old) return { ...errorCard(reply.r32()), change: null };
@@ -1023,7 +1358,12 @@ export async function applyEdit(
   const set = async (entity: Entity, field: string, v: string | null) =>
     logIds.push((await shop.setField(entity, id, field, v, req.userId, now)).logId);
   if (edit.field === "complaint") await set("job", "complaint", value);
-  else {
+  else if (edit.field === "phone") await set("customer", "phone", value);
+  else if (edit.field === "plate") await set("machine", "plate_last4", value);
+  else if (edit.field === "place") {
+    await set("customer", "place", value);
+    await set("customer", "place_spoken", null);
+  } else {
     // A name typed in Latin letters drops the old spoken form, which was the misheard one.
     const n = customerName(value);
     const entity = edit.field === "customer" ? "customer" : "machine";
@@ -1031,6 +1371,7 @@ export async function applyEdit(
       entity === "customer" ? ["name", "name_spoken"] : ["label", "label_spoken"];
     await set(entity, name, n.name);
     await set(entity, spoken, n.spoken);
+    await learnSpelling(shop, entity, id, old, n.name);
   }
   return changed(shop, facts, edit.field, old, value, logIds, now);
 }
@@ -1056,7 +1397,7 @@ export async function applyPayment(
   u.translations = {
     transcript:
       j.total > 0
-        ? { hi: `${j.total} रुपये मिले`, en: `₹${j.total} received` }
+        ? { hi: `${grouped(j.total)} रुपये मिले`, en: `₹${grouped(j.total)} received` }
         : { hi: "पैसे मिले", en: "Payment received" },
   };
   return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);
@@ -1167,13 +1508,9 @@ export async function applySchedule(
   const at = await commandJob(found, req, shop);
   if (!("facts" in at)) return at;
   const { facts } = at;
-  if (locked(facts, req)) return closed();
+  if (isLocked(facts, req)) return closed();
   const f = u.fields;
-  const member = f.assignee_said
-    ? (await shop.members()).find((m) =>
-        sameStrict(f.assignee_said as string, { name: m.name, spoken: m.name_spoken }),
-      )
-    : undefined;
+  const member = await memberOf(shop, f.assignee_said, req);
   if (member && req.role === "technician" && member.id !== req.userId)
     return { ...errorCard(reply.r33()), change: null };
   const due = dueDate(f.due, now);
@@ -1283,8 +1620,9 @@ function tilesOf(jobs: JobSummary[], team: boolean): Tiles {
 
 /** Money pending (design 6.1): every job with payment pending, of any date. One sum for the tile, H5 and reply 35. */
 function pendingOf(jobs: JobSummary[]): { jobs: JobSummary[]; total: number } {
-  const pending = jobs.filter((j) => j.payment === "pending");
-  return { jobs: pending, total: pending.reduce((sum, j) => sum + j.total, 0) };
+  // a part-paid job still owes its balance: the sum is what is due, not the bill
+  const pending = jobs.filter((j) => j.payment === "pending" || j.payment === "partial");
+  return { jobs: pending, total: pending.reduce((sum, j) => sum + j.due_amount, 0) };
 }
 
 /** A solo worker's money (gap doc D3): this India month, money pending, the last four Monday-to-Sunday weeks. */
@@ -1331,7 +1669,7 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
     waiting_parts: tiles.waiting_parts.length,
     completed_today: done.length,
   };
-  const base = {
+  const base: Pick<SoloSummary, "tiles" | "today" | "counts"> = {
     tiles,
     today: {
       ...counts,
@@ -1344,14 +1682,38 @@ export async function summaryOf(shop: ShopDb, now: Date): Promise<Summary> {
       to_confirm: tiles.awaiting_ok.length,
     },
   };
-  return team
-    ? {
-        kind: "manager",
-        ...base,
-        to_confirm: tiles.awaiting_ok,
-        by_technician: await shop.byTechnician(),
-      }
-    : { kind: "solo", ...base, ...moneyOf(jobs, now) };
+  if (team) {
+    const [counts2, requests] = await Promise.all([shop.todayCounts(), shop.costRequests()]);
+    const owed = pendingOf(jobs);
+    const byId = new Map(jobs.map((j) => [j.id, j]));
+    base.today.updates = counts2.updates;
+    base.today.new_jobs = counts2.new_jobs;
+    base.today.day_line = reply.dayLine(counts2.completed, counts2.updates, counts2.new_jobs);
+    return {
+      kind: "manager",
+      ...base,
+      to_confirm: tiles.awaiting_ok,
+      by_technician: await shop.byTechnician(),
+      cost_requests: requests.flatMap((r) => {
+        const job = byId.get(r.job_id);
+        return job
+          ? [
+              {
+                update_id: r.update_id,
+                job,
+                author: r.author,
+                author_hi: r.author_hi,
+                at: r.at,
+                amount: r.amount,
+                text: r.text,
+              },
+            ]
+          : [];
+      }),
+      pending: { total: owed.total, jobs: owed.jobs },
+    };
+  }
+  return { kind: "solo", ...base, ...moneyOf(jobs, now) };
 }
 
 const jobRows = (jobs: JobSummary[]): Extract<Card, { kind: "answer" }>["list"] =>

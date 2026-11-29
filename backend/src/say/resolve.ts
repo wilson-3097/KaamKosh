@@ -74,6 +74,9 @@ export async function resolve(
 ): Promise<Found> {
   if (opts.choice && pageJobId !== null)
     return { kind: "job", job_id: pageJobId, chosen_by: "choice" };
+  // "yeh job ...": the caller found the job this session just touched; nothing was named, so that is the one.
+  if (opts.recent != null && pageJobId === null && !u.target.named)
+    return { kind: "job", job_id: opts.recent, chosen_by: "recent" };
   if (ctx.shopKind === "solo") return resolveSolo(u, ctx, pageJobId, shop);
   const t = u.target;
 

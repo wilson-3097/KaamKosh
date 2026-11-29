@@ -8,8 +8,14 @@ const both = (text) => ({ hi: text, en: text });
 
 /** The headings of a saved sheet: the API sends `is_new`, the wording is the app's. */
 export const SAVED_TITLE = {
-  saved: { hi: "सेव हो गया", en: "Saved" },
-  newJob: { hi: "नया जॉब बन गया", en: "New job created" },
+  saved: { hi: "सेव हो गया", en: "Saved", kn: "ಸೇವ್ ಆಯಿತು", bn: "সেভ হয়েছে", ta: "சேவ் ஆனது" },
+  newJob: {
+    hi: "नया जॉब बन गया",
+    en: "New job created",
+    kn: "ಹೊಸ job ಆಯಿತು",
+    bn: "নতুন job হয়েছে",
+    ta: "புதிய job ஆனது",
+  },
 };
 
 // ---- Sessions ----------------------------------------------------------------------------------

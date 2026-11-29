@@ -42,6 +42,11 @@ export function findPhrase(
 
 export const UNDO = phrases("hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए");
 export const NAHI_ALONE = phrases("nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है");
+/** "nahi, doosra wala": the same sentence, for the customer's next open job (Phase 4, quiet self-correction). */
+export const OTHER_ONE = phrases(
+  "doosra wala, dusra wala, doosra job, dusra job, doosra, dusra, doosri wali, doosri, other one, the other one, next one",
+  "दूसरा वाला, दूसरा जॉब, दूसरा, दूसरी वाली, दूसरी",
+);
 export const CORRECTION_START = phrases("nahi, nahin, nhi, galat", "नहीं, नही, गलत");
 export const NEW_JOB = phrases(
   "naya job, new job, job banao, job bana do, job card banao",
@@ -49,23 +54,37 @@ export const NEW_JOB = phrases(
 );
 
 export const HISTORY = phrases("history");
-export const PAST_WORDS = phrases("pehle, pahle, pichhli", "पहले, पिछली");
+/** "Sharma ji ki gaadi ka kya hua?": where a named job stands. */
+export const STATUS_Q = phrases(
+  "kya hua, kya hua tha, kya haal, kahan tak, kahan pahuncha, status, kab tak hogi, kab tak hoga, kab milegi, kab milega, ready hui, ready hua, tayyar hui, tayyar hua",
+  "क्या हुआ, क्या हाल, कहाँ तक, कहां तक, स्टेटस, कब तक होगी, कब तक होगा, कब मिलेगी, कब मिलेगा, तैयार हुई, तैयार हुआ",
+);
+export const PAST_WORDS = phrases(
+  "pehle, pahle, pichhli, pichhle, pichla, pichhla",
+  "पहले, पिछली, पिछले, पिछला",
+);
 export const QUESTION_WORDS = phrases(
   "kya, kaun, kab, kahan, kyun, kitna, kitne, kitni",
   "क्या, कौन, कब, कहाँ, क्यों, कितना, कितने, कितनी",
 );
-export const COUNT_WORDS = phrases("kitna, kitne, kitni", "कितना, कितने, कितनी");
+export const COUNT_WORDS = phrases(
+  "kitna, kitne, kitni, kaun se, kaun sa, kaunse, kaunsa, which",
+  "कितना, कितने, कितनी, कौन से, कौन सा, कौनसे",
+);
 // the count pairs of 4.4 row 6, in the order they are tried
 export const COUNT_WAIT = phrases("parts, wait");
 export const COUNT_OK = phrases("OK, confirm");
 export const COUNT_LATE = phrases("late, overdue");
 export const COUNT_BAAKI = phrases("baaki, baki", "बाकी");
-export const COUNT_OPEN = phrases("open, khule, khula, khuli", "खुले, खुला, खुली");
+export const COUNT_OPEN = phrases("open, pending, chalu, khule, khula, khuli", "खुले, खुला, खुली");
 export const PAYMENT_PENDING_Q = phrases(
   "paisa baaki, paise baaki, kiska baaki",
   "पैसा बाकी, पैसे बाकी, किसका बाकी",
 );
-export const TODAY_Q = phrases("aaj kya hua", "आज क्या हुआ");
+export const TODAY_Q = phrases(
+  "aaj kya hua, aaj kitna kaam hua, aaj kitne kaam hue",
+  "आज क्या हुआ, आज कितना काम हुआ",
+);
 /** "kitna aaya" and its kin: a question about money earned, never a count of jobs. */
 export const EARNED_Q = phrases(
   "kitna aaya, kitna aya, total aaya, total income, total kamai",
@@ -75,8 +94,8 @@ export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठी
 export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
 
 export const MONEY_WORDS = phrases(
-  "rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
-  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल",
+  "rupaye, rupay, rupees, rs, liye, mile, mila, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
+  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिला, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल, ರೂಪಾಯಿ, ಬಾಕಿ, ಬಂತು, টাকা, বাকি, ரூபாய், பாக்கி, கிடைத்தது",
 );
 export const NEED_WORDS = phrases(
   "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
@@ -85,39 +104,54 @@ export const NEED_WORDS = phrases(
 export const ESTIMATE_WORDS = [
   ...NEED_WORDS,
   ...phrases(
-    "kharcha, kharch, estimate, estimated, andaza, andaja",
+    "kharcha, kharch, estimate, estimated, quotation, quote, bataya hai, bataya, bol diya hai, lagbhag, takriban, approx, andaza, andaja",
     "खर्चा, खर्च, एस्टीमेट, अंदाज़ा, अंदाजा",
   ),
 ];
 export const TOTAL_WORDS = phrases("total, kul, bill", "कुल, टोटल, बिल");
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "liye, mile, mil gaye, mil gaya, le liye, le liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya",
-  "लिए, लिये, मिले, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला",
+  "upi se mile, upi se mila, upi se diye, upi se diya, gpay se mile, gpay se mila, gpay se diye, gpay se diya, phonepe se mile, phonepe se mila, paytm se mile, paytm se mila, cash se mile, cash se mila, cash se diye, cash se diya, cash mile, cash liye, cash liya, upi mile, upi mila, upi diye, upi diya, online mile, online mila, online diye, online diya, poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya, liye, mile, mila, paid in cash, paid by cash, paid cash, paid by upi, paid via upi, paid upi, paid online, paid by gpay, paid via gpay, gpay se aaya, gpay se aaye, phonepe se aaya, phonepe se aaye, paytm se aaya, upi se aaya, upi se aaye, online aaya, online aaye, gpay kar diya, phonepe kar diya, paytm kar diya, upi kar diya, online kar diya, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, le liye, le liya, abhi diye, abhi diya, abhi mile, abhi mila, abhi liye, abhi liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi",
+  "पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया, लिए, लिये, मिले, अभी दिए, अभी दिया, अभी मिले, अभी लिए, आए, आए हैं, आ गए, मिल गए, मिल गया, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
 );
+/** "poora mil gaya": the whole bill, so it needs no amount before it. */
+export const FULL_PAID = phrases(
+  "poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya",
+  "पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया",
+);
+/** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
+export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
 /** "100 kam kiye", "50 chhod diye": a discount on the bill. */
 export const DISCOUNT = phrases(
-  "kam kiye, kam kiya, kam kar diye, kam kar diya, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
-  "कम किए, कम किया, कम कर दिए, कम कर दिया, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
+  "kam kiye, kam kiya, kam liye, kam liya, kam kar diye, kam kar diya, kam kar do, kam kardo, kam karo, kam kar dena, ghata do, ghatao, chhod do, chod do, maaf kar do, maaf karo, maaf kar diye, maaf kar diya, rebate, chhod diye, chhod diya, chod diye, chod diya, discount, ghata diye, ghata diya, maaf kiye, maaf kiya",
+  "कम किए, कम किया, कम कर दिए, कम कर दिया, कम कर दो, कम करो, घटा दो, छोड़ दो, माफ़ कर दो, छोड़ दिए, छोड़ दिया, डिस्काउंट, घटा दिए, घटा दिया, माफ़ किए, माफ़ किया",
 );
-export const PENDING = phrases("baaki, baki, udhaar, pending", "बाकी, उधार");
+/** How it was paid: dropped from the work text, never part of it. */
+export const PAY_MODE = phrases(
+  "gpay se, gpay, google pay se, google pay, phonepe se, phonepe, phone pe se, paytm se, paytm, upi se, upi, online, cash mein, cash se, cash, nakad, nakdi",
+  "जीपे से, जीपे, फोनपे से, फोनपे, पेटीएम से, पेटीएम, यूपीआई से, यूपीआई, ऑनलाइन, कैश में, कैश से, कैश, नकद, नकदी",
+);
+export const PENDING = phrases(
+  "baaki, baki, udhaar, udhar, paise kal denge, paisa kal denge, paise denge, paisa denge, payment denge, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
+  "बाकी, उधार, बकाया, बचा है, बचे हैं, ಬಾಕಿ, বাকি, பாக்கி, மீதி",
+);
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance", "पैसे, पैसा, एडवांस");
 
 export const COMPLETED = phrases(
-  "complete, completed, done, kaam ho gaya, kaam khatam, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
-  "काम हो गया, काम खत्म, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट",
+  "complete, completed, done, is ready, are ready, kaam ho gaya, kaam hua, kaam pura, kaam pura hua, pura hua, kaam khatam, delivery kar di, delivery ho gayi, utha li, utha le gaye, le gaye gaadi, theek kar diya, theek kar di, theek ho gayi, thik kar diya, ban gayi, tayyar hai, taiyar hai, ready hai",
+  "काम हो गया, काम हुआ, काम पूरा, काम पूरा हुआ, पूरा हुआ, काम खत्म, डिलीवरी कर दी, ठीक कर दिया, ठीक कर दी, ठीक हो गई, बन गई, तैयार है, ready है, कंप्लीट, ಕೆಲಸ ಮುಗಿದಿದೆ, ಮುಗಿದಿದೆ, কাজ হয়ে গেছে, হয়ে গেছে, வேலை முடிந்தது, முடிந்தது",
 );
 // Appendix B lists "de di" and "de diya" with the completed words, but only straight after gaadi
 // or a vehicle's label. Kept apart so that "bill de di" is not completed in either script.
 export const DE_DI = phrases("de di, de diya", "दे दी, दे दिया");
 export const GAADI = phrases("gaadi, gadi", "गाड़ी");
 export const WAITING_PARTS = phrases(
-  "order kiya, order kiye, order kar diya, order kar diye, parts ka wait, parts ke wait, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
-  "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
+  "order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, waiting for parts, waiting for part, parts ka intezaar, part ka intezaar, parts ka intazaar, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
+  "order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, पार्ट्स का इंतज़ार, पार्ट्स का इंतजार, पार्ट का इंतज़ार, पार्ट का इंतजार, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
 );
 export const IN_PROGRESS = phrases(
-  "kaam chalu, kaam chal raha hai, dekh raha hoon, khol diya",
-  "काम चालू, काम चल रहा है, देख रहा हूँ, खोल दिया",
+  "kaam chalu, kaam chal raha hai, kaam abhi chal raha hai, kaam shuru kar diya, kaam shuru kiya, kaam shuru hai, shuru kar diya, dekh raha hoon, khol diya",
+  "काम चालू, काम चल रहा है, काम शुरू कर दिया, काम शुरू किया, शुरू कर दिया, देख रहा हूँ, खोल दिया",
 );
 
 // Parts cost (P1 item 10, Appendix B): these words after an amount, or COST_BEFORE straight before one.
@@ -130,14 +164,34 @@ export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use
 export const DUE_DAYS = phrases("aaj, kal, parson, parso", "आज, कल, परसों");
-export const DUE_EVENING = phrases("shaam tak", "शाम तक");
+export const DUE_EVENING = phrases(
+  "shaam tak, subah tak, subah dena hai, shaam ko dena hai, subah milegi",
+  "शाम तक, सुबह तक",
+);
 export const DUE_TAIL = phrases("tak, deni hai, dena hai", "तक, देनी है, देना है");
 export const ASSIGNEE = phrases(
   "ko do, ko de do, ko dedo, ko dijiye, ko de dijiye",
   "को दो, को दे दो, को देदो, को दीजिए, को दे दीजिए",
 );
+/** The closing "do" of "Deepak ko Fernandes ki Pulsar do". */
+export const ASSIGN_GIVE = phrases("de do, dedo, do, dijiye", "दे दो, देदो, दो, दीजिए");
+/** "amount 1500 kar do": the bill is set to that number. */
+export const SET_TO = phrases(
+  "kar do, kardo, karo, kar dena, rakho, likho, kijiye, kar dijiye",
+  "कर दो, करो, रखो, लिखो, कीजिए",
+);
+/** "yeh job mujhe do": the speaker takes the job. */
+export const ASSIGN_SELF = phrases(
+  "mujhe do, mujhe de do, mujhe dedo, mere naam kar do, mere naam, mere ko do, main lunga, main le lunga, i will take this, ill take this, i take this",
+  "मुझे दो, मुझे दे दो, मुझे देदो, मेरे नाम कर दो, मेरे नाम, मेरे को दो",
+);
+/** "mera aaj ka kaam": the speaker's own open jobs. */
+export const MINE_Q = phrases(
+  "mera kaam, mera aaj ka kaam, mere kaam, aaj mera kaam, mera aaj ka kaam kya hai, mere jobs, mere job, meri jobs, my work, my jobs, my jobs today, what are my jobs, mera kya baaki hai, mujhe kya karna hai",
+  "मेरा काम, मेरा आज का काम, मेरे जॉब, मेरी जॉब",
+);
 export const YES = phrases("haan, ha, haan ji, ji haan, ji, yes", "हाँ, हां, हाँ जी, जी हाँ, जी");
-export const NO = phrases("nahi, no", "नहीं");
+export const NO = phrases("nahi, nahin, nhi, no, not", "नहीं, नही");
 /** The words that turn a clause around. "na" is left out: "kar do na" is a "please". */
 export const NEGATIONS = phrases("nahi, nahin, nhi, mat, bina", "नहीं, नही, मत, बिना");
 export const POSITION = phrases(
@@ -162,7 +216,7 @@ export const LEFTOVER_WORDS = phrases(
 
 // Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.
 export const REMOVE_JOB = phrases(
-  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do",
+  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai",
   "गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
 );
 /** A manager's no to a cost request, in one word ("namanzoor"). A "nahi" beside "manzoor" says the same (parser). */

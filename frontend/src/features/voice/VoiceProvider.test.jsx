@@ -52,7 +52,7 @@ const saved = {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup(permission = "granted", { kind = "recognition" } = {}) {
+function setup(permission = "granted", { kind = "recognition", lang = "en" } = {}) {
   const engine = fakeEngine();
   const speech = {
     speak: vi.fn(),
@@ -68,7 +68,7 @@ function setup(permission = "granted", { kind = "recognition" } = {}) {
   };
   const wrapper = ({ children }) => (
     <QueryClientProvider client={client}>
-      <LanguageProvider initial="en">
+      <LanguageProvider initial={lang}>
         <VoiceProvider engines={{ [kind]: engine }} capabilities={caps} speech={speech}>
           {children}
         </VoiceProvider>
@@ -83,6 +83,39 @@ describe("VoiceProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+  });
+
+  // The server reads Hinglish and Devanagari, not Kannada, Bengali or Tamil script: a Kannada sentence is not saved.
+  it.each(["kn", "bn", "ta"])("listens in Hindi on a %s screen", async (lang) => {
+    const { hook, engine } = setup("granted", { lang });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    expect(engine.calls[0].opts.lang).toBe("hi-IN");
+  });
+
+  it.each([
+    ["a reply with no Kannada line is read in English", saved, "Saved", "en"],
+    [
+      "a reply with a Kannada line is read in Kannada",
+      { ...saved, reply: { ...saved.reply, kn: "ಆಯಿತು" } },
+      "ಆಯಿತು",
+      "kn",
+    ],
+  ])("on a Kannada screen, %s", async (_name, response, text, spokenIn) => {
+    const { hook, engine, speech } = setup("granted", { lang: "kn" });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    apiMock.say.mockResolvedValue(response);
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      engine.calls[0].resolve({ text: "sharma ji" });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(speech.speak).toHaveBeenCalledWith(text, spokenIn);
   });
 
   it("speaks a sentence end to end", async () => {

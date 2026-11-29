@@ -5,7 +5,7 @@
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { NEGATIONS } from "./lexicon.ts";
 import { nameKey, sameLoose, sameStrict } from "./names.ts";
-import { tokenize } from "./numbers.ts";
+import { findNumbers, tokenize } from "./numbers.ts";
 import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
 import {
   type Note,
@@ -17,6 +17,9 @@ import {
 } from "./types.ts";
 
 const TEXT_FIELDS = ["complaint", "diagnosis", "work_done", "needs"] as const;
+
+/** The largest amount one spoken sentence may save: ten lakh rupees. */
+const MAX_SPOKEN_AMOUNT = 1_000_000;
 
 export function check(
   u: Understood,
@@ -77,17 +80,29 @@ export function check(
   }
   // A bill said as "500 liye, 200 baaki" is 700, a sum no one said: it stands when both parts were said.
   const found0 = findAmounts(text, ctx);
+  // Any two of the paid part, the due part and the whole were said, and the three add up.
   const split =
     out.paid_now !== undefined &&
-    found0.includes(out.paid_now) &&
     f.amount !== null &&
-    found0.includes(f.amount - out.paid_now);
-  if (out.paid_now !== undefined && !split) delete out.paid_now;
+    [out.paid_now, f.amount - out.paid_now, f.amount].filter((x) => found0.includes(x)).length >= 2;
+  // "fan 500, advance 300": an advance said, no more than the bill
+  const advance =
+    out.paid_now !== undefined &&
+    findNumbers(tokenize(text).tokens).some((n) => n.value === out.paid_now) &&
+    (f.amount === null || out.paid_now <= f.amount) &&
+    /advance|एडवांस/i.test(text);
+  if (out.paid_now !== undefined && !split && !advance) delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
   const priced = (out.items !== undefined && out.items.length > 0) || split;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
-    if (!found.includes(f.amount)) {
+    if (!found.includes(f.amount) && new Set(found).size === 1) {
+      // the model's amount was not said, and the rules find exactly one: the model misheard "saadhe char sau", the
+      // rules read it (real Groq run, 29 Nov: 570 for 450)
+      f.amount = found[0] ?? null;
+      f.payment = rules.payment;
+      f.amount_kind = rules.amount_kind ?? f.amount_kind;
+    } else if (!found.includes(f.amount)) {
       // the amount is not a number the rules find in the transcript
       f.amount = null;
       f.amount_kind = null;
@@ -99,6 +114,16 @@ export function check(
       f.amount_kind = rules.amount_kind ?? f.amount_kind;
       notes.push("two_amounts");
     }
+  }
+
+  // A single job above ten lakh rupees is a misheard number or a slip, never a bill a shop writes by voice (real run,
+  // 29 Nov: "99999999 rupaye" was saved as a ₹9.99 crore charge). It is dropped like an amount that was not said.
+  if (f.amount !== null && f.amount > MAX_SPOKEN_AMOUNT) {
+    f.amount = null;
+    f.amount_kind = null;
+    delete out.paid_now;
+    delete out.discount;
+    notes.push("amount_dropped");
   }
 
   f.status = agree(f.status, rules.status);
@@ -128,6 +153,19 @@ export function check(
     if (out.translations?.transcript) out.translations.work_done = out.translations.transcript;
   }
 
+  // "kar diya", "ho gaya", "theek hai" and the like, with no name, amount or anything else, is not a record: it would be
+  // a job with nobody's name (real run, 29 Nov).
+  if (
+    !out.target.named &&
+    out.target.ref === null &&
+    f.work_done !== null &&
+    [f.diagnosis, f.needs, f.amount, f.parts_cost, f.payment, f.status].every((v) => v === null) &&
+    out.paid_now === undefined &&
+    out.discount === undefined &&
+    tokenize(f.work_done).tokens.every((t) => FILLER.has(t.norm))
+  )
+    return { reject: 19 };
+
   // something to save: a finding, work, a need, an amount, a payment or a status
   const something = [
     f.diagnosis,
@@ -141,6 +179,11 @@ export function check(
   return something ? { u: pairsFollow(negativePairs(out, text)), notes } : { reject: 19 };
 }
 
+const FILLER = new Set(
+  "kar diya diye kiya kiye kari karo do de dena ho hogaya gaya gayi hua hui theek thik hai ok okay done haan han ji acha accha bas sab".split(
+    " ",
+  ),
+);
 const NEGATION = new Set(NEGATIONS.map((p) => p.join(" ")));
 
 /**
@@ -421,13 +464,21 @@ function mention(e: ParseCtx["entries"][number], text: string): 0 | 1 | 2 | 3 {
       if (said === "" || toks.length < i + n) continue;
       if (
         e.vehicle &&
-        (sameStrict(said, { name: e.vehicle, spoken: e.vehicle_spoken }) ||
+        (sameStrict(said, {
+          name: e.vehicle,
+          spoken: e.vehicle_spoken,
+          aliases: e.vehicle_aliases,
+        }) ||
           sameLoose(said, e.vehicle))
       )
         return 2;
       if (
         e.customer &&
-        (sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) ||
+        (sameStrict(said, {
+          name: e.customer,
+          spoken: e.customer_spoken,
+          aliases: e.customer_aliases,
+        }) ||
           sameLoose(said, e.customer))
       )
         best = 1;
@@ -460,6 +511,31 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
   const toks = tokenize(text).tokens;
   const norms = new Set(toks.map((w) => w.norm));
   const keys = new Set(toks.map((w) => nameKey(w.text)));
+  // A spelling the shop fixed before is the entry's name said: the model naming the real customer is not nulled.
+  for (const e of ctx.entries) {
+    for (const [name, aliases] of [
+      [e.customer, e.customer_aliases],
+      [e.vehicle, e.vehicle_aliases],
+    ] as const) {
+      if (!name || aliases.length === 0) continue;
+      const said = toks.some((_, i) =>
+        [1, 2].some((n) =>
+          sameStrict(
+            toks
+              .slice(i, i + n)
+              .map((t) => t.text)
+              .join(" "),
+            { name: "", spoken: null, aliases },
+          ),
+        ),
+      );
+      if (!said) continue;
+      for (const w of tokenize(name).tokens) {
+        norms.add(w.norm);
+        keys.add(nameKey(w.text));
+      }
+    }
+  }
   // a word is said as it is, or as the same name in the other script ("Sharma" for "शर्मा"); "ji" always is
   const saidName = (v: string) =>
     tokenize(v).tokens.every((w) => {
@@ -501,7 +577,11 @@ export function checkModelOutput(raw: unknown, text: string, ctx: ParseCtx): Und
     const fits = ctx.entries.filter(
       (e) =>
         e.customer !== null &&
-        sameStrict(said, { name: e.customer, spoken: e.customer_spoken }) &&
+        sameStrict(said, {
+          name: e.customer,
+          spoken: e.customer_spoken,
+          aliases: e.customer_aliases,
+        }) &&
         (!place || !e.place || sameStrict(place, { name: e.place, spoken: null })),
     );
     if (fits.length === 1) t.ref = fits[0]?.ref ?? null;

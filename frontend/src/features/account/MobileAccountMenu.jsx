@@ -4,13 +4,11 @@ import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { SCRIM } from "@/components/ts/tokens.js";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { LANGS, useLang, useT } from "@/i18n/index.jsx";
 import { useColumnHost } from "@/layouts/columnHost.js";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
 import { useLogout } from "./useLogout.js";
-
-const LANGS = ["hi", "en"];
 
 // en-imran-menu: the tappable scrim over the whole column (drawn as <a aria-label="Close">).
 const SCRIM_STYLE = { position: "absolute", inset: "0", background: SCRIM };

@@ -5,6 +5,7 @@ import type { Deps } from "./app.ts";
 import { PROVIDER_DAILY_CAP, VOICE_CAP_PER_USER } from "./config.ts";
 import type { Db } from "./db.ts";
 import { backends } from "./llm.ts";
+import { whisperKey } from "./stt.ts";
 import { isOff } from "./switches.ts";
 import { istDay } from "./time.ts";
 
@@ -14,7 +15,10 @@ export type Provider = "sarvam" | "model";
 const set = (v: string | undefined): boolean => typeof v === "string" && v.trim() !== "";
 
 export async function modeFor(deps: Deps, user: { id: number } | null): Promise<Mode> {
-  let speech = set(deps.env.SARVAM_API_KEY) && !isOff(deps, "sarvam");
+  // Speech is on while Sarvam, or Groq's Whisper as its backup, has a key and is not switched off.
+  let speech =
+    (set(deps.env.SARVAM_API_KEY) && !isOff(deps, "sarvam")) ||
+    (whisperKey(deps.env) !== "" && !isOff(deps, "whisper"));
   // On while some provider with a key is not switched off (a refusal, a rate limit or a failure skips it for a
   // while). The base URL and the model have defaults (plan decision 11): a key is all a provider needs.
   let model = backends(deps.env).some((b) => !isOff(deps, b.id));

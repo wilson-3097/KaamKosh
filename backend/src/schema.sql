@@ -227,8 +227,12 @@ ALTER TABLE job_item ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS paid integer NOT NULL DEFAULT 0;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS advance integer NOT NULL DEFAULT 0;
 ALTER TABLE job ADD COLUMN IF NOT EXISTS visit_time text;
-ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check;
-ALTER TABLE job ADD CONSTRAINT job_payment_check CHECK (payment IN ('received', 'pending', 'partial'));
+-- Replaced only when it lacks 'partial', so a restart does not lock and re-check every job row.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'job_payment_check'
+                 AND pg_get_constraintdef(oid) LIKE '%partial%') THEN
+    ALTER TABLE job DROP CONSTRAINT IF EXISTS job_payment_check; ALTER TABLE job ADD CONSTRAINT job_payment_check
+      CHECK (payment IN ('received', 'pending', 'partial')); END IF; END $$;
 
 -- Read back, then save (voice-first plan, Phase 1b): a sentence the app asked to hold waits here, understood and
 -- checked, until the app commits it, cancels it, or the server commits it after 20 seconds.
@@ -248,4 +252,36 @@ CREATE TABLE IF NOT EXISTS held_save (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS held_save_open ON held_save (created_at) WHERE state = 'held';
+CREATE UNIQUE INDEX IF NOT EXISTS held_save_once ON held_save (session_id, client_id);
 ALTER TABLE held_save ENABLE ROW LEVEL SECURITY;
+
+-- Phase 4: one internal trace per sentence, for learning and debugging. Never sent to the phone. Unlike request_log
+-- it is not deleted with the session; it goes with its shop. "bank" holds the next choices (the other open jobs of
+-- the customer, the other numbers said) that a quiet "nahi, doosra wala" takes from.
+CREATE TABLE IF NOT EXISTS say_trace (
+  id bigserial PRIMARY KEY,
+  shop_id integer NOT NULL REFERENCES shop (id) ON DELETE CASCADE,
+  user_id integer NOT NULL,
+  client_id text NOT NULL,
+  source text NOT NULL,
+  heard text,
+  intent text,
+  outcome text,
+  model jsonb,
+  read jsonb,
+  checked jsonb,
+  notes jsonb,
+  bank jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS say_trace_shop ON say_trace (shop_id, created_at);
+ALTER TABLE say_trace ENABLE ROW LEVEL SECURITY;
+
+-- Phase 5: the spellings the speech service gave for a customer or a vehicle that the shop then fixed ("Sharman ji"
+-- for "Sharma ji"). They live on the row, so they go with it. At most five each, oldest first out.
+ALTER TABLE customer ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
+ALTER TABLE machine ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}';
+
+-- Phase 6: the words exactly as heard (never cut) and the engine that heard them.
+ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS heard_raw text;
+ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS engine text;

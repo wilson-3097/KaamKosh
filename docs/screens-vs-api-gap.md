@@ -1,5 +1,7 @@
 # Screens v2 against the API: gaps (27 Nov)
 
+> **Note, 29 Nov:** this is the 27 Nov snapshot. Most gaps below are now closed on the backend; see `docs/frontend-handoff.md` and `docs/api_completion.md` for the current contract.
+
 Text of all 150 artboards against `shared/`, `backend/src` and design 4.5, 6.7 and 8. Ranked by how much each blocks the frontend.
 
 ## 1. Conflicts and decisions needed

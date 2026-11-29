@@ -1,7 +1,10 @@
+// kn, bn, ta: draft, needs native review.
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
+
 import { randomUUID } from "node:crypto";
+import type { Line } from "@kaamkosh/shared/strings";
 import type {
   CostReason,
   Feature,
@@ -15,6 +18,7 @@ import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { hasMeasure } from "../insights/askRules.ts";
+import { insightAnswer } from "../insights/sayAnswer.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
@@ -26,24 +30,38 @@ import {
   applyDecision,
   applyEdit,
   applyHistory,
+  applyMine,
   applyNewJob,
   applyPayment,
+  applyRemove,
   applySchedule,
+  applyStatus,
   applyUndo,
   applyUpdate,
   applyVoiceDecision,
+  isLocked,
+  jobOfFound,
   type LastChange,
+  learnSpelling,
 } from "./apply.ts";
 import { check } from "./checks.ts";
 import { fastRule } from "./fastRules.ts";
-import { findPhrase, QUESTION_WORDS } from "./lexicon.ts";
+import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
-import { heldReceipt, receiptOf } from "./receipt.ts";
+import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
-import { emptyUnderstood, type Intent, type Outcome, type Req, type Understood } from "./types.ts";
+import {
+  emptyUnderstood,
+  type Found,
+  type Intent,
+  type Note,
+  type Outcome,
+  type Req,
+  type Understood,
+} from "./types.ts";
 
 export type SayInput = {
   text: string;
@@ -52,12 +70,15 @@ export type SayInput = {
   jobId: number | null;
   create: boolean; // P1 item 1
   clientId: string;
+  /** Phase 6: for a spoken sentence, the words exactly as heard (not cut) and the engine that heard them. */
+  raw?: string;
+  engine?: string;
   /** The claim's created_at, from `claim`: the token that lets this run store its response. */
   claimedAt: string;
   /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
   inCancelWindow?: boolean;
   /** P1 item 7: the open question was answered "nahi". Reply 30, nothing saved. */
-  declined?: { hi: string; en: string };
+  declined?: Line;
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -75,7 +96,7 @@ const built = (u: Understood) => {
   return f === undefined || on(f);
 };
 
-const errorOutcome = (line: { hi: string; en: string }): Outcome => ({
+const errorOutcome = (line: Line): Outcome => ({
   card: { kind: "error", retry: false, doubt: false },
   reply: line,
 });
@@ -285,10 +306,38 @@ type Done = {
   last: LastChange | null | undefined;
   touched?: number;
   question?: OpenQuestion | null;
+  /** The next choices a quiet "nahi, doosra wala" takes from; kept in the session until the next save. */
+  bank?: Bank | null;
+  trace?: Trace;
+};
+
+/** Phase 4: the choices left after a save. `jobs` are the customer's other open jobs, in order. */
+export type Bank = { u: Understood; notes: Note[]; jobs: number[]; at: string };
+/** What one sentence leaves in say_trace: the model's raw reading, the rules' reading, what the checks made of it. */
+export type Trace = {
+  model?: Understood | null;
+  read?: Understood;
+  checked?: Understood;
+  notes?: Note[];
+  bank?: Bank | null;
 };
 const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
 type Work = (shop: ShopDb, q: Db, now: Date) => Promise<Done>;
+
+/** The saved card of a commit is not the one read back: the bill, the money received or the kind of card differ. */
+class Drift extends Error {
+  constructor() {
+    super("drift");
+  }
+}
+function drifted(held: SayResponse["card"], now: SayResponse["card"]): boolean {
+  if (held?.kind !== "saved") return false;
+  if (now?.kind !== "saved") return true;
+  const a = held.job;
+  const b = now.job;
+  return a.total !== b.total || a.paid !== b.paid || a.payment !== b.payment;
+}
 
 /** Thrown inside a transaction to roll it back while keeping the response it built (read back, then save). */
 class Preview extends Error {
@@ -307,11 +356,19 @@ class Preview extends Error {
 async function execute(
   deps: Deps,
   auth: Auth,
-  meta: { clientId: string; token: string; source: string; transcript: string | null },
+  meta: {
+    clientId: string;
+    token: string;
+    source: string;
+    transcript: string | null;
+    raw?: string;
+    engine?: string;
+  },
   timing: { stt: number; nlu: number },
   work: Work,
   known?: Mode,
   preview = false,
+  expect?: SayResponse["card"],
 ): Promise<SayResponse> {
   const started = performance.now();
   const mode = known ?? (await modeFor(deps, { id: auth.userId }));
@@ -327,6 +384,8 @@ async function execute(
         touched: { job_id: done.touched, at: deps.now().toISOString() },
       }),
       ...(done.question !== undefined && { question: done.question }),
+      // A save closes the old bank; the one it made, if any, replaces it.
+      ...(done.last !== undefined && { bank: done.bank ?? null }),
     });
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
@@ -335,14 +394,56 @@ async function execute(
       intent: done.intent,
       reply: done.outcome?.reply ?? null,
       ...(done.outcome?.parts && { reply_parts: done.outcome.parts }),
+      ...(done.outcome?.insight && { insight: done.outcome.insight }),
       card: done.outcome?.card ?? null,
       ms: { stt: timing.stt, nlu: timing.nlu, total: spent + timing.stt + timing.nlu },
     };
     const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
     const receipt = receiptOf(res, jobId === null ? [] : await shop.items(jobId));
-    if (receipt) res.receipt = receipt;
+    if (receipt) {
+      res.receipt = receipt;
+      // A bill far from the shop's usual for that kind of work (a slipped zero, a misheard number) is flagged, not blocked.
+      const amountSaid = receipt.changes.some((c) => c.field === "amount");
+      if (jobId !== null && amountSaid && receipt.saved) {
+        const t = await shop.typicalTotal(jobId);
+        if (t && (t.total > 5 * t.usual || t.total * 5 < t.usual))
+          receipt.warnings.push({
+            code: "amount_unusual",
+            text: reply.amountUnusual(t.total, t.usual),
+          });
+      }
+    }
+    const heard = heardOf(meta.transcript, res.card);
+    if (heard) res.heard = heard;
+    const lang = replyLangOf(meta.transcript);
+    if (lang) res.reply_lang = lang;
+    // A held sentence saved later must come to what was read back; if the books moved meanwhile (another phone added
+    // to the job, a name now fits two customers), nothing is saved and the speaker says it again.
+    if (expect !== undefined && drifted(expect, res.card)) throw new Drift();
     // A preview builds the reply and the card, then rolls everything back: nothing is kept.
     if (preview) throw new Preview(res);
+    if (done.trace && done.outcome !== null) {
+      const t = done.trace;
+      await q.query(
+        "INSERT INTO say_trace (shop_id, user_id, client_id, source, heard, intent, outcome, model, read, checked, notes, bank, heard_raw, engine) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
+        [
+          auth.shopId,
+          auth.userId,
+          meta.clientId,
+          meta.source,
+          meta.transcript,
+          done.intent,
+          done.outcome.card.kind,
+          JSON.stringify(t.model ?? null),
+          JSON.stringify(t.read ?? null),
+          JSON.stringify(t.checked ?? null),
+          JSON.stringify(t.notes ?? []),
+          JSON.stringify(done.bank ?? t.bank ?? null),
+          meta.raw ?? meta.transcript,
+          meta.engine ?? null,
+        ],
+      );
+    }
     await storeOn(
       q,
       { sessionId: auth.sessionId, clientId: meta.clientId, token: meta.token },
@@ -371,12 +472,15 @@ export async function runSentence(
   timing: { stt: number; nlu: number } = { stt: 0, nlu: 0 },
   mode?: Mode,
   hold = false,
+  expect?: SayResponse["card"],
 ): Promise<SayResponse> {
   const meta = {
     clientId: input.clientId,
     token: input.claimedAt,
     source: input.source,
     transcript: input.text,
+    raw: input.raw,
+    engine: input.engine,
   };
   const work: Work = async (shop, q, now) => {
     if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
@@ -388,7 +492,9 @@ export async function runSentence(
       source: input.source,
       role: auth.role,
     };
-    const done = await decide(input, auth, req, shop, q, understood ?? null, now);
+    const trace: Trace = { model: understood ?? null };
+    const done = await decide(input, auth, req, shop, q, understood ?? null, now, trace);
+    done.trace = trace;
     // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
     if (on("hands_free") && done.question === undefined && done.outcome !== null)
       done.question = null;
@@ -404,7 +510,7 @@ export async function runSentence(
         return hold_(deps, auth, input, understood ?? null, err.res);
     }
   }
-  return execute(deps, auth, meta, timing, work, mode);
+  return execute(deps, auth, meta, timing, work, mode, false, expect);
 }
 
 // ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
@@ -416,9 +522,24 @@ export const HELD_SWEEP_MS = 20_000;
 /** The reply without its closing "Saved.": nothing is saved yet, so it only reads the facts back. */
 function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   if (!reply) return reply;
+  // "Saved" may open the English line ("Saved on job 12", "Saved for Mehta ji") and a note may follow the Hindi one:
+  // remove it wherever it is, so a read-back never claims a save that has not happened
   return {
-    hi: reply.hi.replace(/\s*सेव हो गया[।.]?\s*$/u, "").trim(),
-    en: reply.en.replace(/\s*Saved\.?\s*$/i, "").trim(),
+    hi: reply.hi
+      .replace(/\s*सेव हो गया[।.]?/gu, "")
+      .replace(/\s+/gu, " ")
+      .trim(),
+    en: reply.en
+      .replace(/\bSaved on job\b/u, "On job")
+      .replace(/\bSaved for\b/u, "For")
+      .replace(/\bSaved:\s*/u, "")
+      .replace(/\s*\bSaved\.?/gu, "")
+      .replace(/\s+/gu, " ")
+      .trim(),
+    // the closing "saved" of each script, so a read-back never claims a save that has not happened
+    ...(reply.kn !== undefined && { kn: reply.kn.replace(/\s*ಸೇವ್ ಆಯಿತು[.]?/gu, "").trim() }),
+    ...(reply.bn !== undefined && { bn: reply.bn.replace(/\s*সেভ হয়েছে[।.]?/gu, "").trim() }),
+    ...(reply.ta !== undefined && { ta: reply.ta.replace(/\s*சேவ் ஆனது[.]?/gu, "").trim() }),
   };
 }
 
@@ -437,29 +558,36 @@ async function hold_(
     held: { id, commit_after_ms: HELD_COMMIT_MS },
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
-  await deps.db.query(
-    `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [
-      id,
-      auth.sessionId,
-      auth.userId,
-      auth.shopId,
-      auth.role,
-      input.clientId,
-      input.claimedAt,
-      JSON.stringify(input),
-      understood === null ? null : JSON.stringify(understood),
-      JSON.stringify(held),
-      deps.now().toISOString(),
-    ],
-  );
-  await storeResponse(
-    deps.db,
-    { sessionId: auth.sessionId, clientId: input.clientId, token: input.claimedAt },
-    held,
-    input.source,
-  );
+  // The held row and the claim's response go in together, so a retry that takes the claim over never meets a
+  // held row with no response, and one client id holds one sentence only.
+  const stored = await deps.db.tx(null, async (q) => {
+    const made = await q.query(
+      `INSERT INTO held_save (id, session_id, user_id, shop_id, role, client_id, token, input, understood, response, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (session_id, client_id) DO NOTHING RETURNING 1`,
+      [
+        id,
+        auth.sessionId,
+        auth.userId,
+        auth.shopId,
+        auth.role,
+        input.clientId,
+        input.claimedAt,
+        JSON.stringify(input),
+        understood === null ? null : JSON.stringify(understood),
+        JSON.stringify(held),
+        deps.now().toISOString(),
+      ],
+    );
+    if (made.length === 0) return false;
+    await storeResponse(
+      q,
+      { sessionId: auth.sessionId, clientId: input.clientId, token: input.claimedAt },
+      held,
+      input.source,
+    );
+    return true;
+  });
+  if (!stored) throw new ApiException(409, "in_progress");
   return held;
 }
 
@@ -476,7 +604,11 @@ type HeldRow = {
   response: string;
   state: string;
   result: string | null;
+  created_at: string | Date;
 };
+
+/** A held sentence whose save still fails this long after it was said is dropped, not retried. */
+export const HELD_GIVE_UP_MS = 120_000;
 
 const stateOf = async (db: Db, id: string, sessionId: string | null) =>
   (
@@ -518,26 +650,76 @@ export async function commitHeld(
     role: row.role,
   };
   const claimed = [row.session_id, row.client_id, row.token];
+  let res: SayResponse;
   try {
     // The claim holds the held response; clear it so the real save can store its own on the same request.
     await deps.db.query(
       "UPDATE request_log SET response = NULL WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
       claimed,
     );
-    const res = await runSentence(row.input, auth, deps, row.understood);
-    await deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
+    const held = JSON.parse(row.response) as SayResponse;
+    res = await runSentence(
+      row.input,
+      auth,
+      deps,
+      row.understood,
+      undefined,
+      undefined,
+      false,
+      held.card,
+    );
+  } catch (err) {
+    if (err instanceof Drift) return driftedAway(deps, row, claimed);
+    // The save rolled back: the sentence waits again, unless it has waited too long (a save that keeps failing,
+    // such as one whose job is gone, is dropped rather than retried every second for ever).
+    await deps.db.query(
+      "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3 AND response IS NULL",
+      [...claimed, row.response],
+    );
+    const stale = deps.now().getTime() - new Date(row.created_at).getTime() > HELD_GIVE_UP_MS;
+    await deps.db.query("UPDATE held_save SET state = $2 WHERE id = $1 AND state = 'committing'", [
+      id,
+      stale ? "cancelled" : "held",
+    ]);
+    throw err;
+  }
+  // The save is done: from here the row is never put back to held, or the sweep would save it a second time.
+  const done = () =>
+    deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
       id,
       JSON.stringify(res),
     ]);
-    return { status: "committed", response: res };
-  } catch (err) {
-    await deps.db.query(
-      "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
-      [...claimed, row.response],
-    );
-    await deps.db.query("UPDATE held_save SET state = 'held' WHERE id = $1", [id]);
-    throw err;
-  }
+  await done().catch(done);
+  return { status: "committed", response: res };
+}
+
+/** The commit would have saved something other than what was read back: the sentence is dropped, the speaker asked. */
+async function driftedAway(deps: Deps, row: HeldRow, claimed: string[]): Promise<HeldResult> {
+  const held = JSON.parse(row.response) as SayResponse;
+  const res: SayResponse = {
+    ...held,
+    intent: "answer",
+    reply: {
+      hi: "इस बीच जॉब बदल गया, इसलिए कुछ सेव नहीं किया। फिर से बोलिए।",
+      en: "The job changed meanwhile, so nothing was saved. Please say it again.",
+      kn: "ಈ ನಡುವೆ job ಬದಲಾಯಿತು, ಹಾಗಾಗಿ ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",
+      bn: "এর মধ্যে job বদলে গেছে, তাই কিছু সেভ হয়নি। আবার বলুন।",
+      ta: "இதற்கிடையில் job மாறிவிட்டது, அதனால் எதுவும் சேவ் ஆகவில்லை. மீண்டும் சொல்லுங்கள்.",
+    },
+    card: { kind: "error", retry: false, doubt: true },
+    held: undefined,
+  };
+  delete res.held;
+  delete res.receipt;
+  await deps.db.query(
+    "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+    [...claimed, JSON.stringify(res)],
+  );
+  await deps.db.query("UPDATE held_save SET state = 'committed', result = $2 WHERE id = $1", [
+    row.id,
+    JSON.stringify(res),
+  ]);
+  return { status: "committed", response: res };
 }
 
 export async function cancelHeld(deps: Deps, id: string, sessionId: string): Promise<HeldResult> {
@@ -570,8 +752,31 @@ export async function newestHeld(deps: Deps, sessionId: string): Promise<string 
   return rows[0]?.id ?? null;
 }
 
+/**
+ * A commit that died half way (the process stopped) leaves a row "committing". If the save went through, its response
+ * is on the claim: the row is marked committed with it. If not, the row waits again to be saved (or dropped as stale).
+ */
+async function recoverStuck(deps: Deps): Promise<void> {
+  const old = new Date(deps.now().getTime() - 60_000).toISOString();
+  const rows = await deps.db.query<HeldRow & { saved: string | null }>(
+    `SELECT h.*, r.response AS saved FROM held_save h
+       LEFT JOIN request_log r ON r.session_id = h.session_id AND r.client_id = h.client_id
+      WHERE h.state = 'committing' AND h.created_at <= $1 LIMIT 20`,
+    [old],
+  );
+  for (const r of rows) {
+    // the claim's response is cleared at the start of a commit; a non-empty one that is not the held reply is the save
+    const done = r.saved !== null && r.saved !== r.response;
+    await deps.db.query(
+      "UPDATE held_save SET state = $2, result = $3 WHERE id = $1 AND state = 'committing'",
+      [r.id, done ? "committed" : "held", done ? r.saved : null],
+    );
+  }
+}
+
 /** The server's own sweep: saves every held sentence older than HELD_SWEEP_MS. Returns how many it saved. */
 export async function sweepHeld(deps: Deps): Promise<number> {
+  await recoverStuck(deps);
   const old = new Date(deps.now().getTime() - HELD_SWEEP_MS).toISOString();
   const rows = await deps.db.query<{ id: string }>(
     "SELECT id FROM held_save WHERE state = 'held' AND created_at <= $1 ORDER BY created_at LIMIT 50",
@@ -748,6 +953,7 @@ async function decide(
   q: Db,
   given: Understood | null,
   now: Date,
+  trace: Trace = {},
 ): Promise<Done> {
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
@@ -769,6 +975,7 @@ async function decide(
       ? undo()
       : { intent: "unknown", outcome: errorOutcome(reply.r19()), last: undefined };
   }
+  if (fast?.kind === "other_one") return otherOne(last, req, shop, q, auth.sessionId, now, trace);
   const ctx = await buildCtx(shop, pageJobId !== null);
   const history = async (u: Understood): Promise<Done> => {
     const found = await resolve(u, ctx, pageJobId, shop, { choice });
@@ -782,8 +989,14 @@ async function decide(
   if (fast?.kind === "history_unnamed")
     return window ? DROPPED : history(emptyUnderstood("ask_history"));
 
+  // "nahi, Verma ji" after a save: the same sentence, for that customer's job.
+  if (!window) {
+    const moved = await otherName(input.text, last, req, shop, q, ctx, auth.sessionId, now, trace);
+    if (moved) return moved;
+  }
   // Step 6: understand.
   let u = given ?? parse(input.text, ctx);
+  trace.read = u;
 
   // In the hands-free window only an undo or a correction counts (design 6.6, T9).
   if (window && u.intent !== "undo" && u.intent !== "correct") return DROPPED;
@@ -791,12 +1004,22 @@ async function decide(
   if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
     // P1 item 11: a Hisaab question on the Jobs mic opens the chat with it asked (design 6.7). Not for a technician.
-    if (on("chat") && auth.role !== "technician" && hasMeasure(input.text))
+    if (on("chat") && auth.role !== "technician" && hasMeasure(input.text)) {
+      // Answered here, with the same chart-ready result the chat gets; the open_chat card stays for older apps.
+      const a = await insightAnswer(q, auth.shopId, auth.role, input.text, now);
       return {
         intent: "ask_hisaab",
-        outcome: { card: { kind: "open_chat", text: input.text }, reply: openChatLine() },
+        outcome: {
+          card: { kind: "open_chat", text: input.text },
+          reply: a?.reply ?? openChatLine(),
+          ...(a && { insight: a }),
+        },
         last: undefined,
       };
+    }
+    // A technician's Hisaab question is the manager's to ask; the reply says what they can ask instead.
+    if (auth.role === "technician" && hasMeasure(input.text))
+      return { intent: "unknown", outcome: errorOutcome(reply.hisaabNotYours()), last: undefined };
     const asks = findPhrase(tokenize(input.text).tokens, QUESTION_WORDS) !== null;
     return {
       intent: "unknown",
@@ -805,6 +1028,8 @@ async function decide(
     };
   }
   if (u.intent === "undo") return undo();
+  if (u.intent === "ask_mine")
+    return { intent: "ask_mine", outcome: await applyMine(shop, req, now), last: undefined };
   if (u.intent === "ask_count" || u.intent === "ask_today")
     return { intent: u.intent, outcome: await applyCount(u, shop, now, req), last: undefined };
   if (u.intent === "confirm_jobs") {
@@ -813,18 +1038,71 @@ async function decide(
   }
   // Voice-first plan, Phase 1a: removing a job and changing a place, phone or plate are not done by voice yet, and
   // their words are never saved as work.
-  if (u.intent === "remove_job" || u.intent === "edit_field")
-    return { intent: u.intent, outcome: errorOutcome(reply.notByVoice()), last: undefined };
+  // "yeh job ...": with no name and no job page, the job this session just touched (2-minute rule).
+  const justNow = () =>
+    pageJobId === null && !u.target.named ? recentJob(q, shop, auth.sessionId, now) : null;
+  if (u.intent === "remove_job") {
+    // "Rao ji ka job galti se bana tha, hata do": a named solo customer's, or an entry's, newest job
+    const found = await newestOfNamed(
+      await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() }),
+      shop,
+    );
+    const out = await applyRemove(found, req, shop, now);
+    return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
+  }
+  // Phase 3: a phone, a place or a plate said for the customer's or the vehicle's job is saved like a typed edit.
+  if (u.intent === "edit_field") {
+    const edit = u.edit;
+    const value = u.edit_value;
+    const found = await resolve(u, ctx, pageJobId, shop, { choice, recent: await justNow() });
+    // Several jobs of ONE customer are no doubt for a phone or a place, which belong to the customer.
+    let jobId: number | null = null;
+    if (found.kind === "several") {
+      const facts = await Promise.all(found.job_ids.map((id) => shop.jobFacts(id)));
+      const one = new Set(facts.map((f) => f?.customer_id ?? null));
+      if ((edit === "phone" || edit === "place") && one.size === 1 && !one.has(null))
+        jobId = found.job_ids[0] ?? null;
+      else return { intent: u.intent, outcome: errorOutcome(reply.r14()), last: undefined };
+    } else jobId = await jobOfFound(found, shop);
+    if (!edit || !value || jobId === null)
+      return {
+        intent: u.intent,
+        outcome: errorOutcome(jobId === null ? reply.r29() : reply.r19()),
+        last: undefined,
+      };
+    const out = await applyEdit(jobId, { field: edit, value }, req, shop, now);
+    return { intent: "edit_field", outcome: out, last: out.change ?? undefined, touched: jobId };
+  }
   // An answer to a cost request is the manager's; anyone else's "manzoor" stays the update it always was.
+  // A technician's "1800 manzoor" is the manager's to say, never a charge of 1800.
+  if (u.intent === "decide" && auth.role === "technician")
+    return { intent: "unknown", outcome: errorOutcome(reply.r33()), last: undefined };
   if (u.intent === "decide" && auth.role !== "manager") u = { ...u, intent: "update_job" };
 
   // Step 7: checks.
   const checked = check(u, input.text, ctx);
+  if ("reject" in checked) trace.notes = ["rejected" as Note];
+  else {
+    trace.checked = checked.u;
+    trace.notes = checked.notes;
+  }
   if ("reject" in checked)
     return { intent: u.intent, outcome: errorOutcome(reply.r19()), last: undefined };
 
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);
+  if (checked.u.intent === "ask_status") {
+    const found = await resolve(checked.u, ctx, pageJobId, shop, {
+      choice,
+      recent: await justNow(),
+    });
+    return {
+      intent: "ask_status",
+      outcome: await applyStatus(found, shop, auth.role),
+      last: undefined,
+      touched: found.kind === "job" ? found.job_id : undefined,
+    };
+  }
   const saved = (intent: string, out: Outcome & { change: LastChange | null }): Done => {
     const done: Done = {
       intent,
@@ -855,7 +1133,7 @@ async function decide(
   };
   if (checked.u.intent === "schedule") {
     // A solo account resolves to a customer: on a job page that names nobody, the command is about that job.
-    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    let found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent: await justNow() });
     if (found.kind !== "job" && !checked.u.target.named && pageJobId !== null)
       found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
     return saved("schedule", await applySchedule(checked.u, found, req, shop, now));
@@ -876,6 +1154,9 @@ async function decide(
       if (pageJobId !== null) found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
       else if (lastJob !== undefined) found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
     }
+    // A solo customer (or a shop's entry with no open job) named in the sentence: the correction is for that
+    // customer's newest job ("Mehta ji ka bill 3000 tha, galti se 2400 likha"), never a new one.
+    found = await newestOfNamed(found, shop);
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {
@@ -893,8 +1174,178 @@ async function decide(
       : null;
   const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
   const opts = { asks, create: input.create, page: pageJobId };
-  return saved(
-    "update_job",
-    await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts),
+  const out = await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts);
+  const done = saved("update_job", out);
+  // The bank: a customer with more open jobs than the one the words reached keeps the others for "doosra wala".
+  const ref = checked.u.target.ref;
+  // A discount or a part payment is worked out from the job it was said on, so it is never said again on another.
+  const relative = checked.u.discount !== undefined || checked.u.paid_now !== undefined;
+  if (out.card.kind === "saved" && found.kind === "job" && !relative) {
+    const others =
+      ref && found.chosen_by === "named"
+        ? (await shop.activeJobsOf(ref)).map((j) => j.id).filter((id) => id !== found.job_id)
+        : [];
+    done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
+  }
+  return done;
+}
+
+/** A customer (solo) or an entry with no open job, named in a command about a job, is that customer's newest job. */
+async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
+  const ref =
+    found.kind === "customer" && found.customer_id !== null
+      ? `c${found.customer_id}`
+      : found.kind === "no_active"
+        ? found.ref
+        : null;
+  if (ref === null) return found;
+  const id = await shop.newestJobOf(ref, "completed");
+  return id === null ? found : { kind: "job", job_id: id, chosen_by: "named" };
+}
+
+const NO_OTHER: Line = {
+  hi: "दूसरा जॉब नहीं है।",
+  en: "There is no other job to move it to.",
+  kn: "ಸರಿಸಲು ಬೇರೆ job ಇಲ್ಲ.",
+  bn: "সরানোর মতো অন্য job নেই।",
+  ta: "மாற்ற வேறு job இல்லை.",
+};
+
+/** The longest a "nahi, doosra wala" or "nahi, Verma ji" may come after the save it corrects. */
+const MOVE_MS = 60_000;
+
+const readBank = async (q: Db, sessionId: string, last: LastChange | null, now: Date) => {
+  const rows = await q.query<{ bank: Bank | null }>(
+    "SELECT context -> 'bank' AS bank FROM session WHERE id = $1",
+    [sessionId],
   );
+  const bank = rows[0]?.bank ?? null;
+  const fresh =
+    bank && last?.kind === "update" && now.getTime() - new Date(last.at).getTime() < MOVE_MS;
+  return fresh ? bank : null;
+};
+
+/** The first of these jobs that still exists and that this speaker may change, and the ones left after it. */
+async function firstOpen(shop: ShopDb, req: Req, ids: number[]) {
+  for (const [i, id] of ids.entries()) {
+    const facts = await shop.jobFacts(id);
+    if (facts && !isLocked(facts, req)) return { id, rest: ids.slice(i + 1) };
+  }
+  return null;
+}
+
+/**
+ * Takes the last save back and says the same sentence again on another job, so the history shows one change. The
+ * target is checked first, so a job that is gone or closed to this speaker leaves the first save as it was. The job the
+ * sentence came from stays in the bank, so a "doosra wala" can come back to it.
+ */
+async function moveSave(
+  bank: Bank,
+  ids: number[],
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  now: Date,
+): Promise<Done | null> {
+  const target = await firstOpen(shop, req, ids);
+  if (!target) return null;
+  const from = last?.job_ids[0];
+  // All or nothing: when the second job refuses the sentence (a payment just saved there, say), the first save stays.
+  await q.query("SAVEPOINT move_save");
+  const undone = await applyUndo(last, req, shop, now);
+  if (!undone.cleared) {
+    await q.query("ROLLBACK TO SAVEPOINT move_save");
+    return { intent: "other_one", outcome: undone, last: undefined };
+  }
+  const out = await applyUpdate(
+    bank.u,
+    { kind: "job", job_id: target.id, chosen_by: "named" },
+    req,
+    bank.notes,
+    shop,
+    now,
+    { asks: false, create: false, page: null },
+  );
+  if (out.card.kind !== "saved") {
+    await q.query("ROLLBACK TO SAVEPOINT move_save");
+    return { intent: "other_one", outcome: { reply: out.reply, card: out.card }, last: undefined };
+  }
+  return {
+    intent: "other_one",
+    outcome: out,
+    last: out.change ?? null,
+    touched: target.id,
+    bank: { ...bank, jobs: from === undefined ? target.rest : [...target.rest, from] },
+  };
+}
+
+/** "nahi, doosra wala" right after a save: the same sentence goes to the customer's next open job, with no question. */
+async function otherOne(
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  sessionId: string,
+  now: Date,
+  trace: Trace,
+): Promise<Done> {
+  const bank = await readBank(q, sessionId, last, now);
+  const moved = bank ? await moveSave(bank, bank.jobs, last, req, shop, q, now) : null;
+  if (!bank || !moved)
+    return { intent: "other_one", outcome: errorOutcome(NO_OTHER), last: undefined };
+  trace.bank = bank;
+  return moved;
+}
+
+/**
+ * "nahi, Verma ji" right after a save: a name and nothing else. The sentence just saved goes to that customer's open
+ * job instead. Null when the words are anything more than a name that fits one other customer with an open job.
+ */
+async function otherName(
+  text: string,
+  last: LastChange | null,
+  req: Req,
+  shop: ShopDb,
+  q: Db,
+  ctx: Parameters<typeof parse>[1],
+  sessionId: string,
+  now: Date,
+  trace: Trace,
+): Promise<Done | null> {
+  const tokens = tokenize(text).tokens;
+  const skip = matchAt(tokens, 0, CORRECTION_START);
+  if (skip === 0 || skip >= tokens.length) return null;
+  const rest = text.slice(tokens[skip]?.start);
+  const bank = await readBank(q, sessionId, last, now);
+  if (!bank) return null;
+  const u = parse(rest, ctx);
+  const f = u.fields;
+  const bare = [f.amount, f.diagnosis, f.work_done, f.needs, f.status, f.payment].every(
+    (v) => v === null,
+  );
+  const ref = u.target.ref;
+  if (!bare || ref === null || ref === bank.u.target.ref) return null;
+  const ids = (await shop.activeJobsOf(ref)).map((j) => j.id);
+  const moved = await moveSave(
+    { ...bank, u: { ...bank.u, target: { ...bank.u.target, ref } } },
+    ids,
+    last,
+    req,
+    shop,
+    q,
+    now,
+  );
+  if (!moved) return null;
+  trace.bank = bank;
+  // Phase 5: the name first heard, fixed to a name that sounds like it, is a spelling of that customer.
+  const heard = bank.u.target.customer_said;
+  if (heard && moved.outcome?.card.kind === "saved") {
+    const cid = ref.startsWith("c")
+      ? Number(ref.slice(1))
+      : await shop.machineCustomer(Number(ref.slice(1)));
+    const meant = ctx.entries.find((e) => e.ref === ref)?.customer;
+    if (cid !== null && meant) await learnSpelling(shop, "customer", cid, heard, meant);
+  }
+  return moved;
 }

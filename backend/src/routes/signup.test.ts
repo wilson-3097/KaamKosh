@@ -389,7 +389,8 @@ test("a new solo user sees none of the sample shops' data, and saves into a shop
     await post(kit, "/api/signup/verify", { mobile: "9876543210", otp, kind: "solo" }),
   );
   const t = body.token;
-  assert.deepEqual(json(await get(kit, "/api/jobs", t)), { jobs: [] });
+  const empty = json(await get(kit, "/api/jobs", t)) as { jobs: unknown[]; groups: unknown[] };
+  assert.deepEqual([empty.jobs, empty.groups], [[], []]);
   const sample = await kit.db.query<{ id: number }>("SELECT id FROM job ORDER BY id LIMIT 3");
   for (const { id } of sample) {
     const r = await get(kit, `/api/jobs/${id}`, t);
@@ -475,4 +476,18 @@ test("a verify that fails keeps the OTP for another try; an expired one is clear
   await start(kit, "Hari", "9876500000");
   const rows = await kit.db.query<{ mobile: string }>("SELECT mobile FROM signup_pending");
   assert.deepEqual(rows, [{ mobile: "9876500000" }], "Javed's expired OTP is gone");
+});
+
+test("sign-up: the OTP is not in the reply unless the server is told to put it there", async () => {
+  const kit = await makeKit({ seed: false, env: { SIGNUP_OTP_IN_REPLY: "false" } });
+  const res = await post(kit, "/api/signup", { name: "Javed", mobile: "9876543210" });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(json(res), { sent: true });
+  assert.ok(!res.body.includes("otp"));
+  // the code is still stored for the verify step
+  const rows = await kit.db.query<{ otp: string }>(
+    "SELECT otp FROM signup_pending WHERE mobile = $1",
+    ["9876543210"],
+  );
+  assert.match(rows[0]?.otp ?? "", /^\d{4}$/);
 });

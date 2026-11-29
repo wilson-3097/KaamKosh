@@ -2,12 +2,14 @@
 
 import {
   CONNECTORS,
+  CORRECTION_START,
   FILLER_WORDS,
   findPhrase,
   HISTORY,
   LEFTOVER_WORDS,
   matchAt,
   NAHI_ALONE,
+  OTHER_ONE,
   PAST_WORDS,
   QUESTION_WORDS,
   UNDO,
@@ -30,6 +32,8 @@ export function fastRule(text: string): Fast {
   if (t.length === 0) return null;
   if (matchAt(t, 0, UNDO) === t.length) return { kind: "undo" };
   if (matchAt(t, 0, NAHI_ALONE) === t.length) return { kind: "undo_if_recent" };
+  const skip = matchAt(t, 0, CORRECTION_START);
+  if (skip > 0 && matchAt(t, skip, OTHER_ONE) === t.length - skip) return { kind: "other_one" };
   // the cue is the same as the parser's history row, so "kya hua?" alone is not history
   const cue =
     findPhrase(t, HISTORY) ?? (findPhrase(t, PAST_WORDS) && findPhrase(t, QUESTION_WORDS));

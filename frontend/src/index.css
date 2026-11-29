@@ -173,7 +173,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(15, 118, 110, 0.36),
     0 4px 10px rgba(15, 118, 110, 0.22);
 
-  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    "Inter", "Noto Sans Devanagari", "Noto Sans Kannada", "Noto Sans Bengali", "Noto Sans Tamil",
+    system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --text-display-xl: 400 72px / 68px var(--font-display);
   --text-display-lg: 400 48px / 48px var(--font-display);
@@ -391,4 +393,11 @@ html[data-still] *::after {
   50% {
     opacity: 0.35;
   }
+}
+
+/* Kannada, Bengali and Tamil letters are taller than Latin: give them room so lines do not collide. */
+:lang(kn),
+:lang(bn),
+:lang(ta) {
+  line-height: 1.5;
 }

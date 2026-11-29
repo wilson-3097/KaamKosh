@@ -68,7 +68,7 @@ test("a save, then 'hata do', runs the undo", async () => {
   assert.equal(saved.intent, "update_job");
   assert.equal(
     saved.reply?.en,
-    "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed.",
+    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, completed.",
   );
   assert.ok(await readLastChange(kit.db, s.auth.sessionId));
   const undone = await say(s, "hata do");

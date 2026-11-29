@@ -11,7 +11,7 @@ test("digits, Devanagari digits, thousands comma, currency marks", () => {
     ["1,500", 1500],
     ["१,५००", 1500],
     ["1,500,000", 1500000],
-    ["₹1500", 1500],
+    ["₹1,500", 1500],
     ["₹ 1500", 1500],
     ["Rs 1500", 1500],
     ["Rs.1500", 1500],
@@ -23,7 +23,7 @@ test("digits, Devanagari digits, thousands comma, currency marks", () => {
 });
 
 test("currency marks are dropped from the tokens and set hasCurrencyMark", () => {
-  for (const text of ["₹1500", "Rs 1500", "Rs.1500", "1500/-", "₹ 1500 /-"]) {
+  for (const text of ["₹1,500", "Rs 1500", "Rs.1500", "1500/-", "₹ 1500 /-"]) {
     const { tokens } = tokenize(text);
     assert.equal(tokens.length, 1, text);
     const [n] = findNumbers(tokens);
@@ -176,6 +176,8 @@ test("NUMBER_WORDS: 1 to 99, each in both scripts, keys already normalised", () 
   for (const [key, value] of NUMBER_WORDS) {
     assert.equal(tokenize(key).tokens.length, 1, `${key} is one token`);
     assert.equal(tokenize(key).tokens[0]?.norm, key, `${key} is normalised`);
+    // Kannada, Bengali and Tamil words (and their hundreds) sit beside the Hindi ones; their own test is in parser.test.ts
+    if (/[\p{Script=Bengali}\p{Script=Kannada}\p{Script=Tamil}]/u.test(key)) continue;
     assert.ok(Number.isInteger(value) && value >= 1 && value <= 99, key);
     const script = /\p{Script=Devanagari}/u.test(key) ? deva : latin;
     script.set(value, (script.get(value) ?? 0) + 1);

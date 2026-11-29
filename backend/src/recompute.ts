@@ -46,7 +46,19 @@ function totalOf(updates: LiveUpdate[]): number {
       .reduce((sum, u) => sum + amountOf(u), 0);
   if (lastTotal >= 0) return amountOf(updates[lastTotal] as LiveUpdate) + charged(lastTotal + 1);
   if (updates.some((u) => u.amount_kind === "charged")) return charged(0);
-  const lastPayment = lastWhere(updates, (u) => u.amount_kind === "payment" && u.amount !== null);
+  // No bill was said, only money notes. "1500 baaki" is what is still owed at that moment, so the bill is what came
+  // in before it plus that; money received is never more than the bill ("500 mile", then "300 aur mile" is 800).
+  const note = (u: LiveUpdate) => u.amount_kind === "payment" && u.amount !== null;
+  const cameIn = (list: LiveUpdate[]) =>
+    list.filter((u) => note(u) && u.payment === "received").reduce((n, u) => n + amountOf(u), 0);
+  const owed = lastWhere(updates, (u) => note(u) && u.payment === "pending");
+  if (owed >= 0)
+    return Math.max(
+      cameIn(updates.slice(0, owed)) + amountOf(updates[owed] as LiveUpdate),
+      cameIn(updates),
+    );
+  if (cameIn(updates) > 0) return cameIn(updates);
+  const lastPayment = lastWhere(updates, note);
   return lastPayment >= 0 ? amountOf(updates[lastPayment] as LiveUpdate) : 0;
 }
 
@@ -73,12 +85,14 @@ export function deriveJob(updates: LiveUpdate[]): Derived {
   const received = updates.filter(
     (u) => u.payment === "received" && u.amount_kind !== "estimate" && u.amount_kind !== "cost",
   );
-  const settled = received.some((u) => u.amount === null);
+  // "paise mil gaye" with no amount settles the bill as it stood then; work added after it is not covered
+  const settledAt = lastWhere(updates, (u) => u.payment === "received" && u.amount === null);
+  const settledTotal = settledAt >= 0 ? totalOf(updates.slice(0, settledAt + 1)) : 0;
   const sum = (list: LiveUpdate[]) => list.reduce((n, u) => n + (u.amount ?? 0), 0);
   const paid =
-    payment === "received" || settled
+    payment === "received" || settledAt >= 0
       ? total > 0
-        ? Math.min(total, Math.max(sum(received), settled ? total : 0))
+        ? Math.min(total, Math.max(sum(received), settledTotal))
         : 0
       : Math.min(total, sum(received));
   const done = withStatus.find((u) => u.status === "completed");
