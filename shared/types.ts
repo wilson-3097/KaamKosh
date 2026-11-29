@@ -344,8 +344,8 @@ export type SayResponse = {
    * draws (`reply` is its spoken line too). Absent for anything else. The `open_chat` card still comes with it
    * for older apps; an app that reads `insight` need not call /api/ask. */
   insight?: { reply: Line; result: InsightResult };
-  /** "hi" or "en": the script the speaker used, so the reply can be shown in it. Absent when nothing was said. */
-  reply_lang?: "hi" | "en";
+  /** The language the speaker used (hi, en, kn, bn or ta), so the reply can be shown in it. Absent when nothing was said. */
+  reply_lang?: "hi" | "en" | "kn" | "bn" | "ta";
 };
 
 export type Heard = {

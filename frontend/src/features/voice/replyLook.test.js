@@ -829,12 +829,12 @@ describe("replyLook: the gap cards", () => {
     expect(voice.submitText).toHaveBeenCalledWith("Sharma ji 1500 mile phir se");
   });
 
-  it("underlines what was heard and says why the reply is English", () => {
+  it("underlines what was heard, with no English-only note for a Kannada speaker", () => {
     const l = gap("lang_heard");
     expect(l.heardSpans.text).toContain("ಶರ್ಮಾ");
     expect(l.heardSpans.spans.map((span) => span.kind)).toEqual(["name", "money"]);
-    expect(l.heardLabel).toBe("Heard · ಕನ್ನಡ");
-    expect(l.replyNote).toBe("Reply is in English because you spoke Kannada.");
+    expect(l.heardLabel).toBe("Heard");
+    expect(l.replyNote).toBeNull();
     expect(gap("heard_spans").heardLabel).toBe("Heard");
     expect(gap("heard_spans").replyNote).toBeNull();
   });

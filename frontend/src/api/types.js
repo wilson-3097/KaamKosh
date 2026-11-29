@@ -357,7 +357,7 @@
  * @property {Held | null} held only with `hold`: the sentence waits to be saved
  * @property {Receipt} [receipt] present whenever `card` is not null
  * @property {Heard | null} heard the sentence with its marked spans
- * @property {"hi" | "en" | null} reply_lang the script the speaker used; "en" for kn, bn, ta
+ * @property {"hi" | "en" | "kn" | "bn" | "ta" | null} reply_lang the language the speaker used
  * @property {{ reply: Line, result: InsightResult } | null} insight a Hisaab question answered in this reply
  * @property {{ code: string, text: Line } | null} refused the receipt's reason when nothing was saved
  * @property {boolean} repeatPayment a payment said twice: nothing added, say "phir se" to add it

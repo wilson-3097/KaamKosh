@@ -156,12 +156,10 @@ describe("the language", () => {
     expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
   });
 
-  it("draws Kannada heard and the English-reply note", () => {
+  it("draws Kannada heard with no English-only note", () => {
     const { container } = show("lang_heard");
-    expect(screen.getByText("Heard · ಕನ್ನಡ")).toBeTruthy();
-    expect(container.querySelector('[data-part="reply-note"]')?.textContent).toMatch(
-      /Reply is in English because you spoke Kannada/,
-    );
+    expect(screen.getByText("Heard")).toBeTruthy();
+    expect(container.querySelector('[data-part="reply-note"]')).toBeNull();
   });
 
   it("offers the picker from a wrong-language answer", () => {

@@ -36,7 +36,7 @@ export default function MobileSignupName() {
     setBusy(true);
     try {
       const { otp } = await api.signup({ mobile, name: name.trim() });
-      navigate("/signup/otp", { state: { name: name.trim(), mobile, otp } });
+      navigate("/signup/otp", { state: { name: name.trim(), mobile, otp: otp ?? null } });
     } catch (failure) {
       setError(errorWords(failure));
       setBusy(false);

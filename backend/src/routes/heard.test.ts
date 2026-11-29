@@ -20,6 +20,9 @@ test("reply language follows the script spoken", () => {
   assert.equal(replyLangOf("शर्मा जी का काम 500"), "hi");
   assert.equal(replyLangOf("Sharma ji ka kaam 500"), "en");
   assert.equal(replyLangOf("  "), null);
+  assert.equal(replyLangOf("ಶರ್ಮಾ ಅವರ ಕೆಲಸ 500"), "kn");
+  assert.equal(replyLangOf("শর্মা জির কাজ 500"), "bn");
+  assert.equal(replyLangOf("சர்மா வேலை 500"), "ta");
 });
 
 test("heard: a plate, a count and a time are not money; a Devanagari name is marked", () => {

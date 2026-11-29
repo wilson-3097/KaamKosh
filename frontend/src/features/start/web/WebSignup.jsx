@@ -77,7 +77,7 @@ function StepName({ t, navigate, location }) {
     setBusy(true);
     try {
       const { otp } = await api.signup({ mobile, name: name.trim() });
-      navigate("/signup/otp", { state: { name: name.trim(), mobile, otp } });
+      navigate("/signup/otp", { state: { name: name.trim(), mobile, otp: otp ?? null } });
     } catch (failure) {
       setError(errorWords(failure));
       setBusy(false);
@@ -153,11 +153,12 @@ function StepOtp({ t, navigate, state }) {
 
   const next = (digits = otp) => {
     if (digits.length !== 4) return;
-    if (digits !== sent) {
+    // `sent` is the code the API put in its reply (a demo build); without it the server checks the typed code at step 3
+    if (sent && digits !== sent) {
       setWrong(true);
       return;
     }
-    navigate("/signup/team", { state: { name, mobile, otp: sent } });
+    navigate("/signup/team", { state: { name, mobile, otp: digits } });
   };
 
   return (
@@ -165,23 +166,25 @@ function StepOtp({ t, navigate, state }) {
       <CardHeading title={t("w.start.signup")} />
       <Stepper steps={steps(t, 2, state)} />
       <Divider />
-      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-        <span style={{ fontSize: "14px", fontWeight: "500" }}>{t("w.start.pretendOtp")}</span>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <span
-            style={{
-              fontSize: "28px",
-              lineHeight: "34px",
-              fontWeight: "600",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {sent}
-          </span>
-          <WBadge tone="warning">{t("w.start.pretend")}</WBadge>
+      {sent ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <span style={{ fontSize: "14px", fontWeight: "500" }}>{t("w.start.pretendOtp")}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <span
+              style={{
+                fontSize: "28px",
+                lineHeight: "34px",
+                fontWeight: "600",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {sent}
+            </span>
+            <WBadge tone="warning">{t("w.start.pretend")}</WBadge>
+          </div>
+          <span style={{ fontSize: "13px", color: "var(--ink-muted)" }}>{t("w.start.noSms")}</span>
         </div>
-        <span style={{ fontSize: "13px", color: "var(--ink-muted)" }}>{t("w.start.noSms")}</span>
-      </div>
+      ) : null}
       <OtpFieldset
         autoFocus
         value={otp}
@@ -325,7 +328,8 @@ export default function WebSignup({ step }) {
   const state = { name, mobile, otp };
 
   if (step === 1) return <StepName t={t} navigate={navigate} location={location} />;
-  if (!name || !mobile || !otp) return <Navigate to="/signup" replace />;
+  // step 2 has no code yet when the API does not put it in its reply
+  if (!name || !mobile || (step > 2 && !otp)) return <Navigate to="/signup" replace />;
   if (step === 2) return <StepOtp t={t} navigate={navigate} state={state} />;
   return <StepKind t={t} navigate={navigate} state={state} />;
 }

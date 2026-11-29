@@ -116,10 +116,10 @@ describe("a receipt", () => {
 });
 
 describe("another script", () => {
-  it("shows the words as said, the label with the language and the English-reply note", () => {
+  it("shows the words as said and no English-only note", () => {
     show("lang_heard");
-    expect(screen.getByText("Heard · ಕನ್ನಡ")).toBeTruthy();
-    expect(screen.getByText("Reply is in English because you spoke Kannada.")).toBeTruthy();
+    expect(screen.getByText("Heard")).toBeTruthy();
+    expect(screen.queryByText(/Reply is in English/)).toBeNull();
   });
 
   it("a wrong language offers the picker inside the same sheet, and Done comes back", () => {

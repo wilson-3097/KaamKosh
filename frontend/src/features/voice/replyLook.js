@@ -3,7 +3,7 @@
 // "web-voice-states" boards plus the undrawn ones. No React in here.
 import { LANG_NAMES, pickLine, translate } from "@/i18n/index.jsx";
 import { ago, dueText, money, monthDay, rangeLabel, weekdayDate, whenShort } from "@/lib/format.js";
-import { ENGLISH_REPLY_LANGS, scriptOf } from "@/speech/speechLang.js";
+import { scriptOf } from "@/speech/speechLang.js";
 
 // id -> [tone, icon of the head, phone line size, actions]. "undo?" needs card.can_undo,
 // "open_job?" needs the web, a team and a known job.
@@ -62,6 +62,7 @@ const INTENT_IDS = {
   edit_field: "edit_field",
   schedule: "schedule",
   decide: "decided",
+  cost_decision: "decided",
   remove_job: "job_removed",
   other_one: "moved",
   ask_status: "status_answer",
@@ -555,12 +556,9 @@ export function heldLook({ held, lang, speechLang = "hi" }) {
   };
 }
 
-/** "Heard", "Heard · ಕನ್ನಡ" (a language with no replies of its own), "Heard · set to தமிழ்". */
+/** "Heard", "Heard · set to தமிழ்". */
 function heardLabel({ speechLang, wrong, t }) {
   if (wrong) return t("gap.heard.setTo", { lang: LANG_NAMES[speechLang] });
-  if (ENGLISH_REPLY_LANGS.includes(speechLang)) {
-    return t("gap.heard.in", { lang: LANG_NAMES[speechLang] });
-  }
   return t("gap.heard");
 }
 
@@ -642,10 +640,6 @@ export function replyLook({
       currentName: LANG_NAMES[speechLang],
       heardLang: spoke,
     };
-  }
-  const spokenIn = spoke ?? speechLang;
-  if (response?.reply_lang === "en" && ENGLISH_REPLY_LANGS.includes(spokenIn)) {
-    look.replyNote = t("gap.replyEnglish", { language: t(`gap.speechLang.${spokenIn}`) });
   }
   // The server's reason is the card's own text, whatever refused.
   const refusedText = response?.refused?.text ? pickLine(lang, response.refused.text) : "";
@@ -733,7 +727,7 @@ export function replyLook({
       (receipt?.changes ?? []).find((change) => change?.field === "decision")?.after ?? "",
     );
     look.title = t(
-      /declin|reject|^no/i.test(after)
+      /declin|reject|sent_back|refus|^no/i.test(after)
         ? "reply.title.decided.declined"
         : "reply.title.decided.approved",
     );

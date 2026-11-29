@@ -21,15 +21,17 @@ export default function MobileSignupOtp() {
   const [typed, setTyped] = useState("");
   const [wrong, setWrong] = useState(false);
 
-  if (!name || !mobile || !sent) return <Navigate to="/signup" replace />;
+  // `sent` is the code the API put in its reply (a demo build); without it the person types the code they were sent
+  const size = sent?.length ?? 4;
+  if (!name || !mobile) return <Navigate to="/signup" replace />;
 
   const next = () => {
-    if (typed.length !== sent.length) return;
-    if (typed !== sent) {
+    if (typed.length !== size) return;
+    if (sent && typed !== sent) {
       setWrong(true);
       return;
     }
-    navigate("/signup/team", { state: { name, mobile, otp: sent } });
+    navigate("/signup/team", { state: { name, mobile, otp: typed } });
   };
 
   return (
@@ -39,13 +41,13 @@ export default function MobileSignupOtp() {
       </MBackLink>
       <StepMeter step={2} />
       <PageTitle24>{t("m.start.pretendTitle")}</PageTitle24>
-      <PretendOtpCard otp={sent} />
+      {sent ? <PretendOtpCard otp={sent} /> : null}
       <MField label={t("m.start.otp")} error={wrong ? t("start.wrongOtp") : false}>
         <MTextInput
           type="tel"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={sent.length}
+          maxLength={size}
           autoFocus
           value={typed}
           onChange={(event) => {
@@ -54,7 +56,7 @@ export default function MobileSignupOtp() {
           }}
         />
       </MField>
-      <MButton type="submit" variant="primary" size="56" disabled={typed.length !== sent.length}>
+      <MButton type="submit" variant="primary" size="56" disabled={typed.length !== size}>
         {t("m.start.next")}
       </MButton>
     </MobileShell>

@@ -11,8 +11,6 @@ export const SPEECH_LANGS = LANGS;
 export const DEFAULT_SPEECH_LANG = "hi";
 /** Browser recognition tags. */
 export const SPEECH_TAGS = { hi: "hi-IN", en: "en-IN", kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
-/** Speaking one of these gets an English reply (the server has no replies in them). */
-export const ENGLISH_REPLY_LANGS = ["kn", "bn", "ta"];
 
 const listeners = new Set();
 

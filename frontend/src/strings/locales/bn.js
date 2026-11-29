@@ -602,7 +602,7 @@ export default {
   "gap.speechLang.kn": "কন্নড়",
   "gap.speechLang.bn": "বাংলা",
   "gap.speechLang.ta": "তামিল",
-  "gap.speechLang.note": "উত্তর হিন্দি বা ইংরেজিতেই আসে। আপনি যেমন বলেন, তেমনই সেভ হয়।",
+  "gap.speechLang.note": "আপনি যে ভাষায় বলেন, উত্তর সেই ভাষাতেই আসে। আপনি যেমন বলেন, তেমনই সেভ হয়।",
   "gap.speechLang.device": "এই ফোনে সেভ আছে।",
   "gap.speechLang.done": "হয়েছে",
   "gap.heard": "শুনেছি",

@@ -584,15 +584,22 @@ const NOT_MONEY_BEFORE = new Set([
   "सेक्टर",
 ]);
 
-/** Which half of a two-script reply suits the speaker: Devanagari in the sentence is "hi", anything else "en"; null
- * when nothing was said (the app keeps its own setting). */
-export function replyLangOf(transcript: string | null): "hi" | "en" | null {
+/** The language the speaker's sentence is mostly written in (a tie goes to Hindi); null when nothing was said (the
+ * app keeps its own setting). */
+export function replyLangOf(transcript: string | null): "hi" | "en" | "kn" | "bn" | "ta" | null {
   if (!transcript?.trim()) return null;
-  const deva = (transcript.match(/[ऀ-ॿ]/g) ?? []).length;
-  const latin = (transcript.match(/[A-Za-z]/g) ?? []).length;
-  // Kannada, Bengali and Tamil are understood, but replies are written in Hindi and English only: those get English
-  const other = (transcript.match(/[ঀ-৿ಀ-೿஀-௿]/g) ?? []).length;
-  if (deva === 0 && latin === 0 && other === 0) return null;
-  if (other > deva && other > latin) return "en";
-  return deva >= latin ? "hi" : "en";
+  const count = (re: RegExp) => (transcript.match(re) ?? []).length;
+  const n = {
+    hi: count(/[\u0900-\u097F]/g),
+    en: count(/[A-Za-z]/g),
+    kn: count(/[\u0C80-\u0CFF]/g),
+    bn: count(/[\u0980-\u09FF]/g),
+    ta: count(/[\u0B80-\u0BFF]/g),
+  };
+  const top = (Object.keys(n) as (keyof typeof n)[]).reduce(
+    (m, k) => (n[k] > n[m] ? k : m),
+    "hi" as keyof typeof n,
+  );
+  if (n[top] === 0) return null;
+  return top;
 }

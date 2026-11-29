@@ -402,8 +402,9 @@ export function finishSay(response) {
   const out = {
     ...response,
     heard: normalizeHeard(response.heard),
-    reply_lang:
-      response.reply_lang === "hi" || response.reply_lang === "en" ? response.reply_lang : null,
+    reply_lang: ["hi", "en", "kn", "bn", "ta"].includes(response.reply_lang)
+      ? response.reply_lang
+      : null,
     insight:
       isObject(response.insight) && isObject(response.insight.result)
         ? {

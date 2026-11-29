@@ -364,5 +364,5 @@ test("a spoken language the server does not know is a 400; a known one is accept
   const t = await kit.login("9000000002", "2222");
   assert.equal((await kit.sayRaw(t, { text: "hello", lang: "xx" })).status, 400);
   const r = await kit.say(t, { text: "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ", lang: "kn" });
-  assert.ok(r.reply_lang === undefined || r.reply_lang === "en");
+  assert.ok(r.reply_lang === undefined || r.reply_lang === "en" || r.reply_lang === "kn");
 });
