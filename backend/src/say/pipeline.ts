@@ -52,6 +52,7 @@ import {
   learnSpelling,
 } from "./apply.ts";
 import { check } from "./checks.ts";
+import { devaEnglish } from "./devaEnglish.ts";
 import { fastRule } from "./fastRules.ts";
 import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
@@ -966,6 +967,7 @@ async function decide(
   now: Date,
   trace: Trace = {},
 ): Promise<Done> {
+  input = { ...input, text: devaEnglish(input.text) };
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
   if (input.declined)
