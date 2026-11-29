@@ -146,6 +146,12 @@ describe("listening", () => {
     show("listening18");
     expect(document.querySelector(".kk-rec")).not.toBeNull();
     expect(document.querySelector(".kk-progress")).not.toBeNull();
+    cleanup();
+    show("thinking");
+    expect(document.querySelectorAll(".kk-dot").length).toBe(3);
+    expect(document.querySelector('[data-part="sheet"]').classList.contains("kk-sheet-up")).toBe(
+      true,
+    );
   });
 });
 
@@ -349,9 +355,8 @@ describe("history sheets", () => {
 });
 
 describe("a sentence that is not a reply", () => {
-  it("act wraps up without a sheet when the surface is null", () => {
-    act(() => {});
-    show("idle");
-    expect(document.querySelector('[data-part="sheet"]')).toBeNull();
+  it("mic_blocked is the dock's banner and opens no sheet", () => {
+    show("idle", { value: { phase: "reply", response: null, localError: "mic_blocked" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -117,9 +117,9 @@ describe("the mic dialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog.contains(document.activeElement)).toBe(true);
-    screen.getByRole("button", { name: "Allow mic" }).focus();
-    press(document.activeElement, { key: "Tab" });
-    expect(document.activeElement?.textContent).not.toBe("outside");
+    const outside = screen.getByRole("button", { name: "outside", hidden: true });
+    expect(outside.closest('[aria-hidden="true"],[inert]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "outside" })).toBeNull();
   });
 
   it("speaks Hindi", () => {
@@ -185,6 +185,7 @@ describe("the listening block", () => {
     const voice = { stopListening: vi.fn() };
     show(<VoicePanel />, { name: "listening18", value: voice });
     expect(screen.getByText("0:18")).toBeTruthy();
+    expect(panel().getAttribute("style")).toMatch(/0px 0px 0px 4px/);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText("speak / stop")).toBeNull();
     expect(within(panel()).queryByRole("button", { name: "Speak" })).toBeNull();
@@ -252,7 +253,11 @@ describe("the reply card", () => {
         expect(box.querySelector("#voice-surface-title").textContent, name).toBe(look.title);
         expect(box.querySelector("p").textContent, name).toBe(look.line);
         const scope = within(box);
-        for (const fact of look.facts) expect(scope.getByText(fact.label), name).toBeTruthy();
+        for (const fact of look.facts) {
+          expect(scope.getByText(fact.label), name).toBeTruthy();
+          const shown = fact.suffix ? `${fact.value} ${fact.suffix}` : fact.value;
+          expect(scope.getByText(shown), name).toBeTruthy();
+        }
         const buttons = [...box.querySelectorAll("[data-action]")];
         expect(
           buttons.map((button) => button.textContent),

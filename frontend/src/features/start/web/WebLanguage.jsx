@@ -3,7 +3,8 @@
 import { useNavigate } from "react-router-dom";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
-import { AuthPage, CardHeading } from "./parts.jsx";
+import { AuthPage } from "./AuthPage.jsx";
+import { CardHeading } from "./parts.jsx";
 
 const LANGUAGES = ["hi", "en"];
 

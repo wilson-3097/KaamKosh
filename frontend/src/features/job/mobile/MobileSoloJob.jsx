@@ -145,6 +145,7 @@ export default function MobileSoloJob() {
             title
           )}
         </PageTitle24>
+        {/* FOUNDATION: dateTime() joins date and time with " · " but en-imran-job draws "Sat, Nov 28, 11:40" */}
         <span style={WHEN}>{`${weekdayDate(lang, started)}, ${clock24(started)}`}</span>
       </div>
       <div style={BADGES}>

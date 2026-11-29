@@ -8,6 +8,7 @@ import { CANVAS_NOW, freshWorld, loginAs } from "@/api/mock/testkit.js";
 import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { money } from "@/lib/format.js";
 import WebSoloJobs from "./WebSoloJobs.jsx";
 
 const world = vi.hoisted(() => ({ me: null }));
@@ -108,7 +109,27 @@ describe("WebSoloJobs", () => {
     show(<WebSoloJobs now={CANVAS_NOW} />, { voice: { highlightJobId: saved.id } });
     expect(await screen.findByText("Just saved")).toBeTruthy();
     const row = document.querySelector(`tr[data-job="${saved.id}"]`);
-    expect(row.querySelector("td").style.background).toContain("primary-soft");
+    expect(within(row).getByText("Just saved")).toBeTruthy();
+    expect(screen.getAllByText("Just saved")).toHaveLength(1);
+  });
+
+  it("counts the filters, fills This month and draws No customer as plain text", async () => {
+    const { jobs } = await api.jobs();
+    const summary = await api.summary();
+    const pending = jobs.filter((job) => job.payment === "pending").length;
+    vi.spyOn(api, "jobs").mockResolvedValue({
+      jobs: [{ ...jobs[0], customer: null, customer_id: null }, ...jobs.slice(1)],
+    });
+    show(<WebSoloJobs now={CANVAS_NOW} />);
+    await days();
+    expect(screen.getByRole("button", { name: /^All/ }).textContent).toContain(String(jobs.length));
+    expect(screen.getByRole("button", { name: /^Pending/ }).textContent).toContain(String(pending));
+    const card = screen.getByText("This month").closest("[data-card]");
+    await waitFor(() => expect(card.textContent).toContain(money(summary.received)));
+    expect(card.textContent).toContain(String(summary.jobs));
+    const plain = screen.getAllByText("No customer")[0];
+    expect(plain.closest("a")).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it("downloads the export", async () => {
@@ -135,6 +156,19 @@ describe("PendingMoneyCard", () => {
     fireEvent.click(buttons[0]);
     await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
     expect(present.mock.calls[0][0].intent).toBe("mark_paid");
+  });
+
+  it("disables every Received button while one call is pending", async () => {
+    vi.spyOn(api, "markPaid").mockReturnValue(new Promise(() => {}));
+    show(<PendingMoneyCard />);
+    const buttons = await screen.findAllByRole("button", { name: "Received" });
+    fireEvent.click(buttons[0]);
+    await waitFor(() => {
+      for (const button of screen.getAllByRole("button", { name: "Received" })) {
+        expect(button.disabled || button.getAttribute("aria-disabled") === "true").toBe(true);
+      }
+    });
+    vi.restoreAllMocks();
   });
 
   it("shows the total with the job count", async () => {

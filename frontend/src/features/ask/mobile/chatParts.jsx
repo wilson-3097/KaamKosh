@@ -6,7 +6,7 @@ import { PANEL_GRADIENT } from "@/components/ts/tokens.js";
 import { VisuallyHidden } from "@/components/ts/VisuallyHidden.jsx";
 import { barPct } from "@/data/derive.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
-import { jobsCount, money, rangeLabel } from "@/lib/format.js";
+import { chartMonth, jobsCount, money, rangeLabel } from "@/lib/format.js";
 
 const INTRO = {
   padding: "16px",
@@ -122,7 +122,9 @@ function Figures({ result }) {
     >
       {shown.map((figure) => (
         <div key={figure.measure} style={FIGURE}>
-          <span style={FIGURE_LABEL}>{t(MEASURE[figure.measure] ?? "m.ask.earned")}</span>
+          <span style={FIGURE_LABEL}>
+            {MEASURE[figure.measure] ? t(MEASURE[figure.measure]) : ""}
+          </span>
           <span style={FIGURE_VALUE}>{figureText(figure.measure, figure.value)}</span>
         </div>
       ))}
@@ -131,17 +133,47 @@ function Figures({ result }) {
 }
 
 function Bars({ result }) {
+  const t = useT();
   const { lang } = useLang();
+  // The API sends work-type ids; an id with no word of its own (or free text) is written as it is.
+  const label = (raw) => {
+    const word = t(`worktype.${raw}`);
+    return word === `worktype.${raw}` ? raw : word;
+  };
   const biggest = Math.max(0, ...result.rows.map((row) => row.value));
   return (
     <div data-part="bars" style={BARS}>
       {result.rows.map((row) => (
         <MRankBarRow
           key={row.label}
-          label={row.label}
+          label={label(row.label)}
           count={jobsCount(lang, row.jobs)}
           amount={result.measure === "jobs" ? "" : money(row.value)}
           pct={barPct(row.value, biggest)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A "series" answer: one bar per period, the first measure's value. No words are drawn for it. */
+function SeriesBars({ result }) {
+  const { lang } = useLang();
+  const first = (row) => row.values[0] ?? 0;
+  const biggest = Math.max(0, ...result.rows.map(first));
+  return (
+    <div data-part="bars" style={BARS}>
+      {result.rows.map((row) => (
+        <MRankBarRow
+          key={row.label}
+          label={
+            result.unit === "month" && /^\d{4}-\d{2}/.test(row.label)
+              ? chartMonth(lang, row.label, "long")
+              : row.label
+          }
+          count=""
+          amount={money(first(row))}
+          pct={barPct(first(row), biggest)}
         />
       ))}
     </div>
@@ -178,11 +210,13 @@ export function AnswerCard({ message }) {
   const { lang } = useLang();
   const result = message.result;
   const drawn = result?.kind === "figures" || (result?.kind === "table" && result.rows.length > 0);
+  const series = result?.kind === "series" && result.rows.length > 0;
   return (
     <div data-part="answer" data-result={result?.kind ?? "line"} style={ANSWER}>
       <p style={ANSWER_LINE}>{pickLine(lang, message.reply) || message.text}</p>
       {drawn && result.kind === "figures" ? <Figures result={result} /> : null}
       {drawn && result.kind === "table" ? <Bars result={result} /> : null}
+      {series ? <SeriesBars result={result} /> : null}
       {drawn ? <PeriodLine result={result} /> : null}
     </div>
   );

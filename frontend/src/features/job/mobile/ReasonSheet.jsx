@@ -1,10 +1,10 @@
 // "Why not?": the manager's three reasons for sending a cost request back (meena-job137).
 import { useId } from "react";
 import { MButton } from "@/components/ts/m/MButton.jsx";
-import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
 import { SheetTitle22 } from "@/components/ts/m/MTitles.jsx";
 import { useT } from "@/i18n/index.jsx";
+import { DecideError } from "./Timeline.jsx";
 
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"];
 
@@ -14,14 +14,14 @@ const OPTIONS = { display: "flex", flexDirection: "column", gap: "10px" };
 /**
  * The sheet over the job page. `who` is "137 Fernandes · Pulsar" and `amount` the estimate, both
  * ready-made text. A reason calls `onPick(reason)`; Cancel, the scrim and Escape call `onClose`.
- * While the answer is on its way the buttons are busy; a failure shows a line under them.
+ * While the answer is on its way the buttons are busy; a failure (`error`, the mutation's error) shows a line under them.
  */
 export default function ReasonSheet({
   open,
   who,
   amount,
   busy = false,
-  failed = false,
+  error = null,
   onPick,
   onClose,
 }) {
@@ -46,7 +46,7 @@ export default function ReasonSheet({
           </MButton>
         ))}
       </div>
-      {failed ? <MErrorLine icon="wifi-off">{t("reply.network")}</MErrorLine> : null}
+      {error ? <DecideError error={error} /> : null}
       <MButton variant="ghost" onClick={onClose}>
         {t("action.cancel")}
       </MButton>

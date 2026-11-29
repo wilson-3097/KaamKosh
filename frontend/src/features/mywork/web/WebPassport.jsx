@@ -72,8 +72,9 @@ const BLOCK = {
   background: "var(--primary-tint)",
 };
 
+// FOUNDATION: format.js has no short month + year in the screen's script (monthYear is Latin in hi; the hi web artboards draw जून 2026)
 /** "Nov 2026" / "नवं 2026": the short month and the year of a moment (never the day). */
-function monthShortYear(lang, value) {
+export function monthShortYear(lang, value) {
   const month = istDay(value).slice(0, 7);
   return `${chartMonth(lang, month, "short")} ${month.slice(0, 4)}`;
 }
@@ -153,7 +154,11 @@ export default function WebPassport() {
   if (query.isPending) {
     body = <div role="status" aria-busy="true" style={BLOCK} />;
   } else if (!page && query.error?.code === "not_found") {
-    body = <p style={{ margin: "0", fontSize: "18px" }}>{t("w.passport.notFound")}</p>;
+    body = (
+      <p style={{ margin: "0", fontSize: "14px", color: "var(--ink-muted)" }}>
+        {t("w.passport.notFound")}
+      </p>
+    );
   } else if (!page) {
     body = (
       <div
@@ -181,7 +186,7 @@ export default function WebPassport() {
           {employer.length > 0 ? (
             <span style={ATTESTED}>
               <Icon name="shield-check" size={18} stroke="var(--ink-display)" strokeWidth={1.75} />
-              {t("w.passport.attested", { n: employer.length })}
+              {t("w.passport.attested", { jobs: jobsCount(lang, employer.length) })}
             </span>
           ) : null}
         </section>

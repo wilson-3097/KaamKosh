@@ -1,8 +1,8 @@
 // The manager's Home on the web (web-meena-home, web-meena-cost): today, four counts, what waits
 // for an OK, the cost requests, and in the side column the voice panel, the money owed and the
 // team's day. The reason menu of a refused cost request is local state (web-meena-cost).
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { api } from "@/api";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
@@ -32,6 +32,23 @@ export default function WebHome() {
   const summary = useSummary();
   const data = summary.data;
   const requests = usePendingCostRequests(data?.tiles?.open);
+  // FOUNDATION: usePendingCostRequests hides loading and errors
+  // Same keys and fetchers as the hook, so react-query reads each job once.
+  const requestState = useQueries({
+    queries: (data?.tiles?.open ?? []).map((job) => ({
+      queryKey: KEYS.job(job.id),
+      queryFn: () => api.job(job.id),
+    })),
+    combine: (results) => ({
+      loading: results.some((r) => r.isPending),
+      failed: results.some((r) => r.isError && !r.data),
+      fetching: results.some((r) => r.isFetching),
+      retry: () => {
+        for (const r of results) if (r.isError) r.refetch();
+      },
+    }),
+  });
+  const costCard = useRef(null);
 
   // Every box starts ticked; this holds the ones the person cleared.
   const [cleared, setCleared] = useState(() => new Set());
@@ -58,6 +75,12 @@ export default function WebHome() {
   const decide = useMutation({
     mutationFn: ({ updateId, decision, reason }) => api.decide(updateId, { decision, reason }),
     onSuccess: (response) => voice.present(response),
+    // The refused row leaves the list and No was disabled: keep the keyboard in the card.
+    onSettled: () => {
+      if (document.activeElement === document.body) {
+        costCard.current?.focus({ preventScroll: true });
+      }
+    },
   });
   const saving = confirm.isPending || decide.isPending;
 
@@ -153,6 +176,11 @@ export default function WebHome() {
               />
               <CostRequestsCard
                 requests={requests}
+                loading={requestState.loading}
+                loadFailed={requestState.failed}
+                retrying={requestState.fetching}
+                onRetry={requestState.retry}
+                cardRef={costCard}
                 menuFor={menuFor}
                 onMenu={setMenuFor}
                 onApprove={(updateId) => decide.mutate({ updateId, decision: "yes" })}

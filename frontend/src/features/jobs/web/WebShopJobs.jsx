@@ -117,7 +117,7 @@ export default function WebShopJobs({ now }) {
   let side = null;
   if (history && history.visits.length > 0) {
     side = <EarlierVisitsCard vehicle={aboutVehicle} visits={history.visits} />;
-  } else if (!manager) {
+  } else if (!manager && list) {
     side = <WithYouCard jobs={withYou(list, me)} from={from} />;
   } else if (!board) {
     side = <TeamTodayCard />;

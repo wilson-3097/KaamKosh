@@ -6,7 +6,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, money } from "@/lib/format.js";
-import { EmptyLine, FailedLine } from "./homeParts.jsx";
+import { EmptyLine, FailedLine, LoadFailed, LoadingBlock } from "./homeParts.jsx";
 import ReasonMenu from "./ReasonMenu.jsx";
 
 const ROW = {
@@ -89,7 +89,8 @@ function CostRequestRow({ request, menuOpen, onMenu, onApprove, onRefuse, busy, 
  * requests: the pending requests (`usePendingCostRequests`). menuFor: the update id whose reason
  * menu is open (or null); onMenu(id | null) opens or closes it. onApprove(id), onRefuse(id, reason).
  * busy: a call is on its way (every button waits). failed: words of a failed call, shown under
- * the row `failedId`.
+ * the row `failedId`. loading / loadFailed / retrying / onRetry: the state of reading the jobs the
+ * requests come from (shown only while there are no requests). cardRef: focus target of the card.
  */
 export default function CostRequestsCard({
   requests,
@@ -100,12 +101,23 @@ export default function CostRequestsCard({
   busy,
   failedId,
   failed,
+  loading = false,
+  loadFailed = false,
+  retrying = false,
+  onRetry,
+  cardRef,
 }) {
   const t = useT();
   return (
-    <WCard overflowVisible>
+    <WCard overflowVisible ref={cardRef} tabIndex={-1}>
       <WCardHead title={t("w.home.cost.title")} subtitle={t("w.home.cost.sub")} />
-      {requests.length === 0 ? <EmptyLine>{t("w.home.cost.empty")}</EmptyLine> : null}
+      {requests.length === 0 && loading ? <LoadingBlock rows={1} /> : null}
+      {requests.length === 0 && !loading && loadFailed ? (
+        <LoadFailed onRetry={onRetry} busy={retrying} />
+      ) : null}
+      {requests.length === 0 && !loading && !loadFailed ? (
+        <EmptyLine>{t("w.home.cost.empty")}</EmptyLine>
+      ) : null}
       {requests.map((request) => (
         <CostRequestRow
           key={request.updateId}

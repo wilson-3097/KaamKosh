@@ -7,7 +7,6 @@ export default {
     "m.shop.jobs.title": "खुले job",
     "m.shop.jobs.empty": "अभी कोई खुला job नहीं है।", // not drawn
     "m.shop.back.jobs": "Jobs",
-    "m.shop.back.home": "Home",
     "m.shop.job.number": "Job {n}",
     "m.shop.field.assigned": "किसके पास",
     "m.shop.field.due": "कब तक",
@@ -48,7 +47,6 @@ export default {
     "m.shop.jobs.title": "Open jobs",
     "m.shop.jobs.empty": "No open jobs.", // not drawn
     "m.shop.back.jobs": "Jobs",
-    "m.shop.back.home": "Home",
     "m.shop.job.number": "Job {n}",
     "m.shop.field.assigned": "Assigned",
     "m.shop.field.due": "Due",

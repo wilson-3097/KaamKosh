@@ -72,9 +72,11 @@ export default function WebHisaab() {
   const options = keys.map((key) => ({ value: key, label: monthYearLong(lang, `${key}-01`) }));
   const pick = (value) => setParams(value === current ? {} : { month: value });
 
-  const isCurrent = month === current;
-  const from = `${month}-01`;
-  const to = isCurrent ? istDay() : lastDayOf(month);
+  // Labels follow the month the figures belong to, so they never sit over another month's numbers.
+  const shown = data?.month ?? month;
+  const isCurrent = shown === current;
+  const from = `${shown}-01`;
+  const to = isCurrent ? istDay() : lastDayOf(shown);
   const range = rangeLabel(lang, from, to);
   const subtitle = solo
     ? t("w.hisaab.subtitle", { range })
@@ -109,7 +111,7 @@ export default function WebHisaab() {
     );
   }
 
-  const prevKey = shiftMonth(month, -1);
+  const prevKey = shiftMonth(shown, -1);
   const prev = money(data.earned.last_month);
   const prevMonth = chartLabel(lang, prevKey);
   const jobs = jobsCount(lang, data.earned.jobs);
@@ -141,86 +143,95 @@ export default function WebHisaab() {
       {head}
       <WColumns>
         <WMain>
-          <WStatGroup>
-            <WStatTile
-              label={earnedLabel}
-              value={money(data.earned.value)}
-              sub={earnedHint}
-              icon="indian-rupee"
-              tone="primary"
-            />
-            <WStatDivider />
-            <WStatTile
-              label={t("w.hisaab.spent")}
-              value={money(data.spent.value)}
-              sub={t("w.hisaab.spent.hint")}
-              icon="package"
-              tone="warning"
-            />
-            <WStatDivider />
-            <WStatTile
-              label={t("w.hisaab.kept")}
-              value={money(data.spent.kept)}
-              sub={t("w.hisaab.kept.hint")}
-              icon="wallet"
-              tone="success"
-            />
-            <WStatDivider />
-            <WStatTile
-              label={t("w.hisaab.pending")}
-              value={money(data.pending.value)}
-              sub={t("w.hisaab.pending.hint", { jobs: jobsCount(lang, data.pending.jobs) })}
-              icon="clock"
-              tone="warning"
-              to={solo ? "/jobs?filter=pending" : "/home"}
-            />
-          </WStatGroup>
-          <WCard pad="20px" gap="14px">
-            <WCardHead title={t("w.hisaab.months.title")} subtitle={t("w.hisaab.months.sub")} />
-            {months.length > 0 ? (
-              <TwinChart legend={legend} months={months} />
-            ) : (
-              <EmptyLine>{t("w.hisaab.noMonths")}</EmptyLine>
-            )}
-          </WCard>
-          <div style={PAIR}>
-            <div style={CELL}>
-              <WCard pad="20px" gap="14px">
-                <WCardHead
-                  title={t("w.hisaab.types.title")}
-                  subtitle={t("w.hisaab.types.sub", { when })}
-                />
-                {types.length > 0 ? (
-                  <BarTable
-                    head={[t("w.hisaab.col.type"), t("w.hisaab.col.jobs"), t("w.hisaab.col.money")]}
-                    rows={types}
+          <div
+            aria-busy={query.isPlaceholderData ? "true" : undefined}
+            style={{ display: "contents" }}
+          >
+            <WStatGroup>
+              <WStatTile
+                label={earnedLabel}
+                value={money(data.earned.value)}
+                sub={earnedHint}
+                icon="indian-rupee"
+                tone="primary"
+              />
+              <WStatDivider />
+              <WStatTile
+                label={t("w.hisaab.spent")}
+                value={money(data.spent.value)}
+                sub={t("w.hisaab.spent.hint")}
+                icon="package"
+                tone="warning"
+              />
+              <WStatDivider />
+              <WStatTile
+                label={t("w.hisaab.kept")}
+                value={money(data.spent.kept)}
+                sub={t("w.hisaab.kept.hint")}
+                icon="wallet"
+                tone="success"
+              />
+              <WStatDivider />
+              <WStatTile
+                label={t("w.hisaab.pending")}
+                value={money(data.pending.value)}
+                sub={t("w.hisaab.pending.hint", { jobs: jobsCount(lang, data.pending.jobs) })}
+                icon="clock"
+                tone="warning"
+                to={solo ? "/jobs?filter=pending" : "/home"}
+              />
+            </WStatGroup>
+            <WCard pad="20px" gap="14px">
+              <WCardHead title={t("w.hisaab.months.title")} subtitle={t("w.hisaab.months.sub")} />
+              {months.length > 0 ? (
+                <TwinChart legend={legend} months={months} />
+              ) : (
+                <EmptyLine>{t("w.hisaab.noMonths")}</EmptyLine>
+              )}
+            </WCard>
+            <div style={PAIR}>
+              <div style={CELL}>
+                <WCard pad="20px" gap="14px">
+                  <WCardHead
+                    title={t("w.hisaab.types.title")}
+                    subtitle={t("w.hisaab.types.sub", { when })}
                   />
-                ) : (
-                  <EmptyLine>{t("w.hisaab.noWork")}</EmptyLine>
-                )}
-              </WCard>
-            </div>
-            <div style={CELL}>
-              <WCard pad="20px" gap="14px">
-                <WCardHead
-                  title={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
-                  subtitle={
-                    customers ? t("w.hisaab.customers.sub") : t("w.hisaab.tech.sub", { when })
-                  }
-                />
-                {people.length > 0 ? (
-                  <BarTable
-                    head={[
-                      t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician"),
-                      t("w.hisaab.col.jobs"),
-                      t("w.hisaab.col.money"),
-                    ]}
-                    rows={people}
+                  {types.length > 0 ? (
+                    <BarTable
+                      head={[
+                        t("w.hisaab.col.type"),
+                        t("w.hisaab.col.jobs"),
+                        t("w.hisaab.col.money"),
+                      ]}
+                      rows={types}
+                    />
+                  ) : (
+                    <EmptyLine>{t("w.hisaab.noWork")}</EmptyLine>
+                  )}
+                </WCard>
+              </div>
+              <div style={CELL}>
+                <WCard pad="20px" gap="14px">
+                  <WCardHead
+                    title={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
+                    subtitle={
+                      customers ? t("w.hisaab.customers.sub") : t("w.hisaab.tech.sub", { when })
+                    }
                   />
-                ) : (
-                  <EmptyLine>{t("w.hisaab.noPeople")}</EmptyLine>
-                )}
-              </WCard>
+                  {people.length > 0 ? (
+                    <BarTable
+                      head={[
+                        t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician"),
+                        t("w.hisaab.col.jobs"),
+                        t("w.hisaab.col.money"),
+                      ]}
+                      rows={people}
+                    />
+                  ) : (
+                    <EmptyLine>{t("w.hisaab.noPeople")}</EmptyLine>
+                  )}
+                </WCard>
+              </div>
             </div>
           </div>
         </WMain>

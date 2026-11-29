@@ -4,20 +4,14 @@ import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { mobileDigits } from "@/components/ts/m/MField.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
+import { useHealth } from "@/data/queries.js";
 import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { afterLogin, errorWords } from "../logic.js";
-import {
-  AuthPage,
-  CardHeading,
-  FIELD_INPUT,
-  Field,
-  LinkButton,
-  OtpFieldset,
-  SwitchLine,
-} from "./parts.jsx";
+import { AuthPage } from "./AuthPage.jsx";
+import { CardHeading, FIELD_INPUT, Field, LinkButton, OtpFieldset, SwitchLine } from "./parts.jsx";
 
 /** /login on a wide screen (web-login). */
 export default function WebLogin() {
@@ -25,6 +19,8 @@ export default function WebLogin() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useSession();
+  const health = useHealth();
+  const signupOffered = health.data?.features?.includes("signup") === true;
   const kept = location.state?.mobile;
   const [mobile, setMobile] = useState(() => (typeof kept === "string" ? mobileDigits(kept) : ""));
   const [stage, setStage] = useState(() => (mobile.length === 10 ? "otp" : "number"));
@@ -105,12 +101,14 @@ export default function WebLogin() {
       >
         {asking ? t("start.login") : t("w.start.getOtp")}
       </WButton>
-      <SwitchLine>
-        {t("w.start.newHere")}
-        <Link to="/signup" style={{ fontWeight: "600", color: "var(--primary-text)" }}>
-          {t("w.start.signup")}
-        </Link>
-      </SwitchLine>
+      {signupOffered ? (
+        <SwitchLine>
+          {t("w.start.newHere")}
+          <Link to="/signup" style={{ fontWeight: "600", color: "var(--primary-text)" }}>
+            {t("w.start.signup")}
+          </Link>
+        </SwitchLine>
+      ) : null}
     </AuthPage>
   );
 }

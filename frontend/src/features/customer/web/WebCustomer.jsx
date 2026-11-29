@@ -57,6 +57,7 @@ export default function WebCustomer() {
     return <Navigate to="/jobs" replace />;
   }
 
+  const otherCode = other.error?.code;
   const customer = page.data?.customer;
   const name = customer ? [customer.name, customer.place].filter(Boolean).join(" · ") : "";
   const context = customer
@@ -112,6 +113,12 @@ export default function WebCustomer() {
               detail={detail}
               saved={voice.highlightJobId === detail.job.id}
             />
+          ) : selected === null ? null : other.isError ? (
+            otherCode === "not_found" || otherCode === "not_allowed" ? (
+              <Navigate to={`/customers/${customerId}`} replace />
+            ) : (
+              <FailedLine onRetry={() => other.refetch()} />
+            )
           ) : (
             <LoadingBlock height={240} />
           )}

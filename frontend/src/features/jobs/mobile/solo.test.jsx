@@ -362,8 +362,26 @@ describe("Pending money", () => {
       (card) => card.dataset.job,
     );
     expect(names).toEqual(["8", "6"]);
-    expect(screen.getByText("Or say: “Mehta ji ne 400 de diye”")).toBeTruthy();
+    expect(screen.getByText("Or say: “Khanna ji ne 650 de diye”")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
+  });
+
+  it("titles a manager's pending cards with customer and vehicle", async () => {
+    const { token: _token, ...me } = await loginAs("meena");
+    world.me = me;
+    adapt({
+      jobs: async (request) => {
+        const { jobs } = await mockAdapter("jobs", request);
+        return {
+          jobs: [
+            { ...jobs[0], payment: "pending", total: 500, customer: "Sharma ji", vehicle: "Swift" },
+          ],
+        };
+      },
+    });
+    show({ path: "/pending" });
+    expect(await screen.findByText("Sharma ji · Swift")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Mark received" })).toHaveLength(1);
   });
 
   it("says when nothing is pending", async () => {
@@ -408,6 +426,6 @@ describe("Pending money", () => {
     show({ lang: "hi", path: "/pending" });
     expect(await screen.findByText("2 job से")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "पैसे मिल गए" })).toHaveLength(2);
-    expect(screen.getByText("या बोलिए: “Mehta ji ने 400 दे दिए”")).toBeTruthy();
+    expect(screen.getByText("या बोलिए: “Khanna ji ने 650 दे दिए”")).toBeTruthy();
   });
 });

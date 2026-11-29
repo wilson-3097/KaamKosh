@@ -84,10 +84,10 @@ export default function AskPanel({ solo }) {
         )}
       </SuggestionList>
       <PanelMicRow>
-        {/* The mic opens the Ask page with the box focused: the page owns recording. */}
+        {/* The mic opens the Ask page listening: the page owns recording. */}
         <MicButton52
           label={t("voice.panel.speak")}
-          onClick={() => navigate("/ask", { state: { focus: true } })}
+          onClick={() => navigate("/ask", { state: { listen: true } })}
         />
         <DarkComposer
           value={draft}

@@ -239,9 +239,20 @@ export function CostRequestCard({ request, busy, disabled, failed, onApprove }) 
   );
 }
 
-/** A page that is still loading: an empty, announced block (no word is drawn for it). */
+/** A page that is still loading: still blocks in the shape of the content (no word is drawn for it). */
 export function Loading() {
-  return <div role="status" aria-busy="true" style={{ minHeight: "160px" }} />;
+  const block = { height: "120px", borderRadius: "8px", background: "var(--surface-subtle)" };
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+    >
+      <div style={block} />
+      <div style={block} />
+      <div style={block} />
+    </div>
+  );
 }
 
 /** A read that failed: the red line and a Retry that asks again. */

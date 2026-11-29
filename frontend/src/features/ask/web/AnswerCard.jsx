@@ -1,12 +1,16 @@
 // The thread of the web Ask page (en-web-imran-ask): the question bubble, the answer card with its
 // figures, bar table or twin-bar chart and the period line, and the not-available card of a
 // line-only answer. A comparison (not drawn) is two figure tiles.
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WCard } from "@/components/ts/w/WCard.jsx";
 import { barPct } from "@/data/derive.js";
+import { KEYS } from "@/data/keys.js";
 import { BarTable, TwinChart } from "@/features/hisaab/web/hisaabParts.jsx";
 import { pickLine, translate, useLang, useT } from "@/i18n/index.jsx";
 import { chartMonth, istDay, jobsCount, money, monthDay, rangeLabel } from "@/lib/format.js";
+import { useSession } from "@/session/index.jsx";
 
 const BUBBLE = {
   alignSelf: "flex-end",
@@ -149,14 +153,31 @@ function Table({ result }) {
     key: `${row.label}-${index}`,
     label: rowLabel(lang, row.label),
     count: jobsCount(lang, row.jobs),
-    value: result.measure === "jobs" ? "" : money(row.value),
+    value: money(row.value),
     pct: barPct(row.value, biggest),
   }));
+  const { me } = useSession();
+  const summary = useQuery({
+    queryKey: KEYS.summary,
+    queryFn: () => api.summary(),
+    enabled: me?.user?.role === "manager",
+  });
+  const byType = result.rows.every(
+    (row) =>
+      row.label === "other" || translate(lang, `worktype.${row.label}`) !== `worktype.${row.label}`,
+  );
+  const byPayment = result.rows.every((row) => ["received", "pending", "none"].includes(row.label));
+  const names = new Set((summary.data?.by_technician ?? []).map((tech) => tech.name));
+  const byTechnician =
+    me?.user?.role === "manager" &&
+    result.rows.length > 0 &&
+    result.rows.every((row) => names.has(row.label));
+  let first = "w.hisaab.col.customer";
+  if (byType) first = "w.hisaab.col.type";
+  else if (byPayment) first = "reply.fact.payment";
+  else if (byTechnician) first = "w.hisaab.col.technician";
   return (
-    <BarTable
-      head={[t("w.hisaab.col.type"), t("w.hisaab.col.jobs"), t("w.hisaab.col.money")]}
-      rows={rows}
-    />
+    <BarTable head={[t(first), t("w.hisaab.col.jobs"), t("w.hisaab.col.money")]} rows={rows} />
   );
 }
 

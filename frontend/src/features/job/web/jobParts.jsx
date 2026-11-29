@@ -175,7 +175,7 @@ export function EarlierVisitsCard({ earlier }) {
       <div style={VISITS}>
         {earlier.map((visit) => (
           <div key={visit.id} style={VISIT}>
-            <span style={VISIT_DATE}>{monthDay(lang, visit.at)}</span>
+            <span style={VISIT_DATE}>{monthDay(lang, visit.at, { short: true })}</span>
             <span style={VISIT_WORK}>{visit.work}</span>
             <span style={VISIT_AMOUNT}>{money(visit.amount)}</span>
           </div>

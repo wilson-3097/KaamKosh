@@ -133,6 +133,21 @@ describe("WebHisaab", () => {
     expect(await screen.findByText("Earned this month")).toBeTruthy();
   });
 
+  it("while another month loads, the old figures keep their own labels and the column is busy", async () => {
+    await as("imran");
+    const data = await api.hisaab();
+    const earlier = data.months[data.months.length - 2].month;
+    const real = api.hisaab.bind(api);
+    vi.spyOn(api, "hisaab").mockImplementation((arg) =>
+      arg?.month ? new Promise(() => {}) : real(arg),
+    );
+    show();
+    await screen.findByText("Earned this month");
+    fireEvent.change(select(), { target: { value: earlier } });
+    await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeTruthy());
+    expect(screen.getByText("Earned this month")).toBeTruthy();
+  });
+
   it("a ?month= in the address is honoured, a future or malformed one is ignored", async () => {
     await as("imran");
     const data = await api.hisaab();
@@ -140,7 +155,7 @@ describe("WebHisaab", () => {
     const first = show({ path: `/hisaab?month=${earlier}` });
     await waitFor(() => expect(select().value).toBe(earlier));
     first.unmount();
-    for (const bad of ["2099-01", "abc", "2026-13"]) {
+    for (const bad of ["2099-01", "abc", "2026-13", "2019-01"]) {
       const spy = vi.spyOn(api, "hisaab");
       const view = show({ path: `/hisaab?month=${bad}` });
       await screen.findByText("Earned this month");
@@ -244,7 +259,7 @@ describe("WebHisaab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(screen.queryByTestId("where")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
-    expect((await screen.findByTestId("where")).textContent).toBe('/ask|{"focus":true}');
+    expect((await screen.findByTestId("where")).textContent).toBe('/ask|{"listen":true}');
   });
 
   it("while the page loads: still blocks with a status, the head and the Ask panel already there", async () => {

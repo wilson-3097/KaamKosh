@@ -1,6 +1,6 @@
 // /jobs for a team (technician or manager) on the phone: the shop's open job cards (raju-jobs).
-import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
+import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MJobCard } from "@/components/ts/m/MJobCard.jsx";
 import { ListTitle22 } from "@/components/ts/m/MTitles.jsx";
 import { filterShop } from "@/data/derive.js";
@@ -14,14 +14,6 @@ const BODY = { padding: "20px", gap: "12px" };
 // Undrawn states (ARCHITECTURE 10.18): still blocks, a failure line with Retry, one muted line.
 const BLOCK = { height: "120px", borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-const FAILED_LINE = {
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  color: "var(--danger-text)",
-  fontSize: "16px",
-  fontWeight: "500",
-};
 const EMPTY = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 
 function Loading() {
@@ -43,10 +35,9 @@ function LoadFailed({ error, onRetry }) {
   const offline = error?.code === "network";
   return (
     <div style={FAILED}>
-      <div role="alert" style={FAILED_LINE}>
-        <Icon name={offline ? "wifi-off" : "triangle-alert"} size={18} strokeWidth={1.75} />
+      <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
         {offline ? t("err.network") : t("err.notLoaded")}
-      </div>
+      </MErrorLine>
       <MButton variant="secondary" size="48" onClick={onRetry}>
         {t("action.retry")}
       </MButton>

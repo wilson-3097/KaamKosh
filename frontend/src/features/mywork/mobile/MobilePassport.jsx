@@ -6,6 +6,7 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MRankBarRow } from "@/components/ts/m/MBars.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
+import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { CardHead } from "@/components/ts/m/MTitles.jsx";
 import { FONT, SERIF } from "@/components/ts/tokens.js";
 import { barPct, passportFacts } from "@/data/derive.js";
@@ -68,14 +69,6 @@ const FOOTNOTE = {
 const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
 const MESSAGE = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-const FAILED_LINE = {
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  color: "var(--danger-text)",
-  fontSize: "16px",
-  fontWeight: "500",
-};
 
 // The stamp badge as drawn: Self recorded (info, user-check), Employer attested (success).
 const STAMP = {
@@ -197,10 +190,9 @@ export default function MobilePassport() {
     const offline = query.error?.code === "network";
     content = (
       <div style={FAILED}>
-        <div role="alert" style={FAILED_LINE}>
-          <Icon name={offline ? "wifi-off" : "triangle-alert"} size={18} strokeWidth={1.75} />
+        <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
           {offline ? t("err.network") : t("err.notLoaded")}
-        </div>
+        </MErrorLine>
         <MButton variant="secondary" size="48" onClick={() => query.refetch()}>
           {t("action.retry")}
         </MButton>

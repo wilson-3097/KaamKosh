@@ -1,10 +1,10 @@
 // /my-work on the phone: a person's finished work with its stamps, and the share link
 // (raju-mera-kaam).
-import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
+import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MRowList } from "@/components/ts/m/MRowList.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useJobs, useMyWork } from "@/data/queries.js";
@@ -41,14 +41,6 @@ const ROW_WORK = { fontSize: "16px" };
 // Undrawn states (ARCHITECTURE 10.18).
 const BLOCK = { height: "84px", borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-const FAILED_LINE = {
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  color: "var(--danger-text)",
-  fontSize: "16px",
-  fontWeight: "500",
-};
 const EMPTY = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 
 // The stamp badge as drawn: Self recorded (info, user-check), Employer attested (success).
@@ -136,10 +128,9 @@ export default function MobileMyWork() {
     const offline = query.error?.code === "network";
     list = (
       <div style={FAILED}>
-        <div role="alert" style={FAILED_LINE}>
-          <Icon name={offline ? "wifi-off" : "triangle-alert"} size={18} strokeWidth={1.75} />
+        <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
           {offline ? t("err.network") : t("err.notLoaded")}
-        </div>
+        </MErrorLine>
         <MButton variant="secondary" size="48" onClick={() => query.refetch()}>
           {t("action.retry")}
         </MButton>
@@ -152,6 +143,7 @@ export default function MobileMyWork() {
         aria-busy="true"
         style={{ display: "flex", flexDirection: "column", gap: "12px" }}
       >
+        <div style={{ ...BLOCK, height: "181px" }} />
         <div style={BLOCK} />
         <div style={BLOCK} />
         <div style={BLOCK} />
@@ -163,15 +155,17 @@ export default function MobileMyWork() {
     <MobileShell body={BODY}>
       <MBackLink to="/jobs">{t("m.shop.back.jobs")}</MBackLink>
       <PageTitle24>{t("nav.mywork")}</PageTitle24>
-      <MCard pad="16" gap="12">
-        <div style={TRIPLE}>
-          <Stat first label={t("status.completed")} value={work?.count ?? 0} />
-          <Stat label={t("m.shop.mywork.attested")} value={work?.counts?.employer ?? 0} />
-          <Stat label={t("m.shop.mywork.self")} value={work?.counts?.self ?? 0} />
-        </div>
-        <p style={NOTE}>{t("m.shop.mywork.yours")}</p>
-        <ShareButton token={work?.passport_token} />
-      </MCard>
+      {work ? (
+        <MCard pad="16" gap="12">
+          <div style={TRIPLE}>
+            <Stat first label={t("status.completed")} value={work.count} />
+            <Stat label={t("m.shop.mywork.attested")} value={work.counts.employer} />
+            <Stat label={t("m.shop.mywork.self")} value={work.counts.self} />
+          </div>
+          <p style={NOTE}>{t("m.shop.mywork.yours")}</p>
+          <ShareButton token={work.passport_token} />
+        </MCard>
+      ) : null}
       {list}
     </MobileShell>
   );

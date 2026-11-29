@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { Kbd } from "@/components/ts/w/dark/ReplyParts.jsx";
+import { LISTEN_SECONDS } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { countdown } from "@/lib/format.js";
 
@@ -58,7 +59,6 @@ const HINT = {
 };
 
 const SHOWN = 28;
-const LISTEN_SECONDS = 25;
 // A bar is 6px at silence and 36px at full level; lit above this level.
 const LIT = 0.05;
 // The heights the artboard draws: 22 lit bars then 6 at rest. Shown instead of live levels when
@@ -154,7 +154,7 @@ export function ListeningBlock({ levels, secondsLeft, onStop }) {
       </button>
       <span style={HINT}>
         {t("w.voice.stop.before")}
-        <Kbd>Space</Kbd>
+        <Kbd>{t("voice.kbd.space")}</Kbd>
         {t("w.voice.stop.after")}
       </span>
     </div>

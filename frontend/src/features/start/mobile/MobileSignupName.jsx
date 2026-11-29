@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
-import { MField, MPhoneField, MTextInput } from "@/components/ts/m/MField.jsx";
+import { MErrorLine, MField, MPhoneField, MTextInput } from "@/components/ts/m/MField.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
@@ -28,6 +28,7 @@ export default function MobileSignupName() {
   const inFlight = useRef(false);
   const ready = name.trim() !== "" && mobile.length === 10;
   const taken = error?.key === "start.taken";
+  const badNumber = error?.key === "start.badNumber";
 
   const next = async () => {
     if (!ready || inFlight.current) return;
@@ -68,7 +69,7 @@ export default function MobileSignupName() {
       <MField
         label={t("m.start.mobile")}
         helper={t("m.start.anyDigits")}
-        error={taken ? true : error ? t(error.key, error.vars) : false}
+        error={taken ? true : badNumber ? t("start.badNumber") : false}
       >
         <MPhoneField
           value={mobile}
@@ -79,6 +80,7 @@ export default function MobileSignupName() {
         />
       </MField>
       {taken ? <TakenLine mobile={mobile} /> : null}
+      {error && !taken && !badNumber ? <MErrorLine>{t(error.key, error.vars)}</MErrorLine> : null}
       <MButton type="submit" variant="primary" size="56" busy={busy} disabled={!ready}>
         {t("m.start.next")}
       </MButton>

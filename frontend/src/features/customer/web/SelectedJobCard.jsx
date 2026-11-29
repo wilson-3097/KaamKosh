@@ -1,7 +1,7 @@
 // The "Selected job" card (en-web-imran-customer): the date and status badges, the words as said,
 // and five field cards with pencils. The Amount pencil edits in place; the others focus the voice
 // panel's text box, where the change is said or typed as a sentence (ARCHITECTURE 10.16).
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
@@ -59,13 +59,17 @@ const STATUS = {
 };
 
 /** One field card: the label, the pencil, then the value (or `editor` while it is edited). */
-function FieldCard({ label, onEdit, editor, children }) {
+function FieldCard({ label, onEdit, editor, buttonRef, children }) {
   const t = useT();
   return (
     <div style={FIELD}>
       <span style={FIELD_LABEL}>
         {label}
-        <WIconButton label={t("w.customer.edit", { field: label })} onClick={onEdit} />
+        <WIconButton
+          ref={buttonRef}
+          label={t("w.customer.edit", { field: label })}
+          onClick={onEdit}
+        />
       </span>
       {editor ?? <span style={FIELD_VALUE}>{children}</span>}
     </div>
@@ -108,6 +112,7 @@ export default function SelectedJobCard({ detail, saved = false }) {
   const t = useT();
   const { lang } = useLang();
   const [editing, setEditing] = useState(false);
+  const amountButton = useRef(null);
   const { job } = detail;
   const facts = factsOf(detail, lang);
   const [tone, icon] = STATUS[job.status] ?? STATUS.completed;
@@ -156,9 +161,17 @@ export default function SelectedJobCard({ detail, saved = false }) {
         <FieldCard
           label={amount}
           onEdit={() => setEditing(true)}
+          buttonRef={amountButton}
           editor={
             editing ? (
-              <AmountEditor job={job} label={amount} onClose={() => setEditing(false)} />
+              <AmountEditor
+                job={job}
+                label={amount}
+                onClose={() => {
+                  setEditing(false);
+                  requestAnimationFrame(() => amountButton.current?.focus());
+                }}
+              />
             ) : undefined
           }
         >

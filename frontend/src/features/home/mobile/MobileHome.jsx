@@ -103,10 +103,11 @@ export default function MobileHome() {
                 number: request.job.number,
                 title: named(request.job),
                 said: pickLine(lang, request.text),
-                meta: t("m.home.costMeta", {
-                  name: request.author,
-                  amount: money(request.amount ?? 0),
-                }),
+                meta:
+                  t("m.home.costMeta", {
+                    name: request.author,
+                    amount: money(request.amount ?? 0),
+                  }) + (request.job.status === "waiting_parts" ? "" : t("m.home.costNotWaiting")),
               }}
               busy={decide.isPending && decide.variables === request.updateId}
               disabled={anySaving}

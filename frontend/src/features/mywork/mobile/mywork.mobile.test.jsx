@@ -50,8 +50,10 @@ describe("MobileMyWork", () => {
     expect(await screen.findByText("This record is yours, not the shop’s.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "My work" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
-    for (const word of ["Completed", "Attested", "Self"])
-      expect(screen.getByText(word)).toBeTruthy();
+    const statValue = (label) => screen.getByText(label).nextElementSibling.textContent;
+    expect(statValue("Completed")).toBe(String(work.count));
+    expect(statValue("Attested")).toBe(String(work.counts.employer));
+    expect(statValue("Self")).toBe(String(work.counts.self));
     await waitFor(() =>
       expect(container.querySelectorAll("[data-job]").length).toBe(work.rows.length),
     );
@@ -90,6 +92,54 @@ describe("MobileMyWork", () => {
     expect(screen.getByText("Share my work page")).toBeTruthy();
   });
 
+  it("Share uses the phone's share sheet when there is one", async () => {
+    const share = vi.fn().mockResolvedValue();
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    try {
+      show("/my-work");
+      const button = await screen.findByRole("button", { name: "Share my work page" });
+      await waitFor(() => expect(button.disabled).toBe(false));
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(share).toHaveBeenCalledWith({
+        title: "KaamKosh",
+        url: expect.stringContaining("/p/"),
+      });
+      expect(screen.queryByText("Link copied")).toBeNull();
+    } finally {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    }
+  });
+
+  it("Share opens the public page when neither sharing nor copying works", async () => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("no")) },
+      configurable: true,
+    });
+    const oldExec = document.execCommand;
+    document.execCommand = vi.fn().mockReturnValue(false);
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      value: { origin: original.origin, assign },
+      configurable: true,
+    });
+    try {
+      show("/my-work");
+      const button = await screen.findByRole("button", { name: "Share my work page" });
+      await waitFor(() => expect(button.disabled).toBe(false));
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(assign).toHaveBeenCalledWith(expect.stringMatching(/\/p\/.+/));
+    } finally {
+      document.execCommand = oldExec;
+      Object.defineProperty(window, "location", { value: original, configurable: true });
+    }
+  });
+
   it("says so when there is nothing finished yet", async () => {
     vi.spyOn(api, "myWork").mockResolvedValue({
       count: 0,
@@ -122,6 +172,16 @@ describe("MobilePassport", () => {
       screen.getByText("Employer attested", { selector: "span:not([data-tone])" }),
     ).toBeTruthy();
     expect(screen.getByText("Recent work")).toBeTruthy();
+    const recent = screen.getByText("Recent work").parentElement.parentElement;
+    const badges = [...recent.querySelectorAll("[data-tone]")];
+    expect(badges.length).toBe(page.rows.length);
+    const employerStat = screen.getByText("Employer attested", {
+      selector: "span:not([data-tone])",
+    });
+    expect(employerStat.nextElementSibling.textContent).toBe(
+      String(page.rows.filter((r) => r.stamp === "employer").length),
+    );
+    expect(screen.getByText(/since /)).toBeTruthy();
     expect(screen.getByText("No customer details or prices are shown on this page.")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/₹/);
     expect(screen.queryByText("Work by type")).toBeNull();

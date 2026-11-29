@@ -56,6 +56,7 @@ export default function VoiceOverlay() {
     );
   }
 
+  // FOUNDATION: MBottomSheet/Modal cannot label the scrim; en-listening draws aria-label "Close" / "बंद करें" on it
   return (
     <MBottomSheet
       open

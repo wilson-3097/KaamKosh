@@ -217,14 +217,14 @@ export function AsSaidBox({ children }) {
 }
 
 /** A pending job and its Mark received button (en-imran-pending). */
-export function PendingJobCard({ job, dateText, busy, disabled, onPaid }) {
+export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid }) {
   const t = useT();
   const pick = usePick();
   return (
     <MCard pad="16" gap="12" data-job={job.id}>
       <div style={PENDING_TOP}>
         <div style={ROW_TEXT}>
-          <span style={PENDING_NAME}>{job.customer || t("reply.noCustomer")}</span>
+          <span style={PENDING_NAME}>{title}</span>
           <span style={PENDING_LINE}>{pick.line(job.work)}</span>
           <span style={PENDING_LINE}>{dateText}</span>
         </div>

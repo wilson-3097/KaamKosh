@@ -58,6 +58,7 @@ export default {
     "w.customer.merge.none": "और कोई ग्राहक नहीं।",
     "w.customer.merge.confirm": "{from} को {into} में जोड़ें? यह वापस नहीं हो सकता।",
     "w.customer.merge.go": "जोड़ें",
+    "w.customer.amountInvalid": "रुपये में amount लिखिए।",
   },
   en: {
     "w.solo.subtitle": "{n} finished jobs · {date}",
@@ -113,5 +114,6 @@ export default {
     "w.customer.merge.none": "No other customers.",
     "w.customer.merge.confirm": "Merge {from} into {into}? This cannot be undone.",
     "w.customer.merge.go": "Merge",
+    "w.customer.amountInvalid": "Enter an amount in rupees.",
   },
 };

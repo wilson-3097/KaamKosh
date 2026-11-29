@@ -9,15 +9,29 @@ import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import WebShopJobs from "./WebShopJobs.jsx";
 
-const world = vi.hoisted(() => ({ me: null }));
+const world = vi.hoisted(() => ({ me: null, fail: null }));
 vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
 }));
 vi.mock("@/features/voice/web/MicPermissionDialog.jsx", () => ({ default: () => null }));
+// A test that sets `world.fail` to a refetch spy gets a failing jobs call.
+vi.mock("@/data/queries.js", async (original) => {
+  const real = await original();
+  return {
+    ...real,
+    useJobs: () => {
+      const live = real.useJobs();
+      return world.fail
+        ? { ...live, data: undefined, isError: true, error: new Error("x"), refetch: world.fail }
+        : live;
+    },
+  };
+});
 
 beforeEach(() => {
   freshWorld();
   setMockDelay(0);
+  world.fail = null;
 });
 afterEach(cleanup);
 
@@ -152,6 +166,17 @@ describe("WebShopJobs as a technician", () => {
   });
 });
 
+describe("WebShopJobs when the jobs fail to load", () => {
+  it("draws the failed line and Retry calls refetch", async () => {
+    await loginAsPerson("raju");
+    world.fail = vi.fn();
+    show();
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load this.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(world.fail).toHaveBeenCalled();
+  });
+});
+
 describe("WebShopJobs as a manager", () => {
   beforeEach(() => loginAsPerson("meena"));
 
@@ -229,6 +254,7 @@ describe("WebShopJobs as a manager", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Late/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByText("With you")).toBeNull();
+    expect(await screen.findByText("Team today")).toBeTruthy();
   });
 
   it("speaks Hindi: the board columns and the view control", async () => {

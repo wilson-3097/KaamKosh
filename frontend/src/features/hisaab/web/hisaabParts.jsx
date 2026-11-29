@@ -25,7 +25,12 @@ export function lastDayOf(key) {
 
 /** A `?month=` value the page accepts: well formed and not after the current month. */
 export function validMonth(raw, current) {
-  return typeof raw === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) && raw <= current;
+  return (
+    typeof raw === "string" &&
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) &&
+    raw <= current &&
+    raw >= shiftMonth(current, -59)
+  );
 }
 
 /** The months of the select, newest first, from `current` back to `oldest`. */

@@ -8,7 +8,7 @@ import { api } from "@/api/index.js";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WSearchField } from "@/components/ts/w/WFilters.jsx";
 import { useJobs } from "@/data/queries.js";
-import { failedWords } from "@/features/jobs/web/soloTable.jsx";
+import { FailedLine, failedWords, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import { jobsCount } from "@/lib/format.js";
 import { DIALOG_BUTTONS, DialogFrame } from "./FieldEditor.jsx";
@@ -89,7 +89,13 @@ export default function MergeDialog({ open, onClose, customer }) {
         <>
           <p style={TEXT}>{t("w.customer.merge.lede", { name: customer.name })}</p>
           <WSearchField value={q} onChange={setQ} label={t("w.customer.merge.search")} />
-          {shown.length === 0 ? (
+          {!jobs.data ? (
+            jobs.isError ? (
+              <FailedLine onRetry={() => jobs.refetch()} />
+            ) : (
+              <LoadingBlock height={120} />
+            )
+          ) : shown.length === 0 ? (
             <p style={TEXT}>{t("w.customer.merge.none")}</p>
           ) : (
             <div style={LIST}>

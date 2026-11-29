@@ -7,6 +7,7 @@ import { api, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { moneyJobs } from "@/lib/format.js";
 import MobileHome from "./MobileHome.jsx";
 import MobileTileList from "./MobileTileList.jsx";
 
@@ -127,6 +128,43 @@ describe("MobileHome", () => {
     expect(where).toContain("/jobs/");
     expect(where).toContain(`"decide":${card.getAttribute("data-update")}`);
     expect(where).toContain('"from":"home"');
+  });
+
+  it("a cost request on a job waiting for parts does not say work is not waiting", async () => {
+    show("/home");
+    const card = await waitFor(() => {
+      const found = document.querySelector("[data-part=cost-request]");
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(card.textContent).not.toContain("work is not waiting");
+  });
+
+  it("a cost request on a job not waiting for parts says work is not waiting", async () => {
+    const realJob = api.job.bind(api);
+    vi.spyOn(api, "job").mockImplementation(async (id) => {
+      const real = await realJob(id);
+      return { ...real, job: { ...real.job, status: "in_progress" } };
+    });
+    show("/home");
+    const card = await waitFor(() => {
+      const found = document.querySelector("[data-part=cost-request]");
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(card.textContent).toContain("work is not waiting");
+  });
+
+  it("the pending-money banner shows the total and count and links to Hisaab", async () => {
+    const real = await api.jobs();
+    const jobs = real.jobs.map((j, i) =>
+      i < 2 ? { ...j, payment: "pending", total: 1000 } : { ...j, payment: "received" },
+    );
+    vi.spyOn(api, "jobs").mockResolvedValue({ ...real, jobs });
+    show("/home");
+    const link = await screen.findByRole("link", { name: /Pending money/ });
+    expect(link.getAttribute("href")).toBe("/hisaab");
+    expect(link.textContent).toContain(moneyJobs("en", 2000, 2));
   });
 
   it("speaks Hindi as the Hindi artboard words it", async () => {

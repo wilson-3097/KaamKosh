@@ -1,7 +1,7 @@
 // web-signup: the three sign-up steps on one card with a stepper. Step 3 is drawn; steps 1 and 2 are
 // built from the same parts (the phone's signup-name and signup-otp words). The steps pass
 // `{ name, mobile, otp }` to each other in router state, as the phone does.
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { mobileDigits } from "@/components/ts/m/MField.jsx";
@@ -12,8 +12,8 @@ import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { errorWords, normaliseTeamCode, verifySignup } from "../logic.js";
+import { AuthPage } from "./AuthPage.jsx";
 import {
-  AuthPage,
   ButtonRow,
   CardHeading,
   ChoiceCard,
@@ -63,6 +63,7 @@ function steps(t, step, { name, mobile, otp }) {
 
 /** Step 1: a name and any ten digits; Next asks the API for the pretend OTP. */
 function StepName({ t, navigate, location }) {
+  const errorId = useId();
   const [name, setName] = useState(() => location.state?.name ?? "");
   const [mobile, setMobile] = useState(() => location.state?.mobile ?? "");
   const [error, setError] = useState(null);
@@ -111,6 +112,7 @@ function StepName({ t, navigate, location }) {
         label={t("w.start.mobile")}
         prefix="+91"
         help={t("w.start.anyDigits")}
+        errorId={error ? errorId : undefined}
         invalid={error?.key === "start.taken"}
       >
         <input
@@ -125,7 +127,7 @@ function StepName({ t, navigate, location }) {
           }}
         />
       </Field>
-      {error ? <ErrorLine>{t(error.key, error.vars)}</ErrorLine> : null}
+      {error ? <ErrorLine id={errorId}>{t(error.key, error.vars)}</ErrorLine> : null}
       {error?.key === "start.taken" ? (
         <WButton to="/login" state={{ mobile }} size={32}>
           {t("start.login")}
@@ -205,6 +207,7 @@ function StepOtp({ t, navigate, state }) {
 
 /** Step 3: alone, start a team or join one. Start opens the account and the session. */
 function StepKind({ t, navigate, state }) {
+  const errorId = useId();
   const { name, mobile, otp } = state;
   const { adopt } = useSession();
   const [kind, setKind] = useState("solo");
@@ -217,6 +220,7 @@ function StepKind({ t, navigate, state }) {
   const ready = !joining || teamCode !== "";
   const wrongCode = error?.key === "start.wrongTeamCode";
   const expired = error?.key === "start.otpExpired";
+  const taken = error?.key === "start.taken";
 
   const start = async () => {
     if (!ready || inFlight.current) return;
@@ -263,7 +267,12 @@ function StepKind({ t, navigate, state }) {
         ))}
       </ChoiceRow>
       {joining ? (
-        <Field label={t("w.start.teamCode")} help={t("w.start.teamHelp")} invalid={wrongCode}>
+        <Field
+          label={t("w.start.teamCode")}
+          help={t("w.start.teamHelp")}
+          errorId={error ? errorId : undefined}
+          invalid={wrongCode}
+        >
           <input
             type="text"
             maxLength={12}
@@ -272,7 +281,6 @@ function StepKind({ t, navigate, state }) {
             autoCorrect="off"
             spellCheck={false}
             placeholder={t("w.start.teamCodePlaceholder")}
-            aria-invalid={wrongCode ? "true" : undefined}
             value={code}
             style={FIELD_INPUT}
             onChange={(event) => {
@@ -282,10 +290,15 @@ function StepKind({ t, navigate, state }) {
           />
         </Field>
       ) : null}
-      {error ? <ErrorLine>{t(error.key, error.vars)}</ErrorLine> : null}
+      {error ? <ErrorLine id={errorId}>{t(error.key, error.vars)}</ErrorLine> : null}
       {expired ? (
         <WButton to="/signup" state={{ name, mobile }} size={32}>
           {t("start.startAgain")}
+        </WButton>
+      ) : null}
+      {taken ? (
+        <WButton to="/login" state={{ mobile }} size={32}>
+          {t("start.login")}
         </WButton>
       ) : null}
       <ButtonRow>

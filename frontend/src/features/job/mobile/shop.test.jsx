@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
-import { freshWorld, loginAs } from "@/api/mock/testkit.js";
+import { freshWorld, loginAs, type } from "@/api/mock/testkit.js";
 import MobileShopJobs from "@/features/jobs/mobile/MobileShopJobs.jsx";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
@@ -72,6 +72,20 @@ describe("MobileShopJobs", () => {
     expect(badges.at(-1)).toBe("Late");
     expect(badges.length).toBeGreaterThan(1);
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
+  });
+
+  it("lists the cards in the order the API sends", async () => {
+    await as("raju");
+    const expected = (await api.jobs()).jobs
+      .filter((j) => j.status !== "completed")
+      .map((j) => String(j.id));
+    const { container } = show("/jobs");
+    await waitFor(() =>
+      expect(container.querySelectorAll("a[data-job]").length).toBe(expected.length),
+    );
+    expect(
+      [...container.querySelectorAll("a[data-job]")].map((a) => a.getAttribute("data-job")),
+    ).toEqual(expected);
   });
 
   it("speaks Hindi", async () => {
@@ -174,6 +188,113 @@ describe("MobileShopJob", () => {
     show("/jobs/139");
     expect(await screen.findByText(/sent back by Meena/)).toBeTruthy();
     expect(screen.getByText(/Not needed/)).toBeTruthy();
+  });
+
+  it("shows the approved note, the estimate meta, a corrected amount, a removed update and a payment note", async () => {
+    // approved request on 139
+    await as("meena");
+    const d139 = await api.job(139);
+    const request = d139.timeline.find((i) => i.kind === "cost_request" && i.decision === null);
+    await api.decide(request.id, { decision: "yes" });
+    const first = show("/jobs/139");
+    expect(await screen.findByText(/Cost request · OK by Meena/)).toBeTruthy();
+    expect(screen.getAllByText(/not added to total/).length).toBeGreaterThan(0);
+    first.unmount();
+    cleanup();
+
+    // corrected amount and payment note on 141, then a removed update
+    await as("raju");
+    const ESTIMATE =
+      "Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.";
+    const COMPLETE =
+      "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.";
+    await type(ESTIMATE);
+    await type(COMPLETE);
+    await type("Nahi, amount barah sau hai.");
+    const second = show("/jobs/141");
+    await screen.findByText(/Amount changed by/);
+    expect((await screen.findByText("₹1,500")).style.textDecoration).toBe("line-through");
+    expect(screen.getAllByText("₹1,200").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Amount changed by Raju/)).toBeTruthy();
+    second.unmount();
+    cleanup();
+
+    const paid = await type("Sharma ji ki Swift, barah sau rupaye mil gaye", { job_id: 141 });
+    expect(paid.intent).toBe("update_job");
+    const third = show("/jobs/141");
+    expect(await screen.findByText(/Payment note · total stays/)).toBeTruthy();
+    third.unmount();
+    cleanup();
+
+    await api.undo();
+    const { container } = show("/jobs/141");
+    await screen.findAllByText(/Removed by/);
+    const removed = container.querySelector("[data-removed]");
+    expect(removed).toBeTruthy();
+    expect(removed.textContent).toMatch(/Removed/);
+    expect(removed.textContent).toMatch(/Removed by/);
+  });
+
+  it("each of the three reasons sends no with that reason", async () => {
+    for (const [label, reason] of [
+      ["Customer said no", "customer_refused"],
+      ["Amount is wrong", "wrong_amount"],
+      ["Not needed", "not_needed"],
+    ]) {
+      freshWorld();
+      await as("meena");
+      const detail = await api.job(139);
+      const request = detail.timeline.find((i) => i.kind === "cost_request" && i.decision === null);
+      const spy = vi.spyOn(api, "decide");
+      const view = show("/jobs/139", { state: { decide: request.id, from: "home" } });
+      fireEvent.click(await screen.findByRole("button", { name: label }));
+      await waitFor(() => expect(screen.getByText("HOME PAGE")).toBeTruthy());
+      expect(spy).toHaveBeenCalledWith(request.id, { decision: "no", reason });
+      spy.mockRestore();
+      view.unmount();
+      cleanup();
+    }
+  });
+
+  it("the scrim closes the sheet and goes Home without deciding", async () => {
+    await as("meena");
+    const detail = await api.job(139);
+    const request = detail.timeline.find((i) => i.kind === "cost_request" && i.decision === null);
+    const spy = vi.spyOn(api, "decide");
+    show("/jobs/139", { state: { decide: request.id, from: "home" } });
+    await screen.findByText("Why not?");
+    const scrim = document.querySelector('[data-part="scrim"]');
+    expect(scrim).toBeTruthy();
+    fireEvent.pointerDown(scrim);
+    fireEvent.click(scrim);
+    await waitFor(() => expect(screen.getByText("HOME PAGE")).toBeTruthy());
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("tapping the customer name edits it: OK sends the new name and presents the answer", async () => {
+    await as("raju");
+    const detail = await api.job(126);
+    const present = vi.fn();
+    const spy = vi.spyOn(api, "editJob");
+    show("/jobs/126", { voice: { present } });
+    fireEvent.click(await screen.findByRole("button", { name: detail.job.customer }));
+    const input = await screen.findByRole("textbox");
+    fireEvent.change(input, { target: { value: "Nair ji" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(present).toHaveBeenCalled());
+    expect(spy).toHaveBeenCalledWith(detail.job.id, { field: "customer", value: "Nair ji" });
+  });
+
+  it("an unchanged name only closes the name sheet", async () => {
+    await as("raju");
+    const detail = await api.job(126);
+    const spy = vi.spyOn(api, "editJob");
+    show("/jobs/126");
+    fireEvent.click(await screen.findByRole("button", { name: detail.job.customer }));
+    await screen.findByRole("textbox");
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it("a job that is not there goes back to the list", async () => {

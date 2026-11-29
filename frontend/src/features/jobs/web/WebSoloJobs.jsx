@@ -121,23 +121,25 @@ export default function WebSoloJobs({ now }) {
         title={t("nav.jobs")}
         subtitle={subtitle}
         actions={
-          <WButton
-            variant="secondary"
-            icon="list"
-            busy={exporter.isPending}
-            onClick={() => exporter.mutate()}
-          >
-            {t("w.solo.export")}
-          </WButton>
+          <>
+            <WButton
+              variant="secondary"
+              icon="list"
+              busy={exporter.isPending}
+              onClick={() => exporter.mutate()}
+            >
+              {t("w.solo.export")}
+            </WButton>
+            {exporter.isError ? (
+              <span role="alert" style={ALERT}>
+                {failedWords(exporter.error, t)}
+              </span>
+            ) : null}
+          </>
         }
       />
       <WColumns>
         <WMain>
-          {exporter.isError ? (
-            <span role="alert" style={ALERT}>
-              {failedWords(exporter.error, t)}
-            </span>
-          ) : null}
           <WToolbar>
             <WPillRow>
               {FILTERS.map((id) => (

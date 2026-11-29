@@ -99,8 +99,19 @@ function Entry({ last, removed = false, author, time, children, ...rest }) {
   );
 }
 
+/** The failure line of a decision: no network, or the server said no. */
+export function DecideError({ error }) {
+  const t = useT();
+  const offline = error?.code === "network";
+  return (
+    <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
+      {offline ? t("reply.network") : t("err.tryAgain")}
+    </MErrorLine>
+  );
+}
+
 /** The manager's No and OK of a cost request that waits for an answer (as on meena-home). */
-function Decide({ item, busy, failed, onApprove, onSendBack }) {
+function Decide({ item, busy, error, onApprove, onSendBack }) {
   const t = useT();
   return (
     <>
@@ -126,7 +137,7 @@ function Decide({ item, busy, failed, onApprove, onSendBack }) {
           {t("m.shop.cost.ok")}
         </MButton>
       </div>
-      {failed ? <MErrorLine icon="wifi-off">{t("reply.network")}</MErrorLine> : null}
+      {error ? <DecideError error={error} /> : null}
     </>
   );
 }
@@ -157,7 +168,7 @@ function DecisionNote({ item, now }) {
 }
 
 /** An update of the API: raju-job141 entries 2 to 5 and meena-job137's pending request. */
-function UpdateEntry({ item, detail, last, now, canDecide, busy, failed, onApprove, onSendBack }) {
+function UpdateEntry({ item, detail, last, now, canDecide, busy, error, onApprove, onSendBack }) {
   const t = useT();
   const { lang } = useLang();
   const { job, changes = [] } = detail;
@@ -262,7 +273,7 @@ function UpdateEntry({ item, detail, last, now, canDecide, busy, failed, onAppro
         <Decide
           item={item}
           busy={busy}
-          failed={failed}
+          error={error}
           onApprove={onApprove}
           onSendBack={onSendBack}
         />
@@ -290,7 +301,8 @@ export default function Timeline({
   now,
   canDecide = false,
   busyId = null,
-  failedId = null,
+  error = null,
+  errorId = null,
   onApprove,
   onSendBack,
 }) {
@@ -344,7 +356,7 @@ export default function Timeline({
         now={now}
         canDecide={canDecide}
         busy={busyId === item.id}
-        failed={failedId === item.id}
+        error={errorId === item.id ? error : null}
         onApprove={onApprove}
         onSendBack={onSendBack}
       />

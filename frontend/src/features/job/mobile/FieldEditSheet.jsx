@@ -2,7 +2,7 @@
 // the amount. It is not drawn, so it is built from the kit: a bottom sheet above the keyboard, one
 // labelled field and OK. Mount it only while it is open: the field starts from the value as it is.
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/api";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine, MField, MTextInput } from "@/components/ts/m/MField.jsx";
@@ -25,6 +25,11 @@ export default function FieldEditSheet({ job, field, current, onClose }) {
   const inset = useKeyboardInset();
   const { present } = useVoice();
   const [value, setValue] = useState(current);
+  const inputRef = useRef(null);
+  // Focus without scrolling: the sheet is still sliding up, and a scroll would shift the column.
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
   const label = t(LABEL_KEY[field]);
   const isAmount = field === "amount";
 
@@ -59,7 +64,7 @@ export default function FieldEditSheet({ job, field, current, onClose }) {
           <MTextInput
             value={value}
             onChange={change}
-            autoFocus
+            ref={inputRef}
             autoComplete="off"
             enterKeyHint="done"
             inputMode={isAmount ? "numeric" : undefined}
@@ -67,7 +72,7 @@ export default function FieldEditSheet({ job, field, current, onClose }) {
           />
         </MField>
         {save.isError ? (
-          <MErrorLine icon="wifi-off">
+          <MErrorLine icon={save.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
             {save.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
           </MErrorLine>
         ) : null}

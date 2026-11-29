@@ -8,10 +8,12 @@ import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
+import { LISTEN_SECONDS, useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import { readStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
-import { pickEngine } from "@/speech/capabilities.js";
+import { micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import { AnswerCard, Chips, Composer, IntroCard, UserBubble } from "./chatParts.jsx";
@@ -29,9 +31,11 @@ export default function MobileAsk() {
   const { me } = useSession();
   const queryClient = useQueryClient();
   const chat = useChat();
+  const voice = useVoice();
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
   const recording = useRef(null);
+  const hardStop = useRef(null);
   const [draft, setDraft] = useState("");
   const [listening, setListening] = useState(false);
   const [micFailed, setMicFailed] = useState(null);
@@ -76,7 +80,13 @@ export default function MobileAsk() {
   }, [messages.length, waiting]);
 
   // Leaving the page closes an open mic.
-  useEffect(() => () => recording.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      clearTimeout(hardStop.current);
+      recording.current?.cancel();
+    },
+    [],
+  );
 
   function send(text) {
     const said = String(text ?? "").trim();
@@ -84,7 +94,7 @@ export default function MobileAsk() {
     ask.mutate({ text: said });
   }
 
-  function toggleMic() {
+  async function toggleMic() {
     const kind = pickEngine(me?.mode);
     // No microphone path here: the mic hands the person the text box.
     if (!kind) {
@@ -96,12 +106,23 @@ export default function MobileAsk() {
       return;
     }
     if (ask.isPending) return;
+    // First use on this device: the voice loop's own explainer comes before the browser asks.
+    if (!readStored("kk.micAsked") && (await micPermission()) !== "granted") {
+      voice.startListening();
+      return;
+    }
     setMicFailed(null);
     const handle = ENGINES[kind]({ lang: lang === "en" ? "en-IN" : "hi-IN" });
     recording.current = handle;
     setListening(true);
+    // A recorder keeps recording until told: the mic stops itself after the voice loop's limit.
+    clearTimeout(hardStop.current);
+    hardStop.current = setTimeout(() => {
+      recording.current?.stop().catch(() => {});
+    }, LISTEN_SECONDS * 1000);
     handle.result.then(
       (result) => {
+        clearTimeout(hardStop.current);
         recording.current = null;
         setListening(false);
         if (kind === "recorder") {
@@ -117,6 +138,7 @@ export default function MobileAsk() {
         else setMicFailed("voice.notHeard");
       },
       (error) => {
+        clearTimeout(hardStop.current);
         recording.current = null;
         setListening(false);
         if (error?.code === "cancelled") return;

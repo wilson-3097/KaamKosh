@@ -165,10 +165,18 @@ describe("MobileOtp", () => {
     typeOtp("9999");
     expect(await screen.findByText("Wrong OTP. Please try again.")).toBeTruthy();
     expect(digits()[0].getAttribute("aria-invalid")).toBe("true");
+    expect(digits()).toContain(document.activeElement);
     session.login.mockRejectedValue(apiError("bad_login"));
-    fireEvent.change(digits()[0], { target: { value: "5" } });
+    fireEvent.change(digits()[3], { target: { value: "95" } });
     expect(digits().map((box) => box.value)).toEqual(["5", "", "", ""]);
     expect(screen.queryByText("Wrong OTP. Please try again.")).toBeNull();
+  });
+
+  it("says Try again on a server error", async () => {
+    session.login.mockRejectedValue(apiError("server_error"));
+    show(entry);
+    typeOtp("1111");
+    expect(await screen.findByText("Try again.")).toBeTruthy();
   });
 
   it("names the wait in minutes, and a lost network is the line alone", async () => {
@@ -191,7 +199,9 @@ describe("MobileOtp", () => {
 
   it("moves with the arrow keys, goes back on Backspace and takes a paste", () => {
     show(entry);
-    typeOtp("12");
+    fireEvent.change(digits()[0], { target: { value: "1" } });
+    expect(document.activeElement).toBe(digits()[1]);
+    typeOtp("2");
     expect(digits().map((box) => box.value)).toEqual(["1", "2", "", ""]);
     fireEvent.keyDown(digits()[2], { key: "Backspace" });
     expect(digits().map((box) => box.value)).toEqual(["1", "", "", ""]);
@@ -229,6 +239,28 @@ describe("MobileSignupName", () => {
     fireEvent.click(next);
     await waitFor(() => expect(here.path).toBe("/signup/otp"));
     expect(here.state).toEqual({ name: "Asha", mobile: "9111111111", otp: "4821" });
+  });
+
+  it("a bad number and a server error each get their own line", async () => {
+    adapt({
+      signup: () => {
+        throw apiError("bad_request");
+      },
+    });
+    show("/signup");
+    fill("Asha", "9111111111");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("This number will not work. Use another.")).toBeTruthy();
+    cleanup();
+    adapt({
+      signup: () => {
+        throw apiError("server_error");
+      },
+    });
+    show("/signup");
+    fill("Asha", "9111111111");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Try again.")).toBeTruthy();
   });
 
   it("shows step 1 of 3 and the any-digits helper", () => {

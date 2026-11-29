@@ -111,6 +111,44 @@ describe("MobileAsk", () => {
     expect(order.map((n) => n.getAttribute("data-part"))).toEqual(["question", "answer"]);
   });
 
+  it("a table answer draws bars with the work-type words", async () => {
+    // The thread comes from the server: an answer whose rows carry work-type ids, as the live API sends.
+    vi.spyOn(api, "chat").mockResolvedValue({
+      messages: [
+        {
+          id: 1,
+          role: "app",
+          text: "By work.",
+          reply: { en: "By work.", hi: "काम से।" },
+          result: {
+            kind: "table",
+            period: { from: "2026-10-01", to: "2026-10-31" },
+            measure: "earned",
+            rows: [
+              { label: "mcb_fuse", jobs: 2, value: 900 },
+              { label: "fan", jobs: 1, value: 300 },
+            ],
+          },
+          at: "2026-11-01T10:00:00.000Z",
+        },
+      ],
+    });
+    show(<MobileAsk />);
+    await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
+    expect(screen.getByText("MCB and fuse")).toBeTruthy();
+    expect(screen.queryByText("mcb_fuse")).toBeNull();
+  });
+
+  it("a series answer draws one bar per month", async () => {
+    show(<MobileAsk />);
+    const input = await screen.findByPlaceholderText("Ask about your money");
+    fireEvent.change(input, { target: { value: "har mahine kitna kamaya" } });
+    fireEvent.submit(input.closest("form"));
+    await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
+    expect(document.querySelector("[data-part=bars]").children.length).toBe(2);
+    expect(document.querySelector("[data-part=bars]").textContent).toBe("Oct₹800Nov₹3,950");
+  });
+
   it("a chip sends its own words", async () => {
     show(<MobileAsk />);
     const spy = vi.spyOn(api, "ask");

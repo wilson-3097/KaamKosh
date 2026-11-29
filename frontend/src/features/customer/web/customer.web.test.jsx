@@ -141,6 +141,79 @@ describe("WebCustomer", () => {
     );
   });
 
+  it("shows the refusal line in the merge dialog", async () => {
+    vi.spyOn(api, "mergeCustomer").mockRejectedValue({ code: "not_found" });
+    show("/customers/1");
+    fireEvent.click(await screen.findByRole("button", { name: "Merge customer" }));
+    const dialog = await screen.findByRole("dialog");
+    const choice = await waitFor(() => {
+      const found = within(dialog)
+        .getAllByRole("button")
+        .find((button) => /jobs?$/.test(button.textContent ?? ""));
+      expect(found).toBeTruthy();
+      return found;
+    });
+    fireEvent.click(choice);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Merge" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("Please try again.");
+    vi.restoreAllMocks();
+  });
+
+  it("puts the keyboard in the panel's Sentence box for the pencils the API cannot edit", async () => {
+    show("/customers/1");
+    for (const label of ["Finding", "Work done", "Payment", "Parts cost"]) {
+      fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Sentence" })),
+      );
+      document.activeElement.blur();
+    }
+  });
+
+  it("draws a failed line with Retry when the selected job cannot be read", async () => {
+    const page = await api.customer(1);
+    const second = page.jobs[1];
+    vi.spyOn(api, "job").mockRejectedValue({ code: "network" });
+    show(`/customers/1?job=${second.id}`);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not load this.");
+    expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it("drops the ?job when the selected job is not found", async () => {
+    const page = await api.customer(1);
+    const second = page.jobs[1];
+    vi.spyOn(api, "job").mockRejectedValue({ code: "not_found" });
+    show(`/customers/1?job=${second.id}`);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/customers/1"));
+    expect(await screen.findByText("Selected job")).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it("draws a failed line with Retry in the merge dialog when customers cannot load", async () => {
+    show("/customers/1");
+    const open = await screen.findByRole("button", { name: "Merge customer" });
+    vi.spyOn(api, "jobs").mockRejectedValue({ code: "network" });
+    fireEvent.click(open);
+    const dialog = await screen.findByRole("dialog");
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("Could not load this.");
+    expect(within(dialog).getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(within(dialog).queryByText("No other customers.")).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("returns focus to the Amount pencil after the editor closes", async () => {
+    show("/customers/1");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Amount" }));
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Amount" }), { key: "Escape" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Amount" })),
+    );
+  });
+
   it("sends an unknown customer to /jobs", async () => {
     show("/customers/9999");
     expect(await screen.findByText("the jobs list")).toBeTruthy();
@@ -155,6 +228,24 @@ describe("WebCustomer", () => {
 });
 
 describe("WebSoloJob", () => {
+  it("shows the Selected job card alone for a job with no customer", async () => {
+    const { jobs } = await api.jobs();
+    const real = await api.job(jobs[0].id);
+    vi.spyOn(api, "job").mockResolvedValue({
+      ...real,
+      job: { ...real.job, customer_id: null, customer: null },
+    });
+    show(`/jobs/${jobs[0].id}`);
+    expect(await screen.findByText("Selected job")).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("link", { name: "Jobs" })
+        .some((link) => link.getAttribute("href") === "/jobs"),
+    ).toBe(true);
+    expect(screen.getByTestId("where").textContent).toBe(`/jobs/${jobs[0].id}`);
+    vi.restoreAllMocks();
+  });
+
   it("redirects a job with a customer to the customer page", async () => {
     const { jobs } = await api.jobs();
     const job = jobs.find((item) => item.customer_id);

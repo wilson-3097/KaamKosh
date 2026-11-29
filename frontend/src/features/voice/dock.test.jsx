@@ -384,7 +384,9 @@ describe("VoicePanel", () => {
     const region = screen.getByRole("region", { name: "Voice" });
     expect(region.querySelector('[data-panel-body="listening"]')).not.toBeNull();
     expect(container.querySelector("input")).toBeNull();
-    expect(screen.queryByText("Space")).toBeNull();
+    expect(screen.queryByText("speak / stop")).toBeNull();
+    expect(screen.queryByText("Ctrl Z")).toBeNull();
+    expect(screen.getAllByText("Space")).toHaveLength(1);
     expect(screen.queryByText("Job 141 · Sharma ji · Swift")).toBeNull();
   });
 

@@ -187,7 +187,9 @@ export function OtpBoxes64({
     }
     if (error) {
       // After a wrong OTP the next digit starts a new entry.
-      const fresh = digits.slice(0, LENGTH);
+      const typed =
+        value[index] && digits.length > 1 && digits[0] === value[index] ? digits.slice(1) : digits;
+      const fresh = typed.slice(0, LENGTH);
       onChange(fresh);
       focusAt(fresh.length);
       if (fresh.length === LENGTH) onComplete?.(fresh);

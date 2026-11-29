@@ -61,7 +61,6 @@ export default function MobileOtp() {
         autoFocus
         value={otp}
         error={wrong}
-        disabled={busy}
         onChange={(next) => {
           setOtp(next);
           setError(null);

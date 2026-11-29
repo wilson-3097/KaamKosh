@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { WBackLink } from "@/components/ts/w/WBackLink.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
@@ -51,7 +52,8 @@ export default function WebShopJob({ now }) {
   const location = useLocation();
   const query = useJob(jobId);
   const detail = query.data;
-  const [removedShown, setRemovedShown] = useState(null);
+  const [removed, setRemoved] = useState({ id: null, shown: null });
+  const removedShown = removed.id === jobId ? removed.shown : null;
   const today = useMemo(() => now ?? new Date(), [now]);
   const back = { to: backAddress(location), label: t("nav.jobCards") };
 
@@ -62,7 +64,7 @@ export default function WebShopJob({ now }) {
   if (!detail) {
     return (
       <WebShell>
-        <WPageHead title="" back={back} />
+        <WBackLink to={back.to}>{back.label}</WBackLink>
         <WColumns>
           <WMain>
             {query.isError ? (
@@ -82,6 +84,9 @@ export default function WebShopJob({ now }) {
   const { job, neighbors, earlier = [] } = detail;
   const hasRemoved = (detail.timeline ?? []).some((item) => item.deleted_at);
   const showRemoved = removedShown ?? hasRemoved;
+  const shownCount = timelineOf(detail, { showRemoved }).filter(
+    (item) => item.kind !== "opened",
+  ).length;
   const names = [job.customer, job.vehicle].filter(Boolean).join(" · ");
   const sub = [
     plateLabel(job.plate_last4),
@@ -190,17 +195,19 @@ export default function WebShopJob({ now }) {
                     size={32}
                     icon="list"
                     aria-pressed={showRemoved ? "true" : "false"}
-                    onClick={() => setRemovedShown(!showRemoved)}
+                    onClick={() => setRemoved({ id: jobId, shown: !showRemoved })}
                   >
                     {t("w.job.showRemoved")}
                   </WButton>
                 ) : null
               }
             />
-            {detail.timeline?.length || job.confirmed ? (
+            {shownCount > 0 ? (
               <WebTimeline detail={detail} showRemoved={showRemoved} now={today} />
             ) : (
-              <span style={COMPLAINT_META}>{t("w.job.noUpdates")}</span>
+              <span style={COMPLAINT_META}>
+                {hasRemoved && !showRemoved ? t("w.job.removedHidden") : t("w.job.noUpdates")}
+              </span>
             )}
           </WCard>
         </WMain>

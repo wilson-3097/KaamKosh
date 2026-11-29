@@ -35,6 +35,7 @@ export default {
     "w.job.updatesSub": "हर update, जैसा बोला, किसने और कब",
     "w.job.showRemoved": "हटाए हुए दिखाएँ",
     "w.job.noUpdates": "अभी कोई update नहीं है।", // not drawn
+    "w.job.removedHidden": "हटाए हुए updates छिपे हैं।", // not drawn
     "w.job.charged": "लिया",
     "w.job.paymentNote": "पेमेंट नोट",
     "w.job.partsCost": "सामान का खर्च",
@@ -86,6 +87,7 @@ export default {
     "w.job.updatesSub": "Every update, as said, with who and when",
     "w.job.showRemoved": "Show removed",
     "w.job.noUpdates": "No updates yet.", // not drawn
+    "w.job.removedHidden": "Removed updates are hidden.", // not drawn
     "w.job.charged": "Charged",
     "w.job.paymentNote": "Payment note",
     "w.job.partsCost": "Parts cost",

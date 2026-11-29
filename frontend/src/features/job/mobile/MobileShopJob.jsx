@@ -1,15 +1,17 @@
 // /jobs/:id for a team (technician or manager) on the phone: the job and its updates
 // (raju-job141), and the reasons sheet a manager's "No" opens (meena-job137).
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
-import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
+import { MErrorLine, MField, MTextInput } from "@/components/ts/m/MField.jsx";
 import { MFieldRow, MRowList } from "@/components/ts/m/MRowList.jsx";
-import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
+import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
+import { PageTitle24, SectionTitle17, SheetTitle22 } from "@/components/ts/m/MTitles.jsx";
+import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { useJob } from "@/data/queries.js";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
@@ -31,14 +33,6 @@ const BADGES = { display: "flex", flexWrap: "wrap", gap: "6px" };
 // Undrawn states (ARCHITECTURE 10.18).
 const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-const FAILED_LINE = {
-  display: "flex",
-  alignItems: "center",
-  gap: "8px",
-  color: "var(--danger-text)",
-  fontSize: "16px",
-  fontWeight: "500",
-};
 
 // The status badge as drawn: tone and icon; the word is the strings key "status.<status>".
 const STATUS = {
@@ -73,10 +67,9 @@ function LoadFailed({ error, onRetry }) {
   const offline = error?.code === "network";
   return (
     <div style={FAILED}>
-      <div role="alert" style={FAILED_LINE}>
-        <Icon name={offline ? "wifi-off" : "triangle-alert"} size={18} strokeWidth={1.75} />
+      <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
         {offline ? t("err.network") : t("err.notLoaded")}
-      </div>
+      </MErrorLine>
       <MButton variant="secondary" size="48" onClick={onRetry}>
         {t("action.retry")}
       </MButton>
@@ -85,12 +78,13 @@ function LoadFailed({ error, onRetry }) {
 }
 
 /** The job, its fields and its updates (the part of the page that needs the data). */
-function JobBody({ detail, canDecide, onApprove, onSendBack, busyId, failedId }) {
+function JobBody({ detail, canDecide, onApprove, onSendBack, onEditName, busyId, error, errorId }) {
   const t = useT();
   const { lang } = useLang();
   const { job } = detail;
+  const rest = [job.vehicle].filter(Boolean);
   const title =
-    [job.customer, job.vehicle].filter(Boolean).join(" · ") ||
+    [job.customer, ...rest].filter(Boolean).join(" · ") ||
     pickLine(lang, job.work) ||
     t("m.shop.job.number", { n: job.number });
   const plate = plateLabel(job.plate_last4);
@@ -124,7 +118,23 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, busyId, failedId })
     <>
       <div style={HEADER}>
         <span style={NUMBER}>{t("m.shop.job.number", { n: job.number })}</span>
-        <PageTitle24>{title}</PageTitle24>
+        <PageTitle24>
+          {job.customer ? (
+            <>
+              <button
+                type="button"
+                className="kk-btn-reset"
+                style={{ font: "inherit", color: "inherit" }}
+                onClick={onEditName}
+              >
+                {job.customer}
+              </button>
+              {rest.length > 0 ? ` · ${rest.join(" · ")}` : ""}
+            </>
+          ) : (
+            title
+          )}
+        </PageTitle24>
         {plate ? <span style={PLATE}>{plate}</span> : null}
       </div>
       <div style={BADGES}>
@@ -163,11 +173,69 @@ function JobBody({ detail, canDecide, onApprove, onSendBack, busyId, failedId })
         detail={detail}
         canDecide={canDecide}
         busyId={busyId}
-        failedId={failedId}
+        error={error}
+        errorId={errorId}
         onApprove={onApprove}
         onSendBack={onSendBack}
       />
     </>
+  );
+}
+
+/** The sheet that edits the customer's name (tap the title): OK saves, the reply sheet has Undo. */
+function NameSheet({ job, onClose }) {
+  const t = useT();
+  const titleId = useId();
+  const inset = useKeyboardInset();
+  const { present } = useVoice();
+  const [value, setValue] = useState(job.customer ?? "");
+  const save = useMutation({
+    mutationFn: (next) => api.editJob(job.id, { field: "customer", value: next }),
+    onSuccess: (response) => {
+      onClose();
+      present(response);
+    },
+  });
+  function submit(event) {
+    event.preventDefault();
+    const text = value.trim();
+    if (!text || text === job.customer) {
+      onClose();
+      return;
+    }
+    if (!save.isPending) save.mutate(text);
+  }
+  return (
+    <MBottomSheet open onClose={onClose} gap="14px" labelledBy={titleId} keyboardInset={inset}>
+      <SheetTitle22 id={titleId}>{t("reply.fact.customer")}</SheetTitle22>
+      <form
+        onSubmit={submit}
+        noValidate
+        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+      >
+        <MField label={t("reply.fact.customer")}>
+          <MTextInput
+            autoFocus
+            maxLength={80}
+            enterKeyHint="done"
+            autoComplete="off"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </MField>
+        {save.isError ? (
+          <MErrorLine icon={save.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
+            {save.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
+          </MErrorLine>
+        ) : null}
+        <MButton type="submit" variant="primary" size="56" busy={save.isPending}>
+          {t("action.ok")}
+        </MButton>
+        <MButton variant="ghost" onClick={onClose}>
+          {t("action.cancel")}
+        </MButton>
+      </form>
+    </MBottomSheet>
   );
 }
 
@@ -196,11 +264,11 @@ export default function MobileShopJob() {
     onSuccess: (response) => {
       present(response);
       setDeciding(null);
-      if (fromHome) navigate("/home", { replace: true });
     },
   });
+  const [editing, setEditing] = useState(false);
   const busyId = decide.isPending ? decide.variables?.updateId : null;
-  const failedId = decide.isError ? decide.variables?.updateId : null;
+  const errorId = decide.isError ? decide.variables?.updateId : null;
 
   // Not this shop's job (403) reads the same as no such job (404).
   const gone = query.error?.code === "not_found" || query.error?.code === "not_allowed";
@@ -236,11 +304,30 @@ export default function MobileShopJob() {
       who={who}
       amount={money(target.amount ?? 0)}
       busy={decide.isPending}
-      failed={decide.isError}
-      onPick={(reason) => decide.mutate({ updateId: target.id, body: { decision: "no", reason } })}
+      error={decide.error}
+      onPick={(reason) =>
+        decide.mutate(
+          { updateId: target.id, body: { decision: "no", reason } },
+          {
+            onSuccess: () => {
+              if (fromHome) navigate("/home", { replace: true });
+            },
+          },
+        )
+      }
       onClose={closeSheet}
     />
   ) : null;
+
+  const overlay =
+    sheet || editing ? (
+      <>
+        {sheet}
+        {editing && detail ? (
+          <NameSheet job={detail.job} onClose={() => setEditing(false)} />
+        ) : null}
+      </>
+    ) : null;
 
   let content;
   if (detail) {
@@ -249,9 +336,14 @@ export default function MobileShopJob() {
         detail={detail}
         canDecide={manager}
         busyId={busyId}
-        failedId={failedId}
+        error={target ? null : decide.error}
+        errorId={errorId}
+        onEditName={() => setEditing(true)}
         onApprove={(item) => decide.mutate({ updateId: item.id, body: { decision: "yes" } })}
-        onSendBack={(item) => setDeciding(item.id)}
+        onSendBack={(item) => {
+          decide.reset();
+          setDeciding(item.id);
+        }}
       />
     );
   } else if (query.isError) {
@@ -264,10 +356,10 @@ export default function MobileShopJob() {
     <MobileShell
       body={BODY}
       footer={<VoiceDock screen="job" jobId={jobId} hint={t("voice.hint.job")} />}
-      overlay={sheet}
+      overlay={overlay}
     >
       <MBackLink to={fromHome ? "/home" : "/jobs"}>
-        {t(fromHome ? "m.shop.back.home" : "m.shop.back.jobs")}
+        {t(fromHome ? "nav.home" : "m.shop.back.jobs")}
       </MBackLink>
       {content}
     </MobileShell>

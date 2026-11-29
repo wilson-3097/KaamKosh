@@ -229,11 +229,15 @@ describe("WebHome", () => {
     const owed = jobs.filter((job) => job.payment === "pending");
     const sum = owed.reduce((all, job) => all + job.total, 0);
     expect(await screen.findByText("Pending money")).toBeTruthy();
-    await waitFor(() => {
-      expect(document.querySelectorAll("[data-pending]")).toHaveLength(owed.length);
+    await waitFor(() =>
+      expect(document.querySelectorAll("[data-pending]")).toHaveLength(owed.length),
+    );
+    if (owed.length === 0) {
+      expect(await screen.findByText("No job has money pending.")).toBeTruthy();
+      expect(screen.queryByText(money(0))).toBeNull();
+    } else {
       expect(screen.getByText(money(sum))).toBeTruthy();
-    });
-    if (owed.length === 0) expect(screen.getByText("No job has money pending.")).toBeTruthy();
+    }
   });
 
   it("lists each pending job as number, customer and vehicle, amount", async () => {
@@ -266,6 +270,74 @@ describe("WebHome", () => {
     expect(screen.getByRole("link", { name: "सारे job card" })).toBeTruthy();
     expect(screen.getByText("आज की team")).toBeTruthy();
     expect(screen.getByText("पैसा बाक़ी")).toBeTruthy();
+  });
+
+  it("says nothing is waiting for an OK when no job is, with no OK all", async () => {
+    const real = await api.summary();
+    vi.spyOn(api, "summary").mockResolvedValue({
+      ...real,
+      to_confirm: [],
+      counts: { ...real.counts, to_confirm: 0 },
+    });
+    show(<WebHome />);
+    expect(await screen.findByText("Nothing is waiting for your OK.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^OK all/ })).toBeNull();
+  });
+
+  it("every button waits while a cost decision is on its way", async () => {
+    show(<WebHome />);
+    const [row] = await requestRows();
+    vi.spyOn(api, "decide").mockReturnValue(new Promise(() => {}));
+    fireEvent.click(within(row).getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(within(row).getByRole("button", { name: "No" }).disabled).toBe(true),
+    );
+    for (const button of screen.getAllByRole("button", { name: /^(No|OK)$/ })) {
+      expect(button.disabled).toBe(true);
+    }
+    for (const box of screen.getAllByRole("checkbox")) expect(box.disabled).toBe(true);
+  });
+
+  it("picking a reason does not drop the keyboard focus on the page", async () => {
+    show(<WebHome />);
+    const [row] = await requestRows();
+    fireEvent.click(within(row).getByRole("button", { name: "No" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Not needed" }));
+    await waitFor(() =>
+      expect(within(row).getByRole("button", { name: "No" }).disabled).toBe(false),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("shows a still block, not the empty line, while the cost requests load", async () => {
+    vi.spyOn(api, "job").mockReturnValue(new Promise(() => {}));
+    show(<WebHome />);
+    const title = await screen.findByText("Cost requests");
+    const card = title.closest("[data-card]");
+    await waitFor(() => expect(within(card).getByRole("status")).toBeTruthy());
+    expect(screen.queryByText("No cost request is waiting.")).toBeNull();
+  });
+
+  it("says so, with Retry, when the cost requests cannot be loaded", async () => {
+    vi.spyOn(api, "job").mockRejectedValue(net());
+    show(<WebHome />);
+    const title = await screen.findByText("Cost requests");
+    const card = title.closest("[data-card]");
+    expect(await within(card).findByText("Could not load this.")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.queryByText("No cost request is waiting.")).toBeNull();
+  });
+
+  it("words the reasons in Hindi", async () => {
+    show(<WebHome />, { lang: "hi" });
+    const [row] = await requestRows();
+    fireEvent.click(within(row).getByRole("button", { name: "नहीं" }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Customer ने मना किया", "Amount ग़लत है", "ज़रूरत नहीं"]);
   });
 
   it("says so, with Retry, when the numbers cannot be loaded", async () => {

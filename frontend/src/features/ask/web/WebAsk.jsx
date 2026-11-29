@@ -48,6 +48,7 @@ export default function WebAsk() {
   const chat = useChat();
   const inputRef = useRef(null);
   const recording = useRef(null);
+  const mounted = useRef(false);
   const arrived = useRef(null);
   const seen = useRef(null);
   const [draft, setDraft] = useState("");
@@ -97,14 +98,21 @@ export default function WebAsk() {
     ask.mutate({ text: said });
   }
 
-  // A question handed over by the Hisaab panel is sent once; a mic tap there only wants the box.
+  // A question handed over by the Hisaab panel is sent once; a mic tap there starts listening.
   // biome-ignore lint/correctness/useExhaustiveDependencies: one send per arrival, keyed by the location
   useEffect(() => {
     if (arrived.current === location.key) return;
     const state = location.state;
-    if (!state?.question && !state?.focus) return;
+    if (!state?.question && !state?.focus && !state?.listen) return;
     arrived.current = location.key;
-    if (state.question) ask.mutate({ text: state.question });
+    if (state.question) {
+      // Held in the box, so a failed send leaves the words there.
+      setDraft(state.question);
+      ask.mutate({ text: state.question });
+    } else if (state.listen)
+      setTimeout(() => {
+        if (mounted.current) toggleMic();
+      }, 0);
     else inputRef.current?.focus();
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.key]);
@@ -119,13 +127,20 @@ export default function WebAsk() {
   }, [messages.length, waiting]);
 
   // Leaving the page closes an open mic.
-  useEffect(() => () => recording.current?.cancel(), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      recording.current?.cancel();
+    };
+  }, []);
 
   function toggleMic() {
     const kind = pickEngine(me?.mode);
     // No microphone path here: the mic hands the person the text box.
     if (!kind) {
       inputRef.current?.focus();
+      setMicFailed("voice.panel.noMic");
       return;
     }
     if (recording.current) {

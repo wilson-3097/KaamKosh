@@ -9,7 +9,7 @@ import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import WebShopJob from "./WebShopJob.jsx";
 
-const world = vi.hoisted(() => ({ me: null, detail: null }));
+const world = vi.hoisted(() => ({ me: null, detail: null, fail: null }));
 vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
 }));
@@ -21,6 +21,15 @@ vi.mock("@/data/queries.js", async (original) => {
     ...real,
     useJob: (id) => {
       const live = real.useJob(id);
+      if (world.fail) {
+        return {
+          ...live,
+          data: undefined,
+          isError: true,
+          error: new Error("x"),
+          refetch: world.fail,
+        };
+      }
       return world.detail ? { ...live, data: world.detail, error: null, isError: false } : live;
     },
   };
@@ -30,6 +39,7 @@ beforeEach(async () => {
   freshWorld();
   setMockDelay(0);
   world.detail = null;
+  world.fail = null;
   const { token: _token, ...me } = await loginAs("raju");
   world.me = me;
 });
@@ -373,5 +383,15 @@ describe("WebShopJob on the mock world", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true),
     );
+  });
+});
+
+describe("WebShopJob when the job fails to load", () => {
+  it("draws the failed line and Retry calls refetch", async () => {
+    world.fail = vi.fn();
+    show();
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load this.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(world.fail).toHaveBeenCalled();
   });
 });

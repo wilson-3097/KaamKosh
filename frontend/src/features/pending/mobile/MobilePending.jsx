@@ -1,5 +1,6 @@
 // /pending on a phone (a solo worker, and a manager): imran-pending.
 import { useMutation } from "@tanstack/react-query";
+import { Fragment } from "react";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
@@ -14,6 +15,7 @@ import {
   QuietLine,
 } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
+import { useIsTeam } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
@@ -32,7 +34,7 @@ export default function MobilePending() {
   const query = useJobs();
   const jobs = query.data?.jobs;
   const pending = pendingOf(jobs ?? []);
-  const first = pending.jobs[0];
+  const team = useIsTeam();
 
   const paid = useMutation({
     mutationFn: (id) => api.markPaid(id),
@@ -40,10 +42,7 @@ export default function MobilePending() {
     onSuccess: (response) => present(response),
   });
 
-  const hint =
-    first?.customer && first.total > 0
-      ? t("m.solo.pendingHint", { name: first.customer, amount: first.total })
-      : t("voice.hint.jobs");
+  const hint = t("voice.hint.pending");
 
   let content;
   if (!jobs && query.isError) {
@@ -62,20 +61,24 @@ export default function MobilePending() {
           </span>
         </div>
         {pending.jobs.map((job) => (
-          <PendingJobCard
-            key={job.id}
-            job={job}
-            dateText={weekdayDate(lang, job.completed_at ?? job.at)}
-            busy={paid.isPending && paid.variables === job.id}
-            disabled={paid.isPending}
-            onPaid={(id) => paid.mutate(id)}
-          />
+          <Fragment key={job.id}>
+            <PendingJobCard
+              job={job}
+              title={[job.customer || t("reply.noCustomer"), team ? job.vehicle : null]
+                .filter(Boolean)
+                .join(" · ")}
+              dateText={weekdayDate(lang, job.completed_at ?? job.at)}
+              busy={paid.isPending && paid.variables === job.id}
+              disabled={paid.isPending}
+              onPaid={(id) => paid.mutate(id)}
+            />
+            {paid.isError && paid.variables === job.id ? (
+              <MErrorLine icon={paid.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
+                {paid.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
+              </MErrorLine>
+            ) : null}
+          </Fragment>
         ))}
-        {paid.isError ? (
-          <MErrorLine icon="wifi-off">
-            {paid.error?.code === "network" ? t("reply.network") : t("err.tryAgain")}
-          </MErrorLine>
-        ) : null}
       </>
     );
   }

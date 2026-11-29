@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, setMockDelay } from "@/api";
@@ -43,21 +44,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function show({ lang = "en", entry = "/ask" } = {}) {
+function show({ lang = "en", entry = "/ask", strict = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrap = strict ? StrictMode : ({ children }) => children;
   return render(
-    <QueryClientProvider client={client}>
-      <LanguageProvider initial={lang}>
-        <MemoryRouter initialEntries={[entry]}>
-          <StaticVoice name="idle">
-            <Routes>
-              <Route path="/ask" element={<WebAsk />} />
-              <Route path="/hisaab" element={<p>the hisaab page</p>} />
-            </Routes>
-          </StaticVoice>
-        </MemoryRouter>
-      </LanguageProvider>
-    </QueryClientProvider>,
+    <Wrap>
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial={lang}>
+          <MemoryRouter initialEntries={[entry]}>
+            <StaticVoice name="idle">
+              <Routes>
+                <Route path="/ask" element={<WebAsk />} />
+                <Route path="/hisaab" element={<p>the hisaab page</p>} />
+              </Routes>
+            </StaticVoice>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>
+    </Wrap>,
   );
 }
 
@@ -194,6 +198,83 @@ describe("WebAsk", () => {
     expect(within(card).getByText("Nov 1 – 28 · 11 jobs")).toBeTruthy();
   });
 
+  it("table of customers: the first column is headed Customer, not Type", async () => {
+    const messages = [
+      { id: 20, role: "user", text: "kiska baaki", reply: null, result: null, at: "x" },
+      {
+        id: 21,
+        role: "app",
+        text: "t",
+        reply: { en: "Two people owe you.", hi: "दो लोग बाकी हैं।" },
+        result: {
+          kind: "table",
+          period: { ...PERIOD },
+          measure: "pending",
+          rows: [
+            { label: "Mehta ji", jobs: 1, value: 2400 },
+            { label: "Bose ji", jobs: 1, value: 1400 },
+          ],
+        },
+        at: "x",
+      },
+    ];
+    vi.spyOn(api, "chat").mockResolvedValue({ messages });
+    show();
+    const card = (await screen.findByText("Two people owe you.")).closest("[data-part=answer]");
+    expect(within(card).getByRole("columnheader", { name: "Customer" })).toBeTruthy();
+    expect(within(card).queryByRole("columnheader", { name: "Type" })).toBeNull();
+  });
+
+  it("table of technicians (manager): the first column is headed Technician", async () => {
+    await as("meena");
+    const names = (await api.summary()).by_technician.map((x) => x.name);
+    const rows = names.map((label) => ({ label, jobs: 1, value: 100 }));
+    const messages = [
+      { id: 30, role: "user", text: "kisne kitne", reply: null, result: null, at: "x" },
+      {
+        id: 31,
+        role: "app",
+        text: "t",
+        reply: { en: "Team jobs.", hi: "टीम।" },
+        result: { kind: "table", period: { ...PERIOD }, measure: "jobs", rows },
+        at: "x",
+      },
+    ];
+    vi.spyOn(api, "chat").mockResolvedValue({ messages });
+    show();
+    const card = (await screen.findByText("Team jobs.")).closest("[data-part=answer]");
+    await waitFor(() =>
+      expect(within(card).getByRole("columnheader", { name: "Technician" })).toBeTruthy(),
+    );
+    expect(within(card).queryByRole("columnheader", { name: "Customer" })).toBeNull();
+  });
+
+  it("table of payments: the first column is headed Payment", async () => {
+    const messages = [
+      { id: 40, role: "user", text: "q", reply: null, result: null, at: "x" },
+      {
+        id: 41,
+        role: "app",
+        text: "t",
+        reply: { en: "By payment.", hi: "पेमेंट।" },
+        result: {
+          kind: "table",
+          period: { ...PERIOD },
+          measure: "earned",
+          rows: [
+            { label: "received", jobs: 2, value: 500 },
+            { label: "pending", jobs: 1, value: 300 },
+          ],
+        },
+        at: "x",
+      },
+    ];
+    vi.spyOn(api, "chat").mockResolvedValue({ messages });
+    show();
+    const card = (await screen.findByText("By payment.")).closest("[data-part=answer]");
+    expect(within(card).getByRole("columnheader", { name: "Payment" })).toBeTruthy();
+  });
+
   it("series: legend, a pair of bars per month on one scale and the run-to-today note", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(4, 6) });
     show();
@@ -317,7 +398,29 @@ describe("WebAsk", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("a mic tap from Hisaab only focuses the box", async () => {
+  it("a handed-over question that fails stays in the box with the reason", async () => {
+    vi.spyOn(api, "ask").mockRejectedValue(new ApiError(0, "network"));
+    show({ entry: { pathname: "/ask", state: { question: "Kiska paisa baaki hai?" } } });
+    expect((await screen.findByRole("alert")).textContent).toBe("No network");
+    expect((await box()).value).toBe("Kiska paisa baaki hai?");
+  });
+
+  it("a mic tap from Hisaab starts listening once", async () => {
+    world.engine = "recognition";
+    const cancel = vi.fn();
+    world.session = vi.fn(() => ({
+      result: new Promise(() => {}),
+      stop: vi.fn(() => Promise.resolve()),
+      cancel,
+    }));
+    show({ strict: true, entry: { pathname: "/ask", state: { listen: true } } });
+    await box();
+    await waitFor(() => expect(world.session).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("focus state from another page focuses the box", async () => {
     show({ entry: { pathname: "/ask", state: { focus: true } } });
     const input = await box();
     await waitFor(() => expect(document.activeElement).toBe(input));
@@ -328,6 +431,7 @@ describe("WebAsk", () => {
     const input = await box();
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
     expect(document.activeElement).toBe(input);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Mic won.t work here/);
   });
 
   it("the mic with an engine records, becomes Stop, and sends what was said", async () => {

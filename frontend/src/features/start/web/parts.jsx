@@ -1,118 +1,10 @@
-// The pieces of the web start pages that belong to this unit only (not in the kit): the hero panel
-// and the card frame (en-web-login, en-web-signup), the labelled field, the OTP boxes, the error
-// line, the stepper and the choice cards. Every style is copied from the artboards' generated JSX.
-import { cloneElement, useId, useRef } from "react";
+// The pieces of the web start pages that belong to this unit only (not in the kit): the labelled
+// field, the OTP boxes, the error line, the stepper and the choice cards (the page frame is
+// AuthPage.jsx). Every style is copied from the artboards' generated JSX.
+import { cloneElement, useEffect, useId, useRef } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { FONT, SERIF } from "@/components/ts/tokens.js";
-import { WBrandMark } from "@/components/ts/w/WBrand.jsx";
 import { useT } from "@/i18n/index.jsx";
 
-const PAGE = {
-  minHeight: "100vh",
-  boxSizing: "border-box",
-  background: "var(--shell)",
-  fontFamily: FONT,
-  color: "var(--ink)",
-  display: "flex",
-  flexWrap: "wrap",
-};
-const HERO = {
-  flex: "1 1 520px",
-  minWidth: "0",
-  margin: "12px",
-  padding: "48px",
-  borderRadius: "24px",
-  background: "var(--primary-tint)",
-  display: "flex",
-  flexDirection: "column",
-  gap: "28px",
-  boxSizing: "border-box",
-};
-const HERO_COPY = { display: "flex", flexDirection: "column", gap: "14px" };
-const HERO_HEAD = {
-  fontFamily: SERIF,
-  fontSize: "64px",
-  lineHeight: "62px",
-  letterSpacing: "-0.02em",
-  color: "var(--ink-display)",
-};
-const HERO_LEDE = {
-  fontSize: "17px",
-  lineHeight: "1.5",
-  color: "var(--ink-display)",
-  maxWidth: "520px",
-};
-const STEPS = {
-  margin: "0",
-  padding: "0",
-  listStyle: "none",
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-};
-const STEP_ROW = {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  fontSize: "16px",
-  color: "var(--ink-display)",
-};
-const STEP_DOT = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "28px",
-  height: "28px",
-  borderRadius: "999px",
-  background: "var(--primary)",
-  color: "#ffffff",
-  fontSize: "13px",
-  fontWeight: "600",
-};
-const SAMPLE = {
-  marginTop: "auto",
-  padding: "18px",
-  borderRadius: "16px",
-  background: "linear-gradient(180deg, var(--shell-raised), var(--shell-high))",
-  color: "#ffffff",
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-  boxShadow: "var(--shadow-md)",
-  maxWidth: "440px",
-};
-const SAMPLE_HEAD = { display: "flex", alignItems: "center", gap: "10px" };
-const SAMPLE_CHIP = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "32px",
-  height: "32px",
-  flex: "none",
-  borderRadius: "999px",
-  background: "var(--success-soft-dark)",
-  border: "1px solid var(--success-line-dark)",
-};
-const SAMPLE_TITLE = { fontSize: "15px", fontWeight: "600" };
-const SAMPLE_TEXT = { fontSize: "15px", lineHeight: "1.5" };
-const PANE = {
-  minWidth: "0",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: "48px 24px",
-  boxSizing: "border-box",
-};
-const CARD = {
-  width: "100%",
-  background: "var(--surface)",
-  borderRadius: "16px",
-  padding: "32px",
-  boxSizing: "border-box",
-  display: "flex",
-  flexDirection: "column",
-  gap: "20px",
-};
 const FIELD = {
   display: "flex",
   flexDirection: "column",
@@ -261,73 +153,6 @@ const LINK_BUTTON = {
   fontSize: "inherit",
 };
 
-/** The left panel of every auth page: the brand, the headline, the five steps, a sample reply. */
-function Hero() {
-  const t = useT();
-  return (
-    <section style={HERO}>
-      <WBrandMark size={36} label={t("brand.name")} />
-      <div style={HERO_COPY}>
-        <span style={HERO_HEAD}>
-          {t("w.start.hero.head1")}
-          <i>{t("w.start.hero.head2")}</i>
-          {t("w.start.hero.head3")}
-        </span>
-        <span style={HERO_LEDE}>{t("w.start.hero.lede")}</span>
-      </div>
-      <ol style={STEPS}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <li key={n} style={STEP_ROW}>
-            <span style={STEP_DOT}>{n}</span>
-            {t(`w.start.hero.step${n}`)}
-          </li>
-        ))}
-      </ol>
-      <div style={SAMPLE}>
-        <div style={SAMPLE_HEAD}>
-          <span style={SAMPLE_CHIP}>
-            <Icon name="check" size={16} stroke="var(--success-text-dark)" strokeWidth={2} />
-          </span>
-          <span style={SAMPLE_TITLE}>{t("reply.title.saved")}</span>
-        </div>
-        <span style={SAMPLE_TEXT}>{t("w.start.hero.sample")}</span>
-      </div>
-    </section>
-  );
-}
-
-/**
- * AuthPage({ wide = false, children }): the dark page, the hero and the form pane that centres its
- * card. `wide` is the sign-up card (pane basis 560, card 640) against the login card (440, 480).
- * `children` are the card's content; `onSubmit` makes the card a form (Enter submits).
- */
-export function AuthPage({ wide = false, onSubmit, label, children }) {
-  const pane = { ...PANE, flex: wide ? "1 1 560px" : "1 1 440px" };
-  const card = { ...CARD, maxWidth: wide ? "640px" : "480px" };
-  return (
-    <main style={PAGE}>
-      <Hero />
-      <section style={pane}>
-        {onSubmit ? (
-          <form
-            noValidate
-            aria-label={label}
-            style={card}
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSubmit();
-            }}
-          >
-            {children}
-          </form>
-        ) : (
-          <div style={card}>{children}</div>
-        )}
-      </section>
-    </main>
-  );
-}
-
 /** The card heading: the 24px title and, when given, its muted line under it. */
 export function CardHeading({ title, subtitle }) {
   const heading = <h1 style={{ margin: "0", fontSize: "24px", fontWeight: "600" }}>{title}</h1>;
@@ -346,8 +171,9 @@ export function CardHeading({ title, subtitle }) {
  * <input> (give it `style={FIELD_INPUT}`); the Field gives it the id its <label> points at. The
  * label wraps only the label words: a button inside a <label> would take over the label.
  */
-export function Field({ label, link, prefix, help, invalid = false, children }) {
+export function Field({ label, link, prefix, help, errorId, invalid = false, children }) {
   const id = useId();
+  const helpId = useId();
   return (
     <div style={FIELD}>
       <span style={FIELD_ROW}>
@@ -356,9 +182,18 @@ export function Field({ label, link, prefix, help, invalid = false, children }) 
       </span>
       <span className="kk-field" style={invalid ? GROUP_INVALID : GROUP}>
         {prefix ? <span style={PREFIX}>{prefix}</span> : null}
-        {cloneElement(children, { id })}
+        {cloneElement(children, {
+          id,
+          "aria-describedby":
+            [help ? helpId : null, errorId].filter(Boolean).join(" ") || undefined,
+          "aria-invalid": invalid ? "true" : undefined,
+        })}
       </span>
-      {help ? <span style={HELP}>{help}</span> : null}
+      {help ? (
+        <span id={helpId} style={HELP}>
+          {help}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -376,10 +211,10 @@ export function LinkButton({ onClick, children }) {
 }
 
 /** The red line under a field: a warning triangle and the words. */
-export function ErrorLine({ children }) {
+export function ErrorLine({ id, children }) {
   if (!children) return null;
   return (
-    <span role="alert" style={ERROR_LINE}>
+    <span id={id} role="alert" style={ERROR_LINE}>
       <Icon name="triangle-alert" size={16} stroke="var(--danger-text)" strokeWidth={1.75} />
       {children}
     </span>
@@ -387,7 +222,7 @@ export function ErrorLine({ children }) {
 }
 
 /**
- * OtpFieldset({ value, onChange, onComplete, invalid, error, autoFocus, boxRef }): "OTP" and four
+ * OtpFieldset({ value, onChange, onComplete, invalid, error, autoFocus }): "OTP" and four
  * boxes with the error line under them. `value` is the digits typed so far (up to 4). After a wrong
  * OTP (`invalid`) the red digits stay, and the next digit typed starts a new entry. A paste or an
  * autofill of several digits fills the boxes; the fourth digit calls `onComplete(digits)`.
@@ -399,11 +234,19 @@ export function OtpFieldset({
   invalid = false,
   error,
   autoFocus = false,
-  readOnly = false,
 }) {
   const t = useT();
   const boxes = useRef([]);
   const look = invalid ? OTP_BOX_INVALID : OTP_BOX;
+
+  // After a wrong OTP the first box takes the focus with its digit selected: the next key replaces it.
+  useEffect(() => {
+    if (invalid) {
+      const first = boxes.current[0];
+      first?.focus();
+      first?.select();
+    }
+  }, [invalid]);
 
   const put = (next, focus) => {
     onChange(next);
@@ -428,7 +271,6 @@ export function OtpFieldset({
             aria-invalid={invalid ? "true" : undefined}
             // biome-ignore lint/a11y/noAutofocus: the number was just typed; the OTP is the next thing
             autoFocus={autoFocus && i === 0}
-            readOnly={readOnly}
             value={value[i] ?? ""}
             style={look}
             onFocus={(event) => event.target.select()}
@@ -439,7 +281,10 @@ export function OtpFieldset({
                 return;
               }
               const base = invalid ? "" : value.slice(0, i);
-              const next = (base + digits).slice(0, 4);
+              const typed = invalid
+                ? (event.nativeEvent?.data ?? digits).replace(/\D/g, "") || digits
+                : digits;
+              const next = (base + typed).slice(0, 4);
               put(next, next.length);
             }}
             onKeyDown={(event) => {

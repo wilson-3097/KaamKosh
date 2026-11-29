@@ -31,11 +31,14 @@ export default function ManagerPendingCard() {
       <WCardHead title={t("w.home.pending.title")} />
       {jobs.data ? (
         <>
-          <span style={BIG}>
-            {`${money(owed.total)} `}
-            <span style={BIG_SUFFIX}>{`· ${jobsCount(lang, owed.count)}`}</span>
-          </span>
-          {owed.count === 0 ? <EmptyLine>{t("w.home.pending.empty")}</EmptyLine> : null}
+          {owed.count > 0 ? (
+            <span style={BIG}>
+              {`${money(owed.total)} `}
+              <span style={BIG_SUFFIX}>{`· ${jobsCount(lang, owed.count)}`}</span>
+            </span>
+          ) : (
+            <EmptyLine>{t("w.home.pending.empty")}</EmptyLine>
+          )}
           <div>
             {owed.jobs.map((job) => (
               <div key={job.id} style={ROW} data-pending={job.id}>

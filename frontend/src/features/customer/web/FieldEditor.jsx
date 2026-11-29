@@ -5,15 +5,15 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/index.js";
 import { Modal } from "@/components/ts/Modal.jsx";
-import { SCRIM_WEB } from "@/components/ts/tokens.js";
+import { FONT, SCRIM_WEB } from "@/components/ts/tokens.js";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { failedWords } from "@/features/jobs/web/soloTable.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useColumnHost } from "@/layouts/columnHost.js";
 
-// en-web-mic-permission: the dialog box. FOUNDATION: the artboard says position: absolute; top: 180px
-// inside a root as tall as the screen. The page here scrolls, so the box is fixed to the screen.
+// en-web-mic-permission: the dialog box. position: fixed, as ARCHITECTURE 3.5 says for web overlays
+// where the artboard says absolute (top: 180px).
 const DIALOG = {
   position: "fixed",
   top: "180px",
@@ -29,7 +29,7 @@ const DIALOG = {
   display: "flex",
   flexDirection: "column",
   gap: "16px",
-  fontFamily: "Inter, 'Noto Sans Devanagari', system-ui, sans-serif",
+  fontFamily: FONT,
 };
 const DIALOG_TITLE = { margin: "0", fontSize: "20px", fontWeight: "600" };
 const DIALOG_BUTTONS = { display: "flex", justifyContent: "flex-end", gap: "8px" };
@@ -142,7 +142,7 @@ export function AmountEditor({ job, label, onClose }) {
       </div>
       {invalid || save.isError ? (
         <span role="alert" style={ALERT}>
-          {invalid ? t("err.tryAgain") : failedWords(save.error, t)}
+          {invalid ? t("w.customer.amountInvalid") : failedWords(save.error, t)}
         </span>
       ) : null}
     </form>

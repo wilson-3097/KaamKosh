@@ -15,8 +15,9 @@ import { passportAddress } from "@/features/mywork/useShareLink.js";
 import { ErrorLine } from "@/features/start/web/parts.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { chartMonth, istDay, monthDay } from "@/lib/format.js";
+import { monthDay } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { monthShortYear } from "./WebPassport.jsx";
 
 const SHOWN_MS = 2000;
 const TABS = ["all", "employer", "self"];
@@ -42,6 +43,7 @@ const BLOCK = {
   border: "1px solid var(--line)",
 };
 
+// FOUNDATION: useShareLink.js has no copy-only call (its share() opens the share sheet on desktop Chrome); copyText duplicated here until it is exported
 /** Put text on the clipboard; true when it worked. */
 async function copyText(text) {
   try {
@@ -84,12 +86,6 @@ function useCopyLink(token) {
     timer.current = setTimeout(() => setCopied(false), SHOWN_MS);
   }, [token]);
   return { copy, copied };
-}
-
-/** "Jun 2026" / "जून 2026": the short month and the year of a moment. */
-function monthShortYear(lang, value) {
-  const month = istDay(value).slice(0, 7);
-  return `${chartMonth(lang, month, "short")} ${month.slice(0, 4)}`;
 }
 
 /** The stamp of a row: employer attested (success) or self recorded (info). */
@@ -242,7 +238,7 @@ export default function WebMyWork() {
       <WPageHead title={t("nav.mywork")} subtitle={t("w.mywork.subtitle")} />
       <WColumns>
         <WMain>{main}</WMain>
-        <WSide>
+        <WSide label={t("w.mywork.link.title")}>
           {token ? (
             <WCard>
               <WCardHead title={t("w.mywork.link.title")} />
