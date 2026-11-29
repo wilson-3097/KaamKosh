@@ -1,5 +1,6 @@
 // The solo worker's jobs table (en-web-imran-jobs) and the small parts the other U8 files share:
 // the payment badge, the loading block and the load failure line.
+
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -7,6 +8,7 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WGroupRow, WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayHeader, money } from "@/lib/format.js";
+import ProfitLine from "./ProfitLine.jsx";
 
 const TIME = { color: "var(--ink-muted)" };
 const NAME_LINK = { color: "var(--ink)", fontWeight: "500", textDecoration: "none" };
@@ -143,6 +145,7 @@ export function SoloTable({ days, now, highlightId = null }) {
                   <WTd highlight={saved}>{pickLine(lang, job.work)}</WTd>
                   <WTd align="right" highlight={saved}>
                     <span style={AMOUNT}>{money(job.total)}</span>
+                    <ProfitLine job={job} />
                   </WTd>
                   <WTd highlight={saved}>
                     <PayBadge payment={job.payment} />

@@ -4,11 +4,13 @@
 //   labels.
 // - TechTable (en-gap-web-tech): the technician's list, no money: number, customer, latest, due,
 //   status.
+
 import { Link } from "react-router-dom";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { LateBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import ProfitLine from "./ProfitLine.jsx";
 
 const FRAME = {
   overflowX: "auto",
@@ -117,6 +119,7 @@ export function MoneyTable({ jobs, from, highlightId = null }) {
                 </td>
                 <td style={cell(right(TD), hit)}>
                   <span style={MONEY}>{job.labels?.total}</span>
+                  <ProfitLine job={job} />
                 </td>
                 <td style={cell(right(TD), hit)}>
                   <span style={job.due_amount > 0 ? OWED : MONEY}>{job.labels?.due_amount}</span>

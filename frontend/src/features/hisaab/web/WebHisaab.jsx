@@ -17,6 +17,7 @@ import { useSession } from "@/session/index.jsx";
 import RangeFilter from "../RangeFilter.jsx";
 import { spanOf } from "../range.js";
 import AskPanel from "./AskPanel.jsx";
+import GlanceCard from "./GlanceCard.jsx";
 import {
   BarTable,
   chartLabel,
@@ -73,6 +74,7 @@ export default function WebHisaab() {
     <WSide>
       <AskPanel solo={solo} />
       {solo ? <PendingMoneyCard /> : null}
+      {totals ? <GlanceCard totals={totals} /> : null}
     </WSide>
   );
 
