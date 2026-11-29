@@ -172,10 +172,10 @@ test("buildCtx lists every entry, most recently active first, with the active jo
     ctx.members.map((m) => m.name),
     ["Meena", "Raju", "Salim", "Deepak"],
   );
-  assert.equal(ctx.jobNumbers.length, 81);
+  assert.equal(ctx.jobNumbers.length, 45);
   const soloCtx = await buildCtx(solo, true);
   assert.equal(soloCtx.shopKind, "solo");
   assert.equal(soloCtx.onJobPage, true);
   assert.ok(soloCtx.entries.every((e) => e.ref.startsWith("c") && e.vehicle === null));
-  assert.equal(soloCtx.entries.length, 19);
+  assert.equal(soloCtx.entries.length, 25);
 });

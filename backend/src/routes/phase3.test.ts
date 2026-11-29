@@ -253,7 +253,7 @@ test("a bill far from the shop's usual for that work is saved and flagged on the
   )[0]?.work_type;
   assert.ok(type, "the sentence gave the job a kind of work");
   await kit.db.query(
-    "UPDATE job SET work_type = $2, total = 1000 WHERE id IN (SELECT id FROM job WHERE id <> $1 AND deleted_at IS NULL ORDER BY id LIMIT 6)",
+    "UPDATE job SET work_type = $2, total = 1000 WHERE id IN (SELECT id FROM job WHERE id <> $1 AND deleted_at IS NULL AND shop_id = (SELECT shop_id FROM job WHERE id = $1) ORDER BY id LIMIT 6)",
     [job, type],
   );
   await kit.db.query("UPDATE job SET total = 1000 WHERE work_type = $2 AND id <> $1", [job, type]);

@@ -47,7 +47,7 @@ test("a technician sees the whole shop, open jobs first, and job 141 as seeded",
   const kit = await makeKit();
   const token = await kit.login(...RAJU);
   const list = await jobs(kit, token);
-  assert.equal(list.length, 81);
+  assert.equal(list.length, 45);
   assert.ok(list.slice(0, 7).every((j) => j.status !== "completed"));
   assert.ok(list.slice(7).every((j) => j.status === "completed"));
   const j141 = list.find((j) => j.number === 141);
@@ -105,7 +105,7 @@ test("a row carries its latest work line, latest activity and who confirmed it (
   assert.equal(j117?.at, j117?.completed_at);
 
   const imran = await jobs(kit, await kit.login(...IMRAN));
-  assert.deepEqual(imran[0]?.work, { hi: "सॉकेट बदला", en: "Replaced the socket" });
+  assert.deepEqual(imran[0]?.work, { hi: "इन्वर्टर चाहिए", en: "Needs an inverter" }); // Patil ji, the newest
   assert.ok(imran.every((j) => j.work !== null && j.confirmed_by === null));
 });
 
@@ -120,7 +120,7 @@ test("overdue, confirmed, due and completed_at read as the design says", async (
     [136, 139],
   );
   for (const j of list) {
-    assert.equal(j.confirmed, j.number >= 61 && j.number <= 132, `job ${j.number}`);
+    assert.equal(j.confirmed, j.number >= 97 && j.number <= 132, `job ${j.number}`);
     if (j.due) assert.match(j.due, /^\d{4}-\d\d-\d\d$/);
     assert.ok(j.completed_at === null || j.completed_at.endsWith("Z"));
   }
@@ -140,7 +140,7 @@ test("at the next India midnight, the jobs due today become overdue", async () =
 test("the day Imran's jobs are listed newest first with no vehicle or assignee", async () => {
   const kit = await makeKit();
   const list = await jobs(kit, await kit.login(...IMRAN));
-  assert.equal(list.length, 83);
+  assert.equal(list.length, 40);
   assert.ok(list.every((j) => j.vehicle === null && j.assignee === null));
   const numbers = list.map((j) => j.number);
   assert.deepEqual(
@@ -197,7 +197,7 @@ test("a deleted job leaves the list and its page is a 404", async () => {
   const token = await kit.login(...RAJU);
   const id = await idOf(kit, token, 141);
   await kit.db.query("UPDATE job SET deleted_at = now(), deleted_by = 1 WHERE id = $1", [id]);
-  assert.equal((await jobs(kit, token)).length, 80);
+  assert.equal((await jobs(kit, token)).length, 44);
   assert.equal((await get(kit, token, `/api/jobs/${id}`)).statusCode, 404);
 });
 

@@ -112,7 +112,7 @@ test("Hisaab totals are lifetime; the months chart is six months by default, or 
   assert.ok(totals.months.length <= 6);
   const one = JSON.parse((await h("?from=2026-10-01&to=2026-10-31")).res.body) as Hisaab;
   assert.equal(one.totals?.months.length, 1);
-  assert.equal(one.totals?.months[0]?.billed, 5250);
+  assert.equal(one.totals?.months[0]?.billed, 4150);
   // the totals above do not move with the days asked for, nor do the work types and the people
   assert.equal(one.totals?.billed, totals.billed);
   assert.deepEqual(one.work_types, def.work_types);

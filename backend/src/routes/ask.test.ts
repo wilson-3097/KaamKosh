@@ -74,7 +74,7 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
   assert.equal(a.result.jobs, oct.jobs);
   assert.equal(
     a.reply.en,
-    `October: billed ₹5,250 across ${oct.jobs} jobs. My cost ₹6,470, loss ₹1,220.`,
+    `October: billed ₹4,150 across ${oct.jobs} jobs. My cost ₹5,970, loss ₹1,820.`,
   );
   assert.equal(a.mode.nlu, "rules");
 
@@ -86,7 +86,7 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
     jobs: h.work_types[0]?.jobs,
     value: h.work_types[0]?.value,
   });
-  assert.equal(b.reply.en, "1–28 Nov: most from Wiring, ₹2,400 from 1 job.");
+  assert.equal(b.reply.en, "1–28 Nov: most from Inverter and battery, ₹7,800 from 1 job.");
 
   assert.equal(await untouched(kit), before);
   const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
@@ -128,25 +128,27 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
     [compare.result.now.value, compare.result.before.value],
     [h.earned.value, h.earned.last_month],
   );
-  assert.equal(compare.reply.en, "1–28 Nov: ₹6,700. October: ₹5,250. ₹1,450 more.");
+  assert.equal(compare.reply.en, "1–28 Nov: ₹19,100. October: ₹4,150. ₹14,950 more.");
   const spent = await ask(kit, t, "Is mahine saamaan pe kitna laga?");
   assert.ok(spent.result?.kind === "figures");
   assert.equal(spent.result.figures[0]?.value, h.spent.value);
   const pending = await ask(kit, t, "Kitna udhaar hai?");
-  assert.equal(pending.reply.en, `₹3,800 pending, on 2 jobs.`);
-  assert.equal(h.pending.value, 3800);
+  assert.equal(pending.reply.en, `₹10,800 pending, on 4 jobs.`);
+  assert.equal(h.pending.value, 10800);
   const byCustomer = await ask(kit, t, "Kiska paisa baaki hai?");
   assert.ok(byCustomer.result?.kind === "table");
   assert.deepEqual(
     byCustomer.result.rows.map((r) => [r.label, r.value]),
     [
+      ["Rane ji", 5500],
       ["Mehta ji", 2400],
+      ["Joglekar ji", 1500],
       ["Bose ji", 1400],
     ],
   );
-  assert.equal(byCustomer.reply.en, "So far: most from Mehta ji, ₹2,400 from 1 job.");
+  assert.equal(byCustomer.reply.en, "So far: most from Rane ji, ₹5,500 from 1 job.");
   const avg = await ask(kit, t, "Is mahine ka ausat kitna?");
-  assert.equal(avg.reply.en, `1–28 Nov: ${"₹"}${h.earned.average} a job on average.`);
+  assert.equal(avg.reply.en, `1–28 Nov: ₹1,910 a job on average.`);
   const jobs = await ask(kit, t, "Is mahine kitne job kiye?");
   assert.equal(jobs.reply.en, `1–28 Nov: ${h.earned.jobs} jobs.`);
 });

@@ -341,6 +341,8 @@ type Rec = {
   type: string;
   who: string; // customer (solo) or technician (team)
   costs: { at: string; amount: number }[];
+  paid?: number; // money already received on a job still owing
+  open?: boolean; // not completed: counts only in Pending money
 };
 
 const atDay = (daysAgo: number, hour: number, minus = 0) =>
@@ -388,8 +390,12 @@ const IMRAN_RECENT: Rec[] = [
   recent(16, 150, "lights", "Yadav ji"),
   recent(12, 1800, "switch_socket", "Gupta ji"),
   recent(9, 1400, "fan", "Bose ji", 500, "pending"),
-  recent(6, 300, "fan", "Sharma ji"),
+  recent(8, 7800, "inverter_battery", "Kapadia ji", 5400),
+  recent(6, 300, "fan", "Sharma ji", 450),
+  { ...recent(4, 3500, "wiring", "Joglekar ji", 1600, "pending"), paid: 2000 }, // part paid
+  { ...recent(5, 7500, "wiring", "Rane ji", null, "pending"), paid: 2000, open: true }, // advance on a job still going
   recent(3, 200, "switch_socket", "Nair ji"),
+  recent(2, 1100, "wiring", "Mehra ji"),
 ];
 // seed.ts, jobs 117 to 134, by hand: days ago, amount, work type, technician, cost (seedHistory.ts)
 const SHOP_RECENT: Rec[] = [
@@ -414,7 +420,8 @@ const SHOP_RECENT: Rec[] = [
 ];
 
 /** Hisaab computed in plain JS from the records: the hand count the endpoint must equal. */
-function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>): RawHisaab {
+function handCount(all: Rec[], kind: "solo" | "team", ids: Map<string, number>): RawHisaab {
+  const recs = all.filter((r) => !r.open);
   const today = istDay(NOW);
   const month = today.slice(0, 7);
   const inDays = (at: string, d: { from: string; to: string }) => {
@@ -463,7 +470,7 @@ function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>)
     .map(([name, x]) => ({ id: ids.get(name) as number, name, ...x }));
   const e = sum(now);
   const s = spent(thisMonth);
-  const pending = recs.filter((r) => r.payment === "pending");
+  const pending = all.filter((r) => r.payment === "pending");
   return {
     month,
     earned: {
@@ -479,7 +486,10 @@ function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>)
       ),
     },
     spent: { value: s, kept: e - s },
-    pending: { value: sum(pending), jobs: pending.length },
+    pending: {
+      value: sum(pending) - pending.reduce((n, r) => n + (r.paid ?? 0), 0),
+      jobs: pending.length,
+    },
     months,
     work_types,
     people: { kind: kind === "solo" ? "customers" : "technicians", rows: people },
@@ -511,42 +521,44 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
     `SELECT c.id, c.name FROM customer c JOIN shop s ON s.id = c.shop_id WHERE s.kind = 'solo'`,
   );
   assert.deepEqual(h, handCount(recs, "solo", ids));
-  // Pinned by hand from seed.ts: November is the seven newest jobs of the twelve.
-  assert.deepEqual(h.earned, { value: 6700, jobs: 7, average: 957, last_month: 5250 });
-  assert.deepEqual(h.spent, { value: 3580, kept: 3120 });
-  assert.deepEqual(h.pending, { value: 3800, jobs: 2 });
+  // Pinned from seed.ts: November is the ten newest finished jobs (the open Rane ji job is not among them).
+  assert.deepEqual(h.earned, { value: 19100, jobs: 10, average: 1910, last_month: 4150 });
+  assert.deepEqual(h.spent, { value: 11030, kept: 8070 });
+  // Mehta ji 2,400 and Bose ji 1,400 unpaid, Joglekar ji 1,500 and Rane ji 5,500 still due
+  assert.deepEqual(h.pending, { value: 10800, jobs: 4 });
   assert.deepEqual(h.work_types, [
-    { type: "wiring", jobs: 1, value: 2400 },
+    { type: "inverter_battery", jobs: 1, value: 7800 },
+    { type: "wiring", jobs: 3, value: 7000 },
     { type: "switch_socket", jobs: 2, value: 2000 },
     { type: "fan", jobs: 2, value: 1700 },
-    { type: "mcb_fuse", jobs: 1, value: 450 },
-    { type: "other", jobs: 1, value: 150 },
+    { type: "other", jobs: 2, value: 600 },
   ]);
   // The older months come from seedHistory.ts's fixed generator; pinned so a change to it shows here.
+  // October is the loss month: 4,150 billed against 5,970 of parts.
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
     [
-      ["2026-06", 9550, 1840],
-      ["2026-07", 13900, 4450],
-      ["2026-08", 7350, 2370],
-      ["2026-09", 11200, 2780],
-      ["2026-10", 5250, 6470],
-      ["2026-11", 6700, 3580],
+      ["2026-06", 3900, 900],
+      ["2026-07", 2550, 1320],
+      ["2026-08", 9600, 3190],
+      ["2026-09", 2050, 1330],
+      ["2026-10", 4150, 5970],
+      ["2026-11", 19100, 11030],
     ],
   );
   assert.deepEqual(
     h.people.rows.map((r) => [r.name, r.jobs, r.value]),
     [
-      ["Tiwari ji", 10, 3900],
-      ["Kulkarni ji", 9, 5150],
-      ["Sethi ji", 8, 7550],
-      ["Chauhan ji", 7, 5100],
-      ["Pandey ji", 7, 2450],
-      ["Rastogi ji", 6, 6100],
-      ["Khanna ji", 5, 4400],
-      ["Arora ji", 5, 3250],
-      ["Mishra ji", 5, 2550],
-      ["Malhotra ji", 5, 1950],
+      ["Saxena ji", 4, 2550],
+      ["Malhotra ji", 3, 3950],
+      ["Chauhan ji", 3, 3050],
+      ["Pandey ji", 3, 1700],
+      ["Tiwari ji", 3, 1000],
+      ["Mehta ji", 2, 3250],
+      ["Bose ji", 2, 2000],
+      ["Bansal ji", 2, 1400],
+      ["Yadav ji", 2, 1350],
+      ["Sharma ji", 2, 1200],
     ],
   );
 });
@@ -563,23 +575,23 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     `SELECT u.id, u.name FROM "user" u JOIN shop s ON s.id = u.shop_id WHERE s.kind = 'team'`,
   );
   const hand = handCount(recs, "team", ids);
-  // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word)
+  // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word, and 130)
   assert.deepEqual({ ...h, pending: hand.pending }, hand);
   assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10050 });
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
     [
-      ["2026-06", 22300, 10360],
-      ["2026-07", 19900, 5000],
-      ["2026-08", 13500, 5010],
-      ["2026-09", 15700, 6000],
+      ["2026-06", 9000, 3910],
+      ["2026-07", 7600, 3520],
+      ["2026-08", 7100, 4840],
+      ["2026-09", 8250, 940],
       ["2026-10", 10800, 11600],
       ["2026-11", 11950, 2770],
     ],
   );
   assert.deepEqual(h.spent, { value: 2770, kept: 9180 });
-  // two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
-  assert.deepEqual(h.pending, { value: 2100, jobs: 2 });
+  // Naik ji 700 (marked pending) and two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
+  assert.deepEqual(h.pending, { value: 2800, jobs: 3 });
   assert.deepEqual(h.work_types, [
     { type: "engine_oil", jobs: 3, value: 3800 },
     { type: "clutch_gears", jobs: 1, value: 3600 },

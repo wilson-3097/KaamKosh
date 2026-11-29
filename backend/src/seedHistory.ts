@@ -2,13 +2,14 @@
 // Run once per world, right after seed.ts has built that world's two shops. Every list is fixed and every choice
 // comes from one seeded generator, so each world, and every reseed on the same day, gets the same history.
 //
-// Choices (plan open question 3): Imran's older jobs are 3 to 5 a week, 55 to 180 days before the seed, on twelve
-// made-up customers of his own (never Sharma, Verma or Gupta, whose histories the sample lines read); a parts cost
-// on about half, at 10 to 35% of the price. The shop's jobs 61 to 116 run 60 to 180 days back, on twelve made-up
-// customers with a vehicle each, spread over Raju, Salim and Deepak at random, completed and confirmed, with a
-// parts cost on about three in four, at 20 to 50% of the price. Every older job is paid. A few of the existing
-// recent jobs (none of Sharma, Verma, Gupta, or 133 and 134) get a parts cost too, so this month's spending is
-// not empty on the day of the seed. Imran's jobs are then renumbered by date, so his numbers follow time.
+// Choices (plan open question 3, then the video demo data): Imran's older jobs are 1 to 2 a spell, in nine-day spells
+// 55 to 180 days before the seed, on twelve made-up customers of his own (never Sharma, Verma or Gupta, whose histories
+// the sample lines read); a parts cost on about half, at 10 to 35% of the price. The shop's jobs 97 to 116 run 60 to 180
+// days back, on twelve made-up customers with a vehicle each, spread over Raju, Salim and Deepak at random, completed
+// and confirmed, with a parts cost on about three in four, at 20 to 50% of the price. Every older job is paid. A few
+// of the existing recent jobs (none of Sharma, Verma, Gupta, or 133 and 134) get a parts cost too, so this month's
+// spending is not empty on the day of the seed. Imran's jobs are then renumbered by date, so his numbers follow time.
+// docs/video/demo-data.md lists every job and the numbers they give.
 import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
 import { addDays, iso, istDay, istDayStartUtc } from "./time.ts";
@@ -212,6 +213,9 @@ const IMRAN_RECENT_COSTS: [number, number][] = [
   [4, 5200], // Bose ji, inverter battery: a bought-in battery cost more than was billed (October runs at a loss)
   [7, 2900], // Mehta ji, kitchen wiring: billed 2,400, still unpaid, and a loss
   [10, 500], // Bose ji, two fans
+  [11, 450], // Sharma ji, regulator billed 300: a small paid loss
+  [14, 5400], // Kapadia ji, an inverter and battery billed 7,800: a big job with a healthy profit
+  [18, 1600], // Joglekar ji, DB box and wiring billed 3,500, part paid
 ];
 const SHOP_RECENT_COSTS: [number, number][] = [
   [118, 600],
@@ -252,12 +256,12 @@ function withBadJobs(j: OldJob): OldJob {
 export function imranOldJobs(): OldJob[] {
   const rand = generator(HISTORY_SEED);
   const out: OldJob[] = [];
-  // Weeks back from day 180 to day 55, all older than the twelve (the oldest is 53 days back): 3 to 5 jobs a
-  // week on distinct days, so about 90 jobs in all.
-  for (let start = 180; start - 6 >= 55; start -= 7) {
-    const n = 3 + Math.floor(rand() * 3);
+  // Nine-day spells back from day 180 to day 55, all older than the twelve (the oldest is 53 days back): 1 or 2
+  // jobs a spell on distinct days, so about 20 in all (a demo-sized history: six months of bars, no pile of rows).
+  for (let start = 180; start - 8 >= 55; start -= 9) {
+    const n = 1 + Math.floor(rand() * 2);
     const days = new Set<number>();
-    while (days.size < n) days.add(start - Math.floor(rand() * 7));
+    while (days.size < n) days.add(start - Math.floor(rand() * 9));
     for (const d of [...days].sort((a, b) => b - a)) {
       const [work, price] = pick(rand, IMRAN_OLD_WORK);
       const amount = Math.max(100, Math.round((price * (0.8 + rand() * 0.4)) / 50) * 50);
@@ -277,21 +281,21 @@ export function imranOldJobs(): OldJob[] {
   return out.map(withBadJobs);
 }
 
-/** The shop's jobs 61 to 116, oldest first, 180 down to 60 days before the seed. Pure. */
+/** The shop's jobs 97 to 116, oldest first, 180 down to 60 days before the seed. Pure. */
 export function shopOldJobs(): OldJob[] {
   const rand = generator(HISTORY_SEED + 1);
   const out: OldJob[] = [];
-  for (let i = 0; i < 56; i++) {
+  for (let i = 0; i < 20; i++) {
     const [work, price] = pick(rand, SHOP_OLD_WORK);
     const amount = Math.max(100, Math.round((price * (0.8 + rand() * 0.4)) / 50) * 50);
     const cost = rand() < 0.75 ? round10(amount * (0.2 + rand() * 0.3)) : null;
     out.push({
-      number: 61 + i,
+      number: 97 + i,
       customer: Math.floor(rand() * SHOP_OLD_CUSTOMERS.length),
       work,
       amount,
       cost,
-      daysAgo: 180 - Math.round((i * 120) / 55),
+      daysAgo: 180 - Math.round((i * 120) / 19),
       hour: 10 + Math.floor(rand() * 8),
       tech: pick(rand, SHOP_TECHS),
     });

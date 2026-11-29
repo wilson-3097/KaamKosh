@@ -82,7 +82,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       },
     );
 
-    await t.test("team shops hold jobs 61 to 141 with the table's statuses", async () => {
+    await t.test("team shops hold jobs 97 to 141 with the table's statuses", async () => {
       for (const shop of await teamShops()) {
         const jobs = await db.query<{ number: number; status: string }>(
           "SELECT number, status FROM job WHERE shop_id = $1 ORDER BY number",
@@ -90,7 +90,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         );
         assert.deepEqual(
           jobs.map((j) => j.number),
-          Array.from({ length: 81 }, (_, i) => 61 + i),
+          Array.from({ length: 45 }, (_, i) => 97 + i),
         );
         const status = (num: number) => jobs.find((j) => j.number === num)?.status;
         assert.equal(status(141), "new");
@@ -211,16 +211,21 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       }
     });
 
-    await t.test("every job except 141 has an update by the person it is with", async () => {
-      for (const shop of await teamShops()) {
-        const rows = await db.query<{ number: number; by_owner: number }>(
-          `SELECT j.number, count(*) FILTER (WHERE up.user_id = j.assigned_to) AS by_owner
+    await t.test(
+      "every assigned job except 141 has an update by the person it is with",
+      async () => {
+        for (const shop of await teamShops()) {
+          const rows = await db.query<{ number: number; by_owner: number }>(
+            `SELECT j.number, count(*) FILTER (WHERE up.user_id = j.assigned_to) AS by_owner
              FROM job j LEFT JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 GROUP BY j.number`,
-          [shop],
-        );
-        for (const r of rows) assert.equal(r.by_owner >= 1, r.number !== 141, `job ${r.number}`);
-      }
-    });
+            [shop],
+          );
+          // 135 and 137 wait to be assigned: nobody owns them yet
+          for (const r of rows)
+            assert.equal(r.by_owner >= 1, ![135, 137, 141].includes(r.number), `job ${r.number}`);
+        }
+      },
+    );
 
     await t.test("Imran's shop", async () => {
       for (const shop of await soloShops()) {
@@ -229,8 +234,10 @@ for (const [label, at] of Object.entries(CLOCKS)) {
           payment: string | null;
           completed_at: string;
         }>("SELECT status, payment, completed_at FROM job WHERE shop_id = $1", [shop]);
-        assert.equal(jobs.length, 83);
-        assert.ok(jobs.every((j) => j.status === "completed"));
+        assert.equal(jobs.length, 40);
+        // four staged open jobs: Deshmukh ji, Patil ji's estimate, Rane ji's advance (the fourth, Joglekar ji, is done and part paid)
+        assert.equal(jobs.filter((j) => j.status !== "completed").length, 3);
+        assert.equal(jobs.filter((j) => j.payment === "partial").length, 2);
         assert.equal(jobs.filter((j) => j.payment === "pending").length, 2);
         assert.ok(jobs.every((j) => istDay(new Date(j.completed_at)) !== today));
         assert.equal(await n("SELECT count(*) AS n FROM machine WHERE shop_id = $1", [shop]), 0);
@@ -241,7 +248,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         assert.equal(new Set(names.map((x) => x.name)).size, names.length);
         const sharma = await db.query<{ work: string; place: string }>(
           `SELECT up.work_done AS work, c.place FROM job j JOIN customer c ON c.id = j.customer_id
-             JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 AND c.name = 'Sharma ji' ORDER BY j.number`,
+             JOIN job_update up ON up.job_id = j.id WHERE j.shop_id = $1 AND c.name = 'Sharma ji' AND up.work_done IS NOT NULL ORDER BY j.number`,
           [shop],
         );
         assert.equal(sharma.length, 2);

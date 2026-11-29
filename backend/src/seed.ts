@@ -36,7 +36,7 @@ type UpdateSeed = {
   work?: string;
   needs?: string;
   amount?: number;
-  kind?: "charged" | "estimate";
+  kind?: "charged" | "estimate" | "total" | "payment";
   payment?: "received" | "pending";
   status?: "in_progress" | "waiting_parts" | "completed";
 };
@@ -163,6 +163,31 @@ const TEXT: Record<string, { hi: string; en: string }> = {
   "do fan lagaye": { hi: "दो पंखे लगाए", en: "Fitted two fans" },
   "pankhe ka regulator badla": { hi: "पंखे का रेगुलेटर बदला", en: "Replaced the fan regulator" },
   "socket badla": { hi: "सॉकेट बदला", en: "Replaced the socket" },
+  // Imran's staged jobs for the demo (an open job, an estimate waiting, an advance, a part payment, a big job)
+  "naye flat ki wiring chalu hai": {
+    hi: "नए फ़्लैट की वायरिंग चालू है",
+    en: "Wiring of the new flat is in progress",
+  },
+  inverter: { hi: "इन्वर्टर चाहिए", en: "Needs an inverter" },
+  "inverter chahiye, saadhe paanch hazaar ka kharcha hai": {
+    hi: "इन्वर्टर चाहिए, साढ़े पाँच हज़ार का खर्चा है",
+    en: "Needs an inverter, it will cost 5,500 rupees",
+  },
+  "ghar ki wiring shuru ki": { hi: "घर की वायरिंग शुरू की", en: "Started rewiring the house" },
+  "ghar ki wiring shuru ki, bill saadhe saat hazaar": {
+    hi: "घर की वायरिंग शुरू की, बिल साढ़े सात हज़ार",
+    en: "Started rewiring the house, bill 7,500 rupees",
+  },
+  "do hazaar advance mile": { hi: "दो हज़ार एडवांस मिले", en: "2,000 rupees advance received" },
+  "DB box aur wiring badli": {
+    hi: "डीबी बॉक्स और वायरिंग बदली",
+    en: "Replaced the DB box and wiring",
+  },
+  "do hazaar mile": { hi: "दो हज़ार मिले", en: "2,000 rupees received" },
+  "inverter aur battery lagayi": {
+    hi: "इन्वर्टर और बैटरी लगाई",
+    en: "Installed an inverter and battery",
+  },
 };
 
 /** The pair of a seeded text. Throws on a text with none, so no seeded text goes without. */
@@ -394,7 +419,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     m: number;
     complaint: string | null;
     due: string | null;
-    to: string;
+    to: string | null;
     created: Date;
     repeat: boolean;
     confirm: boolean;
@@ -447,7 +472,8 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       amount,
       kind: "charged",
       status: "completed",
-      payment: "received",
+      // job 130 is finished and not yet paid: a loss job with money pending
+      payment: i === 13 ? "pending" : "received",
     });
   }
 
@@ -487,7 +513,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     m: number;
     complaint: string | null;
     due: string;
-    to: string;
+    to: string | null;
     created: Date;
     repeat?: boolean;
   }[] = [
@@ -556,6 +582,9 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       repeat: true,
     },
   ];
+  // Jobs 135 and 137 are given to nobody (their update came from Raju and Salim, who took a look): the manager
+  // assigns them by voice ("Raju ko do").
+  for (const j of open) if (j.n === 135 || j.n === 137) j.to = null;
   for (const j of open) jobs.push({ ...j, repeat: j.repeat ?? false, confirm: false });
   ups.push(
     { job: 135, by: "Raju", at: hoursAgo(20), transcript: "kaam chalu hai", status: "in_progress" },
@@ -618,7 +647,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
         j.m,
         j.complaint,
         j.due,
-        userIds.get(j.to),
+        j.to === null ? null : userIds.get(j.to),
         j.repeat,
         meena,
         iso(j.created),
@@ -652,6 +681,9 @@ const IMRAN_JOBS: [string, string, number, number, "received" | "pending"][] = [
   ["bose", "do fan lagaye", 1400, 9, "pending"],
   ["sharma", "pankhe ka regulator badla", 300, 6, "received"],
   ["nair", "socket badla", 200, 3, "received"],
+  // 13 and 14, added for the demo: a name close to Mehta ji, and one big profitable job
+  ["mehra", "switch board ki wiring theek ki", 1100, 2, "received"],
+  ["kapadia", "inverter aur battery lagayi", 7800, 8, "received"],
 ];
 const IMRAN_PEOPLE: Record<
   string,
@@ -664,6 +696,12 @@ const IMRAN_PEOPLE: Record<
   bose: { name: "Bose ji", spoken: "बोस जी" },
   nair: { name: "Nair ji", spoken: "नायर जी" },
   rao: { name: "Rao ji", spoken: "राव जी" },
+  mehra: { name: "Mehra ji", spoken: "मेहरा जी" },
+  kapadia: { name: "Kapadia ji", spoken: "कपाड़िया जी" },
+  deshmukh: { name: "Deshmukh ji", spoken: "देशमुख जी" },
+  patil: { name: "Patil ji", spoken: "पाटिल जी" },
+  rane: { name: "Rane ji", spoken: "राणे जी" },
+  joglekar: { name: "Joglekar ji", spoken: "जोगलेकर जी" },
 };
 
 async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
@@ -714,6 +752,88 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
       status: "completed",
     });
   }
+
+  // Four more jobs the video can work on: open, waiting on an estimate, an advance taken, and part paid.
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+  const staged: { key: string; created: Date }[] = [
+    { key: "deshmukh", created: hoursAgo(50) },
+    { key: "patil", created: hoursAgo(30) },
+    { key: "rane", created: daysAgoAt(now, 5) },
+    { key: "joglekar", created: new Date(daysAgoAt(now, 4).getTime() - 3_600_000) },
+  ];
+  for (const st of staged) {
+    n++;
+    jobIds.set(
+      n,
+      await insertId(
+        q,
+        "INSERT INTO job (shop_id, number, customer_id, created_by, created_at) VALUES ($1, $2, $3, $4, $5)",
+        [shopId, n, customers.get(st.key), imran, iso(st.created)],
+      ),
+    );
+  }
+  const first = n - 3; // Deshmukh ji, Patil ji, Rane ji, Joglekar ji
+  const rane = daysAgoAt(now, 5);
+  const joglekar = daysAgoAt(now, 4);
+  const minute = (d: Date) => new Date(d.getTime() + 60_000);
+  ups.push(
+    {
+      job: first,
+      by: "Imran",
+      at: hoursAgo(48),
+      transcript: "naye flat ki wiring chalu hai",
+      work: "naye flat ki wiring chalu hai",
+      status: "in_progress",
+    },
+    {
+      job: first + 1,
+      by: "Imran",
+      at: hoursAgo(26),
+      transcript: "inverter chahiye, saadhe paanch hazaar ka kharcha hai",
+      needs: "inverter",
+      amount: 5500,
+      kind: "estimate",
+      status: "waiting_parts",
+    },
+    {
+      job: first + 2,
+      by: "Imran",
+      at: rane,
+      transcript: "ghar ki wiring shuru ki, bill saadhe saat hazaar",
+      work: "ghar ki wiring shuru ki",
+      amount: 7500,
+      kind: "total",
+      status: "in_progress",
+    },
+    {
+      job: first + 2,
+      by: "Imran",
+      at: minute(rane),
+      transcript: "do hazaar advance mile",
+      amount: 2000,
+      kind: "payment",
+      payment: "received",
+    },
+    {
+      job: first + 3,
+      by: "Imran",
+      at: joglekar,
+      transcript: "DB box aur wiring badli, 3500 rupaye",
+      work: "DB box aur wiring badli",
+      amount: 3500,
+      kind: "charged",
+      status: "completed",
+    },
+    {
+      job: first + 3,
+      by: "Imran",
+      at: minute(joglekar),
+      transcript: "do hazaar mile",
+      amount: 2000,
+      kind: "payment",
+      payment: "received",
+    },
+  );
   await insertUpdates(q, jobIds, new Map([["Imran", imran]]), ups);
   await recomputeAll(q, jobIds);
 }
