@@ -177,10 +177,12 @@ export default function SelectedJobCard({ detail, saved = false }) {
           {money(job.total)}
         </FieldCard>
         <FieldCard label={payment} onEdit={ask}>
-          {job.payment ? <PayBadge payment={job.payment} /> : notSaid}
+          {job.payment || job.total > 0 ? <PayBadge payment={job.payment ?? "pending"} /> : notSaid}
         </FieldCard>
         <FieldCard label={parts} onEdit={ask}>
-          {facts.partsCost === null ? notSaid : money(facts.partsCost)}
+          {(facts.partsCost ?? (job.cost > 0 ? job.cost : null)) === null
+            ? notSaid
+            : money(facts.partsCost ?? job.cost)}
         </FieldCard>
       </div>
     </WCard>

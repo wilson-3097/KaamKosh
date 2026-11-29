@@ -1140,7 +1140,22 @@ function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; 
   for (const n of nums) {
     const clause = tokens[n.start]?.clause;
     let end = n.end + matchAt(tokens, n.end, CURRENCY);
-    const mine = ["mujhe", "मुझे", "humein", "hume", "हमें"].includes(tokens[n.start - 1]?.norm ?? "");
+    const mine = [
+      "mujhe",
+      "मुझे",
+      "humein",
+      "hume",
+      "हमें",
+      "jiske",
+      "jisme",
+      "jismein",
+      "jisme",
+      "जिसके",
+      "जिसमें",
+      "जिसमे",
+      "uske",
+      "उसके",
+    ].includes(tokens[n.start - 1]?.norm ?? "");
     const after = Math.max(
       matchAt(tokens, end, COST_AFTER),
       mine ? matchAt(tokens, end, COST_AFTER_BARE) : 0,

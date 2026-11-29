@@ -254,7 +254,7 @@ export default function WebCustomer() {
                           {money(job.total)}
                         </WTd>
                         <WTd highlight={on}>
-                          <PayBadge payment={job.payment} />
+                          <PayBadge payment={job.payment ?? (job.total > 0 ? "pending" : null)} />
                         </WTd>
                       </tr>
                     );
