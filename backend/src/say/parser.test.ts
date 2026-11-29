@@ -1541,3 +1541,25 @@ test("a discount is the amount beside its own words, not a bill across a comma (
     assert.equal(u.fields.amount, null, text);
   }
 });
+
+test("a part payment said with 'mila', or with 'baaki' before its number, is a split (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, 500 mila, 200 baaki",
+    "Sharma ji ki Swift, 500 mile, baaki 200",
+    "Sharma ji ki Swift, baaki 200, 500 mile",
+  ]) {
+    const u = p(text);
+    assert.deepEqual([u.fields.amount, u.paid_now], [700, 500], text);
+  }
+});
+
+test("a hundreds word of Kannada, Bengali or Tamil joins the tens after it (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ",
+    "Sharma ji ki Swift, ಎರಡು ನೂರ ಐವತ್ತು ರೂಪಾಯಿ",
+    "Sharma ji ki Swift, দুইশো পঞ্চাশ টাকা",
+    "Sharma ji ki Swift, இருநூறு ஐம்பது ரூபாய்",
+  ])
+    assert.equal(p(text).fields.amount, 250, text);
+  assert.equal(p("Sharma ji ki Swift, পাঁচশো টাকা").fields.amount, 500);
+});

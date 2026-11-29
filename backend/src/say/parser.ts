@@ -646,7 +646,12 @@ function pickAmounts(
       (n) => !(n.end - n.start === 1 && ["do", "दो"].includes(tokens[n.start]?.norm ?? "")),
     );
   const money = nums.filter(
-    (n) => n.hasCurrencyMark || (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)),
+    (n) =>
+      n.hasCurrencyMark ||
+      (matchAt(tokens, n.end, MONEY_WORDS) > 0 && !o.stolen.has(n.end)) ||
+      // "500 mile, baaki 200": the pending word comes before its number
+      (matchAt(tokens, n.start - 1, PENDING) === 1 &&
+        tokens[n.start - 1]?.clause === tokens[n.start]?.clause),
   );
   if (money.length > 0) {
     // "800 ka kaam hua, 500 mile" and "kul 2000, 500 baaki": the bill is said without a money word, and a payment
@@ -753,9 +758,11 @@ function readSplit(tokens: Tok[], amounts: Num[]): { paid: number; due: number }
   const word = (n: Num) => n.end + matchAt(tokens, n.end, CURRENCY);
   const [a, b] = amounts as [Num, Num];
   const recA = matchAt(tokens, word(a), RECEIVED) > 0;
-  const penB = matchAt(tokens, word(b), PENDING) > 0;
+  const penB =
+    matchAt(tokens, word(b), PENDING) > 0 ||
+    (matchAt(tokens, b.start - 1, PENDING) === 1 && b.start - 1 >= a.end);
   if (recA && penB) return { paid: a.value, due: b.value };
-  const penA = matchAt(tokens, word(a), PENDING) > 0;
+  const penA = matchAt(tokens, word(a), PENDING) > 0 || matchAt(tokens, a.start - 1, PENDING) === 1;
   const recB = matchAt(tokens, word(b), RECEIVED) > 0;
   if (penA && recB) return { paid: b.value, due: a.value };
   // "700 ka kaam, 500 liye": the bill, then part of it paid
@@ -1205,6 +1212,7 @@ function read(text: string, ctx: ParseCtx) {
   for (const n of amounts) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
+    if (matchAt(tokens, n.start - 1, PENDING) === 1) drop({ start: n.start - 1, end: n.start });
   }
   // how it was paid is dropped only beside the money it belongs to
   const nearMoney = (i: number) =>

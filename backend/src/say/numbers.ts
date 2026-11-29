@@ -145,7 +145,7 @@ const MORE_WORDS: [number, string][] = [
   [80, "ಎಂಬತ್ತು আশি எண்பது"],
   [90, "ತೊಂಬತ್ತು নব্বই தொண்ணூறு"],
   [100, "ಒಂದುನೂರು একশো একশ ஒருநூறு"],
-  [200, "ಇನ್ನೂರು দুইশো দুশো இருநூறு"],
+  [200, "ಇನ್ನೂರು দুইশো দুশো இருநூறு இருநூற்று"],
   [300, "ಮುನ್ನೂರು তিনশো முந்நூறு"],
   [400, "ನಾನೂರು চারশো நானூறு"],
   [500, "ಐನೂರು পাঁচশো ஐந்நூறு"],
@@ -155,7 +155,7 @@ const MORE_WORDS: [number, string][] = [
   [900, "ಒಂಬೈನೂರು নয়শো தொளாயிரம்"],
 ];
 const MORE_UNITS: [number, string][] = [
-  [100, "ನೂರು শো நூறு"],
+  [100, "ನೂರು ನೂರ শো நூறு"],
   [1000, "ಸಾವಿರ হাজার ஆயிரம்"],
   [100000, "ಲಕ್ಷ লক্ষ লাখ லட்சம்"],
 ];
@@ -395,7 +395,14 @@ function readTerm(toks: Tok[], i: number): Term | null {
   }
   const unit = UNIT.get(at(j)?.norm ?? "") ?? 1;
   const value = q * unit;
-  return { value, unit, next: unit === 1 ? j : j + 1, ok: Number.isInteger(value) && value > 0 };
+  // "দুইশো পঞ্চাশ", "ಐನೂರು ಐವತ್ತು": a hundreds word said as one is a hundred in size, so a smaller part may follow
+  const hundredWord = unit === 1 && n !== null && n >= 100 && n % 100 === 0 && !/^\d/.test(w);
+  return {
+    value,
+    unit: hundredWord ? 100 : unit,
+    next: unit === 1 ? j : j + 1,
+    ok: Number.isInteger(value) && value > 0,
+  };
 }
 
 /** The largest amount a sentence can carry: nine digits, as a typed amount (routes/jobs.ts). A larger number is a

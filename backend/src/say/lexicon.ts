@@ -91,8 +91,8 @@ export const CONFIRM_ALL = phrases("sab theek hai, sab thik hai", "सब ठी
 export const CONFIRM_NAME = phrases("wala theek hai", "वाला ठीक है");
 
 export const MONEY_WORDS = phrases(
-  "rupaye, rupay, rupees, rs, liye, mile, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
-  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल, ರೂಪಾಯಿ, ಬಾಕಿ, ಬಂತು, টাকা, বাকি, ரூபாய், பாக்கி, கிடைத்தது",
+  "rupaye, rupay, rupees, rs, liye, mile, mila, mil gaye, mil gaya, baaki, total, kul, bill, advance, ka kharcha, ka kharch, ka estimate, ka andaza, ka bill, ka total",
+  "रुपये, रुपए, रूपये, लिए, लिये, मिले, मिला, मिल गए, मिल गया, बाकी, टोटल, कुल, बिल, एडवांस, का खर्चा, का खर्च, का एस्टीमेट, का अंदाज़ा, का अंदाजा, का बिल, का टोटल, ರೂಪಾಯಿ, ಬಾಕಿ, ಬಂತು, টাকা, বাকি, ரூபாய், பாக்கி, கிடைத்தது",
 );
 export const NEED_WORDS = phrases(
   "chahiye, padega, padegi, padenge, lagega, lagegi, lagenge",
