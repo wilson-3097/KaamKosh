@@ -4,6 +4,7 @@
 // phone screens' own words.
 export default {
   hi: {
+    "w.start.language": "भाषा",
     "w.start.languageTitle": "भाषा चुनिए / Choose language",
     "w.start.hero.head1": "काम बोलिए। ",
     "w.start.hero.head2": "Save",
@@ -80,6 +81,7 @@ export default {
     "w.passport.notFound": "नहीं मिला",
   },
   en: {
+    "w.start.language": "Language",
     "w.start.languageTitle": "भाषा चुनिए / Choose language",
     "w.start.hero.head1": "Say the work. It is ",
     "w.start.hero.head2": "saved",

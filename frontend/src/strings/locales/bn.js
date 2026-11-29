@@ -83,6 +83,8 @@ export default {
   "start.otpShown": "লগ ইন করতে এই OTP দিন",
   "start.otpShownSub": "এখনও SMS যায় না, তাই OTP এখানেই দেখানো হচ্ছে। এটি লিখে ভিতরে আসুন।",
   "start.noAccount": "এই নম্বরে এখনও কোনো অ্যাকাউন্ট নেই। আগে সাইন আপ করুন।",
+  "w.start.language": "ভাষা",
+  "m.start.language": "ভাষা",
   "start.wrongOtp": "OTP ভুল",
   "start.noCode": "এখনও SMS যায় না। যিনি এই লিংক দিয়েছেন, তাঁর কাছ থেকে কোড নিন।",
   "start.slowDown": "এক মিনিট পরে আবার চেষ্টা করুন।",

@@ -9,6 +9,7 @@ import { MErrorLine, MField, MPhoneField, MTextInput } from "@/components/ts/m/M
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import LanguageChoice from "../LanguageChoice.jsx";
 import { errorWords } from "../logic.js";
 import { StepMeter, TakenLine } from "./parts.jsx";
 
@@ -78,6 +79,9 @@ export default function MobileSignupName() {
             clear();
           }}
         />
+      </MField>
+      <MField label={t("m.start.language")}>
+        <LanguageChoice label={t("m.start.language")} />
       </MField>
       {taken ? <TakenLine mobile={mobile} /> : null}
       {error && !taken && !badNumber ? <MErrorLine>{t(error.key, error.vars)}</MErrorLine> : null}

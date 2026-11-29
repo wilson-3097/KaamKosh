@@ -45,7 +45,7 @@ describe("LanguageProvider", () => {
         <Show />
       </LanguageProvider>,
     );
-    expect(screen.getByTestId("l").textContent).toBe("hi|false");
+    expect(screen.getByTestId("l").textContent).toBe("en|false"); // the browser's language, English in jsdom
   });
 });
 

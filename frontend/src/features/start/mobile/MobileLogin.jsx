@@ -8,6 +8,7 @@ import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useHealth } from "@/data/queries.js";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import LanguageChoice from "../LanguageChoice.jsx";
 
 const BODY = { padding: "28px 24px", gap: "20px" };
 const SPACER = { flex: "1" };
@@ -52,6 +53,7 @@ export default function MobileLogin() {
       <MButton type="submit" variant="primary" size="56" disabled={!ready}>
         {t("m.start.getOtp")}
       </MButton>
+      <LanguageChoice label={t("m.start.language")} />
       <div style={SPACER} />
       {signupOffered ? (
         <div style={PROMPT}>

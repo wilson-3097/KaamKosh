@@ -6,6 +6,7 @@
 // base.js, shell.js and errors.js.
 export default {
   hi: {
+    "m.start.language": "भाषा",
     // /language (not drawn): both languages are named at once, the person has not chosen yet.
     "m.start.languageTitle": "भाषा चुनिए / Choose language",
     // login
@@ -41,6 +42,7 @@ export default {
     "m.start.start": "शुरू करें",
   },
   en: {
+    "m.start.language": "Language",
     "m.start.languageTitle": "भाषा चुनिए / Choose language",
     "m.start.mobile": "Mobile number",
     "m.start.mobilePlaceholder": "10 digits",

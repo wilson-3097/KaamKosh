@@ -19,7 +19,6 @@ import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
-import { useLang } from "@/i18n/index.jsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import Unreachable from "@/layouts/Unreachable.jsx";
 import { useSession } from "@/session/index.jsx";
@@ -36,39 +35,29 @@ const DevRoutes = import.meta.env.DEV ? lazy(() => import("@/features/dev/DevRou
 /** "/" and unknown paths. */
 function Home() {
   const { status, me } = useSession();
-  const { chosen } = useLang();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (!chosen) return <Navigate to="/language" replace />;
   return <Navigate to={status === "in" ? landingFor(me) : "/login"} replace />;
 }
 
-/** Start pages: for someone signed out. `needsLang` sends to /language first. */
-function StartOnly({ needsLang = false }) {
+/** Start pages: for someone signed out. */
+function StartOnly() {
   const { status, me } = useSession();
-  const { chosen } = useLang();
   const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (status === "in" && chosen) {
+  if (status === "in") {
     return <Navigate to={afterLogin(location.state, landingFor(me))} replace />;
   }
-  if (needsLang && !chosen) return <Navigate to="/language" replace />;
   return <Outlet />;
 }
 
 /** Signed-in pages, wrapped once in `Wrap` (the voice loop). */
 function SignedIn({ wrap: Wrap }) {
   const { status } = useSession();
-  const { chosen } = useLang();
   const location = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (!chosen) {
-    return (
-      <Navigate to="/language" replace state={{ from: `${location.pathname}${location.search}` }} />
-    );
-  }
   // The address (with its view, filter and month) is kept, so the login ends where the person was going.
   if (status !== "in") {
     return (
@@ -126,7 +115,7 @@ export default function AppRoutes({ wrap = Fragment }) {
         <Route element={<StartOnly />}>
           <Route path="/language" element={<LanguagePage />} />
         </Route>
-        <Route element={<StartOnly needsLang />}>
+        <Route element={<StartOnly />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/login/otp" element={<OtpPage />} />
           <Route path="/signup" element={<SignupPage />} />

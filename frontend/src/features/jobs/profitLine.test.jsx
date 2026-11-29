@@ -14,8 +14,8 @@ const show = (job) =>
 
 describe("ProfitLine", () => {
   it("says profit, loss, or nothing without a cost", () => {
-    expect(show({ cost: 300, profit: 900 })).toBe("मुनाफ़ा ₹900");
-    expect(show({ cost: 800, profit: -500 })).toBe("नुकसान ₹500");
+    expect(show({ cost: 300, profit: 900 })).toBe("Profit ₹900");
+    expect(show({ cost: 800, profit: -500 })).toBe("Loss ₹500");
     expect(show({ cost: 0, profit: null })).toBe("");
   });
 });

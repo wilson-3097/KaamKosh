@@ -157,21 +157,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("route guards", () => {
-  it("sends a device with no language to /language", async () => {
+  it("sends a device with no language straight to /login: the language is asked at sign-up", async () => {
     open("/", { lang: null });
-    await waitFor(() => expect(path()).toBe("/language"));
-    expect(await screen.findByText("MobileLanguage")).toBeTruthy();
+    await waitFor(() => expect(path()).toBe("/login"));
   });
 
-  it("sends a signed-in page to /language first when no language is chosen", async () => {
+  it("sends a signed-out visit to a page to /login, not to /language, when no language is chosen", async () => {
     open("/jobs", { lang: null });
-    await waitFor(() => expect(path()).toBe("/language"));
-  });
-
-  it("keeps the address of a signed-in page through /language when no language is chosen", async () => {
-    open("/jobs/37?x=1", { lang: null });
-    await waitFor(() => expect(path()).toBe("/language"));
-    expect(screen.getByTestId("from").textContent).toBe("/jobs/37?x=1");
+    await waitFor(() => expect(path()).toBe("/login"));
   });
 
   it("sends someone signed out to /login", async () => {

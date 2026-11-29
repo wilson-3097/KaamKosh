@@ -11,6 +11,7 @@ import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import LanguageChoice from "../LanguageChoice.jsx";
 import { errorWords, normaliseTeamCode, verifySignup } from "../logic.js";
 import { AuthPage } from "./AuthPage.jsx";
 import {
@@ -127,6 +128,12 @@ function StepName({ t, navigate, location }) {
           }}
         />
       </Field>
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <span style={{ fontSize: "14px", fontWeight: "500", color: "var(--ink-muted)" }}>
+          {t("w.start.language")}
+        </span>
+        <LanguageChoice label={t("w.start.language")} />
+      </div>
       {error ? <ErrorLine id={errorId}>{t(error.key, error.vars)}</ErrorLine> : null}
       {error?.key === "start.taken" ? (
         <WButton to="/login" state={{ mobile }} size={32}>

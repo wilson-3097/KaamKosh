@@ -30,11 +30,18 @@ export function LanguageProvider({ children, initial }) {
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
+/** Until a language is chosen the browser's: Hindi for a Hindi browser, else English. */
+function guess() {
+  const tag =
+    typeof navigator === "undefined" ? "" : String(navigator.language ?? "").toLowerCase();
+  return tag.startsWith("hi") ? "hi" : "en";
+}
+
 /** `{ lang, setLang }`. `lang` falls back to Hindi for drawing when nothing is chosen yet. */
 export function useLang() {
   const ctx = useContext(LanguageContext);
   if (!ctx) throw new Error("useLang needs a LanguageProvider");
-  return { lang: ctx.lang ?? "hi", chosen: ctx.lang !== null, setLang: ctx.setLang };
+  return { lang: ctx.lang ?? guess(), chosen: ctx.lang !== null, setLang: ctx.setLang };
 }
 
 const holes = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
