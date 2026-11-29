@@ -466,3 +466,18 @@ test("money received beside the tasks is kept as a payment, the total and the co
     );
   }
 });
+
+test("Hindi 'jiske N lage' names each cost by its task, not by the linking word", () => {
+  const u = parse(
+    "शर्मा जी के घर गया था एक पंखा ठीक किया जिसके 500 लगे और एक टीवी ठीक किया जिसके 400 लगे",
+    SOLO_CTX,
+  );
+  assert.deepEqual(
+    (u.cost_items ?? []).map((c) => [c.description, c.amount]),
+    [
+      ["पंखा", 500],
+      ["टीवी", 400],
+    ],
+  );
+  assert.equal(u.fields.work_done?.includes("जिसके"), false);
+});

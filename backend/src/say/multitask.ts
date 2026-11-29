@@ -53,14 +53,16 @@ const TOTAL_B = phrases(
 );
 // Fillers that may stand between such a phrase and its number.
 const LINKS = new Set(
-  "ka ke ki ko ne mein me ek around about approx approximately roughly was is of rs rupees rupaye mujhe mera mere meri milake milakar apne apna unse usse unko usko ham hum unhe".split(
+  "jiske jisme jismein uske ka ke ki ko ne mein me ek around about approx approximately roughly was is of rs rupees rupaye mujhe mera mere meri milake milakar apne apna unse usse unko usko ham hum unhe".split(
     " ",
   ),
 );
-const DEVA_LINKS = new Set("का के की को ने में मुझे मेरा मेरे मेरी मैं मैंने उनसे उससे उनको".split(" "));
+const DEVA_LINKS = new Set(
+  "जिसके जिसमें जिसमे उसके का के की को ने में मुझे मेरा मेरे मेरी मैं मैंने उनसे उससे उनको".split(" "),
+);
 // Words that are not the name of a task: pronouns, fillers, verbs that only say work was done, the house, hedges.
 const NOISE = new Set(
-  `he she him her them they it its his their unse usse unko usko unhe unke uske unka uska main mai maine mujhe mera mere meri i me my we hum humne humein hume you aap ne ko se pe par mein me ka ke ki hai hain tha thi the hua hue hui ho gaya gayi gaye kiya kiye kar karna kari diya diye do de ek a an the of for to at on in out and also then phir fir toh to um uh uhh umm hmm matlab basically actually like so well okay ok acha achha haan han yaar bhai boss sir bas wo woh ye yeh went gaya gayi gaye gaya jaake jakar aaya aaye aayi ghar house home yahan wahan shop dukan fixed fix fixing repaired repairing theek thik is are was will would also ji and aur plus tatha with by from this that these those just only about around approx total kul bill charge charged charging cost costed costs spent lagega lagegi hoga hogi lagaya lagaye lagayi lagwaya mine his our your jo wala wali sab saara saare sabka advance abhi mile mila liye liya baaki baki paid received cash upi gpay phonepe paytm online diye diya pending balance udhaar s ll ve d take taking ill kal aaj parson subah shaam raat dopahar baje`.split(
+  `he she him her them they it its his their unse usse unko usko unhe unke uske unka uska main mai maine mujhe mera mere meri i me my we hum humne humein hume you aap ne ko se pe par mein me ka ke ki hai hain tha thi the hua hue hui ho gaya gayi gaye kiya kiye kar karna kari diya diye do de ek a an the of for to at on in out and also then phir fir toh to um uh uhh umm hmm matlab basically actually like so well okay ok acha achha haan han yaar bhai boss sir bas wo woh ye yeh went gaya gayi gaye gaya jaake jakar aaya aaye aayi ghar house home yahan wahan shop dukan fixed fix fixing repaired repairing theek thik is are was will would also ji and aur plus tatha with by from this that these those just only about around approx total kul bill charge charged charging cost costed costs spent lagega lagegi hoga hogi lagaya lagaye lagayi lagwaya mine his our your jo wala wali sab saara saare sabka advance abhi mile mila liye liya baaki baki paid received cash upi gpay phonepe paytm online diye diya pending balance udhaar s ll ve d take taking ill kal aaj parson subah shaam raat dopahar baje jiske jisme jismein jiska जिसके जिसमें जिसमे जिसका उसके लगे लगा लगी lage laga lagi`.split(
     /\s+/,
   ),
 );
