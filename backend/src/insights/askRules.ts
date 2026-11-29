@@ -15,8 +15,8 @@ const MEASURES: [Measure, Phrase[]][] = [
   [
     "jobs",
     phrases(
-      "kitne job, kitne kaam, how many jobs, how many job, number of jobs",
-      "कितने job, कितने जॉब, कितने काम",
+      "kitne job, kitne kaam, kitna kaam hua, kitna kaam kiya, how many jobs, how many job, number of jobs",
+      "कितने job, कितने जॉब, कितने काम, कितना काम हुआ, कितना काम किया",
     ),
   ],
   [
@@ -28,8 +28,8 @@ const MEASURES: [Measure, Phrase[]][] = [
         "पैसा दिया, पैसे दिए, किसने दिया, ने कितना दिया, ने कितने दिए, टोटल कितना, कुल कितना",
       ),
       ...phrases(
-        "kamaya, kamaai, kamai, kamayi, kitna mila, earn, earned, earnings, income, revenue, how much did we make",
-        "कमाया, कमाई, कितना मिला",
+        "kamaya, kamaai, kamai, kamayi, kitna mila, kitna paisa aaya, kitne paise aaye, ka hisaab, ka hisab, earn, earned, earnings, income, revenue, how much did we make",
+        "कमाया, कमाई, कितना मिला, कितना पैसा आया, कितने पैसे आए, का हिसाब",
       ),
     ],
   ],

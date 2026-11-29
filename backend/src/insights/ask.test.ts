@@ -208,3 +208,11 @@ test("'X ka total kitna hua' and 'X ne kitna diya' are money questions about tha
     assert.equal(r.query?.filter.customer_ref, "c1", text);
   }
 });
+
+test("real run 29 Nov: 'kitna kaam hua', 'kitna paisa aaya' and 'ka hisaab' are questions, not 'no answer'", () => {
+  const rules = { trade: "electrician", shopKind: "solo" as const, customers: [] };
+  const read = (t: string) => readByRules(t, rules);
+  assert.deepEqual(read("is hafte kitna kaam hua").query?.measures, ["jobs"]);
+  assert.deepEqual(read("is mahine kitna paisa aaya").query?.measures, ["earned"]);
+  assert.deepEqual(read("is mahine ka hisaab").query?.measures, ["earned"]);
+});
