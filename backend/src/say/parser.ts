@@ -507,6 +507,11 @@ const MIND_WORD = new Set([
   "wait",
   "mean",
 ]);
+const DISCOUNT_NOUNS = new Set(["discount", "rebate", "डिस्काउंट"]);
+/** "advance 300 liya": the verb that says it was received. */
+const ADVANCE_DONE = new Set(
+  "liya liye mila mile diya diye aaya aaye लिया लिए मिला मिले दिया दिए आया आए".split(" "),
+);
 const ADVANCE_WORDS = new Set(["advance", "एडवांस"]);
 const TIME_UNITS = new Set(
   "din dino ghante ghanta minute min mins hafte hafta mahine mahina saal baje days day hours hour weeks week दिन घंटे घंटा मिनट हफ्ते हफ्ता महीने साल बजे".split(
@@ -1133,7 +1138,7 @@ function read(text: string, ctx: ParseCtx) {
   // starts with nahi or galat and carries a value: a number, or a status word
   const correction =
     (startsNahi && (priced.length > 0 || st.idx.size > 0)) || (right !== undefined && swapNahi);
-  const amounts = right
+  const picked = right
     ? [right]
     : pickAmounts(tokens, priced, ctx, {
         correction,
@@ -1141,7 +1146,16 @@ function read(text: string, ctx: ParseCtx) {
         labelEnds: tg.labelEnds,
         stolen,
       });
-  const pay = readPayment(tokens, amounts);
+  // "advance 300 liya", no bill said: the advance alone is the amount, received (a payment note)
+  const advanceOnly = advAt !== undefined && picked.length === 0 && !correction;
+  const amounts = advanceOnly ? [advAt] : picked;
+  const pay = advanceOnly
+    ? {
+        payment: "received" as const,
+        at: { start: advAt.end, end: advAt.end },
+        context: [] as number[],
+      }
+    : readPayment(tokens, amounts);
   const split = readSplit(tokens, amounts);
   // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
   // "100 kam kiye, bill 900 tha" too: the amount the discount words follow, wherever it stands
@@ -1149,11 +1163,15 @@ function read(text: string, ctx: ParseCtx) {
     amounts.length <= 2
       ? amounts.find(
           (n) =>
-            matchAt(
+            // the words after the number, in its own clause: "bill 3000, discount 500" keeps 3000 a bill
+            (matchAt(
               tokens,
               discountAt(tokens, n.end + matchAt(tokens, n.end, CURRENCY)),
               DISCOUNT,
-            ) > 0,
+            ) > 0 &&
+              tokens[n.end]?.clause === tokens[n.start]?.clause) ||
+            // "discount 500", "rebate 200": the noun before the number
+            DISCOUNT_NOUNS.has(tokens[n.start - 1]?.norm ?? ""),
         )
       : undefined;
   const discount = discountAmount ? discountAmount.value : null;
@@ -1181,6 +1199,8 @@ function read(text: string, ctx: ParseCtx) {
   if (advAt) {
     drop(advAt);
     drop({ start: advAt.start - 1, end: advAt.start });
+    if (advanceOnly && ADVANCE_DONE.has(tokens[advAt.end]?.norm ?? ""))
+      drop({ start: advAt.end, end: advAt.end + 1 });
   }
   for (const n of amounts) {
     drop(n);
@@ -1303,7 +1323,7 @@ function read(text: string, ctx: ParseCtx) {
     visit,
     split,
     editValue,
-    advance: advAt?.value ?? null,
+    advance: advanceOnly ? null : (advAt?.value ?? null),
     discount,
     who,
     edit,
@@ -1460,7 +1480,12 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.payment = null;
       }
       // Priced tasks: the items are kept, and the amount is their sum
-      if ((resolved === "update_job" || resolved === "new_job") && r.items && !r.split) {
+      if (
+        (resolved === "update_job" || resolved === "new_job") &&
+        r.items &&
+        !r.split &&
+        r.discount === null
+      ) {
         u.items = r.items;
         f.amount = r.items.reduce((n, x) => n + x.amount, 0);
         f.amount_kind = r.kind ?? "charged";

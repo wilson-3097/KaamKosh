@@ -1522,3 +1522,22 @@ test('a measure or a bare "do" is never money (review 29 Nov)', () => {
   assert.equal(p("100 ft wire daala, 1200 rupaye").fields.amount, 1200);
   assert.notEqual(p("nahi, Salim ko do").fields.amount, 2);
 });
+
+test("an advance said before its number, with no bill, is a payment, never work (29 Nov)", () => {
+  const u = p("Sharma ji ki Swift, advance 300 liya");
+  assert.deepEqual(
+    [u.fields.amount, u.fields.payment, u.fields.work_done],
+    [300, "received", null],
+  );
+});
+
+test("a discount is the amount beside its own words, not a bill across a comma (29 Nov)", () => {
+  for (const text of [
+    "Sharma ji ki Swift, bill 3000, discount 500",
+    "Sharma ji ki Swift, bill 3000 tha, discount 500 kiya",
+  ]) {
+    const u = p(text);
+    assert.equal(u.discount, 500, text);
+    assert.equal(u.fields.amount, null, text);
+  }
+});
