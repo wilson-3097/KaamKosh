@@ -70,6 +70,8 @@ export function soundOf(word) {
 
 // "KaamKosh" is kNkS. A recogniser may swallow the first k or add a t after the nasal ("ekant kosh").
 const BRAND = /^k?Nt?kS$/;
+// After a clear "hey", said as two words, "kaam kaushal" (काम कौशल) is the same call: a very common Hindi mishearing.
+const BRAND_AFTER_HEY = /^k?Nt?kSl?$/;
 // The "hey" before it, in the spellings a recogniser gives it. Only needed to tell the brand from a name.
 const HEY =
   /^(?:hey|hay|hi|hai|hello|hallo|he|eh|ey|ay|ae|a|e|ok|okay|oh|o|हे|हेय|है|हाय|हाई|ए|ऐ|अरे|ओके|ओ|ओह|हेलो|हैलो)$/iu;
@@ -98,7 +100,7 @@ function matchOne(heard) {
         .map((w) => w.sound)
         .join("")
         .replace(/(.)\1+/g, "$1");
-      if (!BRAND.test(sound)) continue;
+      if (!(at > 0 && n >= 2 ? BRAND_AFTER_HEY : BRAND).test(sound)) continue;
       // Without its first k it is a name (Ankush, Mukesh): only right after a "hey".
       if (at === 0 && !sound.startsWith("k")) continue;
       return {

@@ -45,6 +45,12 @@ describe("matchWake: what a recogniser makes of the brand word", () => {
       expect(matchWake(text), text).not.toBeNull();
   });
 
+  it("also takes the Hindi words it is most often mistaken for", () => {
+    for (const text of ["है काम कौशल", "हे काम कौशल पंखा 500", "hey kaam kaushal"])
+      expect(matchWake(text), text).not.toBeNull();
+    expect(matchWake("काम कौशल")).toBeNull(); // the looser ending needs a hey before it
+  });
+
   it("looks through the recogniser's other guesses", () => {
     expect(matchWake(["है कानपुर", "है कान कोष"])).toEqual({ rest: "" });
     expect(matchWake(["एकम कोर्स", "एक अंकुश", "एकम कोष"])).toEqual({ rest: "" });
