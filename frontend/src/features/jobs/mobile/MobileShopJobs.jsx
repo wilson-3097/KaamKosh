@@ -2,7 +2,7 @@
 // the Filter button and sheet, one chip per active filter, the jobs by day (or one flat list for an
 // amount sort), and "No jobs match" (en-gap-jobs-filtered, en-gap-filter-sheet, en-gap-sort-flat,
 // en-gap-filter-empty, en-gap-tech-jobs, en-gap-tech-filter). A technician never sees money.
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
@@ -94,6 +94,16 @@ export default function MobileShopJobs() {
     }
     return names;
   }, [everything.data]);
+
+  // A technician opens on their own work, as on the web. Replacing, so Back does not return to an empty list.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !technician) return;
+    opened.current = true;
+    if (!isNarrowed(filters)) {
+      set(withFilter(filters, { assignee: "me" }), { replace: true });
+    }
+  }, [technician, filters, set]);
 
   const mineTab = technician && filters.assignee === "me" && !filters.tab;
   const tabs = [

@@ -854,8 +854,14 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       // One statement: the row is written only when the job is this shop's.
       const rows = await db.query<{ id: number }>(
         `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind,
-                                 payment, status, chosen_by, source, created_at, translations)
-         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+                                 payment, status, chosen_by, source, created_at, translations,
+                                 decision, decided_by, decided_at)
+         SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                -- a manager's own cost request has nobody else to wait for: it is approved by them
+                CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN 'approved' END,
+                CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN $2::int END,
+                CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN $13::timestamptz END
+           FROM (SELECT $2::int AS id) x LEFT JOIN "user" me ON me.id = x.id
           WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $15)
          RETURNING id`,
         [

@@ -205,7 +205,14 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
   const today = istDay(now);
   const month = asked ?? today.slice(0, 7);
   const thisMonth = monthDays(month, today);
-  const lastMonth = monthDays(addMonths(month, -1), today);
+  // A month still running is set against the same days of the last one ("1-29 Nov" with "1-29 Oct"), not all of it.
+  const before = addMonths(month, -1);
+  const lastFull = monthDays(before, today);
+  const sameDay = `${before}-${thisMonth.to.slice(8)}`;
+  const lastMonth: Days =
+    thisMonth.to < monthDays(month, "9999-12-31").to
+      ? { from: lastFull.from, to: lastFull.to < sameDay ? lastFull.to : sameDay }
+      : lastFull;
   const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: thisMonth.to };
 
   // Two at a time at most, here and below: one Hisaab must not hold the whole pool of five while phones poll.

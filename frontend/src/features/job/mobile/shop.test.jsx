@@ -53,6 +53,8 @@ describe("MobileShopJobs", () => {
   it("lists the open jobs with their count, status then Late", async () => {
     await as("raju");
     const { container } = show("/jobs");
+    // a technician opens on Mine; these checks are about the whole list
+    fireEvent.click(await screen.findByRole("tab", { name: /^All/ }));
     await waitFor(() => {
       const found = container.querySelectorAll("a[data-job]");
       expect(found.length).toBeGreaterThan(0);
@@ -71,6 +73,7 @@ describe("MobileShopJobs", () => {
     await as("raju");
     const expected = (await api.jobs()).jobs.map((j) => String(j.id));
     const { container } = show("/jobs");
+    fireEvent.click(await screen.findByRole("tab", { name: /^All/ }));
     await waitFor(() =>
       expect(container.querySelectorAll("a[data-job]").length).toBe(expected.length),
     );

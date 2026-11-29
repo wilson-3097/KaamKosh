@@ -143,6 +143,13 @@ describe("Job cards (technician)", () => {
     expect(screen.getByText("Totals and pending money are hidden for technicians.")).toBeTruthy();
   });
 
+  it("opens on Mine, and All still clears it", async () => {
+    await show("raju");
+    await waitFor(() => expect(here.search).toBe("?assignee=me"));
+    fireEvent.click(screen.getByRole("tab", { name: /^All/ }));
+    await waitFor(() => expect(here.search).toBe(""));
+  });
+
   it("Mine turns on Mine only", async () => {
     await show("raju");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));

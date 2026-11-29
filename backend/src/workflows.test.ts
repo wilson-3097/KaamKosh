@@ -500,6 +500,17 @@ test("a cost request is kind cost_request on the job page, a plain update is not
   assert.equal(made.card?.kind === "saved" && made.card.is_new, true);
 });
 
+test("a manager's own need with an estimate is approved by them, so no request waits for themselves", async () => {
+  const kit = await makeKit();
+  const meena = await kit.login(...MEENA);
+  await kit.say(meena, { text: S(4).latin });
+  const row = (await pageOf(kit, meena, 141)).detail.timeline[0];
+  assert.deepEqual(
+    [row?.kind, row?.decision, row?.decided_by],
+    ["cost_request", "approved", "Meena"],
+  );
+});
+
 test("W9: only the speaker's own update, or a manager's; nothing to change", async () => {
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);

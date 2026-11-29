@@ -223,7 +223,7 @@ test("Hisaab on a small fixture equals the hand count", async () => {
   const expected: RawHisaab = {
     month: "2026-11",
     // A 1000 + C 500; B is October's; D is removed; E is open
-    earned: { value: 1500, jobs: 2, average: 750, last_month: 500 },
+    earned: { value: 1500, jobs: 2, average: 750, last_month: 0 },
     // A's 200 + C's 100; the removed 999 and the other shop's 900 never count
     spent: { value: 300, kept: 1200 },
     // B 500 and E 400, of any date, and the 300 still due on a part-paid finished job (money due, whatever the payment word)
@@ -470,7 +470,13 @@ function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>)
       value: e,
       jobs: now.length,
       average: now.length ? Math.round(e / now.length) : null,
-      last_month: sum(earned(monthDays(addMonths(month, -1), today))),
+      // the same days of last month: a month still running is not set against all of the last one
+      last_month: sum(
+        earned({
+          from: `${addMonths(month, -1)}-01`,
+          to: `${addMonths(month, -1)}-${thisMonth.to.slice(8)}`,
+        }),
+      ),
     },
     spent: { value: s, kept: e - s },
     pending: { value: sum(pending), jobs: pending.length },
@@ -552,7 +558,7 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
   const hand = handCount(recs, "team", ids);
   // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word)
   assert.deepEqual({ ...h, pending: hand.pending }, hand);
-  assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10800 });
+  assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10050 });
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
     [
