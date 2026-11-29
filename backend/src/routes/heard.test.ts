@@ -18,7 +18,12 @@ import { replyLangOf } from "../say/receipt.ts";
 
 test("reply language follows the script spoken", () => {
   assert.equal(replyLangOf("शर्मा जी का काम 500"), "hi");
-  assert.equal(replyLangOf("Sharma ji ka kaam 500"), "en");
+  // Hindi in Latin letters is still Hindi; plain English is English; what the speech engine heard decides a Latin sentence
+  assert.equal(replyLangOf("Sharma ji ka kaam 500"), "hi");
+  assert.equal(replyLangOf("fixed the fan for Sharma, 500 rupees"), "en");
+  assert.equal(replyLangOf("fixed the fan for Sharma", "ta"), "ta");
+  assert.equal(replyLangOf("fixed the fan for Sharma", "en"), "en");
+  assert.equal(replyLangOf("शर्मा fan 500", "en"), "hi");
   assert.equal(replyLangOf("  "), null);
   assert.equal(replyLangOf("ಶರ್ಮಾ ಅವರ ಕೆಲಸ 500"), "kn");
   assert.equal(replyLangOf("শর্মা জির কাজ 500"), "bn");

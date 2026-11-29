@@ -584,9 +584,22 @@ const NOT_MONEY_BEFORE = new Set([
   "सेक्टर",
 ]);
 
-/** The language the speaker's sentence is mostly written in (a tie goes to Hindi); null when nothing was said (the
- * app keeps its own setting). */
-export function replyLangOf(transcript: string | null): "hi" | "en" | "kn" | "bn" | "ta" | null {
+/** Romanised Hindi words that English never uses: a Latin-script sentence with one is Hindi. */
+const ROMAN_HINDI = new Set(
+  "ka ki ke hai hain tha kiya diya liya liye kitna kitne kya mera meri mujhe nahi nahin paisa baaki kal aaj abhi wala wali ghar kaam theek bhi aur ko lage laga hua hui".split(
+    " ",
+  ),
+);
+
+/**
+ * The language to answer in: the one the speaker's sentence is written in (a tie goes to Hindi). A sentence in Latin
+ * letters is the language the speech engine heard (`heard`) unless that is English, and Hindi when its words are
+ * romanised Hindi. Null when nothing was said (the app keeps its own setting).
+ */
+export function replyLangOf(
+  transcript: string | null,
+  heard?: "hi" | "en" | "kn" | "bn" | "ta",
+): "hi" | "en" | "kn" | "bn" | "ta" | null {
   if (!transcript?.trim()) return null;
   const count = (re: RegExp) => (transcript.match(re) ?? []).length;
   const n = {
@@ -601,5 +614,12 @@ export function replyLangOf(transcript: string | null): "hi" | "en" | "kn" | "bn
     "hi" as keyof typeof n,
   );
   if (n[top] === 0) return null;
-  return top;
+  if (top !== "en") return top;
+  if (heard && heard !== "en") return heard;
+  return transcript
+    .toLowerCase()
+    .match(/[a-z]+/g)
+    ?.some((w) => ROMAN_HINDI.has(w))
+    ? "hi"
+    : "en";
 }

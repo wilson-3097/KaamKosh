@@ -74,7 +74,7 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
   assert.equal(a.result.jobs, oct.jobs);
   assert.equal(
     a.reply.en,
-    `October: earned ₹5,250 from ${oct.jobs} jobs. Spent ₹960 on parts, kept ₹4,290.`,
+    `October: billed ₹5,250 across ${oct.jobs} jobs. My cost ₹960, profit ₹4,290.`,
   );
   assert.equal(a.mode.nlu, "rules");
 
@@ -356,7 +356,7 @@ test("hostile model output gets reply 47 and changes no table but chat_message a
   // a model that fails to answer leaves the question to the rules
   kit.respond(() => new Response("down", { status: 500 }));
   assert.ok(
-    (await ask(kit, t, "Pichhle mahine kitna kamaya?")).reply.en.startsWith("October: earned"),
+    (await ask(kit, t, "Pichhle mahine kitna kamaya?")).reply.en.startsWith("October: billed"),
   );
 });
 

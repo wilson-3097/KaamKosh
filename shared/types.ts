@@ -33,7 +33,22 @@ export type UserRef = {
   subtitle: Line;
   /** The shop's trade, with its label ("Electrician"). */
   trade: { id: string; label: Line };
+  /** The profile photo as a small data: URL; null when none was set. */
+  photo?: string | null;
 };
+
+/** GET and PUT /api/profile: what a worker tells about themselves. The mobile is the login and cannot be changed. */
+export type Profile = {
+  name: string;
+  mobile: string | null;
+  address: string;
+  profession: string;
+  expertise: string;
+  /** The areas they work in, as they wrote them ("Rohini, Pitampura"). */
+  areas: string;
+  photo: string | null;
+};
+export type ProfileUpdate = Partial<Omit<Profile, "mobile">>;
 export type Me = {
   user: UserRef;
   /** team_code (P1 item 9): the code teammates type to join, for the account sheet. Set only for a team's manager. */
@@ -518,14 +533,52 @@ export type Hisaab = {
       name: string;
       name_hi: string;
       jobs: number;
+      /** What was charged. `cost`: what the work cost the shop. `profit`: charged less cost. */
       value: number;
+      cost: number;
+      profit: number;
       jobs_label: Line;
       value_label: string;
+      cost_label: string;
+      profit_label: string;
       pct: number;
     }[];
   };
   /** "Nov 1 – 28, 2026": the days this Hisaab covers. */
   range: Line;
+  /** The lifetime totals at the top of Insights (`from` is the first record, `to` today): billed, cost, profit and all unpaid
+   * money. `months` is the chart under them: each month of `months_from`..`months_to` (the days asked for with
+   * ?from=&to=, else the last six months), with what was billed, what it cost and what was kept. */
+  totals?: {
+    from: string;
+    to: string;
+    months_from: string;
+    months_to: string;
+    range: Line;
+    jobs: number;
+    billed: number;
+    cost: number;
+    profit: number;
+    pending: number;
+    billed_label: string;
+    cost_label: string;
+    profit_label: string;
+    pending_label: string;
+    jobs_label: Line;
+    pending_jobs_label: Line;
+    months: {
+      month: string;
+      label: Line;
+      billed: number;
+      cost: number;
+      profit: number;
+      billed_label: string;
+      cost_label: string;
+      profit_label: string;
+      billed_pct: number;
+      cost_pct: number;
+    }[];
+  };
   /** "November 2026": the month shown, for the web picker's button. */
   month_label: Line;
   /** Every month from the first record to now, newest first, for the picker. */

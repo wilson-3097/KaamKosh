@@ -166,6 +166,13 @@ export function SessionProvider({ children }) {
     setState((old) => (old.me ? { ...old, me: { ...old.me, mode } } : old));
   }, []);
 
+  // The profile page saved a new name or photo: the header and the menus show it at once.
+  const setProfile = useCallback(({ name, photo }) => {
+    setState((old) =>
+      old.me ? { ...old, me: { ...old.me, user: { ...old.me.user, name, photo } } } : old,
+    );
+  }, []);
+
   const value = useMemo(
     () => ({
       status: state.status,
@@ -176,8 +183,9 @@ export function SessionProvider({ children }) {
       adopt,
       logout,
       setMode,
+      setProfile,
     }),
-    [state, checking, check, login, adopt, logout, setMode],
+    [state, checking, check, login, adopt, logout, setMode, setProfile],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

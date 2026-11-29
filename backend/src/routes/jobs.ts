@@ -5,6 +5,7 @@ import type { Deps } from "../app.ts";
 import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
 import { dayHeader, dayKey } from "../display.ts";
 import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
+import { pdfTable } from "../pdfTable.ts";
 import { summaryOf } from "../say/apply.ts";
 import { once as onceOn, runConfirm, runDecision, runEdit, runPayment } from "../say/pipeline.ts";
 import { shopDb } from "../shopdb.ts";
@@ -181,6 +182,38 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       .header("content-type", "text/csv; charset=utf-8")
       .header("content-disposition", 'attachment; filename="kaamkosh-jobs.csv"')
       .send(`${[head.join(","), ...rows].join("\n")}\n`);
+  });
+
+  // The same jobs as a PDF: what "Export" downloads. Billed, my cost and profit sit beside what was paid.
+  app.get("/api/jobs/export.pdf", { onRequest: authHook }, async (req, reply) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const query = req.query as Record<string, string | undefined>;
+    const today = istDay(deps.now());
+    const filter: JobFilter = readFilter(query, today);
+    const jobs = applyFilter(await scoped(req.auth.shopId).listJobs(), filter, req.auth.name ?? "");
+    const money = (n: number | null | undefined) => (n ? String(n) : "-");
+    const pdf = pdfTable(
+      `KaamKosh jobs, ${jobs.length} as on ${today}`,
+      ["Job", "Date", "Customer", "Work", "Status", "Billed", "My cost", "Profit", "Paid", "Due"],
+      jobs.map((j) => [
+        String(j.number),
+        j.at.slice(0, 10),
+        j.customer ?? "",
+        j.work?.en ?? "",
+        j.status,
+        money(j.total),
+        money(j.cost),
+        j.cost ? String(j.profit ?? j.total - j.cost) : "-",
+        money(j.paid),
+        money(j.due_amount),
+      ]),
+      [4, 8, 14, 30, 9, 8, 8, 8, 8, 8],
+      [5, 6, 7, 8, 9],
+    );
+    return reply
+      .header("content-type", "application/pdf")
+      .header("content-disposition", 'attachment; filename="kaamkosh-jobs.pdf"')
+      .send(pdf);
   });
 
   app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {

@@ -3,28 +3,26 @@
 // in the side column. `?month=YYYY-MM` picks the month; none means this month.
 import { useSearchParams } from "react-router-dom";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { WMonthSelect } from "@/components/ts/w/WFilters.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
+import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { barPct } from "@/data/derive.js";
 import { useHisaab } from "@/data/queries.js";
 import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
 import { translate, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { istDay, jobsCount, money, monthLabel, monthYearLong, rangeLabel } from "@/lib/format.js";
+import { jobsCount, money, rangeLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import RangeFilter from "../RangeFilter.jsx";
+import { spanOf } from "../range.js";
 import AskPanel from "./AskPanel.jsx";
 import {
   BarTable,
   chartLabel,
   EmptyLine,
   LoadFailed,
-  lastDayOf,
-  monthKeys,
   StillBlocks,
-  shiftMonth,
   TwinChart,
-  validMonth,
 } from "./hisaabParts.jsx";
 
 // The two cards of the table pair: each a 360px-basis cell of a wrapping row.
@@ -50,42 +48,26 @@ function barRows(lang, rows, labelOf) {
   }));
 }
 
-/** The Hisaab page for a solo worker and for a manager. */
+/** The Insights page for a solo worker and for a manager: totals over the days chosen. */
 export default function WebHisaab() {
   const t = useT();
   const { lang } = useLang();
   const { me } = useSession();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const solo = me?.shop?.kind === "solo";
 
-  // "This month" comes from the answer for no month, so the select never lists a future month.
-  const nowQuery = useHisaab(undefined);
-  const current = nowQuery.data?.month ?? istDay().slice(0, 7);
-  const asked = params.get("month");
-  const month = validMonth(asked, current) ? asked : current;
-  const query = useHisaab(month === current ? undefined : month);
+  const span = spanOf(params);
+  const query = useHisaab(undefined, span);
   const data = query.data;
+  const totals = data?.totals;
 
-  const oldest = nowQuery.data?.months?.[0]?.month ?? month;
-  // "YYYY-MM" keys sort as text; the earlier of the two is the first of the list.
-  const keys = monthKeys(current, [oldest, month].sort()[0]);
-  const options = keys.map((key) => ({ value: key, label: monthYearLong(lang, `${key}-01`) }));
-  const pick = (value) => setParams(value === current ? {} : { month: value });
-
-  // Labels follow the month the figures belong to, so they never sit over another month's numbers.
-  const shown = data?.month ?? month;
-  const isCurrent = shown === current;
-  const from = `${shown}-01`;
-  const to = isCurrent ? istDay() : lastDayOf(shown);
-  const range = rangeLabel(lang, from, to);
+  // The tiles are lifetime; the page's other cards are this month's and the last six months'.
+  const range = rangeLabel(lang, totals?.from ?? span.from, totals?.to ?? span.to);
   const subtitle = solo
     ? t("w.hisaab.subtitle", { range })
     : t("w.hisaab.subtitle.shop", { shop: me?.shop?.name ?? "", range });
 
-  const picker = (
-    <WMonthSelect value={month} onChange={pick} options={options} label={t("w.hisaab.month")} />
-  );
-  const head = <WPageHead title={t("nav.hisaab")} subtitle={subtitle} actions={picker} />;
+  const head = <WPageHead title={t("nav.hisaab")} subtitle={subtitle} />;
   const side = (
     <WSide>
       <AskPanel solo={solo} />
@@ -93,7 +75,7 @@ export default function WebHisaab() {
     </WSide>
   );
 
-  if (!data) {
+  if (!data || !totals) {
     return (
       <WebShell>
         {head}
@@ -111,24 +93,11 @@ export default function WebHisaab() {
     );
   }
 
-  const prevKey = shiftMonth(shown, -1);
-  const prev = money(data.earned.last_month);
-  const prevMonth = chartLabel(lang, prevKey);
-  const jobs = jobsCount(lang, data.earned.jobs);
-  const earnedHint =
-    data.earned.average === null || data.earned.average === undefined
-      ? t("w.hisaab.earned.hintNoAvg", { jobs, prevMonth, prev })
-      : t("w.hisaab.earned.hint", { jobs, avg: money(data.earned.average), prevMonth, prev });
-  const earnedLabel = isCurrent
-    ? t("w.hisaab.earned.month")
-    : t("w.hisaab.earned.in", { month: monthLabel(lang, from) });
-  const when = isCurrent ? t("w.hisaab.when.now") : monthYearLong(lang, from);
-
-  const months = data.months.map((m) => ({
+  const months = totals.months.map((m) => ({
     key: m.month,
     label: chartLabel(lang, m.month),
-    earned: m.earned,
-    spent: m.spent,
+    earned: m.billed,
+    spent: m.cost,
   }));
   const legend = [
     { label: t("w.hisaab.earned"), color: "primary" },
@@ -137,6 +106,7 @@ export default function WebHisaab() {
   const customers = data.people.kind === "customers";
   const types = barRows(lang, data.work_types, (row) => typeLabel(lang, row.type));
   const people = barRows(lang, data.people.rows, (row) => row.name);
+  const when = t("w.hisaab.when.now");
 
   return (
     <WebShell>
@@ -149,24 +119,24 @@ export default function WebHisaab() {
           >
             <WStatGroup>
               <WStatTile
-                label={earnedLabel}
-                value={money(data.earned.value)}
-                sub={earnedHint}
+                label={t("w.hisaab.total.billed")}
+                value={money(totals.billed)}
+                sub={t("w.hisaab.total.billed.hint", { jobs: jobsCount(lang, totals.jobs) })}
                 icon="indian-rupee"
                 tone="primary"
               />
               <WStatDivider />
               <WStatTile
-                label={t("w.hisaab.spent")}
-                value={money(data.spent.value)}
+                label={t("w.hisaab.total.cost")}
+                value={money(totals.cost)}
                 sub={t("w.hisaab.spent.hint")}
                 icon="package"
                 tone="warning"
               />
               <WStatDivider />
               <WStatTile
-                label={t("w.hisaab.kept")}
-                value={money(data.spent.kept)}
+                label={t("w.hisaab.total.profit")}
+                value={money(totals.profit)}
                 sub={t("w.hisaab.kept.hint")}
                 icon="wallet"
                 tone="success"
@@ -174,7 +144,7 @@ export default function WebHisaab() {
               <WStatDivider />
               <WStatTile
                 label={t("w.hisaab.pending")}
-                value={money(data.pending.value)}
+                value={money(totals.pending)}
                 sub={t("w.hisaab.pending.hint", { jobs: jobsCount(lang, data.pending.jobs) })}
                 icon="clock"
                 tone="warning"
@@ -183,8 +153,31 @@ export default function WebHisaab() {
             </WStatGroup>
             <WCard pad="20px" gap="14px">
               <WCardHead title={t("w.hisaab.months.title")} subtitle={t("w.hisaab.months.sub")} />
+              <RangeFilter />
               {months.length > 0 ? (
-                <TwinChart legend={legend} months={months} />
+                <>
+                  <TwinChart legend={legend} months={months} />
+                  <WTableFrame>
+                    <WTable minWidth={420} label={t("w.hisaab.months.title")}>
+                      <WTHead>
+                        <WTh>{t("w.hisaab.month")}</WTh>
+                        <WTh align="right">{t("w.hisaab.earned")}</WTh>
+                        <WTh align="right">{t("w.hisaab.spent")}</WTh>
+                        <WTh align="right">{t("w.hisaab.kept")}</WTh>
+                      </WTHead>
+                      <tbody>
+                        {totals.months.map((m) => (
+                          <tr key={m.month}>
+                            <WTd>{chartLabel(lang, m.month)}</WTd>
+                            <WTd align="right">{money(m.billed)}</WTd>
+                            <WTd align="right">{money(m.cost)}</WTd>
+                            <WTd align="right">{money(m.profit)}</WTd>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </WTable>
+                  </WTableFrame>
+                </>
               ) : (
                 <EmptyLine>{t("w.hisaab.noMonths")}</EmptyLine>
               )}

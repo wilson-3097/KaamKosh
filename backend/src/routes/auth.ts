@@ -43,10 +43,11 @@ type UserRow = {
   team_code: string | null;
   phone: string | null;
   trade: string;
+  photo: string | null;
 };
 
 const USER_SELECT = `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, u.role, u.otp, u.shop_id, s.name AS shop_name, s.kind AS shop_kind,
-                            s.team_code, u.phone, s.trade
+                            s.team_code, u.phone, s.trade, u.photo
                        FROM "user" u JOIN shop s ON s.id = u.shop_id`;
 
 /** Hisaab and the chat are for a solo worker and a manager only (403 for a technician), so a technician is not told they exist. */
@@ -99,6 +100,7 @@ async function meOf(deps: Deps, u: UserRow): Promise<Me> {
       phone_label: phoneLabel(u.phone),
       subtitle: subtitleOf(u.trade, u.role),
       trade: { id: u.trade, label: tradeOf(u.trade).label },
+      photo: u.photo,
     },
     shop: {
       id: u.shop_id,

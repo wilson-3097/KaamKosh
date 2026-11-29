@@ -967,27 +967,33 @@ describe("merging customers", () => {
   });
 });
 
+describe("profile", () => {
+  it("is read, saved in part, and keeps the mobile", async () => {
+    await loginAs("imran");
+    const first = await api.profile();
+    expect(first.mobile).toBe("9000000001");
+    expect(first.areas).toBe("");
+    const saved = await api.saveProfile({
+      areas: "Rohini",
+      profession: "Electrician",
+      photo: "data:image/jpeg;base64,AA",
+    });
+    expect(saved).toMatchObject({ name: "Imran", areas: "Rohini", profession: "Electrician" });
+    expect((await api.saveProfile({ expertise: "Wiring" })).areas).toBe("Rohini");
+    expect((await failure(api.saveProfile({ name: " " }))).code).toBe("bad_request");
+  });
+});
+
 describe("export", () => {
-  it("is the shop's CSV: the header and one line per job", async () => {
+  it("is the shop's PDF: Billed, My cost and Profit columns and a row per job", async () => {
     await loginAs("imran");
     const { filename, blob } = await api.exportJobs();
-    expect(filename).toBe("kaamkosh-jobs.csv");
-    expect(blob.type).toBe("text/csv;charset=utf-8");
-    const lines = (await blob.text()).trimEnd().split("\n");
-    expect(lines[0]).toBe("Job,Date,Customer,Vehicle,Work,Status,Total,Paid,Due,Payment");
-    expect(lines).toHaveLength(1 + (await api.jobs()).jobs.length);
-    expect(lines[1]).toBe(
-      "9,2026-11-25,Gupta ji,,Replaced the geyser thermostat,completed,650,650,0,received",
-    );
-  });
-
-  it("makes a cell a formula could start into plain text, and quotes a comma", async () => {
-    await loginAs("meena");
-    await api.editJob(141, { field: "customer", value: "=HYPERLINK" });
-    await api.editJob(137, { field: "customer", value: "Verma, Sons" });
-    const text = await (await api.exportJobs()).blob.text();
-    expect(text).toContain(",'=HYPERLINK,");
-    expect(text).toContain(',"Verma, Sons",');
+    expect(filename).toBe("kaamkosh-jobs.pdf");
+    expect(blob.type).toBe("application/pdf");
+    const text = await blob.text();
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    for (const word of ["(Job)", "(Billed)", "(My cost)", "(Profit)", "(Gupta ji)"])
+      expect(text).toContain(word);
   });
 
   it("a technician may not export (the real API refuses too)", async () => {

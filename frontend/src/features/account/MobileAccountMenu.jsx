@@ -31,6 +31,7 @@ const PANEL = {
   gap: "14px",
 };
 const IDENTITY = { display: "flex", alignItems: "center", gap: "12px" };
+const IDENTITY_LINK = { ...IDENTITY, textDecoration: "none", color: "inherit" };
 const IDENTITY_TEXT = { display: "flex", flexDirection: "column" };
 const NAME = { fontSize: "18px", fontWeight: "600" };
 const LINE = { fontSize: "16px", color: "var(--ink-muted)" };
@@ -110,8 +111,8 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
             (returnFocusRef?.current ?? opener.current)?.focus?.();
           }}
         >
-          <div style={IDENTITY}>
-            <Avatar name={me.name} size={44} />
+          <Link to="/profile" onClick={onClose} style={IDENTITY_LINK}>
+            <Avatar name={me.name} photo={me.photo} size={44} />
             <div style={IDENTITY_TEXT}>
               <Dialog.Title asChild>
                 <span style={NAME}>{me.name}</span>
@@ -125,9 +126,14 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
                 </span>
               ) : null}
             </div>
-          </div>
+          </Link>
           <ScreenLangSelect variant="phone" />
           <div style={ROWS}>
+            <Link to="/profile" onClick={onClose} className="kk-hover-surface" style={ROW}>
+              <Icon name="user-check" size={22} stroke="var(--ink)" strokeWidth={1.75} />
+              <span style={ROW_LABEL}>{t("profile.menu")}</span>
+              <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
+            </Link>
             {hasMyWork ? (
               <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ROW}>
                 <Icon name="shield-check" size={22} stroke="var(--ink)" strokeWidth={1.75} />

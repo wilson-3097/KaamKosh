@@ -1,0 +1,219 @@
+// /profile: what a worker tells about themselves: photo, name, mobile (the login, read-only), address,
+// profession, expertise and the areas they work in. Opened from the account menu.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { api } from "@/api";
+import { Avatar } from "@/components/ts/Avatar.jsx";
+import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
+import { MButton } from "@/components/ts/m/MButton.jsx";
+import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
+import { WButton } from "@/components/ts/w/WButton.jsx";
+import { WCard } from "@/components/ts/w/WCard.jsx";
+import { WMain, WPageHead } from "@/components/ts/w/WPage.jsx";
+import { KEYS } from "@/data/keys.js";
+import { useT } from "@/i18n/index.jsx";
+import MobileShell from "@/layouts/MobileShell.jsx";
+import { useIsWide } from "@/layouts/useIsWide.js";
+import WebShell from "@/layouts/WebShell.jsx";
+import { readMobile } from "@/lib/device.js";
+import { phoneLabel } from "@/lib/format.js";
+import { useSession } from "@/session/index.jsx";
+import { smallPhoto } from "./photo.js";
+
+const FORM = { display: "flex", flexDirection: "column", gap: "16px", maxWidth: "560px" };
+const FIELD = { display: "flex", flexDirection: "column", gap: "6px" };
+const LABEL = { fontSize: "14px", fontWeight: "500", color: "var(--ink)" };
+const HINT = { fontSize: "13px", color: "var(--ink-muted)" };
+const INPUT = {
+  minHeight: "44px",
+  padding: "10px 12px",
+  boxSizing: "border-box",
+  border: "1px solid var(--line-strong)",
+  borderRadius: "8px",
+  background: "var(--surface)",
+  color: "var(--ink)",
+  fontFamily: "inherit",
+  fontSize: "16px",
+};
+const READONLY = { ...INPUT, background: "var(--surface-subtle)", color: "var(--ink-muted)" };
+const PHOTO_ROW = { display: "flex", alignItems: "center", gap: "16px" };
+const PHOTO_BUTTONS = { display: "flex", gap: "8px", flexWrap: "wrap" };
+const ROUND = { width: "88px", height: "88px", fontSize: "36px" };
+const MESSAGE = { fontSize: "14px", margin: "0" };
+
+const TEXTS = [
+  ["name", "profile.name", 60],
+  ["address", "profile.address", 200],
+  ["profession", "profile.profession", 80],
+  ["expertise", "profile.expertise", 300, "profile.expertise.hint"],
+  ["areas", "profile.areas", 200, "profile.areas.hint"],
+];
+
+const EMPTY = {
+  name: "",
+  mobile: null,
+  address: "",
+  profession: "",
+  expertise: "",
+  areas: "",
+  photo: null,
+};
+/** The fields of a profile read, with a missing or null text as "". */
+const clean = (data) =>
+  Object.fromEntries(Object.entries(data ?? {}).filter(([, v]) => v !== undefined && v !== null));
+
+function ProfileForm({ wide }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const { me, setProfile } = useSession();
+  const query = useQuery({ queryKey: KEYS.profile, queryFn: () => api.profile() });
+  const [draft, setDraft] = useState(null);
+  const [state, setState] = useState("idle");
+  const file = useRef(null);
+  // The form starts from what the server has, once. Whatever is missing, or if the read failed, the form
+  // still opens, with empty fields and the name and number the person logged in with.
+  useEffect(() => {
+    if (draft !== null || query.isPending) return;
+    setDraft({
+      ...EMPTY,
+      name: me?.user?.name ?? "",
+      mobile: readMobile() ?? null,
+      ...clean(query.data),
+    });
+  }, [query.data, query.isPending, draft, me]);
+
+  if (!draft) return <p style={MESSAGE}>{t("w.ask.loading")}</p>;
+
+  const set = (key, value) => {
+    setDraft({ ...draft, [key]: value });
+    setState("idle");
+  };
+  async function pick(event) {
+    const chosen = event.target.files?.[0];
+    event.target.value = "";
+    if (!chosen) return;
+    try {
+      set("photo", await smallPhoto(chosen));
+    } catch {
+      setState("photoFailed");
+    }
+  }
+  async function save(event) {
+    event.preventDefault();
+    if (!draft.name.trim()) return;
+    setState("saving");
+    try {
+      const { mobile: _mobile, ...body } = draft;
+      const saved = await api.saveProfile(body);
+      queryClient.setQueryData(KEYS.profile, saved);
+      setProfile(saved);
+      setDraft({ ...EMPTY, ...clean(saved) });
+      setState("saved");
+    } catch {
+      setState("failed");
+    }
+  }
+  const Button = wide ? WButton : MButton;
+  const message = {
+    saved: "profile.saved",
+    failed: "err.tryAgain",
+    photoFailed: "profile.photoFailed",
+  }[state];
+
+  return (
+    <form onSubmit={save} style={FORM}>
+      <div style={PHOTO_ROW}>
+        <Avatar name={draft.name} photo={draft.photo} size={40} style={ROUND} />
+        <div style={PHOTO_BUTTONS}>
+          <Button type="button" onClick={() => file.current?.click()}>
+            {t(draft.photo ? "profile.photo.change" : "profile.photo.add")}
+          </Button>
+          {draft.photo ? (
+            <Button type="button" variant="ghost" onClick={() => set("photo", null)}>
+              {t("profile.photo.remove")}
+            </Button>
+          ) : null}
+        </div>
+        <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
+      </div>
+      {TEXTS.map(([key, label, max, hint]) => (
+        <div key={key} style={FIELD}>
+          <label htmlFor={`profile-${key}`} style={LABEL}>
+            {t(label)}
+          </label>
+          {key === "expertise" ? (
+            <textarea
+              id={`profile-${key}`}
+              rows={3}
+              maxLength={max}
+              value={draft[key]}
+              onChange={(e) => set(key, e.target.value)}
+              style={INPUT}
+            />
+          ) : (
+            <input
+              id={`profile-${key}`}
+              maxLength={max}
+              value={draft[key]}
+              onChange={(e) => set(key, e.target.value)}
+              style={INPUT}
+              required={key === "name"}
+            />
+          )}
+          {hint ? <span style={HINT}>{t(hint)}</span> : null}
+        </div>
+      ))}
+      <div style={FIELD}>
+        <label htmlFor="profile-mobile" style={LABEL}>
+          {t("profile.mobile")}
+        </label>
+        <input
+          id="profile-mobile"
+          readOnly
+          value={draft.mobile ? phoneLabel(draft.mobile) : ""}
+          style={READONLY}
+        />
+        <span style={HINT}>{t("profile.mobile.hint")}</span>
+      </div>
+      <Button type="submit" variant="primary" busy={state === "saving"}>
+        {t("profile.save")}
+      </Button>
+      {message ? (
+        <p
+          role="status"
+          style={{
+            ...MESSAGE,
+            color: state === "saved" ? "var(--success-text)" : "var(--danger-text)",
+          }}
+        >
+          {t(message)}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/** The profile page, on a wide screen and on the phone. */
+export default function ProfilePage() {
+  const t = useT();
+  const wide = useIsWide();
+  if (wide) {
+    return (
+      <WebShell>
+        <WPageHead title={t("profile.title")} subtitle={t("profile.subtitle")} />
+        <WMain>
+          <WCard>
+            <ProfileForm wide />
+          </WCard>
+        </WMain>
+      </WebShell>
+    );
+  }
+  return (
+    <MobileShell body={{ padding: "20px", gap: "16px" }}>
+      <MBackLink to="/">{t("nav.home")}</MBackLink>
+      <PageTitle24>{t("profile.title")}</PageTitle24>
+      <ProfileForm wide={false} />
+    </MobileShell>
+  );
+}

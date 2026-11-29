@@ -287,6 +287,6 @@ describe("the calls added for the redesign", () => {
     expect((await api.customer(1)).stats.jobs).toBe(2);
     await api.ask({ text: "kitna kamaya" });
     expect((await api.chat()).messages).toHaveLength(2);
-    expect((await api.exportJobs()).filename).toBe("kaamkosh-jobs.csv");
+    expect((await api.exportJobs()).filename).toBe("kaamkosh-jobs.pdf");
   });
 });

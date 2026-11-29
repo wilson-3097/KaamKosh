@@ -136,7 +136,7 @@ describe("WebSoloJobs", () => {
     show(<WebSoloJobs now={CANVAS_NOW} />);
     fireEvent.click(await screen.findByRole("button", { name: "Export" }));
     await waitFor(() => expect(download.saveBlob).toHaveBeenCalledTimes(1));
-    expect(download.saveBlob.mock.calls[0][0]).toMatch(/\.csv$/);
+    expect(download.saveBlob.mock.calls[0][0]).toMatch(/\.pdf$/);
   });
 
   it("draws the Hindi words", async () => {

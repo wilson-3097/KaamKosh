@@ -32,6 +32,7 @@ function menuStyle({ top, right }) {
   };
 }
 const IDENTITY = { display: "flex", alignItems: "center", gap: "10px" };
+const IDENTITY_LINK = { ...IDENTITY, textDecoration: "none", color: "inherit" };
 const IDENTITY_TEXT = { display: "flex", flexDirection: "column" };
 const NAME = { fontSize: "15px", fontWeight: "600" };
 const SUBLINE = { fontSize: "13px", color: "var(--ink-muted)" };
@@ -107,7 +108,11 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
 
   useEffect(() => {
     if (!open) return undefined;
-    menuRef.current?.querySelector("select, button, a")?.focus({ preventScroll: true });
+    (
+      menuRef.current?.querySelector("select") ?? menuRef.current?.querySelector("button, a")
+    )?.focus({
+      preventScroll: true,
+    });
     function onKey(event) {
       if (event.key !== "Escape") return;
       onClose();
@@ -145,8 +150,8 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       className="kk-fade-in"
       style={menuStyle(place)}
     >
-      <div style={IDENTITY}>
-        <Avatar name={me.name} size={36} />
+      <Link to="/profile" onClick={onClose} style={IDENTITY_LINK}>
+        <Avatar name={me.name} photo={me.photo} size={36} />
         <div style={IDENTITY_TEXT}>
           <span style={NAME}>{me.name}</span>
           <span style={SUBLINE}>{subline}</span>
@@ -157,9 +162,13 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
             </span>
           ) : null}
         </div>
-      </div>
+      </Link>
       <ScreenLangSelect variant="web" />
       <div style={LINKS}>
+        <Link to="/profile" onClick={onClose} className="kk-hover-surface" style={ITEM}>
+          <Icon name="user-check" size={16} stroke="var(--ink)" strokeWidth={1.75} />
+          {t("profile.menu")}
+        </Link>
         {hasMyWork ? (
           <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ITEM}>
             <Icon name="shield-check" size={16} stroke="var(--ink)" strokeWidth={1.75} />

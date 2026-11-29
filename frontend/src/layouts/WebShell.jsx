@@ -168,7 +168,7 @@ export default function WebShell({ children, overlay = null }) {
               onClick={() => setMenuOpen((open) => !open)}
               style={me.solo ? ACCOUNT_SOLO : ACCOUNT}
             >
-              <Avatar name={me.name} size={36} />
+              <Avatar name={me.name} photo={me.photo} size={36} />
               <span style={ACCOUNT_TEXT}>
                 <span style={ACCOUNT_NAME}>{me.name}</span>
                 <span style={ACCOUNT_SUB}>

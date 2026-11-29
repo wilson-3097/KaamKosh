@@ -3,7 +3,7 @@
 
 import { apiError, toApiError } from "../errors.js";
 import { filterQuery } from "../filters.js";
-import { request, requestText } from "./http.js";
+import { request, requestFile } from "./http.js";
 import {
   decisionBody,
   normalizeAsk,
@@ -208,8 +208,13 @@ const CALLS = {
   passport: async (_ctx, passportToken) =>
     normalizePassport(await request("GET", `/api/passport/${part(passportToken)}`)),
   hisaab: async ({ token }, options) => {
-    const month = options?.month;
-    const path = month ? `/api/hisaab?month=${part(month)}` : "/api/hisaab";
+    const { month, from, to } = options ?? {};
+    const path =
+      from && to
+        ? `/api/hisaab?from=${part(from)}&to=${part(to)}`
+        : month
+          ? `/api/hisaab?month=${part(month)}`
+          : "/api/hisaab";
     return normalizeHisaab(await request("GET", path, { token }));
   },
   chat: async ({ token }) => normalizeChat(await request("GET", "/api/ask", { token })),
@@ -237,14 +242,14 @@ const CALLS = {
   },
   exportJobs: async ({ token }, filters) => {
     const query = filterQuery(filters);
-    const { text, filename } = await requestText(
+    const { blob, filename } = await requestFile(
       "GET",
-      query ? `/api/jobs/export.csv?${query}` : "/api/jobs/export.csv",
+      query ? `/api/jobs/export.pdf?${query}` : "/api/jobs/export.pdf",
       { token },
     );
     return {
-      filename: filename ?? "kaamkosh-jobs.csv",
-      blob: new Blob([text], { type: "text/csv;charset=utf-8" }),
+      filename: filename ?? "kaamkosh-jobs.pdf",
+      blob: blob ?? new Blob([], { type: "application/pdf" }),
     };
   },
   commitHeld: async ({ token }, heldId) =>
@@ -261,6 +266,8 @@ const CALLS = {
     normalizeHints(await request("GET", `/api/hints?screen=${part(screen)}`, { token })),
   brief: async ({ token }) => normalizeBrief(await request("GET", "/api/brief", { token })),
   today: async ({ token }) => normalizeToday(await request("GET", "/api/today", { token })),
+  profile: async ({ token }) => request("GET", "/api/profile", { token }),
+  saveProfile: async ({ token }, update) => request("PUT", "/api/profile", { token, json: update }),
   words: async ({ token }) => normalizeWords(await request("GET", "/api/words", { token })),
   deleteWord: async ({ token }, word) => {
     const params = new URLSearchParams({

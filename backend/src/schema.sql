@@ -147,6 +147,12 @@ CREATE TABLE IF NOT EXISTS chat_message (
 -- Added after the first deploy: ADD COLUMN IF NOT EXISTS reaches a database made by an older copy of this file.
 -- place_spoken: the place in Devanagari. translations and complaint_t: free text in both scripts (gap doc D1),
 -- {"<field>": {"hi": "...", "en": "..."}}, only the sides that passed the checks; the raw column stays as said.
+-- the profile page: what the worker tells about themselves (photo is a small data: URL, see routes/profile.ts)
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS address text;
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS profession text;
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS expertise text;
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS areas text;
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS photo text;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS place_spoken text;
 ALTER TABLE job_update ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE job ADD COLUMN IF NOT EXISTS complaint_t jsonb;

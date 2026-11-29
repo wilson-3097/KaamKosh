@@ -14,7 +14,14 @@ import type {
   SayScreen,
 } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
-import { FEATURES, NAHI_UNDO_MS, QUESTION_MS, RECENT_MS, STALE_CLAIM_MS } from "../config.ts";
+import {
+  FEATURES,
+  NAHI_UNDO_MS,
+  QUESTION_MS,
+  RECENT_MS,
+  type SpeechLang,
+  STALE_CLAIM_MS,
+} from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { hasMeasure } from "../insights/askRules.ts";
@@ -73,6 +80,8 @@ export type SayInput = {
   /** Phase 6: for a spoken sentence, the words exactly as heard (not cut) and the engine that heard them. */
   raw?: string;
   engine?: string;
+  /** The language the speech engine heard, when it said (it decides the reply's language before the script does). */
+  spokenLang?: SpeechLang;
   /** The claim's created_at, from `claim`: the token that lets this run store its response. */
   claimedAt: string;
   /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
@@ -363,6 +372,7 @@ async function execute(
     transcript: string | null;
     raw?: string;
     engine?: string;
+    spokenLang?: SpeechLang;
   },
   timing: { stt: number; nlu: number },
   work: Work,
@@ -415,7 +425,7 @@ async function execute(
     }
     const heard = heardOf(meta.transcript, res.card);
     if (heard) res.heard = heard;
-    const lang = replyLangOf(meta.transcript);
+    const lang = replyLangOf(meta.transcript, meta.spokenLang);
     if (lang) res.reply_lang = lang;
     // A held sentence saved later must come to what was read back; if the books moved meanwhile (another phone added
     // to the job, a name now fits two customers), nothing is saved and the speaker says it again.
@@ -481,6 +491,7 @@ export async function runSentence(
     transcript: input.text,
     raw: input.raw,
     engine: input.engine,
+    spokenLang: input.spokenLang,
   };
   const work: Work = async (shop, q, now) => {
     if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();

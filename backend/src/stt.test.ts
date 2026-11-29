@@ -48,6 +48,21 @@ test("a transcript comes back as text, with the key in the header and the settin
   assert.ok(form.get("file") instanceof Blob);
 });
 
+test("the language Sarvam heard comes back, so the reply can be in it", async () => {
+  const hi = await transcribe(
+    audio,
+    [],
+    deps(() => json({ transcript: "x", language_code: "hi-IN" })).d,
+  );
+  assert.equal(hi.ok && hi.lang, "hi");
+  const odd = await transcribe(
+    audio,
+    [],
+    deps(() => json({ transcript: "x", language_code: "xx-YY" })).d,
+  );
+  assert.equal(odd.ok && odd.lang, undefined);
+});
+
 test("at most 50 key terms, without duplicates", async () => {
   const { d, calls } = deps(() => json({ transcript: "x" }));
   await transcribe(

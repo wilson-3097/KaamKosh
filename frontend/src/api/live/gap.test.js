@@ -70,8 +70,8 @@ describe("jobs and export carry every filter", () => {
   });
 
   it("exportJobs(filters) sends the same query", async () => {
-    const { path } = await sent("exportJobs", [{ payment: "due" }], answer(200, "Job,Date\n"));
-    expect(path).toBe("/api/jobs/export.csv?payment=due");
+    const { path } = await sent("exportJobs", [{ payment: "due" }], answer(200, "%PDF"));
+    expect(path).toBe("/api/jobs/export.pdf?payment=due");
   });
 });
 

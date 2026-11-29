@@ -22,7 +22,9 @@ import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
+import EarlierChats from "../EarlierChats.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
+import { useVisitSplit } from "../visit.js";
 import { AnswerCard, UserBubble } from "./AnswerCard.jsx";
 import AskComposer from "./AskComposer.jsx";
 import ScopeCards from "./ScopeCards.jsx";
@@ -37,6 +39,13 @@ function failureKey(error) {
   if (error?.code === "slow_down") return "voice.slowDown";
   return "err.tryAgain";
 }
+
+const showMessage = (message) =>
+  message.role === "user" ? (
+    <UserBubble key={message.id}>{message.text}</UserBubble>
+  ) : (
+    <AnswerCard key={message.id} message={message} />
+  );
 
 /** The Ask page. */
 export default function WebAsk() {
@@ -89,13 +98,14 @@ export default function WebAsk() {
     onSuccess: () => queryClient.setQueryData(KEYS.chat, { messages: [] }),
   });
 
-  const messages = chat.data?.messages ?? [];
+  const all = chat.data?.messages ?? [];
+  const { earlier, current: messages } = useVisitSplit(all, Boolean(chat.data));
   const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
   const transcribing = ask.isPending && Boolean(ask.variables?.audio);
 
   function send(text) {
     const said = String(text ?? "").trim();
-    if (!said || ask.isPending) return;
+    if (!said || ask.isPending || chat.isPending) return;
     setMicFailed(null);
     ask.mutate({ text: said });
   }
@@ -104,6 +114,8 @@ export default function WebAsk() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: one send per arrival, keyed by the location
   useEffect(() => {
     if (arrived.current === location.key) return;
+    // wait for the first read of the chat, so what was asked before this visit is told from what is asked now
+    if (chat.isPending) return;
     const state = location.state;
     if (!state?.question && !state?.focus && !state?.listen) return;
     arrived.current = location.key;
@@ -117,7 +129,7 @@ export default function WebAsk() {
       }, 0);
     else inputRef.current?.focus();
     navigate(location.pathname + location.search, { replace: true, state: null });
-  }, [location.key]);
+  }, [location.key, chat.isPending]);
 
   // The newest line stays in view: a new question or answer brings the composer back on screen.
   useEffect(() => {
@@ -185,7 +197,7 @@ export default function WebAsk() {
       size={40}
       icon="x"
       busy={clear.isPending}
-      disabled={messages.length === 0}
+      disabled={all.length === 0}
       onClick={() => clear.mutate()}
     >
       {t("w.ask.clear")}
@@ -197,18 +209,14 @@ export default function WebAsk() {
     thread = <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />;
   } else if (chat.isPending) {
     thread = <StillBlocks heights={[44, 140, 44, 220]} label={t("w.ask.loading")} />;
-  } else if (messages.length === 0 && !ask.isPending && !listening) {
-    thread = <EmptyLine>{t("w.ask.empty")}</EmptyLine>;
   } else {
     thread = (
       <div style={THREAD}>
-        {messages.map((message) =>
-          message.role === "user" ? (
-            <UserBubble key={message.id}>{message.text}</UserBubble>
-          ) : (
-            <AnswerCard key={message.id} message={message} />
-          ),
-        )}
+        <EarlierChats messages={earlier} render={showMessage} />
+        {messages.length === 0 && !ask.isPending && !listening ? (
+          <EmptyLine>{t(earlier.length ? "w.ask.fresh" : "w.ask.empty")}</EmptyLine>
+        ) : null}
+        {messages.map(showMessage)}
         {listening ? <ListeningLine /> : null}
         {waiting ? <UserBubble>{waiting}</UserBubble> : null}
         {transcribing ? (

@@ -166,6 +166,6 @@ describe("the writes refresh what they make stale", () => {
     await act(async () => {
       file = await exp.result.current.mutateAsync({ payment: "due" });
     });
-    expect(file.filename).toBe("kaamkosh-jobs.csv");
+    expect(file.filename).toBe("kaamkosh-jobs.pdf");
   });
 });

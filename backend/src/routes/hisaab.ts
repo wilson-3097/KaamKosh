@@ -2,7 +2,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
 import { badRequest, notAllowed } from "../errors.ts";
-import { hisaab } from "../insights/metrics.ts";
+import { addMonths, hisaab } from "../insights/metrics.ts";
 import { istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
 import { etag } from "./jobs.ts";
@@ -17,6 +17,19 @@ export function registerHisaab(app: FastifyInstance, deps: Deps, authHook: AuthH
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(asked) || asked > istDay(deps.now()).slice(0, 7))
         throw badRequest();
     }
-    return hisaab(deps.db, req.auth.shopId, deps.now(), asked);
+    // A range: ?from=2026-06-01&to=2026-11-29 (India days, at most 24 months; days to come are cut at today).
+    const { from, to } = req.query as { from?: string; to?: string };
+    let span: { from: string; to: string } | undefined;
+    if (from !== undefined || to !== undefined) {
+      const day = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+      const today = istDay(deps.now());
+      if (!from || !to || !day.test(from) || !day.test(to) || from > to || from > today)
+        throw badRequest();
+      // a phone whose clock runs ahead asks for days to come: they are cut at today
+      const end = to > today ? today : to;
+      if (from < `${addMonths(end.slice(0, 7), -23)}-01`) throw badRequest();
+      span = { from, to: end };
+    }
+    return hisaab(deps.db, req.auth.shopId, deps.now(), asked, span);
   });
 }

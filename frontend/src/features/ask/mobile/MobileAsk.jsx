@@ -16,7 +16,9 @@ import { useSession } from "@/session/index.jsx";
 import { micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
+import EarlierChats from "../EarlierChats.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
+import { useVisitSplit } from "../visit.js";
 import { AnswerCard, Chips, Composer, IntroCard, UserBubble } from "./chatParts.jsx";
 
 const BODY = { padding: "20px", gap: "14px" };
@@ -24,6 +26,13 @@ const ENGINES = { recognition: startRecognition, recorder: startRecorder };
 
 /** The words of a failed send: no network, or a plain "try again". */
 const failureKey = (error) => (error?.code === "network" ? "err.network" : "err.tryAgain");
+
+const showMessage = (message) =>
+  message.role === "user" ? (
+    <UserBubble key={message.id}>{message.text}</UserBubble>
+  ) : (
+    <AnswerCard key={message.id} message={message} />
+  );
 
 /** /ask on a phone: the thread oldest first, then the chips, with the composer pinned below. */
 export default function MobileAsk() {
@@ -70,7 +79,10 @@ export default function MobileAsk() {
     },
   });
 
-  const messages = chat.data?.messages ?? [];
+  const { earlier, current: messages } = useVisitSplit(
+    chat.data?.messages ?? [],
+    Boolean(chat.data),
+  );
   const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
   const transcribing = ask.isPending && Boolean(ask.variables?.audio);
 
@@ -92,7 +104,7 @@ export default function MobileAsk() {
 
   function send(text) {
     const said = String(text ?? "").trim();
-    if (!said || ask.isPending) return;
+    if (!said || ask.isPending || chat.isPending) return;
     ask.mutate({ text: said });
   }
 
@@ -171,13 +183,8 @@ export default function MobileAsk() {
         <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />
       ) : null}
       {chat.isPending ? <Loading /> : null}
-      {messages.map((message) =>
-        message.role === "user" ? (
-          <UserBubble key={message.id}>{message.text}</UserBubble>
-        ) : (
-          <AnswerCard key={message.id} message={message} />
-        ),
-      )}
+      <EarlierChats messages={earlier} render={showMessage} />
+      {messages.map(showMessage)}
       {listening ? <ListeningLine /> : null}
       {waiting ? <UserBubble>{waiting}</UserBubble> : null}
       {transcribing ? (

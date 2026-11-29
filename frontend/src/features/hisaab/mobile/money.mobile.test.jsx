@@ -78,7 +78,7 @@ describe("MobileHisaab", () => {
   it("draws the month rows oldest first and says Hindi words", async () => {
     await as("imran");
     show(<MobileHisaab />, "hi");
-    expect(await screen.findByText("इस महीने की कमाई")).toBeTruthy();
+    expect(await screen.findByText("कुल बिल")).toBeTruthy();
     expect(screen.getByText("महीने दर महीने")).toBeTruthy();
     expect(screen.getByText("अपने हिसाब के बारे में पूछिए")).toBeTruthy();
   });
@@ -89,7 +89,7 @@ describe("MobileHisaab", () => {
     show(<MobileHisaab />);
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Earned this month")).toBeTruthy();
+    expect(await screen.findByText("Total billed")).toBeTruthy();
     expect(spy).toHaveBeenCalledTimes(2);
   });
 });
@@ -134,6 +134,7 @@ describe("MobileAsk", () => {
       ],
     });
     show(<MobileAsk />);
+    fireEvent.click(await screen.findByRole("button", { name: /Earlier questions/ }));
     await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
     expect(screen.getByText("MCB and fuse")).toBeTruthy();
     expect(screen.queryByText("mcb_fuse")).toBeNull();
@@ -151,6 +152,7 @@ describe("MobileAsk", () => {
 
   it("a chip sends its own words", async () => {
     show(<MobileAsk />);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     const spy = vi.spyOn(api, "ask");
     fireEvent.click(await screen.findByRole("button", { name: "Har mahine kitna kamaya?" }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Har mahine kitna kamaya?" }));
@@ -160,6 +162,7 @@ describe("MobileAsk", () => {
   it("history comes back oldest first", async () => {
     await api.ask({ text: "pichhle mahine kitna kamaya" });
     show(<MobileAsk />);
+    fireEvent.click(await screen.findByRole("button", { name: /Earlier questions/ }));
     await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
     const parts = [...document.querySelectorAll("[data-part=question],[data-part=answer]")];
     expect(parts[0].getAttribute("data-part")).toBe("question");

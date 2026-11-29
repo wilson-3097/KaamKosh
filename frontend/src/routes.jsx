@@ -10,6 +10,7 @@ import JobsPage from "@/features/jobs/JobsPage.jsx";
 import MyWorkPage from "@/features/mywork/MyWorkPage.jsx";
 import PassportPage from "@/features/mywork/PassportPage.jsx";
 import PendingPage from "@/features/pending/PendingPage.jsx";
+import ProfilePage from "@/features/profile/ProfilePage.jsx";
 import LanguagePage from "@/features/start/LanguagePage.jsx";
 import LoginPage from "@/features/start/LoginPage.jsx";
 import { afterLogin } from "@/features/start/logic.js";
@@ -191,6 +192,7 @@ export default function AppRoutes({ wrap = Fragment }) {
               </Section>
             }
           />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/summary" element={<SummaryPage />} />
         </Route>
         <Route path="*" element={<Home />} />

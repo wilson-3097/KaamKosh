@@ -11,7 +11,8 @@ export const KEYS = {
   summary: ["summary"],
   mywork: ["mywork"],
   passport: (token) => ["passport", token],
-  hisaab: (month) => ["hisaab", month ?? "now"],
+  hisaab: (month, span) =>
+    span ? ["hisaab", month ?? "now", span.from, span.to] : ["hisaab", month ?? "now"],
   chat: ["chat"],
   customer: (id) => ["customer", id],
   health: ["health"],
@@ -20,5 +21,6 @@ export const KEYS = {
   brief: ["brief"],
   today: ["today"],
   words: ["words"],
+  profile: ["profile"],
   bill: (jobId, kind, lang) => ["bill", jobId, kind, lang ?? "default"],
 };

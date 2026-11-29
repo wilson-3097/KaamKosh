@@ -44,10 +44,10 @@ const SIZE_28 = { ...SIZE_40, width: "28px", height: "28px", fontSize: "13px" };
 const BY_SIZE = { 48: SIZE_48, 40: SIZE_40, 36: SIZE_36, 32: SIZE_32, 28: SIZE_28 };
 
 /**
- * The round letter of a person. `as` is "span" (default), "button" or a router Link; `rest` goes to
+ * The round letter of a person, or their photo (`photo`, a data: URL). `as` is "span" (default), "button" or a router Link; `rest` goes to
  * that element (aria-label, onClick, to, ...). Only sizes 48, 40, 36, 32 and 28 are drawn.
  */
-export function Avatar({ name, size = 36, as: Tag = "span", style, ...rest }) {
+export function Avatar({ name, photo, size = 36, as: Tag = "span", style, ...rest }) {
   const base = BY_SIZE[size] ?? SIZE_36;
   const props =
     Tag === "button"
@@ -59,7 +59,15 @@ export function Avatar({ name, size = 36, as: Tag = "span", style, ...rest }) {
       : rest;
   return (
     <Tag data-part="avatar" style={style ? { ...base, ...style } : base} {...props}>
-      {initial(name)}
+      {photo ? (
+        <img
+          src={photo}
+          alt=""
+          style={{ width: "100%", height: "100%", borderRadius: "999px", objectFit: "cover" }}
+        />
+      ) : (
+        initial(name)
+      )}
     </Tag>
   );
 }

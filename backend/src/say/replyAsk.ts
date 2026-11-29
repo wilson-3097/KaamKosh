@@ -30,11 +30,11 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
   const kept = spent === null ? null : earned - spent;
   return {
     hi:
-      `${p.label_hi} में ${rupees(earned)} की कमाई, ${n} जॉब।` +
-      (spent === null ? "" : ` सामान पर ${rupees(spent)} खर्च, ${rupees(kept ?? 0)} बचे।`),
+      `${p.label_hi} में ${rupees(earned)} का बिल, ${n} जॉब।` +
+      (spent === null ? "" : ` मेरी लागत ${rupees(spent)}, मुनाफ़ा ${rupees(kept ?? 0)}।`),
     en:
-      `${p.label_en}: earned ${rupees(earned)} from ${jobsEn(n)}.` +
-      (spent === null ? "" : ` Spent ${rupees(spent)} on parts, kept ${rupees(kept ?? 0)}.`),
+      `${p.label_en}: billed ${rupees(earned)} across ${jobsEn(n)}.` +
+      (spent === null ? "" : ` My cost ${rupees(spent)}, profit ${rupees(kept ?? 0)}.`),
     ...tri((l) => {
       const s2 = rupees(spent ?? 0);
       const k2 = rupees(kept ?? 0);
@@ -58,8 +58,8 @@ export function r40(p: Period, earned: number, n: number, spent: number | null):
   };
 }
 export const r41 = (p: Period, spent: number, n: number): Line => ({
-  hi: `${p.label_hi} में सामान पर ${rupees(spent)} खर्च, ${n} जॉब में।`,
-  en: `${p.label_en}: spent ${rupees(spent)} on parts, across ${jobsEn(n)}.`,
+  hi: `${p.label_hi} में मेरी लागत ${rupees(spent)}, ${n} जॉब में।`,
+  en: `${p.label_en}: my cost ${rupees(spent)}, across ${jobsEn(n)}.`,
   ...tri((l) =>
     pick(
       l,

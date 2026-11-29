@@ -669,23 +669,22 @@ describe("the calls added for the redesign", () => {
     ).rejects.toMatchObject({ code: "not_allowed" });
   });
 
-  it("exportJobs: GET /api/jobs/export.csv as text, the file name from the header", async () => {
+  it("exportJobs: GET /api/jobs/export.pdf as a file, the file name from the header", async () => {
     const { result, path, init } = await sent(
       "exportJobs",
       [],
-      answer(200, "Job,Date\n", { "Content-Disposition": 'attachment; filename="shop.csv"' }),
+      answer(200, "%PDF-1.4", { "Content-Disposition": 'attachment; filename="shop.pdf"' }),
     );
-    expect([init.method, path]).toEqual(["GET", "/api/jobs/export.csv"]);
-    expect(init.headers.Accept).toBe("text/csv");
-    expect(result.filename).toBe("shop.csv");
+    expect([init.method, path]).toEqual(["GET", "/api/jobs/export.pdf"]);
+    expect(init.headers.Accept).toBe("application/pdf");
+    expect(result.filename).toBe("shop.pdf");
     expect(result.blob).toBeInstanceOf(Blob);
-    expect(result.blob.type).toBe("text/csv;charset=utf-8");
-    expect(await result.blob.text()).toBe("Job,Date\n");
+    expect(await result.blob.text()).toBe("%PDF-1.4");
   });
 
-  it("exportJobs: kaamkosh-jobs.csv when the header has no name", async () => {
-    const { result } = await sent("exportJobs", [], answer(200, "Job\n"));
-    expect(result.filename).toBe("kaamkosh-jobs.csv");
+  it("exportJobs: kaamkosh-jobs.pdf when the header has no name", async () => {
+    const { result } = await sent("exportJobs", [], answer(200, "%PDF"));
+    expect(result.filename).toBe("kaamkosh-jobs.pdf");
   });
 
   it("commitHeld and cancelHeld: POST /api/held/:id/commit and /cancel, the response read as a say", async () => {

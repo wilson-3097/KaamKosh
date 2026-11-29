@@ -87,6 +87,13 @@ async function exchange(method, path, { token, json, form, timeoutMs, accept }) 
 }
 
 async function readBody(response, accept) {
+  if (accept === "application/pdf") {
+    try {
+      return await response.blob();
+    } catch {
+      throw new ApiError(0, "network");
+    }
+  }
   if (accept === "text/csv") {
     try {
       return await response.text();
@@ -147,4 +154,18 @@ export async function requestText(method, path, { token = null, timeoutMs } = {}
   const sent = await exchange(method, path, { token, timeoutMs, accept: "text/csv" });
   if (sent === null) return { text: "", filename: null };
   return { text: sent.body, filename: filenameOf(sent.response) };
+}
+
+/**
+ * A file answer (the PDF export). Same headers, timeout and error mapping as `request`, with
+ * `Accept: application/pdf`.
+ * @param {"GET"} method
+ * @param {string} path starts with "/api/"
+ * @param {{ token?: string | null, timeoutMs?: number }} [options]
+ * @returns {Promise<{ blob: Blob | null, filename: string | null }>}
+ */
+export async function requestFile(method, path, { token = null, timeoutMs } = {}) {
+  const sent = await exchange(method, path, { token, timeoutMs, accept: "application/pdf" });
+  if (sent === null) return { blob: null, filename: null };
+  return { blob: sent.body, filename: filenameOf(sent.response) };
 }

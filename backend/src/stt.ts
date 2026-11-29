@@ -27,7 +27,7 @@ export type Audio = { bytes: Uint8Array; type: string; name: string; lang?: Spee
 /** `raw` is the full text as heard, never cut; `text` is what the sentence loop reads. `engine` says who heard it. */
 export type Engine = "sarvam" | "whisper";
 export type SttResult =
-  | { ok: true; text: string; raw: string; engine: Engine; ms: number }
+  | { ok: true; text: string; raw: string; engine: Engine; ms: number; lang?: SpeechLang }
   | {
       ok: false;
       why: "timeout" | "rate_limit" | "payment" | "auth" | "failed";
@@ -36,6 +36,12 @@ export type SttResult =
     };
 
 type Why = Extract<SttResult, { ok: false }>["why"];
+
+/** Sarvam's "hi-IN" as our "hi", when it is one of the five we speak. */
+function spoken(code: unknown): SpeechLang | undefined {
+  const lang = typeof code === "string" ? code.slice(0, 2).toLowerCase() : "";
+  return lang in SPEECH_LANGS ? (lang as SpeechLang) : undefined;
+}
 
 function whyOf(status: number): Why {
   if (status === 429) return "rate_limit";
@@ -104,7 +110,7 @@ async function sarvam(
     // so speech still works; T1 and T4 settle the format.
     if ((res.status === 400 || res.status === 422) && terms.length > 0) res = await send([]);
     if (!res.ok) return { ok: false, why: whyOf(res.status), engine: "sarvam", ms: ms() };
-    const data = (await res.json()) as { transcript?: unknown };
+    const data = (await res.json()) as { transcript?: unknown; language_code?: unknown };
     if (typeof data.transcript !== "string")
       return { ok: false, why: "failed", engine: "sarvam", ms: ms() };
     return {
@@ -113,6 +119,8 @@ async function sarvam(
       raw: data.transcript.replaceAll("\u0000", "").trim(),
       engine: "sarvam",
       ms: ms(),
+      // the language Sarvam heard (it detects it when none was asked for), so the reply can come in it
+      ...(spoken(data.language_code) && { lang: spoken(data.language_code) }),
     };
   } catch (err) {
     const aborted =

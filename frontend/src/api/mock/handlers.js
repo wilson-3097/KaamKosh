@@ -11,7 +11,6 @@ import { parse, parseAmount } from "./parser.js";
 import * as R from "./replies.js";
 import { commit, getDb, memory, now } from "./store.js";
 import {
-  csvOfJobs,
   earlierOf,
   hisaabOf,
   insightOf,
@@ -22,6 +21,7 @@ import {
   neighborsOf,
   soloSummary,
   summarize,
+  tableOfJobs,
   timelineItem,
   updatesOf,
   visitNumberOf,
@@ -1428,7 +1428,15 @@ function hisaab(ctx, options) {
   const current = ctx.today.slice(0, 7);
   const month = options?.month ?? current;
   if (!isMonth(month) || month > current) throw apiError("bad_request");
-  return hisaabOf(ctx.db, ctx.shop, ctx.today, month);
+  const { from, to } = options ?? {};
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (
+    (from || to) &&
+    !(day.test(from ?? "") && day.test(to ?? "") && from <= to && from <= ctx.today)
+  )
+    throw apiError("bad_request");
+  const end = [to, ctx.today].sort()[0];
+  return hisaabOf(ctx.db, ctx.shop, ctx.today, month, from && to ? { from, to: end } : undefined);
 }
 
 const chatOf = (ctx) => {
@@ -1530,7 +1538,7 @@ function mergeCustomer(ctx, id, body) {
 const exportJobs = (ctx, filters) => {
   accountsOnly(ctx);
   const rows = jobs(ctx, filters).jobs;
-  return { filename: "kaamkosh-jobs.csv", text: csvOfJobs(rows) };
+  return { filename: "kaamkosh-jobs.pdf", table: tableOfJobs(rows, ctx.today) };
 };
 
 // ---- Around the mic: hints, the morning line, the value strip, the bill, learned words ---------
@@ -1694,6 +1702,49 @@ function wordsOf(ctx) {
   return ctx.db.words.filter((w) => w.shop_id === ctx.shop.id);
 }
 
+function profileOf(ctx) {
+  ctx.db.profiles ??= {};
+  ctx.db.profiles[ctx.user.id] ??= {
+    address: "",
+    profession: "",
+    expertise: "",
+    areas: "",
+    photo: null,
+  };
+  return {
+    name: ctx.user.name,
+    mobile: ctx.user.mobile ?? null,
+    ...ctx.db.profiles[ctx.user.id],
+  };
+}
+
+const profile = (ctx) => profileOf(ctx);
+
+function saveProfile(ctx, update) {
+  const keep = ctx.db.profiles?.[ctx.user.id] ?? profileOf(ctx);
+  const { name, ...rest } = update ?? {};
+  if (name !== undefined) {
+    if (typeof name !== "string" || !name.trim()) throw apiError("bad_request");
+    ctx.user.name = name.trim();
+  }
+  ctx.db.profiles = {
+    ...ctx.db.profiles,
+    [ctx.user.id]: {
+      address: keep.address,
+      profession: keep.profession,
+      expertise: keep.expertise,
+      areas: keep.areas,
+      photo: keep.photo,
+      ...Object.fromEntries(
+        Object.entries(rest).filter(([k]) =>
+          ["address", "profession", "expertise", "areas", "photo"].includes(k),
+        ),
+      ),
+    },
+  };
+  return profileOf(ctx);
+}
+
 function words(ctx) {
   accountsOnly(ctx);
   return { words: wordsOf(ctx).map(({ shop_id: _shop, ...word }) => word) };
@@ -1827,6 +1878,8 @@ const HANDLERS = {
   brief,
   today,
   words,
+  profile,
+  saveProfile,
   deleteWord,
   bill,
   signup,

@@ -155,7 +155,7 @@ test("the number check: a stray number fails, the result's numbers and labels pa
     jobs: 26,
   };
   const line = replies.r40(p, 16900, 26, null);
-  assert.equal(line.en, "October: earned ₹16,900 from 26 jobs.");
+  assert.equal(line.en, "October: billed ₹16,900 across 26 jobs.");
   assert.equal(strayNumber(line, result), null);
   assert.equal(strayNumber({ hi: line.hi, en: `${line.en} ₹500 more.` }, result), "500");
   const nov = { ...p, label_en: "1–28 Nov", label_hi: "1–28 नवंबर" };

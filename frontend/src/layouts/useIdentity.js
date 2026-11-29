@@ -33,6 +33,7 @@ export function useIdentity() {
   const mobile = readMobile();
   return {
     name: me?.user?.name ?? "",
+    photo: me?.user?.photo ?? null,
     role,
     solo,
     sub,

@@ -197,10 +197,16 @@ export function monthDays(month: string, today: string): Days {
 // ---------------------------------------------------------------- Hisaab
 
 const TOP_TYPES = 4;
-const TOP_CUSTOMERS = 3;
+const TOP_CUSTOMERS = 10;
 
 /** The six insights of GET /api/hisaab (design 6.7, specs 9), counted at `now`. */
-export async function hisaab(db: Db, shopId: number, now: Date, asked?: string): Promise<Hisaab> {
+export async function hisaab(
+  db: Db,
+  shopId: number,
+  now: Date,
+  asked?: string,
+  span?: Days,
+): Promise<Hisaab> {
   const m = metrics(db, shopId);
   const today = istDay(now);
   const month = asked ?? today.slice(0, 7);
@@ -214,6 +220,8 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
       ? { from: lastFull.from, to: lastFull.to < sameDay ? lastFull.to : sameDay }
       : lastFull;
   const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: thisMonth.to };
+  // The months chart: the days asked for (`?from=&to=`), else the last six months. The totals above it are lifetime.
+  const totalSpan = span ?? sixMonths;
 
   // Two at a time at most, here and below: one Hisaab must not hold the whole pool of five while phones poll.
   const [[earned, spent], [pending, last]] = [
@@ -254,21 +262,37 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
     await db.query<{ kind: string }>("SELECT kind FROM shop WHERE id = $1", [shopId])
   )[0]?.kind;
   const byJobs = (a: Row, b: Row) => b.jobs - a.jobs || (b.value ?? 0) - (a.value ?? 0);
-  const peopleRows = (rows: Row[]) =>
-    rows.map((r) => ({ id: Number(r.key), name: r.label, jobs: r.jobs, value: r.value ?? 0 }));
+  // Each person's earnings: what was charged (value), what it cost the shop and what was kept (profit).
+  const peopleRows = (rows: Row[], kept: Row[]) =>
+    rows.map((r) => {
+      const profit = kept.find((k) => k.key === r.key)?.value ?? r.value ?? 0;
+      return {
+        id: Number(r.key),
+        name: r.label,
+        jobs: r.jobs,
+        value: r.value ?? 0,
+        cost: (r.value ?? 0) - profit,
+        profit,
+      };
+    });
   const people: {
     kind: "customers" | "technicians";
-    rows: { id: number; name: string; jobs: number; value: number }[];
+    rows: { id: number; name: string; jobs: number; value: number; cost: number; profit: number }[];
   } =
     kind === "team"
       ? {
           kind: "technicians",
-          rows: peopleRows((await m.table("earned", thisMonth, "technician")).sort(byJobs)),
+          rows: peopleRows(
+            (await m.table("earned", thisMonth, "technician")).sort(byJobs),
+            await m.table("kept", thisMonth, "technician"),
+          ),
         }
       : {
           kind: "customers",
+          // each regular customer with what they were charged, what it cost and what was kept
           rows: peopleRows(
             (await m.table("earned", sixMonths, "customer")).sort(byJobs).slice(0, TOP_CUSTOMERS),
+            await m.table("kept", sixMonths, "customer"),
           ),
         };
 
@@ -295,6 +319,39 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
   const hiOf = new Map(spoken.map((r) => [r.id, r.hi]));
   const lastMonthName = monthLabel(addMonths(month, -1));
   const lastValue = last.value ?? 0;
+  // The totals over the range, and each month of it: billed, my cost and profit.
+  const [tb, tc] = await Promise.all([m.figure("earned", null), m.figure("spent", null)]);
+  const perMonth: NonNullable<Hisaab["totals"]>["months"] = [];
+  for (let mm = totalSpan.from.slice(0, 7); mm <= totalSpan.to.slice(0, 7); mm = addMonths(mm, 1)) {
+    const full = monthDays(mm, "9999-12-31");
+    const days = {
+      from: full.from < totalSpan.from ? totalSpan.from : full.from,
+      to: full.to > totalSpan.to ? totalSpan.to : full.to,
+    };
+    if (first !== null && days.to < first) continue;
+    const [b, c] = await Promise.all([m.figure("earned", days), m.figure("spent", days)]);
+    const billed = b.value ?? 0;
+    const cost = c.value ?? 0;
+    perMonth.push({
+      month: mm,
+      label: monthShort(mm),
+      billed,
+      cost,
+      profit: billed - cost,
+      billed_label: inr(billed),
+      cost_label: inr(cost),
+      profit_label: inr(billed - cost),
+      billed_pct: 0,
+      cost_pct: 0,
+    });
+  }
+  const maxPer = Math.max(0, ...perMonth.flatMap((x) => [x.billed, x.cost]));
+  for (const x of perMonth) {
+    x.billed_pct = pct(x.billed, maxPer);
+    x.cost_pct = pct(x.cost, maxPer);
+  }
+  const billedTotal = tb.value ?? 0;
+  const costTotal = tc.value ?? 0;
   const monthsAvailable: Hisaab["available_months"] = [];
   if (first !== null)
     for (let ym = today.slice(0, 7); ym >= first.slice(0, 7); ym = addMonths(ym, -1))
@@ -356,10 +413,31 @@ export async function hisaab(db: Db, shopId: number, now: Date, asked?: string):
         name_hi: hiOf.get(x.id) ?? x.name,
         jobs_label: jobsLine(x.jobs),
         value_label: inr(x.value),
+        cost_label: inr(x.cost),
+        profit_label: inr(x.profit),
         pct: pct(x.value, maxPerson),
       })),
     },
     range: rangeLine(thisMonth.from, thisMonth.to),
+    totals: {
+      from: first ?? today,
+      to: today,
+      range: rangeLine(first ?? today, today),
+      months_from: totalSpan.from,
+      months_to: totalSpan.to,
+      jobs: tb.jobs,
+      billed: billedTotal,
+      cost: costTotal,
+      profit: billedTotal - costTotal,
+      pending: pending.value ?? 0,
+      billed_label: inr(billedTotal),
+      cost_label: inr(costTotal),
+      profit_label: inr(billedTotal - costTotal),
+      pending_label: inr(pending.value ?? 0),
+      jobs_label: jobsLine(tb.jobs),
+      pending_jobs_label: jobsLine(pending.jobs),
+      months: perMonth,
+    },
     month_label: monthLabel(month),
     available_months: monthsAvailable,
   };

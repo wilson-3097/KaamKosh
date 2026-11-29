@@ -67,11 +67,11 @@ export function usePassport(token) {
   });
 }
 
-/** The accounts of a month ("YYYY-MM"; this month when none). Switching month keeps the old page up. */
-export function useHisaab(month) {
+/** The accounts of a month ("YYYY-MM"; this month when none), or of the days `span` { from, to }. Switching month keeps the old page up. */
+export function useHisaab(month, span) {
   return useQuery({
-    queryKey: KEYS.hisaab(month),
-    queryFn: () => api.hisaab({ month }),
+    queryKey: KEYS.hisaab(month, span),
+    queryFn: () => api.hisaab({ month, from: span?.from, to: span?.to }),
     placeholderData: keepPreviousData,
   });
 }

@@ -12,6 +12,7 @@ export function answer(status, body = null, headers = {}) {
     ok: status >= 200 && status < 300,
     headers: { get: (name) => lower[name.toLowerCase()] ?? null },
     text: async () => text,
+    blob: async () => new Blob([text], { type: "application/pdf" }),
     json: async () => JSON.parse(text),
   };
 }

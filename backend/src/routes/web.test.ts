@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type {
   CustomerPage,
+  Hisaab,
   JobDetail,
   JobSummary,
   ManagerSummary,
@@ -73,6 +74,59 @@ test("the jobs export is a CSV, and a formula in a name is made text", async () 
     (await kit.app.inject({ method: "GET", url: "/api/jobs/export.csv" })).statusCode,
     401,
   );
+});
+
+test("the jobs export is also a PDF with billed, cost and profit; a technician is refused", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const res = await kit.app.inject({
+    method: "GET",
+    url: "/api/jobs/export.pdf",
+    headers: { authorization: `Bearer ${t}` },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["content-type"], "application/pdf");
+  const text = res.rawPayload.toString("latin1");
+  assert.ok(text.startsWith("%PDF-1.4"));
+  assert.ok(text.trimEnd().endsWith("%%EOF"));
+  assert.match(text, /\(Billed\)/);
+  assert.match(text, /\(My cost\)/);
+  assert.match(text, /\(Profit\)/);
+  assert.equal(
+    (await kit.app.inject({ method: "GET", url: "/api/jobs/export.pdf" })).statusCode,
+    401,
+  );
+});
+
+test("Hisaab totals are lifetime; the months chart is six months by default, or the days asked for", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const h = async (qs = "") => ({
+    res: await get(kit, t, `/api/hisaab${qs}`),
+  });
+  const def = JSON.parse((await h()).res.body) as Hisaab;
+  const totals = def.totals as NonNullable<Hisaab["totals"]>;
+  assert.equal(totals.months_from, "2026-06-01");
+  assert.equal(totals.billed - totals.cost, totals.profit);
+  assert.ok(totals.billed >= totals.months.reduce((n, x) => n + x.billed, 0));
+  assert.ok(totals.months.length <= 6);
+  const one = JSON.parse((await h("?from=2026-10-01&to=2026-10-31")).res.body) as Hisaab;
+  assert.equal(one.totals?.months.length, 1);
+  assert.equal(one.totals?.months[0]?.billed, 5250);
+  // the totals above do not move with the days asked for, nor do the work types and the people
+  assert.equal(one.totals?.billed, totals.billed);
+  assert.deepEqual(one.work_types, def.work_types);
+  assert.deepEqual(one.people, def.people);
+  // days to come are cut at today
+  const future = JSON.parse((await h("?from=2026-11-01&to=2099-01-01")).res.body) as Hisaab;
+  assert.equal(future.totals?.months_to, "2026-11-28");
+  for (const bad of [
+    "?from=2026-10-01",
+    "?from=2026-11-05&to=2026-11-01",
+    "?from=2020-01-01&to=2026-11-01",
+    "?from=x&to=y",
+  ])
+    assert.equal((await h(bad)).res.statusCode, 400, bad);
 });
 
 test("a job page has its neighbours and visit number, and the manager's team has done_today", async () => {

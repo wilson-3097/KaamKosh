@@ -59,19 +59,21 @@ function show({ lang = "en", path = "/hisaab" } = {}) {
   );
 }
 
-const select = () => screen.getByRole("combobox", { name: "Month" });
+const select = () => screen.getByRole("combobox", { name: "Period" });
 
 describe("WebHisaab", () => {
   it("solo: four figures from the answer, a subtitle with the range, regular customers", async () => {
     await as("imran");
     const data = await api.hisaab();
     show();
-    expect(await screen.findByText("Earned this month")).toBeTruthy();
-    expect(screen.getAllByText(money(data.earned.value)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(money(data.spent.kept)).length).toBeGreaterThan(0);
+    expect(await screen.findByText("Total billed")).toBeTruthy();
+    expect(screen.getAllByText(money(data.totals.billed)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(money(data.totals.profit)).length).toBeGreaterThan(0);
+    expect(screen.getByText("Total cost")).toBeTruthy();
+    expect(screen.getByText("Total profit")).toBeTruthy();
     expect(screen.getByText(/counted from saved jobs$/)).toBeTruthy();
     // The label of the tile and the legend of the chart.
-    expect(screen.getAllByText("Spent on parts")).toHaveLength(2);
+    expect(screen.getAllByText("My cost").length).toBeGreaterThan(0);
     expect(screen.getByText("Regular customers")).toBeTruthy();
     expect(screen.queryByText("Jobs by technician")).toBeNull();
     // The side column: the Ask panel and the pending money card of a solo worker.
@@ -103,84 +105,93 @@ describe("WebHisaab", () => {
     );
   });
 
-  it("the select lists the months from this one back to the first, never a future one", async () => {
+  it("the period select offers six months, the months of this year and last, and custom dates", async () => {
     await as("imran");
     const data = await api.hisaab();
     show();
-    await screen.findByText("Earned this month");
+    await screen.findByText("Total billed");
     const values = [...select().querySelectorAll("option")].map((o) => o.value);
-    expect(values[0]).toBe(data.month);
-    expect(values[values.length - 1]).toBe(data.months[0].month);
-    expect([...values].sort().reverse()).toEqual(values);
-    expect(values.every((v) => v <= data.month)).toBe(true);
-    expect(select().value).toBe(data.month);
+    expect(values[0]).toBe("6m");
+    expect(values[1]).toBe(data.month);
+    expect(values[values.length - 1]).toBe("custom");
+    expect(select().value).toBe("6m");
   });
 
-  it("picking a month writes ?month= and asks for that month; this month clears it", async () => {
+  it("picking a month asks for that month's days; six months clears it", async () => {
     await as("imran");
     const data = await api.hisaab();
     const spy = vi.spyOn(api, "hisaab");
     show();
-    await screen.findByText("Earned this month");
-    const earlier = data.months[data.months.length - 2].month;
+    await screen.findByText("Total billed");
+    const earlier = data.totals.months[data.totals.months.length - 2].month;
     fireEvent.change(select(), { target: { value: earlier } });
-    await waitFor(() => expect(spy).toHaveBeenCalledWith({ month: earlier }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ from: `${earlier}-01` })),
+    );
     await waitFor(() => expect(select().value).toBe(earlier));
-    // A month that is over is worded with its name and its whole range.
-    expect(await screen.findByText(/^Earned in /)).toBeTruthy();
-    fireEvent.change(select(), { target: { value: data.month } });
-    await waitFor(() => expect(select().value).toBe(data.month));
-    expect(await screen.findByText("Earned this month")).toBeTruthy();
+    fireEvent.change(select(), { target: { value: "6m" } });
+    await waitFor(() => expect(select().value).toBe("6m"));
   });
 
-  it("while another month loads, the old figures keep their own labels and the column is busy", async () => {
+  it("custom dates: two date boxes, and the page asks for those days", async () => {
+    await as("imran");
+    const spy = vi.spyOn(api, "hisaab");
+    show({ path: "/hisaab?from=2026-10-05&to=2026-11-10" });
+    await screen.findByText("Total billed");
+    expect(select().value).toBe("custom");
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({ from: "2026-10-05", to: "2026-11-10" }),
+      ),
+    );
+    expect(screen.getByLabelText("From").value).toBe("2026-10-05");
+    expect(screen.getByLabelText("To").value).toBe("2026-11-10");
+  });
+
+  it("while another range loads, the old figures stay and the column is busy", async () => {
     await as("imran");
     const data = await api.hisaab();
-    const earlier = data.months[data.months.length - 2].month;
+    const earlier = data.totals.months[data.totals.months.length - 2].month;
     const real = api.hisaab.bind(api);
     vi.spyOn(api, "hisaab").mockImplementation((arg) =>
-      arg?.month ? new Promise(() => {}) : real(arg),
+      arg?.from === `${earlier}-01` ? new Promise(() => {}) : real(arg),
     );
     show();
-    await screen.findByText("Earned this month");
+    await screen.findByText("Total billed");
     fireEvent.change(select(), { target: { value: earlier } });
     await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeTruthy());
-    expect(screen.getByText("Earned this month")).toBeTruthy();
+    expect(screen.getByText("Total billed")).toBeTruthy();
   });
 
   it("a ?month= in the address is honoured, a future or malformed one is ignored", async () => {
     await as("imran");
     const data = await api.hisaab();
-    const earlier = data.months[data.months.length - 2].month;
+    const earlier = data.totals.months[data.totals.months.length - 2].month;
     const first = show({ path: `/hisaab?month=${earlier}` });
     await waitFor(() => expect(select().value).toBe(earlier));
     first.unmount();
     for (const bad of ["2099-01", "abc", "2026-13", "2019-01"]) {
-      const spy = vi.spyOn(api, "hisaab");
       const view = show({ path: `/hisaab?month=${bad}` });
-      await screen.findByText("Earned this month");
-      expect(select().value).toBe(data.month);
-      expect(spy.mock.calls.every(([arg]) => !arg?.month)).toBe(true);
+      await screen.findByText("Total billed");
+      expect(select().value).toBe("6m");
       view.unmount();
-      spy.mockRestore();
     }
   });
 
-  it("twin bars: heights are round(value / biggest earned * 180) on one scale", async () => {
+  it("twin bars: heights are round(value / biggest billed * 180) on one scale", async () => {
     await as("imran");
     const data = await api.hisaab();
     show();
-    await screen.findByText("Earned this month");
-    const biggest = Math.max(...data.months.map((m) => m.earned));
+    await screen.findByText("Total billed");
+    const months = data.totals.months;
+    const biggest = Math.max(...months.map((m) => m.billed));
     const bars = (kind) =>
       [...document.querySelectorAll(`[data-bar=${kind}]`)].map((b) => b.style.height);
     expect(bars("earned")).toEqual(
-      data.months.map((m) => `${Math.round((m.earned / biggest) * 180)}px`),
+      months.map((m) => `${Math.round((m.billed / biggest) * 180)}px`),
     );
-    expect(bars("spent")).toEqual(
-      data.months.map((m) => `${Math.round((m.spent / biggest) * 180)}px`),
-    );
-    expect(document.querySelectorAll("[data-bar=earned]")).toHaveLength(data.months.length);
+    expect(bars("spent")).toEqual(months.map((m) => `${Math.round((m.cost / biggest) * 180)}px`));
+    expect(document.querySelectorAll("[data-bar=earned]")).toHaveLength(months.length);
   });
 
   it("work by type: labels from worktype.*, jobs and money, the largest bar full", async () => {
@@ -225,7 +236,11 @@ describe("WebHisaab", () => {
   it("an empty work list says so in one line", async () => {
     await as("imran");
     const data = await api.hisaab();
-    vi.spyOn(api, "hisaab").mockResolvedValue({ ...data, work_types: [], months: [] });
+    vi.spyOn(api, "hisaab").mockResolvedValue({
+      ...data,
+      work_types: [],
+      totals: { ...data.totals, months: [] },
+    });
     show();
     expect(await screen.findByText("No finished jobs this month.")).toBeTruthy();
     expect(screen.getByText("Nothing to show yet.")).toBeTruthy();
@@ -277,17 +292,17 @@ describe("WebHisaab", () => {
     show();
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Earned this month")).toBeTruthy();
+    expect(await screen.findByText("Total billed")).toBeTruthy();
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it("says the Hindi words, with Latin technician names", async () => {
     await as("meena");
     show({ lang: "hi" });
-    expect(await screen.findByText("इस महीने की कमाई")).toBeTruthy();
+    expect(await screen.findByText("कुल बिल")).toBeTruthy();
     expect(screen.getByText("महीने दर महीने")).toBeTruthy();
     expect(screen.getByText("किसने कितने job किए")).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "महीना" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "कौन-सी अवधि" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "इस महीने किसने कितने job किए?" })).toBeTruthy();
     expect(screen.getByText("Raju")).toBeTruthy();
   });

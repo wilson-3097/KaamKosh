@@ -4,9 +4,15 @@
 // mock only when it also says VITE_ALLOW_MOCK_BUILD=true, so a stray VITE_API=mock never ships it.
 
 import { newId } from "@/lib/ids.js";
+import { pdfTable } from "@/lib/pdfTable.js";
 import { ApiError, toApiError } from "./errors.js";
 import { cleanFilters } from "./filters.js";
 import { liveAdapter } from "./live/index.js";
+
+// the jobs PDF: column shares, and the number columns drawn right-aligned (as the API does)
+const PDF_WIDTHS = [4, 8, 14, 30, 9, 8, 8, 8, 8, 8];
+const PDF_RIGHT = [5, 6, 7, 8, 9];
+
 import { installMockReset, mockAdapter, setMockDelay } from "./mock/index.js";
 
 export { ApiError, setMockDelay };
@@ -205,10 +211,10 @@ export const api = {
   passport: (passportToken) => call("passport", [passportToken]),
   /**
    * The accounts: a month ("YYYY-MM", this India month by default). Not for a technician.
-   * @param {{ month?: string }} [options]
+   * @param {{ month?: string, from?: string, to?: string }} [options] `from`/`to`: the days to total (the last six months when none)
    * @returns {Promise<import("./types.js").Hisaab>}
    */
-  hisaab: ({ month } = {}) => call("hisaab", [given({ month })]),
+  hisaab: ({ month, from, to } = {}) => call("hisaab", [given({ month, from, to })]),
   /** @returns {Promise<{ messages: import("./types.js").ChatMessage[] }>} oldest first */
   chat: () => call("chat", []),
   /**
@@ -224,7 +230,7 @@ export const api = {
   /** @returns {Promise<{ merged: true, into: number }>} */
   mergeCustomer: (id, { into }) => call("mergeCustomer", [id, { into }]),
   /**
-   * The jobs as a CSV file: the same filters as `jobs(filters)`, so "Export these 12 jobs" sends
+   * The jobs as a PDF file: the same filters as `jobs(filters)`, so "Export these 12 jobs" sends
    * what is on screen. No filters: the whole shop. Not for a technician (403 not_allowed).
    * @param {import("./filters.js").JobFilters} [filters]
    * @returns {Promise<{ filename: string, blob: Blob }>}
@@ -233,7 +239,11 @@ export const api = {
     const file = await call("exportJobs", [cleanFilters(filters)]);
     return {
       filename: file.filename,
-      blob: file.blob ?? new Blob([file.text ?? ""], { type: "text/csv;charset=utf-8" }),
+      blob:
+        file.blob ??
+        (file.table
+          ? pdfTable(file.table.title, file.table.head, file.table.rows, PDF_WIDTHS, PDF_RIGHT)
+          : new Blob([file.text ?? ""], { type: "text/csv;charset=utf-8" })),
     };
   },
   /**
@@ -257,6 +267,10 @@ export const api = {
   /** The value strip. @returns {Promise<import("./types.js").TodayStrip>} */
   today: () => call("today", []),
   /** The spellings the shop taught the app. Not for a technician. */
+  /** The worker's own profile. @returns {Promise<import("./types.js").Profile>} */
+  profile: () => call("profile", []),
+  /** Save the fields sent (name, address, profession, expertise, areas, photo); answers the profile. */
+  saveProfile: (update) => call("saveProfile", [update]),
   words: () => call("words", []),
   /**
    * Forget one learned spelling. Not for a technician.

@@ -84,8 +84,10 @@ describe("the jobs list: filters, counts, groups", () => {
     await loginAs("meena");
     const list = await api.jobs({ payment: "due" });
     const file = await api.exportJobs({ payment: "due" });
-    const lines = (await file.blob.text()).trim().split("\n");
-    expect(lines).toHaveLength(1 + list.shown);
+    expect(file.blob.type).toBe("application/pdf");
+    const text = await file.blob.text();
+    // one text line per job, plus the header row of the table (the title and page number are two more)
+    expect(text.match(/\) Tj/g)).toHaveLength(2 + 10 + list.shown * 10);
     await loginAs("raju");
     expect((await failure(api.exportJobs())).code).toBe("not_allowed");
   });

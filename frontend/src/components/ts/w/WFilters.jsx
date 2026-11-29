@@ -120,7 +120,9 @@ const SEARCH = {
   border: "1px solid var(--line-strong)",
   borderRadius: "8px",
   background: "var(--surface)",
-  minWidth: "220px",
+  // wide enough for "Search customer or work" in every language
+  minWidth: "280px",
+  flexShrink: 0,
 };
 const SEARCH_INPUT = {
   flex: "1",

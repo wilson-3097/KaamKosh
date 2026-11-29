@@ -424,6 +424,57 @@ function monthFigures(db, shop, today, month) {
   return { done, earned, spent, jobs: done.length };
 }
 
+/** What was billed (jobs completed) and what it cost (cost updates) on the days from..to. */
+function daysFigures(db, shop, today, from, to) {
+  const inside = (day) => day >= from && day <= to;
+  const done = listJobs(db, shop, today).filter(
+    (j) => j.status === "completed" && j.completed_at && inside(istDay(j.completed_at)),
+  );
+  const shopJobs = new Set(
+    db.jobs.filter((j) => j.shop_id === shop.id && !j.deleted).map((j) => j.id),
+  );
+  const cost = db.updates
+    .filter(
+      (u) =>
+        shopJobs.has(u.job_id) && isLive(u) && u.amount_kind === "cost" && inside(istDay(u.at)),
+    )
+    .reduce((sum, u) => sum + (u.amount ?? 0), 0);
+  return { done, billed: done.reduce((sum, j) => sum + j.total, 0), cost, jobs: done.length };
+}
+
+/** The Insights totals over the days from..to, and each month of them. */
+function totalsOf(db, shop, today, from, to) {
+  const first = db.jobs
+    .filter((j) => j.shop_id === shop.id && !j.deleted)
+    .map((j) => istDay(j.created_at))
+    .sort()[0];
+  // the totals are lifetime; the months are the days from..to
+  const all = daysFigures(db, shop, today, first ?? today, today);
+  const months = [];
+  for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = shiftMonth(m, 1)) {
+    const lo = `${m}-01` < from ? from : `${m}-01`;
+    const hi = [lastDayOf(m), to].sort()[0];
+    if (first && hi < first) continue;
+    const f = daysFigures(db, shop, today, lo, hi);
+    months.push({ month: m, billed: f.billed, cost: f.cost, profit: f.billed - f.cost });
+  }
+  const owing = listJobs(db, shop, today).filter((j) => j.payment === "pending");
+  return {
+    from: first ?? today,
+    to: today,
+    months_from: from,
+    months_to: to,
+    jobs: all.jobs,
+    billed: all.billed,
+    cost: all.cost,
+    profit: all.billed - all.cost,
+    pending: owing.reduce((sum, j) => sum + j.total, 0),
+    pending_jobs: owing.length,
+    months,
+    done: all.done,
+  };
+}
+
 /** The months of a shop's history that end at `month`: up to six, oldest first, none before its first job. */
 function monthsEnding(db, shop, month) {
   const created = db.jobs
@@ -464,7 +515,9 @@ function workTypesOf(db, shop, jobs) {
  * `month` is "YYYY-MM", already checked by the caller; pending money is today's figure.
  * @returns {import("../types.js").Hisaab}
  */
-export function hisaabOf(db, shop, today, month) {
+export function hisaabOf(db, shop, today, month, span) {
+  const range = span ?? { from: `${shiftMonth(month, -5)}-01`, to: today };
+  const totals = totalsOf(db, shop, today, range.from, range.to);
   const now = monthFigures(db, shop, today, month);
   const before = monthFigures(db, shop, today, shiftMonth(month, -1));
   const months = monthsEnding(db, shop, month);
@@ -527,6 +580,7 @@ export function hisaabOf(db, shop, today, month) {
     }),
     work_types: workTypesOf(db, shop, now.done),
     people: { ...people, rows: people.rows.map((row) => ({ ...row })) },
+    totals: { ...totals, done: undefined },
   };
 }
 
@@ -656,6 +710,38 @@ export function csvOfJobs(rows) {
     ]);
   }
   return `${lines.map((line) => line.map(csvCell).join(",")).join("\n")}\n`;
+}
+
+/** The table a jobs PDF prints (the same columns as the API's): title, head and one row per job. */
+export function tableOfJobs(rows, today) {
+  const n = (v) => (v ? String(v) : "-");
+  return {
+    title: `KaamKosh jobs, ${rows.length} as on ${today}`,
+    head: [
+      "Job",
+      "Date",
+      "Customer",
+      "Work",
+      "Status",
+      "Billed",
+      "My cost",
+      "Profit",
+      "Paid",
+      "Due",
+    ],
+    rows: rows.map((j) => [
+      String(j.number),
+      j.at.slice(0, 10),
+      j.customer ?? "",
+      j.work?.en ?? "",
+      j.status,
+      n(j.total),
+      n(j.cost),
+      j.cost ? String(j.profit ?? j.total - j.cost) : "-",
+      n(j.paid),
+      n(j.due_amount),
+    ]),
+  };
 }
 
 /** The CSV of every job of the shop. */

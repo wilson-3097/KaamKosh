@@ -1,6 +1,7 @@
 // kn, bn, ta: draft, needs native review.
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
 // step 2 (once only) is `once`; the rest is the pipeline.
+
 import type { Line } from "@kaamkosh/shared/strings";
 import type { Mode, SayResponse, SayScreen } from "@kaamkosh/shared/types";
 import "@fastify/multipart";
@@ -154,7 +155,7 @@ export function sentenceOf(fields: Record<string, string>, audio: Audio | null):
 }
 
 export type Heard =
-  | { ok: true; text: string; raw: string; engine: "sarvam" | "whisper" }
+  | { ok: true; text: string; raw: string; engine: "sarvam" | "whisper"; lang?: SpeechLang }
   | { ok: false; mode: Mode; line: Line; retry: boolean };
 
 /**
@@ -186,7 +187,7 @@ export async function hear(
     return fail(mode, REPLY_22, true);
   }
   await countSpeech(deps.db, auth.userId, deps.now());
-  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine };
+  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine, lang: stt.lang };
 }
 
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
@@ -251,6 +252,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         input.text = heard.text;
         input.raw = heard.raw;
         input.engine = heard.engine;
+        input.spokenLang = heard.lang;
         if (heard.text === "") {
           // Silence in the hands-free window is the usual case: nothing to say back.
           const res = inWindow

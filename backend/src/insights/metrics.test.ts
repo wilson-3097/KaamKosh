@@ -459,7 +459,7 @@ function handCount(recs: Rec[], kind: "solo" | "team", ids: Map<string, number>)
     kind === "solo" ? earned({ from: `${addMonths(month, -5)}-01`, to: today }) : now;
   const people = group(peopleFrom, (r) => r.who)
     .sort((a, b) => b[1].jobs - a[1].jobs || b[1].value - a[1].value)
-    .slice(0, kind === "solo" ? 3 : undefined)
+    .slice(0, kind === "solo" ? 10 : undefined)
     .map(([name, x]) => ({ id: ids.get(name) as number, name, ...x }));
   const e = sum(now);
   const s = spent(thisMonth);
@@ -540,6 +540,13 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
       ["Tiwari ji", 10, 3900],
       ["Kulkarni ji", 9, 5150],
       ["Sethi ji", 8, 7550],
+      ["Chauhan ji", 7, 5100],
+      ["Pandey ji", 7, 2450],
+      ["Rastogi ji", 6, 6100],
+      ["Khanna ji", 5, 4400],
+      ["Arora ji", 5, 3250],
+      ["Mishra ji", 5, 2550],
+      ["Malhotra ji", 5, 1950],
     ],
   );
 });
