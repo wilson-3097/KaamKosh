@@ -16,6 +16,8 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
+**[Try it live: kaamkosh-f3bpj54bcq-el.a.run.app](https://kaamkosh-f3bpj54bcq-el.a.run.app)** · sign up with any mobile number, the code shows on screen
+
 [Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Run it](#run-it-locally) · [Deploy](#deploy) · [Docs](#documentation)
 
 <sub>**Built for** Indian tradespeople who run their work from a phone and a memory, at the **Wispr Flow voice hackathon**, by team **Shard Spartans**.</sub>
