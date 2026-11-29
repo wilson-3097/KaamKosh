@@ -267,7 +267,7 @@ describe("WebHisaab", () => {
     vi.spyOn(api, "hisaab").mockReturnValue(new Promise(() => {}));
     show();
     expect(await screen.findByRole("status", { name: "Loading" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Hisaab" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Insights" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kiska paisa baaki hai?" })).toBeTruthy();
   });
 

@@ -52,7 +52,7 @@ export default {
     "gap.home.confirm": "Confirm",
     "gap.home.owed.title": "Pending money",
     "gap.home.owed.sort": "Most owed first",
-    "gap.home.owed.sortLong": "Most owed first · total less paid, same number as Hisaab and Jobs",
+    "gap.home.owed.sortLong": "Most owed first · total less paid, same number as Insights and Jobs",
     "gap.home.owed.empty": "No money is pending.",
     "gap.home.remind": "Remind",
     "gap.home.today": "today",

@@ -839,13 +839,6 @@ describe("replyLook: the gap cards", () => {
     expect(gap("heard_spans").replyNote).toBeNull();
   });
 
-  it("offers the language picker when the words were in another script", () => {
-    const l = gap("lang_wrong");
-    expect(l.id).toBe("not_understood");
-    expect(l.heardLabel).toBe("Heard · set to தமிழ்");
-    expect(l.wrongLang).toEqual({ current: "ta", currentName: "தமிழ்", heardLang: "bn" });
-  });
-
   it("lists the bill's lines and money rows of a part-paid save", () => {
     const l = gap("heard_spans");
     expect(l.itemRows.map((row) => [row.label, row.value])).toEqual([
@@ -878,7 +871,7 @@ describe("replyLook: the gap cards", () => {
 
   it("an insight reply is its title, line and range", () => {
     const l = gap("insight");
-    expect(l.insight.range).toBe("Oct 1 – 31 · same numbers as Hisaab");
+    expect(l.insight.range).toBe("Oct 1 – 31 · same numbers as Insights");
     expect(l.line).toContain("₹16,900 earned from 26 jobs");
   });
 

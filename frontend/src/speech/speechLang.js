@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { LANG_NAMES, LANGS } from "@/i18n/index.jsx";
 import { readStored, writeStored } from "@/lib/storage.js";
-import { useSession } from "@/session/index.jsx";
 
 export const SPEECH_LANG_KEY = "kk.speechLang";
 /** The five languages the server understands as `lang`, Hindi first. */
@@ -43,15 +42,14 @@ const subscribe = (listener) => {
 /**
  * The speech language of this device.
  * `{ speechLang, setSpeechLang(code), rows, visible }`: `rows` are the five choices as
- * `{ code, name }`, each named in its own script; `visible` is false when the server has no
- * speech to listen with (`mode.speech === "none"`): then the picker is not drawn.
+ * `{ code, name }`, each named in its own script; `visible` is always false: there is no
+ * speaking-language picker, the server hears whatever language is said.
  */
 export function useSpeechLang() {
   const speechLang = useSyncExternalStore(subscribe, readSpeechLang, () => DEFAULT_SPEECH_LANG);
-  const { me } = useSession();
   const setSpeechLang = useCallback((code) => writeSpeechLang(code), []);
   const rows = useMemo(() => SPEECH_LANGS.map((code) => ({ code, name: LANG_NAMES[code] })), []);
-  return { speechLang, setSpeechLang, rows, visible: me?.mode?.speech !== "none" };
+  return { speechLang, setSpeechLang, rows, visible: false };
 }
 
 const SCRIPTS = [

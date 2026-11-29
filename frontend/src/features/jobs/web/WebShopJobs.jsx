@@ -60,7 +60,7 @@ const TAB_KEY = {
   all: "gap.jw.tab.all",
 };
 const ERROR_LINE = { fontSize: "14px", fontWeight: "500", color: "var(--danger-text)" };
-const SEARCH_BOX = { display: "flex", gap: "8px" };
+const SEARCH_BOX = { display: "flex", gap: "8px", marginLeft: "auto" };
 const NO_MATCH = { fontSize: "14px", color: "var(--ink-muted)" };
 
 /**

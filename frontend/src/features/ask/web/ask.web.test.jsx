@@ -348,7 +348,7 @@ describe("WebAsk", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("while an answer is on its way: the question shows, Ask is busy, one status block", async () => {
+  it("while an answer is on its way: the question shows, Ask is busy, one thinking line", async () => {
     let finish;
     vi.spyOn(api, "ask").mockReturnValue(
       new Promise((resolve) => {
@@ -360,12 +360,12 @@ describe("WebAsk", () => {
     fireEvent.change(input, { target: { value: "kitna kamaya" } });
     fireEvent.submit(input.closest("form"));
     expect(await screen.findByText("kitna kamaya")).toBeTruthy();
-    expect(screen.getByRole("status", { name: "The answer is on its way" })).toBeTruthy();
+    expect(screen.getByText("Thinking…")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ask" }).getAttribute("aria-busy")).toBe("true");
     await act(async () => {
       finish({ reply: { en: "ok", hi: "ok" }, result: null, transcript: null });
     });
-    await waitFor(() => expect(screen.queryByRole("status", { name: /on its way/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Thinking…")).toBeNull());
   });
 
   it("a failed send keeps the words in the box and says why", async () => {
@@ -468,7 +468,9 @@ describe("WebAsk", () => {
     const can = screen.getByText("What I can answer").closest("[data-card]");
     expect(within(can).getAllByRole("listitem")).toHaveLength(8);
     expect(within(can).getByText("Advice and forecasts")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Hisaab" }).getAttribute("href")).toBe("/hisaab");
+    expect(screen.getByRole("link", { name: "Open Insights" }).getAttribute("href")).toBe(
+      "/hisaab",
+    );
   });
 
   it("while the thread loads: still blocks with a status, the composer already there", async () => {

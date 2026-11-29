@@ -82,8 +82,6 @@ vi.mock("@/features/customer/mobile/MobileCustomer.jsx", () => ({
   default: () => "MobileCustomer",
 }));
 vi.mock("@/features/customer/web/WebCustomer.jsx", () => ({ default: () => "WebCustomer" }));
-vi.mock("@/features/words/mobile/MobileWords.jsx", () => ({ default: () => "MobileWords" }));
-vi.mock("@/features/words/web/WebWords.jsx", () => ({ default: () => "WebWords" }));
 vi.mock("@/features/mywork/mobile/MobileMyWork.jsx", () => ({ default: () => "MobileMyWork" }));
 vi.mock("@/features/mywork/web/WebMyWork.jsx", () => ({ default: () => "WebMyWork" }));
 
@@ -197,7 +195,7 @@ describe("route guards", () => {
 
   it.each([
     ["solo", "/jobs"],
-    ["manager", "/home"],
+    ["manager", "/jobs"],
     ["technician", "/jobs"],
   ])("lands a %s on %s from /", async (role, expected) => {
     open("/", { me: person(role) });
@@ -207,7 +205,7 @@ describe("route guards", () => {
 
   it.each([
     ["solo", "/jobs"],
-    ["manager", "/home"],
+    ["manager", "/jobs"],
   ])("sends a signed-in %s away from /login to %s", async (role, expected) => {
     open("/login", { me: person(role) });
     await waitFor(() => expect(path()).toBe(expected));
@@ -223,7 +221,7 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["manager", "/home"],
+    ["manager", "/jobs"],
     ["technician", "/jobs"],
   ])("sends an unknown path of a %s to %s", async (role, expected) => {
     open("/nowhere", { me: person(role) });
@@ -509,8 +507,8 @@ describe("sections", () => {
     }
   });
 
-  it("lands a manager on Home and everyone else on Jobs", () => {
-    expect(landingFor(person("manager"))).toBe("/home");
+  it("lands everyone on Jobs", () => {
+    expect(landingFor(person("manager"))).toBe("/jobs");
     expect(landingFor(person("manager", ["new_job"]))).toBe("/jobs");
     expect(landingFor(person("solo"))).toBe("/jobs");
     expect(landingFor(person("technician"))).toBe("/jobs");
@@ -530,21 +528,8 @@ describe("sections", () => {
 });
 
 describe("/words", () => {
-  it.each(["solo", "manager"])("is open to a %s: the phone page, the web page", async (role) => {
-    open("/words", { me: person(role) });
-    expect(await screen.findByText("MobileWords")).toBeTruthy();
-    cleanup();
-    open("/words", { me: person(role), wide: true });
-    expect(await screen.findByText("WebWords")).toBeTruthy();
-  });
-
-  it("sends a technician to the jobs", async () => {
-    open("/words", { me: person("technician") });
+  it("is gone: an owner is sent to the jobs", async () => {
+    open("/words", { me: person("manager") });
     await waitFor(() => expect(path()).toBe("/jobs"));
-  });
-
-  it("asks someone signed out to log in first", async () => {
-    open("/words");
-    await waitFor(() => expect(path()).toBe("/login"));
   });
 });

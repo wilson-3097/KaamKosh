@@ -56,9 +56,9 @@ export function sectionsFor(me) {
   return list;
 }
 
-/** Where a signed-in person lands: a manager's Home, everyone else's Jobs. */
-export function landingFor(me) {
-  return sectionsFor(me).some((item) => item.key === "home") ? "/home" : "/jobs";
+/** Where a signed-in person lands: the Jobs page, whoever they are. */
+export function landingFor(_me) {
+  return "/jobs";
 }
 
 /** The section an address belongs to (the customer page belongs to Jobs), or null. */

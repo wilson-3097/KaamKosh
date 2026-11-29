@@ -16,6 +16,7 @@ import { useSession } from "@/session/index.jsx";
 import { micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
+import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { AnswerCard, Chips, Composer, IntroCard, UserBubble } from "./chatParts.jsx";
 
 const BODY = { padding: "20px", gap: "14px" };
@@ -71,13 +72,14 @@ export default function MobileAsk() {
 
   const messages = chat.data?.messages ?? [];
   const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
+  const transcribing = ask.isPending && Boolean(ask.variables?.audio);
 
   // The newest line stays in view: a new question or answer scrolls the thread to its end.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the count and the waiting line are what move the thread
   useEffect(() => {
     const body = bodyRef.current;
     if (body) body.scrollTop = body.scrollHeight;
-  }, [messages.length, waiting]);
+  }, [messages.length, waiting, listening, transcribing]);
 
   // Leaving the page closes an open mic.
   useEffect(
@@ -176,7 +178,14 @@ export default function MobileAsk() {
           <AnswerCard key={message.id} message={message} />
         ),
       )}
+      {listening ? <ListeningLine /> : null}
       {waiting ? <UserBubble>{waiting}</UserBubble> : null}
+      {transcribing ? (
+        <UserBubble>
+          <TranscribingLine />
+        </UserBubble>
+      ) : null}
+      {ask.isPending ? <ThinkingAnswer /> : null}
       <Chips
         chips={[t("m.ask.chip.pending"), t("m.ask.chip.monthly")]}
         busy={ask.isPending}

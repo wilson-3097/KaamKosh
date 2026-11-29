@@ -3,7 +3,6 @@
 // "web-voice-states" boards plus the undrawn ones. No React in here.
 import { LANG_NAMES, pickLine, translate } from "@/i18n/index.jsx";
 import { ago, dueText, money, monthDay, rangeLabel, weekdayDate, whenShort } from "@/lib/format.js";
-import { scriptOf } from "@/speech/speechLang.js";
 
 // id -> [tone, icon of the head, phone line size, actions]. "undo?" needs card.can_undo,
 // "open_job?" needs the web, a team and a known job.
@@ -628,18 +627,10 @@ export function replyLook({
     moneyRows: [], // Total, Received, Still due: { key, label, value }
   };
 
-  const spoke = response?.heard?.text ? scriptOf(response.heard.text) : null;
-  const wrong = id === "not_understood" && spoke !== null && spoke !== speechLang;
+  const wrong = false; // nobody picks a speaking language: whatever was said is heard
   if (response?.heard?.text) {
     look.heardSpans = response.heard;
     look.heardLabel = heardLabel({ speechLang, wrong, t });
-  }
-  if (wrong) {
-    look.wrongLang = {
-      current: speechLang,
-      currentName: LANG_NAMES[speechLang],
-      heardLang: spoke,
-    };
   }
   // The server's reason is the card's own text, whatever refused.
   const refusedText = response?.refused?.text ? pickLine(lang, response.refused.text) : "";

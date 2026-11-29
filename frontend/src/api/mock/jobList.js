@@ -183,6 +183,10 @@ export function jobList(db, shop, at, filters) {
   else if (sort === "amount_high") rows.sort((a, b) => b.total - a.total || byNewest(a, b));
   else if (sort === "amount_low") rows.sort((a, b) => a.total - b.total || byNewest(a, b));
   else if (sort === "due_high") rows.sort((a, b) => b.due_amount - a.due_amount || byNewest(a, b));
+  else if (sort === "profit_high")
+    rows.sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity) || byNewest(a, b));
+  else if (sort === "profit_low")
+    rows.sort((a, b) => (a.profit ?? Infinity) - (b.profit ?? Infinity) || byNewest(a, b));
 
   let groups;
   if (AMOUNT_SORTS.includes(sort)) {

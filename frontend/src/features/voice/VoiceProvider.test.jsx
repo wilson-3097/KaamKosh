@@ -584,7 +584,7 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.keptRecording).toBe(false);
   });
 
-  it("sends the chosen speech language, not the screen language, with a recorded clip", async () => {
+  it("sends a recorded clip with no language: the server hears whichever was spoken", async () => {
     const { hook, engine } = setup("granted", { kind: "recorder", lang: "kn" });
     apiMock.say.mockResolvedValue(saved);
     await act(async () => {
@@ -601,7 +601,8 @@ describe("VoiceProvider", () => {
       await Promise.resolve();
     });
     await act(async () => {});
-    expect(apiMock.say.mock.calls[0][0]).toMatchObject({ source: "voice", lang: "hi", hold: true });
+    expect(apiMock.say.mock.calls[0][0]).toMatchObject({ source: "voice", hold: true });
+    expect(apiMock.say.mock.calls[0][0]).not.toHaveProperty("lang");
   });
 
   it("hands its context to whoever supplies a value", () => {

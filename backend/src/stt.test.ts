@@ -43,7 +43,7 @@ test("a transcript comes back as text, with the key in the header and the settin
   const form = (calls[0] as Call).init.body as FormData;
   assert.equal(form.get("model"), "saaras:v4");
   assert.equal(form.get("mode"), "codemix");
-  assert.equal(form.get("language_code"), "hi-IN");
+  assert.equal(form.get("language_code"), "unknown");
   assert.equal(JSON.parse(form.get("keyterms") as string).length, 2);
   assert.ok(form.get("file") instanceof Blob);
 });

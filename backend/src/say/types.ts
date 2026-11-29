@@ -102,6 +102,8 @@ export type Understood = {
   };
   /** Tasks said with their prices ("TV ke 1000, fans ke 500"): the job's line items. `fields.amount` is their sum. */
   items?: { description: string; amount: number }[];
+  /** What each thing cost the speaker ("fan 500, light 300 cost me"); `fields.parts_cost` is their sum. */
+  cost_items?: { description: string; amount: number }[];
   /** When the visit is ("kal subah 10 baje"): "HH:MM" on a 24 hour clock. Read by the rules only. */
   visit_time?: string | null;
   /** "500 liye, 200 baaki": the part paid now. `fields.amount` is then the bill, 700; the rest (200) is due. */

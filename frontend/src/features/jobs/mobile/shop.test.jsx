@@ -192,7 +192,7 @@ describe("Jobs (solo)", () => {
     fireEvent.click(document.querySelector('[data-part="filter-button"]'));
     const sheet = await screen.findByRole("dialog");
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);
-    expect(legends).toEqual(["Status", "Payment", "When", "Amount", "Sort"]);
+    expect(legends).toEqual(["Payment", "When", "Amount", "Sort"]);
     expect(within(sheet).queryByText("Given to")).toBeNull();
     expect(within(sheet).queryByText("Waiting for my OK")).toBeNull();
   });

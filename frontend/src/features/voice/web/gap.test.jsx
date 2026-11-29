@@ -161,14 +161,6 @@ describe("the language", () => {
     expect(screen.getByText("Heard")).toBeTruthy();
     expect(container.querySelector('[data-part="reply-note"]')).toBeNull();
   });
-
-  it("offers the picker from a wrong-language answer", () => {
-    show("lang_wrong");
-    expect(screen.getByText("Wrong language? Change it here")).toBeTruthy();
-    const chips = screen.getAllByRole("button", { name: /I speak in/ });
-    fireEvent.click(chips[chips.length - 1]);
-    expect(screen.getByRole("dialog", { name: "I speak in" })).toBeTruthy();
-  });
 });
 
 describe("example sentences", () => {

@@ -8,8 +8,17 @@ import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WFilterPill, WPillRow, WSearchField, WToolbar } from "@/components/ts/w/WFilters.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { filterSolo, soloDays, soloFilters } from "@/data/derive.js";
+import {
+  activeChips,
+  allowedFor,
+  countActive,
+  filtersFromParams,
+  paramsFromFilters,
+} from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
 import EmptyHero from "@/features/jobs/web/EmptyHero.jsx";
+import FilterChips from "@/features/jobs/web/FilterChips.jsx";
+import FilterPopover from "@/features/jobs/web/FilterPopover.jsx";
 import {
   FailedLine,
   failedWords,
@@ -27,6 +36,7 @@ import { weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 
 const FILTERS = ["all", "pending", "week"];
+const SEARCH_BOX = { display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" };
 const NO_MATCH = { fontSize: "14px", color: "var(--ink-muted)" };
 const ALERT = { fontSize: "14px", fontWeight: "500", color: "var(--danger-text)" };
 const FILTER_KEY = { all: "w.solo.filter.all", pending: "pay.pending", week: "w.solo.filter.week" };
@@ -43,6 +53,14 @@ export default function WebSoloJobs({ now }) {
   const [params, setParams] = useSearchParams();
   const jobs = useJobs();
   const today = useMemo(() => now ?? new Date(), [now]);
+  // The panel's filters (customer, dates, payment, status, amount, repeat, sort) live in the address and
+  // narrow the list on the server; the pills and the search then work on what is left.
+  const panel = useMemo(() => {
+    const { tab: _tab, q: _q, ...rest } = allowedFor(filtersFromParams(params), me?.user);
+    return rest;
+  }, [params, me?.user]);
+  const narrowed = countActive(panel) > 0;
+  const listing = useJobs(narrowed ? panel : undefined);
 
   const asked = params.get("filter");
   const filter = FILTERS.includes(asked) ? asked : "all";
@@ -60,8 +78,9 @@ export default function WebSoloJobs({ now }) {
     onSuccess: ({ filename, blob }) => saveBlob(filename, blob),
   });
 
-  const list = jobs.data?.jobs;
-  const panel = (
+  const everyone = jobs.data?.jobs;
+  const list = narrowed ? listing.data?.jobs : everyone;
+  const side = (
     <WSide>
       <VoicePanel screen="jobs" />
       {list && list.length > 0 ? (
@@ -73,7 +92,7 @@ export default function WebSoloJobs({ now }) {
     </WSide>
   );
 
-  if (list && list.length === 0) {
+  if (everyone && everyone.length === 0) {
     return (
       <WebShell>
         <WPageHead
@@ -84,13 +103,13 @@ export default function WebSoloJobs({ now }) {
           <WMain>
             <EmptyHero />
           </WMain>
-          {panel}
+          {side}
         </WColumns>
       </WebShell>
     );
   }
 
-  if (!list) {
+  if (!everyone || !list) {
     return (
       <WebShell>
         <WPageHead title={t("nav.jobs")} />
@@ -102,14 +121,23 @@ export default function WebSoloJobs({ now }) {
               <LoadingBlock height={360} />
             )}
           </WMain>
-          {panel}
+          {side}
         </WColumns>
       </WebShell>
     );
   }
 
   const counts = soloFilters(list, today);
-  const shown = soloDays(filterSolo(list, filter, q, today));
+  const customers = [
+    ...new Map(
+      everyone.filter((job) => job.customer_id).map((job) => [job.customer_id, job.customer]),
+    ),
+  ]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const filtered = filterSolo(list, filter, q, today);
+  const shown = soloDays(filtered);
+  const shownCount = filtered.length;
   const subtitle = t(list.length === 1 ? "w.solo.subtitle.one" : "w.solo.subtitle", {
     n: list.length,
     date: weekdayDate(lang, today),
@@ -153,19 +181,40 @@ export default function WebSoloJobs({ now }) {
                 </WFilterPill>
               ))}
             </WPillRow>
-            <WSearchField
-              value={q}
-              onChange={(text) => change("q", text, true)}
-              label={t("w.solo.search")}
-            />
+            <div style={SEARCH_BOX}>
+              <WSearchField
+                value={q}
+                onChange={(text) => change("q", text, true)}
+                label={t("w.solo.search")}
+              />
+              <FilterPopover
+                filters={panel}
+                onChange={(next) =>
+                  setParams(paramsFromFilters({ ...next, q: q || undefined }, params))
+                }
+                who={me?.user}
+                shown={shownCount}
+                customers={customers}
+              />
+            </div>
           </WToolbar>
+          {narrowed ? (
+            <FilterChips
+              chips={activeChips(panel, me?.user)}
+              shown={shownCount}
+              names={Object.fromEntries(customers.map((c) => [c.id, c.name]))}
+              onRemove={(next) =>
+                setParams(paramsFromFilters({ ...next, q: q || undefined }, params))
+              }
+            />
+          ) : null}
           {shown.length === 0 ? (
             <span style={NO_MATCH}>{t("w.solo.noMatch")}</span>
           ) : (
             <SoloTable days={shown} now={today} highlightId={voice.highlightJobId ?? null} />
           )}
         </WMain>
-        {panel}
+        {side}
       </WColumns>
     </WebShell>
   );

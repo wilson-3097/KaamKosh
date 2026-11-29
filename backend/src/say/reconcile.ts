@@ -2,8 +2,8 @@
 // small one leaves words out, so the rules decide the commands and fill in what the model did not take.
 import { hasMeasure } from "../insights/askRules.ts";
 import { fastRule } from "./fastRules.ts";
-import { findPhrase, UNDO } from "./lexicon.ts";
-import { tokenize } from "./numbers.ts";
+import { findPhrase, QUESTION_WORDS, UNDO } from "./lexicon.ts";
+import { findNumbers, tokenize } from "./numbers.ts";
 import type { Understood } from "./types.ts";
 
 /**
@@ -12,15 +12,27 @@ import type { Understood } from "./types.ts";
  * word the rules take for no work). Asked, both real models read "Is mahine kitna kamaya?" as a count of open jobs.
  * Skipping the call also saves a request of the free tier.
  */
+/**
+ * A statement with money in it and no question: "I went to Wilson's house, fixed his monitor 1500 ... the rest is
+ * pending" is a day's work told, never a count or a Hisaab question, even when a word in it ("pending", "open") is one.
+ */
+function toldWork(text: string): boolean {
+  if (text.includes("?")) return false;
+  const { tokens } = tokenize(text);
+  if (findPhrase(tokens, QUESTION_WORDS) !== null) return false;
+  return findNumbers(tokens).some((n) => n.value >= 50) && tokens.length >= 8;
+}
+
 export function rulesDecide(rules: Understood, text: string): boolean {
   const { intent } = rules;
   // "nahi, doosra wala" is the pipeline's own command: no model is asked about it.
   if (fastRule(text)?.kind === "other_one") return true;
+  const told = toldWork(text);
   return (
-    intent === "ask_count" ||
-    intent === "ask_today" ||
-    intent === "ask_status" ||
-    intent === "ask_mine" ||
+    (!told && intent === "ask_count") ||
+    (!told && intent === "ask_today") ||
+    (!told && intent === "ask_status") ||
+    (!told && intent === "ask_mine") ||
     intent === "confirm_jobs" ||
     intent === "correct" ||
     intent === "schedule" ||
@@ -31,7 +43,7 @@ export function rulesDecide(rules: Understood, text: string): boolean {
       ((rules.items?.length ?? 0) >= 2 ||
         rules.paid_now !== undefined ||
         rules.discount !== undefined)) ||
-    (intent === "unknown" && hasMeasure(text))
+    (intent === "unknown" && hasMeasure(text) && !told)
   );
 }
 
@@ -92,9 +104,18 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     rules.items.reduce((n, x) => n + x.amount, 0) === fields.amount
       ? rules.items
       : undefined;
+  // Each thing's cost ("fan 500, light 300"): the rules' list is kept when it adds up to the cost the job will carry.
+  const costItems =
+    model.cost_items === undefined &&
+    rules.cost_items !== undefined &&
+    rules.cost_items.length > 1 &&
+    rules.cost_items.reduce((n, x) => n + x.amount, 0) === fields.parts_cost
+      ? rules.cost_items
+      : undefined;
   const out = {
     ...model,
     ...(items ? { items } : {}),
+    ...(costItems ? { cost_items: costItems } : {}),
     intent: rules.intent,
     fields,
     ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),

@@ -5,7 +5,7 @@ import type { InsightResult } from "@kaamkosh/shared/types";
 import type { Db } from "../db.ts";
 import { istDay } from "../time.ts";
 import { type AskCtx, checkedAnswer, checkRead } from "./ask.ts";
-import { readByRules } from "./askRules.ts";
+import { daySaid, readByRules } from "./askRules.ts";
 import { metrics } from "./metrics.ts";
 
 /** The answer to a Hisaab question, or null when the rules cannot read it as one (the caller then keeps its own
@@ -33,6 +33,8 @@ export async function insightAnswer(
     shopKind: shop.kind,
     customers: customers.map((x) => ({ ref: `c${x.id}`, name: x.name, spoken: null })),
   });
+  const day = daySaid(text, ctx.today);
+  if (day && read.query) read = { ...read, query: { ...read.query, period: day } };
   if (read.query) read = checkRead(read, ctx) ?? read;
   if (read.kind !== "insight" || !read.query) return null;
   try {

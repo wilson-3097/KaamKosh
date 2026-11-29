@@ -49,7 +49,8 @@ function form(audio: Audio, keyterms: string[]): FormData {
   f.append("file", new Blob([audio.bytes], { type: audio.type }), audio.name);
   f.append("model", STT_MODEL);
   f.append("mode", STT_MODE);
-  f.append("language_code", SPEECH_LANGS[audio.lang ?? "hi"] ?? STT_LANGUAGE);
+  // No language asked for: Sarvam hears whichever one was spoken ("unknown" is its auto-detect).
+  f.append("language_code", audio.lang ? (SPEECH_LANGS[audio.lang] ?? STT_LANGUAGE) : "unknown");
   if (keyterms.length > 0) f.append("keyterms", JSON.stringify(keyterms));
   return f;
 }

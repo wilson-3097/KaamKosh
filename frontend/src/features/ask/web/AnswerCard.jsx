@@ -43,13 +43,6 @@ const PERIOD = {
 };
 const UNAVAILABLE_ROW = { display: "flex", gap: "10px", alignItems: "flex-start" };
 const UNAVAILABLE_TEXT = { fontSize: "15px", lineHeight: "1.5" };
-// Not drawn: a still block where the answer is on its way (nothing pulses).
-const WAITING = {
-  background: "var(--surface-subtle)",
-  borderRadius: "12px",
-  height: "72px",
-  maxWidth: "760px",
-};
 
 /** What the person asked, on the right. */
 export function UserBubble({ children }) {
@@ -57,20 +50,6 @@ export function UserBubble({ children }) {
     <div data-part="question" style={BUBBLE}>
       {children}
     </div>
-  );
-}
-
-/** Not drawn: stands where the answer will be while the question is on its way. */
-export function WaitingAnswer() {
-  const t = useT();
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label={t("w.ask.waiting")}
-      data-part="waiting"
-      style={WAITING}
-    />
   );
 }
 

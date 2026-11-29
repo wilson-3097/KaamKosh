@@ -131,7 +131,11 @@ export function check(
   if (f.amount !== null) f.amount_kind = rules.amount_kind;
 
   // A parts cost (P1 item 10) is checked like the amount: a cost the rules find, else it is dropped.
-  if (f.parts_cost !== null && !findCosts(text, ctx).includes(f.parts_cost)) f.parts_cost = null;
+  // Several costs said ("fan 500, light 300 cost me") are one cost of their sum.
+  const costsSaid = findCosts(text, ctx);
+  const costTotal = costsSaid.reduce((n, x) => n + x, 0);
+  if (f.parts_cost !== null && !costsSaid.includes(f.parts_cost) && f.parts_cost !== costTotal)
+    f.parts_cost = null;
 
   complaintToFinding(out);
 

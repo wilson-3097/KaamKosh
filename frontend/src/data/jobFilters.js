@@ -53,7 +53,7 @@ export function rowsFor(who) {
   const role = who?.role;
   if (role === "technician") return ["status", "when", "mine"];
   if (role === "solo") {
-    return ["status", "payment", "customer", "when", "amount", "repeat", "sort"];
+    return ["payment", "customer", "when", "amount", "repeat", "sort"];
   }
   return [
     "status",

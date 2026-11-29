@@ -398,7 +398,15 @@ function Toggle({ on, onChange, children }) {
 const STATUSES = ["new", "in_progress", "waiting_parts", "completed"];
 const PAYMENTS = ["unpaid", "partial", "paid", "due"];
 const PERIODS = ["today", "yesterday", "week", "month"];
-const SORTS = ["newest", "oldest", "amount_high", "amount_low", "due_high"];
+const SORTS = [
+  "newest",
+  "oldest",
+  "amount_high",
+  "amount_low",
+  "due_high",
+  "profit_high",
+  "profit_low",
+];
 
 /**
  * The Filter sheet. It edits a copy; "Show N jobs" applies it (N is the live answer for the

@@ -6,7 +6,15 @@ import { addDays } from "../time.ts";
 const STATUSES = ["new", "in_progress", "waiting_parts", "completed"] as const;
 const PAYMENTS = ["unpaid", "partial", "paid", "due"] as const;
 const PERIODS = ["today", "yesterday", "week", "month"] as const;
-export const SORTS = ["newest", "oldest", "amount_high", "amount_low", "due_high"] as const;
+export const SORTS = [
+  "newest",
+  "oldest",
+  "amount_high",
+  "amount_low",
+  "due_high",
+  "profit_high",
+  "profit_low",
+] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The jobs list's filters, read from the query. Every one is optional and they combine with AND. */
@@ -114,6 +122,9 @@ export function applyFilter(jobs: JobSummary[], f: JobFilter, me: string): JobSu
     amount_high: (a, b) => b.total - a.total || b.id - a.id,
     amount_low: (a, b) => a.total - b.total || b.id - a.id,
     due_high: (a, b) => b.due_amount - a.due_amount || b.id - a.id,
+    // jobs with no cost said have no profit and go last, whichever way
+    profit_high: (a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity) || b.id - a.id,
+    profit_low: (a, b) => (a.profit ?? Infinity) - (b.profit ?? Infinity) || b.id - a.id,
   };
   const cmp = by[f.sort];
   return cmp ? [...kept].sort(cmp) : kept;

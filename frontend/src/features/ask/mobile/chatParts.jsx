@@ -349,7 +349,7 @@ export function Composer({ value, onChange, onSend, onMic, recording, inputRef }
           enterKeyHint="send"
           autoComplete="off"
           value={value}
-          placeholder={t("m.ask.placeholder")}
+          placeholder={recording ? t("w.ask.listening") : t("m.ask.placeholder")}
           style={INPUT}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -357,11 +357,11 @@ export function Composer({ value, onChange, onSend, onMic, recording, inputRef }
       <button
         type="button"
         aria-label={recording ? t("m.ask.stop") : t("action.speak")}
-        className="kk-hover-primary"
+        className={recording ? "kk-pulse" : "kk-hover-primary"}
         style={MIC}
         onClick={onMic}
       >
-        <Icon name={recording ? "square" : "mic"} size={28} stroke="#ffffff" strokeWidth={2} />
+        <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
       </button>
     </form>
   );

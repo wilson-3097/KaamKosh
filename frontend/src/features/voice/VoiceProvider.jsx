@@ -22,12 +22,7 @@ import { micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import { isSpeaking, onSpeakingChange, speak, stopSpeaking } from "@/speech/speak.js";
-import {
-  readSpeechLang,
-  SPEECH_TAGS,
-  storedSpeechLang,
-  useSpeechLang,
-} from "@/speech/speechLang.js";
+import { useSpeechLang } from "@/speech/speechLang.js";
 import {
   changesData,
   initialVoiceState,
@@ -400,7 +395,6 @@ export function VoiceProvider({
           job_id: context.jobId,
           client_id: newId(),
           ...(spoken ? { hold: true } : {}),
-          ...(fields.audio ? { lang: readSpeechLang() } : {}),
           ...fields,
         },
       }).then(() => {
@@ -426,8 +420,9 @@ export function VoiceProvider({
     session.current = current;
 
     const handle = all[kind].start({
-      // The language chosen for speaking wins; before one is chosen the screen's language decides.
-      lang: storedSpeechLang() ? SPEECH_TAGS[storedSpeechLang()] : now === "en" ? "en-IN" : "hi-IN",
+      // The browser's own recognition needs a language: English on an English screen, else Hindi. A recording is
+      // sent without one and the server hears whichever language was spoken.
+      lang: now === "en" ? "en-IN" : "hi-IN",
       onStart: () => {
         if (session.current !== current) return;
         current.started = true;

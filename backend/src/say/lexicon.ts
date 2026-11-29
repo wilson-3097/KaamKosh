@@ -181,6 +181,20 @@ export const COST_AFTER = phrases(
   "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
 );
 export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "सामान, माल");
+// "mujhe 1500 lage": a bare lage after an amount is what it cost the speaker, but only after "mujhe" ("clutch ka 12000
+// laga" is the bill).
+export const COST_AFTER_BARE = phrases("lage, laga, lagi", "लगे, लगा, लगी");
+// English and Hinglish words that stand just before what something cost the speaker: "it cost me (around) 1500",
+// "spent 2000", "kharcha 800". Fillers (around, about) may sit between the phrase and the number.
+export const COST_LEAD = phrases(
+  "cost me, costed me, costs me, it cost me, it costed me, it cost, spent, i spent",
+  "",
+);
+// What was taken for the job, said after or before its amount: the money is in hand ("I took 3000", "3000 liya").
+export const TOOK = phrases(
+  "took, i took, taken, collected, i collected, liya, lia, liye, maine liya, maine liye",
+  "लिया, लिए, लिये, मैंने लिया, मैंने लिए",
+);
 export const CURRENCY = phrases(RUPEE_LATIN, RUPEE_DEVA);
 
 // P1 rows the text rules need to cut out (due and assignee phrases) or that the later items use

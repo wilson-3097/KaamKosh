@@ -83,7 +83,10 @@ export type ShopDb = {
     jobId: number,
     updateId: number,
     items: { description: string; amount: number }[],
+    kind?: "charge" | "cost",
   ): Promise<void>;
+  /** A job's live cost items, oldest first. */
+  costItems(jobId: number): Promise<{ id: number; description: string; amount: number }[]>;
   /** A job's live line items, oldest first. */
   items(
     jobId: number,
@@ -337,7 +340,9 @@ const DECISION_SQL = `coalesce(u.decision, CASE WHEN u.needs IS NOT NULL AND u.a
 const SUMMARY_SQL = `
   SELECT j.id, j.number, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
          m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi, m.plate_last4, j.status, j.total,
-         j.payment, j.paid, j.advance, GREATEST(j.total - j.paid, 0) AS due_amount, j.visit_time,
+         j.payment, j.paid, j.advance, GREATEST(j.total - j.paid, 0) AS due_amount,
+         coalesce((SELECT sum(cu.amount) FROM job_update cu WHERE cu.job_id = j.id AND cu.deleted_at IS NULL
+                    AND cu.amount_kind = 'cost'), 0)::int AS cost, j.visit_time,
          j.due_date AS due, j.is_repeat, a.name AS assignee,
          coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
@@ -382,6 +387,8 @@ function toSummary(
   return {
     ...row,
     at: last_at,
+    cost: Number(row.cost),
+    profit: Number(row.cost) > 0 && row.total > 0 ? row.total - Number(row.cost) : null,
     owed: isOwed({
       due_amount: Number(row.due_amount),
       payment: row.payment,
@@ -416,8 +423,18 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       `SELECT i.id, i.description, i.amount, i.minutes FROM job_item i
          JOIN job j ON j.id = i.job_id
          JOIN job_update u ON u.id = i.update_id
-        WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL
+        WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL AND i.kind = 'charge'
           AND (SELECT coalesce(sum(x.amount), 0) FROM job_item x WHERE x.update_id = i.update_id AND x.deleted_at IS NULL) = u.amount
+        ORDER BY i.id`,
+      [jobId, shopId],
+    );
+
+  const costItemsOf = (jobId: number) =>
+    db.query<{ id: number; description: string; amount: number }>(
+      `SELECT i.id, i.description, i.amount FROM job_item i
+         JOIN job j ON j.id = i.job_id
+         JOIN job_update u ON u.id = i.update_id
+        WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL AND i.kind = 'cost'
         ORDER BY i.id`,
       [jobId, shopId],
     );
@@ -636,6 +653,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         timeline,
         changes,
         items: await itemsOf(id),
+        cost_items: await costItemsOf(id),
         neighbors: await neighborsOf(row.number),
         earlier: row.customer_id === null ? [] : await earlierOf(row.id, row.customer_id),
       };
@@ -886,14 +904,16 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       return rows[0].id;
     },
 
-    async insertItems(jobId, updateId, items) {
+    async insertItems(jobId, updateId, items, kind = "charge") {
       for (const it of items)
         await db.query(
-          `INSERT INTO job_item (job_id, update_id, description, amount)
-           SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $5)`,
-          [jobId, updateId, it.description, it.amount, shopId],
+          `INSERT INTO job_item (job_id, update_id, description, amount, kind)
+           SELECT $1, $2, $3, $4, $6 WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $5)`,
+          [jobId, updateId, it.description, it.amount, shopId, kind],
         );
     },
+
+    costItems: (jobId) => costItemsOf(jobId),
 
     items: (jobId) => itemsOf(jobId),
 

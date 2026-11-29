@@ -9,7 +9,6 @@ import { useColumnHost } from "@/layouts/columnHost.js";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
 import { ScreenLangSelect } from "./ScreenLangSelect.jsx";
-import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
 // en-imran-menu: the tappable scrim over the whole column (drawn as <a aria-label="Close">).
@@ -76,7 +75,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
   const sections = useSections();
   const { leave, leaving } = useLogout(onClose);
   const hasMyWork = sections.some((item) => item.key === "mywork");
-  const owner = me.role === "manager" || me.role === "solo";
+  const _owner = me.role === "manager" || me.role === "solo";
   const opener = useRef(null);
 
   // The element focused when the menu opens is where focus goes back to when it closes.
@@ -128,19 +127,11 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
             </div>
           </div>
           <ScreenLangSelect variant="phone" />
-          <SpeechLangPicker variant="phone" />
           <div style={ROWS}>
             {hasMyWork ? (
               <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ROW}>
                 <Icon name="shield-check" size={22} stroke="var(--ink)" strokeWidth={1.75} />
                 <span style={ROW_LABEL}>{t("shell.mywork")}</span>
-                <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
-              </Link>
-            ) : null}
-            {owner ? (
-              <Link to="/words" onClick={onClose} className="kk-hover-surface" style={ROW}>
-                <Icon name="list" size={22} stroke="var(--ink)" strokeWidth={1.75} />
-                <span style={ROW_LABEL}>{t("gap.account.words")}</span>
                 <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
               </Link>
             ) : null}

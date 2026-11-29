@@ -31,7 +31,7 @@ export default {
     "nav.home": "Home",
     "nav.jobs": "Jobs",
     "nav.jobCards": "Job cards",
-    "nav.hisaab": "Hisaab",
+    "nav.hisaab": "Insights",
     "nav.ask": "Ask",
     "nav.mywork": "My work",
     "shell.main": "Main",

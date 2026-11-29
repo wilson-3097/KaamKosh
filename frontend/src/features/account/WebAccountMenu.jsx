@@ -7,7 +7,6 @@ import { useT } from "@/i18n/index.jsx";
 import { useIdentity } from "@/layouts/useIdentity.js";
 import { useSections } from "@/session/sections.js";
 import { ScreenLangSelect } from "./ScreenLangSelect.jsx";
-import SpeechLangPicker from "./SpeechLangPicker.jsx";
 import { useLogout } from "./useLogout.js";
 
 // en-web-imran-menu, at a one-row header.
@@ -103,7 +102,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
   const menuRef = useRef(null);
   const place = useAnchoredPlace(open, anchorRef);
   const hasMyWork = sections.some((item) => item.key === "mywork");
-  const owner = me.role === "manager" || me.role === "solo";
+  const _owner = me.role === "manager" || me.role === "solo";
   const subline = [me.roleLine, me.phone].filter(Boolean).join(" · ");
 
   useEffect(() => {
@@ -160,18 +159,11 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
         </div>
       </div>
       <ScreenLangSelect variant="web" />
-      <SpeechLangPicker variant="web" />
       <div style={LINKS}>
         {hasMyWork ? (
           <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ITEM}>
             <Icon name="shield-check" size={16} stroke="var(--ink)" strokeWidth={1.75} />
             {t("shell.mywork")}
-          </Link>
-        ) : null}
-        {owner ? (
-          <Link to="/words" onClick={onClose} className="kk-hover-surface" style={ITEM}>
-            <Icon name="list" size={16} stroke="var(--ink)" strokeWidth={1.75} />
-            {t("gap.account.words")}
           </Link>
         ) : null}
         <button

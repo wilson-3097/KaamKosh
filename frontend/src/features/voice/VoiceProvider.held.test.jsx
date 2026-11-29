@@ -19,7 +19,6 @@ vi.mock("@/session/index.jsx", () => ({
 
 import { useVoice, VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
-import { writeSpeechLang } from "@/speech/speechLang.js";
 
 const SAVED = {
   mode: { speech: "stt" },
@@ -288,71 +287,5 @@ describe("the read-back", () => {
     act(() => hook.result.current.dismiss());
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
     expect(hook.result.current.phase).toBe("idle");
-  });
-});
-
-describe("the speech language", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorage.clear();
-  });
-
-  it("is Hindi until chosen, and a recording carries it as lang", async () => {
-    const File = globalThis.File;
-    const engine = {
-      start() {
-        return {
-          result: Promise.resolve({
-            blob: new Blob(["x"]),
-            filename: "s.webm",
-            type: "audio/webm",
-          }),
-          stop: vi.fn(),
-          cancel: vi.fn(),
-        };
-      },
-    };
-    const speech = {
-      speak: vi.fn(),
-      stopSpeaking: vi.fn(),
-      isSpeaking: () => false,
-      onSpeakingChange: () => () => {},
-    };
-    const caps = { pickEngine: () => "recorder", micPermission: async () => "granted" };
-    const client = new QueryClient();
-    const wrapper = ({ children }) => (
-      <QueryClientProvider client={client}>
-        <LanguageProvider initial="en">
-          <VoiceProvider engines={{ recorder: engine }} capabilities={caps} speech={speech}>
-            {children}
-          </VoiceProvider>
-        </LanguageProvider>
-      </QueryClientProvider>
-    );
-    const hook = renderHook(() => useVoice(), { wrapper });
-    expect(hook.result.current.speechLang).toBe("hi");
-    act(() => writeSpeechLang("kn"));
-    expect(hook.result.current.speechLang).toBe("kn");
-    expect(localStorage.getItem("kk.speechLang")).toBe('"kn"');
-    apiMock.say.mockResolvedValueOnce(SAVED);
-    await act(async () => {
-      await hook.result.current.startListening();
-    });
-    await act(async () => {});
-    expect(apiMock.say.mock.calls[0][0]).toMatchObject({ source: "voice", lang: "kn", hold: true });
-    expect(File).toBeDefined();
-  });
-
-  it("is hidden when the server has no speech", () => {
-    // mode.speech is "stt" here: visible. The hidden case is the hook's own rule.
-    const { hook } = setup();
-    expect(hook.result.current.speechLangVisible).toBe(true);
-    expect(hook.result.current.speechLangRows.map((row) => row.code)).toEqual([
-      "hi",
-      "en",
-      "kn",
-      "bn",
-      "ta",
-    ]);
   });
 });

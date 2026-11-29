@@ -16,7 +16,7 @@ import {
   checkRead,
   readByModel,
 } from "../insights/ask.ts";
-import { type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
+import { daySaid, type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
 import { countModel, modeFor } from "../mode.ts";
 import { once, storeOn } from "../say/pipeline.ts";
@@ -168,6 +168,11 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
         // The rules' query passes the same checks as the model's (a technician grouping for solo is reply 47).
         if (read.query) read = checkRead(read, ctx);
       }
+
+      // A day said with its month ("27th of November") is that day, whatever the model picked.
+      const day = daySaid(text, ctx.today);
+      if (day && read?.kind === "insight" && read.query)
+        read = { ...read, query: { ...read.query, period: day } };
 
       // Steps 2 to 5: count in a READ ONLY transaction with a 2-second statement timeout, then word and check.
       let a: Answer;

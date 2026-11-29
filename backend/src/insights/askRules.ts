@@ -138,6 +138,34 @@ export type RulesCtx = {
   customers: { ref: string; name: string; spoken: string | null }[];
 };
 
+/**
+ * One day said with its month: "27th of November", "26 Nov", "November 27", "27 नवंबर". The range is that day alone
+ * (a day still ahead of `today` is last year's). Null when no day is said; the month alone stays a month.
+ */
+export function daySaid(text: string, today: string): PeriodAsked | null {
+  const { tokens } = tokenize(text);
+  const dayOf = (i: number): number | null => {
+    const m = /^(\d{1,2})(st|nd|rd|th)?$/.exec(tokens[i]?.norm ?? "");
+    const n = m ? Number(m[1]) : 0;
+    return n >= 1 && n <= 31 ? n : null;
+  };
+  for (const { what, at } of hits(tokens, PERIODS)) {
+    if (what.kind !== "month") continue;
+    const before =
+      dayOf(at - 1) ??
+      (["of", "ka", "ke", "का", "के"].includes(tokens[at - 1]?.norm ?? "") ? dayOf(at - 2) : null);
+    const day = before ?? dayOf(at + 1);
+    if (day === null) continue;
+    const year = Number(today.slice(0, 4));
+    const pad = (n: number) => String(n).padStart(2, "0");
+    let ymd = `${year}-${pad(what.month)}-${pad(day)}`;
+    if (new Date(`${ymd}T00:00:00Z`).toISOString().slice(0, 10) !== ymd) continue; // 31 Feb
+    if (ymd > today) ymd = `${year - 1}-${pad(what.month)}-${pad(day)}`;
+    return { kind: "range", from: ymd, to: ymd };
+  }
+  return null;
+}
+
 /** True when the question names a period in the words the rules know (a month, "this week", "last_n" counts are left to the model). */
 export function saysPeriod(text: string): boolean {
   const { tokens } = tokenize(text);

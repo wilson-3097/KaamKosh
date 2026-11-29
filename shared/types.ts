@@ -100,6 +100,10 @@ export type JobSummary = {
   paid: number;
   advance: number;
   due_amount: number;
+  /** What the work cost the shop (the live cost updates added up); 0 when no cost was said. */
+  cost: number;
+  /** total - cost, when both a bill and a cost are known; null otherwise. */
+  profit: number | null;
   /** Money is owed on this job (the one rule every pending figure uses): due and finished, or marked pending/part
    * paid. Draw "owed" from this, never from `due_amount` or `payment` alone. */
   owed: boolean;
@@ -194,6 +198,8 @@ export type JobDetail = {
   /** The job's priced tasks ("TV repair", 1000): the line items of its bill. Their sum is the job's total when the
    * bill was said as items. Empty for a job priced with one amount. `minutes`: the time the task takes, when said. */
   items: { id: number; description: string; amount: number; minutes: number | null }[];
+  /** What each thing cost the shop ("fan 500, light 300"); empty when only a total cost was said. */
+  cost_items: { id: number; description: string; amount: number }[];
   /** "Earlier here": up to five other jobs of the same customer, newest first (none when the job has no customer). */
   earlier: { id: number; number: number; at: string; work: string | null; amount: number }[];
 };

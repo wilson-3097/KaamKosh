@@ -19,9 +19,17 @@ export const TABS = [
 export const STATUSES = ["new", "in_progress", "waiting_parts", "completed"];
 export const PAYMENTS = ["unpaid", "partial", "paid", "due"];
 export const PERIODS = ["today", "yesterday", "week", "month"];
-export const SORTS = ["newest", "oldest", "amount_high", "amount_low", "due_high"];
+export const SORTS = [
+  "newest",
+  "oldest",
+  "amount_high",
+  "amount_low",
+  "due_high",
+  "profit_high",
+  "profit_low",
+];
 /** The amount sorts answer one group with an empty label: a flat list. */
-export const AMOUNT_SORTS = ["amount_high", "amount_low", "due_high"];
+export const AMOUNT_SORTS = ["amount_high", "amount_low", "due_high", "profit_high", "profit_low"];
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WHOLE = /^\d{1,9}$/;
@@ -42,7 +50,7 @@ const MAX_Q = 100;
  * @property {number} [max_amount] rupees
  * @property {boolean} [repeat] true: repeat customers only; false: first-time only
  * @property {boolean} [confirmed] true: confirmed; false: waiting for the manager's OK
- * @property {"newest"|"oldest"|"amount_high"|"amount_low"|"due_high"} [sort]
+ * @property {"newest"|"oldest"|"amount_high"|"amount_low"|"due_high"|"profit_high"|"profit_low"} [sort]
  */
 
 const blank = (value) => value === undefined || value === null || value === "";

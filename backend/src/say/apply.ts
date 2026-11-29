@@ -742,6 +742,11 @@ export async function applyUpdate(
         translations: u.translations ?? {},
       });
   if (u.items && u.items.length > 0 && !costOnly) await shop.insertItems(jobId, updateId, u.items);
+  // What each thing cost the speaker: the items of the cost row (the update itself when the cost came alone).
+  if (u.cost_items && u.cost_items.length > 0 && f.parts_cost !== null) {
+    const owner = costOnly ? updateId : costId;
+    if (owner !== undefined) await shop.insertItems(jobId, owner, u.cost_items, "cost");
+  }
   if (u.visit_time && !costOnly) await shop.setVisitTime(jobId, u.visit_time);
   await shop.recompute(jobId);
 

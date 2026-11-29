@@ -66,11 +66,11 @@ export default function AskComposer({
       <button
         type="button"
         aria-label={recording ? t("w.ask.stop") : t("action.speak")}
-        className="kk-hover-primary"
+        className={recording ? "kk-pulse" : "kk-hover-primary"}
         style={MIC}
         onClick={onMic}
       >
-        <Icon name={recording ? "square" : "mic"} size={22} stroke="#ffffff" strokeWidth={2} />
+        <Icon name="mic" size={22} stroke="#ffffff" strokeWidth={2} />
       </button>
       <label className="kk-field" style={FIELD}>
         <VisuallyHidden>{t("w.ask.question")}</VisuallyHidden>
@@ -79,7 +79,7 @@ export default function AskComposer({
           type="text"
           autoComplete="off"
           value={value}
-          placeholder={t("w.ask.placeholder")}
+          placeholder={recording ? t("w.ask.listening") : t("w.ask.placeholder")}
           style={INPUT}
           onChange={(event) => onChange(event.target.value)}
         />

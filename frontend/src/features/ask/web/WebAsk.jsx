@@ -22,7 +22,8 @@ import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
-import { AnswerCard, UserBubble, WaitingAnswer } from "./AnswerCard.jsx";
+import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
+import { AnswerCard, UserBubble } from "./AnswerCard.jsx";
 import AskComposer from "./AskComposer.jsx";
 import ScopeCards from "./ScopeCards.jsx";
 
@@ -90,6 +91,7 @@ export default function WebAsk() {
 
   const messages = chat.data?.messages ?? [];
   const waiting = ask.isPending && ask.variables?.text ? ask.variables.text : null;
+  const transcribing = ask.isPending && Boolean(ask.variables?.audio);
 
   function send(text) {
     const said = String(text ?? "").trim();
@@ -195,7 +197,7 @@ export default function WebAsk() {
     thread = <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />;
   } else if (chat.isPending) {
     thread = <StillBlocks heights={[44, 140, 44, 220]} label={t("w.ask.loading")} />;
-  } else if (messages.length === 0 && !ask.isPending) {
+  } else if (messages.length === 0 && !ask.isPending && !listening) {
     thread = <EmptyLine>{t("w.ask.empty")}</EmptyLine>;
   } else {
     thread = (
@@ -207,8 +209,14 @@ export default function WebAsk() {
             <AnswerCard key={message.id} message={message} />
           ),
         )}
+        {listening ? <ListeningLine /> : null}
         {waiting ? <UserBubble>{waiting}</UserBubble> : null}
-        {ask.isPending ? <WaitingAnswer /> : null}
+        {transcribing ? (
+          <UserBubble>
+            <TranscribingLine />
+          </UserBubble>
+        ) : null}
+        {ask.isPending ? <ThinkingAnswer /> : null}
       </div>
     );
   }

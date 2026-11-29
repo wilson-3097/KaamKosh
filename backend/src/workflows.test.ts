@@ -511,6 +511,35 @@ test("a manager's own need with an estimate is approved by them, so no request w
   );
 });
 
+test("what the work cost and what was taken are both kept: the cost items, the bill, the profit and the payment", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const said = await kit.say(t, {
+    text: "Sharma ji ke ghar fan 500 ka aaya, light 300 ka aaya, TV 1200 ka aaya, labor milake 3000 liye",
+  });
+  assert.equal(said.card?.kind, "saved");
+  const jobId = said.card?.kind === "saved" ? said.card.job.id : 0;
+  const r = await kit.app.inject({
+    method: "GET",
+    url: `/api/jobs/${jobId}`,
+    headers: { authorization: `Bearer ${t}` },
+  });
+  const d = r.json() as JobDetail;
+  assert.deepEqual(
+    [d.job.total, d.job.cost, d.job.profit, d.job.payment, d.job.paid],
+    [3000, 2000, 1000, "received", 3000],
+  );
+  assert.deepEqual(
+    d.cost_items.map((x) => [x.description, x.amount]),
+    [
+      ["fan", 500],
+      ["light", 300],
+      ["TV", 1200],
+    ],
+  );
+  assert.deepEqual(d.items, []);
+});
+
 test("W9: only the speaker's own update, or a manager's; nothing to change", async () => {
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);

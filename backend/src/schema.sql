@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS job_item (
   deleted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS job_item_job ON job_item (job_id) WHERE deleted_at IS NULL;
+-- An item is either a priced task of the bill ('charge') or one of the things the work cost the shop ('cost'):
+-- "fan 500, light 300, TV 1200 cost me". The cost items belong to the job's cost update.
+ALTER TABLE job_item ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'charge' CHECK (kind IN ('charge', 'cost'));
 ALTER TABLE job_item ENABLE ROW LEVEL SECURITY;
 
 -- Money received so far (paid), how much of it came before the job was done (advance), the time of day of the visit,

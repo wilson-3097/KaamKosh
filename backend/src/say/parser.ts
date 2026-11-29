@@ -12,7 +12,9 @@ import {
   CONNECTORS,
   CORRECTION_START,
   COST_AFTER,
+  COST_AFTER_BARE,
   COST_BEFORE,
+  COST_LEAD,
   COUNT_BAAKI,
   COUNT_LATE,
   COUNT_OK,
@@ -66,6 +68,7 @@ import {
   SET_TO,
   STATUS_Q,
   TODAY_Q,
+  TOOK,
   TOTAL_WORDS,
   UNDO,
   WAITING_PARTS,
@@ -1085,22 +1088,78 @@ function countType(tokens: Tok[]): Understood["count_type"] {
  * words, and the item named before it when that one word is all its clause holds before it ("tubelight 250 ki
  * aayi"). Work said with no comma ("MCB badla 180 ka aaya") is never lost; it may keep the item's word.
  */
+const COST_FILLER = new Set(
+  "around about approx approximately roughly was is of tha thi rs rupees".split(" "),
+);
+/** The item a cost span names ("fan 500 ka aaya": fan): the words of the span less the number and the cost words. */
+function costName(tokens: Tok[], c: { num: Num; span: Span }): string {
+  const words: string[] = [];
+  for (let i = c.span.start; i < c.span.end; ) {
+    if (i >= c.num.start && i < c.num.end) {
+      i = c.num.end;
+      continue;
+    }
+    const here = Math.max(
+      matchAt(tokens, i, COST_AFTER),
+      matchAt(tokens, i, COST_BEFORE),
+      matchAt(tokens, i, COST_LEAD),
+      matchAt(tokens, i, CURRENCY),
+      matchAt(tokens, i, ITEM_NOISE),
+    );
+    if (here > 0) {
+      i += here;
+      continue;
+    }
+    if (!KI_KA_KE.has(tokens[i]?.norm ?? "")) words.push(tokens[i]?.text ?? "");
+    i++;
+  }
+  return words.join(" ").trim();
+}
+
 function readCosts(tokens: Tok[], nums: Num[], taken: Set<number>): { num: Num; span: Span }[] {
   const out: { num: Num; span: Span }[] = [];
   for (const n of nums) {
     const clause = tokens[n.start]?.clause;
     let end = n.end + matchAt(tokens, n.end, CURRENCY);
-    const after = matchAt(tokens, end, COST_AFTER);
+    const mine = ["mujhe", "मुझे", "humein", "hume", "हमें"].includes(tokens[n.start - 1]?.norm ?? "");
+    const after = Math.max(
+      matchAt(tokens, end, COST_AFTER),
+      mine ? matchAt(tokens, end, COST_AFTER_BARE) : 0,
+    );
     end += after;
     let start = n.start;
     const link = KI_KA_KE.has(tokens[start - 1]?.norm ?? "") ? 1 : 0;
-    const before = matchAt(tokens, start - 1 - link, COST_BEFORE) === 1;
+    let before = matchAt(tokens, start - 1 - link, COST_BEFORE) === 1;
     if (before) start -= 1 + link;
+    // "it cost me around 1500": the phrase, then fillers, then the number
+    if (!before && after === 0) {
+      let p = n.start - 1;
+      while (p >= 0 && COST_FILLER.has(tokens[p]?.norm ?? "")) p--;
+      for (let len = 1; len <= 3 && p - len + 1 >= 0; len++) {
+        if (matchAt(tokens, p - len + 1, COST_LEAD) === len) {
+          start = p - len + 1;
+          before = true;
+          break;
+        }
+      }
+    }
     if (after === 0 && !before) continue;
     const lead: number[] = [];
     for (let i = start - 1; i >= 0 && tokens[i]?.clause === clause; i--)
       if (!taken.has(i)) lead.push(i);
-    const item = lead.length === 1 && !isKnownWord(tokens, lead[0] as number) ? lead : [];
+    let item = lead.length === 1 && !isKnownWord(tokens, lead[0] as number) ? lead : [];
+    // "fan cost me 500": the word straight before the cost phrase is the thing
+    const prev = start - 1;
+    if (
+      item.length === 0 &&
+      before &&
+      prev >= 0 &&
+      tokens[prev]?.clause === clause &&
+      !taken.has(prev) &&
+      !isKnownWord(tokens, prev) &&
+      !["and", "aur", "और", "it", "which", "jo", "जो"].includes(tokens[prev]?.norm ?? "")
+    )
+      item = [prev];
     out.push({ num: n, span: { start: Math.min(start, ...item), end } });
   }
   return out;
@@ -1415,7 +1474,28 @@ function read(raw: string, ctx: ParseCtx) {
     drop(pay.at);
     for (const i of pay.context) drop({ start: i, end: i + 1 });
   }
-  for (const c of costs) drop(c.span);
+  for (const c of costs) {
+    drop(c.span);
+    // "mujhe 1500 lage", "cost me": the speaker's pronoun goes with it
+    if (["mujhe", "मुझे", "mera", "मेरा", "mere", "मेरे"].includes(tokens[c.span.start - 1]?.norm ?? ""))
+      drop({ start: c.span.start - 1, end: c.span.start });
+  }
+  // "I took 3000", "3000 liya": the taking is not work, and neither are the filler words in front of it
+  if (costs.length > 0)
+    for (const n of amounts) {
+      const after = n.end + matchAt(tokens, n.end, CURRENCY);
+      drop({ start: after, end: after + matchAt(tokens, after, TOOK) });
+      for (let k = 1; k <= 3; k++)
+        if (matchAt(tokens, n.start - k, TOOK) === k) {
+          drop({ start: n.start - k, end: n.start });
+          const lead = tokens[n.start - k - 1]?.norm ?? "";
+          if (["and", "aur", "और", "i", "maine", "मैंने", "he", "she"].includes(lead))
+            drop({ start: n.start - k - 1, end: n.start - k });
+        }
+      const before = tokens[n.start - 1]?.norm ?? "";
+      if (["and", "aur", "और", "maine", "मैंने"].includes(before))
+        drop({ start: n.start - 1, end: n.start });
+    }
   drop(due?.span);
   drop(visit?.span);
   drop(who?.span);
@@ -1671,6 +1751,17 @@ export function parse(text: string, ctx: ParseCtx): Understood {
     f.amount = first?.value ?? null;
     f.amount_kind = first ? r.kind : null;
     f.payment = r.pay?.payment ?? null;
+    // "it cost me 1500, I took 3000": what the work cost, and the one amount taken for it, is in hand
+    if (
+      f.payment === null &&
+      r.costs.length > 0 &&
+      first &&
+      r.amounts.length === 1 &&
+      r.tokens.some(
+        (_, i) => i >= first.start - 3 && i <= first.end + 3 && matchAt(r.tokens, i, TOOK) > 0,
+      )
+    )
+      f.payment = "received";
     f.status = r.st.status;
     if (resolved === "correct") {
       if (first) u.correct = { field: "amount", value: first.value };
@@ -1678,7 +1769,15 @@ export function parse(text: string, ctx: ParseCtx): Understood {
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
       if (resolved === "update_job" || resolved === "decide")
-        f.parts_cost = r.costs[0]?.num.value ?? null;
+        f.parts_cost = r.costs.length > 0 ? r.costs.reduce((n, c) => n + c.num.value, 0) : null;
+      // "fan 500, light 300, TV 1200 cost me": each thing with what it cost, when there are several
+      if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
+        const named = r.costs.map((c) => ({
+          description: costName(r.tokens, c),
+          amount: c.num.value,
+        }));
+        if (named.every((x) => x.description !== "")) u.cost_items = named;
+      }
       if (resolved === "update_job" || resolved === "new_job")
         if (r.visit) u.visit_time = r.visit.time;
       // "fan ka capacitor badla, advance 300 liya": work with an advance and no bill. The 300 is money received now, and

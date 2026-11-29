@@ -121,19 +121,6 @@ describe("another script", () => {
     expect(screen.getByText("Heard")).toBeTruthy();
     expect(screen.queryByText(/Reply is in English/)).toBeNull();
   });
-
-  it("a wrong language offers the picker inside the same sheet, and Done comes back", () => {
-    const voice = { setSpeechLang: vi.fn() };
-    show("lang_wrong", voice);
-    expect(screen.getByText("Heard · set to தமிழ்")).toBeTruthy();
-    expect(screen.getByText("Wrong language? Change it here")).toBeTruthy();
-    fireEvent.click(button("I speak in தமிழ். Change"));
-    expect(screen.getByRole("heading", { name: "I speak in" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: /ಕನ್ನಡ/ }));
-    expect(voice.setSpeechLang).toHaveBeenCalledWith("kn");
-    fireEvent.click(button("Done"));
-    expect(screen.getByText("Didn’t understand")).toBeTruthy();
-  });
 });
 
 describe("the dock", () => {

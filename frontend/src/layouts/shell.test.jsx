@@ -96,7 +96,7 @@ describe("MobileShell", () => {
   it("draws the name, the Hisaab pill and the trade of a solo worker", () => {
     show(phone(), { me: IMRAN, trade: TRADE });
     expect(screen.getByText("Imran")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Hisaab" }).getAttribute("href")).toBe("/hisaab");
+    expect(screen.getByRole("link", { name: "Insights" }).getAttribute("href")).toBe("/hisaab");
     expect(screen.getByText("Electrician")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Account menu" })).toBeTruthy();
   });
@@ -125,21 +125,21 @@ describe("MobileShell", () => {
 
   it("gives a manager the Hisaab pill", () => {
     show(phone(), { me: MEENA });
-    expect(screen.getByRole("link", { name: "Hisaab" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Insights" })).toBeTruthy();
     expect(screen.getByText("Meena Service Centre")).toBeTruthy();
   });
 
   it("draws no pill when the person has no such section", () => {
     show(phone(), { me: { ...RAJU, features: ["new_job"] } });
     expect(screen.queryByRole("link", { name: "My work" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Hisaab" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
   });
 
   it("turns the pill into the current page's button on its own page", () => {
     show(phone(), { me: IMRAN, path: "/hisaab" });
-    const pill = screen.getByRole("button", { name: "Hisaab" });
+    const pill = screen.getByRole("button", { name: "Insights" });
     expect(pill.getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("link", { name: "Hisaab" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
   });
 
   it("opens the account menu from the avatar", () => {
@@ -163,7 +163,7 @@ describe("MobileShell", () => {
   it('draws the brand header for header="brand"', () => {
     show(phone({ header: "brand" }), { me: null });
     expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Hisaab" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
     expect(screen.getByText("KaamKosh")).toBeTruthy();
   });
 
@@ -212,8 +212,8 @@ const web = () => (
 
 describe("WebShell", () => {
   it.each([
-    [IMRAN, ["Jobs", "Hisaab", "Ask", "My work"], ["/jobs", "/hisaab", "/ask", "/my-work"]],
-    [MEENA, ["Home", "Job cards", "Hisaab", "Ask"], ["/home", "/jobs", "/hisaab", "/ask"]],
+    [IMRAN, ["Jobs", "Insights", "Ask", "My work"], ["/jobs", "/hisaab", "/ask", "/my-work"]],
+    [MEENA, ["Home", "Job cards", "Insights", "Ask"], ["/home", "/jobs", "/hisaab", "/ask"]],
     [RAJU, ["Job cards", "My work"], ["/jobs", "/my-work"]],
   ])("names the nav links of %#", (me, labels, hrefs) => {
     show(web(), { me });
@@ -242,7 +242,7 @@ describe("WebShell", () => {
   it.each([
     [IMRAN, "/jobs", "Jobs"],
     [IMRAN, "/customers/8", "Jobs"],
-    [IMRAN, "/hisaab", "Hisaab"],
+    [IMRAN, "/hisaab", "Insights"],
     [RAJU, "/my-work", "My work"],
   ])("marks the open section of %#", (me, path, current) => {
     show(web(), { me, path });
