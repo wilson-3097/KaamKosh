@@ -396,7 +396,7 @@ describe("addresses", () => {
   it.each([
     ["/customers/8", "solo", "WebCustomer"],
     ["/customers/8", "technician", "/jobs"],
-    ["/customers/8", "manager", "/jobs"],
+    ["/customers/8", "manager", "WebCustomer"],
     ["/customers/abc", "solo", "/jobs"],
   ])("%s of a %s on the web gives %s", async (at, role, expected) => {
     await expectAt(at, { me: person(role), wide: true }, expected);
@@ -471,7 +471,15 @@ describe("sections", () => {
       "pending",
       "customers",
     ]);
-    expect(keys(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask", "mywork", "pending"]);
+    expect(keys(person("manager"))).toEqual([
+      "home",
+      "jobs",
+      "hisaab",
+      "ask",
+      "mywork",
+      "pending",
+      "customers",
+    ]);
     expect(keys(person("technician"))).toEqual(["jobs", "mywork"]);
     expect(keys(null)).toEqual(["jobs"]);
     expect(keys(person("solo", []))).toEqual(["jobs", "customers"]);

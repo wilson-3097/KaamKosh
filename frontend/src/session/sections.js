@@ -51,7 +51,8 @@ export function sectionsFor(me) {
   if ((role === "solo" && has("money")) || (role === "manager" && has("manager"))) {
     list.push({ key: "pending", to: "/pending", label: null, icon: null, nav: false });
   }
-  if (solo) list.push({ key: "customers", to: "/customers", label: null, icon: null, nav: false });
+  if (solo || (role === "manager" && has("manager")))
+    list.push({ key: "customers", to: "/customers", label: null, icon: null, nav: false });
   return list;
 }
 

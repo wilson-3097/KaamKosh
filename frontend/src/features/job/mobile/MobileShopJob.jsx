@@ -2,7 +2,7 @@
 // (raju-job141), and the reasons sheet a manager's "No" opens (meena-job137).
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
@@ -141,6 +141,15 @@ function JobBody({
       editLabel: change(t("reply.fact.due")),
     });
   }
+  if (job.vehicle || manager) {
+    rows.push({
+      key: "vehicle",
+      label: t("reply.fact.vehicle"),
+      value: job.vehicle || "—",
+      onEdit: manager ? () => onEdit("vehicle") : null,
+      editLabel: change(t("reply.fact.vehicle")),
+    });
+  }
   if (complaint) {
     rows.push({
       key: "complaint",
@@ -173,6 +182,11 @@ function JobBody({
           )}
         </PageTitle24>
         {subline ? <span style={PLATE}>{subline}</span> : null}
+        {manager && job.customer_id ? (
+          <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
+            {`${t("gap.customer.title")} ›`}
+          </Link>
+        ) : null}
       </div>
       <div style={BADGES}>
         {status ? (
@@ -325,7 +339,11 @@ export default function MobileShopJob() {
             job={detail.job}
             field={editing}
             current={
-              editing === "complaint" ? (detail.job.complaint ?? "") : (detail.job.customer ?? "")
+              editing === "complaint"
+                ? (detail.job.complaint ?? "")
+                : editing === "vehicle"
+                  ? (detail.job.vehicle ?? "")
+                  : (detail.job.customer ?? "")
             }
             subtitle={[detail.job.customer, detail.job.vehicle, pickLine(lang, detail.job.work)]
               .filter(Boolean)

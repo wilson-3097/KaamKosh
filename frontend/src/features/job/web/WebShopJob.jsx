@@ -1,8 +1,10 @@
 // /jobs/:id on the web for a team shop (en-web-raju-job141): the head with Previous and Next, the
 // stat strip, the complaint, the Updates timeline, and in the side column the voice panel scoped to
 // this job, the Bill and Changes cards, the Confirmed card and the Earlier visits.
+import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBackLink } from "@/components/ts/w/WBackLink.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -25,10 +27,12 @@ import {
 } from "@/features/job/web/jobParts.jsx";
 import WebTimeline from "@/features/job/web/WebTimeline.jsx";
 import { contextLabel } from "@/features/voice/shared.js";
+import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { money, plateLabel, visitOrdinal, weekdayDateShort, whenShort } from "@/lib/format.js";
+import { useSession } from "@/session/index.jsx";
 
 const COMPLAINT_ROW = { display: "flex", gap: "10px", alignItems: "flex-start" };
 const COMPLAINT_TEXT = { display: "flex", flexDirection: "column", gap: "2px" };
@@ -56,6 +60,28 @@ export default function WebShopJob({ now }) {
   const location = useLocation();
   const query = useJob(jobId);
   const detail = query.data;
+  const { me } = useSession();
+  const { present } = useVoice();
+  const [menuFor, setMenuFor] = useState(null);
+  const decide = useMutation({
+    mutationFn: ({ updateId, body }) => api.decide(updateId, body),
+    onSuccess: (response) => {
+      setMenuFor(null);
+      present(response);
+    },
+  });
+  const decider =
+    me?.user?.role === "manager"
+      ? (item) => ({
+          busy: decide.isPending,
+          menuOpen: menuFor === item.id,
+          toggleMenu: () => setMenuFor(menuFor === item.id ? null : item.id),
+          closeMenu: () => setMenuFor(null),
+          approve: () => decide.mutate({ updateId: item.id, body: { decision: "yes" } }),
+          refuse: (reason) =>
+            decide.mutate({ updateId: item.id, body: { decision: "no", reason } }),
+        })
+      : null;
   const [removed, setRemoved] = useState({ id: null, shown: null });
   const removedShown = removed.id === jobId ? removed.shown : null;
   const today = useMemo(() => now ?? new Date(), [now]);
@@ -236,7 +262,12 @@ export default function WebShopJob({ now }) {
               }
             />
             {shownCount > 0 ? (
-              <WebTimeline detail={detail} showRemoved={showRemoved} now={today} />
+              <WebTimeline
+                detail={detail}
+                showRemoved={showRemoved}
+                now={today}
+                decider={decider}
+              />
             ) : (
               <span style={COMPLAINT_META}>
                 {hasRemoved && !showRemoved ? t("w.job.removedHidden") : t("w.job.noUpdates")}

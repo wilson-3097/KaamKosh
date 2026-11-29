@@ -1,9 +1,12 @@
 // The Updates timeline of the team's web job page, oldest first (en-web-raju-job141: every state it
 // draws; the states it leaves out are marked "not drawn").
+import { useRef } from "react";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
+import { WButton } from "@/components/ts/w/WButton.jsx";
 import { timelineOf } from "@/data/derive.js";
+import ReasonMenu from "@/features/home/web/ReasonMenu.jsx";
 import { isPartsCost } from "@/features/job/meta.js";
 import { PaymentBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
@@ -125,14 +128,48 @@ function Entry({ last, author, time, children, ...rest }) {
 }
 
 /** What the manager answered to a cost request: OK (drawn), waiting, or sent back (not drawn). */
-function DecisionNote({ item, now }) {
+function DecisionNote({ item, now, decide = null }) {
   const t = useT();
   const { lang } = useLang();
+  const no = useRef(null);
   if (item.decision === null) {
     return (
-      <Note style={NOTE_WAITING} icon="clock">
-        {t("w.job.costWaiting")}
-      </Note>
+      <>
+        <Note style={NOTE_WAITING} icon="clock">
+          {t("w.job.costWaiting")}
+        </Note>
+        {decide ? (
+          <div style={{ position: "relative", display: "flex", gap: "8px" }}>
+            <WButton
+              ref={no}
+              variant="secondary"
+              size={32}
+              icon="x"
+              disabled={decide.busy}
+              aria-haspopup="menu"
+              aria-expanded={decide.menuOpen ? "true" : "false"}
+              onClick={decide.toggleMenu}
+            >
+              {t("action.no")}
+            </WButton>
+            <WButton
+              variant="secondary"
+              size={32}
+              icon="check"
+              disabled={decide.busy}
+              onClick={decide.approve}
+            >
+              {t("w.home.ok")}
+            </WButton>
+            <ReasonMenu
+              open={decide.menuOpen}
+              anchorRef={no}
+              onClose={decide.closeMenu}
+              onPick={decide.refuse}
+            />
+          </div>
+        ) : null}
+      </>
     );
   }
   const vars = {
@@ -196,7 +233,7 @@ function AmountChip({ item }) {
 }
 
 /** An update of the API: a said sentence, its fields, the badges and the notes under them. */
-function UpdateEntry({ item, detail, last, now }) {
+function UpdateEntry({ item, detail, last, now, decider }) {
   const t = useT();
   const { lang } = useLang();
   const removed = Boolean(item.deleted_at);
@@ -278,7 +315,9 @@ function UpdateEntry({ item, detail, last, now }) {
           {item.payment ? <PaymentBadge payment={item.payment} /> : null}
         </div>
       ) : null}
-      {decided ? <DecisionNote item={item} now={now} /> : null}
+      {decided ? (
+        <DecisionNote item={item} now={now} decide={pending ? (decider?.(item) ?? null) : null} />
+      ) : null}
       {corrected ? (
         <Note style={NOTE_NEUTRAL} icon="pencil">
           {t("w.job.amountChanged", {
@@ -293,12 +332,13 @@ function UpdateEntry({ item, detail, last, now }) {
 }
 
 /**
- * WebTimeline({ detail, showRemoved, now })
+ * WebTimeline({ detail, showRemoved, now, decider })
+ * decider(item): for a manager, the Approve / No handlers of a waiting cost request (null for no buttons).
  * The updates of a JobDetail, oldest first, then the manager's confirmation when there is one. The
  * "Opened the job card" entry of timelineOf() is not drawn on the web (the complaint card above
  * the timeline says when the job was opened).
  */
-export default function WebTimeline({ detail, showRemoved = true, now }) {
+export default function WebTimeline({ detail, showRemoved = true, now, decider = null }) {
   const t = useT();
   const { lang } = useLang();
   const items = timelineOf(detail, { showRemoved }).filter((item) => item.kind !== "opened");
@@ -324,6 +364,15 @@ export default function WebTimeline({ detail, showRemoved = true, now }) {
         </Entry>
       );
     }
-    return <UpdateEntry key={item.id} item={item} detail={detail} last={last} now={now} />;
+    return (
+      <UpdateEntry
+        key={item.id}
+        item={item}
+        detail={detail}
+        last={last}
+        now={now}
+        decider={decider}
+      />
+    );
   });
 }

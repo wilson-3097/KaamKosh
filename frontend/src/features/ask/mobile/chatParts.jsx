@@ -132,6 +132,27 @@ function Figures({ result }) {
   );
 }
 
+/** "This month" next to "last month": the two periods' own labels over their figures. */
+function Compare({ result }) {
+  const { lang } = useLang();
+  const sides = [result.now, result.before];
+  return (
+    <div
+      data-part="compare"
+      style={{ ...FIGURES, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}
+    >
+      {sides.map((side, index) => (
+        <div key={index === 0 ? "now" : "before"} style={FIGURE}>
+          <span style={FIGURE_LABEL}>
+            {lang === "hi" ? side.period.label_hi : side.period.label_en}
+          </span>
+          <span style={FIGURE_VALUE}>{figureText(result.measure, side.value)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Bars({ result }) {
   const t = useT();
   const { lang } = useLang();
@@ -219,6 +240,7 @@ export function AnswerCard({ message }) {
       <p style={ANSWER_LINE}>{pickLine(lang, message.reply) || message.text}</p>
       {drawn && result.kind === "figures" ? <Figures result={result} /> : null}
       {drawn && result.kind === "table" ? <Bars result={result} /> : null}
+      {result?.kind === "compare" ? <Compare result={result} /> : null}
       {series ? <SeriesBars result={result} /> : null}
       {drawn ? <PeriodLine result={result} /> : null}
     </div>

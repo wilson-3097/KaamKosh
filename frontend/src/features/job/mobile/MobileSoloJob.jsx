@@ -1,6 +1,6 @@
 // /jobs/:id for a solo worker on a phone: imran-job.
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
@@ -159,6 +159,11 @@ export default function MobileSoloJob() {
           )}
         </PageTitle24>
         <span style={WHEN}>{dateTime(lang, started, { joiner: ", " })}</span>
+        {job.customer_id ? (
+          <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
+            {`${t("gap.customer.title")} ›`}
+          </Link>
+        ) : null}
       </div>
       <div style={BADGES}>
         {status ? (
