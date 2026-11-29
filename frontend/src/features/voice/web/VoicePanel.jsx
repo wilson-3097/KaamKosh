@@ -4,6 +4,7 @@ import { MicButton52 } from "@/components/ts/w/dark/DarkButton.jsx";
 import { DarkComposer } from "@/components/ts/w/dark/DarkComposer.jsx";
 import { PanelHeader, PanelMark, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
 import { ContextChip, Kbd } from "@/components/ts/w/dark/ReplyParts.jsx";
+import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
 import { useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { closeSurface, surfaceKind } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
@@ -247,6 +248,7 @@ export default function VoicePanel({
           {t("voice.panel.noMic")}
         </div>
       ) : null}
+      {quiet || !micUsable ? null : <HandsFreeToggle tone="dark" />}
       {quiet ? null : (
         <div style={MIC_ROW}>
           {micUsable ? (

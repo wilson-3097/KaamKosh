@@ -18,7 +18,7 @@ import { isDeskNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
-import { micPermission, pickEngine } from "@/speech/capabilities.js";
+import { hasRecognition, micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
 import { isSpeaking, onSpeakingChange, speak, stopSpeaking } from "@/speech/speak.js";
@@ -29,6 +29,7 @@ import {
   inputModeOf,
   voiceReducer,
 } from "@/speech/voiceReducer.js";
+import { listen as listenForWake } from "@/speech/wake.js";
 
 export {
   changesData,
@@ -41,6 +42,8 @@ export {
 } from "@/speech/voiceReducer.js";
 
 const ASKED_KEY = "kk.micAsked";
+const HANDS_FREE_KEY = "kk.handsFree"; // a saved `false` is the person's choice to switch hands-free off; else it is on
+const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
 // with a second call, so the wait is longer than any of those together.
 const SAY_TIMEOUT_MS = 30000;
@@ -93,8 +96,9 @@ export function slowDownWords(retryAfter) {
 const DEFAULT_ENGINES = {
   recognition: { start: startRecognition },
   recorder: { start: startRecorder },
+  wake: { listen: listenForWake },
 };
-const DEFAULT_CAPABILITIES = { pickEngine, micPermission };
+const DEFAULT_CAPABILITIES = { pickEngine, micPermission, hasRecognition };
 const DEFAULT_SPEECH = { speak, stopSpeaking, isSpeaking, onSpeakingChange };
 
 /** The voice loop's context. Exported for the DEV previews and for tests that supply their own value. */
@@ -166,6 +170,16 @@ export function VoiceProvider({
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
   const [speaking, setSpeaking] = useState(() => speech.isSpeaking?.() ?? false);
   const speechLang = useSpeechLang();
+  // Hands-free: the wake phrase starts a sentence, a spoken "hata do" cancels a read-back. On for everyone who
+  // is signed in, until the person switches it off (that choice stays on this device).
+  const [handsOn, setHandsOn] = useState(() => readStored(HANDS_FREE_KEY) !== false);
+  // "denied": the browser wants a tap to allow the mic; "blocked": it is blocked in the settings; "failed".
+  const [handsError, setHandsError] = useState(null);
+  const [wakeLive, setWakeLive] = useState(false); // the wake listener is really listening
+  const [dockCount, setDockCount] = useState(0);
+  const [pageVisible, setPageVisible] = useState(
+    () => typeof document === "undefined" || document.visibilityState !== "hidden",
+  );
 
   const mode = me?.mode ?? null;
   const signedIn = me !== null && me !== undefined;
@@ -184,6 +198,8 @@ export function VoiceProvider({
     setMode,
     logout,
     queryClient,
+    // hands-free is really on only where the browser can listen
+    handsOn: handsOn && (capabilities.hasRecognition?.() ?? false),
   };
 
   const run = useRef(0); // grows with every new action; a late result of an old one is not shown
@@ -210,7 +226,8 @@ export function VoiceProvider({
     const { speech: voice, lang: now } = live.current;
     // Phones and tablets speak. A desktop-class pointer is silent, in either design, except for the
     // read-back of what is about to be saved: that is always spoken.
-    if (!line || (isDeskNow() && !always)) return;
+    // Hands-free speaks on a desktop too: nobody is looking at the screen.
+    if (!line || (isDeskNow() && !always && !live.current.handsOn)) return;
     voice.speak(line, spokenIn ?? now);
   }, []);
 
@@ -410,69 +427,74 @@ export function VoiceProvider({
     dispatch({ type: "blocked" });
   }, []);
 
-  const open = useCallback(() => {
-    const { engineKind: kind, engines: all, lang: now, speech: voice } = live.current;
-    if (session.current || !kind || !all[kind]) return;
-    voice.stopSpeaking();
-    run.current += 1;
-    const mine = run.current;
-    const current = { handle: null, kind, started: false };
-    session.current = current;
+  /** `forceKind`: hands-free takes the next sentence with the browser's recognition, which ends on a pause. */
+  const open = useCallback(
+    (forceKind) => {
+      const { engineKind, engines: all, lang: now, speech: voice } = live.current;
+      const kind = typeof forceKind === "string" ? forceKind : engineKind;
+      if (session.current || !kind || !all[kind]) return;
+      voice.stopSpeaking();
+      run.current += 1;
+      const mine = run.current;
+      const current = { handle: null, kind, started: false };
+      session.current = current;
 
-    const handle = all[kind].start({
-      // The browser's own recognition needs a language: English on an English screen, else Hindi. A recording is
-      // sent without one and the server hears whichever language was spoken.
-      lang: now === "en" ? "en-IN" : "hi-IN",
-      onStart: () => {
-        if (session.current !== current) return;
-        current.started = true;
-        dispatch({ type: "listen" });
-      },
-      onLevel: (value) => {
-        if (session.current !== current) return;
-        const at = Date.now();
-        if (at - lastLevel.current < LEVEL_EVERY_MS) return;
-        lastLevel.current = at;
-        dispatch({ type: "level", value });
-      },
-    });
-    current.handle = handle;
+      const handle = all[kind].start({
+        // The browser's own recognition needs a language: English on an English screen, else Hindi. A recording is
+        // sent without one and the server hears whichever language was spoken.
+        lang: now === "en" ? "en-IN" : "hi-IN",
+        onStart: () => {
+          if (session.current !== current) return;
+          current.started = true;
+          dispatch({ type: "listen" });
+        },
+        onLevel: (value) => {
+          if (session.current !== current) return;
+          const at = Date.now();
+          if (at - lastLevel.current < LEVEL_EVERY_MS) return;
+          lastLevel.current = at;
+          dispatch({ type: "level", value });
+        },
+      });
+      current.handle = handle;
 
-    handle.result.then(
-      (result) => {
-        if (session.current !== current || mine !== run.current) return;
-        session.current = null;
-        if (kind === "recorder") {
-          // A clip over the server's limit would only be refused: say so here.
-          if (result.blob?.size > MAX_CLIP_BYTES) {
-            failWith("too_large");
+      handle.result.then(
+        (result) => {
+          if (session.current !== current || mine !== run.current) return;
+          session.current = null;
+          if (kind === "recorder") {
+            // A clip over the server's limit would only be refused: say so here.
+            if (result.blob?.size > MAX_CLIP_BYTES) {
+              failWith("too_large");
+              return;
+            }
+            const audio =
+              typeof File === "function"
+                ? new File([result.blob], result.filename, { type: result.type })
+                : result.blob;
+            send({ source: "voice", audio }, null);
             return;
           }
-          const audio =
-            typeof File === "function"
-              ? new File([result.blob], result.filename, { type: result.type })
-              : result.blob;
-          send({ source: "voice", audio }, null);
-          return;
-        }
-        const text = String(result?.text ?? "").trim();
-        if (text) send({ source: "device_speech", text }, text);
-        else failWith("not_heard");
-      },
-      (error) => {
-        if (session.current !== current || mine !== run.current) return;
-        session.current = null;
-        const code = error?.code;
-        if (code === "cancelled") dispatch({ type: "cancel" });
-        // Only a real refusal blocks the mic; any other failure can be tried again.
-        else if (code === "denied") blockMic();
-        else if (code === "network") {
-          lastAction.current = null;
-          failWith("network");
-        } else failWith("not_heard");
-      },
-    );
-  }, [send, failWith, blockMic]);
+          const text = String(result?.text ?? "").trim();
+          if (text) send({ source: "device_speech", text }, text);
+          else failWith("not_heard");
+        },
+        (error) => {
+          if (session.current !== current || mine !== run.current) return;
+          session.current = null;
+          const code = error?.code;
+          if (code === "cancelled") dispatch({ type: "cancel" });
+          // Only a real refusal blocks the mic; any other failure can be tried again.
+          else if (code === "denied") blockMic();
+          else if (code === "network") {
+            lastAction.current = null;
+            failWith("network");
+          } else failWith("not_heard");
+        },
+      );
+    },
+    [send, failWith, blockMic],
+  );
 
   const startListening = useCallback(async () => {
     explainFor.current = null;
@@ -643,9 +665,11 @@ export function VoiceProvider({
    */
   const attachDock = useCallback(() => {
     docks.current += 1;
+    setDockCount(docks.current);
     clearTimeout(dockTimer.current);
     return () => {
       docks.current -= 1;
+      setDockCount(docks.current);
       clearTimeout(dockTimer.current);
       // One tick later, so going from one page with a dock to another changes nothing.
       dockTimer.current = setTimeout(() => {
@@ -687,6 +711,87 @@ export function VoiceProvider({
   }, [heldId, heldStatus, heldMsLeft, runHeld]);
   const saveHeld = useCallback(() => runHeld("commit"), [runHeld]);
   const cancelHeld = useCallback(() => runHeld("cancel"), [runHeld]);
+
+  // ---- Hands-free ----
+  const handsAvailable = capabilities.hasRecognition?.() ?? false;
+  const handsActive =
+    handsOn &&
+    handsAvailable &&
+    signedIn &&
+    dockCount > 0 &&
+    pageVisible &&
+    !state.micBlocked &&
+    handsError === null;
+  const heldWaiting = state.phase === "held" && state.held?.status === "waiting";
+  // While a read-back waits the listener hears a spoken "hata do"; at rest it hears the wake phrase.
+  const handsMode = !handsActive
+    ? null
+    : heldWaiting
+      ? "cancel"
+      : state.phase === "idle" || state.phase === "reply"
+        ? "wake"
+        : null;
+
+  // Off is remembered; on is the default, so it is not stored. Switching on (or tapping to allow) tries again.
+  const setHandsFree = useCallback((on) => {
+    writeStored(HANDS_FREE_KEY, on ? null : false);
+    setHandsError(null);
+    setHandsOn(on);
+  }, []);
+
+  // The browser may want a tap before it lets the mic open: the first tap anywhere tries again.
+  useEffect(() => {
+    if (!handsOn || handsError !== "denied") return;
+    const again = () => setHandsError(null);
+    document.addEventListener("pointerdown", again, { once: true, capture: true });
+    return () => document.removeEventListener("pointerdown", again, true);
+  }, [handsOn, handsError]);
+
+  useEffect(() => {
+    const onVisible = () => setPageVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the listener opens again when the screen language changes
+  useEffect(() => {
+    if (!handsMode || speaking) return;
+    let handle = null;
+    const timer = setTimeout(() => {
+      handle = live.current.engines.wake?.listen({
+        mode: handsMode,
+        lang: live.current.lang === "en" ? "en-IN" : "hi-IN",
+        onStart: () => setWakeLive(true),
+        // The sentence after the wake phrase: said in the same breath, or the next one up to a pause.
+        onWake: (rest) => {
+          setWakeLive(false);
+          if (session.current) return;
+          live.current.speech.stopSpeaking();
+          if (rest) send({ source: "device_speech", text: rest }, rest);
+          else open("recognition");
+        },
+        onCancel: () => {
+          setWakeLive(false);
+          runHeld("cancel");
+        },
+        onError: async (code) => {
+          setWakeLive(false);
+          if (code !== "denied") {
+            setHandsError("failed");
+            return;
+          }
+          // Not yet allowed (a tap may do it) or blocked for good in the browser's settings.
+          const permission = await live.current.capabilities.micPermission?.();
+          setHandsError(permission === "denied" ? "blocked" : "denied");
+        },
+      });
+    }, WAKE_AFTER_SPEECH_MS);
+    return () => {
+      clearTimeout(timer);
+      handle?.stop();
+      setWakeLive(false);
+    };
+  }, [handsMode, speaking, lang, send, open, runHeld]);
 
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;
@@ -769,6 +874,21 @@ export function VoiceProvider({
         lastAction.current?.kind === "say" && Boolean(lastAction.current.payload?.audio),
       highlightJobId: state.highlightJobId,
       context: state.context,
+      // Hands-free: `available` false says why in `reason` ("unsupported" browser, "blocked" mic); `mode` is
+      // what it listens for now ("wake" | "cancel" | null); `listening` is true once the browser really listens.
+      handsFree: {
+        available: handsAvailable && !state.micBlocked && handsError !== "blocked",
+        reason: !handsAvailable
+          ? "unsupported"
+          : state.micBlocked || handsError === "blocked"
+            ? "blocked"
+            : null,
+        on: handsOn,
+        mode: handsMode,
+        listening: wakeLive,
+        error: handsError,
+        set: setHandsFree,
+      },
       attachDock,
       setContext,
       startListening,
@@ -788,6 +908,12 @@ export function VoiceProvider({
       stopSpeaking: stopVoice,
     }),
     [
+      handsAvailable,
+      handsOn,
+      handsMode,
+      wakeLive,
+      handsError,
+      setHandsFree,
       state,
       micAvailable,
       speaking,

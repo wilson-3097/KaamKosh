@@ -7,6 +7,7 @@ import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
 import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { KEYS } from "@/data/keys.js";
+import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
 import { useVoiceHints } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -143,6 +144,7 @@ function RestingDock({ screen, job, hint, onType, onSpeak, lang, underHints = fa
       style={{ ...(underHints ? FOOTER_UNDER_HINTS : FOOTER), "--pb": "20px" }}
     >
       <div style={HINT}>{hint ?? t("voice.hint.jobs")}</div>
+      <HandsFreeToggle />
       <div style={GRID}>
         <button type="button" className="kk-btn-reset" style={TYPE} onClick={onType}>
           <span className="kk-hover-surface" style={TYPE_CIRCLE}>
