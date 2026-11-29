@@ -45,13 +45,6 @@ _Sources of the first three rows: ILO, NCAER, Census 2011, as cited in the [pitc
 
 Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCredit, Vyapar) ask for typing, in English. KaamKosh is the one where you say it once and get **profit and dues** back.
 
-<div align="center">
-<img src="docs/assets/s-bill.png" alt="A saved job card with tasks, charged, parts and profit" width="200" />
-<img src="docs/assets/s-manager.png" alt="Manager home: waiting for OK, cost requests" width="200" />
-<img src="docs/assets/s-insights.png" alt="Insights: money by month" width="200" />
-<img src="docs/assets/hindi.png" alt="The same app in Hindi" width="200" />
-</div>
-
 ## What it does
 
 ### Solo owner: money first
@@ -94,20 +87,16 @@ The model never saves a rupee you did not say. A code check compares every amoun
 
 <table>
 <tr>
-<td align="center"><img src="docs/assets/s-hero.png" width="200" alt="Jobs list with the Hands-free switch"/><br/><sub><b>Hands-free</b><br/>say "Hey KaamKosh"</sub></td>
-<td align="center"><img src="docs/assets/s-bill.png" width="200" alt="A job's bill: tasks, charged, cost, profit"/><br/><sub><b>The bill</b><br/>tasks, cost, profit</sub></td>
-<td align="center"><img src="docs/assets/s-insights.png" width="200" alt="Insights"/><br/><sub><b>Insights</b><br/>ask about your money</sub></td>
-<td align="center"><img src="docs/assets/s-raju.png" width="200" alt="Technician: My work"/><br/><sub><b>Technician</b><br/>no shop money, ever</sub></td>
+<td align="center" width="33%"><img src="docs/assets/s-bill.png" width="190" alt="Solo owner: a saved job with tasks, charged, cost and profit"/><br/><b>Solo owner</b><br/><sub>the bill, profit or loss</sub></td>
+<td align="center" width="33%"><img src="docs/assets/s-manager.png" width="190" alt="Manager home: jobs to approve and cost requests"/><br/><b>Manager</b><br/><sub>approve, assign, cost requests</sub></td>
+<td align="center" width="33%"><img src="docs/assets/s-raju.png" width="190" alt="Technician: My work, no shop money"/><br/><b>Technician</b><br/><sub>My work, no shop money</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/assets/s-manager.png" width="200" alt="Manager"/><br/><sub><b>Manager</b><br/>approvals, assign</sub></td>
-<td align="center"><img src="docs/assets/s-passport.png" width="200" alt="Work Passport"/><br/><sub><b>Work Passport</b><br/>proof of work</sub></td>
-<td align="center"><img src="docs/assets/hindi.png" width="200" alt="Hindi"/><br/><sub><b>Hindi</b></sub></td>
-<td align="center"><img src="docs/assets/kannada.png" width="200" alt="Kannada"/><br/><sub><b>Kannada</b></sub></td>
+<td align="center"><img src="docs/assets/s-insights.png" width="190" alt="Insights: money by month"/><br/><b>Insights</b><br/><sub>ask about your money</sub></td>
+<td align="center"><img src="docs/assets/s-passport.png" width="190" alt="Work Passport"/><br/><b>Work Passport</b><br/><sub>proof of work</sub></td>
+<td align="center"><img src="docs/assets/hindi.png" width="190" alt="The same app in Hindi"/><br/><b>Hindi</b><br/><sub>and four more languages</sub></td>
 </tr>
 </table>
-
-<p align="center"><img src="docs/assets/s-web-home.png" width="92%" alt="The web app: home for a service centre"/></p>
 
 ## Architecture
 
@@ -170,10 +159,16 @@ sequenceDiagram
 
 ## By the numbers
 
-<p align="center"><img src="docs/assets/charts/chart-tests.svg" alt="Tests by package" width="100%"/></p>
-<p align="center"><img src="docs/assets/charts/chart-corpus.svg" alt="Corpus by language" width="100%"/></p>
-<p align="center"><img src="docs/assets/charts/chart-categories.svg" alt="Corpus by category" width="100%"/></p>
-<p align="center"><img src="docs/assets/charts/chart-code.svg" alt="Source lines by package" width="60%"/></p>
+<table>
+<tr>
+<td width="50%"><img src="docs/assets/charts/chart-tests.svg" alt="Tests by package" width="100%"/></td>
+<td width="50%"><img src="docs/assets/charts/chart-code.svg" alt="Source lines by package" width="100%"/></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/charts/chart-corpus.svg" alt="Corpus by language" width="100%"/></td>
+<td width="50%"><img src="docs/assets/charts/chart-categories.svg" alt="Corpus by category" width="100%"/></td>
+</tr>
+</table>
 
 All measured from this repository (`npm run check`, and counts of the files named).
 
