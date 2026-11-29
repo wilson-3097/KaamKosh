@@ -273,7 +273,8 @@ export async function chat<T>(
     if (isOff(deps, b.id)) continue;
     const left = MODEL_TOTAL_MS - (performance.now() - started);
     if (left < 500) break;
-    const a = await attempt(deps, b, job, Math.min(timeoutMs, left));
+    // whole milliseconds: AbortSignal.timeout throws on a fraction, and `left` is one
+    const a = await attempt(deps, b, job, Math.floor(Math.min(timeoutMs, left)));
     if (a.kind === "value") return { value: a.value, why: "ok", via: b.id };
     if (a.kind === "refused") answered = true;
     else if (a.kind === "limited") switchOff(deps, b.id, a.ms);

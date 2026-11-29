@@ -1,0 +1,463 @@
+[
+  {
+    "id": "cu-ta-01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "இல்ல, ஆயிரத்து இருநூறு",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "bare correction, amount in Tamil words"
+  },
+  {
+    "id": "cu-ta-02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "தப்பு, ஐயோ, எண்ணூறு ரூபாய் போடுங்க",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "false start, wrong then amount"
+  },
+  {
+    "id": "cu-ta-03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "இல்லை இல்லை, இரண்டாயிரத்து ஐநூறு",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": "repeated no, 2500 in words"
+  },
+  {
+    "id": "cu-ta-04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "அதை ரத்து பண்ணு, வேண்டாம்",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "cancel that, do not want it"
+  },
+  {
+    "id": "cu-ta-05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "மேத்தா ஜி வீட்டு வேலை தப்பா போட்டுட்டேன், நீக்கிடு",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "c3"
+    },
+    "note": "job made by mistake for Mehta ji, delete it"
+  },
+  {
+    "id": "cu-ta-06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "நூற்று நாற்பத்தொன்று ஜாபை நீக்கு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove job 141, number in words"
+  },
+  {
+    "id": "cu-ta-07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "இல்ல, இன்னொரு வண்டி, வேகன் ஆர், மூவாயிரத்து ஐநூறு",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "the other one, vehicle named WagonR (Sharma ji's second job), 3500"
+  },
+  {
+    "id": "cu-ta-08",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "இல்ல, அறுநூறு ரூபாய்தான்",
+    "expect": {
+      "intent": "correct",
+      "amount": 600
+    },
+    "note": "only 600 rupees, correction"
+  },
+  {
+    "id": "cu-ta-09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "இல்ல, ௧௫௦௦",
+    "expect": {
+      "intent": "correct",
+      "amount": 1500
+    },
+    "note": "Tamil numerals 1500"
+  },
+  {
+    "id": "cu-ta-10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "நாயர் ஜிக்கு தப்பு, ௪௫௦ ரூபாய்",
+    "expect": {
+      "ref": "c6",
+      "amount": 450
+    },
+    "note": "wrong for Nair ji, 450 in Tamil numerals; intent left open (correct or update)"
+  },
+  {
+    "id": "cu-ta-11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "இல்லை, ௨௨௦௦ போடு",
+    "expect": {
+      "intent": "correct",
+      "amount": 2200
+    },
+    "note": "no, put 2200"
+  },
+  {
+    "id": "cu-ta-12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ஜாப் ௩ தப்பா போட்டது, அழிச்சிடு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "job 3 was a mistake, erase"
+  },
+  {
+    "id": "cu-ta-13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ஜாப் ௧௪௧ அழி",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove job 141, Tamil numerals"
+  },
+  {
+    "id": "cu-ta-14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "இப்ப பண்ணதை திருப்பி எடு",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "take back what was just done"
+  },
+  {
+    "id": "cu-ta-15",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "இல்ல, அந்த இன்னொண்ணு, ௩௫௦",
+    "expect": {
+      "amount": 350
+    },
+    "note": "the other one, no customer named, 350 in Tamil numerals"
+  },
+  {
+    "id": "cu-ta-16",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "இல்ல 1200",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "most typical STT output of a correction"
+  },
+  {
+    "id": "cu-ta-17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "தப்பு, 800 போடு",
+    "expect": {
+      "intent": "correct",
+      "amount": 800
+    },
+    "note": "wrong, put 800"
+  },
+  {
+    "id": "cu-ta-20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஜாப் 141 நீக்கு, தப்பா வந்துடுச்சு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove job 141, came by mistake"
+  },
+  {
+    "id": "cu-ta-21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ஜாப் 7 அழிச்சிடுங்க",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "erase job 7"
+  },
+  {
+    "id": "cu-ta-22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "கான் சாகிப் ஸ்ப்ளெண்டர் இல்ல இல்ல, 950",
+    "expect": {
+      "ref": "v3",
+      "amount": 950
+    },
+    "note": "Khan sahab Splendor, no no 950; intent left open"
+  },
+  {
+    "id": "cu-ta-23",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி இன்னொரு வண்டி வேகன் ஆர், 3500",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "Sharma ji's other vehicle, WagonR, 3500"
+  },
+  {
+    "id": "cu-ta-24",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "அன்டூ",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "English word undo in Tamil script"
+  },
+  {
+    "id": "cu-ta-25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ராங், அய்யர் ஜி ஐ ட்வென்டி, 800 போடு",
+    "expect": {
+      "ref": "v4",
+      "amount": 800
+    },
+    "note": "wrong, Iyer ji i20, put 800; intent left open"
+  },
+  {
+    "id": "cu-ta-26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "இந்த ஜாப் மிஸ்டேக், டெலீட் பண்ணு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "this job is a mistake, delete"
+  },
+  {
+    "id": "cu-ta-27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "இந்த ஜாப் டெலீட் பண்ணு, மிஸ்டேக்கா என்டர் ஆயிடுச்சு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "delete this job, entered by mistake"
+  },
+  {
+    "id": "cu-ta-28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "நோ நோ, 1800 கேஷ் வாங்கினேன்",
+    "expect": {
+      "amount": 1800,
+      "payment": "received"
+    },
+    "note": "no no, took 1800 cash; intent left open (correct or update)"
+  },
+  {
+    "id": "cu-ta-29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "கேன்சல், அந்த என்ட்ரி வேண்டாம்",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "cancel, I do not want that entry"
+  },
+  {
+    "id": "cu-ta-30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நோ, அந்த அதர் ஜாப்புக்கு 400 போடு",
+    "expect": {
+      "amount": 400
+    },
+    "note": "no, for the other job put 400; customer not named"
+  },
+  {
+    "id": "cu-ta-31",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "இல்ல, 1200 correct பண்ணு",
+    "expect": {
+      "intent": "correct",
+      "amount": 1200
+    },
+    "note": "correct it to 1200"
+  },
+  {
+    "id": "cu-ta-32",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "அத undo பண்ணு",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "undo that"
+  },
+  {
+    "id": "cu-ta-34",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "சிங் ஜி Bolero job தப்பா போட்டுட்டேன், delete பண்ணு",
+    "expect": {
+      "intent": "remove_job",
+      "ref": "v7"
+    },
+    "note": "Singh ji Bolero job made by mistake, delete"
+  },
+  {
+    "id": "cu-ta-35",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "job 5 remove பண்ணு",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove job 5"
+  },
+  {
+    "id": "cu-ta-36",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Sharma ji, இல்ல, the other one, WagonR 1800",
+    "expect": {
+      "ref": "v2",
+      "amount": 1800
+    },
+    "note": "the other one, WagonR, 1800"
+  },
+  {
+    "id": "cu-ta-38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "illa illa, Sharma ji WagonR, 1200 thaan",
+    "expect": {
+      "ref": "v2",
+      "amount": 1200
+    },
+    "note": "Tanglish, WagonR only 1200; intent left open"
+  },
+  {
+    "id": "cu-ta-40",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "adha edunga, undo pannu",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "remove that, undo"
+  },
+  {
+    "id": "cu-ta-41",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "last entry cancel pannu",
+    "expect": {
+      "intent": "undo"
+    },
+    "note": "cancel the last entry"
+  },
+  {
+    "id": "cu-ta-42",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "intha job thappa potten, delete pannidu",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "this job was a mistake, delete it"
+  },
+  {
+    "id": "cu-ta-43",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "job 141 remove pannu",
+    "expect": {
+      "intent": "remove_job"
+    },
+    "note": "remove job 141"
+  },
+  {
+    "id": "cu-ta-44",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "illa, anda innoru vandi, WagonR, moonu aayiram ainooru",
+    "expect": {
+      "ref": "v2",
+      "amount": 3500
+    },
+    "note": "the other one, WagonR, 3500 typed in words"
+  },
+  {
+    "id": "cu-ta-45",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "ille, rendu aayiram ainooru thaan",
+    "expect": {
+      "intent": "correct",
+      "amount": 2500
+    },
+    "note": "no, only 2500, Tanglish words"
+  }
+]

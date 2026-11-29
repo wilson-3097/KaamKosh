@@ -85,6 +85,14 @@ function SoloJob({ detail, onEdit }) {
     (item) => !isPartsCost(item) && item.old_amount !== null && item.old_amount !== undefined,
   );
   const moneyRow = <MoneyRow job={job} oldAmount={corrected ? corrected.old_amount : null} />;
+  // "brake pads 1500, labor 500": the tasks that make the total, each with its price
+  const parts = Array.isArray(detail.items) && detail.items.length > 1 ? detail.items : [];
+  const breakdown = parts.map((item) => (
+    <div key={item.id} className="tabular flex items-baseline justify-between gap-4 text-body">
+      <span className="min-w-0">{item.description}</span>
+      <span className="flex-none">{money(item.amount)}</span>
+    </div>
+  ));
 
   const head = (
     <>
@@ -115,6 +123,7 @@ function SoloJob({ detail, onEdit }) {
           </p>
         ))}
         <div aria-hidden="true" className="my-5 h-px bg-line" />
+        {breakdown.length > 0 ? <div className="mb-4 flex flex-col gap-2">{breakdown}</div> : null}
         <div className="flex items-center gap-3">{moneyRow}</div>
       </>
     );
@@ -134,6 +143,9 @@ function SoloJob({ detail, onEdit }) {
             {words(sentence)}
           </CardRow>
         ))}
+        {breakdown.length > 0 ? (
+          <CardRow className="flex-col items-stretch gap-2 p-4">{breakdown}</CardRow>
+        ) : null}
         <CardRow className="items-center gap-3">{moneyRow}</CardRow>
       </Card>
     </>

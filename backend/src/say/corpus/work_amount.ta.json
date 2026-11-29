@@ -1,0 +1,618 @@
+[
+  {
+    "id": "work_amount.ta.01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் பிரேக் பேட் மாத்தினேன், ஆயிரத்து ஐநூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "Swift brake pad, number words"
+  },
+  {
+    "id": "work_amount.ta.02",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "கான் சார் ஸ்ப்ளெண்டர் செயின் செட் போட்டாச்சு, தொள்ளாயிரம் ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "Splendor chain set 900"
+  },
+  {
+    "id": "work_amount.ta.03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ஐயர் ஐயா ஐ ட்வென்டி ஏசி கேஸ் நிரப்பினோம், இரண்டாயிரத்து ஐநூறு",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "i20 AC gas, no rupees word"
+  },
+  {
+    "id": "work_amount.ta.04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "குப்தா ஜி கடையில வயரிங் பண்ணினேன், மூவாயிரத்து இருநூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 3200,
+      "amount_kind": "charged"
+    },
+    "note": "Gupta wiring 3200"
+  },
+  {
+    "id": "work_amount.ta.05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "மேத்தாஜிக்கு மின்விசிறி மாத்திக் குடுத்தேன், எண்ணூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 800,
+      "amount_kind": "charged"
+    },
+    "note": "fan replaced 800"
+  },
+  {
+    "id": "work_amount.ta.06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "படேல் ஜியோட ஆல்டோ கிளட்ச் பிளேட் மாத்தினோம், நாலாயிரத்து ஐநூறு ரூபாய் கிடைச்சது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4500,
+      "payment": "received"
+    },
+    "note": "Alto clutch plate, payment received"
+  },
+  {
+    "id": "work_amount.ta.07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "நாயர் சாருக்கு அது... இன்வெர்ட்டர் பேட்டரி, ஏழாயிரம் ரூபாய் பாக்கி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 7000,
+      "payment": "pending"
+    },
+    "note": "false start, pending"
+  },
+  {
+    "id": "work_amount.ta.08",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ டயர் பஞ்சர், நூறு ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 100,
+      "amount_kind": "charged"
+    },
+    "note": "Bolero puncture 100"
+  },
+  {
+    "id": "work_amount.ta.09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "துபே ஜி டிசைர் சர்வீஸ் பண்ணினேன் ௨௨௦௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "amount_kind": "charged"
+    },
+    "note": "Tamil digits 2200"
+  },
+  {
+    "id": "work_amount.ta.10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் செயின் செட் ௧௨௦௦",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 1200,
+      "amount_kind": "charged"
+    },
+    "note": "Tamil digits, no rupees word"
+  },
+  {
+    "id": "work_amount.ta.11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "யாதவ் ஜிக்கு எம்சிபி மாத்தினேன் ௪௫௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 450,
+      "amount_kind": "charged"
+    },
+    "note": "MCB 450"
+  },
+  {
+    "id": "work_amount.ta.12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "தாமஸ் ஐயா ஆக்ஸஸ் ஆயில் மாத்தினேன் ௩௫௦ ரூபாய் வந்தது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "Access oil, received"
+  },
+  {
+    "id": "work_amount.ta.13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ராவ் ஜி கீசர் ரிப்பேர் ௧௮௦௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 1800,
+      "amount_kind": "charged"
+    },
+    "note": "geyser repair 1800"
+  },
+  {
+    "id": "work_amount.ta.14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா பிரேக் ஷூ ௩௫௦",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "amount_kind": "charged"
+    },
+    "note": "Activa brake shoe 350"
+  },
+  {
+    "id": "work_amount.ta.15",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "போஸ் ஜி வீட்ல, ம்... ஸ்விட்ச் போர்டு மாத்தினேன் ௬௫௦ ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 650,
+      "amount_kind": "charged"
+    },
+    "note": "false start, switch board 650"
+  },
+  {
+    "id": "work_amount.ta.16",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட் ஓட பிரேக் பேட் மாத்தினேன் 1500 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "Swift 1500"
+  },
+  {
+    "id": "work_amount.ta.17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஷர்மா ஜி வேகன் ஆர் கிளட்ச் மாத்தினேன் 3500 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 3500,
+      "amount_kind": "charged"
+    },
+    "note": "WagonR clutch, Sharma spelled ஷர்மா"
+  },
+  {
+    "id": "work_amount.ta.18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "கான் சாஹிப் ஸ்ப்ளெண்டர் ஆயில் சர்வீஸ் 550",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 550,
+      "amount_kind": "charged"
+    },
+    "note": "no rupees word"
+  },
+  {
+    "id": "work_amount.ta.19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "சர்மா ஜி வீட்டுக்கு டியூப் லைட் போட்டேன் 300 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 300,
+      "amount_kind": "charged"
+    },
+    "note": "solo Sharma, tube light"
+  },
+  {
+    "id": "work_amount.ta.20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "குப்தா ஜி மீட்டர் போர்டு வேலை 2500 ரூபாய் பாக்கி",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2500,
+      "payment": "pending"
+    },
+    "note": "meter board, pending"
+  },
+  {
+    "id": "work_amount.ta.21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ஐயர் ஜி ஐ20 பேட்டரி மாத்தினேன் 5500 ரூபாய் கிடைச்சுது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 5500,
+      "payment": "received"
+    },
+    "note": "i20 battery, received"
+  },
+  {
+    "id": "work_amount.ta.22",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "மேத்தா ஜி சாக்கெட் மாத்தினேன் 150",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 150,
+      "amount_kind": "charged"
+    },
+    "note": "socket 150"
+  },
+  {
+    "id": "work_amount.ta.23",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "படேல் ஜி ஆல்டோ டயர் பஞ்சர் 80 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 80,
+      "amount_kind": "charged"
+    },
+    "note": "puncture 80"
+  },
+  {
+    "id": "work_amount.ta.24",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ ஏசி கேஸ் ரீஃபில் பண்ணினேன், 2000 ரூபாய், UPI ல வந்தது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 2000,
+      "payment": "received"
+    },
+    "note": "UPI received"
+  },
+  {
+    "id": "work_amount.ta.25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நாயர் ஜி இன்வெர்ட்டர் செக் பண்ணி பேட்டரி மாத்தினேன், எட்டாயிரம் ரூபாய் கேஷ் கிடைச்சுது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 8000,
+      "payment": "received"
+    },
+    "note": "cash received"
+  },
+  {
+    "id": "work_amount.ta.26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "தாமஸ் சார் ஆக்சஸ் ஸ்பார்க் பிளக் மாத்தினேன் 200 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 200,
+      "amount_kind": "charged"
+    },
+    "note": "spark plug 200"
+  },
+  {
+    "id": "work_amount.ta.27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ஜோஷி ஜி பல்சர் ஃப்ரன்ட் பிரேக் பேட் மாத்தினேன், 500 ரூபாய் ஜிபே",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "GPay received"
+  },
+  {
+    "id": "work_amount.ta.28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "யாதவ் ஜி எம்சிபி, ஸ்விட்ச் போர்டு ரிப்பேர், 700 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 700,
+      "amount_kind": "charged"
+    },
+    "note": "MCB and switch board 700"
+  },
+  {
+    "id": "work_amount.ta.29",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "துபே ஜி டிசைர் ஆயில் சேஞ்ச், ஃபில்டர், 1800 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 1800,
+      "amount_kind": "charged"
+    },
+    "note": "oil change 1800"
+  },
+  {
+    "id": "work_amount.ta.30",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ராவ் ஜி ஃபேன் கேபாசிட்டர் மாத்தினேன் 250 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 250,
+      "amount_kind": "charged"
+    },
+    "note": "fan capacitor 250"
+  },
+  {
+    "id": "work_amount.ta.31",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "வர்மா ஜி ஆக்டிவா பேட்டரி மாத்தினேன் 1500 ரூபாய் ஆன்லைன்ல வந்தது",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "online received"
+  },
+  {
+    "id": "work_amount.ta.33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sir Splendor chain set pottachu, 900 rupaai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "Tanglish digits"
+  },
+  {
+    "id": "work_amount.ta.34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Gupta ji kadai wiring pannen, moovaayiram rupaai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 3000,
+      "amount_kind": "charged"
+    },
+    "note": "wiring 3000"
+  },
+  {
+    "id": "work_amount.ta.35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Iyer ayya i20 AC gas pottaen, rendaayiram ainjuuru",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500,
+      "amount_kind": "charged"
+    },
+    "note": "no rupees word"
+  },
+  {
+    "id": "work_amount.ta.36",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Mehta ji ku geyser maathi kuduthen, 1800 rupaai baaki",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 1800,
+      "payment": "pending"
+    },
+    "note": "pending"
+  },
+  {
+    "id": "work_amount.ta.37",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto clutch plate, naalaayiram, kaasu vanthuduchu",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 4000,
+      "payment": "received"
+    },
+    "note": "received"
+  },
+  {
+    "id": "work_amount.ta.38",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Ravi anna Swift ku oil service, 1200 rupaai",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 1200,
+      "unknown_customer": true
+    },
+    "note": "Ravi not in shop list"
+  },
+  {
+    "id": "work_amount.ta.39",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஓட Swift ல brake pad மாத்தினேன், 1500 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "mixed script"
+  },
+  {
+    "id": "work_amount.ta.40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "சர்மா ஜி கார் service பண்ணினேன் 2500",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "amount": 2500,
+      "ambiguous": true
+    },
+    "note": "Sharma has Swift and WagonR, none named"
+  },
+  {
+    "id": "work_amount.ta.41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "குப்தா ஜி வீட்ல MCB மாத்தினேன், five hundred ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 500,
+      "amount_kind": "charged"
+    },
+    "note": "English number word"
+  },
+  {
+    "id": "work_amount.ta.42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Singh ji ஓட Bolero ku clutch plate போட்டேன், ஆறாயிரத்து ஐநூறு rupees",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 6500,
+      "amount_kind": "charged"
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "work_amount.ta.43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "போஸ் ஜி ku inverter battery, பன்னிரண்டாயிரம் ரூபாய் pending",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "amount": 12000,
+      "payment": "pending"
+    },
+    "note": "pending in English"
+  },
+  {
+    "id": "work_amount.ta.44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ஐயர் ஜி i20 ku tyre மாத்தினேன் 3200 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 3200,
+      "amount_kind": "charged"
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "work_amount.ta.45",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "வர்மா ஜி Activa puncture ஒட்டினேன் 60 ரூபாய்",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 60,
+      "amount_kind": "charged"
+    },
+    "note": "puncture 60"
+  }
+]

@@ -1,0 +1,441 @@
+[
+  {
+    "id": "qb02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "কয়টা কাজ দেরি হয়ে গেছে, বলো তো",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late jobs"
+  },
+  {
+    "id": "qb03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "আজ কী কী কাজ শেষ হল",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "qb04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "আমার, মানে আজকের কাজ কী কী আছে",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "false start, my work"
+  },
+  {
+    "id": "qb05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মা জির সুইফটের কী খবর, হয়েছে?",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "status Swift"
+  },
+  {
+    "id": "qb06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডারটা এখন কোথায় আটকে আছে",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "status Splendor"
+  },
+  {
+    "id": "qb07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "এই মাসে আমার কত রোজগার হল",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money measure, earnings"
+  },
+  {
+    "id": "qb08",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "একশো একচল্লিশ নম্বর কাজটার কী হল",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "job 141 in words = Swift"
+  },
+  {
+    "id": "qb09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "৪৩২১ নম্বর গাড়িটার কী খবর",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v2"
+    },
+    "note": "plate 4321 = WagonR"
+  },
+  {
+    "id": "qb11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "৭৭৮৮ গাড়িটায় আগে কী কী কাজ হয়েছিল",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v4"
+    },
+    "note": "plate 7788 = i20 history"
+  },
+  {
+    "id": "qb12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "কয়টা কাজ বাকি আছে, মোট ১২টার মধ্যে",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open count"
+  },
+  {
+    "id": "qb13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "৩টে গাড়ি পার্টসের অপেক্ষায় ছিল, এখন কয়টা আছে",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "waiting parts count"
+  },
+  {
+    "id": "qb14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "৯০৯০ পালসারটার কী হল রে",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v5"
+    },
+    "note": "plate 9090 = Pulsar"
+  },
+  {
+    "id": "qb15",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "১৩৬ নং জবের স্ট্যাটাস কী",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v6"
+    },
+    "note": "job 136 = Alto"
+  },
+  {
+    "id": "qb16",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "আজ ৫টা কাজ হওয়ার কথা ছিল, কয়টা হল",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "qb17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "6021 নম্বর ডিজায়ারের কী খবর",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v8"
+    },
+    "note": "plate 6021 = Dzire"
+  },
+  {
+    "id": "qb18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "2468 গাড়িটায় আগে কী কী করা হয়েছিল",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v3"
+    },
+    "note": "plate 2468 = Splendor history"
+  },
+  {
+    "id": "qb19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "134 নম্বর জব কদ্দূর",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v9"
+    },
+    "note": "job 134 = Access"
+  },
+  {
+    "id": "qb21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "শর্মা জির সেক্টর 12-এর কাজটা কী হল",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c1"
+    },
+    "note": "solo Sharma at Sector 12"
+  },
+  {
+    "id": "qb23",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আজ 2টো গাড়ি ছাড়লাম, কত টাকা এল",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money measure, today collection"
+  },
+  {
+    "id": "qb24",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আমার আজকের 3টে কাজ কোনগুলো",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work"
+  },
+  {
+    "id": "qb25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "কয়টা জব পেন্ডিং আছে",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "pending jobs"
+  },
+  {
+    "id": "qb26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "কতগুলো জব লেট হয়েছে",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late jobs"
+  },
+  {
+    "id": "qb27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "কার পেমেন্ট পেন্ডিং আছে",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "whose money pending, money measure"
+  },
+  {
+    "id": "qb28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "গুপ্তা জির ওয়্যারিংয়ের স্ট্যাটাস কী",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "c2"
+    },
+    "note": "solo Gupta"
+  },
+  {
+    "id": "qb29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "শর্মাজির সুইফটে ব্রেক প্যাড আগে কবে চেঞ্জ হয়েছিল, হিস্ট্রি দেখাও",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v1"
+    },
+    "note": "history Swift"
+  },
+  {
+    "id": "qb30",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "আজ কী কী কমপ্লিট হল",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "qb32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "ajke koyta job open ache",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "open jobs"
+  },
+  {
+    "id": "qb33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "koyta job late hoye gelo",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "late jobs"
+  },
+  {
+    "id": "qb34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma jir Swift er ki khobor",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "status Swift"
+  },
+  {
+    "id": "qb35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r gari ta ki holo",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "qb36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "amar ajker kaj ki ki",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work"
+  },
+  {
+    "id": "qb37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Yadav kakur inverter e ager bar ki kaj korechilam",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c4"
+    },
+    "note": "solo history Yadav"
+  },
+  {
+    "id": "qb38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "aj ki ki kaj sesh holo",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "done today"
+  },
+  {
+    "id": "qb39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "আইয়ার জির i20 টার status কী, parts এসেছে",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v4"
+    },
+    "note": "status i20"
+  },
+  {
+    "id": "qb40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ভার্মা জির Activa তে আগে কী কী service হয়েছিল",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "v10"
+    },
+    "note": "history Activa"
+  },
+  {
+    "id": "qb42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "কয়টা job pending আছে আজ",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "pending count"
+  },
+  {
+    "id": "qb44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "দত্ত কাকুর geyser এর কাজটা কদ্দূর",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "customer not in shop"
+  },
+  {
+    "id": "qb45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "এই মাসে total কত earn করলাম",
+    "expect": {
+      "intent": "unknown"
+    },
+    "note": "money measure, earnings"
+  }
+]

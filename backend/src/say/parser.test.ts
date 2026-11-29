@@ -1675,3 +1675,12 @@ test("live run 29 Nov (4): 'wiring 2000, baaki 1200' is one bill with a part due
   assert.equal(a.items ?? null, null);
   assert.notEqual(a.fields.amount, 3200);
 });
+
+test("Biswa's partial payment: 'unhone mujhe 500 diye, labor ke 300 pending' is a bill of 800, 500 paid", () => {
+  const text =
+    "कल मैं शर्मा जी के यहाँ गया था, वहाँ MCB बदली, उसके 500 उन्होंने मुझे दिए, लेकिन labor के 300 अभी भी pending हैं";
+  const u = parse(text, SOLO_CTX);
+  assert.equal(u.target.ref, "c1");
+  assert.equal(u.fields.amount, 800);
+  assert.equal(u.paid_now, 500);
+});

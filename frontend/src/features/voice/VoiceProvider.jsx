@@ -137,6 +137,13 @@ function isWide() {
   );
 }
 
+/** The language the microphone listens for, by the screen language: the device recogniser takes the tag, the server's
+ * speech service takes the code. */
+// The mic listens in Hindi and English only until Kannada, Bengali and Tamil speech has been tried on a real device
+// (typed text in those languages is read, but a recogniser's own output is not tested). To switch them on, add
+// kn: "kn-IN", bn: "bn-IN", ta: "ta-IN".
+const SPEECH_LANG = { hi: "hi-IN", en: "en-IN" };
+
 /**
  * The voice loop: one state machine for speaking, typing, waiting and the reply.
  * `engines` ({ recognition: { start }, recorder: { start } }), `capabilities`
@@ -174,12 +181,14 @@ export function VoiceProvider({
     queryClient,
   };
 
+  const takeRef = useRef(null);
   const run = useRef(0); // grows with every new action; a late result of an old one is not shown
   const session = useRef(null); // the open engine: { handle, kind, started }
   const lastAction = useRef(null); // what Retry sends again
   const lastLevel = useRef(0);
   const docks = useRef(0); // how many VoiceDocks are on screen
   const dockTimer = useRef(null);
+  const held = useRef(null); // a sentence read back and not yet saved: { id, timer }
 
   useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
 
@@ -209,6 +218,22 @@ export function VoiceProvider({
     [say],
   );
 
+  /** Save (true) or drop (false) the sentence that was read back. Nothing is held: a no-op. */
+  const settleHeld = useCallback(async (commit, { quiet = false } = {}) => {
+    const pending = held.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    held.current = null;
+    try {
+      const response = await (commit ? api.commitHeld(pending.id) : api.cancelHeld(pending.id));
+      // The sheet may be gone by now: the data is still fetched again, the answer shown only when it is still the draft
+      const shown = !quiet && live.current.state.response?.held?.id === pending.id;
+      if (response) takeRef.current?.(response, shown);
+    } catch {
+      // the server saves a held sentence by itself after 20 s
+    }
+  }, []);
+
   /** What every response does, shown or not: the mode, fresh lists, and the voice. */
   const take = useCallback(
     (response, show) => {
@@ -221,9 +246,20 @@ export function VoiceProvider({
       if (!show) return;
       dispatch({ type: "reply", response });
       say(pickLine(now, response.reply), lineLang(now, response.reply));
+      // Read back first: saved on its own after the server's wait (4 s) unless it is cancelled
+      if (response.held?.id) {
+        clearTimeout(held.current?.timer);
+        const id = response.held.id;
+        held.current = {
+          id,
+          timer: setTimeout(() => settleHeld(true), response.held.commit_after_ms ?? 4000),
+        };
+      }
     },
-    [say],
+    [say, settleHeld],
   );
+
+  takeRef.current = take;
 
   const perform = useCallback(
     async (action) => {
@@ -274,10 +310,20 @@ export function VoiceProvider({
       const { context } = live.current.state;
       live.current.speech.stopSpeaking();
       dispatch({ type: "think", heard });
+      // A sentence still held is saved by the server before this one runs: stop the app's own timer
+      clearTimeout(held.current?.timer);
+      held.current = null;
+      const spoken = fields.source !== "choice" && fields.source !== "tap";
       // One client_id per action: Retry sends this same payload again.
       perform({
         kind: "say",
-        payload: { screen: context.screen, job_id: context.jobId, client_id: newId(), ...fields },
+        payload: {
+          screen: context.screen,
+          job_id: context.jobId,
+          client_id: newId(),
+          ...(spoken ? { hold: true } : {}),
+          ...fields,
+        },
       });
     },
     [perform],
@@ -298,7 +344,7 @@ export function VoiceProvider({
     session.current = current;
 
     const handle = all[kind].start({
-      lang: now === "en" ? "en-IN" : "hi-IN",
+      lang: SPEECH_LANG[now] ?? "hi-IN",
       onStart: () => {
         if (session.current !== current) return;
         current.started = true;
@@ -323,7 +369,7 @@ export function VoiceProvider({
             typeof File === "function"
               ? new File([result.blob], result.filename, { type: result.type })
               : result.blob;
-          send({ source: "voice", audio }, null);
+          send({ source: "voice", audio, lang: now }, null);
           return;
         }
         const text = String(result?.text ?? "").trim();
@@ -458,6 +504,8 @@ export function VoiceProvider({
   );
 
   const dismiss = useCallback(() => {
+    // closing the draft is no objection: it is saved
+    settleHeld(true, { quiet: true });
     const current = session.current;
     session.current = null;
     run.current += 1;
@@ -465,7 +513,7 @@ export function VoiceProvider({
     current?.handle?.cancel();
     live.current.speech.stopSpeaking();
     dispatch({ type: "dismiss" });
-  }, []);
+  }, [settleHeld]);
 
   /**
    * A VoiceDock is on screen; call the returned function when it leaves. When the last one is
@@ -575,6 +623,8 @@ export function VoiceProvider({
       retry,
       present,
       dismiss,
+      commitHeld: () => settleHeld(true),
+      cancelHeld: () => settleHeld(false),
       stopSpeaking: stopVoice,
     }),
     [
@@ -595,6 +645,7 @@ export function VoiceProvider({
       retry,
       present,
       dismiss,
+      settleHeld,
       stopVoice,
     ],
   );

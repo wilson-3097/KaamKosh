@@ -38,16 +38,21 @@ function clipName(blob) {
 }
 
 /** The multipart body of /api/say. A field the API would refuse as null or false is left out. */
-function sayForm(clientId, { screen, source, text, audio, job_id, create }) {
+function sayForm(clientId, { screen, source, text, audio, job_id, create, lang, hold }) {
   const form = new FormData();
   form.append("client_id", clientId);
   form.append("screen", screen);
   form.append("source", source);
   // Exactly one of the two: a recorded clip wins over any text beside it.
-  if (audio) form.append("audio", audio, clipName(audio));
-  else if (text !== undefined && text !== null) form.append("text", text);
+  if (audio) {
+    form.append("audio", audio, clipName(audio));
+    // the language the clip is spoken in: the server's speech service listens for it
+    if (lang) form.append("lang", lang);
+  } else if (text !== undefined && text !== null) form.append("text", text);
   if (job_id !== null && job_id !== undefined) form.append("job_id", String(job_id));
   if (create === true) form.append("create", "true");
+  // read the sentence back first: the server holds it, and the app saves it after a few seconds unless it is cancelled
+  if (hold === true) form.append("hold", "true");
   return form;
 }
 
@@ -133,6 +138,14 @@ const CALLS = {
     });
     if (response?.card?.kind === "open_chat") return answerFromChat(response, token, clientId);
     return said(response);
+  },
+  commitHeld: async ({ token }, id) => {
+    const out = await request("POST", `/api/held/${part(id)}/commit`, { token, json: {} });
+    return out?.response ? said(out.response) : null;
+  },
+  cancelHeld: async ({ token }, id) => {
+    const out = await request("POST", `/api/held/${part(id)}/cancel`, { token, json: {} });
+    return out?.response ? said(out.response) : null;
   },
   undo: async ({ token, clientId }) =>
     said(await request("POST", "/api/undo", { token, json: { client_id: clientId } })),

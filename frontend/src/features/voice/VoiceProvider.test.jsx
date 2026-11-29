@@ -84,13 +84,20 @@ describe("VoiceProvider", () => {
     localStorage.clear();
   });
 
-  // The server reads Hinglish and Devanagari, not Kannada, Bengali or Tamil script: a Kannada sentence is not saved.
-  it.each(["kn", "bn", "ta"])("listens in Hindi on a %s screen", async (lang) => {
+  // The mic listens for the screen's own language: the device recogniser by its tag.
+  it.each([
+    ["hi", "hi-IN"],
+    ["en", "en-IN"],
+    // kn, bn and ta are not switched on yet (see SPEECH_LANG): the mic stays in Hindi
+    ["kn", "hi-IN"],
+    ["bn", "hi-IN"],
+    ["ta", "hi-IN"],
+  ])("listens in the language of a %s screen", async (lang, tag) => {
     const { hook, engine } = setup("granted", lang);
     await act(async () => {
       await hook.result.current.startListening();
     });
-    expect(engine.calls[0].opts.lang).toBe("hi-IN");
+    expect(engine.calls[0].opts.lang).toBe(tag);
   });
 
   it.each([

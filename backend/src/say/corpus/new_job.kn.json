@@ -1,0 +1,565 @@
+[
+  {
+    "id": "kn-nj-01",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಹೊಸ ಕೆಲಸ, ಖಾನ್ ಸಾಹೇಬ್ರ ಸ್ಪ್ಲೆಂಡರ್, ಚೈನ್ ಶಬ್ದ ಮಾಡ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "existing customer and bike, case ending -ra"
+  },
+  {
+    "id": "kn-nj-02",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್, ಮೆಹ್ತಾ ಜಿ ಅವರ ಸ್ಪ್ಲೆಂಡರ್, ಚೈನ್ ಶಬ್ದ ಬರ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Mehta is not in the team list; Splendor belongs to Khan, must not match"
+  },
+  {
+    "id": "kn-nj-03",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಹೊಸ ಕೆಲಸ ಯಾದವ್ ಅವರ ಮನೆ, ಫ್ಯಾನ್ ತಿರುಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "solo Yadav, fan not turning"
+  },
+  {
+    "id": "kn-nj-04",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ದುಬೆ ಜಿ ಅವರ ಡಿಜೈರ್ ಬಂದಿದೆ, ಹೊಸ ಜಾಬ್, ಕ್ಲಚ್ ಗಟ್ಟಿ ಇದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "customer first, intent word in the middle"
+  },
+  {
+    "id": "kn-nj-05",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ಹೊಸ ಜಾಬ್ ಮಂಜುನಾಥ್ ಅಣ್ಣನ ಮನೆ, ಗೀಸರ್ ಬಿಸಿ ಆಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer, honorific anna with -na ending"
+  },
+  {
+    "id": "kn-nj-06",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಹೊಸ ಕೆಲಸ ಶರ್ಮಾ ಜಿ ಅವರದು, ಗಾಡಿ ಸ್ಟಾರ್ಟ್ ಆಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "kn-nj-07",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ರಮೇಶ್ ಗೌಡ್ರ ಪಲ್ಸರ್, ನಂಬರ್ ಒಂದು ಮೂರು ಐದು ಏಳು, ಬ್ರೇಕ್ ಹಿಡೀತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "plate digits spoken as words must not become an amount; Pulsar belongs to Joshi, must not match"
+  },
+  {
+    "id": "kn-nj-08",
+    "lang": "kn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "ರಾವ್ ಸರ್ ಮನೆಗೆ ಹೊಸ ಕೆಲಸ, ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಚಾರ್ಜ್ ಆಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "solo Rao, dative -ge"
+  },
+  {
+    "id": "kn-nj-09",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ಜೋಶಿ ಸರ್ ಪಲ್ಸರ್ ೯೦೯೦, ಕ್ಲಚ್ ಸ್ಲಿಪ್ ಆಗ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "plate in Kannada numerals, not an amount"
+  },
+  {
+    "id": "kn-nj-10",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ಸುರೇಶ್ ಅಣ್ಣ ಅವರ ಆಲ್ಟೋ ೨೧೦೫, ಎಸಿ ಗ್ಯಾಸ್ ಹೋಗಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer, plate 2105 differs from Patel Alto 3141; 2105 is not an amount"
+  },
+  {
+    "id": "kn-nj-11",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಹೊಸ ಕೆಲಸ ಲೋಕೇಶ್ ಅವರ ಮನೆ, ಎಂಸಿಬಿ ೩ ಸಲ ಟ್ರಿಪ್ ಆಯ್ತು",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer; the 3 is a count, not money"
+  },
+  {
+    "id": "kn-nj-12",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಸಿಂಗ್ ಸರ್ ಬೊಲೆರೋ ಹೊಸ ಜಾಬ್, ೨ ಟೈರ್ ಪಂಕ್ಚರ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "2 tyres is a count, not money"
+  },
+  {
+    "id": "kn-nj-13",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ಅಂಗಡಿ ಹೊಸ ಕೆಲಸ, ೪ ಟ್ಯೂಬ್ ಲೈಟ್ ಉರೀತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "solo Gupta at the shop, 4 tube lights"
+  },
+  {
+    "id": "kn-nj-14",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ ೫೬೭೮, ಬ್ರೇಕ್ ಶೂ ಸವೆದಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v10",
+      "amount": null
+    },
+    "note": "Verma Activa has no open job yet"
+  },
+  {
+    "id": "kn-nj-15",
+    "lang": "kn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್, ನಾಗರಾಜ್ ಅವರ ಸ್ವಿಫ್ಟ್ ೯೯೧೨, ಸ್ಟಿಯರಿಂಗ್ ಭಾರ ಇದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer with a Swift, plate differs from Sharma Swift 1234"
+  },
+  {
+    "id": "kn-nj-16",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ಶರ್ಮಾ ಜಿ ಅವರ ಸ್ವಿಫ್ಟ್ 1234, ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಶಬ್ದ ಬರ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "vehicle named, so Sharma is not ambiguous"
+  },
+  {
+    "id": "kn-nj-17",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಅವರ ವ್ಯಾಗನ್ ಆರ್ 4321 ಹೊಸ ಜಾಬ್ ಹಾಕಿ, ಇಂಜಿನ್ ಬಿಸಿ ಆಗ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "short name form Sharma without ji; WagonR with space"
+  },
+  {
+    "id": "kn-nj-18",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಬೋಸ್ ಸರ್ ಮನೆ ಹೊಸ ಜಾಬ್, 2 ಫ್ಯಾನ್ ಸ್ಪೀಡ್ ಕಮ್ಮಿ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "2 fans is a count"
+  },
+  {
+    "id": "kn-nj-19",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಹೊಸ ಜಾಬ್ ಮಹೇಶ್ ಅವರ ಆಕ್ಟಿವಾ, ಪ್ಲೇಟ್ 7421, ಸ್ಟಾರ್ಟ್ ಆಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer with an Activa, Verma owns the other Activa"
+  },
+  {
+    "id": "kn-nj-20",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "ಹೊಸ ಕಸ್ಟಮರ್ ಕುಮಾರ್, ಸ್ವಿಚ್ ಬೋರ್ಡ್ ಸುಟ್ಟು ಹೋಗಿದೆ, 3 ಸ್ವಿಚ್ ಬದಲಿಸಬೇಕು",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer, 3 switches is a count"
+  },
+  {
+    "id": "kn-nj-21",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಅವರ i20 7788 ಬಂದಿದೆ, ಹೊಸ ಜಾಬ್, ಎಸಿ ತಣ್ಣಗಾಗ್ತಿಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "i20 written in Latin letters inside Kannada text"
+  },
+  {
+    "id": "kn-nj-23",
+    "lang": "kn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "ಪಟೇಲ್ ಜಿ ಆಲ್ಟೋ 3141 ಹೊಸ ಜಾಬ್, ಬ್ಯಾಟರಿ ಡೌನ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "very short, plate digits only"
+  },
+  {
+    "id": "kn-nj-24",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ನ್ಯೂ ಜಾಬ್ ಖಾನ್ ಸಾಬ್ ಸ್ಪ್ಲೆಂಡರ್, ಚೈನ್ ಸೆಟ್ ಲೂಸ್ ಆಗಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "English new job in Kannada script; Khan sab spelling"
+  },
+  {
+    "id": "kn-nj-25",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ನ್ಯೂ ಜಾಬ್ ವೆಂಕಟೇಶ್ ಸರ್ ಬೊಲೆರೋ, ಕ್ಲಚ್ ಪ್ಲೇಟ್ ಸ್ಲಿಪ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer with a Bolero; Singh owns the listed Bolero"
+  },
+  {
+    "id": "kn-nj-26",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ನ್ಯೂ ಕಸ್ಟಮರ್ ಪ್ರಕಾಶ್ ಸರ್, ಇನ್ವರ್ಟರ್ ಬ್ಯಾಟರಿ ಬ್ಯಾಕಪ್ ಇಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer, inverter battery backup"
+  },
+  {
+    "id": "kn-nj-27",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ನ್ಯೂ ಜಾಬ್ ಮೆಹ್ತಾ ಜಿ, ಎಂಸಿಬಿ ಟ್ರಿಪ್ ಆಗ್ತಿದೆ, ವೈರಿಂಗ್ ಚೆಕ್ ಮಾಡಬೇಕು",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "Mehta is c3 in the solo shop"
+  },
+  {
+    "id": "kn-nj-28",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ಥಾಮಸ್ ಸರ್ ಆಕ್ಸೆಸ್, ನ್ಯೂ ಜಾಬ್, ಫ್ರಂಟ್ ಟೈರ್ ಪಂಕ್ಚರ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v9",
+      "amount": null
+    },
+    "note": "Thomas spelled Thamas sir"
+  },
+  {
+    "id": "kn-nj-29",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ನ್ಯೂ ಜಾಬ್ ರೇಖಾ ಮೇಡಂ ಡಿಜೈರ್, ಏಸಿ ಗ್ಯಾಸ್ ಲೀಕ್ ಆಗ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer, female honorific madam, Dzire belongs to Dubey"
+  },
+  {
+    "id": "kn-nj-31",
+    "lang": "kn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ನ್ಯೂ ಜಾಬ್ ವರ್ಮಾ ಜಿ ಆಕ್ಟಿವಾ, ಸ್ಪಾರ್ಕ್ ಪ್ಲಗ್ ಮತ್ತೆ ಕಾರ್ಬ್ಯುರೇಟರ್ ಚೆಕ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v10",
+      "amount": null
+    },
+    "note": "two complaints joined with matte"
+  },
+  {
+    "id": "kn-nj-32",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "hosa job Khan sab Splendor, chain sound barthide",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "Kanglish"
+  },
+  {
+    "id": "kn-nj-33",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Manjunath anna na Pulsar, hosa job, brake hidiyalla",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Kanglish, new customer, Pulsar belongs to Joshi"
+  },
+  {
+    "id": "kn-nj-34",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Yadav ji mane hosa job, fan tirugthilla",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "Kanglish solo"
+  },
+  {
+    "id": "kn-nj-35",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Patel ji Alto bandide, hosa job, battery down aagide",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "Kanglish, vehicle arrived"
+  },
+  {
+    "id": "kn-nj-36",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "hosa customer Shivanna, geyser bisi aagthilla, hosa job haaki",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Kanglish, new customer, repeats hosa"
+  },
+  {
+    "id": "kn-nj-37",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero hosa job, engine sound jaasti ide",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "Kanglish"
+  },
+  {
+    "id": "kn-nj-38",
+    "lang": "kn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji hosa job ide, gaadi start aagthilla",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Kanglish, Sharma with two open jobs, no vehicle"
+  },
+  {
+    "id": "kn-nj-39",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಶರ್ಮಾ ಜಿ Swift ಹೊಸ job, brake pad ಶಬ್ದ ಬರ್ತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Latin brand and parts inside Kannada"
+  },
+  {
+    "id": "kn-nj-40",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಹೊಸ job ಶಿವೇಗೌಡ್ರು Pulsar, clutch ಸರಿ ಇಲ್ಲ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer with gowdru honorific, Pulsar belongs to Joshi"
+  },
+  {
+    "id": "kn-nj-41",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "ಗುಪ್ತಾ ಜಿ ದುಕಾನ್ ಹೊಸ job, tube light ಮತ್ತೆ socket ಹಾಳಾಗಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "Hindi word dukaan in Kannada"
+  },
+  {
+    "id": "kn-nj-42",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "naya customer ಅಬ್ದುಲ್ ಸಾಬ್ರು, ಮನೇಲಿ wiring ಹಳೇದು, shock ಹೊಡೀತಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Hindi naya customer, new customer"
+  },
+  {
+    "id": "kn-nj-43",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅಯ್ಯರ್ ಸರ್ i20, new job, AC gas ಕಮ್ಮಿ ಆಗಿದೆ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "AC gas is a part, not money"
+  },
+  {
+    "id": "kn-nj-45",
+    "lang": "kn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "ಅಲ್ಲ... ಶರ್ಮಾ ಜಿ ಅವರ WagonR, ಹೊಸ job ಹಾಕಿ, ಇಂಜಿನ್ ಲೈಟ್ ಆನ್",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "false start, WagonR named so Sharma is resolved to v2"
+  }
+]

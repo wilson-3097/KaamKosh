@@ -53,7 +53,7 @@ const WHY_3: Record<string, { kn: string; bn: string; ta: string }> = {
   "Set the due day": {
     kn: "ದಿನ ನಿಗದಿ ಮಾಡಿ",
     bn: "দিন ঠিক করুন",
-    ta: "நாளை நிர்ணயியுங்கள்",
+    ta: "தேதி வையுங்கள்",
   },
   "Assign it": { kn: "ಕೆಲಸ ವಹಿಸಿ", bn: "কাজ দিন", ta: "வேலையை ஒப்படையுங்கள்" },
   "Fix the amount": {
@@ -68,7 +68,7 @@ const WHY_3: Record<string, { kn: string; bn: string; ta: string }> = {
     bn: "বড় গ্রাহক",
     ta: "பெரிய வாடிக்கையாளர்",
   },
-  Count: { kn: "ಎಣಿಕೆ", bn: "গণনা", ta: "எண்ணிக்கை" },
+  Count: { kn: "ಎಣಿಕೆ", bn: "সংখ্যা", ta: "எண்ணிக்கை" },
 };
 const h = (hi: string, en: string, whyHi: string, whyEn: string): Hint => ({
   say: { hi, en },

@@ -322,6 +322,22 @@ describe("say", () => {
     expect(init.headers["Content-Type"]).toBeUndefined();
   });
 
+  it("voice: the language the clip is spoken in goes with it, for the speech service", async () => {
+    const blob = new Blob(["clip"], { type: "audio/webm" });
+    const { init } = await sent(
+      "say",
+      [{ screen: "jobs", source: "voice", audio: blob, text: undefined, lang: "kn" }],
+      answer(200, SAVED),
+    );
+    expect(init.body.get("lang")).toBe("kn");
+    const none = await sent(
+      "say",
+      [{ screen: "jobs", source: "voice", audio: blob, text: undefined }],
+      answer(200, SAVED),
+    );
+    expect(none.init.body.has("lang")).toBe(false);
+  });
+
   it("words a new job's heading for a service centre only", async () => {
     const fresh = { ...SAVED, intent: "new_job", card: { ...SAVED.card, is_new: true } };
     const payload = [{ screen: "jobs", source: "typed", text: "Naya job" }];

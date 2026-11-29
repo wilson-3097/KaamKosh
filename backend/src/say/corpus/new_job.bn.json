@@ -1,0 +1,609 @@
+[
+  {
+    "id": "nj_bn_01",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "শর্মাজির ওয়াগনারটা এসেছে, ইঞ্জিন থেকে খটখট আওয়াজ হচ্ছে, নতুন কাজ খুলে দাও",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "known customer, vehicle named picks WagonR over Swift"
+  },
+  {
+    "id": "nj_bn_02",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "নতুন কাজ, ঘোষবাবুর অল্টো, ব্রেক দিলে গাড়ি একদিকে টানছে",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Ghosh babu not in list; Alto belongs to Patel but customer differs"
+  },
+  {
+    "id": "nj_bn_03",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "নতুন কাজ, ব্যানার্জিদার বাড়ি, ফ্যান ঘুরছে, মানে ঘুরছে কিন্তু খুব আস্তে",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Banerjee da, new solo customer, fan slow"
+  },
+  {
+    "id": "nj_bn_04",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "খান সাহেবের স্প্লেন্ডার এল, চেন থেকে খুব আওয়াজ আসছে",
+    "expect": {
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "arrival plus complaint with no 'new job' word; intent left out because Khan's Splendor already has an open job (could be read as update)"
+  },
+  {
+    "id": "nj_bn_05",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "বোসবাবুর বাড়ি, নতুন কাজ, গিজারে জল গরম হচ্ছে না",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "Bose is Bengali and in the solo list"
+  },
+  {
+    "id": "nj_bn_06",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "মেহতাজির স্প্লেন্ডার, চেন খটখট করছে, নতুন জব খোলো",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Mehta ji is not in the team list though Splendor is Khan's"
+  },
+  {
+    "id": "nj_bn_07",
+    "lang": "bn",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "দত্তবাবুর দোকান, এমসিবি বারবার ট্রিপ করছে, নতুন কাজ লেখো",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Dutta babu's shop, MCB trips"
+  },
+  {
+    "id": "nj_bn_08",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "আয়ার বাবুর আই ২০ এসেছে, এসি ঠান্ডা হচ্ছে না, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "i20 written with Bengali digits"
+  },
+  {
+    "id": "nj_bn_09",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "পটেল দার অল্টো, গাড়ির নম্বর ৩১৪১, ক্লাচ শক্ত লাগছে, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "plate last four given, must not become amount"
+  },
+  {
+    "id": "nj_bn_10",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "নতুন কাজ, সরকারবাবুর আই ২০, ব্যাটারি বসে গেছে, স্টার্ট নিচ্ছে না",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Sarkar babu unknown; i20 is Iyer's"
+  },
+  {
+    "id": "nj_bn_11",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "মুখার্জি কাকুর বাড়ি, ২ টো ফ্যান আর একটা সুইচ বোর্ড, সব ঝামেলা করছে, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "count 2 is not an amount"
+  },
+  {
+    "id": "nj_bn_12",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "রায়বাবুর সুইফট, নম্বর ৯৯০১, চাকা পাংচার, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "unknown customer with an unlisted plate"
+  },
+  {
+    "id": "nj_bn_13",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "যাদব জির বাড়ি, ৩ টে টিউব লাইট জ্বলছে না, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "three tube lights, count not money"
+  },
+  {
+    "id": "nj_bn_14",
+    "lang": "bn",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "শর্মাজির গাড়ি এসেছে, ৩০ কিলোমিটার চললেই ইঞ্জিন গরম হয়ে যাচ্ছে, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji with two open jobs and no vehicle named; 30 km not money"
+  },
+  {
+    "id": "nj_bn_15",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "আয়ার বাবুর আই 20 এসেছে, এসি থেকে গরম হাওয়া আসছে, নতুন জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "STT style output"
+  },
+  {
+    "id": "nj_bn_16",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "নতুন কাজ, দাসবাবুর আই 20, হর্ন বাজছে না, আর লাইটও কম",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Das babu unknown"
+  },
+  {
+    "id": "nj_bn_17",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "গুপ্তাজির দোকানে 2 টো সকেট পুড়ে গেছে, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "Gupta ji at the shop, two sockets burnt"
+  },
+  {
+    "id": "nj_bn_18",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "সিং জির বোলেরো, নম্বর 5566, স্টিয়ারিং ভারী লাগছে, নতুন জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "plate digits"
+  },
+  {
+    "id": "nj_bn_19",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "নতুন কাজ, পালবাবুর বাড়ি, মিটার থেকে স্পার্ক হচ্ছে, 3 ফেজ লাইন",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "meter spark, 3 phase"
+  },
+  {
+    "id": "nj_bn_20",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "মন্ডলদার পালসার 220, কিক মারলে স্টার্ট নিচ্ছে না, নতুন কাজ",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "220 is the model, not rupees"
+  },
+  {
+    "id": "nj_bn_21",
+    "lang": "bn",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "জোশি জির পালসার এসেছে, 2 দিন ধরে কোল্ড স্টার্ট হচ্ছে না, জব খোলো",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "2 days is not an amount or due"
+  },
+  {
+    "id": "nj_bn_22",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "থমাস জির অ্যাক্সেস, ব্রেক শু ঘষে গেছে, নিউ জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v9",
+      "amount": null
+    },
+    "note": "brake shoe, Thomas ji"
+  },
+  {
+    "id": "nj_bn_23",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "নিউ জব, সেনবাবুর ডিজায়ার, ক্লাচ প্লেট স্লিপ করছে",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Sen babu unknown; Dzire is Dubey's"
+  },
+  {
+    "id": "nj_bn_24",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "নিউ জব, রায় ম্যাডামের বাড়ি, ইনভার্টার ব্যাটারি ব্যাকআপ দিচ্ছে না",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Roy madam, inverter backup"
+  },
+  {
+    "id": "nj_bn_25",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "ভার্মা জির অ্যাক্টিভা, চেইন সেট থেকে নয়েজ আসছে, নিউ জব এন্ট্রি করো",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v10",
+      "amount": null
+    },
+    "note": "Verma ji has no open job yet"
+  },
+  {
+    "id": "nj_bn_26",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "মেহতা জির বাড়ি, এমসিবি ট্রিপ করছে, ওয়্যারিং চেক করতে হবে, নিউ জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "Mehta ji is in the solo list"
+  },
+  {
+    "id": "nj_bn_27",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "সাহাবাবুর অল্টো, ব্যাটারি ডেড, জাম্প স্টার্টেও নিচ্ছে না, নিউ জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Saha babu unknown"
+  },
+  {
+    "id": "nj_bn_28",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "ব্যানার্জি স্যারের ফ্ল্যাট, গিজারের থার্মোস্ট্যাট ফল্ট, নিউ জব খোলো",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Banerjee sir"
+  },
+  {
+    "id": "nj_bn_29",
+    "lang": "bn",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "নায়ার জির বাড়ি, সুইচ বোর্ড থেকে শক লাগছে, নিউ জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "Nair ji, switch board shock"
+  },
+  {
+    "id": "nj_bn_30",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Ghosh babur Alto, brake pad ghose gechhe, notun job khulo",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Banglish, Ghosh unknown"
+  },
+  {
+    "id": "nj_bn_31",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Sharma ji r Swift ta esechhe, engine e khatkhat awaj, notun job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Swift named so not ambiguous"
+  },
+  {
+    "id": "nj_bn_32",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "notun kaj, Dutta kakur bari, fan ghurche na",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Dutta kaku unknown"
+  },
+  {
+    "id": "nj_bn_33",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Bose babur bari, geyser e jol gorom hocche na, notun job likho",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "known Bose"
+  },
+  {
+    "id": "nj_bn_34",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan saheber Splendor, clutch plate slip korche, notun job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "known Khan"
+  },
+  {
+    "id": "nj_bn_35",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Biswas daar Pulsar, chain set loose hoye gechhe, notun job",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Biswas da unknown"
+  },
+  {
+    "id": "nj_bn_36",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Roy babur dokan, tube light gulo jholche na, notun kaj",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Roy babu unknown"
+  },
+  {
+    "id": "nj_bn_37",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji r Bolero, AC gas leak korche mone hocche, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "known Singh"
+  },
+  {
+    "id": "nj_bn_38",
+    "lang": "bn",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Sharma ji r bari, Sector 12, MCB bar bar trip kore, notun kaj",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c1",
+      "amount": null
+    },
+    "note": "12 is the sector, not money"
+  },
+  {
+    "id": "nj_bn_39",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "পটেল দার Alto, brake pad ঘষে গেছে, new job খোলো",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "known Patel"
+  },
+  {
+    "id": "nj_bn_40",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "নতুন কাজ, ঠাকুরবাবুর WagonR, AC কাজ করছে না",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Thakur babu unknown; WagonR belongs to Sharma"
+  },
+  {
+    "id": "nj_bn_41",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "রাও জির বাড়ি, inverter beep করছে, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "Rao ji"
+  },
+  {
+    "id": "nj_bn_42",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "দুবে জির Dzire, service due, আর সাথে oil leak, নতুন জব",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "Dubey ji, completed job earlier, now new"
+  },
+  {
+    "id": "nj_bn_43",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "নতুন কাজ, কর বাবুর flat, wiring এ short circuit, জলদি আসো",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Kar babu unknown; Hindi word jaldi"
+  },
+  {
+    "id": "nj_bn_44",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "শর্মা জি এসেছেন, গাড়ির engine heat হচ্ছে, job খোলো",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji no vehicle named, two open jobs"
+  },
+  {
+    "id": "nj_bn_45",
+    "lang": "bn",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Dutta দার Bolero, tyre puncture, আর একটু ইয়ে, wheel alignment ও, নতুন job",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "false start 'ie'; Dutta da unknown, Bolero is Singh's"
+  }
+]

@@ -40,7 +40,7 @@ export function decisionOf(card) {
  * reply under the title instead.
  */
 export function SavedView({ response }) {
-  const { undo, dismiss } = useVoice();
+  const { undo, dismiss, commitHeld, cancelHeld } = useVoice();
   const t = useT();
   const pick = usePick();
   const { lang } = useLang();
@@ -143,7 +143,12 @@ export function SavedView({ response }) {
             {t("action.undo")}
           </Button>
         ) : null}
-        <Button onClick={dismiss}>{t("action.ok")}</Button>
+        {response.held ? (
+          <Button variant="outline" onClick={cancelHeld}>
+            {t("action.cancel")}
+          </Button>
+        ) : null}
+        <Button onClick={response.held ? commitHeld : dismiss}>{t("action.ok")}</Button>
       </SheetActions>
     </>
   );

@@ -27,6 +27,8 @@ const INDEPENDENT: Record<string, string> = {
   ओ: "o",
   औ: "au",
   ऑ: "o",
+  ऎ: "e",
+  ऒ: "o",
 };
 const SIGN: Record<string, string> = {
   "ा": "a",
@@ -41,6 +43,8 @@ const SIGN: Record<string, string> = {
   "ौ": "au",
   "ॉ": "o",
   "ॅ": "e",
+  "ॆ": "e",
+  "ॊ": "o",
 };
 const MODIFIER: Record<string, string> = { "ं": "n", "ः": "h" };
 const CONSONANT: Record<string, string> = {
@@ -79,9 +83,56 @@ const CONSONANT: Record<string, string> = {
   ह: "h",
 };
 
+// ---------------------------------------------------------------- Kannada, Bengali and Tamil (a speaker's own script)
+// The Indian scripts share one layout: a letter sits at the same offset from the start of its block in every script,
+// so each is read through the Devanagari tables by shifting its code points. A few letters have no twin and name the
+// Devanagari letter that sounds like them. This is a guess at the sound, never a spelling: names are matched on it
+// (sameStrict, below) and stored in Latin letters, and a native script is never stored in name_spoken.
+
+export type Indic = "kn" | "bn" | "ta";
+const BLOCK_START: [Indic, number][] = [
+  ["bn", 0x980],
+  ["ta", 0xb80],
+  ["kn", 0xc80],
+];
+const SAME_SOUND: Record<string, string> = {
+  "\u0ba9": "न", // Tamil na (alveolar)
+  "\u0bb1": "र", // Tamil ra (trill)
+  "\u0bb3": "ल", // Tamil la (retroflex)
+  "\u0bb4": "ल", // Tamil zha
+  "\u0cb1": "र", // Kannada ra (trill)
+  "\u0cb3": "ल", // Kannada la (retroflex)
+  "\u09ce": "त्", // Bengali khanda ta
+  "\u09f0": "र", // Assamese ra
+};
+const INDIC_RE: Record<Indic, RegExp> = {
+  kn: /\p{Script=Kannada}/u,
+  bn: /\p{Script=Bengali}/u,
+  ta: /\p{Script=Tamil}/u,
+};
+/** The Indian script other than Devanagari a text is written in, or null (Latin, Devanagari and mixed text with none). */
+export function indicScript(s: string): Indic | null {
+  for (const k of ["kn", "bn", "ta"] as const) if (INDIC_RE[k].test(s)) return k;
+  return null;
+}
+/** Any Indian script: a name in it is a transliteration, stored in Latin letters. */
+export const isIndic = (s: string): boolean =>
+  /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Bengali}\p{Script=Tamil}]/u.test(s);
+
+function devaOf(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0;
+    const block = BLOCK_START.find(([, start]) => c >= start && c < start + 0x80);
+    out +=
+      block === undefined ? ch : (SAME_SOUND[ch] ?? String.fromCodePoint(c - block[1] + 0x900));
+  }
+  return out;
+}
+
 /** Devanagari to Latin by a fixed table, lowercased. Approximate by design (no schwa deletion inside a word). */
 export function toLatin(s: string): string {
-  const chars = [...normDeva(s).toLowerCase()];
+  const chars = [...normDeva(devaOf(s)).toLowerCase()];
   let out = "";
   for (const [i, ch] of chars.entries()) {
     const consonant = CONSONANT[ch];
@@ -98,15 +149,171 @@ export function toLatin(s: string): string {
 }
 
 const HONORIFICS = new Set(["ji", "sahab", "bhai"]);
+// What a speaker of Kannada, Bengali or Tamil puts after or before a name, spoken as its own word (in script, Latin
+// after toLatin). Dropped only from a word written in that script, so a customer named Anna in Latin letters is safe.
+const SCRIPT_HONORIFICS = new Set([
+  "ji",
+  "jee",
+  "avaru",
+  "avara",
+  "avarige",
+  "ravaru",
+  "ravara",
+  "babu",
+  "babur",
+  "da",
+  "dada",
+  "kaku",
+  "kakur",
+  "sar",
+  "sir",
+  "syar",
+  "saar",
+  "aya",
+  "ayya",
+  "aiya",
+  "anna",
+  "annan",
+  "gauda",
+  "gaudru",
+  "saheb",
+  "sahab",
+  "bhai",
+  "madam",
+  "avar",
+  "ravar",
+  "sab",
+  "saab",
+  "sahib",
+  "sahip",
+  "chahip",
+  "chahib",
+  "chaheb",
+  "sahebr",
+]);
+// A case ending glued to the last word of a name ("শর্মা জির", "ಶರ್ಮಾಗೆ", "ஷர்மாவின்"), longest first.
+const ENDINGS: Record<Indic, string[]> = {
+  kn: [
+    "ಅವರಿಗೆ",
+    "ಅವರಲ್ಲಿ",
+    "ಅವರಿಂದ",
+    "ರವರಿಗೆ",
+    "ಅವರ",
+    "ಅವರು",
+    "ರವರ",
+    "ಯವರ",
+    "ರಿಗೆ",
+    "ನಿಗೆ",
+    "ಅಲ್ಲಿ",
+    "ದಲ್ಲಿ",
+    "ಇಂದ",
+    "ಯನ್ನು",
+    "ವನ್ನು",
+    "ರನ್ನು",
+    "ನನ್ನು",
+    "ಅನ್ನು",
+    "ಗೆ",
+    "ನ",
+    "ಯ",
+    "ರ",
+    "ಗಳು",
+    "ಗಳ",
+  ],
+  bn: ["য়ের", "েরকে", "ের", "এর", "দের", "কেই", "কে", "তে", "র", "ে"],
+  ta: [
+    "யின்",
+    "ாவுக்கு",
+    "வுக்கு",
+    "ுக்கு",
+    "க்கு",
+    "ாவின்",
+    "வின்",
+    "ின்",
+    "உடைய",
+    "இன்",
+    "ோட",
+    "ிடம்",
+    "இடம்",
+    "ில்",
+    "ஆல்",
+    "ை",
+    "ஐ",
+  ],
+};
+
+/** A word in Kannada, Bengali or Tamil with its case ending taken off, or null when it has none to take off. */
+function withoutEnding(word: string): string | null {
+  const sc = indicScript(word);
+  if (sc === null) return null;
+  for (const e of ENDINGS[sc])
+    if (word.length > e.length + 1 && word.endsWith(e)) return word.slice(0, -e.length);
+  return null;
+}
+
+/** The ways a said name may be written once an ending is off its last word: the text itself first. */
+export function forms(said: string): string[] {
+  const out = [said];
+  const parts = said.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? "";
+  const stem = withoutEnding(last);
+  if (stem !== null) out.push([...parts.slice(0, -1), stem].join(" "));
+  return out;
+}
+
+/** The Latin words of a name, honorifics gone. Text with no Kannada, Bengali or Tamil in it is read exactly as before. */
+function nameWords(s: string): string[] {
+  if (indicScript(s) === null)
+    return toLatin(s)
+      .split(" ")
+      .filter((w) => !HONORIFICS.has(w));
+  const out: string[] = [];
+  for (const token of s.split(/\s+/)) {
+    const own = indicScript(token) !== null;
+    for (const w of toLatin(token).split(" ")) {
+      if (w === "" || HONORIFICS.has(w) || (own && SCRIPT_HONORIFICS.has(w))) continue;
+      // "শর্মাজি": the honorific written into the name
+      const bare = own && w.length > 3 && w.endsWith("ji") ? w.slice(0, -2) : w;
+      // Bengali ওয় is "w" ("ওয়াগন" is "wagon")
+      out.push(indicScript(token) === "bn" ? bare.replace(/oy(?=[aeiou])/g, "w") : bare);
+    }
+  }
+  return out;
+}
 
 /** toLatin, then w to v, ph to f, without the words ji, sahab and bhai, without spaces. */
 export function nameKey(s: string): string {
-  return toLatin(s)
-    .split(" ")
-    .filter((w) => !HONORIFICS.has(w))
-    .join("")
-    .replace(/w/g, "v")
-    .replace(/ph/g, "f");
+  return nameWords(s).join("").replace(/w/g, "v").replace(/ph/g, "f");
+}
+
+/**
+ * The sound of a name, coarse on purpose: a transliteration out of Kannada, Bengali or Tamil only guesses the sound
+ * (Tamil has one letter for k and g, for t and d, for p and b, and one for s, sh, ch and j). Equal sounds, with the
+ * consonants alone, are the same name: "ஷர்மா", "சர்மா" and "Sharma" are all "Srm".
+ */
+export function sound(s: string): string {
+  const key = nameKey(s)
+    .replace(/ao$/, "av")
+    .replace(/(.)\1+/g, "$1");
+  // the vowel a name opens with is not told apart ("Iyer", "ஐயர்"), so a mark stands for it: a name of vowels has a skeleton
+  const head = /^[aeiou]/.test(key) ? "^" : "";
+  return (
+    head +
+    key
+      .replace(/^y/, "j") // the Bengali, Tamil and Kannada letter for y opens "Joshi" and "Yadav" alike
+      .replace(/chh|ch|sh|jh|j|s|z/g, "S")
+      .replace(/kh|gh|g|q|c/g, "k")
+      .replace(/th|dh|d/g, "t")
+      .replace(/bh|ph|b|f|v/g, "p")
+      .replace(/n[gk]h?/g, "n")
+      .replace(/[aeiouhy]/g, "")
+      .replace(/([^S])\1+/g, "$1") // "Swift" and "சுஇபட்" lose the v; two sibilants ("Joshi") stay two
+  );
+}
+
+/** A name said in Kannada, Bengali or Tamil letters is the stored name when their sounds are equal. */
+function sameSound(said: string, stored: string): boolean {
+  const want = sound(stored);
+  return want.length >= 2 && forms(said).some((f) => sound(f) === want);
 }
 
 /** True when the two keys are equal, or the spoken forms are equal (5.5, "strict"). Empty never matches. */
@@ -114,12 +321,42 @@ export function sameStrict(
   said: string,
   stored: { name: string; spoken: string | null; aliases?: readonly string[] },
 ): boolean {
-  const key = nameKey(said);
-  if (key !== "" && key === nameKey(stored.name)) return true;
-  // A spelling the speech service gave for this name, which the shop fixed once (Phase 5).
-  if (key !== "" && stored.aliases?.some((a) => nameKey(a) === key)) return true;
+  const own = indicScript(said) !== null;
+  for (const form of own ? forms(said) : [said]) {
+    const key = nameKey(form);
+    if (key !== "" && key === nameKey(stored.name)) return true;
+    // A spelling the speech service gave for this name, which the shop fixed once (Phase 5).
+    if (key !== "" && stored.aliases?.some((a) => nameKey(a) === key)) return true;
+  }
   const spoken = stored.spoken === null ? "" : normDeva(stored.spoken);
-  return spoken !== "" && normDeva(said) === spoken;
+  if (spoken !== "" && normDeva(said) === spoken) return true;
+  if (!own) return false;
+  // a transliteration only guesses the sound: equal sounds are the name, for the name, its spoken form or an alias
+  return (
+    sameSound(said, stored.name) ||
+    (stored.spoken !== null && sameSound(said, stored.spoken)) ||
+    (stored.aliases?.some((a) => sameSound(said, a)) ?? false)
+  );
+}
+
+/** "Reddi ji": the Latin form of a name said in an Indian script, for a new record. Latin text is returned as said. */
+export function latinName(s: string): string {
+  if (!isIndic(s)) return s.trim();
+  return (
+    forms(s)
+      .slice(-1)[0]
+      ?.split(/\s+/)
+      .flatMap((token) => {
+        const own = indicScript(token) !== null;
+        return toLatin(token)
+          .split(" ")
+          .filter((w) => w !== "" && !(own && SCRIPT_HONORIFICS.has(w) && w !== "ji"));
+      })
+      .map((w) =>
+        ["ji", "sahab", "bhai"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1),
+      )
+      .join(" ") ?? s
+  );
 }
 
 function oneOff(x: string, y: string): boolean {

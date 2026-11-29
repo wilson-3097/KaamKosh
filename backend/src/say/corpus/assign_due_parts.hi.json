@@ -1,0 +1,782 @@
+[
+  {
+    "id": "adp-hi-01",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "शर्मा जी की वैगन आर राजू को दे दो, कल शाम तक चाहिए",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v2",
+      "due": "tomorrow"
+    },
+    "note": "assign to technician Raju (not a customer), due tomorrow evening; WagonR names the job; pure assignment plus due is intent schedule, as in golden c13 and x060"
+  },
+  {
+    "id": "adp-hi-02",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "शर्मा जी की गाड़ी सलीम को दे दो, कल तक",
+    "expect": {
+      "ref": null,
+      "ambiguous": true,
+      "due": "tomorrow"
+    },
+    "note": "Sharma ji has Swift and WagonR open, no vehicle named, so ambiguous; Salim is the technician"
+  },
+  {
+    "id": "adp-hi-03",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "मेहता जी के घर एक्सटेंशन बोर्ड 400 और डोरबेल 250",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 650
+    },
+    "note": "two priced tasks in one sentence add up to 650"
+  },
+  {
+    "id": "adp-hi-04",
+    "lang": "hi",
+    "style": "plain",
+    "ctx": "team",
+    "text": "पटेल जी की ऑल्टो परसों तक देनी है, दीपक को लगा दो",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v6",
+      "due": "day_after"
+    },
+    "note": "parso = day after tomorrow; Deepak is the technician; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-hi-05",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "राव जी के यहाँ स्टेबलाइज़र बदला, साढ़े चार सौ रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 450
+    },
+    "note": "saadhe chaar sau = 450"
+  },
+  {
+    "id": "adp-hi-06",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "सिंह जी की बोलेरो में रेडिएटर पाँच हज़ार और कूलेंट दो सौ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5200
+    },
+    "note": "radiator 5000 plus coolant 200 as two priced items"
+  },
+  {
+    "id": "adp-hi-07",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "नायर जी के घर गीज़र का थर्मोस्टैट आठ सौ में बदला, सौ रुपये कम किए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "discount": 100
+    },
+    "note": "discount 100; amount left out because it is unclear whether 800 is before or after the discount"
+  },
+  {
+    "id": "adp-hi-08",
+    "lang": "hi",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "अय्यर जी की आई ट्वेंटी का स्पार्क प्लग छह सौ और मज़दूरी दो सौ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 800
+    },
+    "note": "parts 600 plus labour 200 make 800"
+  },
+  {
+    "id": "adp-hi-09",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "गुप्ता जी की दुकान में LED पैनल 1800 और एग्ज़ॉस्ट फैन 650",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2450
+    },
+    "note": "Latin LED inside Devanagari, two priced tasks"
+  },
+  {
+    "id": "adp-hi-10",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "दुबे जी की डिज़ायर में साइलेंसर 2200 का लगा, 200 कम लिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "discount": 200
+    },
+    "note": "discount 200; amount left out as before/after discount is unclear"
+  },
+  {
+    "id": "adp-hi-11",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "मेहता जी के घर एमसीबी 180 की आई, 350 लिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "180 is what the part cost the shop, 350 is what the customer paid; 180 must not become the amount"
+  },
+  {
+    "id": "adp-hi-12",
+    "lang": "hi",
+    "style": "digits",
+    "ctx": "team",
+    "text": "थॉमस जी की एक्सेस का सेल्फ मोटर 2800, राजू को दे दिया है, कल दोपहर तक",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 2800,
+      "due": "tomorrow"
+    },
+    "note": "assignment to Raju plus price plus due tomorrow"
+  },
+  {
+    "id": "adp-hi-13",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "सरमा जी की स्विफ्ट सलीम को दे दो",
+    "expect": {
+      "ref": "v1"
+    },
+    "note": "Sarma for Sharma; Swift is named so it is v1; pure assignment, intent left out"
+  },
+  {
+    "id": "adp-hi-14",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "खान साब की स्प्लेंडर में क्लच वायर 150 और ब्रेक लीवर 200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 350
+    },
+    "note": "saab spelling of sahab; two priced parts"
+  },
+  {
+    "id": "adp-hi-15",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "अइयर जी की आई20 परसों तक, दीपक देखेगा",
+    "expect": {
+      "ref": "v4",
+      "due": "day_after"
+    },
+    "note": "Aiyar spelling of Iyer; i20 in Latin-digit form inside Devanagari; assignment is only implied, so intent left out"
+  },
+  {
+    "id": "adp-hi-16",
+    "lang": "hi",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "यदव जी के घर पंखे का रेगुलेटर 150 और स्विच 60",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 210
+    },
+    "note": "Yadav spelled without the aa, as speech to text often gives it"
+  },
+  {
+    "id": "adp-hi-17",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अम्म.. वो पटेल जी की ऑल्टो है ना, वो.. राजू को दे दो, हाँ और कल शाम तक",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v6",
+      "due": "tomorrow"
+    },
+    "note": "fillers around an assignment and a due day; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-hi-18",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "हाँ तो वो राव जी के यहाँ.. अर्थिंग का काम किया, मतलब कुल 900, वो सौ कम कर दिए",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "discount": 100
+    },
+    "note": "discount 100 after fillers; amount left out because it is unclear whether 900 is before or after"
+  },
+  {
+    "id": "adp-hi-19",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "अरे वो जोशी जी की पल्सर, अम्म, पार्ट कल आएगा, तब तक वेटिंग में डाल दो",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "part arrives tomorrow, which is not the job due day, so no due"
+  },
+  {
+    "id": "adp-hi-20",
+    "lang": "hi",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "देखो ना सिंह जी की बोलेरो, एक मिनट, उसका टाइमिंग बेल्ट 3200 और वॉटर पंप 1800, सलीम कर रहा है",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5000
+    },
+    "note": "two priced parts, Salim is the technician and must not be read as a customer"
+  },
+  {
+    "id": "adp-hg-01",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Verma ji ki Activa Deepak ko de do, kal shaam tak chahiye",
+    "expect": {
+      "ref": "v10",
+      "due": "tomorrow"
+    },
+    "note": "assign Deepak, due tomorrow evening; Verma has no open job yet so intent (schedule or new_job) is left out"
+  },
+  {
+    "id": "adp-hg-02",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji ki dukaan mein exhaust fan 650 aur LED panel 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2450
+    },
+    "note": "two priced tasks added"
+  },
+  {
+    "id": "adp-hg-03",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Dubey ji ki Dzire ka silencer badla, 2200, parso tak delivery",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "due": "day_after"
+    },
+    "note": "price plus due day after tomorrow"
+  },
+  {
+    "id": "adp-hg-04",
+    "lang": "hinglish",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Thomas ji ki Access Salim dekhega",
+    "expect": {
+      "ref": "v9"
+    },
+    "note": "pure assignment, Salim is the technician; intent left out"
+  },
+  {
+    "id": "adp-hg-05",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Nair ji ke ghar geyser ka thermostat badla, aath sau, sau rupaye kam kar diye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "discount": 100
+    },
+    "note": "discount 100; amount left out, before or after discount unclear"
+  },
+  {
+    "id": "adp-hg-06",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Singh ji ki Bolero mein radiator paanch hazaar aur coolant do sau",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5200
+    },
+    "note": "two priced items"
+  },
+  {
+    "id": "adp-hg-07",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Rao ji ke yahan stabilizer badla, saadhe chaar sau rupaye, MCB ka dedh sau alag",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 600
+    },
+    "note": "450 plus 150 extra; alag means in addition"
+  },
+  {
+    "id": "adp-hg-08",
+    "lang": "hinglish",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji ki i20 mein spark plug chhe sau aur labour do sau",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 800
+    },
+    "note": "parts plus labour as two priced items"
+  },
+  {
+    "id": "adp-hg-09",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Khan sahab ki Splendor ka clutch wire 150 aur brake lever 200, Raju ko diya hai",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 350
+    },
+    "note": "two priced parts plus assignment to Raju"
+  },
+  {
+    "id": "adp-hg-10",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Mehta ji ke ghar MCB 180 ka aaya, 350 liye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "180 is the shop's parts cost, 350 is what the customer paid; the amount is 350"
+  },
+  {
+    "id": "adp-hg-11",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Patel ji ki Alto 3800 hua, 800 kam kiye, kal tak ready",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "discount": 800,
+      "due": "tomorrow"
+    },
+    "note": "discount 800 and due tomorrow; amount left out"
+  },
+  {
+    "id": "adp-hg-12",
+    "lang": "hinglish",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Yadav ji ke ghar cooler pump 450 aur motor winding 900",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1350
+    },
+    "note": "two priced tasks"
+  },
+  {
+    "id": "adp-hg-13",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji ki Swift Raju ko do",
+    "expect": {
+      "ref": "v1"
+    },
+    "note": "Sarma for Sharma; Swift named so v1; pure assignment, intent left out"
+  },
+  {
+    "id": "adp-hg-14",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Joshi ji ki Pulser Salim ko dedo, parso tak",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v5",
+      "due": "day_after"
+    },
+    "note": "Pulser spelling, assignment and due day after tomorrow; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-hg-15",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Yaadav ji ke yahan doorbell 250 aur switch 60",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 310
+    },
+    "note": "Yaadav spelling; two priced items"
+  },
+  {
+    "id": "adp-hg-16",
+    "lang": "hinglish",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab ki Splender mein carburettor saaf, 400, Deepak ne kiya",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 400
+    },
+    "note": "saab and Splender spellings; Deepak did the work, he is not the customer"
+  },
+  {
+    "id": "adp-hg-17",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "umm woh Patel ji ki Alto hai na, usko Raju ko de do, aur haan kal shaam tak",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v6",
+      "due": "tomorrow"
+    },
+    "note": "fillers, assignment, due tomorrow evening; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-hg-18",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "haan toh woh Bose ji ke ghar, matlab earthing ka kaam, 1200, aur sau kam kar diye",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "discount": 100
+    },
+    "note": "discount 100; amount left out, before or after discount unclear"
+  },
+  {
+    "id": "adp-hg-19",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "arre woh Singh ji ki Bolero, ek minute, timing belt 3200 aur water pump 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5000
+    },
+    "note": "two priced parts after fillers"
+  },
+  {
+    "id": "adp-hg-20",
+    "lang": "hinglish",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Sharma ji ki gaadi Salim ko de do, kal tak",
+    "expect": {
+      "ref": null,
+      "ambiguous": true,
+      "due": "tomorrow"
+    },
+    "note": "Sharma ji has two open jobs and no vehicle is named, so ambiguous"
+  },
+  {
+    "id": "adp-en-01",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Give Sharma ji's WagonR to Raju, needed by tomorrow evening",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v2",
+      "due": "tomorrow"
+    },
+    "note": "assignment plus due tomorrow; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-en-02",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Dubey ji's Dzire silencer replaced, 2200, deliver day after tomorrow",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "due": "day_after"
+    },
+    "note": "price plus due day after tomorrow"
+  },
+  {
+    "id": "adp-en-03",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Gupta ji's shop, exhaust fan 650 and LED panel 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2450
+    },
+    "note": "two priced tasks added"
+  },
+  {
+    "id": "adp-en-04",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "solo",
+    "text": "Mehta ji's house, MCB came for 180, I took 350",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "payment": "received"
+    },
+    "note": "180 is the part's cost to the shop, 350 is what was taken from the customer"
+  },
+  {
+    "id": "adp-en-05",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Singh ji's Bolero radiator five thousand and coolant two hundred",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5200
+    },
+    "note": "two priced items in number words"
+  },
+  {
+    "id": "adp-en-06",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "Rao ji stabilizer replaced, four fifty, MCB one fifty extra",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "amount": 600
+    },
+    "note": "Indian English short numbers, 450 plus 150"
+  },
+  {
+    "id": "adp-en-07",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Iyer ji's i20 spark plugs six hundred plus labour two hundred, one hundred less",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "discount": 100
+    },
+    "note": "discount 100; amount left out, before or after discount unclear"
+  },
+  {
+    "id": "adp-en-08",
+    "lang": "en",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "Khan sahab's Splendor needs a new chain sprocket, fifteen hundred, give it to Salim",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 1500
+    },
+    "note": "quote of 1500 plus assignment; amount kind left out"
+  },
+  {
+    "id": "adp-en-09",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "solo",
+    "text": "Yadav ji's cooler pump 450 and motor winding 900",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 1350
+    },
+    "note": "two priced tasks"
+  },
+  {
+    "id": "adp-en-10",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Patel ji's Alto 3800, gave 800 discount, ready by tomorrow",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "discount": 800,
+      "due": "tomorrow"
+    },
+    "note": "discount 800 and due tomorrow"
+  },
+  {
+    "id": "adp-en-11",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Joshi ji's Pulsar, part arriving day after tomorrow, Deepak will fit it",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "the part arrives day after tomorrow, not necessarily the job due day, so no due; style relabelled from digits because the text has no digits"
+  },
+  {
+    "id": "adp-en-12",
+    "lang": "en",
+    "style": "digits",
+    "ctx": "team",
+    "text": "Thomas ji's Access self motor 2800, advance 1000 received",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 2800,
+      "paid_now": 1000
+    },
+    "note": "price with an advance taken now"
+  },
+  {
+    "id": "adp-en-13",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Sarma ji's Swift to Raju",
+    "expect": {
+      "ref": "v1"
+    },
+    "note": "Sarma for Sharma; Swift named; pure assignment, intent left out"
+  },
+  {
+    "id": "adp-en-14",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "team",
+    "text": "Khan saab Splendor, clutch cable 150, brake lever 200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 350
+    },
+    "note": "saab spelling; two priced parts"
+  },
+  {
+    "id": "adp-en-15",
+    "lang": "en",
+    "style": "name_variant",
+    "ctx": "solo",
+    "text": "Yaadav ji, doorbell 250 and switch 60",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 310
+    },
+    "note": "Yaadav spelling; two priced items"
+  },
+  {
+    "id": "adp-en-16",
+    "lang": "en",
+    "style": "plain",
+    "ctx": "team",
+    "text": "Mishra ji's Innova, Raju will do the AC, 3000 estimate",
+    "expect": {
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 3000,
+      "amount_kind": "estimate"
+    },
+    "note": "Mishra ji is not in the shop list; intent left out because it could be a new job; style relabelled from name_variant because Mishra is an unknown customer, not a spelling of a known one"
+  },
+  {
+    "id": "adp-en-17",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Umm so Patel ji's Alto, you know, give it to Raju, and by tomorrow evening only",
+    "expect": {
+      "intent": "schedule",
+      "ref": "v6",
+      "due": "tomorrow"
+    },
+    "note": "fillers and Indian English 'only'; assignment plus due tomorrow; pure assignment plus due is intent schedule"
+  },
+  {
+    "id": "adp-en-18",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "solo",
+    "text": "Okay so Bose ji's place, earthing work, 1200, I reduced hundred",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c5",
+      "discount": 100
+    },
+    "note": "discount 100; amount left out, before or after discount unclear"
+  },
+  {
+    "id": "adp-en-19",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Actually Singh ji's Bolero, one second, timing belt 3200 and water pump 1800",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 5000
+    },
+    "note": "two priced parts after fillers"
+  },
+  {
+    "id": "adp-en-20",
+    "lang": "en",
+    "style": "fillers",
+    "ctx": "team",
+    "text": "Sharma ji's car to Salim, by tomorrow",
+    "expect": {
+      "ref": null,
+      "ambiguous": true,
+      "due": "tomorrow"
+    },
+    "note": "two open Sharma ji jobs, no vehicle named, so ambiguous"
+  }
+]

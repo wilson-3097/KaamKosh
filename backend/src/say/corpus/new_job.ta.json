@@ -1,0 +1,587 @@
+[
+  {
+    "id": "nj_ta_01",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "புது ஜாப், சர்மா ஜி ஸ்விஃப்ட், ப்ரேக்ல சத்தம் வருது",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "existing customer, vehicle named"
+  },
+  {
+    "id": "nj_ta_03",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "புது வேலை, குப்தா ஜி வீட்டுல ஃபேன் சுத்த மாட்டேங்குது",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "electrician, fan"
+  },
+  {
+    "id": "nj_ta_04",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "அ... மேத்தா ஜி வீட்டுல கீஸர் தண்ணி சூடாகல, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "false start, geyser"
+  },
+  {
+    "id": "nj_ta_05",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "புது ஜாப் எழுது, படேல் ஜி ஆல்டோ, ஏசி குளிரவே இல்ல",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "AC not cooling"
+  },
+  {
+    "id": "nj_ta_06",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "புது ஜாப், ரவி அண்ணா பல்சர், கிளட்ச் வழுக்குது",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Ravi, Pulsar belongs to Joshi so no vehicle match"
+  },
+  {
+    "id": "nj_ta_07",
+    "lang": "ta",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "புது கஸ்டமர், முருகன் அண்ணா வீடு, மெயின் போர்டுல பொறி வருது, ஜாப் ஓபன் பண்ணு",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Murugan, sparks at main board"
+  },
+  {
+    "id": "nj_ta_08",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "புது ஜாப், ஐயர் ஜி ஐ ட்வென்டி, நம்பர் ௭௭௮௮, ஏசி சரியா இல்ல",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "Tamil digits are plate last 4, not money"
+  },
+  {
+    "id": "nj_ta_09",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "நாயர் சார் வீடு, ௨ டியூப் லைட் எரியல, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "2 is a quantity of tube lights"
+  },
+  {
+    "id": "nj_ta_10",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "சிங் ஜி பொலேரோ, ௫௫௬௬, இன்ஜின் ரொம்ப சூடாகுது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "plate digits in Tamil numerals"
+  },
+  {
+    "id": "nj_ta_11",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "ராவ் ஜி வீட்டுல ௩ ஸ்விட்ச் வேலை செய்யல, புது வேலை போடுங்க",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "3 switches, quantity not money"
+  },
+  {
+    "id": "nj_ta_12",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "புது கார், ஸ்விஃப்ட் ௯௦௯௦, செல்வம் சார் வண்டி, ஸ்டார்ட் ஆகல",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Selvam; plate 9090 is Joshi's Pulsar plate but the vehicle is a Swift for a new name, so it must not match v5"
+  },
+  {
+    "id": "nj_ta_13",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "லட்சுமி அக்கா வீடு, ௪ ஃபேன் ரெகுலேட்டர் பழுது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Lakshmi, 4 fan regulators"
+  },
+  {
+    "id": "nj_ta_14",
+    "lang": "ta",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "தாமஸ் ஐயா ஆக்சஸ் ௮௮௧௦, பேட்டரி டவுனாகுது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v9",
+      "amount": null
+    },
+    "note": "plate 8810 in Tamil digits"
+  },
+  {
+    "id": "nj_ta_15",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "புது ஜாப் வர்மா ஜி ஆக்டிவா, 5678, செல்ஃப் ஸ்டார்ட் ஆகல",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v10",
+      "amount": null
+    },
+    "note": "Verma ji has no open job; 5678 is the plate"
+  },
+  {
+    "id": "nj_ta_16",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "சர்மா ஜி வேகன் ஆர் 4321 க்கு புது ஜாப், கிளட்ச்ல பிரச்சனை",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v2",
+      "amount": null
+    },
+    "note": "4321 is the plate, not rupees"
+  },
+  {
+    "id": "nj_ta_17",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "போஸ் ஜி வீடு, 2 ஃபேன் சத்தம் போடுது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "quantity 2"
+  },
+  {
+    "id": "nj_ta_18",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "யாதவ் ஜி வீட்டுல எம்சிபி 2 தடவ ட்ரிப் ஆச்சு, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "2 times, not money"
+  },
+  {
+    "id": "nj_ta_19",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "துபே ஜி டிசையர் 6021, ஏசி கேஸ் லீக் ஆகுது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "plate 6021"
+  },
+  {
+    "id": "nj_ta_20",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "புது ஜாப், பாபு அண்ணா ஆல்டோ 7345, டயர் பஞ்சர்",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Babu, plate not in list"
+  },
+  {
+    "id": "nj_ta_21",
+    "lang": "ta",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "கணேசன் சார் வீடு, 1 டியூப் லைட் எரியல, ஒயரிங்ல ஷாக் அடிக்குது, புது ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Ganesan, wiring shock"
+  },
+  {
+    "id": "nj_ta_22",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "நியூ ஜாப் ஜோஷி ஜி பல்சர், கிளட்ச் ப்ளேட் ஸ்லிப் ஆகுது",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "clutch plate slipping"
+  },
+  {
+    "id": "nj_ta_23",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "சர்மா ஜி ஸ்விஃப்ட், ப்ரேக் பேட் நாய்ஸ், நியூ ஜாப் ஓபன் பண்ணு",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "brake pad noise"
+  },
+  {
+    "id": "nj_ta_24",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நியூ ஜாப், குப்தா ஜி ஹவுஸ், இன்வெர்ட்டர் பேட்டரி பேக்கப் இல்ல",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "inverter backup"
+  },
+  {
+    "id": "nj_ta_25",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "மெஹ்தா ஜி ஹோம், எம்சிபி ட்ரிப் ஆகுது, நியூ ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c3",
+      "amount": null
+    },
+    "note": "MCB tripping"
+  },
+  {
+    "id": "nj_ta_26",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "பட்டேல் சார் ஆல்டோ ஏசி கேஸ் லோ, ஜாப் கார்டு ஓபன் பண்ணு",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v6",
+      "amount": null
+    },
+    "note": "AC gas low"
+  },
+  {
+    "id": "nj_ta_27",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "team",
+    "text": "நியூ கஸ்டமர், ராஜன் சார் ஆக்டிவா, டயர் பஞ்சர், நியூ ஜாப்",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Rajan, Activa but not Verma"
+  },
+  {
+    "id": "nj_ta_28",
+    "lang": "ta",
+    "style": "english_words",
+    "ctx": "solo",
+    "text": "நியூ கஸ்டமர் சுரேஷ் ஜி, ஸ்விட்ச் போர்டு பர்ன் ஆயிடுச்சு, ஜாப் ஸ்டார்ட் பண்ணு",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Suresh, switch board burnt"
+  },
+  {
+    "id": "nj_ta_29",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "new job, Sharma ji Swift, brake la sound varuthu",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "nj_ta_30",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Khan sahab Splendor, chain noise, pudhu job podu",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "nj_ta_31",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "pudhu velai, Rao ji veetula fan suthala",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c7",
+      "amount": null
+    },
+    "note": "Tanglish, fan not rotating"
+  },
+  {
+    "id": "nj_ta_32",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Nair sir veetla geyser heat aagala, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "nj_ta_33",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "Singh ji Bolero la engine heat aaguthu, new job open pannu",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v7",
+      "amount": null
+    },
+    "note": "Tanglish"
+  },
+  {
+    "id": "nj_ta_34",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "team",
+    "text": "pudhu job, Murugan anna Pulsar, clutch slip aaguthu",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Tanglish, new customer Murugan"
+  },
+  {
+    "id": "nj_ta_35",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Kavitha akka veetula wiring la shock adikkuthu, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Tanglish, new customer Kavitha"
+  },
+  {
+    "id": "nj_ta_36",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "புது job, Iyer ji i20, AC cooling இல்ல",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "nj_ta_37",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Bose ji வீட்டுல fan சத்தம், new job போடு",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "nj_ta_38",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Thomas ji Access, battery டவுன், புது job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v9",
+      "amount": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "nj_ta_39",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Verma ji Activa செல்ஃப் start ஆகல, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v10",
+      "amount": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "nj_ta_40",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "Yadav ji வீடு, switch board-ல spark, புது job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "mixed, case ending -ல on English word"
+  },
+  {
+    "id": "nj_ta_41",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "Dubey ji Dzire, clutch plate ஸ்லிப்பு, job card போடு",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "mixed"
+  },
+  {
+    "id": "nj_ta_42",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "new customer, செல்வி மேடம் Alto, tyre puncture அடிக்கடி ஆகுது, job open",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "mixed, new customer Selvi"
+  },
+  {
+    "id": "nj_ta_43",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "solo",
+    "text": "புது customer, Anand sir வீடு, inverter beep பண்ணுது, job போடு",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "mixed, new customer Anand"
+  },
+  {
+    "id": "nj_ta_44",
+    "lang": "ta",
+    "style": "mixed",
+    "ctx": "team",
+    "text": "புது job சர்மா ஜி, ஆயில் லீக் ஆகுது",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "ambiguous": true
+    },
+    "note": "Sharma ji has Swift and WagonR, no vehicle named"
+  },
+  {
+    "id": "nj_ta_45",
+    "lang": "ta",
+    "style": "latin",
+    "ctx": "solo",
+    "text": "Sharma ji Sector 12 veetla, uh, fan regulator pochu, new job",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c1",
+      "amount": null
+    },
+    "note": "Tanglish, false start, solo Sharma ji"
+  }
+]

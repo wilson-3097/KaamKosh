@@ -155,8 +155,12 @@ export const api = {
    * @param {import("./types.js").SayRequest} request
    * @returns {Promise<import("./types.js").SayResponse>}
    */
-  say: ({ screen, source, text, audio, job_id, create, client_id }) =>
-    call("say", [{ screen, source, text, audio, job_id, create }], true, client_id),
+  say: ({ screen, source, text, audio, job_id, create, lang, hold, client_id }) =>
+    call("say", [{ screen, source, text, audio, job_id, create, lang, hold }], true, client_id),
+  /** Save a held sentence now. @returns {Promise<import("./types.js").SayResponse | null>} */
+  commitHeld: (id) => call("commitHeld", [id]),
+  /** Drop a held sentence. @returns {Promise<import("./types.js").SayResponse | null>} */
+  cancelHeld: (id) => call("cancelHeld", [id]),
   /** @returns {Promise<import("./types.js").SayResponse>} */
   undo: () => call("undo", [], true),
   /** @returns {Promise<import("./types.js").ManagerSummary | import("./types.js").SoloSummary>} */
