@@ -58,6 +58,7 @@ export default {
 
     "w.ask.subtitle": "अपने काम और पैसे के सवाल · पिछले 50 रखे जाते हैं",
     "ask.ex.title": "ये पूछकर देखिए",
+    "ask.hero": "अपने काम और पैसे के बारे में पूछिए",
     "ask.ex.solo.earned.title": "पिछले महीने की कमाई",
     "ask.ex.solo.earned.q": "Pichhle mahine kitna kamaya?",
     "ask.ex.solo.owed.title": "किसका पैसा बाक़ी है",
@@ -168,6 +169,7 @@ export default {
 
     "w.ask.subtitle": "Questions about your own work and money · last 50 kept",
     "ask.ex.title": "Try asking",
+    "ask.hero": "Ask about your work and money",
     "ask.ex.solo.earned.title": "Last month's billing",
     "ask.ex.solo.earned.q": "Pichhle mahine kitna kamaya?",
     "ask.ex.solo.owed.title": "Who owes me money",

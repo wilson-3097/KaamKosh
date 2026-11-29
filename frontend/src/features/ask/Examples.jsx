@@ -22,16 +22,19 @@ const SETS = {
 
 const GRID = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: "10px",
+  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+  gap: "12px",
+  width: "100%",
+  maxWidth: "680px",
 };
 const CARD = {
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
   gap: "6px",
-  padding: "14px",
+  padding: "16px",
   textAlign: "left",
+  minHeight: "96px",
   border: "1px solid var(--line)",
   borderRadius: "12px",
   background: "var(--surface)",
@@ -41,7 +44,6 @@ const CARD = {
 };
 const TITLE = { fontSize: "15px", fontWeight: "600" };
 const QUESTION = { fontSize: "14px", color: "var(--ink-muted)", lineHeight: "1.4" };
-const HEAD = { fontSize: "14px", fontWeight: "500", color: "var(--ink-muted)", margin: "0" };
 
 /** @param {{ onPick: (text: string) => void, busy?: boolean }} props */
 export default function Examples({ onPick, busy = false }) {
@@ -51,9 +53,8 @@ export default function Examples({ onPick, busy = false }) {
   return (
     <section
       aria-label={t("ask.ex.title")}
-      style={{ display: "flex", flexDirection: "column", gap: "10px" }}
+      style={{ display: "flex", justifyContent: "center", width: "100%" }}
     >
-      <h2 style={HEAD}>{t("ask.ex.title")}</h2>
       <div style={GRID}>
         {SETS[kind].map(([id, icon]) => {
           const question = t(`ask.ex.${kind}.${id}.q`);

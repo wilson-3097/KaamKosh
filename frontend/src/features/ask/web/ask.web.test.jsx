@@ -188,7 +188,7 @@ describe("WebAsk", () => {
     const button = await screen.findByRole("button", { name: "Earlier questions (2)" });
     expect(parts()).toHaveLength(0);
     expect(screen.queryByRole("navigation", { name: "Hide earlier questions" })).toBeNull();
-    expect(screen.getByText(/Ask something new/)).toBeTruthy();
+    expect(screen.getByText("Ask about your work and money")).toBeTruthy();
     fireEvent.click(button);
     const pane = screen.getByRole("navigation", { name: "Hide earlier questions" });
     expect(parts()).toHaveLength(0);
@@ -203,7 +203,7 @@ describe("WebAsk", () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: [] });
     const spy = vi.spyOn(api, "ask");
     show();
-    expect(await screen.findByText("Try asking")).toBeTruthy();
+    expect(await screen.findByText("Ask about your work and money")).toBeTruthy();
     expect(screen.getByText("My best customers")).toBeTruthy();
     expect(screen.queryByText("Work by technician")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Who owes me money/ }));
@@ -433,9 +433,7 @@ describe("WebAsk", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(parts()).toHaveLength(0));
-    expect(
-      screen.getByText("Nothing asked yet. Ask about your work and money below."),
-    ).toBeTruthy();
+    expect(screen.getByText("Ask about your work and money")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
     expect((await api.chat()).messages).toEqual([]);
   });
@@ -532,9 +530,7 @@ describe("WebAsk", () => {
     show();
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(
-      await screen.findByText("Nothing asked yet. Ask about your work and money below."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Ask about your work and money")).toBeTruthy();
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

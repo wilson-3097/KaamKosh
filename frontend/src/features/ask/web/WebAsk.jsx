@@ -6,16 +6,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
-import {
-  EmptyLine,
-  ErrorLine,
-  LoadFailed,
-  StillBlocks,
-} from "@/features/hisaab/web/hisaabParts.jsx";
+import { ErrorLine, LoadFailed, StillBlocks } from "@/features/hisaab/web/hisaabParts.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
@@ -31,6 +27,32 @@ import HistoryPane from "./HistoryPane.jsx";
 import ScopeCards from "./ScopeCards.jsx";
 
 const ENGINES = { recognition: startRecognition, recorder: startRecorder };
+const HERO = {
+  flex: "1",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "20px",
+  padding: "24px 0",
+};
+const HERO_ICON = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: "44px",
+  height: "44px",
+  borderRadius: "999px",
+  background: "var(--primary-soft)",
+};
+const HERO_TITLE = { margin: "0", fontSize: "20px", fontWeight: "600", textAlign: "center" };
+// the thread fills the page and the composer sits under it, at the bottom of the window
+const PAGE = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "16px",
+  minHeight: "calc(100vh - 230px)",
+};
 const THREAD = { display: "flex", flexDirection: "column", gap: "14px" };
 
 /** The words of a failed send. */
@@ -244,13 +266,16 @@ export default function WebAsk() {
     thread = <StillBlocks heights={[44, 140, 44, 220]} label={t("w.ask.loading")} />;
   } else {
     thread = (
-      <div style={THREAD}>
+      <div style={{ ...THREAD, flex: "1" }}>
         {pairs.map(showMessage)}
         {messages.length === 0 && !ask.isPending && !listening ? (
-          <>
-            <EmptyLine>{t(earlier.length ? "w.ask.fresh" : "w.ask.empty")}</EmptyLine>
+          <div style={HERO}>
+            <span style={HERO_ICON}>
+              <Icon name="sparkle" size={22} stroke="var(--primary)" strokeWidth={1.75} />
+            </span>
+            <h2 style={HERO_TITLE}>{t("ask.hero")}</h2>
             <Examples onPick={send} busy={ask.isPending} />
-          </>
+          </div>
         ) : null}
         {messages.map(showMessage)}
         {listening ? <ListeningLine /> : null}
@@ -270,29 +295,33 @@ export default function WebAsk() {
       <WPageHead title={t("nav.ask")} subtitle={t("w.ask.subtitle")} actions={clearButton} />
       <WColumns>
         <WMain>
-          <div style={{ display: "flex", gap: "16px", alignItems: "flex-start" }}>
-            {historyOpen ? (
-              <HistoryPane
-                questions={questions}
-                shown={shown}
-                onToggle={toggle}
-                label={t("ask.earlier.hide")}
-              />
-            ) : null}
-            <div style={{ flex: "1", minWidth: "0" }}>{thread}</div>
+          <div style={PAGE}>
+            <div style={{ display: "flex", gap: "16px", alignItems: "stretch", flex: "1" }}>
+              {historyOpen ? (
+                <HistoryPane
+                  questions={questions}
+                  shown={shown}
+                  onToggle={toggle}
+                  label={t("ask.earlier.hide")}
+                />
+              ) : null}
+              <div style={{ flex: "1", minWidth: "0", display: "flex", flexDirection: "column" }}>
+                {thread}
+              </div>
+            </div>
+            <AskComposer
+              inputRef={inputRef}
+              value={draft}
+              onChange={setDraft}
+              onSubmit={() => send(draft)}
+              onMic={toggleMic}
+              recording={listening}
+              busy={ask.isPending}
+            />
+            {ask.isError ? <ErrorLine>{t(failureKey(ask.error))}</ErrorLine> : null}
+            {micFailed ? <ErrorLine>{t(micFailed)}</ErrorLine> : null}
+            {clear.isError ? <ErrorLine>{t(failureKey(clear.error))}</ErrorLine> : null}
           </div>
-          <AskComposer
-            inputRef={inputRef}
-            value={draft}
-            onChange={setDraft}
-            onSubmit={() => send(draft)}
-            onMic={toggleMic}
-            recording={listening}
-            busy={ask.isPending}
-          />
-          {ask.isError ? <ErrorLine>{t(failureKey(ask.error))}</ErrorLine> : null}
-          {micFailed ? <ErrorLine>{t(micFailed)}</ErrorLine> : null}
-          {clear.isError ? <ErrorLine>{t(failureKey(clear.error))}</ErrorLine> : null}
         </WMain>
         <WSide>
           <ScopeCards />
