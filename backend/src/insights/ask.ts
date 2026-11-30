@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // The chat's steps of design 6.7 (P1 item 11): read the question (the model, else askRules.ts), check the query,
 // resolve its period, count it with metrics.ts, word the answer from replies 40 to 50, and check every number in
 // the line against the count. The model only reads: it never picks a chart, writes a number or words a reply.
@@ -210,7 +210,7 @@ export function label(
   days: Days,
   today: string,
   cut = false,
-): { hi: string; en: string; kn: string; bn: string; ta: string } {
+): { hi: string; en: string; kn: string; bn: string; ta: string; mr: string; te: string } {
   const year = today.slice(0, 4);
   const part = (day: string, withMonth = true) => {
     const [y, m, d] = day.split("-").map(Number) as [number, number, number];
@@ -234,6 +234,8 @@ export function label(
         kn: `${a.kn} ರಿಂದ`,
         bn: `${a.bn} থেকে`,
         ta: `${a.ta} முதல்`,
+        mr: `${a.mr} पासून`,
+        te: `${a.te} నుండి`,
       };
     return {
       en: `${a.en} – ${b.en}`,
@@ -241,6 +243,8 @@ export function label(
       kn: `${a.kn} ರಿಂದ ${b.kn} ವರೆಗೆ`,
       bn: `${a.bn} থেকে ${b.bn} পর্যন্ত`,
       ta: `${a.ta} முதல் ${b.ta} வரை`,
+      mr: `${a.mr} ते ${b.mr}`,
+      te: `${a.te} నుండి ${b.te} వరకు`,
     };
   }
   const month = days.from.slice(0, 7);
@@ -316,6 +320,8 @@ const period = (days: Days, today: string, cut = false): Period => {
     label_kn: l.kn,
     label_bn: l.bn,
     label_ta: l.ta,
+    label_mr: l.mr,
+    label_te: l.te,
   };
 };
 
@@ -545,10 +551,16 @@ async function table(
                   : "बिना payment",
             en: top.label === "none" ? "no payment noted" : top.label,
             ...(top.label === "received"
-              ? { kn: "ಬಂದಿರುವ", bn: "পাওয়া", ta: "வந்த" }
+              ? { kn: "ಬಂದಿರುವ", bn: "পাওয়া", ta: "வந்த", mr: "मिळालेले", te: "వచ్చిన" }
               : top.label === "pending"
-                ? { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி" }
-                : { kn: "ಪಾವತಿ ಇಲ್ಲದ", bn: "পেমেন্ট ছাড়া", ta: "பேமெண்ட் இல்லாத" }),
+                ? { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி", mr: "बाकी", te: "బాకీ" }
+                : {
+                    kn: "ಪಾವತಿ ಇಲ್ಲದ",
+                    bn: "পেমেন্ট ছাড়া",
+                    ta: "பேமெண்ட் இல்லாத",
+                    mr: "पेमेंटशिवाय",
+                    te: "పేమెంట్ లేని",
+                  }),
           }
         : { hi: top.label, en: top.label };
   return { reply: reply.r43(p, name, top.value, top.jobs), result };
@@ -589,7 +601,7 @@ export function strayNumber(
   period?: Period,
 ): string | null {
   const ok = allowedNumbers(result, period);
-  for (const text of [line.hi, line.en, line.kn, line.bn, line.ta])
+  for (const text of [line.hi, line.en, line.kn, line.bn, line.ta, line.mr, line.te])
     for (const n of numbersIn(text ?? "")) if (!ok.has(n)) return String(n);
   return null;
 }

@@ -82,8 +82,9 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
+import { marathiToHindiEndings } from "./marathi.ts";
 import { readAmounts, readTasks } from "./multitask.ts";
-import { isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
+import { indicScript, isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
 import {
   findNumbers,
   MAX_AMOUNT,
@@ -117,6 +118,12 @@ const DUE_VALUE = new Map([
   ["parson", "day_after"],
   ["parso", "day_after"],
   ["परसों", "day_after"],
+  // Telugu
+  ["ఈరోజు", "today"],
+  ["ఇవాళ", "today"],
+  ["ఇవ్వాళ", "today"],
+  ["రేపు", "tomorrow"],
+  ["ఎల్లుండి", "day_after"],
 ]);
 // Words that are never part of a new name or a new vehicle
 const KNOWN_WORDS: Phrase[][] = [
@@ -172,6 +179,8 @@ function windowMatch(
         .slice(i, i + len)
         .map((t) => t.text)
         .join(" ");
+      // a Telugu word of the lexicon is never a name by sound ("చేశా" sounds like Joshi, "డబ్బు" like Dubey)
+      if (len === 1 && indicScript(said) === "te" && isKnownWord(tokens, i)) continue;
       if (sameStrict(said, { name, spoken, aliases })) return { start: i, end: i + len };
     }
   }
@@ -1510,6 +1519,7 @@ function clauseHasContent(toks: Tok[], rem: number[], status: Set<number>): bool
 type Read = ReturnType<typeof read>;
 
 function read(raw: string, ctx: ParseCtx) {
+  raw = marathiToHindiEndings(raw, ctx); // Marathi endings read as the Hindi words below
   // "abhi 350 diye": the amount stands between the two words of "abhi diye", a received phrase; say it in that order
   const text = raw.replace(
     /(?<![\p{L}\p{N}])(abhi|अभी)\s+(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupay|rs\.?|₹|रुपये)?\s+(diye|diya|liye|liya|mile|mila|दिए|दिया|लिए|लिया|मिले|मिला)(?![\p{L}\p{N}])/giu,

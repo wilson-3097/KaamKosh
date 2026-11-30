@@ -24,8 +24,8 @@ const MONTHS = {
   ],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
-// hi and en keep the tables above; kn, bn and ta come from Intl, always with Latin digits.
-const LOCALES = { kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
+// hi and en keep the tables above; kn, bn, ta, mr and te come from Intl, always with Latin digits.
+const LOCALES = { kn: "kn-IN", bn: "bn-IN", ta: "ta-IN", mr: "mr-IN", te: "te-IN" };
 const formatters = new Map();
 function intl(lang, d, options) {
   const key = lang + JSON.stringify(options);
@@ -40,7 +40,7 @@ function intl(lang, d, options) {
   }
   return formatter.format(d);
 }
-// kn, bn and ta: short weekday and month names from Intl, so every WEEKDAYS[lang] and MONTHS[lang] below answers.
+// kn, bn, ta, mr and te: short weekday and month names from Intl, so every WEEKDAYS[lang] and MONTHS[lang] below answers.
 for (const lang of Object.keys(LOCALES)) {
   // 1 Nov 2026 is a Sunday
   WEEKDAYS[lang] = Array.from({ length: 7 }, (_, i) =>
@@ -56,6 +56,8 @@ const WORDS = {
   kn: { today: "ಇಂದು", yesterday: "ನಿನ್ನೆ", tomorrow: "ನಾಳೆ" },
   bn: { today: "আজ", yesterday: "গতকাল", tomorrow: "আগামীকাল" },
   ta: { today: "இன்று", yesterday: "நேற்று", tomorrow: "நாளை" },
+  mr: { today: "आज", yesterday: "काल", tomorrow: "उद्या" },
+  te: { today: "ఈ రోజు", yesterday: "నిన్న", tomorrow: "రేపు" },
 };
 
 /** ₹1,500, ₹1,61,300: whole rupees with Indian grouping, digits 0 to 9 in both languages. */
@@ -182,11 +184,13 @@ const MONTHS_SHORT_HI = [
   "नवं",
   "दिसं",
 ];
-// Words kn, bn and ta add around a day, a count or a time. Digits stay Latin.
+// Words kn, bn, ta, mr and te add around a day, a count or a time. Digits stay Latin.
 const DUE = {
   kn: (word) => `${word} ವರೆಗೆ`,
   bn: (word) => `${word} পর্যন্ত`,
   ta: (word) => `${word} வரை`,
+  mr: (word) => `${word} पर्यंत`,
+  te: (word) => `${word} వరకు`,
 };
 const AGO = {
   kn: {
@@ -207,11 +211,25 @@ const AGO = {
     hour: (n) => `${n} மணி முன்`,
     day: (n) => `${n} நாள் முன்`,
   },
+  mr: {
+    now: "आत्ताच",
+    min: (n) => `${n} मिनिटांपूर्वी`,
+    hour: (n) => `${n} तासांपूर्वी`,
+    day: (n) => `${n} दिवसांपूर्वी`,
+  },
+  te: {
+    now: "ఇప్పుడే",
+    min: (n) => `${n} నిమిషాల క్రితం`,
+    hour: (n) => `${n} గంటల క్రితం`,
+    day: (n) => `${n} రోజుల క్రితం`,
+  },
 };
 const VISIT = {
   kn: (n) => `${n}ನೇ visit`,
   bn: (n) => `visit ${n}`,
   ta: (n) => `${n}-வது visit`,
+  mr: (n) => `${n}ली भेट`,
+  te: (n) => `${n}వ సందర్శన`,
 };
 const ORDINALS_HI = ["", "पहली", "दूसरी", "तीसरी", "चौथी"];
 

@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // The shop-scoped accessor (design section 7). Every query about jobs, customers and updates goes through here
 // and carries the shop id, so an id from another shop behaves exactly like an id that does not exist.
 // Handlers build one from `request.auth.shopId`; to run several methods in one transaction, build it
@@ -312,10 +312,12 @@ export type HistoryJob = {
 export function lineOf(raw: string | null, p: Pair | null | undefined): Line | null {
   if (raw === null) return null;
   const line: Line = { hi: p?.hi ?? raw, en: p?.en ?? raw };
-  // text the system wrote ("₹2400 received") carries kn, bn and ta; text a person said has none and stays as said
+  // text the system wrote ("₹2400 received") carries kn, bn, ta, mr and te; text a person said has none and stays as said
   if (p?.kn !== undefined) line.kn = p.kn;
   if (p?.bn !== undefined) line.bn = p.bn;
   if (p?.ta !== undefined) line.ta = p.ta;
+  if (p?.mr !== undefined) line.mr = p.mr;
+  if (p?.te !== undefined) line.te = p.te;
   // words said in Kannada, Bengali or Tamil letters are that screen's own text, as said
   const own = indicScript(raw);
   if (own !== null && line[own] === undefined) line[own] = raw;
@@ -325,8 +327,8 @@ const joinLines = (lines: (Line | null)[]): Line | null => {
   const ls = lines.filter((l): l is Line => l !== null);
   if (ls.length === 0) return null;
   const joined: Line = { hi: ls.map((l) => l.hi).join(", "), en: ls.map((l) => l.en).join(", ") };
-  // never half a sentence in one language: kn, bn and ta join only when every part has them
-  for (const l of ["kn", "bn", "ta"] as const)
+  // never half a sentence in one language: kn, bn, ta, mr and te join only when every part has them
+  for (const l of ["kn", "bn", "ta", "mr", "te"] as const)
     if (ls.every((x) => x[l] !== undefined)) joined[l] = ls.map((x) => x[l]).join(", ");
   return joined;
 };
@@ -431,7 +433,9 @@ function toSummary(
       due: dueLine(row.due, today),
       status: STATUS_LINE[row.status],
       payment: row.payment ? PAYMENT_LINE[row.payment] : null,
-      late: row.overdue ? { en: "Late", hi: "लेट", kn: "ತಡ", bn: "দেরি", ta: "தாமதம்" } : null,
+      late: row.overdue
+        ? { en: "Late", hi: "लेट", kn: "ತಡ", bn: "দেরি", ta: "தாமதம்", mr: "उशीर", te: "ఆలస్యం" }
+        : null,
       title: { en: title(true), hi: title(false) },
     },
     // The newest live update's {what}; a job with none shows its complaint (G1).

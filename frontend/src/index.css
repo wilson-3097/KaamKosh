@@ -418,9 +418,10 @@ html[data-still] *::after {
   }
 }
 
-/* Kannada, Bengali and Tamil letters are taller than Latin: give them room so lines do not collide. */
+/* Kannada, Bengali, Tamil and Telugu letters are taller than Latin: give them room so lines do not collide. */
 :lang(kn),
 :lang(bn),
-:lang(ta) {
+:lang(ta),
+:lang(te) {
   line-height: 1.5;
 }

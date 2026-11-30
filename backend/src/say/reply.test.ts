@@ -4,7 +4,7 @@ import type { Line } from "@kaamkosh/shared/strings";
 import * as strings from "@kaamkosh/shared/strings";
 import * as r from "./reply.ts";
 
-// kn, bn, ta are checked in localise.test.ts; these tests compare the two original languages.
+// kn, bn, ta, mr, te are checked in localise.test.ts; these tests compare the two original languages.
 const hiEn = (l: Line) => ({ hi: l.hi, en: l.en });
 const base: r.SaveFacts = {
   customer: "Sharma ji",

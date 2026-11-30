@@ -371,8 +371,8 @@ export type SayResponse = {
    * draws (`reply` is its spoken line too). Absent for anything else. The `open_chat` card still comes with it
    * for older apps; an app that reads `insight` need not call /api/ask. */
   insight?: { reply: Line; result: InsightResult };
-  /** The language the speaker used (hi, en, kn, bn or ta), so the reply can be shown in it. Absent when nothing was said. */
-  reply_lang?: "hi" | "en" | "kn" | "bn" | "ta";
+  /** The language the speaker used (hi, en, kn, bn, ta, mr or te), so the reply can be shown in it. Absent when nothing was said. */
+  reply_lang?: "hi" | "en" | "kn" | "bn" | "ta" | "mr" | "te";
 };
 
 export type Heard = {
@@ -635,10 +635,12 @@ export type Period = {
   to: string;
   label_hi: string;
   label_en: string;
-  /** kn, bn, ta: draft, needs native review. A reader falls back to label_en. */
+  /** kn, bn, ta, mr, te: draft, needs native review. A reader falls back to label_en. */
   label_kn?: string;
   label_bn?: string;
   label_ta?: string;
+  label_mr?: string;
+  label_te?: string;
 };
 /** table rows: label is a customer's or member's name, a work type id of shared/workTypes.ts, or a payment
  * ("received", "pending", "none"); value is money, also when measure is "jobs" (rows are then ordered by jobs). */

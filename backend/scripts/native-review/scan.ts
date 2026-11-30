@@ -1,4 +1,4 @@
-// Finds every Kannada, Bengali and Tamil text in the source: a string or template literal with letters of those
+// Finds every Kannada, Bengali, Tamil, Telugu and Marathi text in the source: a string or template literal with letters of those
 // scripts, with the literals that sit beside it (the Hindi and the English of the same line, the other two languages).
 // No parser: a small lexer that knows strings, templates, comments and brackets is enough for this code base.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -20,7 +20,7 @@ export type Row = {
   id: string;
   file: string;
   line: number;
-  lang: "kn" | "bn" | "ta";
+  lang: Lang;
   key: string | null;
   text: string;
   hi: string | null;
@@ -28,13 +28,21 @@ export type Row = {
   context: string;
 };
 
-const SCRIPTS: Record<"kn" | "bn" | "ta", RegExp> = {
+export type Lang = "kn" | "bn" | "ta" | "te" | "mr";
+const SCRIPTS: Record<"kn" | "bn" | "ta" | "te", RegExp> = {
   kn: /\p{Script=Kannada}/u,
   bn: /\p{Script=Bengali}/u,
   ta: /\p{Script=Tamil}/u,
+  te: /\p{Script=Telugu}/u,
 };
-export const langOf = (s: string): "kn" | "bn" | "ta" | null => {
-  for (const k of ["kn", "bn", "ta"] as const) if (SCRIPTS[k].test(s)) return k;
+/**
+ * Marathi shares Devanagari with Hindi, so a script cannot name it: a Devanagari text is Marathi only in the Marathi
+ * table of the frontend or beside the key `mr`. A Marathi text with no such key (a positional table) is not listed.
+ */
+export const langOf = (s: string, file = "", key: string | null = null): Lang | null => {
+  for (const k of ["kn", "bn", "ta", "te"] as const) if (SCRIPTS[k].test(s)) return k;
+  if (/\p{Script=Devanagari}/u.test(s) && (file.endsWith("locales/mr.js") || key === "mr"))
+    return "mr";
   return null;
 };
 
@@ -148,7 +156,7 @@ export function sourceFiles(root: string): string[] {
   );
 }
 
-/** Every review row: each text in kn, bn or ta with the English and Hindi that stand beside it. */
+/** Every review row: each text in kn, bn, ta, te or mr with the English and Hindi that stand beside it. */
 export function scan(root: string): Row[] {
   const rows: Row[] = [];
   for (const file of sourceFiles(root)) {
@@ -157,10 +165,11 @@ export function scan(root: string): Row[] {
     const byGroup = new Map<number, Lit[]>();
     for (const l of lits) byGroup.set(l.group, [...(byGroup.get(l.group) ?? []), l]);
     for (const l of lits) {
-      const lang = langOf(l.text);
+      const lang = langOf(l.text, file, l.key);
       if (!lang) continue;
       const mates = byGroup.get(l.group) ?? [];
-      const pick = (k: string) => mates.find((m) => m.key === k && !langOf(m.text))?.text ?? null;
+      const pick = (k: string) =>
+        mates.find((m) => m.key === k && !langOf(m.text, file, m.key))?.text ?? null;
       // a table keyed by the English key (frontend locales): the key is the context
       rows.push({
         id: `${relative(root, file)}:${l.line}:${l.start}`,

@@ -1,0 +1,135 @@
+[
+  {
+    "id": "te-wa-01",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "శర్మ గారి స్విఫ్ట్ కి బ్రేక్ ప్యాడ్ మార్చాను, పదిహేను వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "Swift named; పదిహేను వందలు = 1500"
+  },
+  {
+    "id": "te-wa-02",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ఖాన్ గారి స్ప్లెండర్ చైన్ సెట్ మార్చాను, తొమ్మిది వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "900 in words"
+  },
+  {
+    "id": "te-wa-03",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "పటేల్ గారి ఆల్టో క్లచ్ ప్లేట్ వేశాను, మూడున్నర వేలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3500
+    },
+    "note": "మూడున్నర వేలు = three and a half thousand"
+  },
+  {
+    "id": "te-wa-04",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "సింగ్ గారి బొలెరో ఆయిల్ చేంజ్ చేశాను, వెయ్యి ఎనిమిది వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1800
+    },
+    "note": "వెయ్యి ఎనిమిది వందలు"
+  },
+  {
+    "id": "te-wa-05",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "మెహతా గారి ఇంట్లో ఎంసీబీ మార్చాను, మూడు వందల యాభై రూపాయలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350,
+      "amount_kind": "charged"
+    },
+    "note": "350 with the case ending వందల before a tens word"
+  },
+  {
+    "id": "te-wa-06",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "యాదవ్ గారి ఇంట్లో ఫ్యాన్ కెపాసిటర్ వేశాను, నూట ఇరవై",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 120
+    },
+    "note": "నూట ఇరవై = 120, no rupee word"
+  },
+  {
+    "id": "te-wa-07",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "శర్మ గారి ఇంట్లో వైరింగ్ చేశాను, రెండు వేల ఐదు వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c1",
+      "amount": 2500
+    },
+    "note": "2500"
+  },
+  {
+    "id": "te-wa-08",
+    "lang": "te",
+    "style": "latin_digits",
+    "ctx": "team",
+    "text": "శర్మ గారి వేగన్ ఆర్ కి టైర్ మార్చాను, 2200",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v2",
+      "amount": 2200
+    },
+    "note": "digits after Telugu words"
+  },
+  {
+    "id": "te-wa-09",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "జోషి గారి పల్సర్ కి క్లచ్ వైర్ వేశాను, ఎనిమిది వందల యాభై రూపాయలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 850
+    },
+    "note": "850"
+  },
+  {
+    "id": "te-wa-10",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "గుప్తా గారి దుకాణంలో లైట్లు మార్చాను, ఇరవై ఐదు వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 2500
+    },
+    "note": "ఇరవై ఐదు వందలు = 2500 (twenty-five hundred)"
+  }
+]

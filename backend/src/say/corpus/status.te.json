@@ -1,0 +1,134 @@
+[
+  {
+    "id": "te-st-01",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "శర్మ గారి స్విఫ్ట్ పని అయిపోయింది, బండి ఇచ్చేశాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "delivered, no amount"
+  },
+  {
+    "id": "te-st-02",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ఖాన్ గారి స్ప్లెండర్ చైన్ సెట్ వేసి పని పూర్తి చేశాను, తొమ్మిది వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "completed with amount in words"
+  },
+  {
+    "id": "te-st-03",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "అయ్యర్ గారి ఐ ట్వంటీ కి పార్ట్స్ కోసం వెయిటింగ్",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "waiting for parts"
+  },
+  {
+    "id": "te-st-04",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "పటేల్ గారి ఆల్టో క్లచ్ ప్లేట్ పని మొదలుపెట్టాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "started work"
+  },
+  {
+    "id": "te-st-05",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "సింగ్ గారి బొలెరో పని ఇంకా జరుగుతోంది",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress"
+    },
+    "note": "work is going on"
+  },
+  {
+    "id": "te-st-06",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "మెహతా గారి ఇంట్లో వైరింగ్ పని అయిపోయింది, మూడున్నర వేలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed",
+      "amount": 3500
+    },
+    "note": "electrician completed, 3500"
+  },
+  {
+    "id": "te-st-07",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "జోషి గారి పల్సర్ కి పార్ట్ ఆర్డర్ చేశాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "ordered the part"
+  },
+  {
+    "id": "te-st-08",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "దూబే గారి డిజైర్ రెడీ",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed"
+    },
+    "note": "ready"
+  },
+  {
+    "id": "te-st-09",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "యాదవ్ గారి ఇంట్లో పని మొదలుపెట్టాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "status": "in_progress"
+    },
+    "note": "started"
+  },
+  {
+    "id": "te-st-10",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "థామస్ గారి యాక్సెస్ డెలివరీ చేశాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed"
+    },
+    "note": "delivered"
+  }
+]

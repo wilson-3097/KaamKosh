@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // What a voice-first screen needs around the mic: sentences to try, the morning line, the value strip, and the
 // bill or reminder to send a customer. All of it is made here; the app only draws it.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -14,61 +14,97 @@ import { etag } from "./jobs.ts";
 
 type Role = "solo" | "manager" | "technician";
 type Hint = { say: Line; why: Line };
-// The sentence to say stays Hindi and English: the mic listens in Hindi or English, and a Kannada, Bengali or Tamil
-// sentence would not be saved. The reason beside it is a label, so it follows the screen's language (by its English text).
-const WHY_3: Record<string, { kn: string; bn: string; ta: string }> = {
+// The sentence to say stays Hindi and English: the mic listens in Hindi or English, and a Kannada, Bengali, Tamil,
+// Marathi or Telugu sentence would not be saved. The reason beside it is a label, so it follows the screen's language (by its English text).
+const WHY_3: Record<string, { kn: string; bn: string; ta: string; mr: string; te: string }> = {
   "A whole job in one sentence": {
     kn: "ಪೂರ್ಣ ಕೆಲಸ ಒಂದೇ ವಾಕ್ಯದಲ್ಲಿ",
     bn: "পুরো কাজ এক বাক্যে",
     ta: "முழு வேலையும் ஒரே வாக்கியத்தில்",
+    mr: "संपूर्ण काम एकाच वाक्यात",
+    te: "మొత్తం పని ఒకే వాక్యంలో",
   },
-  "When money comes in": { kn: "ಹಣ ಬಂದಾಗ", bn: "টাকা এলে", ta: "பணம் வந்தால்" },
+  "When money comes in": {
+    kn: "ಹಣ ಬಂದಾಗ",
+    bn: "টাকা এলে",
+    ta: "பணம் வந்தால்",
+    mr: "पैसे आले की",
+    te: "డబ్బు వచ్చినప్పుడు",
+  },
   "See your own work": {
     kn: "ನಿಮ್ಮ ಕೆಲಸ ನೋಡಿ",
     bn: "নিজের কাজ দেখুন",
     ta: "உங்கள் வேலையைப் பாருங்கள்",
+    mr: "तुमचे काम पहा",
+    te: "మీ పని చూడండి",
   },
   "Ask what is pending": {
     kn: "ಬಾಕಿ ಕೇಳಿ",
     bn: "বাকি জিজ্ঞেস করুন",
     ta: "பாக்கி பற்றி கேளுங்கள்",
+    mr: "बाकीबद्दल विचारा",
+    te: "బాకీ గురించి అడగండి",
   },
   "Start a job": {
     kn: "ಹೊಸ job ಶುರು ಮಾಡಿ",
     bn: "নতুন job শুরু করুন",
     ta: "புதிய job தொடங்குங்கள்",
+    mr: "नवीन जॉब सुरू करा",
+    te: "కొత్త జాబ్ ప్రారంభించండి",
   },
-  "Your own work": { kn: "ನಿಮ್ಮ ಕೆಲಸ", bn: "নিজের কাজ", ta: "உங்கள் வேலை" },
-  "The pending list": { kn: "ಬಾಕಿ ಪಟ್ಟಿ", bn: "বাকির তালিকা", ta: "பாக்கி பட்டியல்" },
+  "Your own work": { kn: "ನಿಮ್ಮ ಕೆಲಸ", bn: "নিজের কাজ", ta: "உங்கள் வேலை", mr: "तुमचे काम", te: "మీ పని" },
+  "The pending list": {
+    kn: "ಬಾಕಿ ಪಟ್ಟಿ",
+    bn: "বাকির তালিকা",
+    ta: "பாக்கி பட்டியல்",
+    mr: "बाकीची यादी",
+    te: "బాకీ జాబితా",
+  },
   "Hear the counts": {
     kn: "ಎಣಿಕೆ ಕೇಳಿ",
     bn: "সংখ্যা শুনুন",
     ta: "எண்ணிக்கையைக் கேளுங்கள்",
+    mr: "संख्या ऐका",
+    te: "లెక్కలు వినండి",
   },
   "Money for this job": {
     kn: "ಈ job ನ ಹಣ",
     bn: "এই job-এর টাকা",
     ta: "இந்த job-இன் பணம்",
+    mr: "या जॉबचे पैसे",
+    te: "ఈ జాబ్ డబ్బులు",
   },
   "Set the due day": {
     kn: "ದಿನ ನಿಗದಿ ಮಾಡಿ",
     bn: "দিন ঠিক করুন",
     ta: "தேதி வையுங்கள்",
+    mr: "दिवस ठरवा",
+    te: "రోజు నిర్ణయించండి",
   },
-  "Assign it": { kn: "ಕೆಲಸ ವಹಿಸಿ", bn: "কাজ দিন", ta: "வேலையை ஒப்படையுங்கள்" },
+  "Assign it": {
+    kn: "ಕೆಲಸ ವಹಿಸಿ",
+    bn: "কাজ দিন",
+    ta: "வேலையை ஒப்படையுங்கள்",
+    mr: "काम सोपवा",
+    te: "పని అప్పగించండి",
+  },
   "Fix the amount": {
     kn: "ಮೊತ್ತ ಸರಿಪಡಿಸಿ",
     bn: "পরিমাণ ঠিক করুন",
     ta: "தொகையைத் திருத்துங்கள்",
+    mr: "रक्कम दुरुस्त करा",
+    te: "మొత్తం సరిచేయండి",
   },
-  Earnings: { kn: "ಗಳಿಕೆ", bn: "আয়", ta: "வருமானம்" },
-  Pending: { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி" },
+  Earnings: { kn: "ಗಳಿಕೆ", bn: "আয়", ta: "வருமானம்", mr: "कमाई", te: "సంపాదన" },
+  Pending: { kn: "ಬಾಕಿ", bn: "বাকি", ta: "பாக்கி", mr: "बाकी", te: "బాకీ" },
   "Top customer": {
     kn: "ದೊಡ್ಡ ಗ್ರಾಹಕ",
     bn: "বড় গ্রাহক",
     ta: "பெரிய வாடிக்கையாளர்",
+    mr: "मोठा ग्राहक",
+    te: "పెద్ద కస్టమర్",
   },
-  Count: { kn: "ಎಣಿಕೆ", bn: "সংখ্যা", ta: "எண்ணிக்கை" },
+  Count: { kn: "ಎಣಿಕೆ", bn: "সংখ্যা", ta: "எண்ணிக்கை", mr: "संख्या", te: "లెక్క" },
 };
 const h = (hi: string, en: string, whyHi: string, whyEn: string): Hint => ({
   say: { hi, en },
@@ -173,6 +209,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
         kn: `ಇಂದು ${dueToday} job ಕೊಡಬೇಕು`,
         bn: `আজ ${dueToday}টা job দিতে হবে`,
         ta: `இன்று ${dueToday} job கொடுக்க வேண்டும்`,
+        mr: `आज ${dueToday} जॉब द्यायचे आहेत`,
+        te: `ఈరోజు ${dueToday} జాబ్స్ ఇవ్వాలి`,
       });
     if (late)
       parts.push({
@@ -181,6 +219,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
         kn: `${late} ತಡವಾಗಿವೆ`,
         bn: `${late}টা দেরিতে`,
         ta: `${late} தாமதம்`,
+        mr: `${late} उशिरा`,
+        te: `${late} ఆలస్యం`,
       });
     if (pendingTotal)
       parts.push({
@@ -189,6 +229,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
         kn: `${inr(pendingTotal)} ಬಾಕಿ ಇದೆ`,
         bn: `${inr(pendingTotal)} বাকি`,
         ta: `${inr(pendingTotal)} பாக்கி`,
+        mr: `${inr(pendingTotal)} बाकी`,
+        te: `${inr(pendingTotal)} బాకీ`,
       });
     const line = parts.length
       ? {
@@ -197,6 +239,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
           kn: parts.map((p) => p.kn).join(", "),
           bn: parts.map((p) => p.bn).join(", "),
           ta: parts.map((p) => p.ta).join(", "),
+          mr: parts.map((p) => p.mr).join(", "),
+          te: parts.map((p) => p.te).join(", "),
         }
       : null;
     return {
@@ -254,6 +298,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
       kn: `${x.sentences} ವಾಕ್ಯ, ${x.jobs} job${x.money ? `, ${inr(x.money)} ಬಂದಿದೆ` : ""}`,
       bn: `${x.sentences}টা বাক্য, ${x.jobs}টা job${x.money ? `, ${inr(x.money)} পাওয়া গেছে` : ""}`,
       ta: `${x.sentences} வாக்கியம், ${x.jobs} job${x.money ? `, ${inr(x.money)} வந்தது` : ""}`,
+      mr: `${x.sentences} वाक्ये, ${x.jobs} जॉब${x.money ? `, ${inr(x.money)} मिळाले` : ""}`,
+      te: `${x.sentences} వాక్యాలు, ${x.jobs} జాబ్స్${x.money ? `, ${inr(x.money)} వచ్చాయి` : ""}`,
     });
     return {
       sentences: d.sentences,

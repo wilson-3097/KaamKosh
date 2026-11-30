@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findNumbers, NUMBER_WORDS, tokenize } from "./numbers.ts";
 import { INDIC_AMBIGUOUS } from "./numbersIndic.ts";
+import { MR_NUMBERS } from "./numbersMr.ts";
+import { TE_NUMBERS } from "./numbersTe.ts";
 
 const values = (text: string) => findNumbers(tokenize(text).tokens).map((n) => n.value);
 
@@ -179,6 +181,8 @@ test("NUMBER_WORDS: 1 to 99, each in both scripts, keys already normalised", () 
     assert.equal(tokenize(key).tokens[0]?.norm, key, `${key} is normalised`);
     // Kannada, Bengali and Tamil words (and their hundreds) sit beside the Hindi ones; their own test is in parser.test.ts
     if (/[\p{Script=Bengali}\p{Script=Kannada}\p{Script=Tamil}]/u.test(key)) continue;
+    // Marathi hundreds said as one word ("पाचशे") are above 99; their test is marathi.test.ts
+    if (value > 99) continue;
     assert.ok(Number.isInteger(value) && value >= 1 && value <= 99, key);
     const script = /\p{Script=Devanagari}/u.test(key) ? deva : latin;
     script.set(value, (script.get(value) ?? 0) + 1);
@@ -213,7 +217,13 @@ test("NUMBER_WORDS: spot checks from the Hindi table", () => {
 test("every key of NUMBER_WORDS parses to its own value", () => {
   // "saath" is also "with": it is a number beside a rupee word, a unit or a currency mark (tested below)
   // and "ஒரு" is "a" in Tamil, one beside a unit or a rupee word (numbersIndic.ts)
-  const ambiguous = new Set(["saath", "sath", ...INDIC_AMBIGUOUS.split(" ")]);
+  const ambiguous = new Set([
+    "saath",
+    "sath",
+    ...INDIC_AMBIGUOUS.split(" "),
+    ...MR_NUMBERS.ambiguous.split(" "),
+    ...TE_NUMBERS.ambiguous.split(" "),
+  ]);
   for (const [key, value] of NUMBER_WORDS)
     assert.deepEqual(values(ambiguous.has(key) ? `${key} rupaye` : key), [value], key);
 });

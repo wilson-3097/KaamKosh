@@ -204,7 +204,7 @@ describe("format: the redesign's formats", () => {
 
 describe("format in Kannada, Bengali and Tamil", () => {
   const now = "2026-11-28T10:00:00+05:30";
-  const LANGS = ["hi", "en", "kn", "bn", "ta"];
+  const LANGS = ["hi", "en", "kn", "bn", "ta", "mr", "te"];
   const calls = (lang) => [
     dateLabel(lang, "2026-11-24"),
     dayLabel(lang, "2026-11-24T03:00:00.000Z", new Date(now)),
@@ -251,6 +251,8 @@ describe("format in Kannada, Bengali and Tamil", () => {
     expect(weekdayDate("kn", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Kannada}+/u);
     expect(weekdayDate("bn", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Bengali}+/u);
     expect(weekdayDate("ta", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Tamil}+/u);
+    expect(weekdayDate("te", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Telugu}+/u);
+    expect(weekdayDate("mr", "2026-11-29")).toMatch(/^\S+, 29 \p{Script=Devanagari}+/u);
     expect(dueInline("ta", "2026-11-27", now)).toMatch(/\p{Script=Tamil}/u);
     expect(chartMonth("kn", "2026-11", "long")).toMatch(/^\p{Script=Kannada}+$/u);
     expect(chartMonth("bn", "2026-11", "short")).toMatch(/^\p{Script=Bengali}+$/u);

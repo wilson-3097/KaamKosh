@@ -12,9 +12,9 @@ import type {
   TimelineItem,
 } from "@kaamkosh/shared/types";
 
-// "₹1,500", "1,500 रुपये", "150 rupees": a figure with its currency, in the five scripts' words.
+// "₹1,500", "1,500 रुपये", "150 rupees": a figure with its currency, in the seven scripts' words.
 const UNITS =
-  "(?:₹|rs\\.?|rupees?|rupaye|rupaiye|rupiye|रुपये|रुपए|रूपये|ರೂಪಾಯಿ|টাকা|ரூபாய்)(?![\\p{L}\\p{M}])";
+  "(?:₹|rs\\.?|rupees?|rupaye|rupaiye|rupiye|रुपये|रुपए|रूपये|ರೂಪಾಯಿ|টাকা|ரூபாய்|రూపాయలు|రూపాయి)(?![\\p{L}\\p{M}])";
 // "7342 का बिल", "bill of 7342": a figure beside the word bill, which a spoken answer reads out of the work text
 const BILL =
   "\\d[\\d,]*\\s*(?:(?:का|के|की|ka|ke|ki)\\s+)?(?:bill|बिल)|(?:bill|बिल)\\s*(?:of|का|ka)?\\s*\\d";
@@ -72,7 +72,7 @@ const SAID: Line = { hi: "ठीक है।", en: "Done." };
 /** A line with its money cut out; a language left with nothing is dropped (hi and en fall back to a plain "Done."). */
 function line(l: Line, rowText = false): Line {
   const out: Line = { hi: stripMoney(l.hi, rowText), en: stripMoney(l.en, rowText) };
-  for (const k of ["kn", "bn", "ta"] as const) {
+  for (const k of ["kn", "bn", "ta", "mr", "te"] as const) {
     const v = l[k] === undefined ? "" : stripMoney(l[k], rowText);
     if (v !== "") out[k] = v;
   }

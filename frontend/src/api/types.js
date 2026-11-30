@@ -348,7 +348,7 @@
  * @property {number} [job_id] required when screen is "job", unless `create` is true
  * @property {boolean} [create] a "New job" tap: it wins over `job_id`
  * @property {boolean} [hold] read a sentence that would save back, and do not save it yet
- * @property {"hi" | "en" | "kn" | "bn" | "ta"} [lang] the language of the audio (not of typed text); Hindi when absent
+ * @property {"hi" | "en" | "kn" | "bn" | "ta" | "mr" | "te"} [lang] the language of the audio (not of typed text); Hindi when absent
  * @property {boolean} [in_cancel_window] hands-free: the sentence was said inside a cancel window
  * @property {string} [client_id] the caller's own id for this action; the seam makes one when absent
  */
@@ -368,7 +368,7 @@
  * @property {Held | null} held only with `hold`: the sentence waits to be saved
  * @property {Receipt} [receipt] present whenever `card` is not null
  * @property {Heard | null} heard the sentence with its marked spans
- * @property {"hi" | "en" | "kn" | "bn" | "ta" | null} reply_lang the language the speaker used
+ * @property {"hi" | "en" | "kn" | "bn" | "ta" | "mr" | "te" | null} reply_lang the language the speaker used
  * @property {{ reply: Line, result: InsightResult } | null} insight a Hisaab question answered in this reply
  * @property {{ code: string, text: Line } | null} refused the receipt's reason when nothing was saved
  * @property {boolean} repeatPayment a payment said twice: nothing added, say "phir se" to add it

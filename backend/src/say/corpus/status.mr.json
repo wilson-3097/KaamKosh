@@ -1,0 +1,133 @@
+[
+  {
+    "id": "mr-st-01",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "शर्मा यांची स्विफ्ट तयार आहे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "status": "completed"
+    },
+    "note": "तयार आहे = ready (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-02",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "खान साहेबांची गाडी तयार आहे, नऊशे रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "amount": 900
+    },
+    "note": "ready with an amount (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-03",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "अय्यर यांची आय ट्वेंटी, पार्टची वाट",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "status": "waiting_parts"
+    },
+    "note": "waiting for the part (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-04",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "जोशी यांची पल्सर, पार्ट्स मागवले आहेत",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "status": "waiting_parts"
+    },
+    "note": "parts ordered (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-05",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "पटेल यांची ऑल्टो, काम सुरू आहे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "status": "in_progress"
+    },
+    "note": "work going on (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-06",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "सिंह यांची बोलेरो, काम सुरू केले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "status": "in_progress"
+    },
+    "note": "work started (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-07",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "दुबे यांची डिझायर, काम पूर्ण झाले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "status": "completed"
+    },
+    "note": "work finished (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-08",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "मेहता यांचे काम झाले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "status": "completed"
+    },
+    "note": "work done, solo (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-09",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "राव यांच्याकडे काम सुरू आहे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c7",
+      "status": "in_progress"
+    },
+    "note": "work going on at Rao's (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-st-10",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "थॉमस यांची एक्सेस दुरुस्त झाली",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "status": "completed"
+    },
+    "note": "repaired (draft by Claude, needs native review)"
+  }
+]

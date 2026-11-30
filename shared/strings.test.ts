@@ -15,7 +15,7 @@ const DEVANAGARI = /[ऀ-ॿ]/;
 test("replies 22 and 23 and the login line have the English of the v2 screens (E3, E5, A3)", () => {
   assert.equal(REPLY_22.en, "No network.");
   assert.equal(REPLY_23.en, "No microphone here. Type instead.");
-  // kn, bn, ta are checked in backend/src/say/localise.test.ts; this compares the two original languages.
+  // kn, bn, ta, mr, te are checked in backend/src/say/localise.test.ts; this compares the two original languages.
   assert.deepEqual({ hi: LOGIN_BAD.hi, en: LOGIN_BAD.en }, { hi: "ओटीपी गलत है", en: "Wrong OTP" });
 });
 

@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review. These tests only keep the drafts whole: present, in their own script, and
+// kn, bn, ta, mr, te: draft, needs native review. These tests only keep the drafts whole: present, in their own script, and
 // carrying the same numbers as the English line. Whether the words are right is for a native speaker.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -14,12 +14,14 @@ import * as r from "./reply.ts";
 import * as ra from "./replyAsk.ts";
 import { tasksRead } from "./tasksRead.ts";
 
-const LANGS = ["kn", "bn", "ta"] as const;
+const LANGS = ["kn", "bn", "ta", "mr", "te"] as const;
 type L3 = (typeof LANGS)[number];
 const SCRIPT: Record<L3, RegExp> = {
   kn: /\p{Script=Kannada}/u,
   bn: /\p{Script=Bengali}/u,
   ta: /\p{Script=Tamil}/u,
+  mr: /\p{Script=Devanagari}/u,
+  te: /\p{Script=Telugu}/u,
 };
 // Words a shop owner says in English, the names the samples carry, and the three phrases a speaker is told to say
 // (the parser reads them in these words).
@@ -86,7 +88,7 @@ const none = { customer: null, vehicle: null };
 const counts = ["open", "overdue", "waiting_parts", "awaiting_ok"] as const;
 const fields = ["amount", "status", "work_done", "diagnosis", "customer", "vehicle", "complaint"];
 const jobNamed = { ...named, jobNumber: 139 };
-const P = (en: string, kn: string, bn: string, ta: string): Period => ({
+const P = (en: string, kn: string, bn: string, ta: string, mr: string, te: string): Period => ({
   from: "2026-10-01",
   to: "2026-10-31",
   label_hi: en,
@@ -94,9 +96,11 @@ const P = (en: string, kn: string, bn: string, ta: string): Period => ({
   label_kn: kn,
   label_bn: bn,
   label_ta: ta,
+  label_mr: mr,
+  label_te: te,
 });
-const oct = P("October", "ಅಕ್ಟೋಬರ್", "অক্টোবর", "அக்டோபர்");
-const nov = P("1–28 Nov", "1–28 ನವೆಂಬರ್", "1–28 নভেম্বর", "1–28 நவம்பர்");
+const oct = P("October", "ಅಕ್ಟೋಬರ್", "অক্টোবর", "அக்டோபர்", "ऑक्टोबर", "అక్టోబర్");
+const nov = P("1–28 Nov", "1–28 ನವೆಂಬರ್", "1–28 নভেম্বর", "1–28 நவம்பர்", "1–28 नोव्हेंबर", "1–28 నవంబర్");
 
 /** Every function export of reply.ts and replyAsk.ts, with the values it is called with. One missing fails. */
 const CALLS: Record<string, unknown[][]> = {
@@ -193,7 +197,14 @@ const CALLS: Record<string, unknown[][]> = {
   ],
   r41: [[oct, 4200, 9]],
   r42: [[3800, 2]],
-  r43: [[oct, { hi: "x", en: "Wiring", kn: "ವೈರಿಂಗ್", bn: "ওয়্যারিং", ta: "வயரிங்" }, 9000, 4]],
+  r43: [
+    [
+      oct,
+      { hi: "x", en: "Wiring", kn: "ವೈರಿಂಗ್", bn: "ওয়্যারিং", ta: "வயரிங்", mr: "वायरिंग", te: "వైరింగ్" },
+      9000,
+      4,
+    ],
+  ],
   r44: [
     [3, "month"],
     [1, "week"],
@@ -238,7 +249,7 @@ function replyLines(): [string, Line][] {
   return out;
 }
 
-test("(a) every reply function gives kn, bn and ta, and its Hindi and English are still there", () => {
+test("(a) every reply function gives kn, bn, ta, mr and te, and its Hindi and English are still there", () => {
   const lines = replyLines();
   assert.ok(lines.length > 300);
   for (const [name, line] of lines) {
@@ -247,7 +258,7 @@ test("(a) every reply function gives kn, bn and ta, and its Hindi and English ar
   }
 });
 
-test("(b) kn, bn and ta replies are in their own script, with only the allowed Latin words", () => {
+test("(b) kn, bn, ta, mr and te replies are in their own script, with only the allowed Latin words", () => {
   for (const [name, line] of replyLines()) checkLine(line, name);
 });
 
@@ -258,7 +269,7 @@ test("(c) every language of a reply carries the same numbers as the English", ()
   }
 });
 
-test("a reply never carries the free text of the sentence into kn, bn or ta", () => {
+test("a reply never carries the free text of the sentence into kn, bn, ta, mr or te", () => {
   const f = {
     ...(facts[0] as r.SaveFacts),
     work: "naye brake pad laga diye",
@@ -277,7 +288,7 @@ test("the reply for one is not a plural, and money keeps the Indian grouping and
   assert.match(r.r3(1234567).kn ?? "", /₹12,34,567/);
   assert.match(r.r35(1, 400).bn ?? "", /₹400/);
   for (const [, line] of replyLines())
-    for (const l of LANGS) assert.doesNotMatch(line[l] ?? "", /[೦-೯০-৯௦-௯]/);
+    for (const l of LANGS) assert.doesNotMatch(line[l] ?? "", /[೦-೯০-৯௦-௯०-९౦-౯]/);
 });
 
 // ---------------------------------------------------------------- shared strings, display, labels
@@ -294,7 +305,7 @@ const lineRecords = (): [string, Line][] =>
           ]),
   );
 
-test("shared strings, trades and work types all carry kn, bn and ta", () => {
+test("shared strings, trades and work types all carry kn, bn, ta, mr and te", () => {
   const lines = [
     ...lineRecords(),
     ...TRADES.map((t): [string, Line] => [`trade ${t.id}`, t.label]),
@@ -307,7 +318,7 @@ test("shared strings, trades and work types all carry kn, bn and ta", () => {
   for (const [name, line] of lines) checkLine(line, name);
 });
 
-test("display labels carry kn, bn and ta: dates, months, status, payment, counts", () => {
+test("display labels carry kn, bn, ta, mr and te: dates, months, status, payment, counts", () => {
   const today = "2026-11-28";
   const lines: [string, Line][] = [];
   for (const ymd of ["2026-11-28", "2026-11-27", "2026-11-25", "2026-01-05"]) {
@@ -338,7 +349,7 @@ test("display labels carry kn, bn and ta: dates, months, status, payment, counts
   for (const [name, line] of lines) checkLine(line, name);
 });
 
-test("the chat's period labels carry kn, bn and ta", () => {
+test("the chat's period labels carry kn, bn, ta, mr and te", () => {
   const today = "2026-11-28";
   const spans: [string, string, boolean][] = [
     ["2026-10-01", "2026-10-31", false],
@@ -352,7 +363,7 @@ test("the chat's period labels carry kn, bn and ta", () => {
   for (const [from, to, cut] of spans) checkLine(label({ from, to }, today, cut), `${from} ${to}`);
 });
 
-test("receipts carry kn, bn and ta on their labels and reasons, in script", () => {
+test("receipts carry kn, bn, ta, mr and te on their labels and reasons, in script", () => {
   const failures: [string, Line][] = [
     ["r10", r.r10()],
     ["r11", r.r11()],
@@ -392,7 +403,8 @@ test("receipts carry kn, bn and ta on their labels and reasons, in script", () =
     for (const n of rc.next) {
       checkLine(n.label, `${name} next ${n.action}`, { script: true });
       // a label with no translation falls back to the English text: that is a missing entry
-      assert.notEqual(n.label.kn, n.label.en, `${name}: "${n.label.en}" has no kn`);
+      for (const l of LANGS)
+        assert.notEqual(n.label[l], n.label.en, `${name}: "${n.label.en}" has no ${l}`);
       if (n.action === "say") {
         // an example to say stays in the words the parser reads
         for (const l of LANGS) assert.ok((n.hint?.[l] ?? "") !== "", `${name} hint ${l}`);
@@ -434,17 +446,18 @@ test("receipts carry kn, bn and ta on their labels and reasons, in script", () =
   assert.ok(saved);
   for (const c of saved.changes) {
     checkLine(c.label, `change ${c.field}`);
-    assert.notEqual(c.label.kn, c.label.en, `change ${c.field} has no kn`);
+    for (const l of LANGS) assert.notEqual(c.label[l], c.label.en, `change ${c.field} has no ${l}`);
   }
   for (const n of saved.next) {
     checkLine(n.label, `saved next ${n.action}`, { script: true });
-    assert.notEqual(n.label.kn, n.label.en, `saved next "${n.label.en}" has no kn`);
+    for (const l of LANGS)
+      assert.notEqual(n.label[l], n.label.en, `saved next "${n.label.en}" has no ${l}`);
   }
   for (const w of saved.warnings) checkLine(w.text, `warning ${w.code}`);
   for (const x of [...saved.created, ...saved.updated]) checkLine(x.label, "created");
 });
 
-test("the several-task cost read-back has kn, bn and ta, in profit, loss and no-bill forms", () => {
+test("the several-task cost read-back has kn, bn, ta, mr and te, in profit, loss and no-bill forms", () => {
   const costs = [
     { description: "MCB", amount: 500 },
     { description: "AC", amount: 1000 },

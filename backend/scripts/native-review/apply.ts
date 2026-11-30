@@ -47,7 +47,13 @@ function readCsv(text: string): string[][] {
 const holes = (s: string) => [...(s.match(/\$\{[^}]*\}|\{\w+\}/g) ?? [])].sort().join("|");
 const [head, ...body] = readCsv(readFileSync(join(ROOT, csvPath), "utf8"));
 const col = (n: string) => (head ?? []).indexOf(n);
-const OWN = { kn: /\p{Script=Kannada}/u, bn: /\p{Script=Bengali}/u, ta: /\p{Script=Tamil}/u };
+const OWN = {
+  kn: /\p{Script=Kannada}/u,
+  bn: /\p{Script=Bengali}/u,
+  ta: /\p{Script=Tamil}/u,
+  te: /\p{Script=Telugu}/u,
+  mr: /\p{Script=Devanagari}/u,
+};
 
 type Edit = { file: string; start: number; oldText: string; newText: string };
 const edits: Edit[] = [];

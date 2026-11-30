@@ -22,7 +22,7 @@ const Q: InsightQuery = {
   limit: null,
 };
 
-// kn, bn, ta are checked in say/localise.test.ts; these tests compare the two original languages.
+// kn, bn, ta, mr, te are checked in say/localise.test.ts; these tests compare the two original languages.
 const hiEn = (l: { hi: string; en: string }) => ({ hi: l.hi, en: l.en });
 
 test("the no-key rules read the plain forms of Appendix B", () => {

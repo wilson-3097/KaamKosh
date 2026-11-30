@@ -19,9 +19,9 @@ describe("the speech language", () => {
     session.me = { mode: { speech: "stt" } };
   });
 
-  it("has the five languages, each row named in its own script, Hindi by default", () => {
+  it("has the seven languages, each row named in its own script, Hindi by default", () => {
     const { result } = renderHook(() => useSpeechLang());
-    expect(SPEECH_LANGS).toEqual(["hi", "en", "kn", "bn", "ta"]);
+    expect(SPEECH_LANGS).toEqual(["hi", "en", "kn", "bn", "ta", "mr", "te"]);
     expect(result.current.speechLang).toBe("hi");
     expect(result.current.rows.map((row) => row.name)).toEqual([
       "हिंदी",
@@ -29,6 +29,8 @@ describe("the speech language", () => {
       "ಕನ್ನಡ",
       "বাংলা",
       "தமிழ்",
+      "मराठी",
+      "తెలుగు",
     ]);
     expect(storedSpeechLang()).toBeNull();
   });
@@ -59,6 +61,7 @@ describe("the speech language", () => {
     expect(scriptOf("ಶರ್ಮಾ ಜಿ ಐನೂರು")).toBe("kn");
     expect(scriptOf("শর্মা জি দুইশো")).toBe("bn");
     expect(scriptOf("சர்மா ஜி")).toBe("ta");
+    expect(scriptOf("వర్మ గారు")).toBe("te");
     expect(scriptOf("शर्मा जी पंद्रह सौ")).toBe("hi");
     expect(scriptOf("sharma ji pandrah sau")).toBeNull();
     expect(scriptOf("")).toBeNull();

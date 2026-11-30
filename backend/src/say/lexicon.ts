@@ -1,6 +1,8 @@
 // The parser's word lists: Appendix B of the design, copied row by row.
 // One list serves both scripts: phrases are stored as normalised tokens and matched on Tok.norm.
 import { INDIC_LISTS } from "./lexiconIndic.ts";
+import { MR_LISTS } from "./lexiconMr.ts";
+import { TE_LISTS } from "./lexiconTe.ts";
 import { RUPEE_DEVA, RUPEE_LATIN, type Tok, tokenize } from "./numbers.ts";
 
 export type Phrase = readonly string[];
@@ -405,10 +407,11 @@ export const ITEM_NOISE = phrases(
   "पड़े, पड़ा, पड़ी, था, थी, थे, मेरा, मेरी, मेरे, लगेगा, लगेगी, लगेंगे, होगा, होगी, होंगे, पड़ेगा, पड़ेगी, का, के, की, को, में, ने, रुपये, रुपए, के लिए, खर्चा",
 );
 
-// Kannada, Bengali and Tamil words, in their own script, join the lists above (lexiconIndic.ts).
+// Kannada, Bengali, Tamil, Marathi and Telugu words, in their own script, join the lists above (lexiconIndic.ts).
 const addIndic = (name: string, list: Phrase[]) => {
   const have = new Set(list.map((p) => p.join(" ")));
-  for (const p of phrases(INDIC_LISTS[name] ?? "")) if (!have.has(p.join(" "))) list.push(p);
+  for (const lists of [INDIC_LISTS, MR_LISTS, TE_LISTS])
+    for (const p of phrases(lists[name] ?? "")) if (!have.has(p.join(" "))) list.push(p);
 };
 addIndic("UNDO", UNDO as Phrase[]);
 addIndic("NAHI_ALONE", NAHI_ALONE as Phrase[]);

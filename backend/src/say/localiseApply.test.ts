@@ -1,5 +1,5 @@
-// kn, bn, ta: draft, needs native review.
-// The sentences apply.ts and the assist route write in five languages: each carries kn, bn and ta in its own script
+// kn, bn, ta, mr, te: draft, needs native review.
+// The sentences apply.ts and the assist route write in five languages: each carries kn, bn, ta, mr and te in its own script
 // and the same numbers as the English line.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -23,19 +23,21 @@ const OWN = {
   kn: /\p{Script=Kannada}/u,
   bn: /\p{Script=Bengali}/u,
   ta: /\p{Script=Tamil}/u,
+  mr: /\p{Script=Devanagari}/u,
+  te: /\p{Script=Telugu}/u,
 } as const;
 const OTHER_INDIC = /[\p{Script=Devanagari}]/u;
 const NATIVE_DIGIT = /(?![0-9])\p{Nd}/u;
 const numbers = (s: string): string[] => (s.replace(/,/g, "").match(/\d+/g) ?? []).sort();
 
-/** All five texts, kn, bn and ta in their own script with Latin digits, and the numbers of the English line. */
+/** All five texts, kn, bn, ta, mr and te in their own script with Latin digits, and the numbers of the English line. */
 function five(line: Line | undefined | null, what: string): void {
   assert.ok(line, `${what}: no line`);
-  for (const l of ["kn", "bn", "ta"] as const) {
+  for (const l of ["kn", "bn", "ta", "mr", "te"] as const) {
     const text: string | undefined = line[l];
     assert.ok(text && text.length > 0, `${what}: no ${l}`);
     assert.match(text, OWN[l], `${what}: ${l} not in its script`);
-    assert.doesNotMatch(text, OTHER_INDIC, `${what}: ${l} has Devanagari`);
+    if (l !== "mr") assert.doesNotMatch(text, OTHER_INDIC, `${what}: ${l} has Devanagari`);
     assert.doesNotMatch(text, NATIVE_DIGIT, `${what}: ${l} has native digits`);
     assert.deepEqual(numbers(text), numbers(line.en), `${what}: ${l} numbers differ from English`);
   }
@@ -118,7 +120,7 @@ test("a payment tap and an advance write their job-page rows in five languages",
   five(job?.timeline.find((t) => t.text?.en.startsWith("Parts cost"))?.text, "the parts cost row");
 });
 
-test("the hints: every reason line has kn, bn and ta; the sentence to say stays Hindi and English", async () => {
+test("the hints: every reason line has kn, bn, ta, mr and te; the sentence to say stays Hindi and English", async () => {
   const kit = await makeKit();
   const cases: [[string, string], string[]][] = [
     [
@@ -141,9 +143,13 @@ test("the hints: every reason line has kn, bn and ta; the sentence to say stays 
       const { hints } = JSON.parse(res.body) as Hints;
       assert.ok(hints.length > 0);
       for (const hint of hints) {
-        for (const l of ["kn", "bn", "ta"] as const) {
+        for (const l of ["kn", "bn", "ta", "mr", "te"] as const) {
           assert.match(hint.why[l] ?? "", OWN[l], `${screen}: why "${hint.why.en}" has no ${l}`);
-          assert.equal(hint.say[l], undefined, "a sentence to say is never in kn, bn or ta");
+          assert.equal(
+            hint.say[l],
+            undefined,
+            "a sentence to say is never in kn, bn, ta, mr or te",
+          );
         }
       }
     }

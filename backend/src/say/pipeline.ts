@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // The sentence loop (design section 3, steps 2 and 5 to 10). A sentence that is already text goes through fast
 // rules, understanding, checks, finding the job, applying and the reply, inside ONE transaction that first takes
 // the shop's advisory lock. Nothing in here awaits speech or the model: the route does that before and after.
@@ -562,6 +562,8 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
     ...(reply.kn !== undefined && { kn: reply.kn.replace(/\s*ಸೇವ್ ಆಯಿತು[.]?/gu, "").trim() }),
     ...(reply.bn !== undefined && { bn: reply.bn.replace(/\s*সেভ হয়েছে[।.]?/gu, "").trim() }),
     ...(reply.ta !== undefined && { ta: reply.ta.replace(/\s*சேவ் ஆனது[.]?/gu, "").trim() }),
+    ...(reply.mr !== undefined && { mr: reply.mr.replace(/\s*सेव्ह झाले[.]?/gu, "").trim() }),
+    ...(reply.te !== undefined && { te: reply.te.replace(/\s*సేవ్ అయింది[.]?/gu, "").trim() }),
   });
 }
 
@@ -575,6 +577,8 @@ function removeReadBack(reply: SayResponse["reply"]): SayResponse["reply"] {
     ["kn", /\s*ತೆಗೆದಿದೆ\.\s*ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ\./u, " ತೆಗೆಯಲಾಗುವುದು."],
     ["bn", /\s*সরানো হয়েছে।\s*ফিরিয়ে আনতে undo বলুন।/u, " সরানো হবে।"],
     ["ta", /\s*நீக்கப்பட்டது\.\s*மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்\./u, " நீக்கப்படும்."],
+    ["mr", /\s*काढल[ाे]\.\s*परत आणण्यासाठी undo म्हणा\./u, " काढला जाईल."],
+    ["te", /\s*తీసేశాను\.\s*తిరిగి తేవడానికి undo అని చెప్పండి\./u, " తీసేస్తాను."],
   ];
   const out = { ...reply };
   for (const [l, re, to] of tail) if (out[l] !== undefined) out[l] = out[l].replace(re, to);
@@ -743,6 +747,8 @@ async function driftedAway(deps: Deps, row: HeldRow, claimed: string[]): Promise
       kn: "ಈ ನಡುವೆ job ಬದಲಾಯಿತು, ಹಾಗಾಗಿ ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ. ಮತ್ತೆ ಹೇಳಿ.",
       bn: "এর মধ্যে job বদলে গেছে, তাই কিছু সেভ হয়নি। আবার বলুন।",
       ta: "இதற்கிடையில் job மாறிவிட்டது, அதனால் எதுவும் சேவ் ஆகவில்லை. மீண்டும் சொல்லுங்கள்.",
+      mr: "या दरम्यान जॉब बदलला, म्हणून काहीही सेव्ह झाले नाही. पुन्हा सांगा.",
+      te: "ఈ లోపు జాబ్ మారింది, అందుకే ఏమీ సేవ్ కాలేదు. మళ్ళీ చెప్పండి.",
     },
     card: { kind: "error", retry: false, doubt: true },
     held: undefined,
@@ -1375,6 +1381,8 @@ const NO_OTHER: Line = {
   kn: "ಸರಿಸಲು ಬೇರೆ job ಇಲ್ಲ.",
   bn: "সরানোর মতো অন্য job নেই।",
   ta: "மாற்ற வேறு job இல்லை.",
+  mr: "हलवण्यासाठी दुसरा जॉब नाही.",
+  te: "మార్చడానికి వేరే జాబ్ లేదు.",
 };
 
 /** The longest a "nahi, doosra wala" or "nahi, Verma ji" may come after the save it corrects. */

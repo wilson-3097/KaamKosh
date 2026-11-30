@@ -77,6 +77,8 @@ export const SPEECH_LANGS = {
   kn: "kn-IN",
   bn: "bn-IN",
   ta: "ta-IN",
+  mr: "mr-IN",
+  te: "te-IN",
 } as const;
 export type SpeechLang = keyof typeof SPEECH_LANGS;
 export const STT_MAX_KEYTERMS = 50;

@@ -8,13 +8,23 @@ const both = (text) => ({ hi: text, en: text });
 
 /** The headings of a saved sheet: the API sends `is_new`, the wording is the app's. */
 export const SAVED_TITLE = {
-  saved: { hi: "सेव हो गया", en: "Saved", kn: "ಸೇವ್ ಆಯಿತು", bn: "সেভ হয়েছে", ta: "சேவ் ஆனது" },
+  saved: {
+    hi: "सेव हो गया",
+    en: "Saved",
+    kn: "ಸೇವ್ ಆಯಿತು",
+    bn: "সেভ হয়েছে",
+    ta: "சேவ் ஆனது",
+    mr: "सेव्ह झाले",
+    te: "సేవ్ అయింది",
+  },
   newJob: {
     hi: "नया जॉब बन गया",
     en: "New job created",
     kn: "ಹೊಸ job ಆಯಿತು",
     bn: "নতুন job হয়েছে",
     ta: "புதிய ஜாப் உருவானது",
+    mr: "नवीन जॉब तयार झाला",
+    te: "కొత్త జాబ్ తయారైంది",
   },
 };
 
@@ -405,7 +415,7 @@ export function finishSay(response) {
   const out = {
     ...response,
     heard: normalizeHeard(response.heard),
-    reply_lang: ["hi", "en", "kn", "bn", "ta"].includes(response.reply_lang)
+    reply_lang: ["hi", "en", "kn", "bn", "ta", "mr", "te"].includes(response.reply_lang)
       ? response.reply_lang
       : null,
     insight:

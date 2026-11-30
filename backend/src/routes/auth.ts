@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // Login, me, logout, and the token hook every other route uses (design section 9).
 
 import { randomBytes, randomInt } from "node:crypto";
@@ -76,15 +76,27 @@ function subtitleOf(trade: string, role: Role): Line {
           kn: "ಒಬ್ಬರೇ ಕೆಲಸ ಮಾಡುತ್ತಾರೆ",
           bn: "একা কাজ করেন",
           ta: "தனியாக வேலை செய்கிறார்",
+          mr: "एकटे काम करतात",
+          te: "ఒంటరిగా పని చేస్తారు",
         }
       : role === "manager"
-        ? { en: "manager", hi: "मैनेजर", kn: "ಮ್ಯಾನೇಜರ್", bn: "ম্যানেজার", ta: "மேனேஜர்" }
+        ? {
+            en: "manager",
+            hi: "मैनेजर",
+            kn: "ಮ್ಯಾನೇಜರ್",
+            bn: "ম্যানেজার",
+            ta: "மேனேஜர்",
+            mr: "मॅनेजर",
+            te: "మేనేజర్",
+          }
         : {
             en: "technician",
             hi: "टेक्नीशियन",
             kn: "ಟೆಕ್ನಿಷಿಯನ್",
             bn: "টেকনিশিয়ান",
             ta: "டெக்னீஷியன்",
+            mr: "टेक्निशियन",
+            te: "టెక్నీషియన్",
           };
   return {
     en: `${t.en} · ${r.en}`,
@@ -92,6 +104,8 @@ function subtitleOf(trade: string, role: Role): Line {
     kn: `${t.kn} · ${r.kn}`,
     bn: `${t.bn} · ${r.bn}`,
     ta: `${t.ta} · ${r.ta}`,
+    mr: `${t.mr} · ${r.mr}`,
+    te: `${t.te} · ${r.te}`,
   };
 }
 

@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // P1 item 8: "Mera kaam" (GET /api/me/work) and the public Work Passport (GET /api/passport/:token).
 import { randomBytes } from "node:crypto";
 import type { Line } from "@kaamkosh/shared/strings";
@@ -61,7 +61,7 @@ const workOf = (r: WorkRow): Line | null =>
 const dateLabel = (at: string, now: Date): Line => {
   const day = dayKey(at);
   return day === dayKey(now.toISOString())
-    ? { en: "Today", hi: "आज", kn: "ಇಂದು", bn: "আজ", ta: "இன்று" }
+    ? { en: "Today", hi: "आज", kn: "ಇಂದು", bn: "আজ", ta: "இன்று", mr: "आज", te: "ఈరోజు" }
     : shortLabel(day);
 };
 const shortLabel = (ymd: string): Line => {
@@ -74,6 +74,8 @@ const shortLabel = (ymd: string): Line => {
     kn: `${d} ${s.kn}`,
     bn: `${d} ${s.bn}`,
     ta: `${d} ${s.ta}`,
+    mr: `${d} ${s.mr}`,
+    te: `${d} ${s.te}`,
   };
 };
 const sinceLabel = (rows: WorkRow[]): Line | null => {
@@ -87,6 +89,8 @@ const sinceLabel = (rows: WorkRow[]): Line | null => {
     kn: `${s.kn} ರಿಂದ`,
     bn: `${s.bn} থেকে`,
     ta: `${s.ta} முதல்`,
+    mr: `${s.mr} पासून`,
+    te: `${s.te} నుండి`,
   };
 };
 const stampOf = (r: WorkRow): Stamp => (r.attested ? "employer" : "self");

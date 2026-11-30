@@ -1,0 +1,108 @@
+[
+  {
+    "id": "mr-q-01",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "किती जॉब उघडे आहेत",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many open jobs (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-02",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "आज किती काम झाले",
+    "expect": {
+      "intent": "ask_today"
+    },
+    "note": "how much work today (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-03",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "माझे आजचे काम काय आहे",
+    "expect": {
+      "intent": "ask_mine"
+    },
+    "note": "my work today (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-04",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "खान साहेबांची स्प्लेंडर कधी होईल",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v3"
+    },
+    "note": "when will it be ready (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-05",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "शर्मा यांची स्विफ्ट, काय झाले",
+    "expect": {
+      "intent": "ask_status",
+      "ref": "v1"
+    },
+    "note": "what happened with it (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-06",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "शर्मा यांच्याकडे पूर्वी काय केले होते",
+    "expect": {
+      "intent": "ask_history",
+      "ref": "c1"
+    },
+    "note": "history, solo (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-07",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "शर्मा यांची गाडी, काय झाले",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "ambiguous": true
+    },
+    "note": "Sharma has two vehicles (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-08",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "कपूर यांची क्रेटा, काय झाले",
+    "expect": {
+      "intent": "ask_status",
+      "ref": null,
+      "unknown_customer": true
+    },
+    "note": "Kapoor is not a customer (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-q-09",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "किती जॉब उशिरा चालले आहेत",
+    "expect": {
+      "intent": "ask_count"
+    },
+    "note": "how many jobs are late (draft by Claude, needs native review)"
+  }
+]

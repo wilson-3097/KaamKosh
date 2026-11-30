@@ -66,9 +66,17 @@ export const IDLE_VOICE = {
   saveHeld: nothing,
   cancelHeld: nothing,
   setSpeechLang: nothing,
-  speechLangRows: ["hi", "en", "kn", "bn", "ta"].map((code) => ({
+  speechLangRows: ["hi", "en", "kn", "bn", "ta", "mr", "te"].map((code) => ({
     code,
-    name: { hi: "हिंदी", en: "English", kn: "ಕನ್ನಡ", bn: "বাংলা", ta: "தமிழ்" }[code],
+    name: {
+      hi: "हिंदी",
+      en: "English",
+      kn: "ಕನ್ನಡ",
+      bn: "বাংলা",
+      ta: "தமிழ்",
+      mr: "मराठी",
+      te: "తెలుగు",
+    }[code],
   })),
   retry: nothing,
   present: nothing,

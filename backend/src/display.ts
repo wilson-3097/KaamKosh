@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // Everything the screens show is made here, never in the frontend: money with Indian grouping, dates and times in
 // both scripts, and the labels of a status, a payment and a stamp. The frontend only displays these.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -6,10 +6,16 @@ import type { JobStatus } from "@kaamkosh/shared/types";
 import { MONTH_FULL_3, MONTH_SHORT_3, STATUS_3, type Tri, tri, WEEKDAY_3 } from "./say/lang3.ts";
 import { addDays } from "./time.ts";
 
-const w3 = (kn: string, bn: string, ta: string): Tri => ({ kn, bn, ta });
-const TODAY_3 = w3("ಇಂದು", "আজ", "இன்று");
-const TOMORROW_3 = w3("ನಾಳೆ", "কাল", "நாளை");
-const YESTERDAY_3 = w3("ನಿನ್ನೆ", "গতকাল", "நேற்று");
+const w3 = (kn: string, bn: string, ta: string, mr: string, te: string): Tri => ({
+  kn,
+  bn,
+  ta,
+  mr,
+  te,
+});
+const TODAY_3 = w3("ಇಂದು", "আজ", "இன்று", "आज", "ఈరోజు");
+const TOMORROW_3 = w3("ನಾಳೆ", "কাল", "நாளை", "उद्या", "రేపు");
+const YESTERDAY_3 = w3("ನಿನ್ನೆ", "গতকাল", "நேற்று", "काल", "నిన్న");
 
 /** 16900 is "16,900", 1234567 is "12,34,567" (lakh grouping, as the designs draw it). */
 export function grouped(n: number): string {
@@ -100,12 +106,12 @@ export const STATUS_LINE: Record<JobStatus, Line> = {
   completed: { en: "Completed", hi: "Complete", ...STATUS_3.completed },
 };
 export const PAYMENT_LINE = {
-  received: { en: "Paid", hi: "मिले", ...w3("ಬಂದಿದೆ", "পাওয়া গেছে", "வந்தது") },
-  pending: { en: "Pending", hi: "बाकी", ...w3("ಬಾಕಿ", "বাকি", "பாக்கி") },
+  received: { en: "Paid", hi: "मिले", ...w3("ಬಂದಿದೆ", "পাওয়া গেছে", "வந்தது", "मिळाले", "వచ్చింది") },
+  pending: { en: "Pending", hi: "बाकी", ...w3("ಬಾಕಿ", "বাকি", "பாக்கி", "बाकी", "బాకీ") },
   partial: {
     en: "Part paid",
     hi: "कुछ मिले",
-    ...w3("ಸ್ವಲ್ಪ ಬಂದಿದೆ", "কিছু পাওয়া গেছে", "கொஞ்சம் வந்தது"),
+    ...w3("ಸ್ವಲ್ಪ ಬಂದಿದೆ", "কিছু পাওয়া গেছে", "கொஞ்சம் வந்தது", "थोडे मिळाले", "కొంత వచ్చింది"),
   },
 } as const satisfies Record<string, Line>;
 
@@ -168,4 +174,6 @@ export const jobsLine = (n: number): Line => ({
   kn: `${n} job`,
   bn: `${n}টা job`,
   ta: `${n} job`,
+  mr: `${n} जॉब`,
+  te: `${n} జాబ్స్`,
 });

@@ -1,0 +1,107 @@
+[
+  {
+    "id": "te-trap-01",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "శర్మ గారి బ్రేక్ ప్యాడ్ మార్చాను, వెయ్యి రెండు వందలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "ambiguous": true,
+      "amount": 1200
+    },
+    "note": "Sharma ji has Swift and WagonR open, no vehicle named: ambiguous, must not guess"
+  },
+  {
+    "id": "te-trap-02",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "షెట్టి గారి జూపిటర్ కి బ్రేక్ ప్యాడ్ వేశాను, తొమ్మిది వందల రూపాయలు తీసుకున్నాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": null,
+      "unknown_customer": true,
+      "amount": 900,
+      "payment": "received"
+    },
+    "note": "Shetty and Jupiter are not in the list: ref null"
+  },
+  {
+    "id": "te-trap-03",
+    "lang": "te",
+    "style": "latin_digits",
+    "ctx": "solo",
+    "text": "శర్మ గారి ఫోన్ నంబర్ 9876543210",
+    "expect": {
+      "ref": "c1",
+      "amount": null
+    },
+    "note": "ten digits are a phone number, never an amount"
+  },
+  {
+    "id": "te-trap-04",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "అదీ అదీ కాదు ఆగండి ఏం చెబుతున్నానంటే",
+    "expect": {
+      "intent": "unknown",
+      "ref": null,
+      "amount": null
+    },
+    "note": "only fillers and a false start: nothing to save"
+  },
+  {
+    "id": "te-trap-05",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "నాయర్ గారి ఇంట్లో వైరింగ్ పని పన్నెండు లక్షల రూపాయలు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6"
+    },
+    "note": "an amount above ten lakh is implausible: must not be saved silently"
+  },
+  {
+    "id": "te-trap-06",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ఖాన్ గారి స్ప్లెండర్ పని అయింది కానీ డబ్బులు ఇంకా ఇవ్వలేదు",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "status": "completed",
+      "payment": "pending"
+    },
+    "note": "negation: the money was not given, so pending, not received"
+  },
+  {
+    "id": "te-trap-07",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "గుప్తా గారి ఇంట్లో ఒక పని చేశాను",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "ఒక is 'a', never the amount 1"
+  },
+  {
+    "id": "te-trap-08",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "ఖాన్ గారి స్ప్లెండర్ రెండు గంటలకు వచ్చింది",
+    "expect": {
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "'two o'clock' is not an amount of 2 rupees"
+  }
+]

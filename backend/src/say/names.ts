@@ -103,11 +103,12 @@ const CONSONANT: Record<string, string> = {
 // Devanagari letter that sounds like them. This is a guess at the sound, never a spelling: names are matched on it
 // (sameStrict, below) and stored in Latin letters, and a native script is never stored in name_spoken.
 
-export type Indic = "kn" | "bn" | "ta";
+export type Indic = "kn" | "bn" | "ta" | "te";
 const BLOCK_START: [Indic, number][] = [
   ["bn", 0x980],
   ["ta", 0xb80],
   ["kn", 0xc80],
+  ["te", 0xc00],
 ];
 const SAME_SOUND: Record<string, string> = {
   "\u0ba9": "न", // Tamil na (alveolar)
@@ -116,6 +117,9 @@ const SAME_SOUND: Record<string, string> = {
   "\u0bb4": "ल", // Tamil zha
   "\u0cb1": "र", // Kannada ra (trill)
   "\u0cb3": "ल", // Kannada la (retroflex)
+  "\u0c31": "र", // Telugu ra (trill)
+  "\u0c33": "ल", // Telugu la (retroflex)
+  "\u0c34": "ल", // Telugu zha
   "\u09ce": "त्", // Bengali khanda ta
   "\u09f0": "र", // Assamese ra
 };
@@ -123,19 +127,23 @@ const INDIC_RE: Record<Indic, RegExp> = {
   kn: /\p{Script=Kannada}/u,
   bn: /\p{Script=Bengali}/u,
   ta: /\p{Script=Tamil}/u,
+  te: /\p{Script=Telugu}/u,
 };
 /** The Indian script other than Devanagari a text is written in, or null (Latin, Devanagari and mixed text with none). */
 export function indicScript(s: string): Indic | null {
-  for (const k of ["kn", "bn", "ta"] as const) if (INDIC_RE[k].test(s)) return k;
+  for (const k of ["kn", "bn", "ta", "te"] as const) if (INDIC_RE[k].test(s)) return k;
   return null;
 }
 /** Any Indian script: a name in it is a transliteration, stored in Latin letters. */
 export const isIndic = (s: string): boolean =>
-  /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Bengali}\p{Script=Tamil}]/u.test(s);
+  /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}]/u.test(
+    s,
+  );
 
 function devaOf(s: string): string {
   let out = "";
-  for (const ch of s) {
+  // Telugu writes a word-final m as an anusvara ("సలీం" is Salim)
+  for (const ch of s.replace(/ం(?![\u0C00-\u0C7F])/g, "మ్")) {
     const c = ch.codePointAt(0) ?? 0;
     const block = BLOCK_START.find(([, start]) => c >= start && c < start + 0x80);
     out +=
@@ -204,6 +212,21 @@ const SCRIPT_HONORIFICS = new Set([
   "chahib",
   "chaheb",
   "sahebr",
+  // Telugu: "వర్మ గారి ఇంట్లో", "ఖాన్ అన్న", "రమేష్ బాబు"
+  "garu",
+  "gari",
+  "gariki",
+  "garini",
+  "garito",
+  "gariti",
+  "ann",
+  "annayy",
+  "akkayy",
+  "amm",
+  "ayyagaru",
+  "medam",
+  "vari",
+  "variki",
 ]);
 // A case ending glued to the last word of a name ("শর্মা জির", "ಶರ್ಮಾಗೆ", "ஷர்மாவின்"), longest first.
 const ENDINGS: Record<Indic, string[]> = {
@@ -253,12 +276,33 @@ const ENDINGS: Record<Indic, string[]> = {
     "ை",
     "ஐ",
   ],
+  te: [
+    "గారింట్లో",
+    "గారింటికి",
+    "గారికి",
+    "గారిని",
+    "గారితో",
+    "గారూ",
+    "గారి",
+    "గారు",
+    "కి",
+    "ని",
+    "ను",
+    "లో",
+    "తో",
+    "ది",
+    "కు",
+    "ల",
+    "ా",
+  ],
 };
 
 /** A word in Kannada, Bengali or Tamil with its case ending taken off, or null when it has none to take off. */
 function withoutEnding(word: string): string | null {
   const sc = indicScript(word);
   if (sc === null) return null;
+  // Telugu "చేశాను", "మార్చాం": a first-person verb, not a name with a case ending ("చేశా" would sound like Joshi)
+  if (sc === "te" && /ా(?:ను|ము|ం)$/.test(word)) return null;
   for (const e of ENDINGS[sc])
     if (word.length > e.length + 1 && word.endsWith(e)) return word.slice(0, -e.length);
   return null;
@@ -287,8 +331,13 @@ function nameWords(s: string): string[] {
       if (w === "" || HONORIFICS.has(w) || (own && SCRIPT_HONORIFICS.has(w))) continue;
       // "শর্মাজি": the honorific written into the name
       const bare = own && w.length > 3 && w.endsWith("ji") ? w.slice(0, -2) : w;
+      // Telugu "వర్మగారి": the honorific written into the name
+      const bare2 =
+        own && indicScript(token) === "te"
+          ? bare.replace(/(?<=.{3})gar(?:u|i|iki|ini|ito)$/, "")
+          : bare;
       // Bengali ওয় is "w" ("ওয়াগন" is "wagon")
-      out.push(indicScript(token) === "bn" ? bare.replace(/oy(?=[aeiou])/g, "w") : bare);
+      out.push(indicScript(token) === "bn" ? bare2.replace(/oy(?=[aeiou])/g, "w") : bare2);
     }
   }
   return out;

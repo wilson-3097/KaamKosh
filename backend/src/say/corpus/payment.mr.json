@@ -1,0 +1,156 @@
+[
+  {
+    "id": "mr-pay-01",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "शर्मा यांची स्विफ्ट, ब्रेक पॅड बदलले, दीड हजार रुपये घेतले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "payment": "received"
+    },
+    "note": "घेतले = took (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-02",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "खान साहेबांची स्प्लेंडर, नऊशे रुपये मिळाले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "payment": "received"
+    },
+    "note": "मिळाले = received (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-03",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "सिंह यांची बोलेरो, एक हजार आठशे रुपये बाकी आहेत",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1800,
+      "payment": "pending"
+    },
+    "note": "बाकी = pending (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-04",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "नायर यांचे नऊशे रुपये बाकी आहेत",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 900,
+      "payment": "pending"
+    },
+    "note": "pending, solo (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-05",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "दुबे यांच्या डिझायरचे दोन हजार दोनशे रुपये मिळाले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200,
+      "payment": "received"
+    },
+    "note": "received (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-06",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "जोशी यांनी पाचशे रुपये दिले, पल्सर",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 500,
+      "payment": "received"
+    },
+    "note": "यांनी ... दिले = the customer paid (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-07",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "गुप्ता यांनी तीनशे रुपये दिले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c2",
+      "amount": 300,
+      "payment": "received"
+    },
+    "note": "customer paid, solo (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-08",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "वर्मा यांची एक्टिवा, तीनशे पन्नास रुपये उधार",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350,
+      "payment": "pending"
+    },
+    "note": "उधार = on credit (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-09",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "थॉमस यांची एक्सेस, सातशे रुपये नंतर देतील",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 700,
+      "payment": "pending"
+    },
+    "note": "will pay later (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-10",
+    "lang": "mr",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "अय्यर यांची आय ट्वेंटी, ६००० रुपये रोख घेतले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 6000,
+      "payment": "received"
+    },
+    "note": "cash taken, digits (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-pay-11",
+    "lang": "mr",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "पटेल यांची ऑल्टो, ३००० रुपये यूपीआयने मिळाले",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3000,
+      "payment": "received"
+    },
+    "note": "UPI (draft by Claude, needs native review)"
+  }
+]

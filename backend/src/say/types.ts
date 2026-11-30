@@ -87,7 +87,15 @@ export type Intent =
 export const TEXT_KEYS = ["transcript", "complaint", "diagnosis", "work_done", "needs"] as const;
 export type TextKey = (typeof TEXT_KEYS)[number];
 /** A side is present only when it passed the checks; a missing side reads as the raw text. */
-export type Pair = { hi?: string; en?: string; kn?: string; bn?: string; ta?: string };
+export type Pair = {
+  hi?: string;
+  en?: string;
+  kn?: string;
+  bn?: string;
+  ta?: string;
+  mr?: string;
+  te?: string;
+};
 export type Pairs = Partial<Record<TextKey, Pair>>;
 
 export type Understood = {

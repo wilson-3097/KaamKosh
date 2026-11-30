@@ -1,7 +1,7 @@
 # The sentence corpus
 
 `*.json` here are sentences a shopkeeper or technician might say, in Hindi (`hi`), Hinglish (`hinglish`), English (`en`),
-Kannada (`kn`), Bengali (`bn`) and Tamil (`ta`), each with what the speaker means. The file name is
+Kannada (`kn`), Bengali (`bn`), Tamil (`ta`) and Marathi (`mr`), each with what the speaker means. The file name is
 `<category>.<language>.json`; the categories are `new_job`, `work_amount`, `payment`, `status`, `assign_due_parts`,
 `estimate_need`, `correct_undo`, `questions` and `traps` (sentences a reader must NOT misread: two amounts, a phone
 number, an unknown customer, no information at all).

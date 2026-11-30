@@ -609,6 +609,8 @@ export default {
   "gap.speechLang.kn": "ಕನ್ನಡ",
   "gap.speechLang.bn": "ಬೆಂಗಾಲಿ",
   "gap.speechLang.ta": "ತಮಿಳು",
+  "gap.speechLang.mr": "ಮರಾಠಿ",
+  "gap.speechLang.te": "ತೆಲುಗು",
   "gap.speechLang.note": "ನೀವು ಮಾತನಾಡುವ ಭಾಷೆಯಲ್ಲೇ ಉತ್ತರ ಬರುತ್ತದೆ. ನೀವು ಹೇಳಿದಂತೆಯೇ ಉಳಿಸಲಾಗುತ್ತದೆ.",
   "gap.speechLang.device": "ಈ ಫೋನಿನಲ್ಲಿ ಉಳಿದಿದೆ.",
   "gap.speechLang.done": "ಆಯಿತು",

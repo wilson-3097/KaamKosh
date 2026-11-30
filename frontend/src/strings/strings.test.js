@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { STRINGS } from "./index.js";
 
-// Kannada, Bengali and Tamil live in ./locales. A key the English files gain must be added there too (the
+// Kannada, Bengali, Tamil, Marathi and Telugu live in ./locales. A key the English files gain must be added there too (the
 // "has every English key" check), or listed in NEUTRAL below when the same text is right in every language.
 // `npm run i18n:report -w frontend` lists what is still untranslated. Text is a draft, needs native review.
-const OWN = { kn: /\p{Script=Kannada}/u, bn: /\p{Script=Bengali}/u, ta: /\p{Script=Tamil}/u };
+const OWN = {
+  kn: /\p{Script=Kannada}/u,
+  bn: /\p{Script=Bengali}/u,
+  ta: /\p{Script=Tamil}/u,
+  mr: /\p{Script=Devanagari}/u,
+  te: /\p{Script=Telugu}/u,
+};
 const INDIC =
   /[\p{Script=Devanagari}\p{Script=Kannada}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Malayalam}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Oriya}]/u;
 // Same text in every language: placeholders only, codes, symbols, and the Hinglish questions a speaker is
@@ -63,11 +69,11 @@ describe.each(Object.keys(OWN))("%s strings", (lang) => {
 
 describe("the language names", () => {
   it("are the same text in every language", () => {
-    for (const lang of ["hi", "en", "kn", "bn", "ta"]) {
-      const texts = ["lang.kn", "lang.bn", "lang.ta"].map(
+    for (const lang of ["hi", "en", "kn", "bn", "ta", "mr", "te"]) {
+      const texts = ["lang.kn", "lang.bn", "lang.ta", "lang.mr", "lang.te"].map(
         (key) => STRINGS[lang][key] ?? STRINGS.en[key],
       );
-      expect(texts).toEqual(["ಕನ್ನಡ", "বাংলা", "தமிழ்"]);
+      expect(texts).toEqual(["ಕನ್ನಡ", "বাংলা", "தமிழ்", "मराठी", "తెలుగు"]);
     }
   });
 });

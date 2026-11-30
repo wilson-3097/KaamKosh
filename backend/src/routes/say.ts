@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // POST /api/say and POST /api/undo (design sections 3 and 8). Step 1 (the session) is the token hook;
 // step 2 (once only) is `once`; the rest is the pipeline.
 
@@ -147,7 +147,7 @@ export async function readForm(req: FastifyRequest): Promise<Parsed> {
 export function sentenceOf(fields: Record<string, string>, audio: Audio | null): string {
   if ((fields.text === undefined) === (audio === null)) throw badRequest();
   if (audio && !Object.hasOwn(AUDIO_TYPES, audio.type)) throw badRequest();
-  // `lang` names the spoken language of the audio (hi, en, kn, bn, ta); Hindi when it is not sent
+  // `lang` names the spoken language of the audio (hi, en, kn, bn, ta, mr, te); Hindi when it is not sent
   if (fields.lang !== undefined && !Object.hasOwn(SPEECH_LANGS, fields.lang)) throw badRequest();
   if (audio && fields.lang !== undefined) audio.lang = fields.lang as SpeechLang;
   if (fields.text === undefined) return "";
@@ -326,6 +326,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               kn: "ಸರಿ, ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.",
               bn: "ঠিক আছে, কিছু সেভ হয়নি।",
               ta: "சரி, எதுவும் சேவ் ஆகவில்லை.",
+              mr: "ठीक आहे, काहीही सेव्ह झाले नाही.",
+              te: "సరే, ఏమీ సేవ్ కాలేదు.",
             },
             card: { kind: "done", can_undo: false },
             ms: { ...timing, total: timing.stt + timing.nlu },
@@ -344,6 +346,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                     kn: "ಮತ್ತೆ ಹೇಳಿ",
                     bn: "আবার বলুন",
                     ta: "மீண்டும் சொல்லுங்கள்",
+                    mr: "पुन्हा सांगा",
+                    te: "మళ్ళీ చెప్పండి",
                   },
                   hint: {
                     en: "Sharma ji ki Swift, brake pad lagaye, 1500",
@@ -352,6 +356,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                     kn: "Sharma ji ki Swift, brake pad lagaye, 1500",
                     bn: "Sharma ji ki Swift, brake pad lagaye, 1500",
                     ta: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    mr: "Sharma ji ki Swift, brake pad lagaye, 1500",
+                    te: "Sharma ji ki Swift, brake pad lagaye, 1500",
                   },
                 },
               ],

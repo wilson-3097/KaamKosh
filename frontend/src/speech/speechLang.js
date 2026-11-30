@@ -5,11 +5,19 @@ import { LANG_NAMES, LANGS } from "@/i18n/index.jsx";
 import { readStored, writeStored } from "@/lib/storage.js";
 
 export const SPEECH_LANG_KEY = "kk.speechLang";
-/** The five languages the server understands as `lang`, Hindi first. */
+/** The seven languages the server understands as `lang`, Hindi first. */
 export const SPEECH_LANGS = LANGS;
 export const DEFAULT_SPEECH_LANG = "hi";
 /** Browser recognition tags. */
-export const SPEECH_TAGS = { hi: "hi-IN", en: "en-IN", kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
+export const SPEECH_TAGS = {
+  hi: "hi-IN",
+  en: "en-IN",
+  kn: "kn-IN",
+  bn: "bn-IN",
+  ta: "ta-IN",
+  mr: "mr-IN",
+  te: "te-IN",
+};
 
 const listeners = new Set();
 
@@ -57,6 +65,7 @@ const SCRIPTS = [
   ["bn", /[ঀ-৿]/g],
   ["ta", /[஀-௿]/g],
   ["kn", /[ಀ-೿]/g],
+  ["te", /[ఀ-౿]/g],
 ];
 
 /**

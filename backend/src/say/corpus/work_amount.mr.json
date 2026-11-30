@@ -1,0 +1,160 @@
+[
+  {
+    "id": "mr-wa-01",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "शर्मा यांची स्विफ्ट, ब्रेक पॅड बदलले, दीड हजार रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v1",
+      "amount": 1500,
+      "amount_kind": "charged"
+    },
+    "note": "दीड हजार = 1500 (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-02",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "खान साहेबांची स्प्लेंडर, चेन सेट बदलला, नऊशे रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v3",
+      "amount": 900,
+      "amount_kind": "charged"
+    },
+    "note": "साहेबांची glued ending; नऊशे = 900 (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-03",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "पटेल यांची ऑल्टो, क्लच प्लेट लावली, साडेतीन हजार",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v6",
+      "amount": 3500
+    },
+    "note": "साडेतीन हजार, no rupee word (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-04",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "सिंह साहेबांची बोलेरो, ऑइल चेंज केले, एक हजार आठशे रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v7",
+      "amount": 1800
+    },
+    "note": "1800 in words (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-05",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "मेहता यांच्या घरी एमसीबी बदलली, तीनशे पन्नास रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c3",
+      "amount": 350
+    },
+    "note": "यांच्या घरी = at X's house (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-06",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "solo",
+    "text": "यादव यांचा पंखा, कॅपेसिटर लावला, एकशे वीस",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c4",
+      "amount": 120
+    },
+    "note": "120 in words (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-07",
+    "lang": "mr",
+    "style": "native_digits",
+    "ctx": "solo",
+    "text": "नायर यांच्याकडे गिझर एलिमेंट बदलले, ९०० रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "c6",
+      "amount": 900
+    },
+    "note": "Devanagari digits (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-08",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "दुबे यांची डिझायर, सर्व्हिस झाली, दोन हजार दोनशे",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v8",
+      "amount": 2200
+    },
+    "note": "2200 in words (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-09",
+    "lang": "mr",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "वर्मा यांची एक्टिवा, प्लग बदलला, ३५० रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v10",
+      "amount": 350
+    },
+    "note": "Devanagari digits (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-10",
+    "lang": "mr",
+    "style": "native_digits",
+    "ctx": "team",
+    "text": "जोशी यांची पल्सर, चेन बदलली, ६०० रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v5",
+      "amount": 600
+    },
+    "note": "digits (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-11",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "अय्यर यांची आय ट्वेंटी, एसी गॅस भरला, अडीच हजार",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v4",
+      "amount": 2500
+    },
+    "note": "अडीच हजार = 2500 (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-wa-12",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "थॉमस यांची एक्सेस, ब्रेक शू बदलले, सातशे रुपये",
+    "expect": {
+      "intent": "update_job",
+      "ref": "v9",
+      "amount": 700
+    },
+    "note": "700 in words (draft by Claude, needs native review)"
+  }
+]

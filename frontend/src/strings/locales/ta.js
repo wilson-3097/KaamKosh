@@ -614,6 +614,8 @@ export default {
   "gap.speechLang.kn": "கன்னடம்",
   "gap.speechLang.bn": "வங்காளம்",
   "gap.speechLang.ta": "தமிழ்",
+  "gap.speechLang.mr": "மராத்தி",
+  "gap.speechLang.te": "தெலுங்கு",
   "gap.speechLang.note": "நீங்கள் பேசும் மொழியிலேயே பதில் வரும். நீங்கள் சொன்னபடியே சேமிக்கப்படும்.",
   "gap.speechLang.device": "இந்த போனில் சேமிக்கப்பட்டுள்ளது.",
   "gap.speechLang.done": "ஆயிற்று",

@@ -63,7 +63,7 @@ const EDIT_FIELDS = new Set([
   "parts_cost",
   "payment",
 ]);
-const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
+const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta", "mr", "te"]);
 const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
 const HOLD_MS = 5000;
 const HELD_GIVE_UP_MS = 120 * 1000;

@@ -1,5 +1,5 @@
 // Run: node backend/scripts/native-review/pack.ts
-// Writes docs/localisation/native-review/{kn,bn,ta}.csv: every Kannada, Bengali and Tamil text of the app, with the English and
+// Writes docs/localisation/native-review/{kn,bn,ta,te,mr}.csv: every Kannada, Bengali, Tamil, Telugu and Marathi text of the app, with the English and
 // Hindi beside it, for a native speaker to read. They fill the "corrected" column only where the text is wrong, stiff
 // or too long for a button; apply.ts puts the corrections into the source and refuses any that lose a {placeholder}.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -27,7 +27,7 @@ for (const f of readdirSync(dir).filter(
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const rows = scan(ROOT);
 const header = ["id", "where", "english", "hindi", "current", "corrected", "note"];
-for (const lang of ["kn", "bn", "ta"] as const) {
+for (const lang of ["kn", "bn", "ta", "te", "mr"] as const) {
   const lines = [header.join(",")];
   for (const r of rows.filter((x) => x.lang === lang)) {
     const fe =

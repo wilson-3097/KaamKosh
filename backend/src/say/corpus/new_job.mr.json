@@ -1,0 +1,123 @@
+[
+  {
+    "id": "mr-nj-01",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, खान साहेबांची स्प्लेंडर, क्लच कडक झाला आहे",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "known customer and vehicle (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-02",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, देशमुख साहेबांची क्रेटा, ब्रेक लावल्यावर आवाज येतो",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Deshmukh (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-03",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवा जॉब बनवा, कुलकर्णी यांची एक्टिवा, सेल्फ स्टार्ट होत नाही",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Activa is Verma's, Kulkarni is new (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-04",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "नवीन जॉब, यादव यांच्याकडे पंखा खराब झाला आहे",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "solo, known customer (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-05",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "नवीन जॉब, बोस यांच्या घरी एसी बिघडला आहे",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "solo, at the house (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-06",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, पाटील यांची शाइन, सेल्फ स्टार्ट होत नाही",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "new customer Patil (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-07",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, शर्मा यांची स्विफ्ट, एसीमधून थंड हवा येत नाही",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v1",
+      "amount": null
+    },
+    "note": "Swift names the Sharma vehicle (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-08",
+    "lang": "mr",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, जोशी यांची पल्सर, चेन सैल झाली आहे",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "known (draft by Claude, needs native review)"
+  },
+  {
+    "id": "mr-nj-09",
+    "lang": "mr",
+    "style": "number_words",
+    "ctx": "team",
+    "text": "नवीन जॉब, चोपडा यांची इनोव्हा, चाळीस हजार किलोमीटर चालली आहे, सस्पेन्शनमधून आवाज येतो",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "trap: forty thousand is kilometres (draft by Claude, needs native review)"
+  }
+]

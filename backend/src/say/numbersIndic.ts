@@ -404,3 +404,16 @@ export const INDIC_PAISE = "পয়সা পয়সার পয়সা�
 export const INDIC_AMBIGUOUS = "ஒரு ஓர் இரு அரை கால் பாதி ஆயிர ஆயிரத்தில் காசு டூ டென் ஒன் ரூபி";
 /** "and" between the parts of a number ("আর", "এবং"). */
 export const INDIC_AND = "আর এবং ও";
+
+/** The number words of one more language, in the shapes of the lists above (numbersMr.ts, numbersTe.ts). */
+export type NumSheet = {
+  words: [number, string][];
+  units: [number, string][];
+  half: [number, string][];
+  shift: [number, string][];
+  /** Tens said apart from the unit. */
+  tens: [number, string][];
+  rupee: string;
+  ambiguous: string;
+  and: string;
+};

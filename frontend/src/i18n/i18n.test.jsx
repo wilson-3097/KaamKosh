@@ -22,12 +22,20 @@ function Show() {
 }
 
 describe("LanguageProvider", () => {
-  it("lists five languages, each named in its own script", () => {
-    expect(LANGS).toEqual(["hi", "en", "kn", "bn", "ta"]);
-    expect(LANG_NAMES).toEqual({ hi: "हिंदी", en: "English", kn: "ಕನ್ನಡ", bn: "বাংলা", ta: "தமிழ்" });
+  it("lists seven languages, each named in its own script", () => {
+    expect(LANGS).toEqual(["hi", "en", "kn", "bn", "ta", "mr", "te"]);
+    expect(LANG_NAMES).toEqual({
+      hi: "हिंदी",
+      en: "English",
+      kn: "ಕನ್ನಡ",
+      bn: "বাংলা",
+      ta: "தமிழ்",
+      mr: "मराठी",
+      te: "తెలుగు",
+    });
   });
 
-  for (const code of ["hi", "en", "kn", "bn", "ta"]) {
+  for (const code of ["hi", "en", "kn", "bn", "ta", "mr", "te"]) {
     it(`accepts ${code} and sets the document language`, () => {
       render(
         <LanguageProvider initial={code}>

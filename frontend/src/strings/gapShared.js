@@ -8,6 +8,8 @@ export default {
     "gap.speechLang.kn": "कन्नड़",
     "gap.speechLang.bn": "बांग्ला",
     "gap.speechLang.ta": "तमिल",
+    "gap.speechLang.mr": "मराठी",
+    "gap.speechLang.te": "तेलुगु",
     "gap.speechLang.note":
       "जवाब उसी भाषा में आते हैं जिसमें आप बोलते हैं। आपके शब्द वैसे ही सेव होते हैं जैसे आपने बोले।",
     "gap.speechLang.device": "इस फ़ोन में सेव है।",
@@ -74,6 +76,8 @@ export default {
     "gap.speechLang.kn": "Kannada",
     "gap.speechLang.bn": "Bengali",
     "gap.speechLang.ta": "Tamil",
+    "gap.speechLang.mr": "Marathi",
+    "gap.speechLang.te": "Telugu",
     "gap.speechLang.note":
       "Replies come in the language you speak. Your words are saved as you say them.",
     "gap.speechLang.device": "Saved on this phone.",

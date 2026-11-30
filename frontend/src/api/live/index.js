@@ -90,6 +90,8 @@ export const NO_ANSWER_HERE = {
   kn: "ಈ ಪ್ರಶ್ನೆಗೆ ಇಲ್ಲಿ ಇನ್ನೂ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
   bn: "এই প্রশ্নের উত্তর এখানে এখনও দেওয়া যায় না।",
   ta: "இந்தக் கேள்விக்கு இங்கே இன்னும் பதில் சொல்ல முடியாது.",
+  mr: "या प्रश्नाचे उत्तर इथे अजून देता येत नाही.",
+  te: "ఈ ప్రశ్నకు ఇక్కడ ఇంకా సమాధానం ఇవ్వలేము.",
 };
 
 // A failure of the chat call that sending the say again can mend, or that ends the session. It

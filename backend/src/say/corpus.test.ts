@@ -1,4 +1,4 @@
-// The corpus ratchet. corpus/*.json holds sentences in hi, hinglish, en, kn, bn and ta with what each one means (see
+// The corpus ratchet. corpus/*.json holds sentences in hi, hinglish, en, kn, bn, ta and mr with what each one means (see
 // corpus/README.md). The rules and checks read every row. corpus.baseline.json lists the rows that read right ("ok")
 // and the rows that read WRONG ("wrong": a different value than meant, so a wrong save if the model were away).
 //  - a row in "ok" must stay ok, and no row may be wrong unless it is in "wrong": the set only gets better;

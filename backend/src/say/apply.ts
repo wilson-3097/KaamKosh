@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
 import type { Line } from "@kaamkosh/shared/strings";
@@ -180,7 +180,15 @@ const pickJob = (j: JobSummary, text: string): Choice => ({
 });
 const makeNew = (who: (string | null)[], text: string): Choice => ({
   title: "New job",
-  title_t: { hi: "नया जॉब", en: "New job", kn: "ಹೊಸ job", bn: "নতুন job", ta: "புதிய job" },
+  title_t: {
+    hi: "नया जॉब",
+    en: "New job",
+    kn: "ಹೊಸ job",
+    bn: "নতুন job",
+    ta: "புதிய job",
+    mr: "नवीन जॉब",
+    te: "కొత్త జాబ్",
+  },
   subtitle: who.filter(Boolean).join(" · "),
   text,
   create: true,
@@ -307,6 +315,8 @@ async function correctToday(
       kn: joined("kn"),
       bn: joined("bn"),
       ta: joined("ta"),
+      mr: joined("mr"),
+      te: joined("te"),
     },
     card:
       second.card.kind === "saved" && first.card.kind === "saved"
@@ -376,11 +386,13 @@ function unsaved(line: Line, u: Understood): Line {
   return {
     hi: `${line.hi} ${what ? `${what} अभी सेव नहीं हुए` : "काम अभी सेव नहीं हुआ"}: जॉब खोलकर फिर बोलिए।`,
     en: `${line.en} ${what ? `${what} is not saved yet` : "The work is not saved yet"}: open the job and say it again.`,
-    ...(line.kn && line.bn && line.ta
+    ...(line.kn && line.bn && line.ta && line.mr && line.te
       ? {
           kn: `${line.kn} ${what ? `${what} ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ` : "ಕೆಲಸ ಇನ್ನೂ ಸೇವ್ ಆಗಿಲ್ಲ"}: job ತೆರೆದು ಮತ್ತೆ ಹೇಳಿ.`,
           bn: `${line.bn} ${what ? `${what} এখনো সেভ হয়নি` : "কাজ এখনো সেভ হয়নি"}: job খুলে আবার বলুন।`,
           ta: `${line.ta} ${what ? `${what} இன்னும் சேவ் ஆகவில்லை` : "வேலை இன்னும் சேவ் ஆகவில்லை"}: job-ஐ திறந்து மீண்டும் சொல்லுங்கள்.`,
+          mr: `${line.mr} ${what ? `${what} अजून सेव्ह झाले नाहीत` : "काम अजून सेव्ह झाले नाही"}: जॉब उघडून पुन्हा सांगा.`,
+          te: `${line.te} ${what ? `${what} ఇంకా సేవ్ కాలేదు` : "పని ఇంకా సేవ్ కాలేదు"}: జాబ్ తెరిచి మళ్ళీ చెప్పండి.`,
         }
       : {}),
   };
@@ -795,6 +807,8 @@ export async function applyUpdate(
           kn: `${job.en}: ಹಿಂದಿನ ಖರ್ಚಿನ ಕೋರಿಕೆ ಬದಲಾಯಿತು. ಹೊಸದು ಸೇರಿಸಿಲ್ಲ.`,
           bn: `${job.en}: আগের খরচের অনুরোধ বদলানো হয়েছে। নতুন কিছু যোগ হয়নি।`,
           ta: `${job.en}: முந்தைய செலவு கோரிக்கை மாற்றப்பட்டது. புதியது சேர்க்கப்படவில்லை.`,
+          mr: `${job.en}: मागील खर्चाची विनंती बदलली. नवीन जोडली नाही.`,
+          te: `${job.en}: ముందటి ఖర్చు అభ్యర్థన మారింది. కొత్తది చేర్చలేదు.`,
         },
       };
     }
@@ -888,6 +902,8 @@ export async function applyUpdate(
               kn: `ಪಾರ್ಟ್ಸ್ ಖರ್ಚು ${f.parts_cost.toLocaleString("en-IN")} ರೂಪಾಯಿ`,
               bn: `পার্টসের খরচ ${f.parts_cost.toLocaleString("en-IN")} টাকা`,
               ta: `பார்ட்ஸ் செலவு ${f.parts_cost.toLocaleString("en-IN")} ரூபாய்`,
+              mr: `पार्ट्सचा खर्च ${f.parts_cost.toLocaleString("en-IN")} रुपये`,
+              te: `పార్ట్స్ ఖర్చు ${f.parts_cost.toLocaleString("en-IN")} రూపాయలు`,
             },
           },
           "",
@@ -922,6 +938,8 @@ export async function applyUpdate(
               kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ`,
               bn: `₹${grouped(u.paid_now)} পাওয়া গেছে`,
               ta: `₹${grouped(u.paid_now)} வந்தது`,
+              mr: `₹${grouped(u.paid_now)} मिळाले`,
+              te: `₹${grouped(u.paid_now)} వచ్చింది`,
             },
           },
         })
@@ -989,6 +1007,8 @@ export async function applyUpdate(
             kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
             bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
             ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
+            mr: `₹${grouped(u.paid_now)} मिळाले, ₹${grouped(summary.due_amount)} बाकी.`,
+            te: `₹${grouped(u.paid_now)} వచ్చింది, ₹${grouped(summary.due_amount)} బాకీ.`,
           }
         : {
             hi: `₹${grouped(u.paid_now)} एडवांस मिले। बिल तैयार होने पर बोलिए।`,
@@ -996,6 +1016,8 @@ export async function applyUpdate(
             kn: `₹${grouped(u.paid_now)} advance ಬಂದಿದೆ. bill ಸಿದ್ಧವಾದಾಗ ಹೇಳಿ.`,
             bn: `₹${grouped(u.paid_now)} advance পাওয়া গেছে। bill তৈরি হলে বলুন।`,
             ta: `₹${grouped(u.paid_now)} advance வந்தது. bill தயாரானதும் சொல்லுங்கள்.`,
+            mr: `₹${grouped(u.paid_now)} अॅडव्हान्स मिळाले. बिल तयार झाल्यावर सांगा.`,
+            te: `₹${grouped(u.paid_now)} అడ్వాన్స్ వచ్చింది. బిల్ సిద్ధమైనప్పుడు చెప్పండి.`,
           },
     );
   if (u.paid_now !== undefined && f.amount !== null)
@@ -1005,6 +1027,8 @@ export async function applyUpdate(
       kn: `₹${grouped(u.paid_now)} ಬಂದಿದೆ, ₹${grouped(summary.due_amount)} ಬಾಕಿ.`,
       bn: `₹${grouped(u.paid_now)} পাওয়া গেছে, ₹${grouped(summary.due_amount)} বাকি।`,
       ta: `₹${grouped(u.paid_now)} வந்தது, ₹${grouped(summary.due_amount)} பாக்கி.`,
+      mr: `₹${grouped(u.paid_now)} मिळाले, ₹${grouped(summary.due_amount)} बाकी.`,
+      te: `₹${grouped(u.paid_now)} వచ్చింది, ₹${grouped(summary.due_amount)} బాకీ.`,
     });
   // Several tasks with their costs: the owner hears each one, the bill and the profit; a technician is told no money.
   if (u.cost_items && u.cost_items.length > 1 && req.role !== "technician")
@@ -1016,10 +1040,10 @@ export async function applyUpdate(
       ? null
       : { hi: extra.map((e) => e.hi).join(" "), en: extra.map((e) => e.en).join(" ") };
   if (note) {
-    // kn, bn, ta join only when the whole line and every note has them: never half a sentence in one language
+    // kn, bn, ta, mr, te join only when the whole line and every note has them: never half a sentence in one language
     const all = [line, ...extra];
     const three = Object.fromEntries(
-      (["kn", "bn", "ta"] as const)
+      (["kn", "bn", "ta", "mr", "te"] as const)
         .filter((l) => all.every((e) => e[l] !== undefined))
         .map((l) => [l, all.map((e) => e[l]).join(" ")]),
     );
@@ -1204,13 +1228,15 @@ export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outc
   ).length;
   const doneLine =
     done === 0
-      ? { en: "", hi: "", kn: "", bn: "", ta: "" }
+      ? { en: "", hi: "", kn: "", bn: "", ta: "", mr: "", te: "" }
       : {
           en: ` ${done} done today.`,
           hi: ` आज ${done} पूरे हुए।`,
           kn: ` ಇಂದು ${done} ಮುಗಿದಿವೆ.`,
           bn: ` আজ ${done}টা শেষ হয়েছে।`,
           ta: ` இன்று ${done} முடிந்தன.`,
+          mr: ` आज ${done} पूर्ण झाले.`,
+          te: ` ఈరోజు ${done} పూర్తయ్యాయి.`,
         };
   const openList = jobs
     .slice(0, 3)
@@ -1224,6 +1250,8 @@ export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outc
           kn: "ನಿಮಗೆ ಯಾವುದೇ ತೆರೆದ job ಇಲ್ಲ.",
           bn: "আপনার কোনো খোলা job নেই।",
           ta: "உங்களுக்கு திறந்த job எதுவும் இல்லை.",
+          mr: "तुमच्याकडे कोणताही उघडा जॉब नाही.",
+          te: "మీకు తెరిచిన జాబ్ ఏదీ లేదు.",
         }
       : {
           en: `You have ${jobs.length} open job${jobs.length === 1 ? "" : "s"}: ${jobs
@@ -1238,11 +1266,15 @@ export async function applyMine(shop: ShopDb, req: Req, now: Date): Promise<Outc
           kn: `ನಿಮಗೆ ${jobs.length} job ತೆರೆದಿವೆ: ${openList}${jobs.length > 3 ? "…" : ""}.`,
           bn: `আপনার ${jobs.length}টা job খোলা আছে: ${openList}${jobs.length > 3 ? "…" : ""}।`,
           ta: `உங்களுக்கு ${jobs.length} job திறந்திருக்கின்றன: ${openList}${jobs.length > 3 ? "…" : ""}.`,
+          mr: `तुमचे ${jobs.length} जॉब उघडे आहेत: ${openList}${jobs.length > 3 ? "…" : ""}.`,
+          te: `మీకు ${jobs.length} జాబ్స్ తెరిచి ఉన్నాయి: ${openList}${jobs.length > 3 ? "…" : ""}.`,
         };
   const line = {
     en: open.en + doneLine.en,
     hi: open.hi + doneLine.hi,
     kn: open.kn + doneLine.kn,
+    mr: open.mr + doneLine.mr,
+    te: open.te + doneLine.te,
     bn: open.bn + doneLine.bn,
     ta: open.ta + doneLine.ta,
   };
@@ -1281,6 +1313,8 @@ export async function applyRemove(
       kn: `Job ${facts.number}${who ? ` (${who})` : ""} ತೆಗೆದಿದೆ. ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ.`,
       bn: `Job ${facts.number}${who ? ` (${who})` : ""} সরানো হয়েছে। ফিরিয়ে আনতে undo বলুন।`,
       ta: `Job ${facts.number}${who ? ` (${who})` : ""} நீக்கப்பட்டது. மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்.`,
+      mr: `जॉब ${facts.number}${who ? ` (${who})` : ""} काढला. परत आणण्यासाठी undo म्हणा.`,
+      te: `జాబ్ ${facts.number}${who ? ` (${who})` : ""} తీసేశాను. తిరిగి తేవడానికి undo అని చెప్పండి.`,
     },
     card: { kind: "done", can_undo: true },
     change: {
@@ -1364,6 +1398,8 @@ export async function applyRemoveUpdate(
         kn: "ತೆಗೆಯಲು ಏನೂ ಇಲ್ಲ: ಈ job ನಲ್ಲಿ ಅಂತಹ ಅಪ್ಡೇಟ್ ಇಲ್ಲ.",
         bn: "সরানোর মতো কিছু নেই: এই job-এ এমন কোনো আপডেট নেই।",
         ta: "நீக்க எதுவும் இல்லை: இந்த job-இல் அப்படி ஒரு அப்டேட் இல்லை.",
+        mr: "काढण्यासारखे काही नाही: या जॉबवर असे अपडेट नाही.",
+        te: "తీసేయడానికి ఏమీ లేదు: ఈ జాబ్ లో అలాంటి అప్డేట్ లేదు.",
       }),
       change: null,
     };
@@ -1393,6 +1429,8 @@ export async function applyRemoveUpdate(
       kn: `${job.en}: ${last ? "ಕೊನೆಯ ಅಪ್ಡೇಟ್" : "ಅಪ್ಡೇಟ್"} ತೆಗೆದಿದೆ. ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ.`,
       bn: `${job.en}: ${last ? "শেষ আপডেট" : "আপডেট"} সরানো হয়েছে। ফিরিয়ে আনতে undo বলুন।`,
       ta: `${job.en}: ${last ? "கடைசி அப்டேட்" : "அப்டேட்"} நீக்கப்பட்டது. மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்.`,
+      mr: `${job.en}: ${last ? "शेवटचे अपडेट" : "अपडेट"} काढले. परत आणण्यासाठी undo म्हणा.`,
+      te: `${job.en}: ${last ? "చివరి అప్డేట్" : "అప్డేట్"} తీసేశాను. తిరిగి తేవడానికి undo అని చెప్పండి.`,
     },
     card: { kind: "done", can_undo: true },
     change: {
@@ -1436,7 +1474,7 @@ export async function applyStatus(
   const who = j.customer ?? "";
   const money =
     role === "technician"
-      ? { en: "", hi: "", kn: "", bn: "", ta: "" } // the shop's money is the manager's
+      ? { en: "", hi: "", kn: "", bn: "", ta: "", mr: "", te: "" } // the shop's money is the manager's
       : j.total > 0
         ? {
             en: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} received` : ""}, ${j.due_amount > 0 ? `${l.due_amount} due` : "nothing due"}.`,
@@ -1444,6 +1482,8 @@ export async function applyStatus(
             kn: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} ಬಂದಿದೆ` : ""}, ${j.due_amount > 0 ? `${l.due_amount} ಬಾಕಿ` : "ಬಾಕಿ ಇಲ್ಲ"}.`,
             bn: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} পাওয়া গেছে` : ""}, ${j.due_amount > 0 ? `${l.due_amount} বাকি` : "কিছু বাকি নেই"}।`,
             ta: ` Bill ${l.total}${j.paid > 0 ? `, ${l.paid} வந்தது` : ""}, ${j.due_amount > 0 ? `${l.due_amount} பாக்கி` : "பாக்கி இல்லை"}.`,
+            mr: ` बिल ${l.total}${j.paid > 0 ? `, ${l.paid} मिळाले` : ""}, ${j.due_amount > 0 ? `${l.due_amount} बाकी` : "बाकी नाही"}.`,
+            te: ` బిల్ ${l.total}${j.paid > 0 ? `, ${l.paid} వచ్చింది` : ""}, ${j.due_amount > 0 ? `${l.due_amount} బాకీ` : "బాకీ లేదు"}.`,
           }
         : {
             en: " No amount yet.",
@@ -1451,6 +1491,8 @@ export async function applyStatus(
             kn: " ಇನ್ನೂ ಮೊತ್ತ ಇಲ್ಲ.",
             bn: " এখনো কোনো পরিমাণ নেই।",
             ta: " இன்னும் தொகை இல்லை.",
+            mr: " अजून रक्कम नाही.",
+            te: " ఇంకా మొత్తం లేదు.",
           };
   const line = {
     en: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.en}.${work ? ` ${work.en}.` : ""}${money.en}`,
@@ -1459,6 +1501,8 @@ export async function applyStatus(
     kn: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.kn ?? l.status.en}.${work ? ` ${work.kn ?? work.en}.` : ""}${money.kn}`,
     bn: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.bn ?? l.status.en}।${work ? ` ${work.bn ?? work.en}।` : ""}${money.bn}`,
     ta: `Job ${j.number}${who ? ` (${who})` : ""}: ${l.status.ta ?? l.status.en}.${work ? ` ${work.ta ?? work.en}.` : ""}${money.ta}`,
+    mr: `जॉब ${j.number}${who ? ` (${who})` : ""}: ${l.status.mr ?? l.status.en}.${work ? ` ${work.mr ?? work.en}.` : ""}${money.mr}`,
+    te: `జాబ్ ${j.number}${who ? ` (${who})` : ""}: ${l.status.te ?? l.status.en}.${work ? ` ${work.te ?? work.en}.` : ""}${money.te}`,
   };
   return { reply: line, card: { kind: "answer", about: null, list: jobRows([j]) } };
 }
@@ -1533,6 +1577,8 @@ export async function applyUndo(
           kn: "ಅಪ್ಡೇಟ್ ಮರಳಿ ಬಂದಿದೆ.",
           bn: "আপডেট ফিরে এসেছে।",
           ta: "அப்டேட் திரும்ப வந்துவிட்டது.",
+          mr: "अपडेट परत आले आहे.",
+          te: "అప్డేట్ తిరిగి వచ్చింది.",
         },
         cleared: true,
       };
@@ -1545,6 +1591,8 @@ export async function applyUndo(
         kn: "job ಮರಳಿ ಬಂದಿದೆ.",
         bn: "job ফিরে এসেছে।",
         ta: "job திரும்ப வந்துவிட்டது.",
+        mr: "जॉब परत आला आहे.",
+        te: "జాబ్ తిరిగి వచ్చింది.",
       },
       cleared: true,
     };
@@ -1925,6 +1973,8 @@ export async function applyAssign(
         kn: "ಈ job ಮುಗಿದಿದೆ, ಯಾರಿಗೂ ಕೊಡಲಾಗದು.",
         bn: "এই job শেষ, কাউকে দেওয়া যাবে না।",
         ta: "இந்த job முடிந்துவிட்டது, யாருக்கும் கொடுக்க முடியாது.",
+        mr: "हा जॉब पूर्ण झाला आहे, कोणालाही देता येणार नाही.",
+        te: "ఈ జాబ్ పూర్తయింది, ఎవరికీ ఇవ్వలేము.",
       }),
       change: null,
     };
@@ -1949,6 +1999,8 @@ export async function applyAssign(
         kn: `Job ${facts.number}: ಈಗ ಯಾರಿಗೂ ಕೊಟ್ಟಿಲ್ಲ.`,
         bn: `Job ${facts.number}: এখন কাউকে দেওয়া নেই।`,
         ta: `Job ${facts.number}: இப்போது யாருக்கும் கொடுக்கப்படவில்லை.`,
+        mr: `जॉब ${facts.number}: आता कोणालाही दिलेले नाही.`,
+        te: `జాబ్ ${facts.number}: ఇప్పుడు ఎవరికీ ఇవ్వలేదు.`,
       };
   return {
     reply: line,
@@ -2006,6 +2058,8 @@ export async function applyPayment(
             kn: `₹${grouped(paid)} ಬಂದಿದೆ`,
             bn: `₹${grouped(paid)} পাওয়া গেছে`,
             ta: `₹${grouped(paid)} வந்தது`,
+            mr: `₹${grouped(paid)} मिळाले`,
+            te: `₹${grouped(paid)} వచ్చింది`,
           }
         : {
             hi: "पैसे मिले",
@@ -2013,6 +2067,8 @@ export async function applyPayment(
             kn: "ಪೇಮೆಂಟ್ ಬಂದಿದೆ",
             bn: "পেমেন্ট পাওয়া গেছে",
             ta: "பேமெண்ட் வந்தது",
+            mr: "पेमेंट मिळाले",
+            te: "పేమెంట్ వచ్చింది",
           },
   };
   return applyUpdate(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, [], shop, now);

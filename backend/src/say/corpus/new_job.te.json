@@ -1,0 +1,133 @@
+[
+  {
+    "id": "te-nj-01",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "కొత్త జాబ్, ఖాన్ గారి స్ప్లెండర్, చైన్ సౌండ్ వస్తోంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v3",
+      "amount": null
+    },
+    "note": "existing customer and bike, honorific గారి"
+  },
+  {
+    "id": "te-nj-02",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "కొత్త జాబ్, మెహతా గారి స్ప్లెండర్, చైన్ సౌండ్ వస్తోంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": null,
+      "amount": null,
+      "unknown_customer": true
+    },
+    "note": "Mehta is not in the team list; Splendor belongs to Khan, must not match"
+  },
+  {
+    "id": "te-nj-03",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "కొత్త జాబ్ యాదవ్ గారి ఇంట్లో ఫ్యాన్ తిరగడం లేదు",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c4",
+      "amount": null
+    },
+    "note": "solo Yadav, fan not turning"
+  },
+  {
+    "id": "te-nj-04",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "కొత్త జాబ్, దూబే గారి డిజైర్, క్లచ్ గట్టిగా ఉంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v8",
+      "amount": null
+    },
+    "note": "clutch is hard"
+  },
+  {
+    "id": "te-nj-05",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "కొత్త జాబ్ బోస్ గారి ఇంట్లో ఏసీ కూలింగ్ ఇవ్వడం లేదు",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c5",
+      "amount": null
+    },
+    "note": "AC not cooling"
+  },
+  {
+    "id": "te-nj-06",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "కొత్త జాబ్ జోషి గారి పల్సర్ స్టార్ట్ అవ్వడం లేదు",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v5",
+      "amount": null
+    },
+    "note": "bike does not start"
+  },
+  {
+    "id": "te-nj-07",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "న్యూ జాబ్ థామస్ గారి యాక్సెస్, బ్రేక్ సౌండ్ చేస్తోంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v9",
+      "amount": null
+    },
+    "note": "English-style 'new job'"
+  },
+  {
+    "id": "te-nj-08",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "కొత్త పని, గుప్తా గారి దుకాణంలో వైరింగ్ పాడైంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c2",
+      "amount": null
+    },
+    "note": "new work word కొత్త పని, wiring damaged"
+  },
+  {
+    "id": "te-nj-09",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "team",
+    "text": "కొత్త జాబ్, అయ్యర్ గారి ఐ ట్వంటీ, ఏసీ గ్యాస్ లీక్ అవుతోంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "v4",
+      "amount": null
+    },
+    "note": "gas leak"
+  },
+  {
+    "id": "te-nj-10",
+    "lang": "te",
+    "style": "native_words",
+    "ctx": "solo",
+    "text": "కొత్త జాబ్ నాయర్ గారి ఇంట్లో మోటార్ ట్రిప్ అవుతోంది",
+    "expect": {
+      "intent": "new_job",
+      "ref": "c6",
+      "amount": null
+    },
+    "note": "motor trips"
+  }
+]

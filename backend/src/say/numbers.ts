@@ -1,15 +1,28 @@
 // Tokenizer and number reading (design 4.4 "Numbers" and "Matching"; plan decision 10).
 import { normDeva } from "./names.ts";
 import {
-  INDIC_AMBIGUOUS,
-  INDIC_AND,
-  INDIC_HALF,
-  INDIC_RUPEE,
-  INDIC_SHIFT,
-  INDIC_TENS,
-  INDIC_UNITS,
-  INDIC_WORDS,
+  INDIC_AMBIGUOUS as KBT_AMBIGUOUS,
+  INDIC_AND as KBT_AND,
+  INDIC_HALF as KBT_HALF,
+  INDIC_RUPEE as KBT_RUPEE,
+  INDIC_SHIFT as KBT_SHIFT,
+  INDIC_TENS as KBT_TENS,
+  INDIC_UNITS as KBT_UNITS,
+  INDIC_WORDS as KBT_WORDS,
 } from "./numbersIndic.ts";
+import { MR_NUMBERS } from "./numbersMr.ts";
+import { TE_NUMBERS } from "./numbersTe.ts";
+
+// Kannada, Bengali and Tamil, then Marathi and Telugu: one set of lists for the readers below.
+const MORE_SHEETS = [MR_NUMBERS, TE_NUMBERS];
+const INDIC_WORDS = [...KBT_WORDS, ...MORE_SHEETS.flatMap((x) => x.words)];
+const INDIC_UNITS = [...KBT_UNITS, ...MORE_SHEETS.flatMap((x) => x.units)];
+const INDIC_HALF = [...KBT_HALF, ...MORE_SHEETS.flatMap((x) => x.half)];
+const INDIC_SHIFT = [...KBT_SHIFT, ...MORE_SHEETS.flatMap((x) => x.shift)];
+const INDIC_TENS = [...KBT_TENS, ...MORE_SHEETS.flatMap((x) => x.tens)];
+const INDIC_RUPEE = [KBT_RUPEE, ...MORE_SHEETS.map((x) => x.rupee)].join(" ").trim();
+const INDIC_AMBIGUOUS = [KBT_AMBIGUOUS, ...MORE_SHEETS.map((x) => x.ambiguous)].join(" ").trim();
+const INDIC_AND = [KBT_AND, ...MORE_SHEETS.map((x) => x.and)].join(" ").trim();
 
 // value, Latin spellings, Devanagari spellings. Keys are folded when the map is built.
 const WORDS: [number, string, string][] = [

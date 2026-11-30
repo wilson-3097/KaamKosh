@@ -4,10 +4,18 @@ import { STRINGS } from "@/strings/index.js";
 
 const KEY = "kk.lang";
 
-/** The five languages, Hindi first. Hindi is the default, English the fallback. */
-export const LANGS = ["hi", "en", "kn", "bn", "ta"];
+/** The seven languages, Hindi first. Hindi is the default, English the fallback. */
+export const LANGS = ["hi", "en", "kn", "bn", "ta", "mr", "te"];
 /** Each language written in its own script, for the pickers. */
-export const LANG_NAMES = { hi: "हिंदी", en: "English", kn: "ಕನ್ನಡ", bn: "বাংলা", ta: "தமிழ்" };
+export const LANG_NAMES = {
+  hi: "हिंदी",
+  en: "English",
+  kn: "ಕನ್ನಡ",
+  bn: "বাংলা",
+  ta: "தமிழ்",
+  mr: "मराठी",
+  te: "తెలుగు",
+};
 const LanguageContext = createContext(null);
 
 /** The language is a device setting, chosen before login. `lang` is one of LANGS, or null until chosen. */
@@ -50,7 +58,7 @@ const holes = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
 function lookup(lang, key) {
   const own = STRINGS[lang]?.[key];
   const english = STRINGS.en[key];
-  // A Kannada, Bengali or Tamil text that fills other `{placeholders}` than the English one was written for an
+  // A Kannada, Bengali, Tamil, Marathi or Telugu text that fills other `{placeholders}` than the English one was written for an
   // older sentence: showing "{n}" on a screen is worse than showing English.
   const stale =
     own !== undefined &&
@@ -84,7 +92,7 @@ export function useT() {
 
 /**
  * Pick the text for this language out of what the API sent.
- * A `{ hi, en, kn?, bn?, ta? }` line gives its side, else English, else Hindi; a plain string is shown as returned; null gives "".
+ * A `{ hi, en, kn?, bn?, ta?, mr?, te? }` line gives its side, else English, else Hindi; a plain string is shown as returned; null gives "".
  */
 export function pickLine(lang, line) {
   if (line === null || line === undefined) return "";

@@ -137,14 +137,14 @@ describe("the language", () => {
     expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
   });
 
-  it("shows the chip, opens the five rows and saves a pick", () => {
+  it("shows the chip, opens the seven rows and saves a pick", () => {
     const voice = { setSpeechLang: vi.fn() };
     show("lang_kn", voice);
     const chip = screen.getByRole("button", { name: "I speak in ಕನ್ನಡ. Change" });
     expect(screen.queryByText("Silent here")).toBeNull();
     fireEvent.click(chip);
     const dialog = screen.getByRole("dialog", { name: "I speak in" });
-    expect(within(dialog).getAllByRole("radio")).toHaveLength(5);
+    expect(within(dialog).getAllByRole("radio")).toHaveLength(7);
     expect(within(dialog).getByRole("radio", { checked: true }).value).toBe("kn");
     fireEvent.click(within(dialog).getByRole("radio", { name: /தமிழ்/ }));
     expect(voice.setSpeechLang).toHaveBeenCalledWith("ta");

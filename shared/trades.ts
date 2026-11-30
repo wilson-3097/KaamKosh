@@ -1,4 +1,4 @@
-// kn, bn, ta: draft, needs native review.
+// kn, bn, ta, mr, te: draft, needs native review.
 // The trades a shop can have (design 7, `shop.trade`), with their labels for the sign-up picker and the passport.
 import type { Line } from "./strings.ts";
 
@@ -11,6 +11,8 @@ export const TRADES = [
       kn: "ವಾಹನ ಮೆಕ್ಯಾನಿಕ್",
       bn: "গাড়ির মেকানিক",
       ta: "வாகன மெக்கானிக்",
+      mr: "गाडी मेकॅनिक",
+      te: "వాహన మెకానిక్",
     },
   },
   {
@@ -21,6 +23,8 @@ export const TRADES = [
       kn: "ಎಲೆಕ್ಟ್ರಿಷಿಯನ್",
       bn: "ইলেকট্রিশিয়ান",
       ta: "எலக்ட்ரீஷியன்",
+      mr: "इलेक्ट्रिशियन",
+      te: "ఎలక్ట్రీషియన్",
     },
   },
   {
@@ -31,6 +35,8 @@ export const TRADES = [
       kn: "ಬೇರೆ ಕೆಲಸ",
       bn: "অন্য কাজ",
       ta: "வேறு வேலை",
+      mr: "इतर काम",
+      te: "ఇతర పని",
     },
   },
 ] as const satisfies readonly { id: string; label: Line }[];
