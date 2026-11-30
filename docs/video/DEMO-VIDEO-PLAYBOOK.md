@@ -1,5 +1,8 @@
 # KaamKosh demo video: the playbook
 
+
+> **The exact words to say, in order, are in [DEMO-SCRIPT.md](DEMO-SCRIPT.md)** (30 Nov: opens with the deck's Rathi ji sentence, and shows editing and removing a job by voice). Where this playbook's line list differs, the script wins.
+
 One file for the whole video: the rules it must obey, the data it is filmed on, every sentence to say, the shot list,
 the pre-flight and the recording order. It replaces `script.md` and `demo-data.md` (their still-good parts are folded in
 below). Written on **30 Nov 2026** and re-checked the same afternoon against the current app: every spoken line in
@@ -104,7 +107,7 @@ if the team wants them, they replace beat 13 (10 s) and nothing else moves.
 4. Check the numbers once after the reseed (section 9, "Numbers to expect"). They move with the seed day; caption from
    the screen.
 4a. Check every line still reads right on today's code: `cd ~/hackathon/KaamKosh/backend && npm run demo:check` (one
-   minute, in-memory database, touches nothing). It must end "26/26 passed (rules)" and "26/26 passed (rules) (Devanagari)".
+   minute, in-memory database, touches nothing). It must end "28/28 passed (rules)" and "28/28 passed (rules) (Devanagari)".
    `npm run demo:check:model` does the same with the real model (about 8 minutes: it pauses between lines as filming does).
 
 **Servers and keys**

@@ -56,13 +56,19 @@ function form(fields: Record<string, string>) {
 }
 // with the model, a pause between lines as when filming: the free tier allows about 8,000 tokens a minute
 const pause = () => (MODEL ? new Promise((done) => setTimeout(done, 9000)) : Promise.resolve());
-async function say(token: string, text: string, screen = "jobs"): Promise<SayResponse> {
+async function say(
+  token: string,
+  text: string,
+  screen = "jobs",
+  extra: Record<string, string> = {},
+): Promise<SayResponse> {
   await pause();
   const { body, type } = form({
     client_id: randomUUID(),
     screen,
     source: "device_speech",
     text,
+    ...extra,
   });
   const res = await app.inject({
     method: "POST",
@@ -125,11 +131,24 @@ const L = (latin: string, deva: string) => (DEVA ? deva : latin);
 const imran = await as("9000000001", "1111");
 
 let said = L(
+  "Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500.",
+  "राठी जी फैन बदला 1200 पार्ट्स 700 नया एमसीबी 450 पार्ट्स 250 स्विचबोर्ड रिवायर 900 पार्ट्स 300 उन्होंने 1500 दिए",
+);
+let r = await say(imran, said);
+let j = await jobOf(DEVA ? "R" : "Rathi");
+check(
+  "I-0 deck sentence",
+  said,
+  Number(j?.total) === 2550 && Number(j?.cost_items) === 1250 && Number(j?.paid) === 1500,
+  `${en(r)} | job ${j?.name} total ${j?.total} cost ${j?.cost_items} (${j?.n_cost} items) paid ${j?.paid}`,
+);
+
+said = L(
   "Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga",
   "वर्मा जी के यहां फैन के 400 लगे मिक्सर के 250 लगे स्विच के 60 लगे गीजर के 900 लगे 2500 लूंगा",
 );
-let r = await say(imran, said);
-let j = await jobOf(DEVA ? "V" : "Verma");
+r = await say(imran, said);
+j = await jobOf(DEVA ? "V" : "Verma");
 check(
   "I-1 hero",
   said,
@@ -153,8 +172,18 @@ r = await say(imran, said);
 j = await jobOf(iqbal);
 check("I-3 correct", said, Number(j?.total) === 1200, `${en(r)} | total ${j?.total}`);
 
+said = L("parts cost 300", "पार्ट्स कॉस्ट 300");
+r = await say(imran, said, "job", { job_id: String(j?.id) });
+j = await jobOf(iqbal);
+check(
+  "I-3b edit on the job page",
+  said,
+  Number(j?.total) === 1200 && r.intent === "correct" && /parts cost/.test(en(r)),
+  `${en(r)} | total ${j?.total}`,
+);
+
 said = L("yeh job galti se bana, hata do", "यह जॉब गलती से बना हटा दो");
-r = await say(imran, said);
+r = await say(imran, said, "job", { job_id: String(j?.id) });
 j = await jobOf(iqbal);
 check("I-4 delete", said, r.intent === "remove_job" && j?.deleted_at != null, `${en(r)}`);
 
@@ -176,10 +205,10 @@ check(
 
 said = L("kiska paisa baaki hai?", "किसका पैसा बाकी है");
 r = await say(imran, said);
-check("I-7 who owes", said, /5 jobs unpaid, ₹11,800/.test(en(r)), en(r));
+check("I-7 who owes", said, /6 jobs unpaid, ₹12,850/.test(en(r)), en(r));
 {
   const a = await ask(imran, said);
-  check("I-7 who owes (Ask)", said, /₹11,800 pending, on 5 jobs/.test(en(a)), en(a));
+  check("I-7 who owes (Ask)", said, /₹12,850 pending, on 6 jobs/.test(en(a)), en(a));
 }
 
 for (const [beat, q, want] of [

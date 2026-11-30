@@ -1,62 +1,74 @@
 # KaamKosh demo: the script
 
-Say each line exactly, in this order. Every line is checked by `npm run demo:check` (26/26).
-The app shows its own reply after each line, so the screen explains itself. A caption is needed only where marked.
+Say each line exactly as written, in this order. Every spoken line is checked by `npm run demo:check`
+(28/28, typed and in Hindi script), and the money on screen matches what is written under **Screen shows**.
 Details and fallbacks: [DEMO-VIDEO-PLAYBOOK.md](DEMO-VIDEO-PLAYBOOK.md).
 
-**Before you start.** Reseed once. Phone in Chrome, hands-free on (ear icon), "Listening for "Hey KaamKosh"" visible.
-Laptop in Chrome for Meena. Speak in one breath after "Hey KaamKosh". A saved line cannot be said twice.
+**Before you start**
+- Reseed once (`npm run seed:reset`), then restart the backend so it runs today's code. A saved line cannot be said
+  twice: a retake means reseed and log in again.
+- Phone in Chrome. Tap the **ear icon** (right of the mic) to switch Hands-free on. Wait for
+  "Listening for "Hey KaamKosh"" above the mic.
+- Laptop in Chrome for Meena.
+- Say "Hey KaamKosh" and the sentence in one breath, with no pause longer than 2 seconds.
+- After each sentence a card reads it back with "Saving in 5 s". Say nothing and it saves itself. "Save now" saves at
+  once. "nahi" or Cancel stops it.
 
-## A. Imran, phone. Log in 9000000001, OTP 1111
+Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they differ.
 
-| # | Say | Voice-over (recorded later) | Caption |
+## A. Imran, solo electrician, phone. Log in 9000000001, OTP 1111
+
+| # | Say (exact words) | Screen shows | Voice-over (recorded later) |
 |---|---|---|---|
-| 1 | (nothing; show hands, then the Jobs screen) | "Imran is an electrician. His hands are full of wire, so he just says it." | "Hands busy? Just say it." |
-| 2 | "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." Then tap the Verma ji job and the **Bill** row. | "One sentence: the customer, four jobs, what each cost him, what he charged, and his profit. Saved." | "4 tasks, cost ₹1,610, charged ₹2,500, profit ₹890" |
-| 3 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "A new customer, one amount, no parts: just the money." | none |
-| 4 | Right after it saves: "nahi, barah sau." | "A wrong number? Say the right one." | none |
-| 5 | "yeh job galti se bana, hata do." Then: "undo." | "A job made by mistake? Gone, and one word brings it back." | none |
-| 6 | "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Part payment goes to the right old job." | "₹1,500 received, ₹4,000 still due" |
-| 7 | "Hey KaamKosh, kiska paisa baaki hai?" | "Who owes him money? He just asks." | none |
-| 8 | Tap **Insights**. Then on **Ask**: "Pichhle mahine kitna kamaya?" | "Profit, and the month he lost money: a battery bought for a job. Counted by code, not guessed." | "October: loss ₹1,820" |
-| 9 | (nothing; scroll the Jobs list, open Dalal ji's Bill row, flip the language Hindi, English, Kannada, Bengali, Tamil) | "Jobs waiting for parts, estimates, losses, part payments: all in one list. In Hindi, English, Kannada, Bengali, Tamil." | "5 languages" |
+| 1 | (nothing; show busy hands, then the Jobs screen) | Jobs list, "Listening for "Hey KaamKosh"" | "Imran is an electrician. His hands are full of wire, so he just says it." |
+| 2 | "Hey KaamKosh, Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500." Wait for the save, tap **Rathi ji**, tap the **Bill** row. | Read-back "For Rathi ji: work done, ₹2,550 charged, ₹1,250 parts cost. ₹1,500 received, ₹1,050 due…". Bill: Fan swapped ₹1,200 / ₹700, New MCB ₹450 / ₹250, Switchboard rewired ₹900 / ₹300. Total ₹2,550 / ₹1,250. Profit ₹1,300. Advance received ₹1,500. Balance due ₹1,050. | "One breath: the customer, three tasks, what he charged for each, what the parts cost, and the advance. KaamKosh writes the bill and works out the profit and what is still due." |
+| 3 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
+| 4 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "Saved for Iqbal ji: work done, ₹700 charged, received." | "A new customer, one amount, paid in cash." |
+| 5 | **Edit by voice.** Right after it saves: "nahi, barah sau." | "Job (Iqbal ji): amount changed from ₹700 to ₹1,200." | "Said the wrong number? Just say the right one." |
+| 6 | **Edit on the job page.** Tap **Iqbal ji**, then: "Hey KaamKosh, parts cost 300." | "Job (Iqbal ji): parts cost changed from - to ₹300." Bill shows profit ₹900. | "On a job, he changes any field by saying it. No name needed: the page knows the job." |
+| 7 | **Remove by voice.** "Hey KaamKosh, yeh job galti se bana, hata do." | Read-back asks to remove it; after the 5 s countdown: "Job (Iqbal ji) removed. Say undo to bring it back." | "A job made by mistake? Remove it by voice." |
+| 8 | "Hey KaamKosh, undo." | "The job is back." | "And one word brings it back." |
+| 9 | Back to Jobs. "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." | "A part payment goes to the right old job." |
+| 10 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "6 jobs unpaid, ₹12,850 in all." Pending money list with Mark received. | "Who owes him money? He just asks." |
+| 11 | Tap the **chart icon** (top right) for Insights. On **Ask**: "Pichhle mahine kitna kamaya?" Then: "Is mahine ka profit kitna hai?" | "October: billed ₹4,150 across 6 jobs. My cost ₹5,970, loss ₹1,820." Then "November: billed … profit …". | "Profit by month, and the month he lost money on a battery he bought for a job. Counted by code from his own jobs." |
+| 12 | (nothing; open Verma ji, tap the **send icon**, show the Send bill sheet, then switch the language from the account menu: Hindi, then back to English) | WhatsApp bill text "Hello Verma ji, your bill from Imran Electricals. Total ₹2,500. Due ₹2,500." Screens in Hindi. | "One tap sends the bill or a reminder on WhatsApp. Five screen languages." |
 
-## B. Raju, phone. Log out, log in 9000000003, OTP 3333
+## B. Raju, technician, phone. Log out, log in 9000000003, OTP 3333
 
-| # | Say | Voice-over | Caption |
+| # | Say (exact words) | Screen shows | Voice-over |
 |---|---|---|---|
-| 10a | "Hey KaamKosh, mera aaj ka kaam." | "Raju is a technician. He sees only his work, never the shop's money." | "Technicians never see shop money" |
-| 10b | "Hey KaamKosh, Kohli ji ki XUV700, steering rack kharab hai, naya lagana padega, saadhe teen hazaar ka kharcha hai." | "He needs a part: he says so, and it goes to the manager." | none |
-| 13a | (nothing; open **My work**, then the passport page) | "Every technician builds a Work Passport, stamped by the employer." | "Work Passport" |
+| 13 | "Hey KaamKosh, mera aaj ka kaam." | "You have 3 open jobs: 141 Sharma ji, 143 Kohli ji, 138 Iyer ji." No money anywhere. | "Raju is a technician at a service centre. He sees only his own jobs, never the shop's money." |
+| 14 | "Hey KaamKosh, Kohli ji ki XUV700, steering rack kharab hai, naya lagana padega, saadhe teen hazaar ka kharcha hai." | "Saved on job 143 (Kohli ji, XUV700): finding, need." | "He needs a part. He says so, and the cost goes to the manager for approval." |
+| 15 | (nothing; tap the **shield icon** (My work), then the work page) | My work and the Work Passport page | "Every confirmed job builds his Work Passport for the next employer." |
 
-## C. Meena, laptop. Log in 9000000002, OTP 2222 (replies are shown, not spoken)
+## C. Meena, manager, laptop. Log in 9000000002, OTP 2222 (replies show on screen, not spoken)
 
-| # | Say | Voice-over | Caption |
+| # | Say (exact words) | Screen shows | Voice-over |
 |---|---|---|---|
-| 11a | "Kohli ji ka 3500 manzoor hai, kar do." | "Meena runs the service centre, on the web. She approves Raju's request by voice." | none |
-| 11b | "Rathod ji ki Ecosport Salim ko do." | "She gives new and running jobs to technicians, by voice." | none |
-| 11c | "Singh ji ki Bolero Deepak ko do." | (same VO continues) | none |
-| 11d | "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai." | "A new job, with who and when, in one sentence." | none |
-| 11e | "Singh ji ka number 9876543210 hai." | "She fixes a detail, removes a job, and undoes it." | none |
-| 11f | "Verma ji ki Activa ka job galti se bana, hata do." Then: "undo." | (same VO continues) | none |
-| 11g | "Sab theek hai." | "And approves finished work in one word." | none |
-| 12 | On **Ask**: "Is mahine kitna kamaya?" Then: "Is mahine kisne kitne job kiye?" Then type **Sharma** in the Job cards search. | "Questions about the shop's money: answered from the real jobs." | none |
+| 16 | "Kohli ji ka 3500 manzoor hai, kar do." | "Job 143 (Kohli ji, XUV700): ₹3,500 estimate approved." The cost request leaves Home. | "Meena runs the service centre on the web. She approves Raju's request by voice." |
+| 17 | "Rathod ji ki Ecosport Salim ko do." Then: "Singh ji ki Bolero Deepak ko do." | "Job 142 (Rathod ji, Ecosport): given to Salim." "Job 135 (Singh ji, Bolero): given to Deepak." | "She hands jobs to technicians, by voice." |
+| 18 | "Naya job, Verma ji ki Activa, self start nahi ho raha, Raju ko do, kal tak deni hai." | "New job 144 for Verma ji." Raju, due tomorrow. | "A new job, with who does it and by when, in one sentence." |
+| 19 | **Edit by voice.** "Singh ji ka number 9876543210 hai." | "Job 135 (Singh ji, Bolero): phone number changed from - to 9876543210." | "She fixes a detail by saying it." |
+| 20 | **Remove by voice.** "Verma ji ki Activa ka job galti se bana, hata do." Then: "undo." | "Job 144 (Verma ji, Activa) removed. Say undo to bring it back." Then "The job is back." | "Removes a job by name, and brings it back." |
+| 21 | "Sab theek hai." | "2 jobs confirmed." | "And approves the finished work in one word." |
+| 22 | On **Ask**: "Is mahine kitna kamaya?" Then: "Is mahine kisne kitne job kiye?" Then: "Kiska paisa baaki hai?" | "November: billed ₹11,950 across 10 jobs. My cost ₹2,770, profit ₹9,180." "November: most from Deepak, ₹6,600 from 4 jobs." "₹2,800 pending, on 3 jobs." | "Questions about the shop's money, answered from the real jobs." |
 
-## D. Sign-up, phone. Log out, tap Sign up
+## D. A new user, phone. Log out
 
-| # | Say | Voice-over | Caption |
+| # | Do | Screen shows | Voice-over |
 |---|---|---|---|
-| 13b | (nothing; a new name, number 9876500001, type the pretend OTP shown, pick "works alone") | "Sign-up needs no SMS in this demo." | "Sign up: pretend OTP" |
-| 14 | (end card) | "KaamKosh. Hands busy. Just say it." | "KaamKosh · Team Shard Spartans" |
+| 23 | Type a new number (for example 9876500001), tap Get OTP. | The pretend OTP appears and the app logs in by itself to an empty Jobs screen. | "Anyone starts in seconds: a number, and they are in." |
+| 24 | (end card) | "KaamKosh · Team Shard Spartans" | "KaamKosh. Hands busy. Just say it." |
 
 ## Where to switch
 
-1. After row 9: log out of Imran on the phone, log in as Raju.
-2. After row 13a: move to the laptop, log in as Meena.
-3. After row 12: back to the phone, log out, sign up.
+1. After row 12: log out of Imran on the phone, log in as Raju.
+2. After row 15: move to the laptop, log in as Meena.
+3. After row 22: back to the phone, log out, type a new number.
 4. Record the voice-over last, in one pass, against the final cut.
 
 ## If a line goes wrong
 
-Say "nahi" (or tap Cancel) before the 5-second countdown ends and say it again, slower. Still wrong: tap the keyboard
-icon and type the same line without "Hey KaamKosh".
+Say "nahi" (or tap Cancel) before the 5-second countdown ends, and say it again, slower. Still wrong: tap the keyboard
+icon and type the same line without "Hey KaamKosh". A line already saved by mistake: "hata do" removes the last change,
+"undo" brings it back.

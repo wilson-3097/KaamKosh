@@ -120,7 +120,8 @@ Examples (only the parts that are filled):
 - "saamaan 200 ka aaya": parts_cost 200 only.
 - "AC ka gas 800 kharch hua, filter 150 kharida, bill 2500 banta hai, 2000 le liye, 500 dena hai": costs gas 800, filter 150; charged_total 2500; received_now 2000; due 500.
 - "pump cost me 300, motor cost me 700, I charged 2500, got 1500, balance 1000": costs pump 300, motor 700; charged_total 2500; received_now 1500; due 1000.
-- "पंखे की मोटर 400 का आया, स्विच 60 की आई, टोटल 1500 लूँगी, 1000 जमा किए": costs मोटर 400, स्विच 60; charged_total 1500; received_now 1000.`;
+- "पंखे की मोटर 400 का आया, स्विच 60 की आई, टोटल 1500 लूँगी, 1000 जमा किए": costs मोटर 400, स्विच 60; charged_total 1500; received_now 1000.
+- "Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500.": a charge then its parts cost, once per task, then the payment. work_done "Fan swapped, New MCB, Switchboard rewired" (the task names, no amounts); charges Fan swapped 1200, New MCB 450, Switchboard rewired 900; costs Fan swapped 700, New MCB 250, Switchboard rewired 300; charged_total 2550 (the charges added); received_now 1500; status completed. "Rathi ji ke yahan fan badla 1200, parts 700. Naya MCB 450, parts 250. Unhone 900 diye." reads the same way: "unhone", "usne", "he", "she" before "<n> diye" or "paid" is money received, never a task.`;
 
 /** The names the model may choose from: the 40 most recently active entries (the list is already in that order). */
 function sentList(ctx: ParseCtx): ParseCtx["entries"] {

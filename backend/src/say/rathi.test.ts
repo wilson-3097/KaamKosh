@@ -1,0 +1,123 @@
+// "<task>, <charge>, parts <cost>" once per task, then who paid how much (the pitch deck's headline sentence).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SOLO_CTX } from "./fixtures.ts";
+import { parse } from "./parser.ts";
+
+const T3 = ["Fan swapped", "New MCB", "Switchboard rewired"];
+const HI3 = ["fan badla", "Naya MCB", "Switchboard rewire"];
+
+type Row = [say: string, names: string[], charges: number[], costs: number[], paid: number];
+const ROWS: Row[] = [
+  [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1500.",
+    T3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500.",
+    T3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1500 advance.",
+    T3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. Paid 1,500.",
+    T3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1200, parts cost 700. New MCB, 450, parts cost 250. Switchboard rewired, 900, parts cost 300. She paid 1500.",
+    T3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji ke yahan fan badla 1200, parts 700. Naya MCB 450, parts 250. Switchboard rewire 900, parts 300. Unhone 1500 diye.",
+    HI3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji ke yahan fan badla 1200, parts 700. Naya MCB 450, parts 250. Switchboard rewire 900, parts 300. Usne 1500 de diye.",
+    HI3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji ke yahan fan badla 1200, saamaan 700. Naya MCB 450, saamaan 250. Switchboard rewire 900, saamaan 300. Wo 1500 de diye.",
+    HI3,
+    [1200, 450, 900],
+    [700, 250, 300],
+    1500,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. He paid 1000.",
+    T3.slice(0, 2),
+    [1200, 450],
+    [700, 250],
+    1000,
+  ],
+  [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. Tube light fitted, 300, parts 100. He paid 1500.",
+    [...T3, "Tube light fitted"],
+    [1200, 450, 900, 300],
+    [700, 250, 300, 100],
+    1500,
+  ],
+];
+
+for (const [say, names, charges, costs, paid] of ROWS)
+  test(`per-task charge and parts, then the payment: ${say.slice(0, 60)}`, () => {
+    const u = parse(say, SOLO_CTX);
+    const bill = charges.reduce((a, b) => a + b, 0);
+    assert.equal(u.intent, "update_job");
+    assert.equal(u.amount_unclear, undefined);
+    assert.equal(u.fields.amount, bill);
+    assert.equal(
+      u.fields.parts_cost,
+      costs.reduce((a, b) => a + b, 0),
+    );
+    assert.deepEqual(
+      u.items,
+      names.map((description, i) => ({ description, amount: charges[i] })),
+    );
+    assert.deepEqual(
+      u.cost_items,
+      names.map((description, i) => ({ description, amount: costs[i] })),
+    );
+    assert.equal(u.paid_now, paid);
+    assert.equal(u.fields.work_done, names.join(", "));
+  });
+
+test("the whole bill said as paid is received in full", () => {
+  const u = parse(
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. He paid 1650.",
+    SOLO_CTX,
+  );
+  assert.equal(u.fields.amount, 1650);
+  assert.equal(u.fields.payment, "received");
+  assert.equal(u.paid_now, undefined);
+});
+
+test("more paid than the bill, or the speaker paying, is not read as money received", () => {
+  for (const say of [
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. He paid 5000.",
+    "Rathi ji. Fan swapped, 1200, parts 700. New MCB, 450, parts 250. I paid 500.",
+  ])
+    assert.equal(parse(say, SOLO_CTX).paid_now, undefined, say);
+});

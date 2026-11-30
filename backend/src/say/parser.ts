@@ -1755,6 +1755,9 @@ function read(raw: string, ctx: ParseCtx) {
       (roles.paidPlain && roles.billNum !== null && roles.dueSaid === 0))
   )
     roles = null;
+  // tasks each priced with their parts, then the money received (multitask.ts): the sums are read, not guessed
+  const perTaskPaid = multi && !multi.hold && multi.items && multi.paid !== undefined;
+  if (perTaskPaid) roles = null;
   if (roles) {
     // the multi-task reader's costs when they are the same ones (their item words stay work); else the phrases' costs,
     // with the thing they name left in the work text ("fixed his fan costed me 400": "fixed his fan")
@@ -1827,7 +1830,7 @@ function read(raw: string, ctx: ParseCtx) {
       : null;
   // beside a task reading the multi-task reader trusts, this one stands when money was received or a number retracted:
   // that is what the multi-task reader cannot place
-  if (sums && (!multi || multi.hold || sums.paid !== null || sums.retracted)) {
+  if (sums && !perTaskPaid && (!multi || multi.hold || sums.paid !== null || sums.retracted)) {
     multi = sums.multi;
     costs = sums.multi.costs;
     roles = null;
@@ -1850,6 +1853,16 @@ function read(raw: string, ctx: ParseCtx) {
                 context: [] as number[],
               }
           : null;
+  }
+  if (perTaskPaid && multi?.items && multi.paid !== undefined) {
+    const bill = multi.items.reduce((n, x) => n + x.amount, 0);
+    amounts = multi.priced;
+    costs = multi.costs;
+    split = multi.paid < bill ? { paid: multi.paid, due: bill - multi.paid } : null;
+    pay =
+      multi.paid === bill
+        ? { payment: "received" as const, at: { start: 0, end: 0 }, context: [] as number[] }
+        : null;
   }
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
@@ -2350,7 +2363,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       if (
         (resolved === "update_job" || resolved === "new_job") &&
         r.items &&
-        !r.split &&
+        (!r.split || r.multi?.paid !== undefined) &&
         r.discount === null
       ) {
         u.items = r.items;
