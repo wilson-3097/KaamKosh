@@ -342,23 +342,34 @@ test("hostile model output gets reply 47 and changes no table but chat_message a
     { kind: "insight", query: { ...modelQ(Q).query, shop_id: 1 } },
     modelQ({ ...Q, filter: { customer_ref: otherShopRef } }),
     modelQ({ ...Q, measures: ["profit" as never] }),
-    modelQ({ ...Q, period: { kind: "range", from: "2026-11-01", to: "2026-12-31" } }),
-    modelQ({ ...Q, period: { kind: "range", from: "2024-01-01", to: "2026-11-01" } }),
+
     modelQ({ ...Q, group_by: "technician" }),
     { kind: "insight", query: "SELECT * FROM job; DROP TABLE job" },
   ]) {
     kit.respond(() => modelSays(out));
     assert.equal(
-      (await ask(kit, t, "Pichhle mahine kitna kamaya?")).reply.en,
+      (await ask(kit, t, "Pichhle mahine ki kamaai kitni thi?")).reply.en,
       R47,
       JSON.stringify(out),
+    );
+  }
+  // a period the words do not say is corrected to the one they do: "pichhle mahine" is October
+  for (const period of [
+    { kind: "range", from: "2026-11-01", to: "2026-12-31" },
+    { kind: "range", from: "2024-01-01", to: "2026-11-01" },
+  ]) {
+    kit.respond(() => modelSays(modelQ({ ...Q, period } as InsightQuery)));
+    assert.ok(
+      (await ask(kit, t, "Pichhle mahine ki kamaai kitni thi?")).reply.en.startsWith("October"),
     );
   }
   assert.equal(await untouched(kit), before);
   // a model that fails to answer leaves the question to the rules
   kit.respond(() => new Response("down", { status: 500 }));
   assert.ok(
-    (await ask(kit, t, "Pichhle mahine kitna kamaya?")).reply.en.startsWith("October: billed"),
+    (await ask(kit, t, "Pichhle mahine ki kamaai kitni thi?")).reply.en.startsWith(
+      "October: billed",
+    ),
   );
 });
 
@@ -441,4 +452,43 @@ test("/api/transcribe: the Ask box's mic gets the words back, and nothing is ask
   assert.equal((JSON.parse(res.body) as { text: string }).text, "is mahine kitna kamaya");
   const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
   assert.equal(n[0]?.n, 0);
+});
+
+test("the model's query is checked against the words: a month said overrules the model's guess, and measures said are added", async () => {
+  const kit = await makeKit({ env: KEY, at: IST_NOON });
+  const t = await kit.login(...IMRAN);
+  // 30 Nov: the model read "November" as last month (October) and left the profit out
+  kit.respond(() => modelSays(modelQ({ ...Q, measures: ["earned", "spent"] })));
+  const a = await ask(
+    kit,
+    t,
+    "How much did I earn in November and how much is spending what is my profit and loss",
+  );
+  assert.ok(a.result?.kind === "figures", JSON.stringify(a.reply));
+  assert.match(a.result.period.label_en, /Nov/);
+  assert.deepEqual(
+    a.result.figures.map((f) => f.measure),
+    ["earned", "spent", "kept"],
+  );
+});
+
+test("the questions asked most are answered by their saved query, with no model call", async () => {
+  const kit = await makeKit({ env: KEY, at: IST_NOON });
+  const t = await kit.login(...IMRAN);
+  kit.respond(() => {
+    throw new Error("the model must not be called");
+  });
+  for (const q of [
+    "Pichhle mahine kitna kamaya?",
+    "Kiska paisa baaki hai?",
+    "Har mahine kitna bacha?",
+    "Kis customer se sabse zyada kamaya?",
+    "Who owes me money?",
+    "What is my profit this month?",
+    "How many jobs today?",
+  ]) {
+    const a = await ask(kit, t, q);
+    assert.ok(a.result || /No records/.test(a.reply.en), `${q}: ${JSON.stringify(a.reply)}`);
+  }
+  assert.equal(kit.calls.length, 0);
 });

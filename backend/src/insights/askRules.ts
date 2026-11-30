@@ -37,14 +37,20 @@ const MEASURES: [Measure, Phrase[]][] = [
   [
     "spent",
     phrases(
-      "kharcha hua, kharch hua, saamaan pe, saaman pe, saamaan par, kitna laga, spent, expenses, parts cost",
-      "खर्चा हुआ, खर्च हुआ, सामान पे, सामान पर, कितना लगा",
+      "kharcha hua, kharch hua, kharcha, kharch, saamaan pe, saaman pe, saamaan par, kitna laga, spent, spend, spending, expense, expenses, parts cost, my cost, cost",
+      "खर्चा हुआ, खर्च हुआ, खर्चा, खर्च, सामान पे, सामान पर, कितना लगा",
     ),
   ],
-  ["kept", phrases("bacha, bache, profit, kept", "बचा, बचे")],
+  [
+    "kept",
+    phrases("bacha, bache, profit, kept, loss, munafa, fayda", "बचा, बचे, मुनाफा, मुनाफ़ा, फायदा"),
+  ],
   [
     "pending",
-    phrases("baaki, baki, udhaar, pending, unpaid, outstanding, owed, dues", "बाकी, उधार"),
+    phrases(
+      "baaki, baki, udhaar, pending, unpaid, outstanding, owed, owes, owe, dues",
+      "बाकी, उधार",
+    ),
   ],
   ["average", phrases("ausat, average", "औसत")],
 ];
@@ -99,7 +105,7 @@ const GROUPS: [GroupBy, Phrase[]][] = [
   [
     "customer",
     phrases(
-      "kis customer, kiska, kiske, kisne diya, kisne paise diye",
+      "kis customer, kiska, kiske, kisne diya, kisne paise diye, who owes, who has to pay, which customer, which customers, best customers, top customers, by customer, per customer",
       "किस customer, किसका, किसके, किसने दिया",
     ),
   ],

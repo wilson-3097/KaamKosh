@@ -18,6 +18,7 @@ import {
 } from "../insights/ask.ts";
 import { daySaid, type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
+import { savedQuery } from "../insights/saved.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { once, storeOn } from "../say/pipeline.ts";
 import { r20 } from "../say/reply.ts";
@@ -160,7 +161,16 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
       // with output that fails the checks gets reply 47.
       let read: Read | null = null;
       let modelRefused = false;
-      if (mode.nlu === "model") {
+      const rulesRead = () =>
+        readByRules(text, {
+          trade: shop.trade,
+          shopKind: shop.kind,
+          customers: customers.map((x) => ({ ref: `c${x.id}`, name: x.name, spoken: null })),
+        });
+      // The questions asked most have their query written once (insights/saved.ts): no model, no guess.
+      const saved = savedQuery(text);
+      if (saved) read = checkRead({ kind: "insight", query: saved }, ctx);
+      if (read === null && mode.nlu === "model") {
         const t0 = performance.now();
         const r = await readByModel(text, ctx, await lastQueries(deps.db, auth.userId), deps);
         timing.nlu = Math.round(performance.now() - t0);
@@ -173,14 +183,27 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
             read = { ...read, query: { ...read.query, period: null, compare_to: null } };
         }
       }
-      if (read === null && !modelRefused) {
-        read = readByRules(text, {
-          trade: shop.trade,
-          shopKind: shop.kind,
-          customers: customers.map((x) => ({ ref: `c${x.id}`, name: x.name, spoken: null })),
-        });
+      // The model's query is checked against the words (owner, 30 Nov: "November" read as last month): what the
+      // question says in so many words, a period, a measure, a customer, overrules the model's guess.
+      const rules = rulesRead();
+      const ruled = rules.query ? checkRead(rules, ctx) : null;
+      if (!saved && read?.kind === "insight" && read.query && ruled?.query) {
+        const m = read.query;
+        const r = ruled.query;
+        const reviewed: typeof m = {
+          ...m,
+          measures: [...new Set([...r.measures, ...m.measures])],
+          period: r.period ?? m.period,
+          compare_to: r.period ? (r.compare_to ?? null) : m.compare_to,
+          filter: { ...m.filter, ...r.filter },
+        };
+        read = checkRead({ ...read, query: reviewed }, ctx) ?? ruled;
+      } else if (!saved && read !== null && read.kind !== "insight" && ruled?.kind === "insight") {
+        // a model that refused or missed a plain question about the numbers: the rules answer it
+        read = ruled;
+      } else if (read === null && !modelRefused) {
         // The rules' query passes the same checks as the model's (a technician grouping for solo is reply 47).
-        if (read.query) read = checkRead(read, ctx);
+        read = rules.query ? ruled : rules;
       }
 
       // A day said with its month ("27th of November") is that day, whatever the model picked.
