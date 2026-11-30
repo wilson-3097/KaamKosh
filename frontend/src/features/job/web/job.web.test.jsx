@@ -69,9 +69,9 @@ function show({ lang = "en", path = "/jobs/141", state } = {}) {
   );
 }
 
-/** The Back link of the page head (the top nav has a Job cards link too). */
+/** The Back link of the page head (the top nav has a Job Cards link too). */
 const backLink = () =>
-  screen.getAllByRole("link", { name: "Job cards" }).find((link) => !link.closest("nav"));
+  screen.getAllByRole("link", { name: "Job Cards" }).find((link) => !link.closest("nav"));
 
 const L = (hi, en) => ({ hi, en });
 const at = (hhmm) => `2026-11-26T${hhmm}:00+05:30`;
@@ -248,7 +248,7 @@ describe("WebShopJob on the canvas job", () => {
     expect(label("With").parentElement.textContent).toBe("WithRaju");
     expect(label("Due").parentElement.textContent).toBe("DueSun, Nov 29");
     expect(label("Total").parentElement.textContent).toBe("Total₹1,200");
-    expect(label("Balance due").parentElement.textContent).toBe("Balance due₹0");
+    expect(label("Balance Due").parentElement.textContent).toBe("Balance Due₹0");
   });
 
   it("always draws the Bill breakdown with the Profit line for a manager, even with no cost", () => {
@@ -266,7 +266,7 @@ describe("WebShopJob on the canvas job", () => {
     world.me = tech;
     show();
     expect(screen.queryByText("Total")).toBeNull();
-    expect(screen.queryByText("Balance due")).toBeNull();
+    expect(screen.queryByText("Balance Due")).toBeNull();
     expect(screen.getAllByText("With").length).toBeGreaterThan(0);
     expect(document.querySelector('[data-part="breakdown"]')).toBeNull();
     expect(document.querySelector('[data-part="profit"]')).toBeNull();
@@ -286,7 +286,7 @@ describe("WebShopJob on the canvas job", () => {
     expect(within(first).getByText("Finding")).toBeTruthy();
     expect(within(first).getByText("Need")).toBeTruthy();
     expect(within(first).getByText("Estimate")).toBeTruthy();
-    expect(within(first).getByText("In progress")).toBeTruthy();
+    expect(within(first).getByText("In Progress")).toBeTruthy();
     expect(within(first).getByText(/Cost request · OK by Meena, /)).toBeTruthy();
     const second = document.querySelector('[data-update="2"]');
     expect(within(second).getByText("Charged")).toBeTruthy();
@@ -298,16 +298,16 @@ describe("WebShopJob on the canvas job", () => {
     expect(within(removed).getByText("Removed")).toBeTruthy();
     expect(within(removed).getByText(/Removed by Salim, /)).toBeTruthy();
     const payment = document.querySelector('[data-update="4"]');
-    expect(within(payment).getByText("Payment note")).toBeTruthy();
+    expect(within(payment).getByText("Payment Note")).toBeTruthy();
     expect(within(payment).getByText("Paid")).toBeTruthy();
     expect(within(payment).getByText("A payment never adds to the total.")).toBeTruthy();
     const confirmed = document.querySelector('[data-update="confirmed"]');
-    expect(within(confirmed).getByText("Employer attested")).toBeTruthy();
+    expect(within(confirmed).getByText("Employer Attested")).toBeTruthy();
   });
 
   it("toggles the removed updates with Show removed (on at first, as drawn)", () => {
     show();
-    const toggle = screen.getByRole("button", { name: "Show removed" });
+    const toggle = screen.getByRole("button", { name: "Show Removed" });
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -321,7 +321,7 @@ describe("WebShopJob on the canvas job", () => {
     detail.timeline = detail.timeline.filter((entry) => !entry.deleted_at);
     world.detail = detail;
     show();
-    expect(screen.queryByRole("button", { name: "Show removed" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Removed" })).toBeNull();
   });
 
   it("draws the estimate under a total that is not there yet", () => {
@@ -338,7 +338,7 @@ describe("WebShopJob on the canvas job", () => {
     const confirmed = screen.getByText("Meena gave the OK, Sat 18:05").closest("[data-card]");
     expect(confirmed.textContent).toContain("Only Meena can change this job now.");
     expect(confirmed.textContent).toContain("Raju’s record is stamped Employer attested.");
-    const earlier = screen.getByText("Earlier visits").closest("[data-card]");
+    const earlier = screen.getByText("Earlier Visits").closest("[data-card]");
     expect(within(earlier).getByText("Aug 12")).toBeTruthy();
     expect(within(earlier).getByText("clutch plate badli")).toBeTruthy();
     expect(within(earlier).getByText("₹3,400")).toBeTruthy();

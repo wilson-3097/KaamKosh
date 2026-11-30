@@ -111,15 +111,15 @@ describe("receipts", () => {
   it("Add again sends the repeat sentence", () => {
     const voice = { submitText: vi.fn() };
     show("repeat_payment", voice);
-    fireEvent.click(screen.getByRole("button", { name: "Add again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Again" }));
     expect(voice.submitText).toHaveBeenCalledTimes(1);
   });
 
   it("draws the endings of a read-back", () => {
     for (const [name, title] of [
       ["held-cancelled", "Cancelled"],
-      ["held-gave_up", "Could not save"],
-      ["held-drifted", "Not saved"],
+      ["held-gave_up", "Could Not Save"],
+      ["held-drifted", "Not Saved"],
     ]) {
       show(name);
       expect(screen.getByText(title)).toBeTruthy();
@@ -134,7 +134,7 @@ describe("the language", () => {
   it("keeps Silent here until a language is chosen", () => {
     show("idle");
     expect(screen.getByText("Silent here")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /I Speak in/ })).toBeNull();
   });
 
   it("shows the chip, opens the five rows and saves a pick", () => {
@@ -143,17 +143,17 @@ describe("the language", () => {
     const chip = screen.getByRole("button", { name: "I speak in ಕನ್ನಡ. Change" });
     expect(screen.queryByText("Silent here")).toBeNull();
     fireEvent.click(chip);
-    const dialog = screen.getByRole("dialog", { name: "I speak in" });
+    const dialog = screen.getByRole("dialog", { name: "I Speak in" });
     expect(within(dialog).getAllByRole("radio")).toHaveLength(5);
     expect(within(dialog).getByRole("radio", { checked: true }).value).toBe("kn");
     fireEvent.click(within(dialog).getByRole("radio", { name: /தமிழ்/ }));
     expect(voice.setSpeechLang).toHaveBeenCalledWith("ta");
-    expect(screen.queryByRole("dialog", { name: "I speak in" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "I Speak in" })).toBeNull();
   });
 
   it("is not drawn when the server has no speech", () => {
     show("lang_kn", { speechLangVisible: false });
-    expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /I Speak in/ })).toBeNull();
   });
 
   it("draws Kannada heard with no English-only note", () => {

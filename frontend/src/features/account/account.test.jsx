@@ -124,7 +124,7 @@ describe("the phone account menu", () => {
   it("switches the language and stays open", () => {
     const onClose = vi.fn();
     show(<MobileAccountMenu open onClose={onClose} />);
-    const pick = screen.getByRole("combobox", { name: "Screen language" });
+    const pick = screen.getByRole("combobox", { name: "Screen Language" });
     expect(pick.value).toBe("en");
     fireEvent.change(pick, { target: { value: "hi" } });
     expect(document.documentElement.lang).toBe("hi");
@@ -144,7 +144,7 @@ describe("the phone account menu", () => {
     );
     const onClose = vi.fn();
     show(<MobileAccountMenu open onClose={onClose} />);
-    const button = screen.getByRole("button", { name: "Log out" });
+    const button = screen.getByRole("button", { name: "Log Out" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(state.logout).toHaveBeenCalledTimes(1);
@@ -157,7 +157,7 @@ describe("the phone account menu", () => {
   it("shows the team code of a manager only", () => {
     const { container } = show(<MobileAccountMenu open onClose={vi.fn()} />, { me: MEENA });
     const line = document.querySelector('[data-part="team-code"]');
-    expect(line.textContent).toContain("Team code");
+    expect(line.textContent).toContain("Team Code");
     expect(line.textContent).toContain("4WKPRX");
     cleanup();
     for (const me of [RAJU, IMRAN]) {
@@ -171,14 +171,14 @@ describe("the phone account menu", () => {
   it("links to My work, and only for someone who has it", () => {
     const onClose = vi.fn();
     show(<MobileAccountMenu open onClose={onClose} />);
-    const link = screen.getByRole("link", { name: "My work" });
+    const link = screen.getByRole("link", { name: "My Work" });
     expect(link.getAttribute("href")).toBe("/my-work");
     fireEvent.click(link);
     expect(onClose).toHaveBeenCalled();
     expect(path()).toBe("/my-work");
     cleanup();
     show(<MobileAccountMenu open onClose={vi.fn()} />, { me: { ...IMRAN, features: ["new_job"] } });
-    expect(screen.queryByRole("link", { name: "My work" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "My Work" })).toBeNull();
   });
 
   it("closes on Escape", () => {
@@ -201,7 +201,7 @@ describe("the phone account menu", () => {
         <p>body</p>
       </MobileShell>,
     );
-    const avatar = screen.getByRole("button", { name: "Account menu" });
+    const avatar = screen.getByRole("button", { name: "Account Menu" });
     avatar.focus();
     fireEvent.click(avatar);
     const dialog = await screen.findByRole("dialog");
@@ -209,7 +209,7 @@ describe("the phone account menu", () => {
     fireEvent.keyDown(document.activeElement, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Account menu" })),
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Account Menu" })),
     );
   });
 });
@@ -224,19 +224,19 @@ describe("the web account menu", () => {
   it("opens with who is signed in and puts focus on the first button", async () => {
     rememberMobile("9000000001");
     show(web());
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const menu = screen.getByRole("dialog", { name: "Account menu" });
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
+    const menu = screen.getByRole("dialog", { name: "Account Menu" });
     expect(within(menu).getByText("Imran")).toBeTruthy();
     expect(within(menu).getByText("Electrician · works alone · +91 90000 00001")).toBeTruthy();
-    expect(within(menu).getByRole("combobox", { name: "Screen language" })).toBeTruthy();
-    expect(within(menu).getByRole("link", { name: "My work" })).toBeTruthy();
-    expect(within(menu).getByRole("button", { name: "Log out" })).toBeTruthy();
+    expect(within(menu).getByRole("combobox", { name: "Screen Language" })).toBeTruthy();
+    expect(within(menu).getByRole("link", { name: "My Work" })).toBeTruthy();
+    expect(within(menu).getByRole("button", { name: "Log Out" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement.tagName).toBe("SELECT"));
   });
 
   it("closes on Escape and gives focus back to the pill", () => {
     show(web());
-    const pill = screen.getByRole("button", { name: "Account menu" });
+    const pill = screen.getByRole("button", { name: "Account Menu" });
     fireEvent.click(pill);
     fireEvent.keyDown(document.activeElement, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -245,7 +245,7 @@ describe("the web account menu", () => {
 
   it("closes on a press outside, not inside", () => {
     show(web());
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
     fireEvent.pointerDown(screen.getByRole("dialog"));
     expect(screen.getByRole("dialog")).toBeTruthy();
     fireEvent.pointerDown(screen.getByRole("main"));
@@ -254,7 +254,7 @@ describe("the web account menu", () => {
 
   it("toggles from the pill", () => {
     show(web());
-    const pill = screen.getByRole("button", { name: "Account menu" });
+    const pill = screen.getByRole("button", { name: "Account Menu" });
     fireEvent.pointerDown(pill);
     fireEvent.click(pill);
     expect(screen.getByRole("dialog")).toBeTruthy();
@@ -265,27 +265,27 @@ describe("the web account menu", () => {
 
   it("logs out to /login", async () => {
     show(web());
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log Out" }));
     await waitFor(() => expect(path()).toBe("/login"));
     expect(state.logout).toHaveBeenCalledTimes(1);
   });
 
   it("shows the team code of a manager only", () => {
     show(web(), { me: MEENA });
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
     expect(document.querySelector('[data-part="team-code"]').textContent).toContain("4WKPRX");
     cleanup();
     show(web());
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
     expect(document.querySelector('[data-part="team-code"]')).toBeNull();
   });
 
   it("switches the language and stays open", () => {
     show(web());
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account Menu" }));
     const menu = screen.getByRole("dialog");
-    fireEvent.change(within(menu).getByRole("combobox", { name: "Screen language" }), {
+    fireEvent.change(within(menu).getByRole("combobox", { name: "Screen Language" }), {
       target: { value: "hi" },
     });
     expect(document.documentElement.lang).toBe("hi");

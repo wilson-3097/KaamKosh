@@ -67,7 +67,7 @@ describe("the manager's filters", () => {
   it("draws the tabs with the shop's counts and a Filter button with no count", async () => {
     show();
     await loaded();
-    for (const name of ["Open", "Late", "Completed today", "Pending", "This week"]) {
+    for (const name of ["Open", "Late", "Completed Today", "Pending", "This Week"]) {
       expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
@@ -82,9 +82,9 @@ describe("the manager's filters", () => {
       expect(within(dialog()).getByRole("tab", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
     category("More");
-    expect(within(dialog()).getByRole("checkbox", { name: "Repeat customers" })).toBeTruthy();
+    expect(within(dialog()).getByRole("checkbox", { name: "Repeat Customers" })).toBeTruthy();
     expect(
-      within(dialog()).getByRole("checkbox", { name: "Waiting for my approval" }),
+      within(dialog()).getByRole("checkbox", { name: "Waiting for My Approval" }),
     ).toBeTruthy();
     category("Given to");
     expect(within(dialog()).getByRole("checkbox", { name: "Raju" })).toBeTruthy();
@@ -95,7 +95,7 @@ describe("the manager's filters", () => {
     await loaded();
     open();
     category("Payment");
-    tick("Still owed");
+    tick("Still Owed");
     category("Status");
     tick("Completed");
     expect(where()).not.toContain("payment=due");
@@ -103,8 +103,8 @@ describe("the manager's filters", () => {
     expect(where()).toContain("payment=due");
     expect(where()).toContain("status=completed");
     expect(screen.getByRole("button", { name: /^Filter · 2/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Payment: still owed" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Status: completed" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Payment: Still Owed" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Status: Completed" })).toBeTruthy();
     expect(screen.getByText(`${rows().length} jobs`)).toBeTruthy();
   });
 
@@ -113,7 +113,7 @@ describe("the manager's filters", () => {
     await loaded();
     open();
     category("Payment");
-    tick("Still owed");
+    tick("Still Owed");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
     expect(where()).toBe("/jobs?view=table&tab=pending");
   });
@@ -126,17 +126,17 @@ describe("the manager's filters", () => {
     fireEvent.change(within(dialog()).getByRole("textbox", { name: "Search" }), {
       target: { value: "wait" },
     });
-    expect(within(dialog()).getByRole("checkbox", { name: "Waiting for parts" })).toBeTruthy();
+    expect(within(dialog()).getByRole("checkbox", { name: "Waiting for Parts" })).toBeTruthy();
     expect(within(dialog()).queryByRole("checkbox", { name: "Completed" })).toBeNull();
   });
 
   it("removes a filter with the x of its chip and clears all with Reset all", async () => {
     show({ path: "/jobs?view=table&tab=pending&payment=due&sort=due_high" });
     await loaded();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Sort: most owed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Sort: Most Owed" }));
     expect(where()).toBe("/jobs?view=table&tab=pending&payment=due");
     open();
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Reset all" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Reset All" }));
     apply();
     expect(where()).toBe("/jobs?view=table&tab=pending");
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
@@ -145,12 +145,12 @@ describe("the manager's filters", () => {
   it("draws one flat list with the money columns for an amount sort, and a Sort chip", async () => {
     show({ path: "/jobs?view=table&sort=due_high" });
     await waitFor(() =>
-      expect(screen.getByRole("columnheader", { name: "Still due" })).toBeTruthy(),
+      expect(screen.getByRole("columnheader", { name: "Still Due" })).toBeTruthy(),
     );
     await loaded();
     expect(screen.getByRole("columnheader", { name: "Done by" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Total" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Sort: most owed" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Sort: Most Owed" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Filter · 1" })).toBeTruthy();
   });
 
@@ -161,7 +161,7 @@ describe("the manager's filters", () => {
     expect(within(screen.getByRole("button", { name: /^Open/ })).getByText("7")).toBeTruthy();
     const exportButton = screen.getByRole("button", { name: "Export" });
     expect(exportButton.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
     expect(where()).toBe("/jobs?view=table");
     await loaded();
   });
@@ -173,8 +173,8 @@ describe("the manager's filters", () => {
     URL.createObjectURL = vi.fn(() => "blob:x");
     show({ path: "/jobs?view=table&tab=pending&payment=due&sort=due_high" });
     await loaded();
-    const button = await screen.findByRole("button", { name: /^Export these \d+ jobs$/ });
-    expect(button.textContent).toBe(`Export these ${rows().length} jobs`);
+    const button = await screen.findByRole("button", { name: /^Export These \d+ Jobs$/ });
+    expect(button.textContent).toBe(`Export These ${rows().length} Jobs`);
     fireEvent.click(button);
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0][0]).toEqual({ tab: "pending", payment: "due", sort: "due_high" });
@@ -199,8 +199,8 @@ describe("the technician's filters", () => {
     open();
     expect(within(dialog()).getByText("Status")).toBeTruthy();
     expect(within(dialog()).getByText("When")).toBeTruthy();
-    category("Mine only");
-    expect(within(dialog()).getByRole("checkbox", { name: "Mine only" })).toBeTruthy();
+    category("Mine Only");
+    expect(within(dialog()).getByRole("checkbox", { name: "Mine Only" })).toBeTruthy();
     expect(
       within(dialog()).getByText("Money and customer filters are the manager’s."),
     ).toBeTruthy();
@@ -208,7 +208,7 @@ describe("the technician's filters", () => {
       expect(within(dialog()).queryByText(label)).toBeNull();
     }
     expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: /Total|Still due/ })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /Total|Still Due/ })).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Latest" })).toBeTruthy();
   });
 
@@ -216,13 +216,13 @@ describe("the technician's filters", () => {
     show({ path: "/jobs?tab=all" });
     await loaded();
     open();
-    category("Mine only");
-    tick("Mine only");
+    category("Mine Only");
+    tick("Mine Only");
     apply();
     expect(where()).toContain("assignee=me");
     expect(where()).toContain("tab=all");
     expect(screen.getByRole("button", { name: /^Filter · 1/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Mine only" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove Mine Only" })).toBeTruthy();
   });
 
   it("drops a money filter written into the address", async () => {

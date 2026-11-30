@@ -8,8 +8,8 @@ afterEach(cleanup);
 
 describe("StampBadge", () => {
   it.each([
-    ["self", "Self recorded", "Recorded by the worker. The shop has not confirmed it."],
-    ["employer", "Employer attested", "The shop confirmed this job. It counts on the passport."],
+    ["self", "Self Recorded", "Recorded by the worker. The shop has not confirmed it."],
+    ["employer", "Employer Attested", "The shop confirmed this job. It counts on the passport."],
   ])("%s keeps its word for screen readers and shows its tip on a tap", (stamp, word, tip) => {
     render(
       <LanguageProvider initial="en">

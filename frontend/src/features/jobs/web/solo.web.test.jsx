@@ -81,9 +81,9 @@ describe("WebSoloJobs", () => {
     expect((await days()).length).toBeGreaterThan(1);
     expect(screen.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: /^Pending/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^This week/ })).toBeTruthy();
-    expect(screen.getByText("Pending money")).toBeTruthy();
-    expect(screen.getByText("This month")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^This Week/ })).toBeTruthy();
+    expect(screen.getByText("Pending Money")).toBeTruthy();
+    expect(screen.getByText("This Month")).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull(); // with a mic there is no text box
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
@@ -126,10 +126,10 @@ describe("WebSoloJobs", () => {
     const { jobs } = await api.jobs();
     const saved = jobs[0];
     show(<WebSoloJobs now={CANVAS_NOW} />, { voice: { highlightJobId: saved.id } });
-    expect(await screen.findByText("Just saved")).toBeTruthy();
+    expect(await screen.findByText("Just Saved")).toBeTruthy();
     const row = document.querySelector(`tr[data-job="${saved.id}"]`);
-    expect(within(row).getByText("Just saved")).toBeTruthy();
-    expect(screen.getAllByText("Just saved")).toHaveLength(1);
+    expect(within(row).getByText("Just Saved")).toBeTruthy();
+    expect(screen.getAllByText("Just Saved")).toHaveLength(1);
   });
 
   it("counts the filters, fills This month and draws No customer as a link to the job", async () => {
@@ -143,7 +143,7 @@ describe("WebSoloJobs", () => {
     await days();
     expect(screen.getByRole("button", { name: /^All/ }).textContent).toContain(String(jobs.length));
     expect(screen.getByRole("button", { name: /^Pending/ }).textContent).toContain(String(pending));
-    const card = screen.getByText("This month").closest("[data-card]");
+    const card = screen.getByText("This Month").closest("[data-card]");
     await waitFor(() => expect(card.textContent).toContain(money(hisaab.earned.value)));
     expect(card.textContent).toContain(String(hisaab.earned.jobs));
     const plain = screen.getAllByText("No customer")[0];
@@ -192,7 +192,7 @@ describe("PendingMoneyCard", () => {
 
   it("shows the total with the job count", async () => {
     show(<PendingMoneyCard />);
-    const card = (await screen.findByText("Pending money")).closest("[data-card]");
+    const card = (await screen.findByText("Pending Money")).closest("[data-card]");
     await waitFor(() => expect(within(card).getAllByRole("button").length).toBeGreaterThan(0));
     expect(card.textContent).toMatch(/₹[\d,]+ · \d+ jobs?/);
   });
@@ -203,12 +203,12 @@ describe("WebSoloJobs, a worker with no jobs", () => {
     vi.spyOn(api, "jobs").mockResolvedValue({ jobs: [] });
     show(<WebSoloJobs now={CANVAS_NOW} />);
     expect(await screen.findByText("No jobs yet")).toBeTruthy();
-    expect(screen.getByText("Whose job")).toBeTruthy();
+    expect(screen.getByText("Whose Job")).toBeTruthy();
     expect(screen.getByText("Your jobs will be listed here, newest first.")).toBeTruthy();
     expect(screen.getByText(/^Welcome, /)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
-    expect(screen.queryByText("Pending money")).toBeNull();
-    expect(screen.queryByText("This month")).toBeNull();
+    expect(screen.queryByText("Pending Money")).toBeNull();
+    expect(screen.queryByText("This Month")).toBeNull();
     vi.restoreAllMocks();
   });
 });

@@ -50,13 +50,13 @@ describe("MobileHisaab", () => {
     const data = await api.hisaab();
     show(<MobileHisaab />);
     expect((await screen.findAllByText(money(data.earned.value))).length).toBeGreaterThan(0);
-    expect(screen.getByText("Regular customers")).toBeTruthy();
-    expect(screen.queryByText("Jobs by technician")).toBeNull();
+    expect(screen.getByText("Regular Customers")).toBeTruthy();
+    expect(screen.queryByText("Jobs by Technician")).toBeNull();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
-    expect(screen.getByRole("link", { name: /Pending money/ }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: /Pending Money/ }).getAttribute("href")).toBe(
       "/pending",
     );
-    expect(screen.getByRole("link", { name: "Ask about your money" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Ask About Your Money" }).getAttribute("href")).toBe(
       "/ask",
     );
   });
@@ -65,8 +65,8 @@ describe("MobileHisaab", () => {
     await as("meena");
     const data = await api.hisaab();
     show(<MobileHisaab />);
-    expect(await screen.findByText("Jobs by technician")).toBeTruthy();
-    expect(screen.queryByText("Regular customers")).toBeNull();
+    expect(await screen.findByText("Jobs by Technician")).toBeTruthy();
+    expect(screen.queryByText("Regular Customers")).toBeNull();
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/home");
     const fills = [...document.querySelectorAll("[data-part=fill]")];
     expect(fills.length).toBeGreaterThan(0);
@@ -89,7 +89,7 @@ describe("MobileHisaab", () => {
     show(<MobileHisaab />);
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Total billed")).toBeTruthy();
+    expect(await screen.findByText("Total Billed")).toBeTruthy();
     expect(spy).toHaveBeenCalledTimes(2);
   });
 });
@@ -134,9 +134,9 @@ describe("MobileAsk", () => {
       ],
     });
     show(<MobileAsk />);
-    fireEvent.click(await screen.findByRole("button", { name: /Earlier questions/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Earlier Questions/ }));
     await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
-    expect(screen.getByText("MCB and fuse")).toBeTruthy();
+    expect(screen.getByText("MCB and Fuse")).toBeTruthy();
     expect(screen.queryByText("mcb_fuse")).toBeNull();
   });
 
@@ -154,7 +154,7 @@ describe("MobileAsk", () => {
     show(<MobileAsk />);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(
-      await screen.findByRole("heading", { name: "Ask about your work and money" }),
+      await screen.findByRole("heading", { name: "Ask About Your Work and Money" }),
     ).toBeTruthy();
     const spy = vi.spyOn(api, "ask");
     fireEvent.click(await screen.findByRole("button", { name: /Pichhle mahine kitna kamaya/ }));
@@ -165,7 +165,7 @@ describe("MobileAsk", () => {
   it("history comes back oldest first", async () => {
     await api.ask({ text: "pichhle mahine kitna kamaya" });
     show(<MobileAsk />);
-    fireEvent.click(await screen.findByRole("button", { name: /Earlier questions/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Earlier Questions/ }));
     await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
     const parts = [...document.querySelectorAll("[data-part=question],[data-part=answer]")];
     expect(parts[0].getAttribute("data-part")).toBe("question");

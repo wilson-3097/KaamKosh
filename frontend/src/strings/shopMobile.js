@@ -44,7 +44,7 @@ export default {
     "m.shop.passport.notFound": "नहीं मिला", // not drawn
   },
   en: {
-    "m.shop.jobs.title": "Open jobs",
+    "m.shop.jobs.title": "Open Jobs",
     "m.shop.jobs.empty": "No open jobs.", // not drawn
     "m.shop.back.jobs": "Jobs",
     "m.shop.job.number": "Job {n}",
@@ -54,7 +54,7 @@ export default {
     "m.shop.field.total": "Total",
     "m.shop.field.payment": "Payment",
     "m.shop.updates": "Updates",
-    "m.shop.costRequest": "Cost request",
+    "m.shop.costRequest": "Cost Request",
     "m.shop.cost.ok": "OK",
     "m.shop.timeline.opened": "Opened the job card",
     "m.shop.timeline.estimate": "Estimate {amount} · not added to total",
@@ -73,14 +73,14 @@ export default {
     "m.shop.mywork.attested": "Attested",
     "m.shop.mywork.self": "Self",
     "m.shop.mywork.yours": "This record is yours, not the shop’s.",
-    "m.shop.mywork.share": "Share my work page",
-    "m.shop.mywork.copied": "Link copied", // not drawn
+    "m.shop.mywork.share": "Share My Work Page",
+    "m.shop.mywork.copied": "Link Copied", // not drawn
     "m.shop.mywork.empty": "No finished work yet", // not drawn
-    "m.shop.passport.eyebrow": "Work record · KaamKosh",
+    "m.shop.passport.eyebrow": "Work Record · KaamKosh",
     "m.shop.passport.since": "since {month}",
-    "m.shop.passport.completed": "Jobs completed",
-    "m.shop.passport.byType": "Work by type",
-    "m.shop.passport.recent": "Recent work",
+    "m.shop.passport.completed": "Jobs Completed",
+    "m.shop.passport.byType": "Work by Type",
+    "m.shop.passport.recent": "Recent Work",
     "m.shop.passport.privacy": "No customer details or prices are shown on this page.",
     "m.shop.passport.notFound": "Not found", // not drawn
   },

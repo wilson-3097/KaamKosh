@@ -98,7 +98,7 @@ describe("MobileShell", () => {
     expect(screen.getByText("Imran")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Insights" }).getAttribute("href")).toBe("/hisaab");
     expect(screen.getByText("Electrician")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Account menu" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Account Menu" })).toBeTruthy();
   });
 
   it("draws the same in Hindi, the name staying Latin", () => {
@@ -116,7 +116,7 @@ describe("MobileShell", () => {
 
   it("gives a technician the My work pill and the shop line", () => {
     show(phone(), { me: RAJU });
-    expect(screen.getByRole("link", { name: "My work" }).getAttribute("href")).toBe("/my-work");
+    expect(screen.getByRole("link", { name: "My Work" }).getAttribute("href")).toBe("/my-work");
     expect(screen.getByText("Meena Service Centre")).toBeTruthy();
     cleanup();
     show(phone(), { me: RAJU, lang: "hi" });
@@ -131,7 +131,7 @@ describe("MobileShell", () => {
 
   it("draws no pill when the person has no such section", () => {
     show(phone(), { me: { ...RAJU, features: ["new_job"] } });
-    expect(screen.queryByRole("link", { name: "My work" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "My Work" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
   });
 
@@ -144,7 +144,7 @@ describe("MobileShell", () => {
 
   it("opens the account menu from the avatar", () => {
     show(phone(), { me: IMRAN });
-    const avatar = screen.getByRole("button", { name: "Account menu" });
+    const avatar = screen.getByRole("button", { name: "Account Menu" });
     expect(avatar.getAttribute("aria-haspopup")).toBe("dialog");
     expect(avatar.getAttribute("aria-expanded")).toBe("false");
     expect(avatar.textContent).toBe("I");
@@ -162,7 +162,7 @@ describe("MobileShell", () => {
 
   it('draws the brand header for header="brand"', () => {
     show(phone({ header: "brand" }), { me: null });
-    expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Account Menu" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
     expect(screen.getByText("KaamKosh")).toBeTruthy();
   });
@@ -212,9 +212,9 @@ const web = () => (
 
 describe("WebShell", () => {
   it.each([
-    [IMRAN, ["Jobs", "Insights", "Ask", "My work"], ["/jobs", "/hisaab", "/ask", "/my-work"]],
-    [MEENA, ["Home", "Job cards", "Insights", "Ask"], ["/home", "/jobs", "/hisaab", "/ask"]],
-    [RAJU, ["Job cards", "My work"], ["/jobs", "/my-work"]],
+    [IMRAN, ["Jobs", "Insights", "Ask", "My Work"], ["/jobs", "/hisaab", "/ask", "/my-work"]],
+    [MEENA, ["Home", "Job Cards", "Insights", "Ask"], ["/home", "/jobs", "/hisaab", "/ask"]],
+    [RAJU, ["Job Cards", "My Work"], ["/jobs", "/my-work"]],
   ])("names the nav links of %#", (me, labels, hrefs) => {
     show(web(), { me });
     const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
@@ -243,7 +243,7 @@ describe("WebShell", () => {
     [IMRAN, "/jobs", "Jobs"],
     [IMRAN, "/customers/8", "Jobs"],
     [IMRAN, "/hisaab", "Insights"],
-    [RAJU, "/my-work", "My work"],
+    [RAJU, "/my-work", "My Work"],
   ])("marks the open section of %#", (me, path, current) => {
     show(web(), { me, path });
     const marked = screen
@@ -260,7 +260,7 @@ describe("WebShell", () => {
 
   it("draws the account pill and toggles the menu", () => {
     show(web(), { me: IMRAN, trade: TRADE });
-    const pill = screen.getByRole("button", { name: "Account menu" });
+    const pill = screen.getByRole("button", { name: "Account Menu" });
     expect(pill.textContent).toContain("Imran");
     expect(pill.textContent).toContain("Electrician");
     expect(pill.getAttribute("aria-haspopup")).toBe("menu");
@@ -271,13 +271,13 @@ describe("WebShell", () => {
     expect(screen.queryByText("WebAccountMenu open")).toBeNull();
     cleanup();
     show(web(), { me: MEENA });
-    expect(screen.getByRole("button", { name: "Account menu" }).textContent).toContain(
+    expect(screen.getByRole("button", { name: "Account Menu" }).textContent).toContain(
       "Meena Service Centre",
     );
   });
 
   it("draws the account pill 50px for a solo worker and 48px for a team", () => {
-    const height = () => screen.getByRole("button", { name: "Account menu" }).style.height;
+    const height = () => screen.getByRole("button", { name: "Account Menu" }).style.height;
     show(web(), { me: IMRAN });
     expect(height()).toBe("50px");
     cleanup();

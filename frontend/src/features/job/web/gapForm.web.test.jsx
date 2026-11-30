@@ -138,15 +138,15 @@ describe("BillCard", () => {
     const card = screen
       .getByText("Each task with what it was charged and what it cost")
       .closest("[data-card]");
-    expect(within(card).getByText("Part paid")).toBeTruthy();
+    expect(within(card).getByText("Part Paid")).toBeTruthy();
     expect(card.textContent).toContain("Suspension bush set₹1,900–");
     expect(card.textContent).toContain("Total₹2,800–");
     expect(card.textContent).toContain("Profit ₹2,800");
     expect(card.textContent).toContain("No cost said");
     expect(card.textContent).toContain("Subtotal₹3,000");
     expect(card.textContent).toContain("Discount− ₹200");
-    expect(card.textContent).toContain("Advance received− ₹500");
-    expect(card.textContent).toContain("Balance due₹2,300");
+    expect(card.textContent).toContain("Advance Received− ₹500");
+    expect(card.textContent).toContain("Balance Due₹2,300");
     // one table of tasks, not two
     expect(card.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
   });
@@ -165,7 +165,7 @@ describe("ChangesCard", () => {
     const rows = within(card).getAllByRole("row");
     expect(rows[1].textContent).toContain("Meena");
     expect(rows[1].textContent).toContain("Amount₹3,000₹2,800“do sau kam kar do”");
-    expect(rows[2].textContent).toContain("StatusIn progressCompleted—");
+    expect(rows[2].textContent).toContain("StatusIn ProgressCompleted—");
   });
 
   it("is not drawn for a job with no changes", () => {
@@ -180,11 +180,11 @@ describe("ActionsCard", () => {
     const confirm = vi.spyOn(api, "confirmJob").mockResolvedValue({ intent: "confirm_jobs" });
     spyApi("teamTechnicians").mockResolvedValue([]);
     show(<ActionsCard detail={artboardJob()} />, { voice: { present } });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Job" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(confirm).toHaveBeenCalledWith(134);
-    expect(screen.getByRole("button", { name: "Delete job" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send bill" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete Job" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send Bill" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
   });
 
@@ -198,12 +198,12 @@ describe("ActionsCard", () => {
     const remove = spyApi("removeJob").mockResolvedValue(response);
     spyApi("teamTechnicians").mockResolvedValue([]);
     show(<ActionsCard detail={artboardJob()} />, { voice: { present } });
-    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Job" }));
     expect(remove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep It" }));
     expect(remove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, Delete" }));
     await waitFor(() => expect(present).toHaveBeenCalledWith(response));
     expect(remove).toHaveBeenCalledWith(134);
   });
@@ -214,8 +214,8 @@ describe("ActionsCard", () => {
     });
     spyApi("teamTechnicians").mockResolvedValue([]);
     show(<ActionsCard detail={artboardJob()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete Job" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, Delete" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Only the manager can remove it.");
   });
 
@@ -254,10 +254,10 @@ describe("ActionsCard", () => {
         detail={artboardJob({ confirmed: true, confirm: { state: "confirmed" }, due_amount: 0 })}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Confirm job" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirm Job" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete Job" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remind" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Send bill" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send Bill" })).toBeTruthy();
   });
 
   it("is not drawn for a technician", async () => {
