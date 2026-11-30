@@ -43,7 +43,7 @@ test("Hindi tasks each with what it cost: the breakdown and a clean work line", 
   );
   assert.deepEqual([v.amount, v.payment, v.cost], [2000, "received", 900]);
   assert.deepEqual(v.items, ["TV 400", "mixer 500"]);
-  assert.equal(v.work, "TV ठीक किया mixer ठीक किया");
+  assert.equal(v.work, "TV ठीक किया, mixer ठीक किया");
 });
 
 test("a charge with money still to come stays pending", () => {
@@ -51,4 +51,20 @@ test("a charge with money still to come stays pending", () => {
     money("fixed his fan, it cost me 200, I charged him 400, 200 baaki").payment,
     "received",
   );
+});
+
+test("a long Hindi sentence with no commas: tasks, their costs, the findings, the bill and part payment", () => {
+  const u = read(
+    "माधुरी के घर गया था वहां मैं उनका आईपैड ठीक किया जिसके मुझे 200 लगे आईपैड की स्क्रीन टूटी हुई थी फोन ठीक किया जिसके मुझे 500 लगे फोन का स्पीकर खराब था और मैं उनसे ₹2000 लेने थे जिसमें से मुझे 18 सो रुपए मिल चुके हैं और 200 पेंडिंग है",
+  );
+  assert.ok(u);
+  assert.equal(u.fields.amount, 2000);
+  assert.equal(u.paid_now, 1800);
+  assert.equal(u.fields.parts_cost, 700);
+  assert.deepEqual(
+    u.cost_items?.map((c) => `${c.description} ${c.amount}`),
+    ["iPad 200", "phone 500"],
+  );
+  assert.equal(u.fields.work_done, "iPad ठीक किया, phone ठीक किया");
+  assert.equal(u.fields.diagnosis, "iPad की स्क्रीन टूटी हुई थी, phone का स्पीकर खराब था");
 });

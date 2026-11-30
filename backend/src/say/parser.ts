@@ -1279,6 +1279,20 @@ function countType(tokens: Tok[]): Understood["count_type"] {
 const COST_FILLER = new Set(
   "around about approx approximately roughly was is of tha thi rs rupees to ko at hai".split(" "),
 );
+// Small words left at the edge of a clause once its money and names are gone ("वहां iPad ठीक किया", "और जिसमें से
+// मुझे"): they are never the work. Inside a clause they stay.
+const EDGE =
+  /^(?:और|aur|and|जिसमें|जिसमे|जिसके|से|मुझे|वहां|वहाँ|यहां|यहाँ|उनका|उनकी|उनके|उसका|उसकी|उसके|तो|फिर|करने|then|so)$/iu;
+function edgeTrim(text: string): string {
+  const words = text
+    .trim()
+    .replace(/[,\s]+$/u, "")
+    .split(/\s+/u);
+  while (words.length > 0 && EDGE.test((words[0] ?? "").replace(/[,]/g, ""))) words.shift();
+  while (words.length > 0 && EDGE.test((words.at(-1) ?? "").replace(/[,]/g, ""))) words.pop();
+  return words.join(" ").replace(/^[,\s]+|[,\s]+$/gu, "");
+}
+
 /** The item a cost span names ("fan 500 ka aaya": fan): the words of the span less the number and the cost words. */
 function costName(tokens: Tok[], c: { num: Num; span: Span }): string {
   const words: string[] = [];
@@ -1949,7 +1963,8 @@ function read(raw: string, ctx: ParseCtx) {
         : findPhrase(toks, NEED_WORDS)
           ? "needs"
           : "work_done";
-    parts[slot].push(said.join(""));
+    const clean = edgeTrim(said.join(""));
+    if (clean) parts[slot].push(clean);
   }
   const joined = (k: keyof typeof parts) => (parts[k].length > 0 ? parts[k].join(", ") : null);
 
@@ -2209,12 +2224,14 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       )
         u.cost_items = r.multi.costItems.map((c) => ({
           ...c,
-          description: c.description.replace(/^(?:उसका|उसकी|उसके|उनका|उनकी|उनके)\s+/, ""),
+          description: edgeTrim(c.description) || c.description,
         }));
       else if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
         const named = r.costs.map((c) => ({
           // "brake theek kiya, 1000 ka part laga": the task is the clause before when the cost's own has none
-          description: costName(r.tokens, c) || taskOf(r.tokens, c.num, new Set(r.tg.remove)),
+          description: edgeTrim(
+            costName(r.tokens, c) || taskOf(r.tokens, c.num, new Set(r.tg.remove)),
+          ),
           amount: c.num.value,
         }));
         if (named.every((x) => x.description !== "")) u.cost_items = named;

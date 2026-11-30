@@ -38,7 +38,7 @@ const CHARGED_FOR = new RegExp(
 );
 const HUE = /(जिसके|जिसमें|जिसमे|जिसका)\s+(\d[\d,]*)\s+(?:हुए|हुआ|हुई)/g;
 const MUJHE_LAGE =
-  /(?:जिसके|जिसमें|इसके|इसमें|उसके|उसमें)\s+(?:मुझे\s+)(\d[\d,]*)(?![\d,])\s*(?:रुपया|रुपये|रुपए|rupees|rs)?(?:\s+(?:लगे|लगा|लगी|हुए|हुआ)|(?!\s*(?:मिले|मिला|दिए|दिये|दिया|लिए|लिया|लिये|बाकी|बाक़ी)))/g;
+  /(?:जिसके|जिसमें|इसके|इसमें|उसके|उसमें)\s+(?:मुझे\s+)(\d[\d,]*)(?![\d,])(?:\s*(?:रुपया|रुपये|रुपए|rupees|rs))?(?:\s+(?:लगे|लगा|लगी|हुए|हुआ)|(?!\s*(?:मिले|मिला|दिए|दिये|दिया|लिए|लिया|लिये|बाकी|बाक़ी)))/g;
 const value = (s: string) => Number(s.replace(/,/g, ""));
 
 /** `text` with these ways of saying money put into the forms the reader takes. */
@@ -60,6 +60,8 @@ function wordsToDigits(text: string): string {
 /** Words a speech service splits or runs together ("pay ment", "milgaye", "theekkiya"), put back as they are said. */
 const SLIPS: [RegExp, string][] = [
   [/\bpay\s+ment\b/gi, "payment"],
+  // "18 सो रुपए": the recogniser's spelling of सौ (hundred) after a number
+  [/(\d)\s+सो(?![\p{L}\p{M}])/gu, "$1 सौ"],
   [/\bmil(gaye|gaya|gayi)\b/gi, "mil $1"],
   [/\bho(gaya|gayi|gaye)\b/gi, "ho $1"],
   [/\bkar(diya|diye|di|do)\b/gi, "kar $1"],
@@ -112,7 +114,15 @@ export function moneyWords(text: string): string {
     .replace(HINDI_TOOK, (_, n) => `charged him ${n}, poora mil gaya`)
     .replace(HUE, (_, who, n) => `${who} ${n} लगे`)
     // "जिसके मुझे 1000 रुपया लगे", "इसके मुझे 300 रुपया": what a task cost the speaker, in the form "जिसके 1000 लगे"
-    .replace(MUJHE_LAGE, (_, n) => `जिसके ${n} लगे`);
+    .replace(MUJHE_LAGE, (_, n) => `जिसके ${n} लगे`)
+    // "मैं उनसे ₹2000 लेने थे": the bill, said as what was to be taken
+    .replace(
+      /(?:(?:मैं|मैंने|main|maine)\s+)?(?:उनसे|उससे|unse|usse)\s+(?:₹\s*)?(\d[\d,]*)(?![\d,])\s*(?:रुपये|रुपए|rupees)?\s+(?:लेने\s+थे|लेने\s+हैं|लेना\s+था|लेने\s+के\s+थे|lene\s+the|lena\s+tha)/gu,
+      "कुल $1",
+    )
+    // Speech comes with no commas: a cost said ("जिसके 200 लगे") and a state said ("स्क्रीन टूटी हुई थी") end their
+    // clause, so the next task, finding or payment is read on its own
+    .replace(/(?<=\s)(लगे|लगा|लगी|था|थी|थे)(?=\s+[ऀ-ॿA-Za-z])/gu, "$1,");
   // the total is the last one said
   const total = [...out.matchAll(CHARGED)].at(-1);
   const fors = [...out.matchAll(FOR_AMOUNT)];
