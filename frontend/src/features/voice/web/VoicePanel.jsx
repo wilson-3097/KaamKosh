@@ -291,6 +291,25 @@ export default function VoicePanel({
       )}
       {!quiet && micUsable ? (
         <div style={HINTS}>
+          {typed ? null : (
+            <button
+              type="button"
+              onClick={focusComposer}
+              style={{
+                ...HINT_ITEM,
+                background: "none",
+                border: 0,
+                padding: 0,
+                cursor: "pointer",
+                font: "inherit",
+                color: "inherit",
+              }}
+            >
+              <Icon name="keyboard" size={14} stroke="var(--on-shell-muted)" strokeWidth={1.75} />
+              <Kbd>{t("voice.kbd.slash")}</Kbd>
+              {t("voice.kbd.type")}
+            </button>
+          )}
           <span style={HINT_ITEM}>
             <Kbd>{t("voice.kbd.space")}</Kbd>
             {t("voice.kbd.speakStop")}

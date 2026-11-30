@@ -87,9 +87,31 @@ export function speak(text, lang) {
     };
     utterance.onend = finish;
     utterance.onerror = finish;
+    let started = false;
+    utterance.onstart = () => {
+      started = true;
+    };
     try {
       setSpeaking(true);
+      // Chrome can leave its queue paused or wedged after a cancel: wake it, and if nothing began within 1.5 s
+      // clear it and say the line once more.
+      if (engine.paused) engine.resume();
       engine.speak(utterance);
+      setTimeout(() => {
+        if (started || mine !== turn || utterance.onend === null) return;
+        try {
+          engine.cancel();
+          engine.resume();
+          const again = new window.SpeechSynthesisUtterance(line);
+          again.lang = utterance.lang;
+          if (voice) again.voice = voice;
+          again.onend = finish;
+          again.onerror = finish;
+          engine.speak(again);
+        } catch {
+          finish();
+        }
+      }, 1500);
     } catch {
       finish();
     }
