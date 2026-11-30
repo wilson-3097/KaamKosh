@@ -5,7 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
-import { MButton } from "@/components/ts/m/MButton.jsx";
+import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { useCustomer } from "@/data/queries.js";
 import { LoadFailed } from "@/features/jobs/mobile/soloParts.jsx";
@@ -28,8 +28,13 @@ import MergeSheet from "./MergeSheet.jsx";
 
 const BillSheet = lazy(() => import("@/features/bill/mobile/BillSheet.jsx"));
 
-const BODY = { padding: "20px", gap: "14px" };
+const BODY = { padding: "16px", gap: "14px" };
+// The name with Merge and Remind as icons on its right.
+const TITLE_ROW = { display: "flex", alignItems: "center", gap: "4px" };
+const ICON = { width: "44px", height: "44px", margin: "0", flex: "none" };
 const TITLE = {
+  flex: "1",
+  minWidth: "0",
   margin: "0",
   fontSize: "24px",
   lineHeight: "1.3",
@@ -107,7 +112,6 @@ const VISIT_CHIP = {
   whiteSpace: "nowrap",
 };
 const LINK = { display: "block", color: "inherit", textDecoration: "none" };
-const ACTIONS = { display: "flex", gap: "10px" };
 
 function positive(value) {
   const number = Number(value);
@@ -202,7 +206,24 @@ export default function MobileCustomer() {
       }
     >
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-      <h1 style={TITLE}>{name}</h1>
+      <div style={TITLE_ROW}>
+        <h1 style={TITLE}>{name}</h1>
+        <MIconButton
+          icon="users"
+          label={t("gap.customer.merge")}
+          title={t("gap.customer.merge")}
+          onClick={() => setSheet({ kind: "merge" })}
+          style={ICON}
+        />
+        <MIconButton
+          icon="clock"
+          label={t("gap.customer.remind")}
+          title={t("gap.customer.remind")}
+          disabled={!remind}
+          onClick={() => setSheet({ kind: "remind" })}
+          style={remind ? ICON : { ...ICON, opacity: 0.4, cursor: "not-allowed" }}
+        />
+      </div>
       <div style={BOX}>
         <ContactRow
           label={t("gap.customer.place")}
@@ -282,27 +303,6 @@ export default function MobileCustomer() {
           </MRowList>
         </>
       ) : null}
-      <div style={ACTIONS}>
-        <MButton
-          variant="secondary"
-          size="56"
-          flex
-          icon="users"
-          onClick={() => setSheet({ kind: "merge" })}
-        >
-          {t("gap.customer.merge")}
-        </MButton>
-        <MButton
-          variant="secondary"
-          size="56"
-          flex
-          icon="clock"
-          disabled={!remind}
-          onClick={() => setSheet({ kind: "remind" })}
-        >
-          {t("gap.customer.remind")}
-        </MButton>
-      </div>
     </MobileShell>
   );
 }

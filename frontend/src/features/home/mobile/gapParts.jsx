@@ -4,6 +4,7 @@
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
+import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { useT } from "@/i18n/index.jsx";
 
 const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "4px" };
@@ -154,7 +155,15 @@ const OWED_AMOUNT = {
 };
 const OWED_BOTTOM = { display: "flex", alignItems: "center", gap: "10px" };
 const OWED_SUB = { flex: "1", fontSize: "14px", color: "var(--ink-muted)" };
-const REMIND = { height: "40px", padding: "0 12px", fontSize: "15px" };
+// Remind is an icon at the row's end.
+const REMIND = {
+  width: "44px",
+  height: "44px",
+  margin: "-4px -4px -4px 0",
+  boxSizing: "border-box",
+  border: "1px solid var(--line)",
+  borderRadius: "999px",
+};
 
 /**
  * OwedCard({ total, jobs, rows, onRemind }): the money still due, most owed first. `total` is the
@@ -186,15 +195,13 @@ export function OwedCard({ total, jobs, rows, onRemind }) {
             </div>
             <div style={OWED_BOTTOM}>
               <span style={OWED_SUB}>{row.sub}</span>
-              <MButton
-                variant="secondary"
-                size="48"
+              <MIconButton
                 icon="clock"
+                label={t("gap.home.remind")}
+                title={t("gap.home.remind")}
                 style={REMIND}
                 onClick={() => onRemind(row.id)}
-              >
-                {t("gap.home.remind")}
-              </MButton>
+              />
             </div>
           </div>
         ))}

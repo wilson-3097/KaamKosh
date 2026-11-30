@@ -1,6 +1,7 @@
 // The Hands-free switch of the voice area, on the phone dock (light) and the web panel (dark): on, the app
 // listens for "Hey KaamKosh" and takes the next sentence with no tap. Draws nothing where the voice context
 // has no hands-free (a screen without a voice loop).
+import { Icon } from "@/components/ts/Icon.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 
@@ -41,11 +42,100 @@ function statusKey(hf) {
   return "voice.hf.busy";
 }
 
-/** Props: `tone` "light" | "dark". */
-export default function HandsFreeToggle({ tone = "light" }) {
+// The phone dock's compact switch: a 44px round icon toggle (an ear: it listens for "Hey KaamKosh").
+const ROUND = {
+  position: "relative",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flex: "none",
+  width: "44px",
+  height: "44px",
+  padding: "0",
+  borderRadius: "999px",
+  fontFamily: "inherit",
+};
+const CORNER_DOT = { ...DOT, position: "absolute", top: "6px", right: "6px" };
+
+/**
+ * The phone dock's one-row switch (`compact`): the same switch as an icon, lit when on, with the
+ * listening dot. Its words go in the dock's hint line through HandsFreeStatus.
+ */
+function CompactToggle({ hf, t }) {
+  const on = hf.on && hf.available;
+  const live = on && hf.mode === "wake" && hf.listening;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={t("voice.hf.label")}
+      title={`${t("voice.hf.label")}: ${t(statusKey(hf))}`}
+      disabled={!hf.available}
+      onClick={() => hf.set(!hf.on)}
+      data-hands-free=""
+      className="kk-btn-reset"
+      style={{
+        ...ROUND,
+        border: on ? "1px solid var(--primary-line)" : "1px solid var(--line)",
+        background: on ? "var(--primary-soft)" : "var(--surface)",
+        opacity: hf.available ? 1 : 0.5,
+        cursor: hf.available ? "pointer" : "not-allowed",
+      }}
+    >
+      <Icon
+        name="ear"
+        size={22}
+        stroke={on ? "var(--primary-text)" : "var(--ink-muted)"}
+        strokeWidth={1.75}
+      />
+      {live ? (
+        <span
+          className="kk-pulse"
+          aria-hidden="true"
+          style={{ ...CORNER_DOT, background: "var(--primary)" }}
+        />
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * The hands-free words for the phone dock's single hint line: what it hears, or what went wrong.
+ * When there is nothing to say (off and fine, or simply not supported here) the page's hint
+ * (`fallback`) shows instead. `style` is the hint line's.
+ */
+export function HandsFreeStatus({ style, fallback }) {
+  const t = useT();
+  const hf = useVoice().handsFree;
+  const quiet = !hf || (hf.available && !hf.on && !hf.error) || hf.reason === "unsupported";
+  if (quiet) return <div style={style}>{fallback}</div>;
+  if (hf.on && hf.error === "denied") {
+    // The browser needs a tap before it opens the microphone.
+    return (
+      <button
+        type="button"
+        className="kk-btn-reset"
+        onClick={() => hf.set(true)}
+        style={{ ...style, color: "var(--primary)", padding: "0", width: "100%" }}
+      >
+        {t(statusKey(hf))}
+      </button>
+    );
+  }
+  return (
+    <span role="status" style={style}>
+      {t(statusKey(hf))}
+    </span>
+  );
+}
+
+/** Props: `tone` "light" | "dark"; `compact` draws the phone dock's one-row switch. */
+export default function HandsFreeToggle({ tone = "light", compact = false }) {
   const t = useT();
   const hf = useVoice().handsFree;
   if (!hf) return null;
+  if (compact) return <CompactToggle hf={hf} t={t} />;
   const c = TONES[tone];
   const live = hf.on && hf.available && hf.mode === "wake" && hf.listening;
   return (

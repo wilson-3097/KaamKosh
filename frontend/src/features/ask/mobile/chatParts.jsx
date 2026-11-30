@@ -261,7 +261,7 @@ export function Chips({ chips, busy, onPick }) {
 const COMPOSER = {
   flex: "none",
   borderTop: "1px solid var(--line)",
-  padding: "12px 20px 20px",
+  padding: "8px 16px 12px",
   display: "flex",
   gap: "10px",
   alignItems: "center",
@@ -271,7 +271,7 @@ const FIELD = { flex: "1", minWidth: "0", display: "flex" };
 const INPUT = {
   flex: "1",
   minWidth: "0",
-  height: "56px",
+  height: "48px",
   boxSizing: "border-box",
   padding: "0 16px",
   border: "1px solid var(--line-strong)",
@@ -283,8 +283,8 @@ const MIC = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "64px",
-  height: "64px",
+  width: "56px",
+  height: "56px",
   flex: "none",
   borderRadius: "999px",
   border: "0",
@@ -294,7 +294,7 @@ const MIC = {
 };
 
 /**
- * The pinned composer: a pill text box (Enter sends) and the 64px mic. `recording` turns the mic
+ * The pinned composer: a pill text box (Enter sends) and the 56px mic. `recording` turns the mic
  * into a stop button. The artboard draws no send button: Enter is the send key.
  */
 export function Composer({ value, onChange, onSend, onMic, recording, inputRef }) {

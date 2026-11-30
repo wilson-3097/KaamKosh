@@ -30,10 +30,12 @@ const SEARCH_BOX = {
   display: "flex",
   alignItems: "center",
   gap: "8px",
-  height: "48px",
+  height: "44px",
   padding: "0 12px",
-  border: "1px solid var(--line-strong)",
-  borderRadius: "8px",
+  boxSizing: "border-box",
+  border: "1px solid var(--line)",
+  borderRadius: "999px",
+  background: "var(--surface-subtle)",
 };
 const HIDDEN = {
   position: "absolute",
@@ -50,13 +52,18 @@ const SEARCH_INPUT = {
   fontSize: "16px",
   background: "transparent",
 };
+// An icon: the count of active filters rides on its corner.
 const FILTER_BUTTON = {
+  position: "relative",
+  flex: "none",
   display: "inline-flex",
   alignItems: "center",
-  gap: "8px",
-  height: "48px",
-  padding: "0 14px",
-  borderRadius: "8px",
+  justifyContent: "center",
+  width: "44px",
+  height: "44px",
+  padding: "0",
+  boxSizing: "border-box",
+  borderRadius: "999px",
   border: "1px solid var(--line)",
   background: "var(--surface)",
   boxShadow: "var(--shadow-xs)",
@@ -68,15 +75,18 @@ const FILTER_BUTTON = {
   cursor: "pointer",
 };
 const FILTER_COUNT = {
+  position: "absolute",
+  top: "-4px",
+  right: "-4px",
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  minWidth: "22px",
-  height: "22px",
+  minWidth: "18px",
+  height: "18px",
   borderRadius: "999px",
   background: "var(--primary)",
   color: "#ffffff",
-  fontSize: "13px",
+  fontSize: "11px",
   fontWeight: "600",
 };
 const CHIP_ROW = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" };
@@ -297,10 +307,20 @@ export function SearchBar({ filters, onSearch, onOpen }) {
           style={SEARCH_INPUT}
         />
       </label>
-      <button type="button" data-part="filter-button" onClick={onOpen} style={FILTER_BUTTON}>
-        <Icon name="list" size={18} stroke="var(--ink)" strokeWidth={1.75} />
-        {t("gap.jm.filter")}
-        {count > 0 ? <span style={FILTER_COUNT}>{count}</span> : null}
+      <button
+        type="button"
+        data-part="filter-button"
+        aria-label={count > 0 ? `${t("gap.jm.filter")} ${count}` : t("gap.jm.filter")}
+        title={t("gap.jm.filter")}
+        onClick={onOpen}
+        style={FILTER_BUTTON}
+      >
+        <Icon name="filter" size={20} stroke="var(--ink)" strokeWidth={1.75} />
+        {count > 0 ? (
+          <span aria-hidden="true" style={FILTER_COUNT}>
+            {count}
+          </span>
+        ) : null}
       </button>
     </div>
   );

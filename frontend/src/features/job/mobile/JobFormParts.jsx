@@ -233,11 +233,11 @@ export function BillActions({ job, onOpen }) {
   if (!(job.total > 0)) return null;
   return (
     <div style={{ display: "flex", gap: "10px" }}>
-      <MButton variant="secondary" flex icon="send" onClick={() => onOpen("bill")}>
+      <MButton variant="secondary" size="48" flex icon="send" onClick={() => onOpen("bill")}>
         {t("gap.pm.sendBill")}
       </MButton>
       {job.due_amount > 0 ? (
-        <MButton variant="secondary" flex icon="clock" onClick={() => onOpen("remind")}>
+        <MButton variant="secondary" size="48" flex icon="clock" onClick={() => onOpen("remind")}>
           {t("gap.pm.remind")}
         </MButton>
       ) : null}

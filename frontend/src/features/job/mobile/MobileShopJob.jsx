@@ -2,7 +2,7 @@
 // (raju-job141), and the reasons sheet a manager's "No" opens (meena-job137).
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
@@ -35,13 +35,16 @@ import {
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "16px", gap: "12px" };
 const NO_MARGIN = { margin: "0" };
 
 // raju-job141: the job header, the badge row.
 const HEADER = { display: "flex", flexDirection: "column", gap: "4px" };
 const NUMBER = { fontSize: "16px", fontWeight: "600", color: "var(--ink-muted)" };
-const PLATE = { fontSize: "16px", color: "var(--ink-muted)" };
+const PLATE = { fontSize: "15px", color: "var(--ink-muted)" };
+// The job number and plate, with the customer's page as an icon on the right.
+const TOP_ROW = { display: "flex", alignItems: "center", gap: "10px", minHeight: "32px" };
+const ICON = { width: "44px", height: "44px", margin: "-6px -6px -6px 0", flex: "none" };
 const BADGES = { display: "flex", flexWrap: "wrap", gap: "6px" };
 
 // Undrawn states (ARCHITECTURE 10.18).
@@ -195,7 +198,20 @@ function JobBody({
   return (
     <>
       <div style={HEADER}>
-        <span style={NUMBER}>{t("m.shop.job.number", { n: job.number })}</span>
+        <div style={TOP_ROW}>
+          <span style={NUMBER}>{t("m.shop.job.number", { n: job.number })}</span>
+          {subline ? <span style={PLATE}>{subline}</span> : null}
+          <span style={{ flex: "1" }} />
+          {manager && job.customer_id ? (
+            <MIconButton
+              to={`/customers/${job.customer_id}`}
+              icon="user"
+              label={t("gap.customer.title")}
+              title={t("gap.customer.title")}
+              style={ICON}
+            />
+          ) : null}
+        </div>
         <PageTitle24>
           {job.customer ? (
             <>
@@ -213,12 +229,6 @@ function JobBody({
             title
           )}
         </PageTitle24>
-        {subline ? <span style={PLATE}>{subline}</span> : null}
-        {manager && job.customer_id ? (
-          <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
-            {`${t("gap.customer.title")} ›`}
-          </Link>
-        ) : null}
       </div>
       <div style={BADGES}>
         {status ? (

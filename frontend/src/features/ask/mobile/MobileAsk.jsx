@@ -29,8 +29,8 @@ const HERO = {
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
-  gap: "16px",
-  padding: "16px 0",
+  gap: "12px",
+  padding: "8px 0",
 };
 const HERO_ICON = {
   display: "inline-flex",

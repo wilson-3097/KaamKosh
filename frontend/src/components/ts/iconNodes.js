@@ -33,6 +33,12 @@ export const ICON_NODES = {
     ["path", { d: "M12 7v5l4 2" }],
   ],
   "indian-rupee": [["path", { d: "M6 3h12M6 8h12M6 13l8.5 8M6 13h3M9 13c6.67 0 6.67-10 0-10" }]],
+  download: [["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" }]],
+  ear: [
+    ["path", { d: "M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0" }],
+    ["path", { d: "M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4" }],
+  ],
+  filter: [["path", { d: "M3 6h18M7 12h10M10 18h4" }]],
   keyboard: [
     ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2" }],
     ["path", { d: "M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10" }],

@@ -22,7 +22,7 @@ import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { jobsCount, money, weekdayDate } from "@/lib/format.js";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "16px", gap: "12px" };
 // en-imran-pending: the big total and "from 2 jobs".
 const TOTAL_ROW = { display: "flex", alignItems: "baseline", gap: "10px" };
 const TOTAL_NOTE = { fontSize: "17px", color: "var(--ink-muted)" };

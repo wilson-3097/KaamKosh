@@ -7,12 +7,12 @@ const BACK = {
   display: "inline-flex",
   alignItems: "center",
   gap: "4px",
-  height: "48px",
-  margin: "-8px 0 -4px -6px",
+  height: "44px",
+  margin: "-10px 0 -8px -6px",
   paddingRight: "8px",
-  color: "var(--ink)",
+  color: "var(--ink-muted)",
   textDecoration: "none",
-  fontSize: "16px",
+  fontSize: "15px",
   fontWeight: "500",
 };
 

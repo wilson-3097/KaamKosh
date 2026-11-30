@@ -22,11 +22,11 @@ import RangeFilter from "../RangeFilter.jsx";
 import { spanOf } from "../range.js";
 import GlanceCard from "../web/GlanceCard.jsx";
 
-const BODY = { padding: "20px 20px 28px", gap: "14px" };
+const BODY = { padding: "16px 16px 24px", gap: "14px" };
 const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "2px" };
-const RANGE = { fontSize: "16px", color: "var(--ink-muted)" };
+const RANGE = { fontSize: "15px", color: "var(--ink-muted)" };
 const HEAD_STACK = { display: "flex", flexDirection: "column", gap: "2px" };
-const SUB = { fontSize: "16px", color: "var(--ink-muted)" };
+const SUB = { fontSize: "15px", color: "var(--ink-muted)" };
 const _COMPARE = {
   borderTop: "1px dashed var(--line)",
   paddingTop: "10px",
@@ -36,7 +36,14 @@ const _COMPARE = {
 };
 const _COMPARE_LABEL = { color: "var(--ink-muted)" };
 const _COMPARE_VALUE = { fontWeight: "600" };
-const PAIR = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" };
+// Cost and profit under the total, in the same card.
+const PAIR = {
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: "16px",
+  borderTop: "1px solid var(--line)",
+  paddingTop: "12px",
+};
 const PAIR_CELL = { display: "flex", flexDirection: "column", gap: "4px" };
 const PAIR_CELL_NEXT = {
   display: "flex",
@@ -47,7 +54,7 @@ const PAIR_CELL_NEXT = {
 };
 const PERSON = { display: "flex", flexDirection: "column", gap: "4px" };
 const PERSON_MONEY = { fontSize: "14px", color: "var(--ink-muted)" };
-const PAIR_LABEL = { fontSize: "16px", color: "var(--ink-muted)" };
+const PAIR_LABEL = { fontSize: "15px", color: "var(--ink-muted)" };
 
 /** The month before a "YYYY-MM", as "YYYY-MM-01". */
 function _monthBefore(month) {
@@ -94,14 +101,12 @@ export default function MobileHisaab() {
     const people = data.people.rows;
     body = (
       <>
-        <MCard pad="20" gap="8">
+        <MCard pad="16" gap="12">
           <div style={HEAD_STACK}>
             <CardTitle17>{t("m.hisaab.total.billed")}</CardTitle17>
+            <MetricLg tabular>{money(totals?.billed ?? 0)}</MetricLg>
+            <span style={SUB}>{jobsCount(lang, totals?.jobs ?? 0)}</span>
           </div>
-          <MetricLg tabular>{money(totals?.billed ?? 0)}</MetricLg>
-          <span style={SUB}>{jobsCount(lang, totals?.jobs ?? 0)}</span>
-        </MCard>
-        <MCard pad="20" gap="8">
           <div style={PAIR}>
             <div style={PAIR_CELL}>
               <span style={PAIR_LABEL}>{t("m.hisaab.total.cost")}</span>
@@ -123,8 +128,8 @@ export default function MobileHisaab() {
           amount={data.pending.value}
           jobs={data.pending.jobs}
         />
-        <MCard pad="20" gap="14">
-          <CardHead title={t("m.hisaab.monthByMonth")} subtitle={t("m.hisaab.last6")} />
+        <MCard pad="16" gap="12">
+          <CardHead title={t("m.hisaab.monthByMonth")} />
           <RangeFilter />
           <MLegend earned={t("m.hisaab.earned")} spent={t("m.hisaab.spent")} />
           {monthRows.map((m) => (
@@ -141,7 +146,7 @@ export default function MobileHisaab() {
         </MCard>
         {totals ? <GlanceCard totals={totals} mobile /> : null}
         {data.work_types.length > 0 ? (
-          <MCard pad="20" gap="14">
+          <MCard pad="16" gap="12">
             <CardHead title={t("m.hisaab.workByType")} subtitle={t("m.hisaab.thisMonth")} />
             {data.work_types.map((row) => (
               <MRankBarRow
@@ -155,7 +160,7 @@ export default function MobileHisaab() {
           </MCard>
         ) : null}
         {people.length > 0 ? (
-          <MCard pad="20" gap="14">
+          <MCard pad="16" gap="12">
             <CardHead
               title={t(shop ? "m.hisaab.byTechnician" : "m.hisaab.regular")}
               subtitle={t(shop ? "m.hisaab.thisMonth" : "m.hisaab.regularSub")}

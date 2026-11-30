@@ -7,7 +7,7 @@ import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
 import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { KEYS } from "@/data/keys.js";
-import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
+import HandsFreeToggle, { HandsFreeStatus } from "@/features/voice/HandsFreeToggle.jsx";
 import { useVoiceHints } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -17,59 +17,58 @@ import { LangChip, LangPickerBody } from "./LangPicker.jsx";
 const FOOTER = {
   flex: "none",
   borderTop: "1px solid var(--line)",
-  padding: "8px 16px 12px",
+  padding: "6px 16px 8px",
   background: "var(--surface)",
   display: "flex",
   flexDirection: "column",
-  gap: "10px",
+  gap: "4px",
 };
-// type-mode and no-mic draw the same footer with 14px on top. Kept apart on purpose.
-const FOOTER_TYPE = { ...FOOTER, padding: "10px 16px 12px" };
-const HINT = { fontSize: "14px", color: "var(--ink-muted)", textAlign: "center" };
+// type-mode and no-mic: the text box needs a little more room above it.
+const FOOTER_TYPE = { ...FOOTER, padding: "10px 16px 12px", gap: "10px" };
+// One small line: the page's hint, or what hands-free is doing or why it stopped.
+const HINT = {
+  fontSize: "13px",
+  lineHeight: "18px",
+  color: "var(--ink-muted)",
+  textAlign: "center",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+// One row: Type (and the speech language) | the mic | hands-free. The mic stays in the middle
+// unless a side needs more room.
 const GRID = {
   display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 64px minmax(0, 1fr)",
-  alignItems: "start",
-  gap: "12px",
-};
-const SPEAK = {
-  display: "flex",
-  flexDirection: "column",
+  gridTemplateColumns: "1fr auto 1fr",
   alignItems: "center",
-  gap: "6px",
-  textDecoration: "none",
-  color: "var(--ink)",
-  background: "none",
-  border: "0",
-  padding: "0",
-  fontFamily: "inherit",
-  cursor: "pointer",
+  gap: "8px",
 };
-// The Type button is the Speak button's string with `justify-self: start` in front (raju-jobs).
-const TYPE = { justifySelf: "start", ...SPEAK };
-const TYPE_CIRCLE = {
+const SIDE = { display: "flex", alignItems: "center", gap: "6px", minWidth: "0" };
+const TYPE = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
+  flex: "none",
   width: "44px",
   height: "44px",
   borderRadius: "999px",
   border: "1px solid var(--line)",
   background: "var(--surface)",
   boxShadow: "var(--shadow-xs)",
+  cursor: "pointer",
 };
-const TYPE_LABEL = { fontSize: "14px", fontWeight: "500" };
-const SPEAK_CIRCLE = {
+const SPEAK = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "64px",
-  height: "64px",
+  width: "56px",
+  height: "56px",
   borderRadius: "999px",
+  border: "0",
   background: "var(--primary)",
   boxShadow: "var(--shadow-primary)",
+  cursor: "pointer",
 };
-const SPEAK_LABEL = { fontSize: "16px", fontWeight: "600" };
 const NOTICE = {
   display: "flex",
   alignItems: "center",
@@ -92,27 +91,27 @@ const { borderTop: _rule, ...FOOTER_UNDER_HINTS } = FOOTER;
 const HINTS_WRAP = {
   flex: "none",
   borderTop: "1px solid var(--line)",
-  padding: "14px 20px 0",
+  padding: "10px 16px 0",
   background: "var(--surface)",
 };
 const HINTS_BOX = {
   display: "flex",
   flexDirection: "column",
-  gap: "10px",
-  padding: "14px 16px",
+  gap: "6px",
+  padding: "10px 12px",
   borderRadius: "12px",
   background: "var(--primary-mist)",
 };
-const HINTS_TITLE = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
+const HINTS_TITLE = { fontSize: "13px", fontWeight: "600", color: "var(--ink-muted)" };
 const HINTS_LIST = {
   margin: "0",
   padding: "0",
   listStyle: "none",
   display: "flex",
   flexDirection: "column",
-  gap: "8px",
+  gap: "4px",
 };
-const HINT_ITEM = { display: "flex", gap: "10px", fontSize: "16px", lineHeight: "1.45" };
+const HINT_ITEM = { display: "flex", gap: "8px", fontSize: "15px", lineHeight: "1.4" };
 const HINT_BUTTON = {
   flex: "1",
   display: "flex",
@@ -125,8 +124,6 @@ const HINT_BUTTON = {
   textAlign: "left",
   cursor: "pointer",
 };
-// The language chip sits in the third cell of the dock's grid, level with the mic's circle.
-const CHIP_CELL = { justifySelf: "end", paddingTop: "8px" };
 const MAX_HINTS = 3;
 
 /** A kit input hands over an event or the text itself: either way, the text. */
@@ -143,38 +140,39 @@ function RestingDock({ screen, job, hint, onType, onSpeak, lang, underHints = fa
       data-job={job ?? ""}
       style={{ ...(underHints ? FOOTER_UNDER_HINTS : FOOTER), "--pb": "20px" }}
     >
-      <div style={HINT}>{hint ?? t("voice.hint.jobs")}</div>
-      <HandsFreeToggle />
+      <HandsFreeStatus style={HINT} fallback={hint ?? t("voice.hint.jobs")} />
       <div style={GRID}>
-        <button type="button" className="kk-btn-reset" style={TYPE} onClick={onType}>
-          <span className="kk-hover-surface" style={TYPE_CIRCLE}>
-            <Icon name="keyboard" size={24} stroke="var(--ink)" strokeWidth={1.75} />
-          </span>
-          <span style={TYPE_LABEL}>{t("voice.dock.type")}</span>
-        </button>
-        <button
-          type="button"
-          className="kk-btn-reset"
-          style={SPEAK}
-          data-dock-primary=""
-          onClick={onSpeak}
-        >
-          <span className="kk-hover-primary" style={SPEAK_CIRCLE}>
-            <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
-          </span>
-          <span style={SPEAK_LABEL}>{t("voice.dock.speak")}</span>
-        </button>
-        {lang ? (
-          <div style={CHIP_CELL}>
+        <div style={SIDE}>
+          <button
+            type="button"
+            className="kk-btn-reset kk-hover-surface"
+            style={TYPE}
+            aria-label={t("voice.dock.type")}
+            onClick={onType}
+          >
+            <Icon name="keyboard" size={22} stroke="var(--ink)" strokeWidth={1.75} />
+          </button>
+          {lang ? (
             <LangChip
               name={lang.name}
               label={t("gap.vm.langAria", { name: lang.name })}
               onClick={lang.onOpen}
             />
-          </div>
-        ) : (
-          <span />
-        )}
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="kk-btn-reset kk-hover-primary"
+          style={SPEAK}
+          aria-label={t("voice.dock.speak")}
+          data-dock-primary=""
+          onClick={onSpeak}
+        >
+          <Icon name="mic" size={26} stroke="#ffffff" strokeWidth={2} />
+        </button>
+        <div style={{ ...SIDE, justifyContent: "flex-end" }}>
+          <HandsFreeToggle compact />
+        </div>
       </div>
     </div>
   );

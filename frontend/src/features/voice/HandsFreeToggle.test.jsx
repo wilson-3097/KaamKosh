@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
+import HandsFreeToggle, { HandsFreeStatus } from "@/features/voice/HandsFreeToggle.jsx";
 import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 
@@ -80,5 +80,43 @@ describe("HandsFreeToggle", () => {
       </LanguageProvider>,
     );
     expect(container.firstChild).toBeNull();
+  });
+
+  it("compact (the phone dock): one icon switch, its words in the hint line instead of the hint", () => {
+    const set = vi.fn();
+    const draw = (hf) =>
+      render(
+        <LanguageProvider initial="en">
+          <VoiceContext.Provider value={{ handsFree: { ...base, set, ...hf } }}>
+            <HandsFreeToggle compact />
+            <HandsFreeStatus fallback="Say: whose job" />
+          </VoiceContext.Provider>
+        </LanguageProvider>,
+      );
+    let view = draw({});
+    const sw = screen.getByRole("switch", { name: "Hands-free" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Say: whose job")).toBeTruthy();
+    fireEvent.click(sw);
+    expect(set).toHaveBeenCalledWith(true);
+    view.unmount();
+    view = draw({ on: true, mode: "wake", listening: true });
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("Listening for “Hey KaamKosh”")).toBeTruthy();
+    expect(screen.queryByText("Say: whose job")).toBeNull();
+    view.unmount();
+    view = draw({ available: false, reason: "blocked" });
+    expect(screen.getByRole("switch").disabled).toBe(true);
+    expect(
+      screen.getByText("The microphone is blocked in the browser settings. Use the mic."),
+    ).toBeTruthy();
+    view.unmount();
+    view = draw({ available: false, reason: "unsupported" });
+    expect(screen.getByText("Say: whose job")).toBeTruthy();
+    view.unmount();
+    draw({ on: true, error: "denied" });
+    set.mockClear();
+    fireEvent.click(screen.getByText("Tap to allow the microphone"));
+    expect(set).toHaveBeenCalledWith(true);
   });
 });

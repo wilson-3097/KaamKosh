@@ -1,8 +1,9 @@
 // /jobs/:id for a solo worker on a phone: imran-job.
 import { useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
+import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
@@ -21,12 +22,20 @@ import FieldEditSheet from "./FieldEditSheet.jsx";
 import { jobEditRows, latestLine } from "./JobFields.jsx";
 import { BillActions, BillCard, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "16px", gap: "12px" };
 // en-imran-job: the title and the time under it.
-const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "4px" };
-const WHEN = { fontSize: "16px", color: "var(--ink-muted)" };
-// en-imran-job: the two badges side by side.
-const BADGES = { display: "flex", gap: "8px" };
+const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "6px" };
+// The name, with the customer's page as an icon on its right.
+const TITLE_ROW = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "8px",
+};
+const ICON = { width: "44px", height: "44px", margin: "-6px -6px -6px 0", flex: "none" };
+const WHEN = { fontSize: "15px", color: "var(--ink-muted)" };
+// The time and the two badges on one wrapping line.
+const BADGES = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" };
 // The tappable customer name inside the title: it draws exactly as the title does.
 const NAME_BUTTON = { display: "inline", textAlign: "inherit" };
 
@@ -116,34 +125,40 @@ export default function MobileSoloJob() {
     >
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
       <div style={TITLE_BLOCK}>
-        <PageTitle24>
-          {customer ? (
-            <button
-              type="button"
-              className="kk-btn-reset"
-              style={NAME_BUTTON}
-              onClick={() => setEditing("customer")}
-            >
-              {title}
-            </button>
-          ) : (
-            title
-          )}
-        </PageTitle24>
-        <span style={WHEN}>{dateTime(lang, started, { joiner: ", " })}</span>
-        {job.customer_id ? (
-          <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
-            {`${t("gap.customer.title")} ›`}
-          </Link>
-        ) : null}
-      </div>
-      <div style={BADGES}>
-        {status ? (
-          <MBadge tone={status.tone} icon={status.icon}>
-            {t(`status.${job.status}`)}
-          </MBadge>
-        ) : null}
-        <PayBadge payment={job.payment} />
+        <div style={TITLE_ROW}>
+          <PageTitle24>
+            {customer ? (
+              <button
+                type="button"
+                className="kk-btn-reset"
+                style={NAME_BUTTON}
+                onClick={() => setEditing("customer")}
+              >
+                {title}
+              </button>
+            ) : (
+              title
+            )}
+          </PageTitle24>
+          {job.customer_id ? (
+            <MIconButton
+              to={`/customers/${job.customer_id}`}
+              icon="user"
+              label={t("gap.customer.title")}
+              title={t("gap.customer.title")}
+              style={ICON}
+            />
+          ) : null}
+        </div>
+        <div style={BADGES}>
+          <span style={WHEN}>{dateTime(lang, started, { joiner: ", " })}</span>
+          {status ? (
+            <MBadge tone={status.tone} icon={status.icon}>
+              {t(`status.${job.status}`)}
+            </MBadge>
+          ) : null}
+          <PayBadge payment={job.payment} />
+        </div>
       </div>
       {said ? <AsSaidBox>{pick.line(said)}</AsSaidBox> : null}
       <MRowList pad="4">

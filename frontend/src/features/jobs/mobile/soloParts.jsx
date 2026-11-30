@@ -9,6 +9,7 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
+import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { SERIF } from "@/components/ts/tokens.js";
 import { owedOf } from "@/data/derive.js";
 import { usePick, useT } from "@/i18n/index.jsx";
@@ -121,8 +122,19 @@ const AS_SAID_QUOTE = { fontSize: "17px", lineHeight: "1.5" };
 
 // en-imran-pending: the top row of a pending card and its three lines.
 const PENDING_TOP = { display: "flex", alignItems: "flex-start", gap: "12px" };
-const PENDING_NAME = { fontSize: "18px", fontWeight: "600" };
-const PENDING_LINE = { fontSize: "16px", color: "var(--ink-muted)" };
+const PENDING_NAME = { fontSize: "17px", fontWeight: "600" };
+const PENDING_LINE = { fontSize: "15px", color: "var(--ink-muted)" };
+// Mark received is the card's one action; Remind is an icon beside it.
+const PENDING_ACTIONS = { display: "flex", alignItems: "center", gap: "8px" };
+const ICON_48 = {
+  width: "48px",
+  height: "48px",
+  margin: "0",
+  flex: "none",
+  boxSizing: "border-box",
+  border: "1px solid var(--line)",
+  borderRadius: "8px",
+};
 
 // Not drawn: three still blocks in the place of a list that is loading (10.18).
 const BLOCKS = { display: "flex", flexDirection: "column", gap: "12px" };
@@ -234,21 +246,28 @@ export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid, o
         </div>
         <span style={ROW_AMOUNT}>{money(owedOf(job))}</span>
       </div>
-      <MButton
-        variant="secondary"
-        size="48"
-        icon="check"
-        busy={busy}
-        disabled={disabled}
-        onClick={() => onPaid(job.id)}
-      >
-        {t("m.solo.markReceived")}
-      </MButton>
-      {onRemind ? (
-        <MButton variant="secondary" size="48" icon="clock" onClick={() => onRemind(job.id)}>
-          {t("gap.home.remind")}
+      <div style={PENDING_ACTIONS}>
+        <MButton
+          variant="secondary"
+          size="48"
+          icon="check"
+          flex
+          busy={busy}
+          disabled={disabled}
+          onClick={() => onPaid(job.id)}
+        >
+          {t("m.solo.markReceived")}
         </MButton>
-      ) : null}
+        {onRemind ? (
+          <MIconButton
+            icon="clock"
+            label={t("gap.home.remind")}
+            title={t("gap.home.remind")}
+            onClick={() => onRemind(job.id)}
+            style={ICON_48}
+          />
+        ) : null}
+      </div>
     </MCard>
   );
 }

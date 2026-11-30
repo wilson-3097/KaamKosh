@@ -1,5 +1,6 @@
 // /my-work on the phone: a person's finished work with its stamps, and the share link
 // (raju-mera-kaam).
+import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
@@ -13,7 +14,7 @@ import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dayDiff, monthDay } from "@/lib/format.js";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "16px", gap: "12px" };
 
 // raju-mera-kaam: the three numbers.
 const TRIPLE = { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "12px" };
@@ -25,18 +26,20 @@ const CELL_NEXT = {
   borderLeft: "1px dashed var(--line)",
   paddingLeft: "12px",
 };
-const STAT_LABEL = { fontSize: "16px", color: "var(--ink-muted)" };
+const STAT_LABEL = { fontSize: "14px", color: "var(--ink-muted)" };
 const STAT_VALUE = { fontSize: "24px", fontWeight: "600", fontVariantNumeric: "tabular-nums" };
-const NOTE = { margin: "0", fontSize: "16px", lineHeight: "1.5", color: "var(--ink-muted)" };
+const NOTE = { margin: "0", fontSize: "14px", lineHeight: "1.45", color: "var(--ink-muted)" };
 
 // One finished job. Later rows have the rule on top.
-const ROW = { display: "flex", flexDirection: "column", gap: "6px", padding: "12px 0" };
+const ROW = { display: "flex", flexDirection: "column", gap: "4px", padding: "10px 0" };
 const ROW_NEXT = { ...ROW, borderTop: "1px solid var(--line)" };
 const ROW_HEAD = { display: "flex", gap: "8px", alignItems: "baseline" };
 const ROW_NUMBER = { fontSize: "16px", fontWeight: "600", color: "var(--ink-muted)" };
 const ROW_TITLE = { fontSize: "17px", fontWeight: "600" };
 const ROW_DATE = { fontSize: "16px", color: "var(--ink-muted)" };
-const ROW_WORK = { fontSize: "16px" };
+const ROW_WORK = { flex: "1", minWidth: "0", fontSize: "15px" };
+// The work and its stamp on one line.
+const ROW_FOOT = { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" };
 
 // Undrawn states (ARCHITECTURE 10.18).
 const BLOCK = { height: "84px", borderRadius: "8px", background: "var(--surface-subtle)" };
@@ -58,21 +61,61 @@ function Stat({ label, value, first = false }) {
   );
 }
 
+// Share is an icon in the title row; "Link copied" shows beside it for two seconds.
+const SHARE = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "6px",
+  minWidth: "44px",
+  height: "44px",
+  padding: "0 10px",
+  boxSizing: "border-box",
+  borderRadius: "999px",
+  border: "1px solid var(--line)",
+  background: "var(--surface)",
+  color: "var(--ink)",
+  fontFamily: "inherit",
+  fontSize: "14px",
+  fontWeight: "500",
+  cursor: "pointer",
+};
+const HIDDEN = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+};
+const TITLE_ROW = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "8px",
+};
+
 function ShareButton({ token }) {
   const t = useT();
   const { share, copied } = useShareLink(token, t("brand.name"));
   return (
-    <MButton
-      variant="secondary"
-      size="48"
-      icon={copied ? "check" : "link"}
+    <button
+      type="button"
+      className="kk-btn-reset kk-hover-surface"
+      title={t("m.shop.mywork.share")}
       disabled={!token}
       onClick={share}
+      style={{ ...SHARE, opacity: token ? 1 : 0.5 }}
     >
-      <span aria-live="polite">
+      <Icon
+        name={copied ? "check" : "link"}
+        size={20}
+        stroke={copied ? "var(--primary-text)" : "var(--ink)"}
+        strokeWidth={1.75}
+      />
+      <span aria-live="polite" style={copied ? undefined : HIDDEN}>
         {copied ? t("m.shop.mywork.copied") : t("m.shop.mywork.share")}
       </span>
-    </MButton>
+    </button>
   );
 }
 
@@ -90,8 +133,8 @@ function Row({ row, number, first }) {
         <span style={{ flex: "1" }} />
         <span style={ROW_DATE}>{today ? t("date.today") : monthDay(lang, row.at)}</span>
       </div>
-      {work ? <span style={ROW_WORK}>{work}</span> : null}
-      <div>
+      <div style={ROW_FOOT}>
+        <span style={ROW_WORK}>{work}</span>
         <MBadge tone={stamp.tone} icon={stamp.icon}>
           {t(stamp.key)}
         </MBadge>
@@ -154,7 +197,10 @@ export default function MobileMyWork() {
   return (
     <MobileShell body={BODY}>
       <MBackLink to="/jobs">{t("m.shop.back.jobs")}</MBackLink>
-      <PageTitle24>{t("nav.mywork")}</PageTitle24>
+      <div style={TITLE_ROW}>
+        <PageTitle24>{t("nav.mywork")}</PageTitle24>
+        {work ? <ShareButton token={work.passport_token} /> : null}
+      </div>
       {work ? (
         <MCard pad="16" gap="12">
           <div style={TRIPLE}>
@@ -163,7 +209,6 @@ export default function MobileMyWork() {
             <Stat label={t("m.shop.mywork.self")} value={work.counts.self} />
           </div>
           <p style={NOTE}>{t("m.shop.mywork.yours")}</p>
-          <ShareButton token={work.passport_token} />
         </MCard>
       ) : null}
       {list}

@@ -30,47 +30,58 @@ const COLUMN = {
   overflow: "clip",
 };
 // --pt is the drawn top padding; kk-safe-top adds the notch inset to it.
+// One slim row: name over the trade or shop line, then the Insights / My work pill and the
+// account button (the account menu is the drawer: language, profile, sign out).
 const HEADER = {
-  padding: "14px 20px 16px",
+  padding: "8px 16px 10px",
   display: "flex",
-  flexDirection: "column",
-  gap: "2px",
+  alignItems: "center",
+  gap: "8px",
   color: "#ffffff",
-  "--pt": "14px",
+  "--pt": "8px",
 };
-const HEADER_ROW = { display: "flex", alignItems: "center", gap: "8px" };
-const NAME = { flex: "1", minWidth: "0", fontSize: "20px", fontWeight: "600" };
+const WHO = { flex: "1", minWidth: "0", display: "flex", flexDirection: "column" };
+const NAME = {
+  fontSize: "17px",
+  fontWeight: "600",
+  lineHeight: "22px",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
 // The same string on a link (en-imran-jobs) and on a button (en-imran-hisaab).
 const PILL = {
   display: "inline-flex",
   alignItems: "center",
-  gap: "8px",
-  height: "48px",
-  padding: "0 16px",
+  justifyContent: "center",
+  flex: "none",
+  width: "44px",
+  height: "44px",
+  padding: "0",
   boxSizing: "border-box",
   borderRadius: "999px",
-  background: "var(--shell-raised)",
-  border: "1px solid var(--shell-line)",
+  background: "var(--shell-overlay)",
+  border: "1px solid var(--shell-overlay)",
   color: "#ffffff",
-  fontFamily: "inherit",
-  fontSize: "16px",
-  fontWeight: "500",
   textDecoration: "none",
   cursor: "pointer",
 };
+// On its own page the icon is lit, like a selected tab.
+const PILL_ON = { ...PILL, background: "var(--shell-high)", border: "1px solid #ffffff" };
 // en-raju-jobs: the avatar is a <button> as drawn there, so no kk-btn-reset.
 const AVATAR_BUTTON = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "48px",
-  height: "48px",
+  flex: "none",
+  width: "44px",
+  height: "44px",
   borderRadius: "999px",
   background: "var(--primary-soft)",
   color: "var(--ink)",
   border: "0",
   fontFamily: "inherit",
-  fontSize: "18px",
+  fontSize: "16px",
   fontWeight: "600",
   textDecoration: "none",
   cursor: "pointer",
@@ -78,9 +89,14 @@ const AVATAR_BUTTON = {
 const SUB = {
   display: "flex",
   alignItems: "center",
-  gap: "8px",
+  gap: "4px",
+  minWidth: "0",
   color: "var(--on-shell-muted)",
-  fontSize: "16px",
+  fontSize: "13px",
+  lineHeight: "18px",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
 };
 const SHEET = {
   flex: "1",
@@ -125,36 +141,47 @@ function AppHeader() {
   return (
     <>
       <header className="kk-safe-top" style={HEADER}>
-        <div style={HEADER_ROW}>
+        <div style={WHO}>
           <div style={NAME}>{me.name}</div>
-          {pill && onPillPage ? (
-            <button type="button" aria-current="page" style={PILL}>
-              <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
-              {t(pill.label)}
-            </button>
-          ) : null}
-          {pill && !onPillPage ? (
-            <Link to={pill.to} className="kk-hover-dark" style={PILL}>
-              <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
-              {t(pill.label)}
-            </Link>
-          ) : null}
+          <div style={SUB}>
+            <Icon name={me.sub.icon} size={14} stroke="var(--on-shell-muted)" strokeWidth={1.75} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{me.sub.text}</span>
+          </div>
+        </div>
+        {pill && onPillPage ? (
           <button
-            ref={avatarRef}
             type="button"
-            aria-label={t("shell.accountMenu")}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-            style={AVATAR_BUTTON}
+            aria-current="page"
+            aria-label={t(pill.label)}
+            title={t(pill.label)}
+            style={PILL_ON}
           >
-            {initial(me.name)}
+            <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
           </button>
-        </div>
-        <div style={SUB}>
-          <Icon name={me.sub.icon} size={18} stroke="var(--on-shell-muted)" strokeWidth={1.75} />
-          {me.sub.text}
-        </div>
+        ) : null}
+        {pill && !onPillPage ? (
+          <Link
+            to={pill.to}
+            aria-label={t(pill.label)}
+            title={t(pill.label)}
+            className="kk-hover-dark"
+            style={PILL}
+          >
+            <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
+          </Link>
+        ) : null}
+        <button
+          ref={avatarRef}
+          type="button"
+          aria-label={t("shell.accountMenu")}
+          title={t("shell.accountMenu")}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+          style={AVATAR_BUTTON}
+        >
+          {initial(me.name)}
+        </button>
       </header>
       <MobileAccountMenu
         open={menuOpen}

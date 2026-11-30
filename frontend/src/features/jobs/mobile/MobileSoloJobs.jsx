@@ -16,7 +16,16 @@ import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import { DayCard, EmptyStatePanel, JobRow, LoadFailed, LoadingBlocks } from "./soloParts.jsx";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "12px 16px 16px", gap: "12px" };
+// The page title with the Export icon in its corner.
+const TITLE_ROW = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "8px",
+  minHeight: "44px",
+};
 
 /** Jobs of a solo worker: pending money, then one card per day, newest first. */
 export default function MobileSoloJobs() {
@@ -91,7 +100,10 @@ export default function MobileSoloJobs() {
         />
       }
     >
-      <PageTitle22>{t("nav.jobs")}</PageTitle22>
+      <div style={TITLE_ROW}>
+        <PageTitle22>{t("nav.jobs")}</PageTitle22>
+        <ExportButton filters={filters} role={role} />
+      </div>
       {nothingAtAll ? null : (
         <>
           <SearchBar
@@ -118,7 +130,6 @@ export default function MobileSoloJobs() {
           jobs={pending.count}
         />
       ) : null}
-      <ExportButton filters={filters} role={role} />
       {content}
       <FilterSheet
         open={sheet}

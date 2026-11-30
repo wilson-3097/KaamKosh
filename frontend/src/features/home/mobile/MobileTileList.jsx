@@ -9,7 +9,7 @@ import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { LoadFailed, Loading } from "./homeParts.jsx";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "16px", gap: "12px" };
 const LINE = { margin: "0", fontSize: "16px", lineHeight: "1.5", color: "var(--ink-muted)" };
 
 // For each tile: where its jobs are in the summary, its title word and line, and the dock hint.

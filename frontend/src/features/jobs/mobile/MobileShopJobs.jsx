@@ -15,7 +15,16 @@ import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import { DayHeading, TabRow, TeamJobCard, TechNote } from "./teamParts.jsx";
 
-const BODY = { padding: "20px", gap: "12px" };
+const BODY = { padding: "12px 16px 16px", gap: "12px" };
+// The page title with the Export icon in its corner.
+const TITLE_ROW = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: "8px",
+  minHeight: "44px",
+};
 
 // Undrawn states (ARCHITECTURE 10.18): still blocks, a failure line with Retry, one muted line.
 const BLOCK = { height: "120px", borderRadius: "8px", background: "var(--surface-subtle)" };
@@ -178,7 +187,10 @@ export default function MobileShopJobs() {
 
   return (
     <MobileShell body={BODY} footer={<VoiceDock screen="jobs" />}>
-      <PageTitle22>{t("nav.jobCards")}</PageTitle22>
+      <div style={TITLE_ROW}>
+        <PageTitle22>{t("nav.jobCards")}</PageTitle22>
+        <ExportButton filters={filters} role={role} />
+      </div>
       <TabRow tabs={tabs} />
       <SearchBar
         filters={filters}
@@ -194,7 +206,6 @@ export default function MobileShopJobs() {
         onClear={clearRows}
         showClear={!(data && data.jobs.length === 0)}
       />
-      <ExportButton filters={filters} role={role} />
       {content}
       <FilterSheet
         open={sheet}

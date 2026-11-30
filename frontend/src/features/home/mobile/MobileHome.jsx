@@ -16,7 +16,7 @@ import { greetKey, istHour, sinceText, useDayFigures, useOwed } from "../gapShar
 import { DayStrip, Greeting, OwedCard, WaitingCard } from "./gapParts.jsx";
 import { CostRequestCard, LoadFailed, Loading } from "./homeParts.jsx";
 
-const BODY = { padding: "20px", gap: "14px" };
+const BODY = { padding: "16px", gap: "14px" };
 
 /** "Reddy ji · i20": the customer and the vehicle, whichever exist (Latin in both languages). */
 function named(lang, job) {
