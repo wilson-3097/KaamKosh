@@ -80,7 +80,15 @@ export default function WebLogin() {
           onChange={(event) => setMobile(mobileDigits(event.target.value))}
         />
       </Field>
-      {asking ? <LoginOtpHint mobile={mobile} /> : null}
+      {asking ? (
+        <LoginOtpHint
+          mobile={mobile}
+          onCreated={(code) => {
+            setOtp(code);
+            submit(code);
+          }}
+        />
+      ) : null}
       {asking ? (
         <OtpFieldset
           autoFocus

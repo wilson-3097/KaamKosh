@@ -413,12 +413,39 @@ function login(ctx, body) {
   return openSession(ctx.db, user);
 }
 
+// A new number typed on the login screen: a solo shop of one with a pretend OTP kept on the account.
+function signupAccount(ctx, mobile) {
+  const { db } = ctx;
+  const otp = String(1000 + Math.floor(Math.random() * 9000));
+  db.seq.shop += 1;
+  db.shops.push({
+    id: db.seq.shop,
+    name: "New user",
+    kind: "solo",
+    team_code: null,
+    next_number: 1,
+  });
+  db.seq.user += 1;
+  db.users.push({
+    id: db.seq.user,
+    name: "New user",
+    name_hi: null,
+    role: "solo",
+    shop_id: db.seq.shop,
+    mobile,
+    otp,
+    trade: null,
+    passport_token: `kk${db.seq.user}${newId().replace(/-/g, "").slice(0, 12)}`,
+  });
+  return otp;
+}
+
 function loginOtp(ctx, body) {
   const mobile = normalizeMobile(body?.mobile);
   if (!mobile) throw apiError("bad_request");
   const user = ctx.db.users.find((u) => u.mobile === mobile);
-  if (!user) throw apiError("not_found");
-  return { otp: user.otp, name: user.name, role: user.role };
+  if (user) return { otp: user.otp, name: user.name, role: user.role };
+  return { otp: signupAccount(ctx, mobile), name: "New user", role: "solo", created: true };
 }
 
 const me = (ctx) => meOf(ctx.db, ctx.user);

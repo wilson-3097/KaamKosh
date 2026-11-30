@@ -30,12 +30,15 @@ const RETRY = {
 };
 const NOTE = { margin: "0", fontSize: "14px", lineHeight: "1.4", color: "var(--ink-muted)" };
 
-/** LoginOtpHint({ mobile, signupTo }): the code to type for `mobile`, or the way to sign up when it has no account. */
-export default function LoginOtpHint({ mobile, signupTo = "/signup" }) {
+/** LoginOtpHint({ mobile, signupTo, onCreated }): the code to type for `mobile`; a number with no account gets one (the
+ * server makes it) and `onCreated(otp)` is called so the screen can log in with it. */
+export default function LoginOtpHint({ mobile, signupTo = "/signup", onCreated }) {
   const t = useT();
   const [hint, setHint] = useState({ mobile: "", otp: null, none: false, failed: false });
   const current = useRef(mobile);
   current.current = mobile;
+  const created = useRef(onCreated);
+  created.current = onCreated;
   const load = useCallback(() => {
     const done = (next) => {
       if (current.current === mobile)
@@ -43,7 +46,11 @@ export default function LoginOtpHint({ mobile, signupTo = "/signup" }) {
     };
     api
       .loginOtp({ mobile })
-      .then((r) => done({ otp: r.otp }))
+      .then((r) => {
+        done({ otp: r.otp });
+        // A new number was just given an account: log it in with its code, as the person would by typing it.
+        if (r.created && current.current === mobile) created.current?.(r.otp);
+      })
       .catch((e) => {
         const none = e?.code === "not_found";
         done({ none, failed: !none });

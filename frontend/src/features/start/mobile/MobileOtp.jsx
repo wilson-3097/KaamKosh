@@ -58,7 +58,13 @@ export default function MobileOtp() {
       </MBackLink>
       <PageTitle24>{t("m.start.enterOtp")}</PageTitle24>
       <StartParagraph>{t("m.start.otpFor", { number: fullNumber(mobile) })}</StartParagraph>
-      <LoginOtpHint mobile={mobile} />
+      <LoginOtpHint
+        mobile={mobile}
+        onCreated={(code) => {
+          setOtp(code);
+          submit(code);
+        }}
+      />
       <OtpBoxes64
         autoFocus
         value={otp}

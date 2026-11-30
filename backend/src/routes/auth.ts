@@ -1,13 +1,20 @@
 // kn, bn, ta: draft, needs native review.
 // Login, me, logout, and the token hook every other route uses (design section 9).
 
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import type { Line } from "@kaamkosh/shared/strings";
 import { TRADES } from "@kaamkosh/shared/trades";
 import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { FEATURES, LIMITS, LOGIN_TRIES, LOGIN_WINDOW_MS, PUBLISHED_PHONES } from "../config.ts";
+import {
+  FEATURES,
+  LIMITS,
+  LOGIN_TRIES,
+  LOGIN_WINDOW_MS,
+  PUBLISHED_PHONES,
+  SIGNUP_OTP_DIGITS,
+} from "../config.ts";
 import { ApiException, badRequest, noSession, notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
 
@@ -244,8 +251,33 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     takeHint(req.ip, reply);
     if (deps.env.SHOW_OTP === "false") throw notFound();
     const user = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
-    if (!user || user.otp === null) throw notFound();
-    return { otp: user.otp, name: user.name, role: user.role };
+    if (user && user.otp !== null) return { otp: user.otp, name: user.name, role: user.role };
+    if (user || !FEATURES.includes("signup")) throw notFound();
+    // A new number typed on the login screen: a solo shop of one, with a pretend OTP kept on the account, so the
+    // next login finds the same code. The name is a placeholder the person can change on their profile.
+    const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
+    try {
+      await db.tx(null, async (q) => {
+        const shop = (
+          await q.query<{ id: number }>(
+            "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', 'general', NULL) RETURNING id",
+            ["New user"],
+          )
+        )[0]?.id as number;
+        await q.query(
+          `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo')`,
+          [shop, "New user", mobile, otp],
+        );
+      });
+    } catch (err) {
+      // Two first looks at one number at once: the phone's unique index refuses the second, which reads the first's.
+      if ((err as { code?: string }).code !== "23505") throw err;
+      const again = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
+      if (again?.otp) return { otp: again.otp, name: again.name, role: again.role };
+      throw err;
+    }
+    req.log.info({ mobile_last4: mobile.slice(-4) }, "account made from the login screen");
+    return { otp, name: "New user", role: "solo" as Role, created: true };
   });
 
   app.post("/api/login", async (req, reply) => {

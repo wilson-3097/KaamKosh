@@ -264,7 +264,7 @@ test("a full limiter refuses a new key and never forgets a count still in its wi
   assert.equal(headers["Retry-After"], "60");
 });
 
-test("the login screen can ask for the OTP of a number: a known number gets its own code, an unknown one 404", async () => {
+test("the login screen can ask for the OTP of a number: a known number gets its own code, a new one gets an account", async () => {
   const kit = await makeKit({ seed: "all" });
   const ask = (mobile: unknown) =>
     kit.app.inject({ method: "POST", url: "/api/login/otp", payload: { mobile } as never });
@@ -275,8 +275,20 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
   assert.equal(body.role, "solo");
   // and the code it shows is the code that logs in
   assert.equal((await login(kit, "9000000001", body.otp)).statusCode, 200);
-  assert.equal((await ask("9111111111")).statusCode, 404);
   assert.equal((await ask("12")).statusCode, 400);
+  // a new number: an account with a pretend OTP is made, and the same code is there on the next look and login
+  const fresh = await ask("9111111111");
+  assert.equal(fresh.statusCode, 200);
+  const made = fresh.json() as { otp: string; role: string; created?: boolean };
+  assert.equal(made.created, true);
+  assert.equal(made.role, "solo");
+  assert.match(made.otp, /^\d{4}$/);
+  const again = (await ask("9111111111")).json() as { otp: string; created?: boolean };
+  assert.equal(again.otp, made.otp);
+  assert.equal(again.created, undefined);
+  const session = await login(kit, "9111111111", made.otp);
+  assert.equal(session.statusCode, 200);
+  assert.equal((session.json() as { shop: { kind: string } }).shop.kind, "solo");
   const off = await makeKit({ seed: "all", env: { SHOW_OTP: "false" } });
   const hidden = await off.app.inject({
     method: "POST",
@@ -284,4 +296,10 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
     payload: { mobile: "9000000001" } as never,
   });
   assert.equal(hidden.statusCode, 404);
+  const closed = await off.app.inject({
+    method: "POST",
+    url: "/api/login/otp",
+    payload: { mobile: "9222222222" } as never,
+  });
+  assert.equal(closed.statusCode, 404, "with the code hidden, no account is made either");
 });
