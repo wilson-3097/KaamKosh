@@ -140,7 +140,7 @@ if the team wants them, they replace beat 13 (10 s) and nothing else moves.
 
 **Rehearse before recording (5 minutes)**
 12. Say every line of section 6 once, then reseed. Check that "haan" saves a held sentence by voice. If it does not,
-    tap "Save now", or let the 10 s countdown run and cut it (section 10).
+    tap "Save now", or let the 5 s countdown run and cut it (section 10).
 13. Recording limit: speech stops by itself at 30 s, and a tap stops it. **A sentence also ends after 3 s of quiet**: say
     each line in one go, with no pause longer than about 2 s in the middle. Taps (Save now, delete, confirm) are answered
     on screen only, never read aloud; spoken lines are answered aloud on the phone.
@@ -474,8 +474,8 @@ a reseed on another day moves the months.
 | The model misreads an otherwise tested line | Re-say it once; if it fails twice use the typed fallback; never publish a take with a wrong total |
 | A caption number differs from the screen | Re-take the caption, never the screen |
 
-**Edit rules.** Keep the read-back audio of beat 2 whole (it is the proof the app speaks); cut the 10 s countdown to about
-2 s with a visible cut mark and the caption "saves in 10 s unless you say hata do" (or say "haan" / tap Save now if that works).
+**Edit rules.** Keep the read-back audio of beat 2 whole (it is the proof the app speaks); cut the 5 s countdown to about
+2 s with a visible cut mark and the caption "saves in 5 s unless you say hata do" (or say "haan" / tap Save now if that works).
 Every other read-back is trimmed to its first 3 s. Trim silence at the start of each take. No music in beats 2 to 5.
 Export MP4, H.264, 1920 x 1080, 30 fps; **check the exported length is at most 3:00 (aim 2:50)** before uploading to YouTube
 as **Public**, then open it signed out.

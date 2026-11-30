@@ -11,20 +11,20 @@ import { Icon } from "./Icon.jsx";
 
 const LONG_PRESS_MS = 500;
 const AUTO_CLOSE_MS = 4000;
-const GAP = 6;
+const GAP = 4;
 const EDGE = 8;
 
 const BUBBLE = {
   position: "fixed",
   zIndex: 60,
-  maxWidth: "240px",
+  maxWidth: "200px",
   width: "max-content",
-  padding: "8px 10px",
-  borderRadius: "8px",
+  padding: "4px 8px",
+  borderRadius: "6px",
   background: "var(--ink-display, #1c1c1c)",
   color: "var(--surface, #fff)",
-  fontSize: "14px",
-  lineHeight: "1.4",
+  fontSize: "12px",
+  lineHeight: "1.3",
   fontWeight: "400",
   textAlign: "left",
   whiteSpace: "normal",
@@ -65,8 +65,9 @@ export function Tip({ text, action = false, focusable = true, children, ...rest 
       EDGE,
       Math.min(at.left + at.width / 2 - box.width / 2, window.innerWidth - box.width - EDGE),
     );
-    const below = at.bottom + GAP;
-    const top = below + box.height > window.innerHeight - EDGE ? at.top - GAP - box.height : below;
+    // Above the icon; below only when there is no room above.
+    const above = at.top - GAP - box.height;
+    const top = above < EDGE ? at.bottom + GAP : above;
     setPos({ top, left });
   }, [open]);
 

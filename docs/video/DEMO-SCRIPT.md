@@ -58,5 +58,5 @@ Laptop in Chrome for Meena. Speak in one breath after "Hey KaamKosh". A saved li
 
 ## If a line goes wrong
 
-Say "nahi" (or tap Cancel) before the 10-second countdown ends and say it again, slower. Still wrong: tap the keyboard
+Say "nahi" (or tap Cancel) before the 5-second countdown ends and say it again, slower. Still wrong: tap the keyboard
 icon and type the same line without "Hey KaamKosh".

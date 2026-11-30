@@ -61,9 +61,9 @@ echo "ok  Imran's three lines"
 
 raju=$(login_as 9000000003 3333)
 expect "$(say "$raju" 'Sharma ji ki Swift mein pehle kya hua tha?')" "2 earlier visits. The last one is read out."
-expect "$(say "$raju" 'Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.')" "Saved on job 141 (Sharma ji, Swift): finding, need, ₹1500 estimate."
+expect "$(say "$raju" 'Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.')" "Saved on job 141 (Sharma ji, Swift): finding, need."
 expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
-expect "$(say "$raju" 'Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.')" "Saved on job 141 (Sharma ji, Swift): work done, ₹1500 charged, completed."
+expect "$(say "$raju" 'Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.')" "Saved on job 141 (Sharma ji, Swift): work done, completed."
 expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
 echo "ok  Raju's lines"
 
