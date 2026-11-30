@@ -14,11 +14,11 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Fastify](https://img.shields.io/badge/API-Fastify-0b1110?logo=fastify&logoColor=white)
 ![Postgres](https://img.shields.io/badge/DB-Postgres%2017-0f766e?logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/App-React%2019%20PWA-0b1110?logo=react&logoColor=2dd4bf)
-![Tests](https://img.shields.io/badge/tests-3%2C319%20passing-15803d)
+![Tests](https://img.shields.io/badge/tests-3%2C377%20passing-15803d)
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
-**[Try it live: kaamkosh-f3bpj54bcq-el.a.run.app](https://kaamkosh-f3bpj54bcq-el.a.run.app)** · **[Watch the demo video](https://youtu.be/kybiRj7Eo4A)** · Log in/sign up with any mobile number, the code shows on screen or login in using our demo users to explore all the roles present with some data to play around.
+**[Try it live: kaamkosh-f3bpj54bcq-el.a.run.app](https://kaamkosh-f3bpj54bcq-el.a.run.app)** · **[Watch the demo video](https://youtu.be/kybiRj7Eo4A)** · Log in or sign up with any 10-digit mobile number (the code shows on screen), or use a demo login to explore all three roles with sample data.
 
 [Judge checklist](#judge-checklist) · [Run it](#run-it-in-one-command) · [Keys](#keys-all-optional) · [Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Deploy](#deploy) · [Docs](#documentation)
 
@@ -248,14 +248,14 @@ All measured from this repository (`npm run check`, and counts of the files name
 
 | What                                         | Number                                                                                                                 |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Tests passing in `npm test`                  | **3,319** (backend 1,290, frontend 1,998, shared 3, infra 28); 9 more backend tests need a real Postgres and run in CI |
+| Tests passing in `npm test`                  | **3,377** (backend 1,336, frontend 2,010, shared 3, infra 28); 5 more backend tests need a real Postgres and run in CI |
 | Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                             |
 | Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                      |
 | Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                 |
 | Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                      |
 | Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                   |
 | Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                      |
-| API routes                                   | **36**                                                                                                                 |
+| API routes                                   | **37**                                                                                                                 |
 | Roles                                        | **3** (solo owner, manager, technician)                                                                                |
 | Source lines                                 | **about 125,000** (frontend 75.0k, backend 46.6k, infra 1.9k, shared 1.2k), tests included                             |
 | Tracked files                                | **890+**                                                                                                               |
@@ -352,7 +352,7 @@ npm run check          # Biome, types, and every test (API, app, shared, infra s
 scripts/smoke.sh       # end-to-end against a running stack
 ```
 
-Set `DATABASE_URL` to a Postgres (as CI does) to run the 9 tests that need a real one.
+Set `DATABASE_URL` to a Postgres (as CI does) to run the 5 tests that need a real one.
 
 ## Deploy
 

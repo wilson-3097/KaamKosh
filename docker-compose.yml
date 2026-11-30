@@ -45,6 +45,12 @@ services:
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Optional settings the README names. Empty means the default: the Whisper backup model, no UPI pay link,
+      # and the pretend OTP shown on screen.
+      WHISPER_MODEL: ${WHISPER_MODEL:-}
+      UPI_ID: ${UPI_ID:-}
+      SHOW_OTP: ${SHOW_OTP:-}
+      SIGNUP_OTP_IN_REPLY: ${SIGNUP_OTP_IN_REPLY:-}
       # The `web` container is the one proxy hop in front of this one: it writes the caller's address into
       # X-Forwarded-For, and without this every person would count as one address for the sign-in limits.
       TRUST_PROXY: ${TRUST_PROXY:-true}
