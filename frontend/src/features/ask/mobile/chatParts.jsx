@@ -321,15 +321,27 @@ export function Composer({ value, onChange, onSend, onMic, recording, inputRef }
           onChange={(event) => onChange(event.target.value)}
         />
       </label>
-      <button
-        type="button"
-        aria-label={recording ? t("m.ask.stop") : t("action.speak")}
-        className={recording ? "kk-pulse" : "kk-hover-primary"}
-        style={MIC}
-        onClick={onMic}
-      >
-        <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
-      </button>
+      {value.trim() && !recording ? (
+        // Words in the box (typed or said): the round button sends them.
+        <button
+          type="submit"
+          aria-label={t("voice.panel.send")}
+          className="kk-hover-primary"
+          style={MIC}
+        >
+          <Icon name="send" size={26} stroke="#ffffff" strokeWidth={2} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-label={recording ? t("m.ask.stop") : t("action.speak")}
+          className={recording ? "kk-pulse" : "kk-hover-primary"}
+          style={MIC}
+          onClick={onMic}
+        >
+          <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
+        </button>
+      )}
     </form>
   );
 }

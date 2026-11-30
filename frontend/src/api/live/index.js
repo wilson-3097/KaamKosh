@@ -242,6 +242,12 @@ const CALLS = {
         });
     return normalizeAsk(answer);
   },
+  transcribe: async ({ token }, body) => {
+    const form = new FormData();
+    form.append("audio", body.audio, clipName(body.audio));
+    const out = await request("POST", "/api/transcribe", { token, form });
+    return { text: String(out?.text ?? "") };
+  },
   clearChat: async ({ token }) => {
     // 204 with no body.
     await request("DELETE", "/api/ask", { token });

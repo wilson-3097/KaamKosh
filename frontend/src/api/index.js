@@ -253,6 +253,12 @@ export const api = {
    * @returns {Promise<import("./types.js").AskResponse>}
    */
   ask: ({ text, audio, client_id }) => call("ask", [given({ text, audio })], true, client_id),
+  /**
+   * What a recording says, as text for the Ask box. Nothing is asked or stored.
+   * @param {{ audio: Blob }} request
+   * @returns {Promise<{ text: string }>}
+   */
+  transcribe: ({ audio }) => call("transcribe", [{ audio }]),
   /** @returns {Promise<null>} */
   clearChat: () => call("clearChat", []),
   /** @returns {Promise<import("./types.js").CustomerPage>} */

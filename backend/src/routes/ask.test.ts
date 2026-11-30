@@ -422,3 +422,23 @@ test("a question about one customer names them in the answer", async () => {
   const b = await ask(kit, imran, "Sharma ji ka total kitna hua");
   assert.match(b.reply.en, /^Sharma ji: /);
 });
+
+test("/api/transcribe: the Ask box's mic gets the words back, and nothing is asked or stored", async () => {
+  const kit = await makeKit({ env: { SARVAM_API_KEY: "sarvam-test" } });
+  kit.respond((url) =>
+    url.includes("sarvam")
+      ? new Response(JSON.stringify({ transcript: "is mahine kitna kamaya" }), { status: 200 })
+      : new Response("{}", { status: 500 }),
+  );
+  const t = await kit.login(...IMRAN);
+  const res = await kit.app.inject({
+    method: "POST",
+    url: "/api/transcribe",
+    headers: { authorization: `Bearer ${t}`, "content-type": "multipart/form-data; boundary=b" },
+    payload: `--b\r\nContent-Disposition: form-data; name="audio"; filename="a.webm"\r\nContent-Type: audio/webm\r\n\r\n${"x".repeat(3000)}\r\n--b--\r\n`,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  assert.equal((JSON.parse(res.body) as { text: string }).text, "is mahine kitna kamaya");
+  const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
+  assert.equal(n[0]?.n, 0);
+});

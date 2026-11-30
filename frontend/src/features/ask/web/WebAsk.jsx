@@ -16,8 +16,7 @@ import { useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
-import { start as startRecognition } from "@/speech/recognition.js";
-import { start as startRecorder } from "@/speech/recorder.js";
+import { dictate } from "../dictate.js";
 import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
@@ -26,7 +25,6 @@ import AskComposer from "./AskComposer.jsx";
 import HistoryPane from "./HistoryPane.jsx";
 import ScopeCards from "./ScopeCards.jsx";
 
-const ENGINES = { recognition: startRecognition, recorder: startRecorder };
 const HERO = {
   flex: "1",
   display: "flex",
@@ -182,29 +180,23 @@ export default function WebAsk() {
       return;
     }
     if (recording.current) {
-      recording.current.stop().catch(() => {});
+      recording.current.stop();
       return;
     }
     if (ask.isPending) return;
     setMicFailed(null);
-    const handle = ENGINES[kind]({ lang: "hi-IN" });
+    // The words go into the box as they come; the person reads them and presses Enter.
+    const before = draft.trim();
+    const put = (words) => setDraft(before ? `${before} ${words}` : words);
+    const handle = dictate({ kind, onPartial: put });
     recording.current = handle;
     setListening(true);
     handle.result.then(
-      (result) => {
+      (words) => {
         recording.current = null;
         setListening(false);
-        if (kind === "recorder") {
-          const audio =
-            typeof File === "function"
-              ? new File([result.blob], result.filename, { type: result.type })
-              : result.blob;
-          ask.mutate({ audio });
-          return;
-        }
-        const text = String(result?.text ?? "").trim();
-        if (text) ask.mutate({ text });
-        else setMicFailed("voice.notHeard.web");
+        put(words);
+        inputRef.current?.focus();
       },
       (error) => {
         recording.current = null;

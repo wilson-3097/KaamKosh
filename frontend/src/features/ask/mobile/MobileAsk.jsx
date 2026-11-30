@@ -15,8 +15,7 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import { readStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
 import { micPermission, pickEngine } from "@/speech/capabilities.js";
-import { start as startRecognition } from "@/speech/recognition.js";
-import { start as startRecorder } from "@/speech/recorder.js";
+import { dictate } from "../dictate.js";
 import EarlierChats from "../EarlierChats.jsx";
 import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
@@ -43,7 +42,6 @@ const HERO_ICON = {
   background: "var(--primary-soft)",
 };
 const HERO_TITLE = { margin: "0", fontSize: "20px", fontWeight: "600", textAlign: "center" };
-const ENGINES = { recognition: startRecognition, recorder: startRecorder };
 
 /** The words of a failed send: no network, or a plain "try again". */
 const failureKey = (error) => (error?.code === "network" ? "err.network" : "err.tryAgain");
@@ -137,7 +135,7 @@ export default function MobileAsk() {
       return;
     }
     if (recording.current) {
-      recording.current.stop().catch(() => {});
+      recording.current.stop();
       return;
     }
     if (ask.isPending) return;
@@ -147,30 +145,22 @@ export default function MobileAsk() {
       return;
     }
     setMicFailed(null);
-    const handle = ENGINES[kind]({ lang: "hi-IN" });
+    // The words go into the box as they come; the person reads them and taps Send.
+    const before = draft.trim();
+    const put = (words) => setDraft(before ? `${before} ${words}` : words);
+    const handle = dictate({ kind, onPartial: put });
     recording.current = handle;
     setListening(true);
     // A recorder keeps recording until told: the mic stops itself after the voice loop's limit.
     clearTimeout(hardStop.current);
-    hardStop.current = setTimeout(() => {
-      recording.current?.stop().catch(() => {});
-    }, LISTEN_SECONDS * 1000);
+    hardStop.current = setTimeout(() => recording.current?.stop(), LISTEN_SECONDS * 1000);
     handle.result.then(
-      (result) => {
+      (words) => {
         clearTimeout(hardStop.current);
         recording.current = null;
         setListening(false);
-        if (kind === "recorder") {
-          const audio =
-            typeof File === "function"
-              ? new File([result.blob], result.filename, { type: result.type })
-              : result.blob;
-          ask.mutate({ audio });
-          return;
-        }
-        const text = String(result?.text ?? "").trim();
-        if (text) ask.mutate({ text });
-        else setMicFailed("voice.notHeard");
+        put(words);
+        inputRef.current?.focus();
       },
       (error) => {
         clearTimeout(hardStop.current);

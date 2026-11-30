@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { CountdownRing } from "@/components/ts/CountdownRing.jsx";
 import { HeardText, SPAN_COLOR } from "@/components/ts/HeardText.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -14,6 +15,7 @@ import {
 } from "@/components/ts/m/MReply.jsx";
 import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { TONE } from "@/components/ts/tokens.js";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { LangChip } from "./LangPicker.jsx";
 
@@ -194,9 +196,16 @@ export function HeardBlock({ heard, label, legend = false, muted = false }) {
   );
 }
 
+/** True while hands-free is on: the phone then shows no Heard block, the reply is spoken (owner's call, 30 Nov). */
+function useHandsOn() {
+  return Boolean(useContext(VoiceContext)?.handsFree?.on);
+}
+
 /** The sentence that was said, drawn as the Heard block when it has spans or another script. */
 function HeardPart({ look }) {
   const t = useT();
+  const handsOn = useHandsOn();
+  if (handsOn) return null;
   const heard = look.heardSpans;
   const special = look.wrongLang || look.heardLabel !== t("gap.heard");
   if (heard && (heard.spans.length > 0 || special)) {
@@ -293,6 +302,7 @@ function Buttons({ look, onAction }) {
  */
 export function HeldBody({ held, speaking, onStopSpeaking, onAction, titleId }) {
   const t = useT();
+  const handsOn = useHandsOn();
   return (
     <>
       <div style={HEAD}>
@@ -307,7 +317,9 @@ export function HeldBody({ held, speaking, onStopSpeaking, onAction, titleId }) 
           <span style={HELD_HINT}>{held.hint}</span>
         </div>
       </div>
-      {held.heardSpans ? <HeardBlock heard={held.heardSpans} label={held.heardLabel} /> : null}
+      {held.heardSpans && !handsOn ? (
+        <HeardBlock heard={held.heardSpans} label={held.heardLabel} />
+      ) : null}
       <ReplyLine>{held.line}</ReplyLine>
       {speaking ? <SpeakingRow onStop={onStopSpeaking}>{t("m.voice.speaking")}</SpeakingRow> : null}
       <div style={ACTIONS}>

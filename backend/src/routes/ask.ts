@@ -18,11 +18,11 @@ import {
 } from "../insights/ask.ts";
 import { daySaid, type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
-import { countModel, modeFor } from "../mode.ts";
+import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { once, storeOn } from "../say/pipeline.ts";
 import { r20 } from "../say/reply.ts";
 import { r47, r48 } from "../say/replyAsk.ts";
-import type { Audio } from "../stt.ts";
+import { type Audio, transcribe } from "../stt.ts";
 import { istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
 import { clientIdOk, hear, readForm, sentenceOf } from "./say.ts";
@@ -87,6 +87,20 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     if (req.auth.role === "technician") throw notAllowed();
     await deps.db.query("DELETE FROM chat_message WHERE user_id = $1", [req.auth.userId]);
     return reply.code(204).send();
+  });
+
+  // The Ask box's mic: what was said, as text for the box. Nothing is asked or stored; the person sends it.
+  app.post("/api/transcribe", { onRequest: authHook }, async (req) => {
+    const auth = req.auth;
+    if (auth.role === "technician") throw notAllowed();
+    if (!req.isMultipart()) throw badRequest();
+    const { audio } = await readForm(req);
+    if (!audio) throw badRequest();
+    const names = (await metrics(deps.db, auth.shopId).names("customer")).map((x) => x.name);
+    const stt = await transcribe(audio, names.slice(0, 50), deps);
+    if (!stt.ok) return { text: "", error: stt.why };
+    await countSpeech(deps.db, auth.userId, deps.now());
+    return { text: stt.text };
   });
 
   app.post("/api/ask", { onRequest: authHook }, async (req) => {

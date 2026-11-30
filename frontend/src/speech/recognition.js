@@ -5,6 +5,9 @@ import { deferred, SpeechError } from "@/speech/errors.js";
 
 const LEVEL_EVERY_MS = 80;
 const END_GRACE_MS = 2000;
+// A sentence ends after this much quiet once words came (people pause mid-sentence), or this long with no word at all.
+const QUIET_MS = 2000;
+const NOTHING_YET_MS = 8000;
 
 const ERROR_CODES = {
   "not-allowed": "denied",
@@ -32,21 +35,23 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     return { result: out.promise, stop: () => out.promise, cancel() {} };
   }
 
-  const recognition = new Recognition();
-  recognition.lang = lang;
-  recognition.interimResults = true;
-  // One sentence at a time. Continuous mode repeats results on Android.
-  recognition.continuous = false;
-  recognition.maxAlternatives = 1;
-
+  // The browser ends a session at the first short pause. The sentence ends only after QUIET_MS without a new word
+  // (or at stop()): until then each ended session is followed by a new one and their words are joined.
+  let carry = ""; // the words of the sessions that already ended
   let finalText = "";
   let lastPartial = "";
   let errorCode = null;
   let cancelled = false;
+  let stopAsked = false;
   let levelTimer = null;
   let graceTimer = null;
   let phase = 0;
   let lift = 0;
+  let lastWordAt = 0;
+  const openedAt = Date.now();
+  let recognition = null;
+
+  const joined = () => [carry, finalText || lastPartial].filter(Boolean).join(" ").trim();
 
   function stopLevels() {
     if (levelTimer !== null) clearInterval(levelTimer);
@@ -57,49 +62,85 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     if (out.settled()) return;
     stopLevels();
     if (graceTimer !== null) clearTimeout(graceTimer);
-    const text = (finalText || lastPartial).trim();
+    const text = joined();
     if (cancelled) out.reject(new SpeechError("cancelled"));
     else if (errorCode && errorCode !== "not_heard") out.reject(new SpeechError(errorCode));
     else if (text) out.resolve({ text });
     else out.reject(new SpeechError("not_heard"));
   }
 
-  recognition.onstart = () => {
-    onStart?.();
-    if (!onLevel || levelTimer !== null) return;
-    levelTimer = setInterval(() => {
-      phase += 0.55;
-      lift *= 0.85;
-      const wave = 0.22 + 0.12 * Math.sin(phase) + 0.08 * Math.sin(phase * 2.3);
-      onLevel(Math.max(0.06, Math.min(1, wave + lift + Math.random() * 0.12)));
-    }, LEVEL_EVERY_MS);
-  };
+  function begin() {
+    const mine = new Recognition();
+    recognition = mine;
+    mine.lang = lang;
+    mine.interimResults = true;
+    // One sentence at a time. Continuous mode repeats results on Android.
+    mine.continuous = false;
+    mine.maxAlternatives = 1;
 
-  recognition.onresult = (event) => {
-    let finals = "";
-    let interim = "";
-    for (let i = 0; i < event.results.length; i += 1) {
-      const piece = event.results[i];
-      const said = piece[0]?.transcript ?? "";
-      if (piece.isFinal) finals += said;
-      else interim += said;
-    }
-    finalText = finals.trim();
-    lastPartial = `${finals}${interim}`.trim();
-    lift = 0.4;
-    if (lastPartial) onPartial?.(lastPartial);
-  };
+    mine.onstart = () => {
+      onStart?.();
+      if (!onLevel || levelTimer !== null) return;
+      levelTimer = setInterval(() => {
+        phase += 0.55;
+        lift *= 0.85;
+        const wave = 0.22 + 0.12 * Math.sin(phase) + 0.08 * Math.sin(phase * 2.3);
+        onLevel(Math.max(0.06, Math.min(1, wave + lift + Math.random() * 0.12)));
+      }, LEVEL_EVERY_MS);
+    };
 
-  recognition.onerror = (event) => {
-    // "aborted" follows our own stop or cancel; the end event settles it.
-    if (event.error === "aborted") return;
-    errorCode = ERROR_CODES[event.error] ?? "failed";
-  };
+    mine.onresult = (event) => {
+      if (recognition !== mine) return;
+      let finals = "";
+      let interim = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        const piece = event.results[i];
+        const said = piece[0]?.transcript ?? "";
+        if (piece.isFinal) finals += said;
+        else interim += said;
+      }
+      finalText = finals.trim();
+      lastPartial = `${finals}${interim}`.trim();
+      lift = 0.4;
+      lastWordAt = Date.now();
+      const text = joined();
+      if (text) onPartial?.(text);
+    };
 
-  recognition.onend = settle;
+    mine.onerror = (event) => {
+      // "aborted" follows our own stop or cancel; "no-speech" is only a quiet session: the end event decides.
+      if (event.error === "aborted" || event.error === "no-speech") return;
+      errorCode = ERROR_CODES[event.error] ?? "failed";
+    };
+
+    mine.onend = () => {
+      if (recognition !== mine) return;
+      const now = Date.now();
+      const heard = joined() !== "";
+      const keepGoing =
+        !stopAsked &&
+        !cancelled &&
+        !errorCode &&
+        (heard ? now - lastWordAt < QUIET_MS : now - openedAt < NOTHING_YET_MS);
+      if (!keepGoing) {
+        settle();
+        return;
+      }
+      carry = joined();
+      finalText = "";
+      lastPartial = "";
+      try {
+        begin();
+      } catch {
+        settle();
+      }
+    };
+
+    mine.start();
+  }
 
   try {
-    recognition.start();
+    begin();
   } catch {
     errorCode = "failed";
     settle();
@@ -110,6 +151,7 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     /** Finish: the sentence heard so far is the result. */
     stop() {
       if (out.settled()) return out.promise;
+      stopAsked = true;
       try {
         recognition.stop();
       } catch {
@@ -124,7 +166,7 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
       if (out.settled()) return;
       cancelled = true;
       try {
-        recognition.abort();
+        recognition?.abort();
       } catch {
         // Nothing to abort.
       }

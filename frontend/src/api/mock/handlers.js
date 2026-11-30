@@ -1664,6 +1664,11 @@ function chat(ctx) {
   return { messages: chatOf(ctx).slice(-CHAT_KEPT) };
 }
 
+/** The mock has no speech: a recording reads as the first Ask example. */
+function transcribe() {
+  return { text: "Is mahine kitna kamaya?" };
+}
+
 function ask(ctx, body) {
   accountsOnly(ctx);
   const hasText = typeof body?.text === "string";
@@ -2084,6 +2089,7 @@ const HANDLERS = {
   hisaab,
   chat,
   ask,
+  transcribe,
   clearChat,
   customer,
   mergeCustomer,

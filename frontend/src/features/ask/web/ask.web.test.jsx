@@ -483,7 +483,7 @@ describe("WebAsk", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Mic won.t work here/);
   });
 
-  it("the mic with an engine records, becomes Stop, and sends what was said", async () => {
+  it("the mic with an engine records, becomes Stop, and puts what was said in the box until Enter", async () => {
     world.engine = "recognition";
     let done;
     const stop = vi.fn(() => {
@@ -500,10 +500,13 @@ describe("WebAsk", () => {
     show();
     await box();
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
-    expect(world.session).toHaveBeenCalledWith({ lang: "hi-IN" });
+    expect(world.session).toHaveBeenCalledWith(expect.objectContaining({ lang: "hi-IN" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     expect(stop).toHaveBeenCalled();
-    expect(await screen.findByText("kis kaam se sabse zyada kamaai hui")).toBeTruthy();
+    const input = await screen.findByDisplayValue("kis kaam se sabse zyada kamaai hui");
+    expect(document.querySelector("[data-result=table]")).toBeNull();
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.submit(input.closest("form") ?? input);
     await waitFor(() => expect(document.querySelector("[data-result=table]")).toBeTruthy());
   });
 

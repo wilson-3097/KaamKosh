@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("MobileAsk mic", () => {
-  it("records a question when a microphone exists", async () => {
+  it("puts what was said in the box, and sends only on Send", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const spy = vi.spyOn(api, "ask");
     render(
@@ -56,8 +56,10 @@ describe("MobileAsk mic", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    await waitFor(() => expect(screen.getByDisplayValue("kitna kamaya")).toBeTruthy());
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "kitna kamaya" }));
-    expect(await screen.findByText("kitna kamaya")).toBeTruthy();
   });
 
   it("asks the voice loop for its explainer, and Allow records with the Ask engine", async () => {
@@ -83,7 +85,8 @@ describe("MobileAsk mic", () => {
     // Allow: the voice loop sets kk.micAsked and calls back.
     writeStored("kk.micAsked", true);
     await act(async () => explainMic.mock.calls[0][0].onAllow());
-    await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "kitna kamaya" }));
+    await waitFor(() => expect(screen.getByDisplayValue("kitna kamaya")).toBeTruthy());
+    expect(spy).not.toHaveBeenCalled();
     expect(submitText).not.toHaveBeenCalled();
   });
 

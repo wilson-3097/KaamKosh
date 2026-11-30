@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { start } from "./recognition.js";
+
+// A browser recogniser that ends after each phrase, as Chrome does at a short pause.
+function fakeBrowser(phrases) {
+  const made = [];
+  class Fake {
+    constructor() {
+      made.push(this);
+    }
+    start() {
+      const said = phrases.shift();
+      queueMicrotask(() => {
+        this.onstart?.();
+        if (said)
+          this.onresult?.({ results: [Object.assign([{ transcript: said }], { isFinal: true })] });
+        // the browser ends the session; the next phrase comes after `gap` ms
+        setTimeout(() => this.onend?.(), said === undefined ? 50 : 10);
+      });
+    }
+    stop() {
+      this.onend?.();
+    }
+    abort() {}
+  }
+  window.webkitSpeechRecognition = Fake;
+  return made;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  delete window.webkitSpeechRecognition;
+});
+
+describe("recognition: a sentence ends only after 2 s of quiet", () => {
+  it("joins the words of sessions the browser ended at short pauses", async () => {
+    vi.useFakeTimers();
+    const made = fakeBrowser(["Sharma ji ka fan theek kiya", "500 liye"]);
+    const listening = start();
+    // first phrase, a short pause, the second phrase, then quiet
+    await vi.advanceTimersByTimeAsync(3000);
+    const { text } = await listening.result;
+    expect(text).toBe("Sharma ji ka fan theek kiya 500 liye");
+    expect(made.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("stop() ends at once with what was heard", async () => {
+    vi.useFakeTimers();
+    fakeBrowser(["fan badla"]);
+    const listening = start();
+    await vi.advanceTimersByTimeAsync(5);
+    const done = listening.stop();
+    await vi.advanceTimersByTimeAsync(5);
+    expect((await done).text).toBe("fan badla");
+  });
+});
