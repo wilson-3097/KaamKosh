@@ -1,5 +1,6 @@
 // The bill of a job, always drawn: Task | Charged | Cost with a Total row, then the Profit (green) or Loss (red) line
 // with the Cost and Charged it comes from. Rows come from billTable (the API's breakdown, else the items, else the work).
+import { HelpBulb } from "@/components/ts/HelpTip.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
@@ -63,6 +64,7 @@ export default function BreakdownTable({ detail }) {
         >
           {`${t(profitKey(profit, "job.profit", "job.loss"))} ${profitMoney(profit)}`}
         </span>
+        <HelpBulb text={t(model.cost === null ? "help.profit.nocost" : "help.profit")} />
         <span style={MUTED}>{`${t("bd.cost")} ${dash(model.cost)}`}</span>
         <span style={MUTED}>{`${t("bd.charged")} ${dash(model.charged)}`}</span>
         {model.cost === null ? <span style={MUTED}>{t("bw.noCost")}</span> : null}

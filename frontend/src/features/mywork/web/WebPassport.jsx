@@ -5,7 +5,6 @@
 import { useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { FONT, SERIF } from "@/components/ts/tokens.js";
-import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WBarCell } from "@/components/ts/w/WBars.jsx";
 import { WBrandMark } from "@/components/ts/w/WBrand.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -14,6 +13,7 @@ import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.js
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { barPct, passportFacts } from "@/data/derive.js";
 import { usePassport } from "@/data/queries.js";
+import { StampBadge } from "@/features/mywork/StampBadge.jsx";
 import { ErrorLine } from "@/features/start/web/parts.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { jobsCount, monthYearLocal } from "@/lib/format.js";
@@ -79,20 +79,6 @@ function Brand() {
     <WBrandMark size={28} label={t("brand.name")}>
       <span style={{ fontSize: "14px", color: "var(--ink-muted)" }}>{t("w.passport.tagline")}</span>
     </WBrandMark>
-  );
-}
-
-/** The stamp of a row: employer attested (success) or self recorded (info). */
-function Stamp({ stamp }) {
-  const t = useT();
-  return stamp === "employer" ? (
-    <WBadge tone="success" icon="shield-check">
-      {t("stamp.employer")}
-    </WBadge>
-  ) : (
-    <WBadge tone="info" icon="user-check">
-      {t("stamp.self")}
-    </WBadge>
   );
 }
 
@@ -217,7 +203,7 @@ export default function WebPassport() {
                         {withVehicle ? <WTd>{row.vehicle ?? ""}</WTd> : null}
                         <WTd>{monthYearLocal(lang, row.at, { short: true })}</WTd>
                         <WTd>
-                          <Stamp stamp={row.stamp} />
+                          <StampBadge stamp={row.stamp} web />
                         </WTd>
                       </tr>
                     ))}

@@ -2,13 +2,13 @@
 // (raju-mera-kaam).
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
-import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MRowList } from "@/components/ts/m/MRowList.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useJobs, useMyWork } from "@/data/queries.js";
+import { StampBadge } from "@/features/mywork/StampBadge.jsx";
 import { useShareLink } from "@/features/mywork/useShareLink.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
@@ -45,12 +45,6 @@ const ROW_FOOT = { display: "flex", alignItems: "center", gap: "8px", flexWrap: 
 const BLOCK = { height: "84px", borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
 const EMPTY = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
-
-// The stamp badge as drawn: Self recorded (info, user-check), Employer attested (success).
-const STAMP = {
-  self: { tone: "info", icon: "user-check", key: "stamp.self" },
-  employer: { tone: "success", icon: "shield-check", key: "stamp.employer" },
-};
 
 function Stat({ label, value, first = false }) {
   return (
@@ -122,7 +116,6 @@ function ShareButton({ token }) {
 function Row({ row, number, first }) {
   const t = useT();
   const { lang } = useLang();
-  const stamp = STAMP[row.stamp] ?? STAMP.self;
   const work = pickLine(lang, row.work);
   const today = dayDiff(row.at) === 0;
   return (
@@ -135,9 +128,7 @@ function Row({ row, number, first }) {
       </div>
       <div style={ROW_FOOT}>
         <span style={ROW_WORK}>{work}</span>
-        <MBadge tone={stamp.tone} icon={stamp.icon}>
-          {t(stamp.key)}
-        </MBadge>
+        <StampBadge stamp={row.stamp} />
       </div>
     </div>
   );

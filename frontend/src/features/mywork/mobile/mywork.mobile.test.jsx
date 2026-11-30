@@ -168,16 +168,14 @@ describe("MobilePassport", () => {
     expect(await screen.findByRole("heading", { level: 1, name: page.name })).toBeTruthy();
     expect(screen.getByText("Work record · KaamKosh")).toBeTruthy();
     expect(screen.getByText("Jobs completed")).toBeTruthy();
-    expect(
-      screen.getByText("Employer attested", { selector: "span:not([data-tone])" }),
-    ).toBeTruthy();
     expect(screen.getByText("Recent work")).toBeTruthy();
     const recent = screen.getByText("Recent work").parentElement.parentElement;
     const badges = [...recent.querySelectorAll("[data-tone]")];
     expect(badges.length).toBe(page.rows.length);
-    const employerStat = screen.getByText("Employer attested", {
-      selector: "span:not([data-tone])",
-    });
+    // The stamps keep the word for screen readers, so the stat label is the one with a value after it.
+    const employerStat = screen
+      .getAllByText("Employer attested")
+      .find((el) => el.nextElementSibling);
     expect(employerStat.nextElementSibling.textContent).toBe(
       String(page.rows.filter((r) => r.stamp === "employer").length),
     );

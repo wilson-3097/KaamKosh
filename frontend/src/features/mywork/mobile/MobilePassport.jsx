@@ -2,7 +2,6 @@
 // no voice; never a customer, a plate or a price.
 import { useParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MRankBarRow } from "@/components/ts/m/MBars.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
@@ -11,6 +10,7 @@ import { CardHead } from "@/components/ts/m/MTitles.jsx";
 import { FONT, SERIF } from "@/components/ts/tokens.js";
 import { barPct, passportFacts } from "@/data/derive.js";
 import { usePassport } from "@/data/queries.js";
+import { StampBadge } from "@/features/mywork/StampBadge.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileFrame from "@/layouts/MobileFrame.jsx";
 import { jobsCount, monthYearLocal } from "@/lib/format.js";
@@ -71,12 +71,6 @@ const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
 const MESSAGE = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
 
-// The stamp badge as drawn: Self recorded (info, user-check), Employer attested (success).
-const STAMP = {
-  self: { tone: "info", icon: "user-check", key: "stamp.self" },
-  employer: { tone: "success", icon: "shield-check", key: "stamp.employer" },
-};
-
 function Stat({ label, value }) {
   return (
     <MCard pad="14" gap="2">
@@ -136,7 +130,6 @@ function Content({ page }) {
           <CardHead title={t("m.shop.passport.recent")} />
           <div>
             {rows.map((row, index) => {
-              const stamp = STAMP[row.stamp] ?? STAMP.self;
               const work = pickLine(lang, row.work);
               return (
                 // biome-ignore lint/suspicious/noArrayIndexKey: passport rows carry no id and the list never reorders
@@ -146,9 +139,7 @@ function Content({ page }) {
                     {[row.vehicle, monthYearLocal(lang, row.at)].filter(Boolean).join(" · ")}
                   </span>
                   <div>
-                    <MBadge tone={stamp.tone} icon={stamp.icon}>
-                      {t(stamp.key)}
-                    </MBadge>
+                    <StampBadge stamp={row.stamp} />
                   </div>
                 </div>
               );

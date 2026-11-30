@@ -1,5 +1,6 @@
 // The updates of a team's job on the phone, oldest first (raju-job141: every state it draws, and
 // meena-job137: the pending cost request).
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
@@ -255,9 +256,11 @@ function UpdateEntry({ item, detail, last, now, canDecide, busy, error, onApprov
       {pending || item.status || payment ? (
         <div style={BADGES}>
           {pending ? (
-            <MBadge style={CHIP} tone="warning" icon="indian-rupee">
-              {t("m.shop.costRequest")}
-            </MBadge>
+            <Tip text={t("help.cost")}>
+              <MBadge style={CHIP} tone="warning" icon="indian-rupee">
+                {t("m.shop.costRequest")}
+              </MBadge>
+            </Tip>
           ) : (
             <>
               {item.status ? <StatusBadge status={item.status} /> : null}

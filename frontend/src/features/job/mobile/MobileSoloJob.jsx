@@ -1,6 +1,7 @@
 // /jobs/:id for a solo worker on a phone: imran-job.
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
@@ -129,13 +130,14 @@ export default function MobileSoloJob() {
         actions={
           <>
             {job.customer_id ? (
-              <MIconButton
-                to={`/customers/${job.customer_id}`}
-                icon="user"
-                label={t("gap.customer.title")}
-                title={t("gap.customer.title")}
-                style={ICON}
-              />
+              <Tip action text={t("help.customer")}>
+                <MIconButton
+                  to={`/customers/${job.customer_id}`}
+                  icon="user"
+                  label={t("gap.customer.title")}
+                  style={ICON}
+                />
+              </Tip>
             ) : null}
             <BillActions job={job} onOpen={setBill} />
           </>

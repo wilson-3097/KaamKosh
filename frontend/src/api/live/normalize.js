@@ -422,7 +422,7 @@ export function finishSay(response) {
             line: response.reply ?? null,
             commit_after_ms: Number.isFinite(response.held.commit_after_ms)
               ? response.held.commit_after_ms
-              : 10000,
+              : 5000,
           }
         : null,
     refused: receipt?.status === "failed" ? receipt.reason : null,

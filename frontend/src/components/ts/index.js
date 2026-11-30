@@ -2,6 +2,7 @@
 export { Avatar } from "./Avatar.jsx";
 export { CountdownRing } from "./CountdownRing.jsx";
 export { HeardText, heardPieces, SPAN_COLOR } from "./HeardText.jsx";
+export { HelpBulb, Tip } from "./HelpTip.jsx";
 export { Icon } from "./Icon.jsx";
 export { ICON_NODES } from "./iconNodes.js";
 export { Modal } from "./Modal.jsx";

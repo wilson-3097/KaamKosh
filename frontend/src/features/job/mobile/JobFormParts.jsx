@@ -6,6 +6,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api";
+import { HelpBulb, Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
@@ -149,9 +150,15 @@ function ProfitLine({ model }) {
   const color = isLoss(model.profit) ? LOSS_COLOR : "#15803d";
   return (
     <div data-row="profit" style={{ ...PROFIT, color }}>
-      <span>
-        {t(profitKey(model.profit, "job.profit", "job.loss"))}
-        {model.cost === null ? <span style={PROFIT_NOTE}>{t("bm.noCost")}</span> : null}
+      <span style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+        <span>
+          {t(profitKey(model.profit, "job.profit", "job.loss"))}
+          {model.cost === null ? <span style={PROFIT_NOTE}>{t("bm.noCost")}</span> : null}
+        </span>
+        <HelpBulb
+          text={t(model.cost === null ? "help.profit.nocost" : "help.profit")}
+          style={{ marginTop: "2px" }}
+        />
       </span>
       <span style={AMOUNT}>{profitMoney(model.profit)}</span>
     </div>
@@ -225,21 +232,23 @@ export function BillActions({ job, onOpen }) {
   if (!(job.total > 0)) return null;
   return (
     <>
-      <MIconButton
-        icon="send"
-        label={t("gap.pm.sendBill")}
-        title={t("gap.pm.sendBill")}
-        style={ICON}
-        onClick={() => onOpen("bill")}
-      />
-      {job.due_amount > 0 ? (
+      <Tip action text={t("help.send")}>
         <MIconButton
-          icon="clock"
-          label={t("gap.pm.remind")}
-          title={t("gap.pm.remind")}
+          icon="send"
+          label={t("gap.pm.sendBill")}
           style={ICON}
-          onClick={() => onOpen("remind")}
+          onClick={() => onOpen("bill")}
         />
+      </Tip>
+      {job.due_amount > 0 ? (
+        <Tip action text={t("help.remind")}>
+          <MIconButton
+            icon="clock"
+            label={t("gap.pm.remind")}
+            style={ICON}
+            onClick={() => onOpen("remind")}
+          />
+        </Tip>
       ) : null}
     </>
   );

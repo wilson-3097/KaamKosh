@@ -113,9 +113,8 @@ describe("Jobs", () => {
     await screen.findByText("Yesterday · Wed, Nov 25");
     expect(within(rowOf(9)).getByRole("img", { name: "Paid" })).toBeTruthy();
     expect(within(rowOf(9)).getByText("₹650")).toBeTruthy();
-    expect(within(rowOf(8)).getByRole("img", { name: "Pending" }).getAttribute("title")).toBe(
-      "Pending",
-    );
+    const pending = within(rowOf(8)).getByRole("img", { name: "Pending" });
+    expect(pending.getAttribute("title")).toBeNull();
     expect(within(rowOf(8)).queryByText("Pending")).toBeNull();
     expect(within(rowOf(8)).getByText("Mehta ji")).toBeTruthy();
     expect(within(rowOf(8)).getByText("Fitted a socket in the kitchen")).toBeTruthy();
@@ -145,6 +144,22 @@ describe("Jobs", () => {
       </LanguageProvider>,
     );
     expect(screen.getByRole("img", { name: "Part paid" })).toBeTruthy();
+  });
+
+  it.each([
+    ["received", "Paid", "Paid in full."],
+    ["partial", "Part paid", "Part paid. The rest is still due."],
+    ["pending", "Pending", "Not paid yet."],
+  ])("explains the %s icon in a bubble on a tap, with no native title", (payment, name, tip) => {
+    render(
+      <LanguageProvider initial="en">
+        <PayIcon payment={payment} />
+      </LanguageProvider>,
+    );
+    const icon = screen.getByRole("img", { name });
+    expect(icon.getAttribute("title")).toBeNull();
+    fireEvent.click(icon);
+    expect(screen.getByRole("tooltip").textContent).toBe(tip);
   });
 
   it("shows the pending banner with the total and the count, linking to Pending", async () => {

@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBackLink } from "@/components/ts/w/WBackLink.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
@@ -153,14 +154,18 @@ export default function WebShopJob({ now }) {
               </WBadge>
             ) : null}
             {job.confirm?.state === "awaiting" ? (
-              <WBadge tone="primary" icon="shield-check">
-                {t("w.board.awaitingOk")}
-              </WBadge>
+              <Tip text={t("help.status.awaiting")}>
+                <WBadge tone="primary" icon="shield-check">
+                  {t("w.board.awaitingOk")}
+                </WBadge>
+              </Tip>
             ) : null}
             {job.is_repeat ? (
-              <WBadge tone="neutral" icon="rotate-ccw">
-                {t("status.repeat")}
-              </WBadge>
+              <Tip text={t("help.status.repeat")}>
+                <WBadge tone="neutral" icon="rotate-ccw">
+                  {t("status.repeat")}
+                </WBadge>
+              </Tip>
             ) : null}
           </>
         }

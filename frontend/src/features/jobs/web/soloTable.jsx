@@ -2,11 +2,13 @@
 // the payment badge, the loading block and the load failure line.
 
 import { Link, useNavigate } from "react-router-dom";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WGroupRow, WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import RowDelete, { useCanDelete } from "@/features/job/web/RowDelete.jsx";
+import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayHeader, money } from "@/lib/format.js";
 import ProfitLine from "../ProfitLine.jsx";
@@ -29,31 +31,24 @@ const FAILED = {
 // Not drawn: a still block of the shape of what is loading.
 const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
 
+const PAY_BADGE = {
+  received: { tone: "success", icon: "wallet", key: "pay.paid" },
+  pending: { tone: "warning", icon: "clock", key: "pay.pending" },
+  partial: { tone: "warning", icon: "clock", key: "pay.partial" },
+};
+
 /** The mark of how a job was paid: Paid, Pending, or Part paid; nothing for a job with no payment. */
 export function PayBadge({ payment }) {
   const t = useT();
-  if (payment === "received") {
-    return (
-      <WBadge tone="success" icon="wallet">
-        {t("pay.paid")}
+  const look = PAY_BADGE[payment];
+  if (!look) return null;
+  return (
+    <Tip text={t(PAY_TIP[payment])}>
+      <WBadge tone={look.tone} icon={look.icon}>
+        {t(look.key)}
       </WBadge>
-    );
-  }
-  if (payment === "pending") {
-    return (
-      <WBadge tone="warning" icon="clock">
-        {t("pay.pending")}
-      </WBadge>
-    );
-  }
-  if (payment === "partial") {
-    return (
-      <WBadge tone="warning" icon="clock">
-        {t("pay.partial")}
-      </WBadge>
-    );
-  }
-  return null;
+    </Tip>
+  );
 }
 
 /** A still block where content is loading (role="status", nothing pulses). */

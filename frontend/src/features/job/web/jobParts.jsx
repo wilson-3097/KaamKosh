@@ -2,10 +2,12 @@
 // status badges, the key-value row, the Confirmed card and the Earlier visits card of the job
 // page, and the loading block and failure line of both pages.
 import { Avatar } from "@/components/ts/Avatar.jsx";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
+import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { useLang, useT } from "@/i18n/index.jsx";
 import { clock24, istDay, money, monthDay } from "@/lib/format.js";
 
@@ -77,9 +79,11 @@ export function StatusBadge({ status }) {
 export function LateBadge() {
   const t = useT();
   return (
-    <WBadge tone="danger" icon="triangle-alert">
-      {t("status.late")}
-    </WBadge>
+    <Tip text={t("help.status.late")}>
+      <WBadge tone="danger" icon="triangle-alert">
+        {t("status.late")}
+      </WBadge>
+    </Tip>
   );
 }
 
@@ -89,9 +93,11 @@ export function PaymentBadge({ payment }) {
   const look = PAYMENT[payment];
   if (!look) return null;
   return (
-    <WBadge tone={look.tone} icon={look.icon}>
-      {t(look.key)}
-    </WBadge>
+    <Tip text={t(PAY_TIP[payment])}>
+      <WBadge tone={look.tone} icon={look.icon}>
+        {t(look.key)}
+      </WBadge>
+    </Tip>
   );
 }
 

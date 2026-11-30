@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
@@ -11,6 +12,7 @@ import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
+import { PAY_TIP } from "@/features/jobs/payTip.js";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
@@ -186,11 +188,14 @@ function JobBody({
     job.due ? dueValue(lang, job.due) : null,
     complaint,
   ].filter(Boolean);
-  const chip = (tone, icon, word) => (
-    <MBadge tone={tone} icon={icon} style={CHIP}>
-      {word}
-    </MBadge>
-  );
+  const chip = (tone, icon, word, tip) => {
+    const badge = (
+      <MBadge tone={tone} icon={icon} style={CHIP}>
+        {word}
+      </MBadge>
+    );
+    return tip ? <Tip text={t(tip)}>{badge}</Tip> : badge;
+  };
 
   return (
     <>
@@ -216,13 +221,14 @@ function JobBody({
           manager ? (
             <>
               {job.customer_id ? (
-                <MIconButton
-                  to={`/customers/${job.customer_id}`}
-                  icon="user"
-                  label={t("gap.customer.title")}
-                  title={t("gap.customer.title")}
-                  style={ICON}
-                />
+                <Tip action text={t("help.customer")}>
+                  <MIconButton
+                    to={`/customers/${job.customer_id}`}
+                    icon="user"
+                    label={t("gap.customer.title")}
+                    style={ICON}
+                  />
+                </Tip>
               ) : null}
               <BillActions job={job} onOpen={onBill} />
             </>
@@ -233,15 +239,19 @@ function JobBody({
           <>
             {status ? chip(status.tone, status.icon, t(`status.${job.status}`)) : null}
             {job.confirm?.state === "awaiting"
-              ? chip("primary", "shield-check", t("gap.pm.awaiting"))
+              ? chip("primary", "shield-check", t("gap.pm.awaiting"), "help.status.awaiting")
               : null}
             {/* a manager reads the payment as the icon on the Bill row */}
             {payment && showMoney && !manager
-              ? chip(payment.tone, payment.icon, t(payment.key))
+              ? chip(payment.tone, payment.icon, t(payment.key), PAY_TIP[job.payment])
               : null}
-            {job.overdue ? chip("danger", "triangle-alert", t("status.late")) : null}
+            {job.overdue
+              ? chip("danger", "triangle-alert", t("status.late"), "help.status.late")
+              : null}
             {job.confirmed ? chip("success", "shield-check", t("status.confirmed")) : null}
-            {job.is_repeat ? chip("neutral", "rotate-ccw", t("status.repeat")) : null}
+            {job.is_repeat
+              ? chip("neutral", "rotate-ccw", t("status.repeat"), "help.status.repeat")
+              : null}
           </>
         }
       />

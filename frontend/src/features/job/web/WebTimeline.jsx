@@ -2,6 +2,7 @@
 // draws; the states it leaves out are marked "not drawn").
 import { useRef } from "react";
 import { Avatar } from "@/components/ts/Avatar.jsx";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -307,9 +308,11 @@ function UpdateEntry({ item, detail, last, now, decider }) {
           ) : null}
           {hasAmount ? <AmountChip item={item} /> : null}
           {pending ? (
-            <WBadge tone="warning" icon="indian-rupee">
-              {t("w.job.costRequest")}
-            </WBadge>
+            <Tip text={t("help.cost")}>
+              <WBadge tone="warning" icon="indian-rupee">
+                {t("w.job.costRequest")}
+              </WBadge>
+            </Tip>
           ) : null}
           {item.status ? <StatusBadge status={item.status} /> : null}
           {item.payment ? <PaymentBadge payment={item.payment} /> : null}

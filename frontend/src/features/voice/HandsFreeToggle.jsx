@@ -1,6 +1,7 @@
 // The Hands-free switch of the voice area, on the phone dock (light) and the web panel (dark): on, the app
 // listens for "Hey KaamKosh" and takes the next sentence with no tap. Draws nothing where the voice context
 // has no hands-free (a screen without a voice loop).
+import { HelpBulb } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -135,7 +136,14 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
   const t = useT();
   const hf = useVoice().handsFree;
   if (!hf) return null;
-  if (compact) return <CompactToggle hf={hf} t={t} />;
+  if (compact) {
+    return (
+      <>
+        <HelpBulb text={t("help.handsfree")} />
+        <CompactToggle hf={hf} t={t} />
+      </>
+    );
+  }
   const c = TONES[tone];
   const live = hf.on && hf.available && hf.mode === "wake" && hf.listening;
   return (

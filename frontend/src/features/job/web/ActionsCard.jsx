@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/api";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { isOwed } from "@/data/derive.js";
@@ -71,9 +72,11 @@ export default function ActionsCard({ detail }) {
       {canSend || canRemind || canMarkPaid ? (
         <div style={ROW}>
           {canSend ? (
-            <WButton icon="send" onClick={() => setDialog("bill")}>
-              {t("gap.pw.sendBill")}
-            </WButton>
+            <Tip action text={t("help.send")}>
+              <WButton icon="send" onClick={() => setDialog("bill")}>
+                {t("gap.pw.sendBill")}
+              </WButton>
+            </Tip>
           ) : null}
           {canMarkPaid ? (
             <WButton
@@ -86,16 +89,20 @@ export default function ActionsCard({ detail }) {
             </WButton>
           ) : null}
           {canRemind ? (
-            <WButton icon="clock" onClick={() => setDialog("remind")}>
-              {t("gap.pw.remind")}
-            </WButton>
+            <Tip action text={t("help.remind")}>
+              <WButton icon="clock" onClick={() => setDialog("remind")}>
+                {t("gap.pw.remind")}
+              </WButton>
+            </Tip>
           ) : null}
         </div>
       ) : null}
       {customerPage ? (
-        <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
-          {`${t("gap.customer.title")} ›`}
-        </Link>
+        <Tip action text={t("help.customer")}>
+          <Link to={`/customers/${job.customer_id}`} style={{ fontSize: "14px" }}>
+            {`${t("gap.customer.title")} ›`}
+          </Link>
+        </Tip>
       ) : null}
       {paid.isError ? (
         <span role="alert" style={{ fontSize: "14px", color: "var(--danger-text)" }}>

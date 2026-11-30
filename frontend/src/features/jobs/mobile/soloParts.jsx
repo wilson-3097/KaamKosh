@@ -4,6 +4,7 @@
 // en-imran-job and en-imran-pending.
 
 import { Link } from "react-router-dom";
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
@@ -11,6 +12,7 @@ import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { SERIF, TONE } from "@/components/ts/tokens.js";
 import { owedOf } from "@/data/derive.js";
+import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 import ProfitLine from "../ProfitLine.jsx";
@@ -174,15 +176,9 @@ export function PayIcon({ payment, size = 16 }) {
       />
     );
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      data-pay={payment}
-      style={{ display: "inline-flex", flex: "none" }}
-    >
+    <Tip text={t(PAY_TIP[payment])} role="img" aria-label={label} data-pay={payment}>
       {glyph}
-    </span>
+    </Tip>
   );
 }
 

@@ -4,6 +4,7 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { TONE } from "@/components/ts/tokens.js";
+import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
 import { useHeldLook, useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { phoneSurface } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
@@ -87,9 +88,12 @@ function HeldNote() {
           <span style={RING_NUMBER}>{held.secondsLeft}</span>
         </span>
         <div style={TEXTS}>
-          <span id={TITLE_ID} style={TITLE}>
-            {held.title}
-          </span>
+          <div style={TITLE_ROW}>
+            <span id={TITLE_ID} style={TITLE}>
+              {held.title}
+            </span>
+            <ReadbackBulb />
+          </div>
           <p style={LINE}>{held.line}</p>
           {handsFree ? (
             <span style={SMALL}>{held.hint}</span>

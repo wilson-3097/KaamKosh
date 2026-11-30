@@ -35,7 +35,7 @@ const HELD = {
   card: { kind: "saved", job: { id: 7, customer: "Sharma ji" }, can_undo: false },
   receipt: { status: "held", saved: false },
   heard: { text: "sharma ji ka fan badla paanch sau liye", spans: [] },
-  held: { id: "h1", line: { en: "Sharma ji: fan badla, ₹500." }, commit_after_ms: 10000 },
+  held: { id: "h1", line: { en: "Sharma ji: fan badla, ₹500." }, commit_after_ms: 5000 },
 };
 const SAVED = {
   mode: { speech: "none" },
@@ -192,7 +192,7 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     expect(document.body.style.pointerEvents).toBe("none");
     await answer(HELD);
     const card = within(noteOf("held"));
-    expect(card.getByText("Saving in 10 s")).toBeTruthy();
+    expect(card.getByText("Saving in 5 s")).toBeTruthy();
     expect(card.getByText("Sharma ji: fan badla, ₹500.")).toBeTruthy();
     expect(card.getByText("“sharma ji ka fan badla paanch sau liye”")).toBeTruthy();
     expectNothingBlocked();
@@ -230,7 +230,7 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     await readBack(mount());
     const save = button("Save now");
     await ahead(1200);
-    expect(within(noteOf("held")).getByText("Saving in 9 s")).toBeTruthy();
+    expect(within(noteOf("held")).getByText("Saving in 4 s")).toBeTruthy();
     expect(button("Save now")).toBe(save);
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
     fireEvent.click(save);

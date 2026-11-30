@@ -22,7 +22,7 @@ const HELD = {
   reply: { en: "Sharma ji, ₹500." },
   card: { kind: "saved", job: { id: 7 } },
   receipt: { status: "held", saved: false },
-  held: { id: "h1", line: { en: "Sharma ji, ₹500." }, commit_after_ms: 10000 },
+  held: { id: "h1", line: { en: "Sharma ji, ₹500." }, commit_after_ms: 5000 },
 };
 
 const later = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

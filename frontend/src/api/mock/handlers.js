@@ -65,7 +65,7 @@ const EDIT_FIELDS = new Set([
 ]);
 const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
 const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
-const HOLD_MS = 10000;
+const HOLD_MS = 5000;
 const HELD_GIVE_UP_MS = 120 * 1000;
 const MAX_AUDIO_BYTES = 800000;
 

@@ -1,9 +1,11 @@
 // The Bill card of the web job page (en-gap-web-job): the breakdown table with its Profit or Loss line (always drawn),
 // then the Subtotal, Discount, Total, Advance and Balance due rows. A price is changed in the job's Amount field.
+import { Tip } from "@/components/ts/HelpTip.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import BreakdownTable from "@/features/job/web/BreakdownTable.jsx";
 import { billModel } from "@/features/job/web/billModel.js";
+import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 
@@ -46,9 +48,11 @@ export default function BillCard({ detail }) {
         subtitle={t("bw.billSub")}
         action={
           badge ? (
-            <WBadge tone={badge.tone} icon={badge.icon}>
-              {t(badge.key)}
-            </WBadge>
+            <Tip text={t(PAY_TIP[model.state])}>
+              <WBadge tone={badge.tone} icon={badge.icon}>
+                {t(badge.key)}
+              </WBadge>
+            </Tip>
           ) : null
         }
       />

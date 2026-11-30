@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WFilterPill, WPillRow } from "@/components/ts/w/WFilters.jsx";
@@ -11,6 +10,7 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { useJobs, useMyWork } from "@/data/queries.js";
+import { StampBadge } from "@/features/mywork/StampBadge.jsx";
 import { passportAddress, useShareLink } from "@/features/mywork/useShareLink.js";
 import { ErrorLine } from "@/features/start/web/parts.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
@@ -40,20 +40,6 @@ const BLOCK = {
   background: "var(--surface-subtle)",
   border: "1px solid var(--line)",
 };
-
-/** The stamp of a row: employer attested (success) or self recorded (info). */
-function Stamp({ stamp }) {
-  const t = useT();
-  return stamp === "employer" ? (
-    <WBadge tone="success" icon="shield-check">
-      {t("stamp.employer")}
-    </WBadge>
-  ) : (
-    <WBadge tone="info" icon="user-check">
-      {t("stamp.self")}
-    </WBadge>
-  );
-}
 
 /** /my-work on a wide screen (web-raju-mywork). */
 export default function WebMyWork() {
@@ -176,7 +162,7 @@ export default function WebMyWork() {
                     <WTd>{pick.line(row.work)}</WTd>
                     <WTd>{monthDay(lang, row.at, { short: true })}</WTd>
                     <WTd>
-                      <Stamp stamp={row.stamp} />
+                      <StampBadge stamp={row.stamp} web />
                     </WTd>
                   </tr>
                 ))}

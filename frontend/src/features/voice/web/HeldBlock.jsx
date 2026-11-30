@@ -1,5 +1,6 @@
 import { CountdownRing } from "@/components/ts/index.js";
 import { DarkButton } from "@/components/ts/w/dark/DarkButton.jsx";
+import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
 import HeardBox from "./HeardBox.jsx";
 
 // en-gap-web-held: the read-back. Ring and number, "Saving in 4 s" with the spoken way out, what was
@@ -23,6 +24,7 @@ const NUMBER = {
   color: "#ffffff",
 };
 const TEXTS = { display: "flex", flexDirection: "column", gap: "2px" };
+const TITLE_ROW = { display: "flex", alignItems: "center", gap: "8px" };
 const TITLE = { fontSize: "18px", fontWeight: "600" };
 const HINT = { fontSize: "13px", color: "var(--on-shell-muted)" };
 const LINE = { margin: "0", fontSize: "15px", lineHeight: "1.5" };
@@ -49,7 +51,10 @@ export default function HeldBlock({ look, onAction }) {
           <span style={NUMBER}>{look.secondsLeft}</span>
         </span>
         <div style={TEXTS} role="status">
-          <span style={TITLE}>{look.title}</span>
+          <div style={TITLE_ROW}>
+            <span style={TITLE}>{look.title}</span>
+            <ReadbackBulb style={{ color: "var(--on-shell-muted)" }} />
+          </div>
           <span style={HINT}>{look.hint}</span>
         </div>
       </div>
