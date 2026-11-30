@@ -21,8 +21,10 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | # | Say (exact words) | Screen shows | Voice-over (recorded later) |
 |---|---|---|---|
 | 1 | (nothing; show busy hands, then the Jobs screen) | Jobs list, "Listening for "Hey KaamKosh"" | "Imran is an electrician. His hands are full of wire, so he just says it." |
-| 2 | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." (English backup line: "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 300. I charged 3,000, he paid 1,500.") Wait for the save, tap **Rathi ji**, tap the **Bill** row. | Read-back "For Rathi ji: work done, ₹3,000 total, ₹1,000 parts cost. ₹1,500 received, ₹1,500 due…". Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. Profit ₹2,000. Advance received ₹1,500. Balance due ₹1,500. | "One breath: the customer, two jobs and what each part cost, the bill, and what was paid. KaamKosh works out the profit and what is still due." |
+| 2 | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." (English backup line: "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 300. I charged 3,000, he paid 1,500.") Wait for the save. | Read-back "For Rathi ji: work done, ₹3,000 total, ₹1,000 parts cost. ₹1,500 received, ₹1,500 due…". | "One breath: the customer, two jobs and what each part cost, the bill, and what was paid." |
+| 2b | **Open and show (no talking).** Back to Jobs, tap **Rathi ji**, tap the **Bill** row. | Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. **Profit ₹2,000.** Advance received ₹1,500. **Balance due ₹1,500.** | "KaamKosh works out the profit and what is still due, from the parts he named." |
 | 3 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
+| 3b | **Open and show.** Tap **Verma ji**, tap the **Bill** row. | Four costs: fan ₹400, mixer ₹250, switch ₹60, geyser ₹900. Total cost ₹1,610 against ₹2,500. **Profit ₹890.** Balance due ₹2,500. | "Every part he bought is on the bill, so he sees what he really made." |
 | 4 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "Saved for Iqbal ji: work done, ₹700 charged, received." | "A new customer, one amount, paid in cash." |
 | 5 | **Edit by voice.** Right after it saves: "nahi, barah sau." | "Job (Iqbal ji): amount changed from ₹700 to ₹1,200." | "Said the wrong number? Just say the right one." |
 | 6 | **Edit on the job page.** Tap **Iqbal ji**, then: "Hey KaamKosh, parts cost 300." | "Job (Iqbal ji): parts cost changed from - to ₹300." Bill shows profit ₹900. | "On a job, he changes any field by saying it. No name needed: the page knows the job." |
@@ -39,6 +41,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 |---|---|---|---|
 | 13 | "Hey KaamKosh, mera aaj ka kaam." | "You have 3 open jobs: 141 Sharma ji, 143 Kohli ji, 138 Iyer ji." No money anywhere. | "Raju is a technician at a service centre. He sees only his own jobs, never the shop's money." |
 | 14 | "Hey KaamKosh, Kohli ji ki XUV700, steering rack kharab hai, naya lagana padega, saadhe teen hazaar ka kharcha hai." | "Saved on job 143 (Kohli ji, XUV700): finding, need." | "He needs a part. He says so, and the cost goes to the manager for approval." |
+| 14b | **Open and show.** Tap the **Kohli ji** job. | Job 143: finding "steering rack kharab", the ₹3,500 request waiting for the manager. No money of the shop is shown. | "The job page keeps what he found and what he asked for." |
 | 15 | (nothing; tap the **shield icon** (My work), then the work page) | My work and the Work Passport page | "Every confirmed job builds his Work Passport for the next employer." |
 
 ## C. Meena, manager, laptop. Log in 9000000002, OTP 2222 (replies show on screen, not spoken)
@@ -51,6 +54,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | 19 | **Edit by voice.** "Singh ji ka number 9876543210 hai." | "Job 135 (Singh ji, Bolero): phone number changed from - to 9876543210." | "She fixes a detail by saying it." |
 | 20 | **Remove by voice.** "Verma ji ki Activa ka job galti se bana, hata do." Then: "undo." | "Job 144 (Verma ji, Activa) removed. Say undo to bring it back." Then "The job is back." | "Removes a job by name, and brings it back." |
 | 21 | "Sab theek hai." | "2 jobs confirmed." | "And approves the finished work in one word." |
+| 21b | **Open and show.** Open **Kohli ji** (job 143), then tap the **Bill** row. | Estimate ₹3,500 approved, the change list shows who approved it and when. Cost and profit of the job are in the Bill. | "Everything she approved is on the job, with the history." |
 | 22 | On **Ask**: "Is mahine kitna kamaya?" Then: "Is mahine kisne kitne job kiye?" Then: "Kiska paisa baaki hai?" | "November: billed ₹11,950 across 10 jobs. My cost ₹2,770, profit ₹9,180." "November: most from Deepak, ₹6,600 from 4 jobs." "₹2,800 pending, on 3 jobs." | "Questions about the shop's money, answered from the real jobs." |
 
 ## D. A new user, phone. Log out
