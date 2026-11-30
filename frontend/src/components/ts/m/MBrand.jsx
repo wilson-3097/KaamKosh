@@ -1,5 +1,5 @@
 // The brand mark and the dark header of the signed-out pages. Lifted from en-login.
-import { Icon } from "@/components/ts/Icon.jsx";
+import { LogoGlyph } from "@/components/ts/LogoGlyph.jsx";
 import { SERIF } from "@/components/ts/tokens.js";
 import { useT } from "@/i18n/index.jsx";
 
@@ -29,7 +29,7 @@ const TAGLINE = { fontSize: "16px", color: "var(--on-shell-muted)" };
 export function BrandMark40() {
   return (
     <span style={MARK}>
-      <Icon name="mic" size={22} stroke="#ffffff" strokeWidth={2} />
+      <LogoGlyph size={26} />
     </span>
   );
 }

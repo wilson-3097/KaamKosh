@@ -792,15 +792,15 @@ describe("brand", () => {
     const { unmount, container } = draw(<BrandHeader />);
     expect(screen.getByText("KaamKosh")).toBeTruthy();
     expect(screen.getByText("Manage work, remember work, prove work")).toBeTruthy();
-    expect(iconsIn(container)).toEqual(["mic"]);
+    expect(container.querySelector("svg")).toBeTruthy();
     unmount();
     draw(<BrandHeader />, { lang: "hi" });
     expect(screen.getByText("काम संभालें, काम याद रखें, काम साबित करें")).toBeTruthy();
   });
 
-  it("the mark is the mic", () => {
+  it("the mark is a mic with a rupee coin", () => {
     const { container } = draw(<BrandMark40 />);
-    expect(iconsIn(container)).toEqual(["mic"]);
+    expect(container.querySelectorAll("svg circle")).toHaveLength(1);
   });
 });
 

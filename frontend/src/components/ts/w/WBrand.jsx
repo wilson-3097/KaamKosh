@@ -1,7 +1,7 @@
 // The KaamKosh mark and word. Three near-duplicates, kept apart: 32 in the dark top nav
 // (en-web-imran-jobs), 36 on the auth hero (en-web-login), 28 on the public work page
 // (en-web-passport, followed there by the page's own "· Work record").
-import { Icon } from "@/components/ts/Icon.jsx";
+import { LogoGlyph } from "@/components/ts/LogoGlyph.jsx";
 
 const ROW = { display: "flex", alignItems: "center", gap: "10px" };
 const MARK_32 = {
@@ -35,7 +35,7 @@ export function WBrandMark({ size = 32, label, children }) {
   return (
     <div style={ROW}>
       <span style={look.mark}>
-        <Icon name="mic" size={look.icon} stroke="#ffffff" strokeWidth={2} />
+        <LogoGlyph size={look.icon + 6} />
       </span>
       <span style={look.word}>{label}</span>
       {children}
