@@ -456,6 +456,33 @@ describe("replyLook", () => {
     expect(countKind([], null)).toBe("open");
   });
 
+  it("an undo that brings a removed job back is titled Restored, in every language", () => {
+    // What the server's undo sends when a removed job comes back: the done card of any undo, and this sentence.
+    const back = clone("removed");
+    back.reply = { hi: "जॉब वापस आ गया।", en: "The job is back." };
+    const restored = (lang, platform = "phone") =>
+      look("removed", platform, lang, { response: back });
+    expect(replyId({ response: back, team: true })).toBe("restored");
+    const en = restored("en");
+    expect([en.title, en.tone, en.icon, en.line]).toEqual([
+      "Restored",
+      "success",
+      "undo-2",
+      "The job is back.",
+    ]);
+    expect(ids(en)).toEqual(["ok"]);
+    expect(restored("en", "web").title).toBe("Restored");
+    expect(restored("hi").title).toBe("वापस ला दिया");
+    for (const lang of ["kn", "bn", "ta"]) {
+      expect(restored(lang).title, lang).toBe(translate(lang, "reply.title.restored"));
+      expect(restored(lang).title, lang).not.toBe("Restored");
+      expect(restored(lang).title, lang).not.toBe(look("removed", "phone", lang).title);
+    }
+    // An undo that removed something keeps its title.
+    expect(look("removed").title).toBe("Removed");
+    expect(look("removed", "phone", "hi").title).toBe("हटा दिया");
+  });
+
   it("works without a receipt", () => {
     const without = (name, more = {}) => {
       const response = clone(name);

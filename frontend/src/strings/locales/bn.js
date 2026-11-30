@@ -235,6 +235,7 @@ export default {
   "reply.title.which_job": "কোন জব?",
   "reply.title.ask": "জিজ্ঞেস করুন",
   "reply.title.removed": "সরানো হয়েছে",
+  "reply.title.restored": "ফিরিয়ে আনা হয়েছে",
   "reply.title.confirmed": "পাকা হয়েছে",
   "reply.title.done": "হয়ে গেছে",
   "reply.title.manager_only": "শুধু ম্যানেজার",

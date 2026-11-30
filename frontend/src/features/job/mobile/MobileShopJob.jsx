@@ -17,6 +17,7 @@ import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { money, plateLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { changeRows } from "../changeLog.js";
 import { rememberDecide } from "../returnFocus.js";
 import AssignSheet from "./AssignSheet.jsx";
 import FieldEditSheet from "./FieldEditSheet.jsx";
@@ -278,12 +279,12 @@ function JobBody({
             onSendBack={onSendBack}
           />
         </JobRow>
-        {(detail.log ?? []).length > 0 ? (
+        {changeRows(detail.log).length > 0 ? (
           <JobRow
             name="changes"
             icon="history"
             label={t("gap.pm.changes")}
-            side={<RowCount n={detail.log.length} />}
+            side={<RowCount n={changeRows(detail.log).length} />}
           >
             <ChangesCard detail={detail} />
           </JobRow>

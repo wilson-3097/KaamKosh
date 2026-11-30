@@ -24,6 +24,7 @@ import {
   weekdayDate,
 } from "@/lib/format.js";
 import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
+import { changeLabel, changeRows, changeValue } from "../changeLog.js";
 
 // Rows inside an open JobRow: no card of their own (owner, 30 Nov: smaller and more compact).
 const CARD = { display: "flex", flexDirection: "column" };
@@ -250,15 +251,23 @@ export function ConfirmButton({ job }) {
   const { present } = useVoice();
   const confirm = useConfirmJob();
   if (job.confirm?.state !== "awaiting") return null;
+  const offline = confirm.error?.code === "network";
   return (
-    <MButton
-      variant="primary"
-      icon="shield-check"
-      busy={confirm.isPending}
-      onClick={() => confirm.mutate(job.id, { onSuccess: (response) => present(response) })}
-    >
-      {t("gap.pm.confirm")}
-    </MButton>
+    <>
+      <MButton
+        variant="primary"
+        icon="shield-check"
+        busy={confirm.isPending}
+        onClick={() => confirm.mutate(job.id, { onSuccess: (response) => present(response) })}
+      >
+        {t("gap.pm.confirm")}
+      </MButton>
+      {confirm.isError ? (
+        <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
+          {offline ? t("reply.network") : t("err.tryAgain")}
+        </MErrorLine>
+      ) : null}
+    </>
   );
 }
 
@@ -267,29 +276,11 @@ const LOG_ROW = { display: "flex", gap: "10px", padding: "6px 0" };
 const LOG_TIME = { flex: "none", width: "52px", fontSize: "13px", color: "var(--ink-muted)" };
 const LOG_BODY = { flex: "1", display: "flex", flexDirection: "column", gap: "2px" };
 
-/** A logged value as a person reads it: money, the status and payment words, else as stored. */
-export function logValue(t, field, value) {
-  if (value === null || value === undefined || value === "") return null;
-  if (field === "amount") {
-    const n = Number(value);
-    return Number.isFinite(n) ? money(n) : String(value);
-  }
-  if (field === "status") {
-    const key = `status.${value}`;
-    return t(key) === key ? String(value) : t(key);
-  }
-  if (field === "payment") {
-    const key = `pay.${value}`;
-    return t(key) === key ? String(value) : t(key);
-  }
-  return String(value);
-}
-
 /** The Changes list: who changed what, before to after, and the sentence it was said in. */
 export function ChangesCard({ detail }) {
   const t = useT();
   const { lang } = useLang();
-  const log = detail.log ?? [];
+  const log = changeRows(detail.log);
   if (log.length === 0) return null;
   const said = new Map();
   for (const item of detail.timeline ?? []) {
@@ -298,10 +289,9 @@ export function ChangesCard({ detail }) {
   return (
     <div style={LOG} data-part="changes">
       {log.map((row) => {
-        const labelKey = `reply.fact.${row.field}`;
-        const label = t(labelKey) === labelKey ? row.field : t(labelKey);
-        const before = logValue(t, row.field, row.before);
-        const after = logValue(t, row.field, row.after);
+        const label = changeLabel(t, row);
+        const before = changeValue(t, lang, row.field, row.before);
+        const after = changeValue(t, lang, row.field, row.after);
         const change =
           before === null ? `${label} ${after ?? ""}` : `${label} ${before} → ${after ?? ""}`;
         const sentence = row.update_id != null ? said.get(row.update_id) : null;

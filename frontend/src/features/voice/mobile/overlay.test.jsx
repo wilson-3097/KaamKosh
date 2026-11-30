@@ -53,9 +53,10 @@ function tree(name, value, lang) {
   );
 }
 
-function show(name, { value = {}, lang = "en", team = true } = {}) {
+// `detail`: Details was tapped on the small note, so a save or a short message is drawn here in full.
+function show(name, { value = {}, lang = "en", team = true, detail = false } = {}) {
   world.team = team;
-  return render(tree(name, value, lang));
+  return render(tree(name, detail ? { detailOpen: true, ...value } : value, lang));
 }
 
 const button = (name) => screen.getByRole("button", { name });
@@ -70,14 +71,41 @@ async function tapScrim() {
 }
 
 describe("one sheet across the loop", () => {
-  it("keeps the same dialog from the explainer to the reply", () => {
+  it("keeps the same dialog from the explainer through listening and saving to an answer", () => {
     const view = show("permission");
     const dialog = screen.getByRole("dialog");
-    for (const name of ["listening18", "thinking", "saved-shop"]) {
+    for (const name of ["listening18", "thinking", "history-shop"]) {
       view.rerender(tree(name, {}, "en"));
       expect(screen.getByRole("dialog")).toBe(dialog);
     }
-    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
+  });
+
+  it("closes for the read-back and for a short reply: those are the note's, above the mic", () => {
+    const view = show("thinking");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    for (const name of [
+      "held",
+      "held-saving",
+      "saved-shop",
+      "not_heard",
+      "removed",
+      "held-cancelled",
+    ]) {
+      view.rerender(tree(name, {}, "en"));
+      expect(screen.queryByRole("dialog"), name).toBeNull();
+      expect(document.querySelector('[data-part="scrim"]'), name).toBeNull();
+    }
+  });
+
+  it("opens again as the full view of a short reply once Details is asked for", () => {
+    const view = show("saved-shop");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    view.rerender(tree("saved-shop", { detailOpen: true }, "en"));
+    expect(screen.getByRole("dialog", { name: "Saved" })).toBeTruthy();
+    // The read-back has no full view: it is answered where it stands.
+    view.rerender(tree("held", { detailOpen: true }, "en"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("draws nothing at rest", () => {
@@ -98,17 +126,17 @@ describe("one sheet across the loop", () => {
     opener.remove();
   });
 
-  it("returns to the dock's Speak button when the opener is gone (Send, then OK)", async () => {
+  it("returns to the dock's Speak button when the opener is gone (Send, then the read-back)", async () => {
     const speak = document.createElement("button");
     speak.setAttribute("data-dock-primary", "");
     const send = document.createElement("button");
     document.body.append(speak, send);
     send.focus();
     const view = show("idle");
-    view.rerender(tree("saved-shop", {}, "en"));
+    view.rerender(tree("thinking", {}, "en"));
     screen.getByRole("dialog");
     send.remove();
-    view.rerender(tree("idle", {}, "en"));
+    view.rerender(tree("held", {}, "en"));
     await waitFor(() => expect(document.activeElement).toBe(speak));
     speak.remove();
   });
@@ -224,9 +252,9 @@ describe("every reply", () => {
 
   for (const lang of ["en", "hi"]) {
     for (const name of Object.keys(FIXTURES)) {
-      it(`draws ${name} in ${lang}: head, line and buttons`, () => {
+      it(`draws ${name} in ${lang} in the sheet: head, line and buttons`, () => {
         const look = lookOf(name, lang);
-        show(name, { lang, team: FIXTURES[name].team });
+        show(name, { lang, team: FIXTURES[name].team, detail: true });
         const dialog = screen.getByRole("dialog", { name: look.title });
         expect(within(dialog).getByText(look.title)).toBeTruthy();
         if (look.line) expect(dialog.textContent).toContain(look.line);
@@ -251,7 +279,7 @@ describe("every reply", () => {
 describe("buttons call the voice loop", () => {
   it("Undo and OK", () => {
     const voice = { undo: vi.fn(), dismiss: vi.fn() };
-    show("saved-shop", { value: voice });
+    show("saved-shop", { value: voice, detail: true });
     fireEvent.click(button("Undo"));
     expect(voice.undo).toHaveBeenCalledTimes(1);
     fireEvent.click(button("OK"));
@@ -269,7 +297,7 @@ describe("buttons call the voice loop", () => {
 
   it("Type opens the text box, Speak listens again", () => {
     const voice = { dismiss: vi.fn(), openTyping: vi.fn(), startListening: vi.fn() };
-    show("not_heard", { value: voice });
+    show("not_heard", { value: voice, detail: true });
     fireEvent.click(button("Type"));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     expect(voice.openTyping).toHaveBeenCalledTimes(1);
@@ -279,7 +307,7 @@ describe("buttons call the voice loop", () => {
 
   it("Retry resends", () => {
     const voice = { retry: vi.fn() };
-    show("network", { value: voice });
+    show("network", { value: voice, detail: true });
     expect(
       screen.getByText("Your recording is kept. Retry sends the same recording again."),
     ).toBeTruthy();
@@ -287,11 +315,17 @@ describe("buttons call the voice loop", () => {
     expect(voice.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("a scrim tap closes a reply", async () => {
-    const voice = { dismiss: vi.fn() };
-    show("saved-shop", { value: voice });
-    await tapScrim();
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  it("a scrim tap closes an answer, and the full view of a save", async () => {
+    for (const [name, detail] of [
+      ["history-shop", false],
+      ["saved-shop", true],
+    ]) {
+      const voice = { dismiss: vi.fn() };
+      show(name, { value: voice, detail });
+      await tapScrim();
+      expect(voice.dismiss, name).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 });
 
@@ -331,17 +365,17 @@ describe("pick rows", () => {
 describe("Speaking row", () => {
   it("shows only while speaking and stops on tap", () => {
     const voice = { stopSpeaking: vi.fn() };
-    const view = show("saved-shop", { value: { ...voice, speaking: true } });
+    const view = show("saved-shop", { value: { ...voice, speaking: true }, detail: true });
     fireEvent.click(button("Speaking · tap to stop"));
     expect(voice.stopSpeaking).toHaveBeenCalledTimes(1);
-    view.rerender(tree("saved-shop", { speaking: false }, "en"));
+    view.rerender(tree("saved-shop", { speaking: false, detailOpen: true }, "en"));
     expect(screen.queryByText("Speaking · tap to stop")).toBeNull();
   });
 });
 
-describe("saved facts", () => {
+describe("saved facts, in the full view", () => {
   it("a shop save: job, finding, need, estimate with its suffix, status badge", () => {
-    show("saved-shop");
+    show("saved-shop", { detail: true });
     expect(screen.getByText("141 · Sharma ji · Swift")).toBeTruthy();
     expect(screen.getByText("aage ke brake pad ghis gaye hain")).toBeTruthy();
     expect(screen.getByText("naye lagane padenge")).toBeTruthy();
@@ -350,7 +384,7 @@ describe("saved facts", () => {
   });
 
   it("a solo save: customer, finding, work, amount, Paid badge", () => {
-    show("saved-solo", { team: false });
+    show("saved-solo", { team: false, detail: true });
     expect(screen.getByText("Customer")).toBeTruthy();
     expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
     expect(screen.getByText("Paid")).toBeTruthy();
@@ -358,7 +392,7 @@ describe("saved facts", () => {
   });
 
   it("a new job draws chips", () => {
-    show("new_job");
+    show("new_job", { detail: true });
     expect(screen.getByText("Job 142 made")).toBeTruthy();
     expect(screen.getByText("New")).toBeTruthy();
   });

@@ -27,6 +27,7 @@ const BASE = {
   which_job: ["info", "circle-help", "19", []],
   ask: ["info", "message-circle", "19", ["ok", "open_ask"]],
   removed: ["neutral", "undo-2", "19", ["ok"]],
+  restored: ["success", "undo-2", "19", ["ok"]],
   confirmed: ["success", "shield-check", "19", ["undo?", "ok"]],
   done: ["success", "check", "19", ["undo?", "ok"]],
   manager_only: ["neutral", "lock", "18", ["ok"]],
@@ -93,6 +94,9 @@ const REFUSAL_IDS = new Set([
   "drifted",
 ]);
 const NEXT_CHIPS = new Set(["say", "choose", "open_job", "open_chat", "ask_manager"]);
+// An undo that brought a removed job back. Its card and receipt are those of an undo that removed something.
+// shortcut: keyed on the server's own sentence (applyUndo), upgrade when the receipt says what came back
+const RESTORED_LINE = "The job is back.";
 
 const SAVED_IDS = new Set(["new_job", "no_amount", "two_amounts", "correction", "saved"]);
 const HEARD_IDS = new Set(["history", "pending_answer", "count", "answer", "ask", "new_job"]);
@@ -200,7 +204,9 @@ export function replyId({ response = null, localError = null, team = false, endi
   }
   if (response.intent === "ask_hisaab" && !failed) return "ask";
   if (card?.kind === "done") {
-    if (response.intent === "undo") return "removed";
+    if (response.intent === "undo") {
+      return response.reply?.en === RESTORED_LINE ? "restored" : "removed";
+    }
     if (response.intent === "confirm_jobs") return "confirmed";
     return "done";
   }

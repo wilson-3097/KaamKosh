@@ -193,6 +193,19 @@ describe("VoiceDock", () => {
     expect(screen.queryByRole("button", { name: "Speak instead" })).toBeNull();
   });
 
+  it("draws the voice note first, right above the controls, in the resting dock and in the text dock", () => {
+    for (const value of [undefined, { inputMode: "text" }]) {
+      const { container, unmount } = show(<Dock />, { name: "held", value });
+      const note = container.querySelector("[data-voice-note]");
+      expect(note).not.toBeNull();
+      expect(container.firstElementChild).toBe(note);
+      expect(container.querySelector("[data-dock]").previousElementSibling).toBe(note);
+      unmount();
+    }
+    const { container } = show(<Dock />);
+    expect(container.querySelector("[data-voice-note]")).toBeNull();
+  });
+
   it("speaks Hindi", () => {
     const view = show(<Dock />, { lang: "hi" });
     expect(screen.getByRole("button", { name: "लिखें" })).toBeTruthy();

@@ -10,7 +10,8 @@ import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
-import { BillCard, ChangesCard, logValue } from "./JobFormParts.jsx";
+import { changeValue } from "../changeLog.js";
+import { BillCard, ChangesCard } from "./JobFormParts.jsx";
 import MobileShopJob from "./MobileShopJob.jsx";
 
 const world = vi.hoisted(() => ({ me: null }));
@@ -236,8 +237,38 @@ describe("ChangesCard", () => {
   it("draws nothing without a log; a new value has no arrow", () => {
     const none = render(inLang(<ChangesCard detail={detail({ detail: { log: [] } })} />));
     expect(none.container.querySelector('[data-part="changes"]')).toBeNull();
-    expect(logValue(T, "amount", null)).toBeNull();
-    expect(logValue(T, "amount", "450")).toBe("₹450");
+    expect(changeValue(T, "en", "amount", null)).toBeNull();
+    expect(changeValue(T, "en", "amount", "450")).toBe("₹450");
+  });
+
+  it("words every column as the job page does: no column name, id or timestamp reaches the list", () => {
+    const row = (id, field, before, after) => ({
+      id,
+      update_id: null,
+      field,
+      before,
+      after,
+      by: "Meena",
+      by_hi: "मीना",
+      at: "2020-01-01T10:30:00.000Z",
+    });
+    const log = [
+      row(1, "diagnosis", null, "tyre mein hawa kam"),
+      row(2, "due_date", "2020-01-02", "2020-01-05"),
+      row(3, "assigned_to", "4", "6"),
+      row(4, "deleted_at", null, "2020-01-01T10:29:00.000Z"),
+      row(5, "internal_flag", null, "1"),
+    ];
+    const { container } = render(inLang(<ChangesCard detail={detail({ detail: { log } })} />));
+    const rows = [...container.querySelectorAll("[data-change]")].map((el) => el.textContent);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toContain("Meena · Finding tyre mein hawa kam");
+    expect(rows[1]).toContain("Meena · Due Jan 2 → Jan 5");
+    expect(rows[2]).toContain("Meena · With");
+    expect(rows[3]).toContain("Meena · Removed");
+    const text = container.textContent;
+    for (const raw of ["diagnosis", "due_date", "assigned_to", "deleted_at", "T10:29", "internal"])
+      expect(text).not.toContain(raw);
   });
 });
 

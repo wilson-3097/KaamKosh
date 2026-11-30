@@ -92,6 +92,7 @@ function ProfileForm({ wide }) {
   const { me, setProfile } = useSession();
   const query = useQuery({ queryKey: KEYS.profile, queryFn: () => api.profile() });
   const [draft, setDraft] = useState(null);
+  const [touched, setTouched] = useState(() => new Set());
   const [state, setState] = useState("idle");
   const file = useRef(null);
   // The form starts from what the server has, once. Whatever is missing, or if the read failed, the form
@@ -110,6 +111,7 @@ function ProfileForm({ wide }) {
 
   const set = (key, value) => {
     setDraft({ ...draft, [key]: value });
+    setTouched((keys) => new Set(keys).add(key));
     setState("idle");
   };
   async function pick(event) {
@@ -127,11 +129,17 @@ function ProfileForm({ wide }) {
     if (!draft.name.trim()) return;
     setState("saving");
     try {
-      const { mobile: _mobile, ...body } = draft;
+      const { mobile: _mobile, ...all } = draft;
+      // A read that failed left the fields blank, and a blank sent is a blank saved: only what was typed goes.
+      const unread = query.isError && !query.data;
+      const body = unread
+        ? Object.fromEntries(Object.entries(all).filter(([key]) => touched.has(key)))
+        : all;
       const saved = await api.saveProfile(body);
       queryClient.setQueryData(KEYS.profile, saved);
       setProfile(saved);
       setDraft({ ...EMPTY, ...clean(saved) });
+      setTouched(new Set());
       setState("saved");
     } catch {
       setState("failed");

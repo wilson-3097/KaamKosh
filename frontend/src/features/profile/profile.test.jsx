@@ -63,6 +63,20 @@ describe("ProfilePage", () => {
     expect(world.setProfile).toHaveBeenCalled();
   });
 
+  it("after a failed read, a save sends only what was typed, so the saved profile is not wiped", async () => {
+    vi.spyOn(api, "profile").mockRejectedValue(new Error("down"));
+    const save = vi
+      .spyOn(api, "saveProfile")
+      .mockResolvedValue({ name: "Imran", mobile: null, address: "Rohini", areas: "Pitampura" });
+    show();
+    fireEvent.change(await screen.findByLabelText("Address"), { target: { value: "Rohini" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(save).toHaveBeenCalledWith({ address: "Rohini" });
+    // the saved profile the server answers with is now what the form shows
+    expect(screen.getByLabelText("Areas you work in").value).toBe("Pitampura");
+  });
+
   it("still shows the form when the read fails, or comes back with nothing", async () => {
     vi.spyOn(api, "profile").mockRejectedValue(new Error("down"));
     show();

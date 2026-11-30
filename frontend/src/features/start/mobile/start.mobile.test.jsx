@@ -256,6 +256,15 @@ describe("MobileSignupName", () => {
     expect(here.state).toEqual({ name: "Asha", mobile: "9111111111", otp: "4821" });
   });
 
+  it("tapping the Language caption changes nothing: it is not a label of the first chip", () => {
+    show("/signup", { lang: "en" });
+    fireEvent.click(screen.getByText("Language"));
+    const chosen = screen
+      .getAllByRole("radio")
+      .find((chip) => chip.getAttribute("aria-checked") === "true");
+    expect(chosen?.getAttribute("lang")).toBe("en");
+  });
+
   it("a bad number and a server error each get their own line", async () => {
     adapt({
       signup: () => {

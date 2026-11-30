@@ -235,6 +235,7 @@ export default {
   "reply.title.which_job": "ಯಾವ ಜಾಬ್?",
   "reply.title.ask": "ಕೇಳಿ",
   "reply.title.removed": "ತೆಗೆದಿದೆ",
+  "reply.title.restored": "ಮರಳಿ ಬಂದಿದೆ",
   "reply.title.confirmed": "ಖಚಿತ",
   "reply.title.done": "ಮುಗಿದಿದೆ",
   "reply.title.manager_only": "ಮ್ಯಾನೇಜರ್ ಮಾತ್ರ",

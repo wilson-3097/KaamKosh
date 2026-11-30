@@ -18,6 +18,18 @@ export function surfaceKind({ phase, response, localError, ending }) {
 }
 
 /**
+ * Where the phone draws the surface: "note" is the small card above the mic row (VoiceNote: nothing behind it is
+ * blocked), "sheet" the bottom sheet (VoiceOverlay), null nothing. A read-back is always a note. A save or a short
+ * message is a note until Details opens its full sheet (`voice.detailOpen`).
+ */
+export function phoneSurface(voice) {
+  const kind = surfaceKind(voice);
+  if (kind === "held") return "note";
+  if (kind === "saved" || kind === "message") return voice.detailOpen ? "sheet" : "note";
+  return kind === null ? null : "sheet";
+}
+
+/**
  * Closing the open surface (scrim tap, Escape): while listening it stops AND sends, while the API
  * works it waits, anything else on show is dismissed.
  */

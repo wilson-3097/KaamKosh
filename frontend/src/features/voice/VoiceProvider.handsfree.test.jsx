@@ -199,6 +199,40 @@ describe("hands-free", () => {
     expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
   });
 
+  it("while a read-back waits a spoken haan saves it at once", async () => {
+    const { hook, wakes } = setup();
+    const saved = {
+      mode: { speech: "none" },
+      intent: "update_job",
+      reply: { en: "Saved. Sharma ji, ₹500." },
+      card: { kind: "saved", job: { id: 7 } },
+      receipt: { status: "saved", saved: true },
+    };
+    apiMock.say.mockResolvedValue(HELD);
+    apiMock.commitHeld.mockResolvedValue({
+      status: "committed",
+      outcome: "saved",
+      response: saved,
+    });
+    await turnOn(hook);
+    await act(async () => {
+      wakes[0].opts.onWake("Sharma ji ka fan badla 500 liye");
+      await later(0);
+    });
+    await act(async () => {
+      await later(450);
+    });
+    const waiting = wakes.at(-1);
+    expect(waiting.opts.mode).toBe("cancel");
+    await act(async () => {
+      waiting.opts.onConfirm();
+      await later(0);
+    });
+    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.cancelHeld).not.toHaveBeenCalled();
+    expect(hook.result.current.response).toBe(saved);
+  });
+
   it("a mic that needs a tap says so; the next tap anywhere tries again", async () => {
     const { hook, wakes } = setup({ permission: "prompt" });
     await turnOn(hook);

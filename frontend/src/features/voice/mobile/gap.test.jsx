@@ -18,7 +18,23 @@ import VoiceOverlay from "./VoiceOverlay.jsx";
 
 afterEach(cleanup);
 
-function show(name, value = {}, ui = <VoiceOverlay />, lang = "en") {
+// The phone's two voice surfaces as MobileShell draws them: the sheet, and the dock with the note above its mic.
+const PHONE = (
+  <>
+    <VoiceOverlay />
+    <Dock />
+  </>
+);
+const HANDS_FREE = {
+  on: true,
+  available: true,
+  mode: "cancel",
+  listening: true,
+  heard: "",
+  error: null,
+};
+
+function show(name, value = {}, ui = PHONE, lang = "en") {
   return render(
     <LanguageProvider initial={lang}>
       <MemoryRouter initialEntries={["/jobs"]}>
@@ -30,30 +46,50 @@ function show(name, value = {}, ui = <VoiceOverlay />, lang = "en") {
   );
 }
 const button = (name) => screen.getByRole("button", { name });
+const noteOf = (kind) => document.querySelector(`[data-voice-note="${kind}"]`);
+const HINT = "Say “haan” to save now, “nahi” to cancel";
 
-describe("the read-back card", () => {
-  it("counts down, with the heard words, and its two buttons", () => {
+describe("the read-back note", () => {
+  it("counts down above the mic: the sentence, what was heard on one line, and its two buttons", () => {
     const voice = { saveHeld: vi.fn(), cancelHeld: vi.fn(), dismiss: vi.fn() };
     show("held", voice);
-    expect(screen.getByText("Saving in 4 s")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Saving in 4 s" })).toBeTruthy();
-    expect(screen.getByText("Say “haan” to save now, “nahi” to cancel")).toBeTruthy();
-    expect(screen.getByText("Heard")).toBeTruthy();
+    const card = within(noteOf("held"));
+    expect(card.getByText("Saving in 4 s")).toBeTruthy();
+    expect(card.getByRole("img", { name: "Saving in 4 s" })).toBeTruthy();
+    expect(card.getByText("4")).toBeTruthy();
+    expect(
+      card.getByText("Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete."),
+    ).toBeTruthy();
+    const heard = card.getByText(/^“Sharma ji ki Swift, naye brake pad laga diye/);
+    expect([heard.style.whiteSpace, heard.style.textOverflow]).toEqual(["nowrap", "ellipsis"]);
+    // Hands-free is off: nothing would hear a spoken answer, so the note does not ask for one.
+    expect(screen.queryByText(HINT)).toBeNull();
+    for (const name of ["Cancel", "Save now"]) expect(button(name).style.height).toBe("40px");
     fireEvent.click(button("Save now"));
     fireEvent.click(button("Cancel"));
     expect(voice.saveHeld).toHaveBeenCalledTimes(1);
     expect(voice.cancelHeld).toHaveBeenCalledTimes(1);
+    expect(voice.dismiss).not.toHaveBeenCalled();
   });
 
-  it("is not closed by a tap beside it, and its buttons stop while it works", () => {
-    const voice = { dismiss: vi.fn(), saveHeld: vi.fn() };
-    const { container } = show("held-saving", voice);
+  it("with hands-free on it says how to answer aloud, and leaves the heard words out", () => {
+    show("held", { handsFree: { ...HANDS_FREE, set: vi.fn() } });
+    expect(within(noteOf("held")).getByText(HINT)).toBeTruthy();
+    expect(screen.queryByText(/^“Sharma ji ki Swift/)).toBeNull();
+  });
+
+  it("blocks nothing: no scrim, no dialog, the mic in reach; its buttons stop while it works", () => {
+    const voice = { dismiss: vi.fn(), saveHeld: vi.fn(), startListening: vi.fn() };
+    show("held-saving", voice);
     expect(screen.getByText("Saving…")).toBeTruthy();
     expect(button("Save now").disabled).toBe(true);
     expect(button("Cancel").disabled).toBe(true);
-    fireEvent.click(
-      container.querySelector('[class*="scrim"], [data-part="scrim"]') ?? document.body,
-    );
+    fireEvent.click(button("Save now"));
+    expect(voice.saveHeld).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector('[data-part="scrim"]')).toBeNull();
+    fireEvent.click(button("Speak"));
+    expect(voice.startListening).toHaveBeenCalledTimes(1);
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
 
@@ -87,9 +123,31 @@ describe("its endings", () => {
 });
 
 describe("a receipt", () => {
-  it("draws before to after, the quiet note beside Undo and the next chips", () => {
-    const voice = { undo: vi.fn(), submitText: vi.fn(), choose: vi.fn() };
+  it("the small note keeps the doubt, Undo, Details and Close, and has no OK", () => {
+    const voice = { undo: vi.fn(), openDetail: vi.fn(), dismiss: vi.fn() };
     show("receipt_correction", voice);
+    const card = within(noteOf("reply"));
+    expect(card.getByText(/far from/)).toBeTruthy();
+    expect(screen.queryByText("What changed")).toBeNull();
+    expect(screen.queryByRole("button", { name: "OK" })).toBeNull();
+    fireEvent.click(card.getByRole("button", { name: "Undo" }));
+    expect(voice.undo).toHaveBeenCalledTimes(1);
+    fireEvent.click(card.getByRole("button", { name: "Details" }));
+    expect(voice.openDetail).toHaveBeenCalledTimes(1);
+    fireEvent.click(card.getByRole("button", { name: "Close" }));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("the small note keeps the badge beside the title", () => {
+    show("heard_spans");
+    expect(within(noteOf("reply")).getByText("Part paid")).toBeTruthy();
+    expect(screen.queryByText("Still due")).toBeNull();
+  });
+
+  it("in full: before to after, the quiet note beside Undo and the next chips", () => {
+    const voice = { undo: vi.fn(), submitText: vi.fn(), choose: vi.fn(), detailOpen: true };
+    show("receipt_correction", voice);
+    expect(noteOf("reply")).toBeNull();
     expect(screen.getByText("What changed")).toBeTruthy();
     const before = screen.getAllByText("₹2,400")[0];
     expect(before.style.textDecoration).toBe("line-through");
@@ -100,8 +158,8 @@ describe("a receipt", () => {
     expect(voice.undo).toHaveBeenCalledTimes(1);
   });
 
-  it("underlines what was heard and names the colours of the kinds that are there", () => {
-    show("heard_spans");
+  it("in full: underlines what was heard and names the colours of the kinds that are there", () => {
+    show("heard_spans", { detailOpen: true });
     const block = document.querySelector('[data-part="heard-block"]');
     expect(block).not.toBeNull();
     expect(within(block).getByText("Gupta ji").style.textDecorationColor).toBe("rgb(37, 99, 235)");
@@ -117,7 +175,7 @@ describe("a receipt", () => {
 
 describe("another script", () => {
   it("shows the words as said and no English-only note", () => {
-    show("lang_heard");
+    show("lang_heard", { detailOpen: true });
     expect(screen.getByText("Heard")).toBeTruthy();
     expect(screen.queryByText(/Reply is in English/)).toBeNull();
   });

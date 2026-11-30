@@ -12,6 +12,7 @@ import { useVoiceHints } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { LangChip, LangPickerBody } from "./LangPicker.jsx";
+import VoiceNote from "./VoiceNote.jsx";
 
 // The pinned footer of the resting dock (raju-jobs, imran-jobs and every phone page with a mic).
 const FOOTER = {
@@ -297,6 +298,7 @@ function TypeDock({ screen, job, text, setText, noMic, busy, onSend, onSpeak, on
  * screen whose example sentences go above the dock ("first_run" for an empty jobs list, or a voice
  * context screen); left out, they show on an empty Jobs list only.
  * The bottom sheets of the loop are VoiceOverlay's, except the "I speak in" picker, which opens here.
+ * The read-back and a short reply are VoiceNote's, drawn first in both docks, right above the controls.
  */
 export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }) {
   const voice = useVoice();
@@ -351,6 +353,7 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
     };
     return (
       <>
+        <VoiceNote />
         {hintScreen ? (
           <HintedDock hintScreen={hintScreen} onSay={submitText} {...dock} />
         ) : (
@@ -390,17 +393,22 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
     startListening();
   }
 
+  // VoiceNote is the first child here as in the resting dock: a tap on it that takes focus from the empty box
+  // swaps the docks under it (leave), and must not replace the button the finger is on.
   return (
-    <TypeDock
-      screen={screen}
-      job={job}
-      text={text}
-      setText={setText}
-      noMic={noMic}
-      busy={phase === "thinking"}
-      onSend={submitText}
-      onSpeak={speak}
-      onLeave={leave}
-    />
+    <>
+      <VoiceNote />
+      <TypeDock
+        screen={screen}
+        job={job}
+        text={text}
+        setText={setText}
+        noMic={noMic}
+        busy={phase === "thinking"}
+        onSend={submitText}
+        onSpeak={speak}
+        onLeave={leave}
+      />
+    </>
   );
 }

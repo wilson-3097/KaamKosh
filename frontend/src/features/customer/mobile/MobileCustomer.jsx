@@ -8,11 +8,10 @@ import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { useCustomer } from "@/data/queries.js";
-import { LoadFailed } from "@/features/jobs/mobile/soloParts.jsx";
+import { LoadFailed, LoadingBlocks } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import Quiet from "@/layouts/Quiet.jsx";
 import { groupMobile, money, monthDay } from "@/lib/format.js";
 import { customerProfit, isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 import {
@@ -72,16 +71,18 @@ const NOTE = {
   lineHeight: "1.4",
   color: "var(--ink-muted)",
 };
-const STATS = {
-  display: "grid",
-  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
+const STATS = { display: "grid", border: "1px solid var(--line)", borderRadius: "12px" };
+const STAT = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "2px",
+  padding: "12px",
+  minWidth: "0",
 };
-const STAT = { display: "flex", flexDirection: "column", gap: "2px", padding: "12px" };
-const STAT_NEXT = { ...STAT, borderLeft: "1px dashed var(--line)" };
+const DASH = "1px dashed var(--line)";
 const STAT_LABEL = { fontSize: "14px", color: "var(--ink-muted)" };
-const STAT_VALUE = { fontSize: "20px", fontWeight: "600" };
+const STAT_VALUE = { fontSize: "20px", fontWeight: "600", fontVariantNumeric: "tabular-nums" };
+const LAKH = 100000;
 const HEADING = { fontSize: "17px", fontWeight: "600" };
 const SOON = {
   display: "flex",
@@ -140,6 +141,37 @@ function ContactRow({ label, value, next, onEdit }) {
   );
 }
 
+/**
+ * The customer's figures: three across, or two by two when there are four or an amount runs to lakhs, so a long
+ * amount never meets its neighbour. An odd last cell takes the whole row.
+ */
+export function Stats({ cells }) {
+  const wide = cells.some((cell) => Math.abs(cell.big ?? 0) >= LAKH);
+  const cols = cells.length > 3 || wide ? 2 : 3;
+  return (
+    <div style={{ ...STATS, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      {cells.map((cell, i) => (
+        <div
+          key={cell.id}
+          style={{
+            ...STAT,
+            ...(i % cols ? { borderLeft: DASH } : null),
+            ...(i >= cols ? { borderTop: DASH } : null),
+            ...(cols === 2 && i === cells.length - 1 && cells.length % 2 === 1
+              ? { gridColumn: "1 / -1", borderLeft: "0" }
+              : null),
+          }}
+        >
+          <span style={STAT_LABEL}>{cell.label}</span>
+          <span style={cell.color ? { ...STAT_VALUE, color: cell.color } : STAT_VALUE}>
+            {cell.value}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The customer page on the phone. Props: none (the address says which customer). */
 export default function MobileCustomer() {
   const t = useT();
@@ -161,7 +193,14 @@ export default function MobileCustomer() {
       </MobileShell>
     );
   }
-  if (!page.data) return <Quiet />;
+  if (!page.data) {
+    return (
+      <MobileShell body={BODY}>
+        <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
+        <LoadingBlocks />
+      </MobileShell>
+    );
+  }
 
   const { customer, stats, jobs, latest } = page.data;
   const kept = customerProfit(jobs);
@@ -243,28 +282,32 @@ export default function MobileCustomer() {
           <span>{t(note.key, note.vars)}</span>
         </span>
       ) : null}
-      <div style={STATS}>
-        <div style={STAT}>
-          <span style={STAT_LABEL}>{t("gap.customer.jobs")}</span>
-          <span style={STAT_VALUE}>{stats.jobs}</span>
-        </div>
-        <div style={STAT_NEXT}>
-          <span style={STAT_LABEL}>{t("gap.customer.earned")}</span>
-          <span style={STAT_VALUE}>{money(stats.earned)}</span>
-        </div>
-        <div style={STAT_NEXT}>
-          <span style={STAT_LABEL}>{t("gap.customer.due")}</span>
-          <span style={STAT_VALUE}>{money(owedOf(jobs))}</span>
-        </div>
-        {kept === null ? null : (
-          <div style={STAT_NEXT}>
-            <span style={STAT_LABEL}>{t(profitKey(kept, "job.profit", "job.loss"))}</span>
-            <span style={isLoss(kept) ? { ...STAT_VALUE, color: LOSS_COLOR } : STAT_VALUE}>
-              {profitMoney(kept)}
-            </span>
-          </div>
-        )}
-      </div>
+      <Stats
+        cells={[
+          { id: "jobs", label: t("gap.customer.jobs"), value: stats.jobs },
+          {
+            id: "earned",
+            label: t("gap.customer.earned"),
+            value: money(stats.earned),
+            big: stats.earned,
+          },
+          {
+            id: "due",
+            label: t("gap.customer.due"),
+            value: money(owedOf(jobs)),
+            big: owedOf(jobs),
+          },
+          kept === null
+            ? null
+            : {
+                id: "kept",
+                label: t(profitKey(kept, "job.profit", "job.loss")),
+                value: profitMoney(kept),
+                big: kept,
+                color: isLoss(kept) ? LOSS_COLOR : null,
+              },
+        ].filter(Boolean)}
+      />
       {soon.length > 0 ? (
         <>
           <div style={HEADING}>{t("gap.customer.comingUp")}</div>

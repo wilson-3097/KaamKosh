@@ -131,20 +131,32 @@ export function MErrorLine({ icon = "triangle-alert", children, ...rest }) {
 }
 
 /**
- * MField({ label, helper, error, gap: "8"|"6", children }): a <label> around its words and one
+ * MField({ label, helper, error, gap: "8"|"6", group, children }): a <label> around its words and one
  * control (MTextInput, MPhoneField, MTextArea, or MInputShell with the page's own input).
  * `helper` is a grey line under the box. `error` turns the box red; given as text it is also
  * written in an MErrorLine right after the label, as a sibling (the page's gap spaces it).
- * gap "6" is the label over the text box of the type dock.
+ * gap "6" is the label over the text box of the type dock. `group` is for a row of buttons (the language
+ * chips): the words are a caption of the group, so tapping them presses nothing.
  */
-export function MField({ label, helper, error, gap = "8", children }) {
-  const field = (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the child the caller passes in
-    <label style={String(gap) === "6" ? LABEL_6 : LABEL_8}>
+export function MField({ label, helper, error, gap = "8", group = false, children }) {
+  const style = String(gap) === "6" ? LABEL_6 : LABEL_8;
+  const body = (
+    <>
       {label}
       <FieldInvalid.Provider value={Boolean(error)}>{children}</FieldInvalid.Provider>
       {helper ? <span style={HELPER}>{helper}</span> : null}
-    </label>
+    </>
+  );
+  const field = group ? (
+    <fieldset
+      aria-label={typeof label === "string" ? label : undefined}
+      style={{ ...style, border: "0", margin: "0", padding: "0", minWidth: "0" }}
+    >
+      {body}
+    </fieldset>
+  ) : (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the control is the child the caller passes in
+    <label style={style}>{body}</label>
   );
   if (typeof error !== "string" || error === "") return field;
   return (

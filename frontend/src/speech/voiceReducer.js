@@ -25,6 +25,7 @@ const ENDINGS = new Set(["cancelled", "no_answer", "gave_up", "drifted"]);
  * @property {null | { id: string, line: object, response: object, commitAfterMs: number, endsAt: number, msLeft: number, status: "waiting" | "saving" | "cancelling" }} held
  *   the read-back on show (phase "held"): the sentence is NOT saved yet
  * @property {null | "cancelled" | "no_answer" | "gave_up" | "drifted"} ending how a read-back ended, with the reply
+ * @property {boolean} detail Details was tapped on the phone's small note: the reply on show is drawn in its full sheet
  * @property {number | null} highlightJobId the job just saved, while the reply is open
  * @property {{ screen: string, jobId: number | null }} context
  */
@@ -43,6 +44,7 @@ export const initialVoiceState = Object.freeze({
   waitSeconds: null,
   held: null,
   ending: null,
+  detail: false,
   highlightJobId: null,
   context: Object.freeze({ screen: "jobs", jobId: null }),
 });
@@ -62,6 +64,7 @@ function rest(state) {
     waitSeconds: null,
     held: null,
     ending: null,
+    detail: false,
   };
 }
 
@@ -110,7 +113,7 @@ export function inputModeOf(state, micAvailable) {
  * Actions:
  * `context` {screen, jobId} · `permission` · `listen` · `tick` · `level` {value} ·
  * `think` {heard?} · `reply` {response, ending?} · `hold` {response, now} · `holdTick` {now} · `holdBusy` {status} · `fail` {error: "network" | "not_heard" | ..., waitMinutes?} ·
- * `blocked` · `unblocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
+ * `detail` · `blocked` · `unblocked` · `cancel` · `dismiss` · `typing` {open} · `reset`
  * @param {VoiceState} state
  * @param {{ type: string, [key: string]: unknown }} action
  * @returns {VoiceState}
@@ -162,6 +165,7 @@ export function voiceReducer(state, action) {
         waitSeconds: null,
         held: null,
         ending: ENDINGS.has(action.ending) ? action.ending : null,
+        detail: false,
         highlightJobId: savedJobId(action.response),
         levels: NO_LEVELS,
       };
@@ -178,6 +182,7 @@ export function voiceReducer(state, action) {
         waitMinutes: null,
         waitSeconds: null,
         ending: null,
+        detail: false,
         highlightJobId: null,
         levels: NO_LEVELS,
         held: {
@@ -215,9 +220,13 @@ export function voiceReducer(state, action) {
         waitSeconds: action.error === "slow_down" ? (action.waitSeconds ?? null) : null,
         held: null,
         ending: null,
+        detail: false,
         highlightJobId: null,
         levels: NO_LEVELS,
       };
+    // Details on the phone's small note: its full sheet opens. Every new reply, read-back and close puts it back.
+    case "detail":
+      return state.detail ? state : { ...state, detail: true };
     // The browser refused the mic: the text box with its banner, and no sheet.
     case "blocked":
       return rest({ ...state, micBlocked: true, typing: true });

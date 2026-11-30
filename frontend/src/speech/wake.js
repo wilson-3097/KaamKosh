@@ -1,4 +1,4 @@
-// Hands-free: hear the wake phrase "Hey KaamKosh" and, while a read-back waits, a spoken "hata do".
+// Hands-free: hear the wake phrase "Hey KaamKosh" and, while a read-back waits, a spoken "hata do" or "haan".
 // The matching is pure (tested without a browser); `listen` wraps the browser's speech recognition.
 //
 // What the browser does to the phrase, measured in Chrome with a spoken "Hey KaamKosh": the Hindi model
@@ -83,6 +83,13 @@ const CANCEL_WORDS = new Set(
     " ",
   ),
 );
+// "ओके" is how the Hindi recogniser writes "ok" (see HEY).
+const CONFIRM_WORDS = new Set(
+  "haan han haa ha yes save theek thik sahi ok okay हाँ हां हा सेव ठीक सही जी ओके".split(" "),
+);
+
+// "save mat karo", "don't save", "not ok": never a yes. They are not a cancel either, the countdown just goes on.
+const NOT_WORDS = new Set("mat na no not dont don't don’t never मत ना न".split(" "));
 
 function matchOne(heard) {
   const text = String(heard ?? "").replace(/ओ\s+के/gu, "ओके");
@@ -127,14 +134,31 @@ export function matchWake(heard) {
   return null;
 }
 
-/** A short spoken "hata do" / "undo" / "nahi": at most four words, one of them a cancel word. */
-export function isCancel(text) {
+/** The words of a short answer, or none when it runs past four words: that is a sentence, not an answer. */
+function shortWords(text) {
   const words = String(text ?? "")
     .toLowerCase()
     .replace(/[.,!?;:।]/gu, " ")
     .split(/\s+/u)
     .filter(Boolean);
-  return words.length > 0 && words.length <= 4 && words.some((w) => CANCEL_WORDS.has(w));
+  return words.length <= 4 ? words : [];
+}
+
+/** A short spoken "hata do" / "undo" / "nahi": at most four words, one of them a cancel word. */
+export function isCancel(text) {
+  return shortWords(text).some((w) => CANCEL_WORDS.has(w));
+}
+
+/**
+ * A short spoken "haan" / "save" / "theek hai": at most four words, one of them a confirm word. A cancel word in
+ * the same breath wins: "nahi theek nahi hai" is a no.
+ */
+export function isConfirm(text) {
+  const words = shortWords(text);
+  return (
+    words.some((w) => CONFIRM_WORDS.has(w)) &&
+    !words.some((w) => CANCEL_WORDS.has(w) || NOT_WORDS.has(w))
+  );
 }
 
 /**
@@ -184,12 +208,13 @@ function trace(event, detail = null) {
 }
 
 /**
- * Listen, one spoken sentence at a time. `mode` "wake" calls `onWake(rest)` once; "cancel" calls `onCancel()`
- * once. Either way it stops itself after the call. The browser ends each sentence's session (and after a quiet
- * stretch): the next one starts at once. Hindi by default: it hears Hinglish whole, the English model does not.
+ * Listen, one spoken sentence at a time. `mode` "wake" calls `onWake(rest)` once; "cancel" (a read-back waits)
+ * calls `onCancel()` for a spoken no or `onConfirm()` for a spoken yes, once. Either way it stops itself after the
+ * call. The browser ends each sentence's session (and after a quiet stretch): the next one starts at once. Hindi
+ * by default: it hears Hinglish whole, the English model does not.
  * @param {{ mode: "wake" | "cancel", lang?: string, onWake?: (rest: string) => void, onCancel?: () => void,
- *   onError?: (code: "denied" | "failed") => void, onStart?: () => void, onHeard?: (text: string) => void,
- *   Recognition?: Function }} options
+ *   onConfirm?: () => void, onError?: (code: "denied" | "failed") => void, onStart?: () => void,
+ *   onHeard?: (text: string) => void, Recognition?: Function }} options
  * @returns {{ stop: () => void }}
  */
 export function listen({
@@ -197,6 +222,7 @@ export function listen({
   lang = "hi-IN",
   onWake,
   onCancel,
+  onConfirm,
   onError,
   onStart,
   onHeard,
@@ -270,9 +296,14 @@ export function listen({
       onHeard?.(heard);
       if (isFinal) trace("heard", variants);
       if (mode === "cancel") {
+        // A no in any of the recogniser's guesses wins and is taken at once. A yes waits for the final words, so
+        // "theek" cannot save before "nahi hai" is heard.
         if (variants.some(isCancel)) {
           quit();
           onCancel?.();
+        } else if (isFinal && variants.some(isConfirm)) {
+          quit();
+          onConfirm?.();
         }
         return;
       }

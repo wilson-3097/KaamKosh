@@ -13,8 +13,9 @@ import {
 } from "react";
 import { api } from "@/api";
 import { GONE_KEYS, refresh } from "@/data/mutations.js";
+import { phoneSurface } from "@/features/voice/surface.js";
 import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
-import { isDeskNow } from "@/layouts/useIsWide.js";
+import { isDeskNow, isWebNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -44,7 +45,8 @@ export {
 const ASKED_KEY = "kk.micAsked";
 const HANDS_FREE_KEY = "kk.handsFree"; // off until the person switches it on; a saved `true` is that choice
 const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
-const REPLY_CLEARS_MS = 10000; // a saved or answered reply goes away by itself
+const REPLY_CLEARS_MS = 10000; // an answered reply goes away by itself
+const NOTE_CLEARS_MS = 6000; // the phone's small note (a save, a short message) goes sooner
 const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
 const HANDS_FREE_LANG = "hi-IN"; // what hands-free listens in, on every screen language (see the listener)
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
@@ -694,6 +696,7 @@ export function VoiceProvider({
   }, []);
   const openTyping = useCallback(() => dispatch({ type: "typing", open: true }), []);
   const closeTyping = useCallback(() => dispatch({ type: "typing", open: false }), []);
+  const openDetail = useCallback(() => dispatch({ type: "detail" }), []);
   const stopVoice = useCallback(() => live.current.speech.stopSpeaking(), []);
 
   // The countdown: one tick a second, and a hard stop at 0.
@@ -733,7 +736,7 @@ export function VoiceProvider({
     !state.micBlocked &&
     handsError === null;
   const heldWaiting = state.phase === "held" && state.held?.status === "waiting";
-  // While a read-back waits the listener hears a spoken "hata do"; at rest it hears the wake phrase.
+  // While a read-back waits the listener hears a spoken "hata do" or "haan"; at rest it hears the wake phrase.
   const handsMode = !handsActive
     ? null
     : heldWaiting
@@ -815,6 +818,10 @@ export function VoiceProvider({
           setWakeLive(false);
           handsFns.current.runHeld("cancel");
         },
+        onConfirm: () => {
+          setWakeLive(false);
+          handsFns.current.runHeld("commit");
+        },
         onError: async (code) => {
           setWakeLive(false);
           if (code !== "denied") {
@@ -834,14 +841,20 @@ export function VoiceProvider({
     };
   }, [handsMode, speaking]);
 
-  // Minimal tapping: a finished reply (saved, answered) clears itself ten seconds after the voice stops, or at
-  // once when the person goes to another screen; the dock goes back to its resting view. A question waits.
+  // Minimal tapping: a finished reply (saved, answered) clears itself some seconds after the voice stops, or at
+  // once when the person goes to another screen; the dock goes back to its resting view. A question waits, and so
+  // does an error the app worded itself: closing it drops what Retry would send.
   const replyKind = state.response?.card?.kind;
   const replyOver = state.phase === "reply" && !state.localError && replyKind !== "question";
+  const detailOpen = state.detail;
+  const asNote = phoneSurface({ ...state, detailOpen }) === "note";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a reply that takes another's place gets its own time
   useEffect(() => {
     if (!replyOver || speaking) return;
     const path = window.location.pathname;
-    const timer = setTimeout(() => dismiss(), REPLY_CLEARS_MS);
+    // The web panel draws no note: its card keeps the longer time. The full sheet stays until it is closed.
+    const ms = asNote && !isWebNow() ? NOTE_CLEARS_MS : REPLY_CLEARS_MS;
+    const timer = detailOpen ? null : setTimeout(() => dismiss(), ms);
     const watch = setInterval(() => {
       if (window.location.pathname !== path) dismiss();
     }, 400);
@@ -849,7 +862,7 @@ export function VoiceProvider({
       clearTimeout(timer);
       clearInterval(watch);
     };
-  }, [replyOver, speaking, dismiss]);
+  }, [replyOver, asNote, detailOpen, speaking, dismiss, state.response]);
 
   // The "Heard:" line is for a moment, not for good.
   useEffect(() => {
@@ -927,6 +940,9 @@ export function VoiceProvider({
         : null,
       // How a read-back ended: "cancelled" | "no_answer" | "gave_up" | "drifted" | null.
       ending: state.ending,
+      // The phone: Details on the small note opens its full sheet, until the next reply, read-back or close.
+      detailOpen: state.detail,
+      openDetail,
       saveHeld,
       cancelHeld,
       speechLang: speechLang.speechLang,
@@ -993,6 +1009,7 @@ export function VoiceProvider({
       typeInstead,
       openTyping,
       closeTyping,
+      openDetail,
       submitText,
       choose,
       undo,

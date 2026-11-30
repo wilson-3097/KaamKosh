@@ -39,6 +39,19 @@ const HELD = {
   held: { id: "h1", line: { en: "Sharma ji, ₹1,500." }, commit_after_ms: 4000 },
 };
 
+const ANSWER = {
+  mode: { speech: "stt" },
+  intent: "ask_count",
+  reply: { en: "2 jobs are late." },
+  card: { kind: "answer", about: null, list: [] },
+  receipt: { status: "answered", saved: false },
+};
+
+const ahead = (ms) =>
+  act(async () => {
+    vi.advanceTimersByTime(ms);
+  });
+
 function setup() {
   const sessions = [];
   const engine = {
@@ -287,6 +300,127 @@ describe("the read-back", () => {
     act(() => hook.result.current.dismiss());
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
     expect(hook.result.current.phase).toBe("idle");
+  });
+
+  // The phone's read-back blocks nothing, so the mic can be tapped while it counts down.
+  it("Speak while it waits: the waiting sentence is left to the server, the next one refreshes the lists", async () => {
+    const { hook, sessions, invalidate } = setup();
+    await speakHeld(hook, sessions);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => sessions[1].opts.onStart());
+    expect(hook.result.current.phase).toBe("listening");
+    expect(hook.result.current.held).toBeNull();
+    apiMock.say.mockResolvedValueOnce(SAVED);
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      sessions[1].resolve({ text: "gupta ji teen sau" });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.response).toBe(SAVED);
+    expect(invalidate).toHaveBeenCalled();
+    // The first one's countdown ended with it: this client commits nothing later.
+    await ahead(15000);
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+});
+
+describe("a finished reply clears itself", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a save, the phone's small note, goes after 6 s", async () => {
+    const { hook } = setup();
+    act(() => hook.result.current.present(SAVED));
+    await ahead(5800);
+    expect(hook.result.current.phase).toBe("reply");
+    await ahead(400);
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("an answer stays 10 s", async () => {
+    const { hook } = setup();
+    act(() => hook.result.current.present(ANSWER));
+    await ahead(9800);
+    expect(hook.result.current.phase).toBe("reply");
+    await ahead(400);
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("Details opens the full sheet and stops the clock, until the sheet is closed", async () => {
+    const { hook } = setup();
+    act(() => hook.result.current.present(SAVED));
+    expect(hook.result.current.detailOpen).toBe(false);
+    act(() => hook.result.current.openDetail());
+    expect(hook.result.current.detailOpen).toBe(true);
+    await ahead(30000);
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.response).toBe(SAVED);
+    act(() => hook.result.current.dismiss());
+    expect(hook.result.current.phase).toBe("idle");
+    expect(hook.result.current.detailOpen).toBe(false);
+  });
+
+  it("the next reply and the next read-back start with the full sheet closed", async () => {
+    const { hook } = setup();
+    act(() => hook.result.current.present(SAVED));
+    act(() => hook.result.current.openDetail());
+    act(() => hook.result.current.present({ ...SAVED }));
+    expect(hook.result.current.detailOpen).toBe(false);
+    act(() => hook.result.current.openDetail());
+    apiMock.say.mockResolvedValueOnce(HELD);
+    await act(async () => {
+      hook.result.current.submitText("sharma ji pandrah sau");
+    });
+    await act(async () => {});
+    expect(hook.result.current.phase).toBe("held");
+    expect(hook.result.current.detailOpen).toBe(false);
+  });
+
+  it("a reply that takes another's place gets its own 6 s", async () => {
+    const { hook } = setup();
+    act(() => hook.result.current.present(SAVED));
+    await ahead(4000);
+    const second = { ...SAVED };
+    act(() => hook.result.current.present(second));
+    await ahead(4000);
+    expect(hook.result.current.response).toBe(second);
+    await ahead(2400);
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("an error the app worded itself stays: closing it would drop what Retry sends", async () => {
+    const { hook } = setup();
+    apiMock.say.mockRejectedValueOnce({ code: "network", status: 0 });
+    await act(async () => {
+      hook.result.current.submitText("hello");
+    });
+    await act(async () => {});
+    expect(hook.result.current.localError).toBe("network");
+    await ahead(30000);
+    expect(hook.result.current.phase).toBe("reply");
+    expect(hook.result.current.localError).toBe("network");
+  });
+
+  it("on the web the card of a save keeps its 10 s", async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    try {
+      const { hook } = setup();
+      act(() => hook.result.current.present(SAVED));
+      await ahead(6400);
+      expect(hook.result.current.phase).toBe("reply");
+      await ahead(4000);
+      expect(hook.result.current.phase).toBe("idle");
+    } finally {
+      delete window.matchMedia;
+    }
   });
 });
 

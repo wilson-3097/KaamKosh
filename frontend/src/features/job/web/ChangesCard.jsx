@@ -4,42 +4,22 @@ import { Avatar } from "@/components/ts/Avatar.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
-import { clock24, dayDiff, money, monthDay } from "@/lib/format.js";
+import { clock24, dayDiff, monthDay } from "@/lib/format.js";
+import { changeLabel, changeRows, changeValue } from "../changeLog.js";
 
 const NONE = "—";
 const WHO = { display: "inline-flex", alignItems: "center", gap: "8px" };
-const STATUSES = new Set(["new", "in_progress", "waiting_parts", "completed"]);
-const PAYMENTS = new Set(["received", "pending", "partial"]);
-// The field names of the API's log and the words that name them (the same as the reply card's).
-const FIELD_KEY = {
-  amount: "reply.fact.amount",
-  status: "reply.fact.status",
-  payment: "reply.fact.payment",
-  customer: "reply.fact.customer",
-  vehicle: "reply.fact.vehicle",
-  complaint: "reply.fact.complaint",
-};
-
 /** "16:02" for a change of today, else "Nov 27". */
 function whenOf(lang, at) {
   if (!at) return NONE;
   return dayDiff(at) === 0 ? clock24(at) : monthDay(lang, at, { short: true });
 }
 
-/** A value of the log as it reads: money, a status or payment word, else the text as stored. */
-function shown(t, field, value) {
-  if (value === null || value === undefined || value === "") return NONE;
-  if (field === "amount" && Number.isFinite(Number(value))) return money(Number(value));
-  if (field === "status" && STATUSES.has(value)) return t(`status.${value}`);
-  if (field === "payment" && PAYMENTS.has(value)) return t(`pay.${value}`);
-  return String(value);
-}
-
 /** ChangesCard({ detail }): nothing is drawn while the job has no change in its log. */
 export default function ChangesCard({ detail }) {
   const t = useT();
   const { lang } = useLang();
-  const log = detail.log ?? [];
+  const log = changeRows(detail.log);
   if (log.length === 0) return null;
   // The sentence of a change is the update it belongs to: "as said", in the words that were said.
   const said = new Map((detail.timeline ?? []).map((item) => [item.id, item.transcript]));
@@ -73,9 +53,9 @@ export default function ChangesCard({ detail }) {
                       NONE
                     )}
                   </WTd>
-                  <WTd>{FIELD_KEY[row.field] ? t(FIELD_KEY[row.field]) : row.field}</WTd>
-                  <WTd>{shown(t, row.field, row.before)}</WTd>
-                  <WTd>{shown(t, row.field, row.after)}</WTd>
+                  <WTd>{changeLabel(t, row)}</WTd>
+                  <WTd>{changeValue(t, lang, row.field, row.before) ?? NONE}</WTd>
+                  <WTd>{changeValue(t, lang, row.field, row.after) ?? NONE}</WTd>
                   <WTd>{sentence ? `“${sentence}”` : NONE}</WTd>
                 </tr>
               );

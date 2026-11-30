@@ -47,6 +47,8 @@ const REST = {
 /** A complete voice value at rest whose actions do nothing. */
 export const IDLE_VOICE = {
   ...REST,
+  detailOpen: false,
+  openDetail: nothing,
   context: { screen: "jobs", jobId: null },
   attachDock: () => nothing,
   setContext: nothing,

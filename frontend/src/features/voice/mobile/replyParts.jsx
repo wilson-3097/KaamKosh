@@ -1,5 +1,4 @@
 import { useContext } from "react";
-import { CountdownRing } from "@/components/ts/CountdownRing.jsx";
 import { HeardText, SPAN_COLOR } from "@/components/ts/HeardText.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
@@ -112,24 +111,6 @@ const WRONG = {
   border: "1px solid var(--primary-line)",
 };
 const WRONG_TEXT = { flex: "1", fontSize: "16px", fontWeight: "500" };
-const RING_BOX = {
-  position: "relative",
-  display: "inline-flex",
-  width: "44px",
-  height: "44px",
-  flex: "none",
-};
-const RING_NUMBER = {
-  position: "absolute",
-  inset: "0",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "17px",
-  fontWeight: "600",
-};
-const HELD_TEXT = { display: "flex", flexDirection: "column", gap: "2px" };
-const HELD_HINT = { fontSize: "15px", color: "var(--ink-muted)" };
 const NEXT_ROW = { display: "flex", flexWrap: "wrap", gap: "8px" };
 const DUE = { color: "#b45309" };
 const NEXT_ICONS = {
@@ -292,51 +273,6 @@ function Buttons({ look, onAction }) {
       {rest.length > 0 ? (
         <div style={ACTIONS}>{rest.map((action) => button(action, true))}</div>
       ) : null}
-    </>
-  );
-}
-
-/**
- * The read-back card ("Saving in 4 s"): the ring, what was heard, the server's line, the two
- * buttons. `held`: heldLook(). Props: held, speaking, onStopSpeaking(), onAction(id), titleId.
- */
-export function HeldBody({ held, speaking, onStopSpeaking, onAction, titleId }) {
-  const t = useT();
-  const handsOn = useHandsOn();
-  return (
-    <>
-      <div style={HEAD}>
-        <span style={RING_BOX}>
-          <CountdownRing size={44} stroke={5} fraction={held.fraction} label={held.ringLabel} />
-          <span style={RING_NUMBER}>{held.secondsLeft}</span>
-        </span>
-        <div style={HELD_TEXT}>
-          <span id={titleId} style={HEAD_TITLE}>
-            {held.title}
-          </span>
-          <span style={HELD_HINT}>{held.hint}</span>
-        </div>
-      </div>
-      {held.heardSpans && !handsOn ? (
-        <HeardBlock heard={held.heardSpans} label={held.heardLabel} />
-      ) : null}
-      <ReplyLine>{held.line}</ReplyLine>
-      {speaking ? <SpeakingRow onStop={onStopSpeaking}>{t("m.voice.speaking")}</SpeakingRow> : null}
-      <div style={ACTIONS}>
-        {held.actions.map((action) => (
-          <MButton
-            key={action.id}
-            variant={action.primary ? "primary" : "secondary"}
-            size="48"
-            flex
-            icon={action.icon}
-            disabled={held.busy}
-            onClick={() => onAction(action.id)}
-          >
-            {action.label}
-          </MButton>
-        ))}
-      </div>
     </>
   );
 }

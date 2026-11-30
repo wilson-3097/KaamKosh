@@ -218,6 +218,26 @@ describe("voiceReducer", () => {
     expect(state.response).toBeNull();
   });
 
+  it("detail opens the full sheet of a reply; every new reply, read-back and close puts it back", () => {
+    const shown = run([{ type: "reply", response: saved }]);
+    expect(shown.detail).toBe(false);
+    const open = voiceReducer(shown, { type: "detail" });
+    expect(open.detail).toBe(true);
+    expect(open.response).toBe(saved);
+    expect(voiceReducer(open, { type: "detail" })).toBe(open);
+    const held = { held: { id: "h1", line: { en: "x" }, commit_after_ms: 1000 } };
+    for (const next of [
+      { type: "reply", response: saved },
+      { type: "hold", response: held, now: 0 },
+      { type: "fail", error: "network" },
+      { type: "dismiss" },
+      { type: "cancel" },
+      { type: "listen" },
+      { type: "reset" },
+    ])
+      expect(voiceReducer(open, next).detail, next.type).toBe(false);
+  });
+
   it("ignores an unknown action", () => {
     expect(voiceReducer(initialVoiceState, { type: "nope" })).toBe(initialVoiceState);
   });

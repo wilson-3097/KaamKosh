@@ -49,6 +49,10 @@ const SECONDARY_56 = {
 // en-replies "OK" and en-imran-pending "Mark received": the 56 strings with height 48px.
 const PRIMARY_48 = { ...PRIMARY_56, height: "48px" };
 const SECONDARY_48 = { ...SECONDARY_56, height: "48px" };
+// The voice note above the phone's mic row (not on an artboard): the 56 strings at 40px, with less padding.
+const SMALL_40 = { height: "40px", padding: "0 12px", fontSize: "15px" };
+const PRIMARY_40 = { ...PRIMARY_56, ...SMALL_40 };
+const SECONDARY_40 = { ...SECONDARY_56, ...SMALL_40 };
 // en-meena-job137 "Cancel": transparent, a transparent border, no shadow. Drawn at 48 only.
 const GHOST_48 = {
   display: "inline-flex",
@@ -71,8 +75,8 @@ const GHOST_48 = {
 };
 
 const BY = {
-  primary: { 56: PRIMARY_56, 48: PRIMARY_48 },
-  secondary: { 56: SECONDARY_56, 48: SECONDARY_48 },
+  primary: { 56: PRIMARY_56, 48: PRIMARY_48, 40: PRIMARY_40 },
+  secondary: { 56: SECONDARY_56, 48: SECONDARY_48, 40: SECONDARY_40 },
   ghost: { 56: GHOST_48, 48: GHOST_48 },
 };
 // en-reply-saved: the two buttons of an action row share the width.
@@ -81,7 +85,7 @@ const FLEX = { flex: "1 1 0" };
 const START = { justifyContent: "flex-start" };
 
 /**
- * MButton({ variant: "primary"|"secondary"|"ghost", size: "56"|"48", flex, align: "center"|"start",
+ * MButton({ variant: "primary"|"secondary"|"ghost", size: "56"|"48"|"40", flex, align: "center"|"start",
  * icon, to, state, as, busy, disabled, type, style, children, ...rest }).
  * A <button type="button"> by default; with `to` a router Link; with `as` that element (as="a" href).
  * `ghost` is always 48 high. `icon` is an icon name, drawn 20px before the label.

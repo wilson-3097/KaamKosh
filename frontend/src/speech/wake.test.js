@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWakeGate, isCancel, listen, matchWake, soundOf } from "./wake.js";
+import { createWakeGate, isCancel, isConfirm, listen, matchWake, soundOf } from "./wake.js";
 
 describe("soundOf: a word as its consonants", () => {
   it("brings the spellings of the brand word together", () => {
@@ -124,6 +124,49 @@ describe("isCancel", () => {
   it("ignores a whole sentence", () => {
     expect(isCancel("Sharma ji ka fan nahi chal raha tha, 500 liye")).toBe(false);
     expect(isCancel("")).toBe(false);
+  });
+});
+
+describe("isConfirm", () => {
+  it("hears a short haan, save or theek hai, as the recogniser writes them", () => {
+    for (const text of [
+      "haan",
+      "Haan.",
+      "हाँ",
+      "हां",
+      "जी हाँ",
+      "save",
+      "सेव करो",
+      "theek hai",
+      "ठीक है",
+      "sahi hai",
+      "OK",
+      "ओके",
+      "yes save it",
+    ])
+      expect(isConfirm(text), text).toBe(true);
+  });
+  it("a no in the same breath wins", () => {
+    for (const text of ["nahi theek nahi hai", "theek nahi hai", "ठीक नहीं है", "haan cancel"]) {
+      expect(isConfirm(text), text).toBe(false);
+      expect(isCancel(text), text).toBe(true);
+    }
+  });
+  it("a negated yes is not a yes", () => {
+    for (const text of [
+      "save mat karo",
+      "don't save",
+      "don’t save",
+      "not ok",
+      "सेव मत करो",
+      "ठीक ना",
+    ])
+      expect(isConfirm(text), text).toBe(false);
+  });
+  it("ignores a whole sentence and other words", () => {
+    expect(isConfirm("haan Sharma ji ka fan theek kiya")).toBe(false);
+    expect(isConfirm("Sharma ji")).toBe(false);
+    expect(isConfirm("")).toBe(false);
   });
 });
 
@@ -320,6 +363,53 @@ describe("listen", () => {
     made[0].say([["hata do", false]]);
     made[0].say([["hata do", true]]);
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancel: a spoken haan confirms once, and only when the browser says the words are final", () => {
+    const { Fake, made } = fakeRecognition();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    listen({ mode: "cancel", Recognition: Fake, onCancel, onConfirm });
+    made[0].say([["haan", false]]);
+    expect(onConfirm).not.toHaveBeenCalled();
+    made[0].say([["haan", true]]);
+    made[0].say([["haan", true]]); // a repeat is ignored
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(made[0].aborted).toBe(true);
+  });
+
+  it("cancel: theek, then nahi hai: the first word alone does not save, and the no wins", () => {
+    const { Fake, made } = fakeRecognition();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    listen({ mode: "cancel", Recognition: Fake, onCancel, onConfirm });
+    made[0].say([["theek", false]]);
+    expect(onConfirm).not.toHaveBeenCalled();
+    made[0].say([["theek nahi hai", true]]);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("cancel: a no in any of the recogniser's guesses beats a yes in another", () => {
+    const { Fake, made } = fakeRecognition();
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    listen({ mode: "cancel", Recognition: Fake, onCancel, onConfirm });
+    made[0].say([[["haan", "nahin"], true]]);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("wake: a haan is not a wake phrase and confirms nothing", () => {
+    const { Fake, made } = fakeRecognition();
+    const onConfirm = vi.fn();
+    const onWake = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onWake, onConfirm });
+    made[0].say([["haan", true]]);
+    vi.advanceTimersByTime(5000);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onWake).not.toHaveBeenCalled();
   });
 
   it("a refused microphone is reported once", () => {

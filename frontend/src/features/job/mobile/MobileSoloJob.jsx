@@ -12,6 +12,7 @@ import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dateTime, money, monthDay } from "@/lib/format.js";
+import { changeRows } from "../changeLog.js";
 import FieldEditSheet from "./FieldEditSheet.jsx";
 import { jobEditRows, latestLine } from "./JobFields.jsx";
 import { BillActions, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
@@ -156,12 +157,12 @@ export default function MobileSoloJob() {
           detail={detail}
           rows={jobEditRows({ t, line: pick.line, job, timeline })}
         />
-        {(detail.log ?? []).length > 0 ? (
+        {changeRows(detail.log).length > 0 ? (
           <JobRow
             name="changes"
             icon="history"
             label={t("gap.pm.changes")}
-            side={<RowCount n={detail.log.length} />}
+            side={<RowCount n={changeRows(detail.log).length} />}
           >
             <ChangesCard detail={detail} />
           </JobRow>
