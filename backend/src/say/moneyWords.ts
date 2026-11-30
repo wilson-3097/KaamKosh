@@ -3,16 +3,18 @@
 //  - "fixed fan for 400, fixed TV for 5000, took 1200 from him": amounts said with "for" beside several tasks, when they
 //    do not add up to the total said, are what each cost (an estimate or a price list adds up to its bill).
 //  - "जिसके 400 हुए": what it cost, as "जिसके 400 लगे".
-import { findNumbers, tokenize } from "./numbers.ts";
+import { findNumbers, NUMBER_WORDS, tokenize } from "./numbers.ts";
 
 const NUM = String.raw`(\d[\d,]*)`;
+// "took 1200, no, 1500 from him": a change of mind inside the phrase; the second number is the one meant
+const FIX = String.raw`(?:\s*,?\s*(?:rs\.?|rupees|rupaye)?\s*,?\s*(?:no|sorry|nahi|matlab)\s*,?\s*(?:₹\s*)?(\d[\d,]*))?`;
 const RS = String.raw`(?:\s*(?:rs\.?|rupees|rupaye|rupaiye|₹))?`;
 const TOOK = new RegExp(
-  String.raw`\b(?:i\s+)?(?:took|collected|got|received|take|collect)\s+(?:₹\s*)?${NUM}${RS}\s+(?:from|se)\s+(?:him|her|them|the\s+customer|customer|ji|(?<who>[a-z]+\s+(?:ji|jee|sahab|saab|sir|bhai|madam|mam)))\b`,
+  String.raw`\b(?:i\s+)?(?:took|collected|got|received|take|collect)\s+(?:₹\s*)?${NUM}${RS}${FIX}${RS}\s+(?:from|se)\s+(?:him|her|them|the\s+customer|customer|ji|(?<who>[a-z]+\s+(?:ji|jee|sahab|saab|sir|bhai|madam|mam)))\b`,
   "gi",
 );
 const GAVE = new RegExp(
-  String.raw`\b(?:he|she|they)\s+(?:gave|paid)\s+me\s+(?:₹\s*)?${NUM}${RS}(?:\s+in\s+total)?\b`,
+  String.raw`\b(?:he|she|they)\s+(?:gave|paid)\s+me\s+(?:₹\s*)?${NUM}${RS}${FIX}${RS}(?:\s+in\s+total)?\b`,
   "gi",
 );
 const HINGLISH_TOOK = new RegExp(
@@ -23,8 +25,17 @@ const HINDI_TOOK = new RegExp(
   String.raw`(?:उनसे|उससे|इनसे)\s+(?:₹\s*)?${NUM}${RS}\s+(?:लिए|लिये|लिया|ले\s+लिए)`,
   "g",
 );
-const FOR_AMOUNT = new RegExp(String.raw`\bfor\s+(?:₹\s*)?${NUM}\b`, "gi");
-const CHARGED = new RegExp(String.raw`\bcharged\s+him\s+${NUM}\b`, "i");
+const FOR_AMOUNT = new RegExp(String.raw`\bfor\s+(?:₹\s*|rs\.?\s*)?${NUM}\b`, "gi");
+// the job's total said beside the "for" amounts: "charged him 1200", "charged 6600", "received 400", "total 2000"
+const CHARGED = new RegExp(
+  String.raw`\b(?:charged(?:\s+him)?|received|total|i\s+will\s+charge\s+him)\s+(?:₹\s*|rs\.?\s*)?${NUM}\b(?!\s*(?:rs\.?|rupees)?\s*for\b)`,
+  "gi",
+);
+// a task's own price said with "charged ... for that": it counts with the "for" amounts
+const CHARGED_FOR = new RegExp(
+  String.raw`\bcharged\s+(?:₹\s*|rs\.?\s*)?${NUM}\s*(?:rs\.?|rupees)?\s+for\s+(?:that|it|this)\b`,
+  "gi",
+);
 const HUE = /(जिसके|जिसमें|जिसमे|जिसका)\s+(\d[\d,]*)\s+(?:हुए|हुआ|हुई)/g;
 const value = (s: string) => Number(s.replace(/,/g, ""));
 
@@ -44,26 +55,70 @@ function wordsToDigits(text: string): string {
   return out;
 }
 
+/** Words a speech service splits or runs together ("pay ment", "milgaye", "theekkiya"), put back as they are said. */
+const SLIPS: [RegExp, string][] = [
+  [/\bpay\s+ment\b/gi, "payment"],
+  [/\bmil(gaye|gaya|gayi)\b/gi, "mil $1"],
+  [/\bho(gaya|gayi|gaye)\b/gi, "ho $1"],
+  [/\bkar(diya|diye|di|do)\b/gi, "kar $1"],
+  [/\b(theek|thik)(kiya|kiye|karo)\b/gi, "$1 $2"],
+  [/\ble(liye|liya)\b/gi, "le $1"],
+  // "Khan jis house": the speech service's "ji's"
+  [/\b(ji)s(?=\s+(?:house|place|home|shop)\b)/gi, "$1"],
+];
+// "waiting for for the part", "charged charged 1600": a Latin word said twice in a row is said once. Hindi says some
+// words twice on purpose ("baar baar trip", "dheere dheere"), and Devanagari is left alone; never a number word.
+const STUTTER = /(?<![\p{L}\p{M}])([A-Za-z]{2,})(?:\s+\1)+(?![\p{L}\p{M}])/giu;
+const TWICE_MEANT = new Set(
+  "baar bar dheere dhire jaldi kabhi thoda thodi alag saath ghar kuch chhote bade roz paas haan han na nahi bye".split(
+    " ",
+  ),
+);
+const slips = (text: string) =>
+  SLIPS.reduce((t, [re, to]) => t.replace(re, to), text).replace(STUTTER, (m, w: string) =>
+    NUMBER_WORDS.has(w.toLowerCase()) || TWICE_MEANT.has(w.toLowerCase()) ? m : w,
+  );
+
 export function moneyWords(text: string): string {
-  let out = wordsToDigits(text)
+  let out = wordsToDigits(slips(text))
+    // the dot of "Rs. 300" is an abbreviation's, not the end of a sentence
+    .replace(/\b(rs)\.\s*(?=\d)/gi, "$1 ")
+    // "received 5500, no, 6100": the number taken back goes, so the words before it say the one that stands
+    .replace(/\b\d[\d,]*\s*,?\s*\b(?:no|sorry)\b\s*,?\s*(?=(?:₹|rs\.?)?\s*\d)/gi, "")
+    // "cost redmi 400", "costed mi 200": a speech service's spelling of "cost me"
+    .replace(/\b(cost|costed|costs)\s+(?:redmi|red\s+me|mi)\b/gi, "$1 me")
     .replace(/\b(ji|jee|sahab|bhai)['’]s\b/gi, "$1")
+    // "Sharmaji", "Pandeyji's": the honorific written into the name, as speech services often do
+    // (only where a name stands: before ka/ke/ki/'s/house/called or a pause, so "Balaji Electronics" stays)
+    .replace(
+      /\b([A-Za-z]{4,})ji(?:['’]s\b|(?=\s*(?:$|[,.;!?।]|\s(?:ka|ke|ki|ne|se|house|home|called|place)\b)))/g,
+      "$1 ji",
+    )
     .replace(TOOK, (...m) => {
       const who = (m.at(-1) as { who?: string }).who;
-      return `${who ? `${who} ` : ""}charged him ${m[1]}, poora mil gaya`;
+      return `${who ? `${who} ` : ""}charged him ${m[2] ?? m[1]}, poora mil gaya`;
     })
-    .replace(GAVE, (_, n) => `charged him ${n}, poora mil gaya`)
+    .replace(GAVE, (_, n, fixed) => `charged him ${fixed ?? n}, poora mil gaya`)
     .replace(HINGLISH_TOOK, (_, n) => `charged him ${n}, poora mil gaya`)
     .replace(HINDI_TOOK, (_, n) => `charged him ${n}, poora mil gaya`)
     .replace(HUE, (_, who, n) => `${who} ${n} लगे`);
-  const total = CHARGED.exec(out);
+  // the total is the last one said
+  const total = [...out.matchAll(CHARGED)].at(-1);
   const fors = [...out.matchAll(FOR_AMOUNT)];
   if (total && fors.length >= 2) {
     const billed = value(total[1] as string);
-    const sum = fors.reduce((s, m) => s + value(m[1] as string), 0);
+    const sum = [...fors, ...out.matchAll(CHARGED_FOR)].reduce(
+      (s, m) => s + value(m[1] as string),
+      0,
+    );
     // prices that add up to the bill are the bill's items; amounts that do not are what the tasks cost
     if (sum !== billed) out = out.replace(FOR_AMOUNT, (_, n) => `costed me ${n}`);
     // and the bill said again after them is only what they add up to: the items are the bill
-    else out = out.replace(CHARGED, "");
+    else if (
+      /^charged\s+him\b/i.test(total[0]) &&
+      !/^,\s*poora mil gaya/.test(out.slice((total.index ?? 0) + total[0].length))
+    )
+      out = out.slice(0, total.index) + out.slice((total.index ?? 0) + total[0].length);
   }
   return out;
 }

@@ -36,7 +36,7 @@ export type Multi = {
 // What an amount cost the speaker, said after it or before it.
 const COST_A = phrases(
   "cost me, costed me, costs me, for parts, for part, for spare parts, for spares, for material, for materials, ke parts, ke part, ka saamaan laga, ka maal laga, ka samaan laga, ka saamaan lagaya, ka maal lagaya, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, mein laga, mein lage, lage, laga, lagi, lag gaye, lag gaya, lag gayi, pade, pada, padi, padhe, ka maal aaya, ka saamaan aaya, ka samaan aaya, ka maal laya, ka maal laaya, ka saamaan laya, ka saamaan laaya, ka maal, ka saamaan, ka samaan, ka part, ka parts, ka kharcha hua, ka kharcha, ka kharch, kharcha hua, kharch hua, kharcha hue, kharcha hui, kharcha aaya, kharcha, kharch, mein aaya, mein aaye, ka kharida, mein kharida, kharida, kharide, cost, costed, spent",
-  "का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, लगे, लगा, लगी, लग गए, लग गया, लग गई, पड़े, पड़ा, पड़ी, का माल आया, का सामान आया, का माल, का सामान, का खर्चा, का खर्च, खर्चा हुआ, खर्च हुआ, खर्चा हुए, खर्चा, खर्च, में आया, में आए, खरीदा, खरीदे",
+  "का part लगा, के parts लगे, का पार्ट लगा, का सामान लगा, का माल लगा, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, लगे, लगा, लगी, लग गए, लग गया, लग गई, पड़े, पड़ा, पड़ी, का माल आया, का सामान आया, का माल, का सामान, का खर्चा, का खर्च, खर्चा हुआ, खर्च हुआ, खर्चा हुए, खर्चा, खर्च, में आया, में आए, खरीदा, खरीदे",
 );
 const COST_B = phrases(
   "cost me, costed me, costs me, it cost me, it costed me, spent, i spent, kharcha, kharch, saamaan, samaan, maal, parts, part, ka saamaan, ka maal, ka samaan, bought, purchased, parts cost, part cost",
@@ -97,7 +97,7 @@ const BLOCK = [
 // Money paid or owed ("500 advance liya", "paid 1000 cash", "baaki 500"): read beside the tasks, never as one of them.
 const PAY_BEFORE = new Set("advance एडवांस".split(" "));
 // "paid 1000 cash": money received that the ledger of the older readers does not read, so it is held
-const PAY_UNREAD = new Set("paid received collected deposit took taken".split(" "));
+const PAY_UNREAD = new Set("paid received collected deposit took taken gave given only".split(" "));
 const PAY_AFTER = new Set("advance एडवांस".split(" "));
 const noiseAt = (tokens: Tok[], i: number): number => {
   const norm = tokens[i]?.norm ?? "";

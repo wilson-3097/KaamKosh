@@ -103,7 +103,7 @@ test("a job is opened by its words only: the rules decide new_job or update_job 
   assert.equal(withRulesFill(model, parse(opened, TEAM_CTX))?.intent, "new_job");
 });
 
-test("a fact the model left empty and the rules read is the rules'; one the model gave is the model's", () => {
+test("a fact the model left empty and the rules read is the rules'; money the rules read is theirs too", () => {
   const model = reading("update_job", { work_done: "MCB badli" });
   const rules = reading("update_job", {
     amount: 350,
@@ -127,8 +127,8 @@ test("a fact the model left empty and the rules read is the rules'; one the mode
   const kept = withRulesFill(given, rules);
   assert.deepEqual(
     [kept?.fields.amount, kept?.fields.amount_kind, kept?.fields.payment, kept?.fields.status],
-    [400, "total", "pending", "in_progress"],
-    "what the model said is not overwritten here: the checks hold it to the sentence later",
+    [350, "charged", "received", "in_progress"],
+    "the money is the rules' when they read it (scripts/accuracy/saved.ts); the status the model gave stays",
   );
   assert.deepEqual(
     [kept?.fields.due, kept?.fields.assignee_said, kept?.fields.parts_cost],
@@ -183,4 +183,31 @@ test("a model's count for a sentence the rules do not read as a count is refused
   assert.equal(rules.intent, "unknown");
   assert.equal(withRulesFill(emptyUnderstood("ask_today"), rules, text), null);
   assert.equal(withRulesFill(emptyUnderstood("ask_count"), rules, text), null);
+});
+
+test("the customer is the rules' where the model named none, or the same name it could not place", () => {
+  const rules = reading("update_job", { amount: 8500 });
+  rules.target = { ...rules.target, named: true, ref: "c43", customer_said: "Tiwari sahab" };
+  // what the real model returned for "Tiwari sahab ka kaam kiya, chain badla aur aur 8000, matlab 8500 charge kiya"
+  const unsure = reading("update_job", { amount: 8500 });
+  unsure.target = {
+    ...unsure.target,
+    named: true,
+    alternatives: ["c43", "c47"],
+    customer_said: "Tiwari sahab",
+  };
+  assert.equal(withRulesFill(unsure, rules)?.target.ref, "c43");
+  assert.equal(
+    withRulesFill(reading("update_job", { amount: 8500 }), rules)?.target.customer_said,
+    "Tiwari sahab",
+  );
+  // another name, or a model that placed it: the model's
+  const other = reading("update_job", { amount: 8500 });
+  other.target = {
+    ...other.target,
+    named: true,
+    alternatives: ["c1", "c2"],
+    customer_said: "Sharma ji",
+  };
+  assert.equal(withRulesFill(other, rules)?.target.customer_said, "Sharma ji");
 });

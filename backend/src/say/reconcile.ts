@@ -3,6 +3,7 @@
 import { hasMeasure } from "../insights/askRules.ts";
 import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS, UNDO } from "./lexicon.ts";
+import { sameLoose } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
 import type { Understood } from "./types.ts";
 
@@ -75,7 +76,9 @@ function saysCommand(model: Understood, rules: Understood, text: string): boolea
  * rest:
  * - a job is opened only by its words ("naya job"): the rules' update_job or new_job is the intent. Real models
  *   took "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau" for a new job;
- * - a fact the model left empty and the rules read (the amount, a payment, a status, a due day) is the rules';
+ * - the money (the amount, the payment, the part paid, the parts cost, prices and costs per task) is the rules'
+ *   whenever they read any of it;
+ * - a fact the model left empty and the rules read (a status, a due day, who does it) is the rules';
  * - a model that took none of the words (complaint, finding, work, need) from a sentence in which the rules found a
  *   complaint, a finding or a need gets those from the rules. A model that took some is believed about the rest.
  * Everything else stays the model's.
@@ -88,8 +91,35 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     return null;
   if (COMMANDS.includes(model.intent) && !saysCommand(model, rules, text)) return null;
   if (!WORK.includes(model.intent) || !WORK.includes(rules.intent)) return model;
-  const m = model.fields;
+  const given = model;
   const r = rules.fields;
+  // The money is the rules' whenever they read any: on generated updates the rules read the bill, the part paid and
+  // the cost right more often than the models did (scripts/accuracy/saved.ts), and a model's sum is a guess.
+  // A payment word alone ("paid") is not enough: the model's amount would be dropped with nothing in its place.
+  if (r.amount !== null || r.parts_cost !== null) {
+    const {
+      items: _i,
+      cost_items: _c,
+      paid_now: _p,
+      loss: _l,
+      amount_unclear: _u,
+      ...rest
+    } = model;
+    model = {
+      ...rest,
+      ...(rules.items ? { items: rules.items } : {}),
+      ...(rules.cost_items ? { cost_items: rules.cost_items } : {}),
+      ...(rules.paid_now !== undefined ? { paid_now: rules.paid_now } : {}),
+      fields: {
+        ...model.fields,
+        amount: r.amount,
+        amount_kind: r.amount_kind ?? model.fields.amount_kind,
+        payment: r.payment,
+        parts_cost: r.parts_cost,
+      },
+    };
+  }
+  const m = model.fields;
   const fields = { ...m };
   if (m.amount === null && r.amount !== null) {
     fields.amount = r.amount;
@@ -114,8 +144,22 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     rules.cost_items.reduce((n, x) => n + x.amount, 0) === fields.parts_cost
       ? rules.cost_items
       : undefined;
+  // The customer: the rules' when the model named none, or named the same one and could not tell which ("Tiwari
+  // sahab" with two Tiwaris) where the rules could (their pick, or a new customer: saved.ts sample, 30 Nov).
+  const said = (t: Understood["target"]) =>
+    (t.customer_said ?? "").replace(/\s*(ji|sahab|bhai|जी|साहब|भाई)$/i, "");
+  const mt = model.target;
+  const rt = rules.target;
+  const target =
+    rt.customer_said !== null &&
+    rt.alternatives.length === 0 &&
+    (mt.customer_said === null ||
+      (mt.ref === null && mt.alternatives.length > 0 && sameLoose(said(mt), said(rt))))
+      ? rt
+      : mt;
   const out = {
     ...model,
+    target,
     ...(items ? { items } : {}),
     ...(costItems ? { cost_items: costItems } : {}),
     // a loss said ("500 ka nuksan") is the rules' reading: the model has no place for it
@@ -125,5 +169,5 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     fields,
     ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),
   };
-  return JSON.stringify(out) === JSON.stringify(model) ? model : out;
+  return JSON.stringify(out) === JSON.stringify(given) ? given : out;
 }

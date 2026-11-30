@@ -28,6 +28,9 @@ infra/aws/deploy.env
 
 # tools
 graphify-out/
+# the accuracy run's failure list and its quick report (scripts/accuracy)
+backend/scripts/accuracy/failures.json
+backend/scripts/accuracy/report.quick.md
 .claude/settings.local.json
 .claude/worktrees/
 infra/gcp/deploy.env

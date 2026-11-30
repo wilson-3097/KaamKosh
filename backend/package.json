@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "test:coverage": "node --test --experimental-test-coverage",
-    "seed:reset": "node --env-file-if-exists=../.env src/seed.ts --reset"
+    "seed:reset": "node --env-file-if-exists=../.env src/seed.ts --reset",
+    "accuracy": "node scripts/accuracy/run.ts --n 5000 --out scripts/accuracy/report.quick.md",
+    "accuracy:full": "node scripts/accuracy/run.ts --n 500000"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",

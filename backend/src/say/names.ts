@@ -2,17 +2,31 @@
 
 const VIRAMA = "्";
 
+/** A pure function of a string, remembered: the readers compare every window of a sentence with every name. */
+function remembered(f: (s: string) => string): (s: string) => string {
+  const seen = new Map<string, string>();
+  return (s) => {
+    let v = seen.get(s);
+    if (v === undefined) {
+      if (seen.size > 50_000) seen.clear();
+      v = f(s);
+      seen.set(s, v);
+    }
+    return v;
+  };
+}
+
 /** NFC; drop the nukta (and joiners); chandrabindu to anusvara; danda and punctuation to a space. */
-export function normDeva(s: string): string {
-  return s
+export const normDeva = remembered((s: string): string =>
+  s
     .normalize("NFD")
     .replace(/[़‌‍]/g, "")
     .replace(/ँ/g, "ं")
     .normalize("NFC")
     .replace(/[\p{P}\p{S}]+/gu, " ")
     .replace(/\s+/g, " ")
-    .trim();
-}
+    .trim(),
+);
 
 const INDEPENDENT: Record<string, string> = {
   अ: "a",
@@ -281,9 +295,9 @@ function nameWords(s: string): string[] {
 }
 
 /** toLatin, then w to v, ph to f, without the words ji, sahab and bhai, without spaces. */
-export function nameKey(s: string): string {
-  return nameWords(s).join("").replace(/w/g, "v").replace(/ph/g, "f");
-}
+export const nameKey = remembered((s: string): string =>
+  nameWords(s).join("").replace(/w/g, "v").replace(/ph/g, "f"),
+);
 
 /**
  * The sound of a name, coarse on purpose: a transliteration out of Kannada, Bengali or Tamil only guesses the sound

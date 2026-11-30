@@ -51,11 +51,13 @@ import {
   NEGATIONS,
   NEW_JOB,
   NO,
+  OPENERS,
   PAST_WORDS,
   PAY_MODE,
   PAYMENT_CONTEXT,
   PAYMENT_PENDING_Q,
   PENDING,
+  PENDING_SELF,
   PHONE_WORDS,
   type Phrase,
   PLACE_WORDS,
@@ -70,7 +72,10 @@ import {
   RECEIVED_NE,
   REMOVE_JOB,
   SET_TO,
+  SPENT_LEAD,
+  SPENT_TAIL,
   STATUS_Q,
+  THINGS,
   TODAY_Q,
   TOOK,
   TOTAL_WORDS,
@@ -88,6 +93,7 @@ import {
   type Tok,
   tokenize,
 } from "./numbers.ts";
+import { readRoles, sayingOf, taskOf } from "./roles.ts";
 import {
   emptyUnderstood,
   type Intent,
@@ -275,6 +281,13 @@ function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: 
     const words = tokens.slice(start, hon);
     if (
       words.length === k &&
+      // "um Deepak bhai", "At Verma bhai", "suresh suresh ji": an opener or a repeat is not the name's first word
+      !(
+        k === 2 &&
+        (matchAt(tokens, start, OPENERS) > 0 ||
+          tokens[start]?.norm === "at" ||
+          tokens[start]?.norm === tokens[start + 1]?.norm)
+      ) &&
       matchAt(tokens, hon, HONORIFICS) === 1 &&
       conn > 0 &&
       KI_KA_KE.has(tokens[hon + 1]?.norm ?? "") &&
@@ -309,6 +322,117 @@ function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: 
           home,
         };
       }
+    }
+  }
+  return null;
+}
+
+const HOME_WORDS = new Set(["ghar", "yahan", "yaha", "घर", "यहाँ", "यहां"]);
+const KAAM = new Set(["kaam", "काम"]);
+const TO_FIX = phrases(
+  "theek karne, thik karne, repair karne, theek karwane, banane, dekhne",
+  "ठीक करने, रिपेयर करने, बनाने, देखने",
+);
+const CALLED = new Set(["called", "phoned", "rang"]);
+const LEAD_AFTER = new Set(["then", "and", "today", "aur", "phir", "fir"]);
+const PRONOUNS = new Set("it that he she there what who here let where".split(" "));
+// Words that are never a name before an honorific: "kar diya ji", "kaam ho gaya bhai", "theek hai ji"
+const NOT_NAMES = new Set(
+  "kar kiya kiye diya diye gaya gayi gaye hai hain tha thi ho hua hue liya liye mila mile theek thik sahi accha achha acha haan han nahi bilkul chalo dekho bolo suno ok okay yes no thanks thank done sir boss bas aap tum main hum yeh woh ye wo us is un in".split(
+    " ",
+  ),
+);
+// A place whose thing is fixed is not a customer's name: "office ka AC theek karne gaya"
+const PLACES = new Set(
+  "office dukaan dukan shop school mandir hotel factory company building society godown ऑफिस दफ्तर दुकान स्कूल मंदिर होटल फैक्ट्री कंपनी सोसाइटी गोदाम".split(
+    " ",
+  ),
+);
+/**
+ * A customer the shop has not seen, said the ways the readers above do not take: after an opener ("aaj Khan sahab ke
+ * ghar gaya"), with an honorific anywhere ("Kavita ji fridge job", "At Chauhan sahab place"), "Verma called", "Visited
+ * Verma", or a bare name before "ke ghar", "ka kaam" or "ka fridge theek karne" at the start of a clause.
+ */
+function spokenName(
+  tokens: Tok[],
+  ctx: ParseCtx,
+): { name: Span; conn: Span; home: boolean } | null {
+  const unknown = (i: number) => {
+    const t = tokens[i];
+    return (
+      !!t &&
+      /^[\p{L}\p{M}]{2,}$/u.test(t.norm) &&
+      !isKnownWord(tokens, i) &&
+      matchAt(tokens, i, THINGS) === 0 &&
+      matchAt(tokens, i, OPENERS) === 0 &&
+      !NOT_NAMES.has(t.norm) &&
+      !PLACES.has(t.norm) &&
+      !ctx.members.some((m) => sameStrict(t.text, { name: m.name, spoken: m.name_spoken }))
+    );
+  };
+  // the first word of a clause, once its openers are skipped
+  const clauseStart = (i: number) => {
+    let p = i - 1;
+    while (p >= 0 && tokens[p]?.clause === tokens[i]?.clause && matchAt(tokens, p, OPENERS) > 0)
+      p--;
+    return p < 0 || tokens[p]?.clause !== tokens[i]?.clause || matchAt(tokens, p, NAME_LEAD) > 0;
+  };
+  const span = (a: number, b: number, conn = 0, home = false) => ({
+    name: { start: a, end: b },
+    conn: { start: b, end: b + conn },
+    home,
+  });
+  for (let i = 0; i < tokens.length; i++) {
+    const seen = newName(tokens, i);
+    if (seen && i > 0) return seen;
+    if (!unknown(i)) continue;
+    const clause = tokens[i]?.clause;
+    const at = (k: number) => (tokens[k]?.clause === clause ? (tokens[k]?.norm ?? "") : "");
+    // one or two new words and an honorific, not a member being given the job ("Raju bhai ko do")
+    for (const k of [1, 2]) {
+      const hon = i + k;
+      if (
+        k === 2 &&
+        (!unknown(i + 1) || tokens[i]?.norm === tokens[i + 1]?.norm || tokens[i]?.norm === "at")
+      )
+        continue;
+      if (
+        matchAt(tokens, hon, HONORIFICS) === 1 &&
+        tokens[hon]?.clause === clause &&
+        at(hon + 1) !== "ko"
+      ) {
+        const home =
+          HOME_NOUNS.has(at(hon + 1)) || (at(hon + 1) === "s" && HOME_NOUNS.has(at(hon + 2)));
+        return span(i, hon + 1, home ? (at(hon + 1) === "s" ? 2 : 1) : 0, home);
+      }
+    }
+    if (!clauseStart(i)) continue;
+    const next = at(i + 1);
+    // "Verma called", "Verma's motor job", "Visited Verma", "went to Ramesh house"
+    if (CALLED.has(next)) return span(i, i + 1);
+    // a lead-in that ends just before this word: "visited", "went to", "i went to"
+    const lead = [1, 2, 3].some((k) => i - k >= 0 && matchAt(tokens, i - k, NAME_LEAD) === k);
+    // after "visited" or "went to", a capitalised new word is a name whatever follows ("Visited Saxena changed the AC")
+    const capital = /^\p{Lu}/u.test(tokens[i]?.text ?? "");
+    if (
+      lead &&
+      (capital ||
+        next === "" ||
+        HOME_NOUNS.has(next) ||
+        HOME_WORDS.has(next) ||
+        next === "s" ||
+        LEAD_AFTER.has(next))
+    )
+      return span(i, i + 1, HOME_NOUNS.has(next) ? 1 : 0, HOME_NOUNS.has(next));
+    if (next === "s" && !PRONOUNS.has(tokens[i]?.norm ?? "")) return span(i, i + 1, 1);
+    // "Kavita ka scooter theek karne gaya", "Pandey ka kaam kiya", "रमेश के यहाँ गया"
+    if (KI_KA_KE.has(next)) {
+      const after = at(i + 2);
+      if (HOME_WORDS.has(after)) return span(i, i + 1, 2, true);
+      // "Pandey ka kaam kiya": only a capitalised word ("bijli ka kaam" is the kind of work)
+      if (KAAM.has(after) && /^\p{Lu}/u.test(tokens[i]?.text ?? "")) return span(i, i + 1, 1);
+      for (let p = i + 2; p < i + 6 && at(p) !== ""; p++)
+        if (matchAt(tokens, p, TO_FIX) > 0) return span(i, i + 1, 1);
     }
   }
   return null;
@@ -454,7 +578,9 @@ function findTarget(
     ? null
     : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ??
       newName(tokens, 0) ??
-      possessiveName(tokens));
+      possessiveName(tokens) ??
+      // a solo worker's customer is named straight; a shop names the vehicle, and a new one is a new job
+      (ctx.shopKind === "solo" ? spokenName(tokens, ctx) : null));
   // a new customer is not another customer's vehicle, unless the name only sounds like the vehicle's customer
   // ("Sharman ji ki Swift": the speech service spelled Sharma ji badly, and the Swift is one entry's)
   if (fresh && plated.length === 0) {
@@ -561,6 +687,7 @@ const MIND_WORD = new Set([
   "रुको",
   "wait",
   "mean",
+  "no",
 ]);
 const DISCOUNT_NOUNS = new Set(["discount", "rebate", "डिस्काउंट"]);
 /** "advance 300 liya": the verb that says it was received. */
@@ -643,6 +770,9 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
           (m) => m > 0,
         ) ||
           matchAt(tokens, i, FULL_PAID) > 0);
+      const selfPending = pen > 0 && matchAt(tokens, i, PENDING_SELF) > 0;
+      if (selfPending)
+        return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (notPaid && (follows || context.length > 0 || selfPay))
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (!cancelled && !afterKe && (follows || context.length > 0 || selfPay)) {
@@ -714,6 +844,28 @@ const BILL_NOUNS = new Set(
 /** "500 ka discount": a ka, ki or ke between the amount and the discount word is skipped. */
 const discountAt = (tokens: Tok[], at: number): number =>
   KI_KA_KE.has(tokens[at]?.norm ?? "") ? at + 1 : at;
+/** A number that may be rupees: not a plate, not a vehicle's model ("Pulsar 220", "i20"), not a sector, not a count. */
+function mayBeMoney(
+  tokens: Tok[],
+  n: Num,
+  ctx: ParseCtx,
+  o: { newJob: boolean; labelEnds: Set<number> },
+): boolean {
+  const norm = tokens[n.start]?.norm ?? "";
+  const plates = new Set(ctx.entries.map((e) => e.plate_last4));
+  const aPlate = n.end - n.start === 1 && /^\d{4}$/.test(norm) && (o.newJob || plates.has(norm));
+  return (
+    n.value >= 50 &&
+    !aPlate &&
+    // a digit run right after a vehicle ("Pulsar 220", "i20") is its model; a number said in words is money
+    !(
+      o.labelEnds.has(n.start) &&
+      tokens[n.start - 1]?.clause === tokens[n.start]?.clause &&
+      /^\d/.test(norm)
+    ) &&
+    !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
+  );
+}
 function pickAmounts(
   tokens: Tok[],
   nums: Num[],
@@ -769,22 +921,7 @@ function pickAmounts(
     }
     return money;
   }
-  const plates = new Set(ctx.entries.map((e) => e.plate_last4));
-  const said = nums.filter((n) => {
-    const norm = tokens[n.start]?.norm ?? "";
-    const aPlate = n.end - n.start === 1 && /^\d{4}$/.test(norm) && (o.newJob || plates.has(norm));
-    return (
-      n.value >= 50 &&
-      !aPlate &&
-      // a digit run right after a vehicle ("Pulsar 220", "i20") is its model; a number said in words is money
-      !(
-        o.labelEnds.has(n.start) &&
-        tokens[n.start - 1]?.clause === tokens[n.start]?.clause &&
-        /^\d/.test(norm)
-      ) &&
-      !SECTOR.has(tokens[n.start - 1]?.norm ?? "")
-    );
-  });
+  const said = nums.filter((n) => mayBeMoney(tokens, n, ctx, o));
   // "service 500, total 9000": one amount named the total, and it is the biggest, so the others are its parts
   const named = said.filter((n) => matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1);
   const top = named[0];
@@ -1243,6 +1380,18 @@ function readCosts(
           break;
         }
     }
+    // "kharcha 600 hua", "खर्चा 5300 रुपये हुआ": spent, said with its verb
+    if (!before && after === 0 && matchAt(tokens, n.start - 1, SPENT_LEAD) === 1) {
+      const tail = matchAt(tokens, end, SPENT_TAIL);
+      if (tail > 0 && tokens[end]?.clause === clause) {
+        start = n.start - 1;
+        end += tail;
+        before = true;
+      }
+    }
+    // "parts mein 1450 lage", "parts cost me 300": the verb after the number goes with the cost
+    if (before && after === 0 && tokens[end]?.clause === clause)
+      end += Math.max(matchAt(tokens, end, SPENT_TAIL), matchAt(tokens, end, COST_AFTER_BARE));
     if (after === 0 && !before) continue;
     const lead: number[] = [];
     for (let i = start - 1; i >= 0 && tokens[i]?.clause === clause; i--)
@@ -1424,8 +1573,8 @@ function read(raw: string, ctx: ParseCtx) {
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   // Several tasks with their own costs, prices and a total: read as a whole, or held when they cannot be told apart.
-  const multi = startsNahi ? null : readTasks(tokens, nums, tg.remove);
-  const costs = multi ? multi.costs : startsNahi ? [] : readCosts(tokens, nums, tg.remove);
+  let multi = startsNahi ? null : readTasks(tokens, nums, tg.remove);
+  let costs = multi ? multi.costs : startsNahi ? [] : readCosts(tokens, nums, tg.remove);
   const loss = startsNahi || multi ? undefined : readLoss(tokens, nums);
   const pricedAll = multi
     ? multi.priced
@@ -1435,16 +1584,17 @@ function read(raw: string, ctx: ParseCtx) {
   // "1500 rupaye, 500 advance liya tha, baaki 1000": with the bill and the due also said, "advance" after its number
   // marks that number as the money received, and the bill and the due make the split
   const advBefore = pricedAll.find((n) => ADVANCE_WORDS.has(tokens[n.start - 1]?.norm ?? ""));
-  const advAfter =
-    advBefore || pricedAll.length < 3
-      ? undefined
-      : pricedAll.find(
-          (n) =>
-            ADVANCE_WORDS.has(tokens[n.end]?.norm ?? "") &&
-            tokens[n.end]?.clause === tokens[n.start]?.clause,
-        );
+  // "600 advance mile", "got 2300 as advance": the word after the number (or its rupees), in its clause
+  const advWordAfter = (n: Num) => {
+    let k = n.end + matchAt(tokens, n.end, CURRENCY);
+    if (["as", "in"].includes(tokens[k]?.norm ?? "")) k++;
+    return ADVANCE_WORDS.has(tokens[k]?.norm ?? "") && tokens[k]?.clause === tokens[n.start]?.clause
+      ? k
+      : -1;
+  };
+  const advAfter = advBefore ? undefined : pricedAll.find((n) => advWordAfter(n) >= 0);
   const advAt = advBefore ?? advAfter;
-  const advWord = advBefore ? advBefore.start - 1 : (advAfter?.end ?? -1);
+  const advWord = advBefore ? advBefore.start - 1 : advAfter ? advWordAfter(advAfter) : -1;
   const stolen = new Set<number>(advAt ? [advWord] : []);
   const priced = pricedAll.filter((n) => n !== advAt);
   // "1200 nahi 1500", "1200, nahi nahi, 1500", "1200 matlab 1500", "1200 sorry 1500": the number after a change of
@@ -1497,6 +1647,7 @@ function read(raw: string, ctx: ParseCtx) {
     (startsNahi && (priced.length > 0 || st.idx.size > 0)) ||
     (right !== undefined && swapNahi) ||
     fixRight !== undefined;
+  const selfFixed = correction && !startsNahi && fixRight === undefined && swapNahi;
   const picked = multi
     ? multi.priced
     : right
@@ -1511,15 +1662,15 @@ function read(raw: string, ctx: ParseCtx) {
   const advanceOnly = advAt !== undefined && picked.length === 0 && !correction;
   const spoken = advanceOnly ? [advAt] : picked;
   const ledger = readLedger(tokens, spoken);
-  const amounts = ledger ? ledger.amounts : spoken;
-  const pay = advanceOnly
+  let amounts = ledger ? ledger.amounts : spoken;
+  let pay = advanceOnly
     ? {
         payment: "received" as const,
         at: { start: advAt.end, end: advAt.end },
         context: [] as number[],
       }
     : readPayment(tokens, spoken);
-  const split = ledger ? ledger.split : readSplit(tokens, amounts);
+  let split = ledger ? ledger.split : readSplit(tokens, amounts);
   // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
   // "100 kam kiye, bill 900 tha" too: the amount the discount words follow, wherever it stands
   const discountAmount =
@@ -1538,6 +1689,101 @@ function read(raw: string, ctx: ParseCtx) {
         )
       : undefined;
   const discount = discountAmount ? discountAmount.value : null;
+  // What each amount is, from the words beside it (roles.ts): used when every amount has one and they add up.
+  // the costs their phrases say ("parts cost me 1950"); the multi-task reader also takes a bare amount for a cost, which
+  // the roles weigh themselves ("fixed geyser for 1400, brake for 3600, charged 5000": prices that make the bill)
+  const roleCosts = multi ? readCosts(tokens, nums, tg.remove) : costs;
+  let roles =
+    !correction &&
+    !newJob &&
+    // several tasks the multi-task reader holds stay held (multitask.test.ts), unless the money says itself twice over
+    discountAmount === undefined &&
+    loss === undefined &&
+    mistaken === undefined &&
+    setTo === undefined
+      ? readRoles(
+          tokens,
+          nums.filter(
+            (n) =>
+              mayBeMoney(tokens, n, ctx, { newJob: false, labelEnds: tg.labelEnds }) &&
+              !roleCosts.some((c) => c.num === n) &&
+              !(swapped && right && n === swapped),
+          ),
+          tg.remove,
+          tokens.some((t) => PAYER.has(t.norm)),
+        )
+      : null;
+  // Held tasks are read only when the money cannot be taken two ways: prices with the bill they add up to, money taken
+  // with no other bill, an advance, or a payment with what is still due. "TV ke 1000" beside costs with no bill, or
+  // "charge him 2000, paid 1000 cash" (paid by whom: the customer, or the speaker for parts?), stay held.
+  if (
+    roles &&
+    multi?.hold &&
+    // prices with no bill: read only beside one cost of the whole job, never "for" prices ("fan for 400" may be a cost)
+    // bare "lage" costs beside tasks need the bill or the money taken said ("fan ke 500 lage, TV ke 1000" is held)
+    ((roles.spent.length > 0 && roles.billNum === null && roles.paidSaid === 0) ||
+      (roles.priceNums.length > 1 &&
+        roles.billNum === null &&
+        (roles.priceByFor || roleCosts.length > 1) &&
+        // money taken that is just their sum says they are prices
+        !(roles.paidSaid > 0 && !roles.paidPlain && roles.paid === roles.bill)) ||
+      (roles.paidPlain && roles.billNum !== null && roles.dueSaid === 0))
+  )
+    roles = null;
+  if (roles) {
+    // the multi-task reader's costs when they are the same ones (their item words stay work); else the phrases' costs,
+    // with the thing they name left in the work text ("fixed his fan costed me 400": "fixed his fan")
+    const said = [...roleCosts, ...roles.spent].sort((a, b) => a.num.start - b.num.start);
+    const multiSame =
+      multi !== null &&
+      !multi.hold &&
+      multi.costs.length === said.length &&
+      multi.costs.every((c) => said.some((x) => x.num === c.num));
+    costs =
+      multiSame && multi
+        ? multi.costs
+        : said.map((c) => {
+            // a clause of only the thing and its cost ("MCB 180 ka aaya") is not work
+            if (tokens[c.span.start - 1]?.clause !== tokens[c.span.start]?.clause) return c;
+            let at = c.span.start;
+            while (
+              at < c.num.start &&
+              ![COST_LEAD, COST_SET, COST_BEFORE, SPENT_LEAD].some(
+                (l) => matchAt(tokens, at, l) > 0,
+              )
+            )
+              at++;
+            return { ...c, span: { start: at, end: c.span.end } };
+          });
+    // the multi-task reader's cost items stand only when the costs are the same ones
+    const same = (a: Num[], b: Num[]) => a.length === b.length && a.every((x) => b.includes(x));
+    if (
+      multi?.hold ||
+      (multi &&
+        !same(
+          multi.costs.map((c) => c.num),
+          costs.map((c) => c.num),
+        ))
+    )
+      multi = null;
+    amounts = roles.order;
+    // "1200 total, abhi 1200 UPI se mile": the bill and the money paid both said; kept as paid now in full
+    const both = roles.billNum !== null && roles.order.length > 1;
+    const part =
+      roles.paid !== null &&
+      roles.bill !== null &&
+      (roles.paid < roles.bill || (both && roles.priceNums.length === 0));
+    split = part
+      ? { paid: roles.paid as number, due: (roles.bill as number) - (roles.paid as number) }
+      : null;
+    // a part payment keeps the older readers' payment word for the checks (saidFacts); parse() clears it with the split
+    if (!part && roles.paid !== null)
+      pay = {
+        payment: "received",
+        at: pay?.at ?? { start: 0, end: 0 },
+        context: pay?.context ?? [],
+      };
+  }
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day
@@ -1564,7 +1810,20 @@ function read(raw: string, ctx: ParseCtx) {
     drop({ start: advWord, end: advWord + 1 });
     if (advanceOnly && ADVANCE_DONE.has(tokens[advAt.end]?.norm ?? ""))
       drop({ start: advAt.end, end: advAt.end + 1 });
+    // "600 advance mile", "took 900 advance": the words that say it was received
+    for (const at of [advWord + 1, advAt.start - 1])
+      if (
+        ADVANCE_DONE.has(tokens[at]?.norm ?? "") ||
+        matchAt(tokens, at, TOOK) === 1 ||
+        ["got", "received"].includes(tokens[at]?.norm ?? "")
+      )
+        drop({ start: at, end: at + 1 });
+    if (advWord > advAt.end) drop({ start: advAt.end, end: advWord });
   }
+  const payer = tokens.some((t) => PAYER.has(t.norm));
+  // "charged 1200", "I will charge him 2000", "2800 charge kiya": the words that say the amount go with it, in an update
+  for (const n of [...amounts, ...(swapped && right ? [swapped] : [])])
+    if (!correction || selfFixed) for (const i of sayingOf(tokens, n, payer)) remove.add(i);
   for (const n of amounts) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
@@ -1585,6 +1844,11 @@ function read(raw: string, ctx: ParseCtx) {
   if (pay) {
     drop(pay.at);
     for (const i of pay.context) drop({ start: i, end: i + 1 });
+    // "and he paid", "he will pay later": who paid, and the "and" before, are not work
+    let p = pay.at.start - 1;
+    if (["he", "she", "they", "customer"].includes(tokens[p]?.norm ?? "")) remove.add(p--);
+    if (["and", "aur", "और", "then"].includes(tokens[p]?.norm ?? "") && pay.at.end > pay.at.start)
+      remove.add(p);
   }
   for (const c of costs) {
     drop(c.span);
@@ -1608,6 +1872,7 @@ function read(raw: string, ctx: ParseCtx) {
       if (["and", "aur", "और", "maine", "मैंने"].includes(before))
         drop({ start: n.start - 1, end: n.start });
     }
+  for (const i of roles?.drop ?? []) remove.add(i);
   drop(due?.span);
   drop(visit?.span);
   drop(who?.span);
@@ -1625,7 +1890,13 @@ function read(raw: string, ctx: ParseCtx) {
       if (matchAt(tokens, i, PAY_MODE) > 0 && nearMoney(i))
         drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
   for (const i of multi?.drop ?? []) remove.add(i);
-  const items = correction ? null : multi ? multi.items : readItems(tokens, amounts, remove);
+  const items = correction
+    ? null
+    : roles
+      ? roles.items
+      : multi
+        ? multi.items
+        : readItems(tokens, amounts, remove);
 
   const parts: Record<"complaint" | "diagnosis" | "work_done" | "needs", string[]> = {
     complaint: [],
@@ -1693,8 +1964,13 @@ function read(raw: string, ctx: ParseCtx) {
   const first = amounts[0];
   if (first) {
     const c = tokens[first.start]?.clause;
+    // "kharcha 350 hua aur unhone 400 diye": an expense word that says a cost is not an estimate of the bill
+    const inCost = (i: number) =>
+      costs.some(
+        (x) => (i >= x.span.start && i < x.span.end) || (i >= x.num.start - 2 && i < x.num.start),
+      );
     const inClause = (list: Phrase[]) =>
-      tokens.some((t, i) => t.clause === c && matchAt(tokens, i, list) > 0);
+      tokens.some((t, i) => t.clause === c && !inCost(i) && matchAt(tokens, i, list) > 0);
     const needNoWork = findPhrase(tokens, NEED_WORDS) !== null && parts.work_done.length === 0;
     kind =
       inClause(ESTIMATE_WORDS) || needNoWork
@@ -1711,6 +1987,8 @@ function read(raw: string, ctx: ParseCtx) {
     tg,
     st,
     correction,
+    // "fixed the switch, 3400 nahi, 2800 charge kiya": a change of mind inside an update, not a correction of a save
+    selfFix: selfFixed,
     amounts,
     costs,
     loss,
@@ -1745,7 +2023,8 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   const pick = (intent: Intent) => ({ intent, count });
   if (whole(UNDO)) return pick("undo"); // 1
   if (has(MINE_Q) && r.amounts.length === 0 && r.st.status === null) return pick("ask_mine");
-  if (r.correction) return pick("correct"); // 2
+  // with work said beside it: "1200 nahi, 1500 kar do" is only a correction, with a polite "kar do"
+  if (r.correction && !(r.selfFix && !r.bare)) return pick("correct"); // 2
   // "parts cost 300": the job's parts cost is set to that figure, when nothing else is said
   if (r.costSet && r.amounts.length === 0 && r.st.idx.size === 0 && !r.pay && r.bare && !r.who)
     return pick("correct");
@@ -1907,7 +2186,8 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         u.cost_items = r.multi.costItems;
       else if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
         const named = r.costs.map((c) => ({
-          description: costName(r.tokens, c),
+          // "brake theek kiya, 1000 ka part laga": the task is the clause before when the cost's own has none
+          description: costName(r.tokens, c) || taskOf(r.tokens, c.num, new Set()),
           amount: c.num.value,
         }));
         if (named.every((x) => x.description !== "")) u.cost_items = named;

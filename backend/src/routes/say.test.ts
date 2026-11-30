@@ -705,7 +705,7 @@ test("Gupta ji's place reads dukaan / दुकान, and 'dukaan' said finds h
   assert.equal(await customers(), before);
 });
 
-test("P1 item 10, the model path: its parts_cost saves a cost row when the rules find it, and is dropped when not", async () => {
+test("P1 item 10, the model path: its parts_cost saves a cost row when the rules find it, and the rules' replaces a wrong one", async () => {
   const kit = await makeKit({ env: KEYS });
   const token = await kit.login("9000000001", "1111");
   const text = "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye";
@@ -719,9 +719,10 @@ test("P1 item 10, the model path: its parts_cost saves a cost row when the rules
   kit.respond(() => reading(180));
   const ok = body(await kit.sayRaw(token, { text }));
   assert.equal(ok.reply?.en, "Saved: work done, ₹450 charged, received, ₹180 parts cost.");
+  // a cost the sentence does not say is never saved: the rules read the money, and theirs is the 180 said
   kit.respond(() => reading(999));
   const dropped = body(await kit.sayRaw(token, { text }));
-  assert.equal(dropped.reply?.en, "Saved: work done, ₹450 charged, received.");
+  assert.equal(dropped.reply?.en, "Saved: work done, ₹450 charged, received, ₹180 parts cost.");
   const rows = await kit.db.query<{ amount: number; amount_kind: string }>(
     `SELECT amount, amount_kind FROM job_update
       WHERE job_id IN (SELECT job_id FROM job_update WHERE transcript = $1)
@@ -734,6 +735,7 @@ test("P1 item 10, the model path: its parts_cost saves a cost row when the rules
     [
       [180, "cost"],
       [450, "charged"],
+      [180, "cost"],
       [450, "charged"],
     ],
   );

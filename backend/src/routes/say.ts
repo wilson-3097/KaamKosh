@@ -19,8 +19,10 @@ import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { hideMoney } from "../noMoney.ts";
 import { answerOf } from "../say/answer.ts";
+import { devaEnglish } from "../say/devaEnglish.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
+import { moneyWords } from "../say/moneyWords.ts";
 import { parse } from "../say/parser.ts";
 import {
   cancelHeld,
@@ -356,9 +358,11 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const page = input.jobId === null ? null : await shop.jobFacts(input.jobId);
         if (input.jobId === null || page) {
           const ctx = await buildCtx(shop, input.jobId !== null);
-          const rules = parse(input.text, ctx);
+          // the rules read the words as decide() reads them: number words, Devanagari and speech slips made plain
+          const plain = moneyWords(devaEnglish(input.text));
+          const rules = parse(plain, ctx);
           // A command or a Hisaab question is read by the rules alone: no model call, and nothing to count.
-          if (!rulesDecide(rules, input.text)) {
+          if (!rulesDecide(rules, plain)) {
             const started = performance.now();
             const m = await understand(
               input.text,
@@ -372,7 +376,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               deps,
             );
             timing.nlu = Math.round(performance.now() - started);
-            understood = m.u === null ? null : withRulesFill(m.u, rules, input.text);
+            understood = m.u === null ? null : withRulesFill(m.u, rules, plain);
             // Only an answered call counts. A provider that refused us is switched off inside llm.ts.
             if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());
             counted = true;

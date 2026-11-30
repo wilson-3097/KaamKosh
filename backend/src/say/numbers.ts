@@ -433,12 +433,16 @@ function readTerm(toks: Tok[], i: number): Term | null {
       return { value: 0, unit: 1, next: i + 1, ok: false };
     }
   } else if (UNIT.has(w)) {
+    // "so" alone is the English word ("so the switch was faulty"); "so rupaye" is a hundred
+    if (w === "so" && !first.cur && !RUPEES.has(at(i + 1)?.norm ?? "")) return null;
     q = 1;
     j = i; // the unit is the word itself
   } else {
     return null;
   }
-  const unit = UNIT.get(at(j)?.norm ?? "") ?? 1;
+  // "₹1150 so serviced": after digits, "so" is the English word; "do so", "paanch so" are hundreds
+  const unitWord = at(j)?.norm ?? "";
+  const unit = unitWord === "so" && /^\d/.test(w) ? 1 : (UNIT.get(unitWord) ?? 1);
   const value = q * unit;
   // "দুইশো পঞ্চাশ", "ಐನೂರು ಐವತ್ತು": a hundreds word said as one is a hundred in size, so a smaller part may follow
   const hundredWord = unit === 1 && n !== null && n >= 100 && n % 100 === 0 && !/^\d/.test(w);
@@ -568,7 +572,9 @@ export function findNumbers(tokens: Tok[]): Num[] {
       // "teen sau aur pachaas" is 350: an "aur" joins the next, smaller part
       const from = AND.has(tokens[end]?.norm ?? "") ? end + 1 : end;
       const s = readTerm(tokens, from);
-      if (!s?.ok || s.unit >= last || tokens[from]?.clause !== tokens[i]?.clause) break;
+      // the next part must be smaller than the unit before it: "teen hazaar ek sau aur 5350" is two amounts
+      if (!s?.ok || s.unit >= last || s.value >= last || tokens[from]?.clause !== tokens[i]?.clause)
+        break;
       total += s.value;
       last = s.unit;
       end = s.next;
