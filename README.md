@@ -14,7 +14,7 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Fastify](https://img.shields.io/badge/API-Fastify-0b1110?logo=fastify&logoColor=white)
 ![Postgres](https://img.shields.io/badge/DB-Postgres%2017-0f766e?logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/App-React%2019%20PWA-0b1110?logo=react&logoColor=2dd4bf)
-![Tests](https://img.shields.io/badge/tests-3%2C306%20passing-15803d)
+![Tests](https://img.shields.io/badge/tests-3%2C319%20passing-15803d)
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
@@ -248,7 +248,7 @@ All measured from this repository (`npm run check`, and counts of the files name
 
 | What                                         | Number                                                                                                                 |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Tests passing in `npm test`                  | **3,306** (backend 1,290, frontend 1,985, shared 3, infra 28); 9 more backend tests need a real Postgres and run in CI |
+| Tests passing in `npm test`                  | **3,319** (backend 1,290, frontend 1,998, shared 3, infra 28); 9 more backend tests need a real Postgres and run in CI |
 | Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                             |
 | Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                      |
 | Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                 |
