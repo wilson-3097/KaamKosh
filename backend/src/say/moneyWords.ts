@@ -37,6 +37,8 @@ const CHARGED_FOR = new RegExp(
   "gi",
 );
 const HUE = /(जिसके|जिसमें|जिसमे|जिसका)\s+(\d[\d,]*)\s+(?:हुए|हुआ|हुई)/g;
+const MUJHE_LAGE =
+  /(?:जिसके|जिसमें|इसके|इसमें|उसके|उसमें)\s+(?:मुझे\s+)(\d[\d,]*)(?![\d,])\s*(?:रुपया|रुपये|रुपए|rupees|rs)?(?:\s+(?:लगे|लगा|लगी|हुए|हुआ)|(?!\s*(?:मिले|मिला|दिए|दिये|दिया|लिए|लिया|लिये|बाकी|बाक़ी)))/g;
 const value = (s: string) => Number(s.replace(/,/g, ""));
 
 /** `text` with these ways of saying money put into the forms the reader takes. */
@@ -87,6 +89,13 @@ export function moneyWords(text: string): string {
     .replace(/\b\d[\d,]*\s*,?\s*\b(?:no|sorry)\b\s*,?\s*(?=(?:₹|rs\.?)?\s*\d)/gi, "")
     // "cost redmi 400", "costed mi 200": a speech service's spelling of "cost me"
     .replace(/\b(cost|costed|costs)\s+(?:redmi|red\s+me|mi)\b/gi, "$1 me")
+    // "it charged me 200": the part or the shop charged the speaker, so it is what the work cost
+    .replace(/\b(it|that|which|this|they|the\s+shop|shop)\s+charged\s+me\b/gi, "$1 cost me")
+    // "it cost me 200, it cost me 200": the same cost said twice is one cost
+    .replace(
+      /\b(cost(?:ed)?\s+me\s+(\d[\d,]*))(?:\s*,?\s*(?:and\s+)?(?:it\s+)?cost(?:ed)?\s+me\s+\2\b)+/gi,
+      "$1",
+    )
     .replace(/\b(ji|jee|sahab|bhai)['’]s\b/gi, "$1")
     // "Sharmaji", "Pandeyji's": the honorific written into the name, as speech services often do
     // (only where a name stands: before ka/ke/ki/'s/house/called or a pause, so "Balaji Electronics" stays)
@@ -101,7 +110,9 @@ export function moneyWords(text: string): string {
     .replace(GAVE, (_, n, fixed) => `charged him ${fixed ?? n}, poora mil gaya`)
     .replace(HINGLISH_TOOK, (_, n) => `charged him ${n}, poora mil gaya`)
     .replace(HINDI_TOOK, (_, n) => `charged him ${n}, poora mil gaya`)
-    .replace(HUE, (_, who, n) => `${who} ${n} लगे`);
+    .replace(HUE, (_, who, n) => `${who} ${n} लगे`)
+    // "जिसके मुझे 1000 रुपया लगे", "इसके मुझे 300 रुपया": what a task cost the speaker, in the form "जिसके 1000 लगे"
+    .replace(MUJHE_LAGE, (_, n) => `जिसके ${n} लगे`);
   // the total is the last one said
   const total = [...out.matchAll(CHARGED)].at(-1);
   const fors = [...out.matchAll(FOR_AMOUNT)];
@@ -120,5 +131,25 @@ export function moneyWords(text: string): string {
     )
       out = out.slice(0, total.index) + out.slice((total.index ?? 0) + total[0].length);
   }
+  // "fixed his fan, it cost me 200, I charged him 400": a worker who charged someone after the work has the money,
+  // unless the sentence says some of it is still to come
+  // "his fan me 200, I charged him 400": a speech service that dropped "cost" before "me 200"; beside a charge to the
+  // customer, money to "me" is what the work cost
+  if (CHARGED_PERSON.test(out))
+    out = out.replace(
+      /(?<!\b(?:cost|costs|costed|charged|charge|gave|give|paid|pay|took|told|to|for|let|send|sent)\s+)\bme\s+(?=(?:₹\s*|rs\.?\s*)?\d)/gi,
+      "cost me ",
+    );
+  CHARGED_PERSON.lastIndex = 0;
+  if (!PENDING_SAID.test(out) && !PAID_SAID.test(out))
+    out = out.replace(CHARGED_PERSON, (m) => `${m}, poora mil gaya`);
   return out;
 }
+const CHARGED_PERSON = new RegExp(
+  String.raw`\b(?:i\s+)?charged\s+(?:him|her|them)\s+(?:₹\s*|rs\.?\s*)?\d[\d,]*(?![\d,])${RS}(?!\s*,?\s*poora\s+mil)`,
+  "gi",
+);
+const PAID_SAID =
+  /\b(?:paid|received|mil\s+gaya|mila|mile|cash|upi|online|gpay|phonepe|sorry|no)\b|मिल गया|मिले|मिला/i;
+const PENDING_SAID =
+  /\b(?:baaki|baki|pending|due|later|baad|udhaar|udhar|advance|will|owes?|not\s+paid|nahi|nahin|abhi\s+nahi)\b|बाकी|बाक़ी|उधार|बाद में|नहीं/i;

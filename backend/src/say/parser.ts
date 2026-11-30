@@ -1291,6 +1291,8 @@ function costName(tokens: Tok[], c: { num: Num; span: Span }): string {
       matchAt(tokens, i, COST_AFTER),
       matchAt(tokens, i, COST_BEFORE),
       matchAt(tokens, i, COST_LEAD),
+      // "जिसके 300 लगे": the bare verb after a cost is not the item's name
+      i >= c.num.end ? matchAt(tokens, i, COST_AFTER_BARE) : 0,
       matchAt(tokens, i, CURRENCY),
       matchAt(tokens, i, ITEM_NOISE),
     );
@@ -1890,6 +1892,28 @@ function read(raw: string, ctx: ParseCtx) {
       if (matchAt(tokens, i, PAY_MODE) > 0 && nearMoney(i))
         drop({ start: i, end: i + matchAt(tokens, i, PAY_MODE) });
   for (const i of multi?.drop ?? []) remove.add(i);
+  // "मैं गया था और उसका TV ठीक किया जिसके ...": the trip, the pronouns and a "जिसके" whose cost has gone are not work
+  for (let i = 0; i < tokens.length; i++) {
+    const w = tokens[i]?.norm ?? "";
+    const next = tokens[i + 1]?.norm ?? "";
+    if (["गया", "गई", "गए"].includes(w) && ["था", "थी", "थे"].includes(next)) {
+      remove.add(i).add(i + 1);
+      if (["और", "aur", "and"].includes(tokens[i + 2]?.norm ?? "")) remove.add(i + 2);
+      if (["मैं", "main"].includes(tokens[i - 1]?.norm ?? "")) remove.add(i - 1);
+    } else if (["उसका", "उसकी", "उनका", "उनकी", "उसे", "उन्हें", "मैं"].includes(w)) remove.add(i);
+    else if (
+      ["जिसके", "इसके", "जिसमें", "इसमें", "which", "jiske", "iske"].includes(w) &&
+      (i === tokens.length - 1 || remove.has(i + 1))
+    )
+      remove.add(i);
+    else if (
+      ["का", "के", "की"].includes(w) &&
+      remove.has(i - 1) &&
+      i > 0 &&
+      /\d/.test(tokens[i - 2]?.norm ?? "")
+    )
+      remove.add(i);
+  }
   const items = correction
     ? null
     : roles
@@ -2183,11 +2207,14 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         r.multi &&
         (r.multi.costItems.length > 1 || (r.multi.costItems.length > 0 && r.multi.items))
       )
-        u.cost_items = r.multi.costItems;
+        u.cost_items = r.multi.costItems.map((c) => ({
+          ...c,
+          description: c.description.replace(/^(?:उसका|उसकी|उसके|उनका|उनकी|उनके)\s+/, ""),
+        }));
       else if ((resolved === "update_job" || resolved === "decide") && r.costs.length > 1) {
         const named = r.costs.map((c) => ({
           // "brake theek kiya, 1000 ka part laga": the task is the clause before when the cost's own has none
-          description: costName(r.tokens, c) || taskOf(r.tokens, c.num, new Set()),
+          description: costName(r.tokens, c) || taskOf(r.tokens, c.num, new Set(r.tg.remove)),
           amount: c.num.value,
         }));
         if (named.every((x) => x.description !== "")) u.cost_items = named;

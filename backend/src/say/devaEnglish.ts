@@ -135,14 +135,60 @@ const WORDS: Record<string, string> = {
   रिमूव: "remove",
   फाइंडिंग: "finding",
   वर्क: "work",
+  हिम: "him",
+  हिस: "his",
+  हिज़: "his",
+  विच: "which",
+  टुक: "took",
+  टूक: "took",
+  टेकन: "taken",
+  // "it caused me 200": the recogniser's "cost me"
+  कॉज्ड: "cost",
+  कॉज़्ड: "cost",
+  कॉस्टेड: "costed",
+  कोस्टेड: "costed",
+  आईटी: "it",
+  बट: "but",
+  सेड: "said",
+  आरएस: "rs",
+  फ़ैन: "fan",
+  मिक्सचर: "mixer",
+  आईपैड: "iPad",
+  फोन: "phone",
 };
+// Words that are Hindi too ("आई" came, "में" in, "हम" we): English only in a sentence spoken in English.
+const ENGLISH_ONLY: Record<string, string> = {
+  आई: "I",
+  ई: "I",
+  में: "me",
+  मे: "me",
+  हम: "him",
+  ए: "a",
+  इट: "it",
+  थे: "the",
+  ही: "he",
+  शी: "she",
+  हर: "her",
+};
+// Hindi's own small words: a sentence full of them is Hindi, whatever English nouns it holds.
+const HINDI = new Set(
+  "का के की है हैं था थी किया किये किए लिए लिया लिये लगे लगा ने को से और उसका उसके उसकी उनका उनके मैंने मैं गया गई घर ठीक करने जिसके इसके मुझे रुपया हुआ हुए दिए दिया कर".split(
+    " ",
+  ),
+);
 const DEVA_WORD = /[ऀ-ॿ]+/g;
 
 /** `text` with the known Devanagari spellings of English words written in Latin. */
 export function devaEnglish(text: string): string {
   if (!/[ऀ-ॿ]/.test(text)) return text;
-  return text.replace(DEVA_WORD, (w) => {
-    const hit = WORDS[w];
-    return hit === undefined ? w : hit;
-  });
+  const words = text.match(DEVA_WORD) ?? [];
+  const english = words.filter((w) => WORDS[w] !== undefined).length;
+  const hindi = words.filter((w) => HINDI.has(w)).length;
+  const spokenEnglish = english >= 3 && english > 2 * hindi;
+  return (
+    text
+      // "राठौर जी'एस हाउस": the 's of a name said in English
+      .replace(/(?<=[ऀ-ॿ])['’]एस(?![ऀ-ॿ])/g, "")
+      .replace(DEVA_WORD, (w) => WORDS[w] ?? (spokenEnglish ? ENGLISH_ONLY[w] : undefined) ?? w)
+  );
 }

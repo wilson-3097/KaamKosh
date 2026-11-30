@@ -43,6 +43,7 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
   let errorCode = null;
   let cancelled = false;
   let stopAsked = false;
+  let started = false;
   let levelTimer = null;
   let graceTimer = null;
   let phase = 0;
@@ -79,7 +80,9 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     mine.maxAlternatives = 1;
 
     mine.onstart = () => {
-      onStart?.();
+      // once per sentence: the browser's restarts at short pauses must not restart the listening timer
+      if (!started) onStart?.();
+      started = true;
       if (!onLevel || levelTimer !== null) return;
       levelTimer = setInterval(() => {
         phase += 0.55;

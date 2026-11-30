@@ -67,7 +67,7 @@ const LINK = new Set(
 );
 // Words of a price's task that are not the task
 const NOISE = new Set(
-  "i he his her the a and aur then phir fir so um uh achha haan toh dekho also ne ko ka ke ki se mein uske iske charged charge for that it this rs rupees rupaye fixed repaired replaced changed serviced kiya kar diya theek badla repair change और के का की उसके फिर".split(
+  "i he his her the a and aur then phir fir so um uh achha haan toh dekho also ne ko ka ke ki se mein uske iske charged charge for that it this rs rupees rupaye fixed repaired replaced changed serviced kiya kar diya theek badla repair change और के का की उसके फिर ठीक किया किए किये करने कर दिया बदला जिसके इसके जिसमें इसमें लगे लगा लगी गया गई था थी मैं मैंने घर उसका उसकी इसका इसकी ने को से में मुझे".split(
     " ",
   ),
 );
@@ -155,10 +155,23 @@ function thingKe(tokens: Tok[], n: Num): number[] | null {
 
 /** The words of a price's or a cost's task: its clause before the amount, else the clause before it. */
 export function taskOf(tokens: Tok[], n: Num, taken: Set<number>): string {
+  // "TV ठीक किया जिसके 300 लगे फ्रिज ठीक किया जिसके 1000 लगे": a clause with several amounts; each task starts after
+  // the amount before it
+  const from = Math.max(
+    -1,
+    ...tokens.flatMap((t, i) =>
+      i < n.start && /\d/.test(t.norm) && t.clause === tokens[n.start]?.clause ? [i] : [],
+    ),
+  );
   const words = (clause: number, upto: number) =>
     tokens
       .flatMap((t, i) =>
-        t.clause === clause && i < upto && !taken.has(i) && !NOISE.has(t.norm) && !/\d/.test(t.norm)
+        t.clause === clause &&
+        i < upto &&
+        (clause !== tokens[n.start]?.clause || i > from) &&
+        !taken.has(i) &&
+        !NOISE.has(t.norm) &&
+        !/\d/.test(t.norm)
           ? [t.text]
           : [],
       )

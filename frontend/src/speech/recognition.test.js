@@ -36,12 +36,15 @@ describe("recognition: a sentence ends only after 2 s of quiet", () => {
   it("joins the words of sessions the browser ended at short pauses", async () => {
     vi.useFakeTimers();
     const made = fakeBrowser(["Sharma ji ka fan theek kiya", "500 liye"]);
-    const listening = start();
+    const onStart = vi.fn();
+    const listening = start({ onStart });
     // first phrase, a short pause, the second phrase, then quiet
     await vi.advanceTimersByTimeAsync(3000);
     const { text } = await listening.result;
     expect(text).toBe("Sharma ji ka fan theek kiya 500 liye");
     expect(made.length).toBeGreaterThanOrEqual(2);
+    // the listening timer starts once, not again at each of the browser's restarts
+    expect(onStart).toHaveBeenCalledTimes(1);
   });
 
   it("stop() ends at once with what was heard", async () => {
