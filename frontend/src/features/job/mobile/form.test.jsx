@@ -147,7 +147,7 @@ describe("BillCard", () => {
       ["bd-task", "Suspension bush set₹1,900–"],
       ["bd-task", "Labour₹1,100–"],
       ["bd-total", "Total₹2,800–"],
-      ["profit", "Profit ₹2,800Cost –Charged ₹2,800No cost said"],
+      ["profit", "ProfitNo cost said₹2,800"],
       ["discount", "Discount− ₹200"],
       ["advance", "Advance received− ₹500"],
       ["balance", "Balance due₹2,300"],
@@ -174,7 +174,7 @@ describe("BillCard", () => {
     expect(container.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
   });
 
-  it("says Profit in green with the cost and the charge when a cost is known", () => {
+  it("says Profit in green on one line under the Total when a cost is known", () => {
     const withCost = detail({
       job: { discount: null, cost: 800, profit: 2000 },
       detail: {
@@ -186,8 +186,8 @@ describe("BillCard", () => {
     });
     const { container } = render(inLang(<BillCard detail={withCost} />));
     const profit = container.querySelector('[data-row="profit"]');
-    expect(profit.textContent).toBe("Profit ₹2,000Cost ₹800Charged ₹2,800");
-    expect(profit.firstChild.getAttribute("style")).toContain("rgb(21, 128, 61)");
+    expect(profit.textContent).toBe("Profit₹2,000");
+    expect(profit.getAttribute("style")).toContain("rgb(21, 128, 61)");
     expect(rowsOf(container).find(([kind]) => kind === "bd-total")[1]).toBe("Total₹2,800₹800");
   });
 
@@ -198,8 +198,8 @@ describe("BillCard", () => {
     });
     const { container } = render(inLang(<BillCard detail={loss} />));
     const profit = container.querySelector('[data-row="profit"]');
-    expect(profit.textContent).toBe("Loss ₹200Cost ₹700Charged ₹500");
-    expect(profit.firstChild.getAttribute("style")).toContain("var(--danger-text)");
+    expect(profit.textContent).toBe("Loss₹200");
+    expect(profit.getAttribute("style")).toContain("var(--danger-text)");
   });
 
   it("says an estimate is not added, and still draws the table for a job with no amount", () => {

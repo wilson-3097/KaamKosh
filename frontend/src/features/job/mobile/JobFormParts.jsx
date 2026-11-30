@@ -67,13 +67,14 @@ export function FieldCard({ rows }) {
 }
 
 // The bill as a payment summary: the tasks, a dashed rule, the total, the profit, then what was paid.
-const BILL = { display: "flex", flexDirection: "column" };
+// Every amount on it ends on the same right edge, and every row is 32px high (20px line, 6px above and below).
+const BILL = { display: "flex", flexDirection: "column", fontSize: "15px", lineHeight: "20px" };
 const BILL_ROW = {
   display: "flex",
   justifyContent: "space-between",
+  alignItems: "baseline",
   gap: "12px",
   padding: "6px 0",
-  fontSize: "15px",
 };
 const AMOUNT = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 const BIG = { fontWeight: "600", fontSize: "16px" };
@@ -87,66 +88,71 @@ function BillRow({ label, value, kind, style }) {
   );
 }
 
-const BD_ROW = {
-  display: "grid",
-  gridTemplateColumns: "1fr 64px 56px",
-  gap: "10px",
-  padding: "6px 0",
-  fontSize: "15px",
-};
-const BD_TOTAL = { fontWeight: "600", borderTop: "1px dashed var(--line-strong)" };
+// One grid for the whole table: the two amount columns line up down every row and widen with a long amount.
+const TABLE = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto" };
+// A row is only a wrapper (its cells sit on the table's grid), so it can carry the row's name.
+const CELLS = { display: "contents" };
+const TASK = { padding: "6px 0", minWidth: "0", overflowWrap: "anywhere" };
+const NUM = { ...AMOUNT, padding: "6px 0 6px 16px", textAlign: "right" };
+const BD_HEAD = { fontSize: "13px", color: "var(--ink-muted)", paddingTop: "0" };
+const BD_TOTAL = { fontWeight: "600" };
+// One rule across the three columns: a border on each cell would restart its dashes at every column.
+const BD_RULE = { gridColumn: "1 / -1", borderTop: "1px dashed var(--line-strong)" };
+// The tint reaches 8px past the text on both sides, so "Profit" and its amount stay on the table's edges.
 const PROFIT = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "baseline",
-  gap: "2px 12px",
-  padding: "8px 12px",
-  margin: "6px 0",
+  ...BILL_ROW,
+  margin: "6px -8px",
+  padding: "6px 8px",
   borderRadius: "8px",
   background: "var(--surface-subtle)",
+  fontWeight: "600",
 };
-const MUTED = { fontSize: "13px", color: "var(--ink-muted)" };
+const PROFIT_NOTE = {
+  display: "block",
+  fontSize: "13px",
+  lineHeight: "18px",
+  fontWeight: "400",
+  color: "var(--ink-muted)",
+};
 const dash = (value) => (value === null ? "–" : money(value));
 
 /** The table that is always drawn: Task | Charged | Cost, the tasks, then a Total row. `model` is billTable's. */
 function BreakdownRows({ model }) {
   const t = useT();
   const line = (kind, task, charged, cost, style) => (
-    <div data-row={kind} style={{ ...BD_ROW, ...style }}>
-      <span style={{ minWidth: "0", overflowWrap: "anywhere" }}>{task}</span>
-      <span style={{ ...AMOUNT, textAlign: "right" }}>{charged}</span>
-      <span style={{ ...AMOUNT, textAlign: "right", color: "var(--ink-muted)" }}>{cost}</span>
+    <div data-row={kind} style={CELLS}>
+      <span style={{ ...TASK, ...style }}>{task}</span>
+      <span style={{ ...NUM, ...style }}>{charged}</span>
+      <span style={{ ...NUM, color: "var(--ink-muted)", ...style }}>{cost}</span>
     </div>
   );
   return (
-    <div data-part="breakdown">
-      {line("bd-head", t("bd.task"), t("bd.charged"), t("bd.cost"), {
-        color: "var(--ink-muted)",
-        fontSize: "13px",
-        paddingTop: "0",
-      })}
+    <div data-part="breakdown" style={TABLE}>
+      {line("bd-head", t("bd.task"), t("bd.charged"), t("bd.cost"), BD_HEAD)}
       {model.rows.map((row, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows are static text, task names may repeat
-        <div key={index}>{line("bd-task", row.task, dash(row.charged), dash(row.cost))}</div>
+        <div key={index} style={CELLS}>
+          {line("bd-task", row.task, dash(row.charged), dash(row.cost))}
+        </div>
       ))}
+      <div aria-hidden="true" style={BD_RULE} />
       {line("bd-total", t("bd.total"), dash(model.charged), dash(model.cost), BD_TOTAL)}
     </div>
   );
 }
 
-/** "Profit ₹400" (green) or "Loss ₹500" (red) with the Cost and Charged it comes from, and a quiet note when no cost was said. */
+/** "Profit ₹400" (green) or "Loss ₹500" (red) on one line under the Total, with a quiet note when no cost was said. */
 function ProfitLine({ model }) {
   const t = useT();
   if (model.profit === null) return null;
-  const loss = isLoss(model.profit);
+  const color = isLoss(model.profit) ? LOSS_COLOR : "#15803d";
   return (
-    <div data-row="profit" style={PROFIT}>
-      <span
-        style={{ fontSize: "16px", fontWeight: "700", color: loss ? LOSS_COLOR : "#15803d" }}
-      >{`${t(profitKey(model.profit, "job.profit", "job.loss"))} ${profitMoney(model.profit)}`}</span>
-      <span style={MUTED}>{`${t("bd.cost")} ${dash(model.cost)}`}</span>
-      <span style={MUTED}>{`${t("bd.charged")} ${dash(model.charged)}`}</span>
-      {model.cost === null ? <span style={MUTED}>{t("bm.noCost")}</span> : null}
+    <div data-row="profit" style={{ ...PROFIT, color }}>
+      <span>
+        {t(profitKey(model.profit, "job.profit", "job.loss"))}
+        {model.cost === null ? <span style={PROFIT_NOTE}>{t("bm.noCost")}</span> : null}
+      </span>
+      <span style={AMOUNT}>{profitMoney(model.profit)}</span>
     </div>
   );
 }
@@ -327,7 +333,7 @@ const REMOVE = {
   alignItems: "center",
   gap: "8px",
   height: "40px",
-  padding: "0 4px",
+  padding: "0",
   border: "0",
   background: "transparent",
   fontFamily: "inherit",

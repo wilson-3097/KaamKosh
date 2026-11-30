@@ -54,7 +54,8 @@ export function jobEditRows({ t, line, job, timeline = [] }) {
       t("reply.fact.payment"),
       "payment",
       "",
-      PAY_KEY[job.payment] ? t(PAY_KEY[job.payment]) : NONE,
+      // a bill that is owed with nothing said about payment reads "Pending", as its icon does
+      PAY_KEY[job.payment] ? t(PAY_KEY[job.payment]) : job.owed ? t(PAY_KEY.pending) : NONE,
     ),
     row(
       "parts",

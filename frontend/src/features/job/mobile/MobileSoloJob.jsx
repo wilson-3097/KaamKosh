@@ -29,11 +29,14 @@ const STATUS = {
   completed: { tone: "success", icon: "check" },
 };
 
-/** The sentence the job was first said in: the oldest live update that has words. */
+/**
+ * The sentence the job was first said in: the oldest live update that was said or typed. A row the app wrote beside it
+ * (a parts cost, a payment) has no transcript of its own, only a made-up line, and is never "as said".
+ */
 function firstSaid(timeline) {
   for (let i = timeline.length - 1; i >= 0; i -= 1) {
     const item = timeline[i];
-    if (!item.deleted_at && item.text) return item.text;
+    if (!item.deleted_at && item.text && item.transcript?.trim()) return item.text;
   }
   return null;
 }

@@ -63,6 +63,7 @@ const COUNT_KEYS = [
   "pending",
   "this_week",
   "mine",
+  "awaiting_ok",
 ];
 
 /**

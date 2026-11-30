@@ -140,6 +140,12 @@ const DISC = {
   boxSizing: "border-box",
 };
 
+/**
+ * The payment state a job shows: the one said, else "pending" for a job that is owed (a bill with nothing said about
+ * payment still counts in Pending money, so it gets the same clock). A technician's job has neither.
+ */
+export const payOf = (job) => job?.payment ?? (job?.owed ? "pending" : null);
+
 /** The payment icon of a job, named for screen readers ("Paid", "Pending", "Part paid"); nothing without a payment. */
 export function PayIcon({ payment, size = 16 }) {
   const t = useT();
@@ -212,10 +218,10 @@ export function JobRow({ job, first = false, saved = false }) {
         {showAmount ? (
           <span style={ROW_MONEY}>
             <span style={ROW_AMOUNT}>{money(job.total)}</span>
-            <PayIcon payment={job.payment} />
+            <PayIcon payment={payOf(job)} />
           </span>
         ) : (
-          <PayIcon payment={job.payment} />
+          <PayIcon payment={payOf(job)} />
         )}
         <ProfitLine job={job} />
       </div>

@@ -11,6 +11,8 @@ import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 
 const VALUE_ROW = { display: "flex", alignItems: "center", gap: "8px" };
 const VALUE = { flex: "1", minWidth: "0", overflowWrap: "anywhere" };
+// An amount or a payment ends beside its pencil, on the edge the bill's amounts end on.
+const VALUE_END = { ...VALUE, textAlign: "right", fontVariantNumeric: "tabular-nums" };
 const FORM = { display: "flex", flexDirection: "column", gap: "10px", flex: "1", minWidth: "0" };
 const INPUT = {
   width: "100%",
@@ -96,7 +98,7 @@ export default function InlineEdit({ job, field, label, initial = "", kind = "te
   if (!open) {
     return (
       <span style={VALUE_ROW}>
-        <span style={VALUE}>{children}</span>
+        <span style={kind === "text" ? VALUE : VALUE_END}>{children}</span>
         <MIconButton label={t("gap.pm.changeField", { field: label })} onClick={start} />
       </span>
     );

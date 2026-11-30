@@ -234,7 +234,7 @@ describe("mobile bill", () => {
       ["bd-task", "mixer–₹100"],
       ["bd-total", "Total₹2,000₹1,600"],
     ]);
-    expect(container.querySelector('[data-row="profit"]').textContent).toContain("Profit ₹400");
+    expect(container.querySelector('[data-row="profit"]').textContent).toBe("Profit₹400");
     expect(container.querySelectorAll('[data-row="cost-item"]')).toHaveLength(0);
   });
 

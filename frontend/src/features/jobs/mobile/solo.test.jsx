@@ -121,6 +121,23 @@ describe("Jobs", () => {
     expect(within(rowOf(8)).getByText("Fitted a socket in the kitchen")).toBeTruthy();
   });
 
+  it("draws the Pending icon for a bill that is owed with nothing said about payment", async () => {
+    const real = await api.jobs();
+    adapt({
+      jobs: () =>
+        Promise.resolve({
+          ...real,
+          jobs: real.jobs.map((job) =>
+            job.id === 9 ? { ...job, payment: null, owed: true } : job,
+          ),
+        }),
+    });
+    show();
+    await screen.findByText("Yesterday · Wed, Nov 25");
+    expect(within(rowOf(9)).getByRole("img", { name: "Pending" })).toBeTruthy();
+    expect(within(rowOf(9)).queryByRole("img", { name: "Paid" })).toBeNull();
+  });
+
   it("draws Part paid for a partial payment", () => {
     render(
       <LanguageProvider initial="en">
@@ -297,6 +314,28 @@ describe("Job", () => {
     expect(screen.getByText("Oct 14")).toBeTruthy();
     expect(screen.getByText("switchboard theek kiya")).toBeTruthy();
     expect(screen.getByText("₹350")).toBeTruthy();
+  });
+
+  it("shows the spoken sentence as said, never the cost row the app wrote beside it", async () => {
+    const real = await api.job(9);
+    const [said] = real.timeline;
+    // the cost row is saved just before the update, so it is the oldest row of the job
+    const costRow = {
+      ...said,
+      id: said.id - 1,
+      transcript: "",
+      text: { en: "Parts cost 120 rupees", hi: "सामान 120 का आया" },
+      amount: 120,
+      amount_kind: "cost",
+    };
+    adapt({ job: () => Promise.resolve({ ...real, timeline: [said, costRow] }) });
+    show({ path: "/jobs/9" });
+    expect(
+      await screen.findByText(
+        "“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("“Parts cost 120 rupees”")).toBeNull();
   });
 
   it("leaves Earlier here out with no earlier jobs", async () => {

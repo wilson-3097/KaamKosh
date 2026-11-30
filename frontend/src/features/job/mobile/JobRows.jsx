@@ -3,7 +3,7 @@
 // keeps its content mounted (only hidden), so a half-typed field edit survives a close.
 import { useId, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { PayIcon } from "@/features/jobs/mobile/soloParts.jsx";
+import { PayIcon, payOf } from "@/features/jobs/mobile/soloParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { money } from "@/lib/format.js";
@@ -19,33 +19,42 @@ const LIST = {
 // Every row draws its top rule; the list pulls the first one under its own border.
 const INNER = { marginTop: "-1px" };
 const ROW = { borderTop: "1px solid var(--line)" };
+// The row's first line is always 48px high: the icon, the amount and the chevron sit in boxes of that height and the
+// text has 13px above it and 14px below (21px line), so a row that opens onto several lines keeps them on its first line.
 const HEAD = {
   display: "flex",
-  alignItems: "center",
+  alignItems: "flex-start",
   gap: "12px",
   width: "100%",
   minHeight: "48px",
-  padding: "10px 0",
   boxSizing: "border-box",
   textAlign: "left",
   font: "inherit",
   color: "var(--ink)",
   cursor: "pointer",
 };
+const GLYPH = { display: "inline-flex", alignItems: "center", flex: "none", height: "48px" };
 const LINE = {
   flex: "1",
   minWidth: "0",
+  padding: "13px 0 14px",
   fontSize: "15px",
-  lineHeight: "1.4",
+  lineHeight: "21px",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
 };
 const LINE_OPEN = { ...LINE, whiteSpace: "normal", overflow: "visible" };
-const LABEL = { color: "var(--ink-muted)", fontWeight: "500", marginRight: "8px" };
+// A column of labels: "As said", "Finding", "Work" and "Bill" start their text on one edge.
+const LABEL = {
+  display: "inline-block",
+  minWidth: "60px",
+  marginRight: "8px",
+  color: "var(--ink-muted)",
+  fontWeight: "500",
+};
 const SIDE = {
-  display: "inline-flex",
-  alignItems: "center",
+  ...GLYPH,
   gap: "6px",
   fontSize: "15px",
   fontWeight: "600",
@@ -58,6 +67,7 @@ const BODY = {
   gap: "8px",
   padding: "0 0 12px 30px",
   fontSize: "15px",
+  lineHeight: "21px",
 };
 const TURNED = { transform: "rotate(180deg)" };
 
@@ -89,19 +99,23 @@ export function JobRow({ name, icon, label, text, side, defaultOpen = false, chi
         onClick={() => setOpen((was) => !was)}
         style={HEAD}
       >
-        <Icon name={icon} size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
+        <span style={GLYPH}>
+          <Icon name={icon} size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
+        </span>
         <span style={open ? LINE_OPEN : LINE}>
           {label ? <span style={LABEL}>{label}</span> : null}
           {text && !(open && hasBody) ? text : null}
         </span>
         {side ? <span style={SIDE}>{side}</span> : null}
-        <Icon
-          name="chevron-down"
-          size={18}
-          stroke="var(--ink-muted)"
-          strokeWidth={2}
-          style={open ? TURNED : undefined}
-        />
+        <span style={GLYPH}>
+          <Icon
+            name="chevron-down"
+            size={18}
+            stroke="var(--ink-muted)"
+            strokeWidth={2}
+            style={open ? TURNED : undefined}
+          />
+        </span>
       </button>
       {hasBody ? (
         // an inline display would beat `hidden`, so the closed body has no style
@@ -179,7 +193,7 @@ export function WorkAndBillRows({ detail, rows }) {
         side={
           <>
             {job.total > 0 ? money(job.total) : <span style={QUIET_SIDE}>—</span>}
-            <PayIcon payment={job.payment} />
+            <PayIcon payment={payOf(job)} />
           </>
         }
       >

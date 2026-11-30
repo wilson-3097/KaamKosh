@@ -7,9 +7,10 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dayDiff, dueText, monthDay } from "@/lib/format.js";
 import ProfitLine from "../ProfitLine.jsx";
-import { PayIcon } from "./soloParts.jsx";
+import { PayIcon, payOf } from "./soloParts.jsx";
 
-const TABS = { display: "flex", gap: "4px", overflow: "hidden" };
+// Four tabs with their counts are wider than a phone: the row scrolls sideways (no bar drawn), never cut off.
+const TABS = { display: "flex", gap: "4px", overflowX: "auto", scrollbarWidth: "none" };
 const TAB = {
   display: "inline-flex",
   alignItems: "center",
@@ -136,7 +137,7 @@ export function TeamJobCard({ job, money, flat = false, now }) {
         <span style={NUMBER}>{job.number}</span>
         <span style={TITLE}>{title}</span>
         {money && job.total > 0 ? <span style={AMOUNT}>{job.labels?.total}</span> : null}
-        {money ? <PayIcon payment={job.payment} /> : null}
+        {money ? <PayIcon payment={payOf(job)} /> : null}
       </div>
       {line ? <span style={META}>{line}</span> : null}
       {money ? <ProfitLine job={job} /> : null}
