@@ -104,7 +104,11 @@ export function findPhrase(
   return null;
 }
 
-export const UNDO = phrases("hata do, hatao, hata dijiye, undo, cancel", "हटा दो, हटाओ, हटा दीजिए");
+// "undo" is often heard as "gandu" / "गंडू" by the speech engine: read as undo, only ever a whole short command.
+export const UNDO = phrases(
+  "hata do, hatao, hata dijiye, undo, cancel, undo it, undo that, undo this, undo the last job, undo last job, undo the last one, undo last, undo kar do, undo karo, undo kardo, undo kar dijiye, gandu, gundu, gandoo, undoo, undo it please, undo the last job please, undo please",
+  "हटा दो, हटाओ, हटा दीजिए, अनडू, अनडू करो, अनडू कर दो, अनडू इट, अनडू दी लास्ट जॉब, अंडू, गंडू, गन्डू, गण्डू, गुंडू",
+);
 export const NAHI_ALONE = phrases("nahi, nahin, nhi, galat hai", "नहीं, नही, गलत है");
 /** "nahi, doosra wala": the same sentence, for the customer's next open job (Phase 4, quiet self-correction). */
 export const OTHER_ONE = phrases(

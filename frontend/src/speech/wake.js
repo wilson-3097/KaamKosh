@@ -79,7 +79,7 @@ const WORD = /[^\s,.!?;:।"“”()\-–—]+/gu;
 const EDGE = /^[\s,.!?;:\-–—।]+/u;
 const MAX_LEAD = 2; // the phrase starts within the first words: "um hey kaamkosh"
 const CANCEL_WORDS = new Set(
-  "hata hatao hataiye undo nahi nahin nai cancel ruko galat रद्द हटा हटाओ हटाइए नहीं नही रुको गलत".split(
+  "hata hatao hataiye undo gandu nahi nahin nai cancel ruko galat रद्द अनडू गंडू हटा हटाओ हटाइए नहीं नही रुको गलत".split(
     " ",
   ),
 );

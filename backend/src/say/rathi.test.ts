@@ -205,3 +205,18 @@ test("costs, then 'lena hai jisme se N le chuka hoon', is read, not held as uncl
     assert.equal(u.paid_now, 1500, say);
   }
 });
+
+test("undo, as said and as the speech engine hears it ('gandu'), in English and Hindi script", () => {
+  for (const say of [
+    "undo",
+    "undo it",
+    "undo the last job",
+    "undo the last job please",
+    "undo kar do",
+    "gandu",
+    "अनडू",
+    "अनडू करो",
+    "गंडू",
+  ])
+    assert.equal(parse(say, SOLO_CTX).intent, "undo", say);
+});
