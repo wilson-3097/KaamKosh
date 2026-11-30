@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { LANGS, useLang, useT } from "@/i18n/index.jsx";
+import { LANG_NAMES, LANGS, useLang, useT } from "@/i18n/index.jsx";
 
 // The "Screen language" row of the account menu: one dropdown that shows the chosen language in its own
 // script and lists the five when opened. Switching keeps the menu open.
@@ -24,6 +24,7 @@ export function ScreenLangSelect({ variant }) {
       </label>
       <select
         id={id}
+        translate="no"
         value={lang}
         onChange={(event) => setLang(event.target.value)}
         style={{
@@ -40,7 +41,7 @@ export function ScreenLangSelect({ variant }) {
       >
         {LANGS.map((code) => (
           <option key={code} value={code} lang={code}>
-            {t(`lang.${code}`)}
+            {LANG_NAMES[code]}
           </option>
         ))}
       </select>

@@ -17,6 +17,7 @@ import {
 } from "../config.ts";
 import { ApiException, badRequest, noSession, notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
+import { insertStarterData, STARTER_NAME, STARTER_TRADE } from "../starter.ts";
 
 export type Role = "manager" | "technician" | "solo";
 export type Auth = { sessionId: string; userId: number; shopId: number; role: Role; name?: string };
@@ -255,7 +256,7 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       // An account made from this screen that nobody has logged in to yet (the first look was lost on the way) is
       // still new: the screen logs it in as it would have.
       const fresh =
-        user.name === "New user" &&
+        (user.name === STARTER_NAME || user.name === "New user") &&
         (await db.query("SELECT 1 FROM session WHERE user_id = $1 LIMIT 1", [user.id])).length ===
           0;
       return {
@@ -273,14 +274,18 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       await db.tx(null, async (q) => {
         const shop = (
           await q.query<{ id: number }>(
-            "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', 'general', NULL) RETURNING id",
-            ["New user"],
+            "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', $2, NULL) RETURNING id",
+            [STARTER_NAME, STARTER_TRADE],
           )
         )[0]?.id as number;
-        await q.query(
-          `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo')`,
-          [shop, "New user", mobile, otp],
-        );
+        const userId = (
+          await q.query<{ id: number }>(
+            `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo') RETURNING id`,
+            [shop, STARTER_NAME, mobile, otp],
+          )
+        )[0]?.id as number;
+        // Same transaction as the account: the phone's unique index lets one of two first logins win, so one set.
+        await insertStarterData(q, deps.now(), shop, userId);
       });
     } catch (err) {
       // Two first looks at one number at once: the phone's unique index refuses the second, which reads the first's.
@@ -290,7 +295,7 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       throw err;
     }
     req.log.info({ mobile_last4: mobile.slice(-4) }, "account made from the login screen");
-    return { otp, name: "New user", role: "solo" as Role, created: true };
+    return { otp, name: STARTER_NAME, role: "solo" as Role, created: true };
   });
 
   app.post("/api/login", async (req, reply) => {
