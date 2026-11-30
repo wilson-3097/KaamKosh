@@ -583,8 +583,8 @@ const TOTAL_AFT = phrases(
   "लूँगा, लूंगा, लूँगी, लूंगी, लेंगे, चार्ज किया, बना, बिल, टोटल, काम",
 );
 const PAID_AFT = phrases(
-  "mile, mila, mil gaye, mil gaya, mil gayi, mil chuke, mile hain, mila hai, diye, diya, de diye, de diya, le liye, le liya, aaye, aa gaye, jama kiya, jama kiye, jama kar diye, jama kar diya, received, paid, got, advance, cash, upi, gpay, online",
-  "मिले, मिला, मिल गए, मिल गया, मिल गई, दिए, दिया, दे दिए, ले लिए, ले लिया, आए, आ गए, जमा किया, जमा किए, एडवांस, कैश, ಬಂತು, ಸಿಕ್ಕಿತು, পেয়েছি, নিয়েছি, வாங்கினேன், கிடைத்தது",
+  "mile, mila, mil gaye, mil gaya, mil gayi, mil chuke, le chuka hoon, le chuki hoon, le chuke hain, le chuka hun, le chuka, le chuki, le chuke, mile hain, mila hai, diye, diya, de diye, de diya, le liye, le liya, aaye, aa gaye, jama kiya, jama kiye, jama kar diye, jama kar diya, received, paid, got, advance, cash, upi, gpay, online",
+  "मिले, मिला, मिल गए, मिल गया, मिल गई, ले चुका हूं, ले चुका हूँ, ले चुका हूँ, ले चुकी हूं, ले चुके हैं, ले चुका, ले चुकी, ले चुके, दिए, दिया, दे दिए, ले लिए, ले लिया, आए, आ गए, जमा किया, जमा किए, एडवांस, कैश, ಬಂತು, ಸಿಕ್ಕಿತು, পেয়েছি, নিয়েছি, வாங்கினேன், கிடைத்தது",
 );
 const DUE_AFT = phrases(
   "baaki, baki, pending, due, still due, still pending, bacha hai, baaki hai, bakaya, balance, udhaar, udhar",
@@ -597,7 +597,7 @@ const OWED_AFT = phrases(
 );
 const TAKEN_AFT = phrases("liye, liya, le liya", "लिए, लिया, लिये");
 const FILL_BEF = new Set(
-  "me her him them it only just now abhi ab will ill is was are of rs rupees rupaye the a to from mujhe ko ne unse usse se हैं है तो से को ने मुझे".split(
+  "me her him them it only just now abhi ab will ill is was are of rs rupees rupaye the a to from mujhe ko ne unse usse se jisme jismein jisse जिसमें जिसमे हैं है तो से को ने मुझे".split(
     " ",
   ),
 );

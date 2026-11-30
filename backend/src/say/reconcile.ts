@@ -203,7 +203,7 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     ...(costItems ? { cost_items: costItems } : {}),
     // a loss said ("500 ka nuksan") is the rules' reading: the model has no place for it
     ...(rules.loss !== undefined ? { loss: rules.loss } : {}),
-    ...(rules.amount_unclear ? { amount_unclear: true } : {}),
+    ...(rules.amount_unclear && !modelMoney ? { amount_unclear: true } : {}),
     intent: rules.intent,
     fields,
     ...(rules.visit_time ? { visit_time: rules.visit_time } : {}),

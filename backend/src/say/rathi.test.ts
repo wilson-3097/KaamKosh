@@ -192,3 +192,16 @@ test("parts per task, then 'I charged 3,000, he paid 1,500', with and without co
     );
   }
 });
+
+// "<costs>, X lena hai jisme se 1500 le chuka hoon": the total, then part of it already taken (30 Nov).
+test("costs, then 'lena hai jisme se N le chuka hoon', is read, not held as unclear", () => {
+  for (const say of [
+    "Verma ji ke yahan fan ke 400 lage mixer ke 250 lage switch ke 60 lage geyser ke 900 lage 2500 lena hai jisme se 1500 le chuka hoon",
+    "वर्मा जी के यहां 400 लगे रेगुलेटर खराब था मिक्सर के 250 लगे नया लगाया 60 रुपए लगे गीजर के 900 लगे ढाई हजार लेना है जिसमें से 1500 ले चुका हूं",
+  ]) {
+    const u = parse(say, SOLO_CTX);
+    assert.equal(u.amount_unclear, undefined, say);
+    assert.equal(u.fields.amount, 2500, say);
+    assert.equal(u.paid_now, 1500, say);
+  }
+});
