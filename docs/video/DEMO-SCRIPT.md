@@ -16,24 +16,34 @@ Details and fallbacks: [DEMO-VIDEO-PLAYBOOK.md](DEMO-VIDEO-PLAYBOOK.md).
 
 Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they differ.
 
+**What to say, and what not to say**
+- Do say: start with "Hey KaamKosh", then one customer and one job per sentence. Use the words the lines use: "parts 700" (or "700 lage") for a cost, "3000 ka bill" for the total, "1500 mile" or "700 liye" for money received, "2500 lunga" for money still to collect.
+- Do say numbers as digits or plain words, in one breath, with no pause longer than 2 seconds.
+- Do not say: two customers in one sentence; "Hey KaamKosh" twice; a made-up word for a part cost (use "parts" or "lage"); an amount with no word saying what it is.
+- Do not change a line to your own words for the video. The lines are the ones checked by `npm run demo:check`.
+- Chrome can mishear a number (1500 as 15000). If the read-back is wrong, tap the "Heard" text, fix it and tap Resend, or say "nahi" and say it again.
+
 ## A. Imran, solo electrician, phone. Log in 9000000001, OTP 1111
 
 | # | Say (exact words) | Screen shows | Voice-over (recorded later) |
 |---|---|---|---|
 | 1 | (nothing; show busy hands, then the Jobs screen) | Jobs list, "Listening for "Hey KaamKosh"" | "Imran is an electrician. His hands are full of wire, so he just says it." |
-| 2 | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." (English backup line: "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 300. I charged 3,000, he paid 1,500.") Wait for the save. | Read-back "For Rathi ji: work done, ₹3,000 total, ₹1,000 parts cost. ₹1,500 received, ₹1,500 due…". | "One breath: the customer, two jobs and what each part cost, the bill, and what was paid." |
-| 2b | **Open and show (no talking).** Back to Jobs, tap **Rathi ji**, tap the **Bill** row. | Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. **Profit ₹2,000.** Advance received ₹1,500. **Balance due ₹1,500.** | "KaamKosh works out the profit and what is still due, from the parts he named." |
-| 3 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
-| 3b | **Open and show.** Tap **Verma ji**, tap the **Bill** row. | Four costs: fan ₹400, mixer ₹250, switch ₹60, geyser ₹900. Total cost ₹1,610 against ₹2,500. **Profit ₹890.** Balance due ₹2,500. | "Every part he bought is on the bill, so he sees what he really made." |
-| 4 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "Saved for Iqbal ji: work done, ₹700 charged, received." | "A new customer, one amount, paid in cash." |
-| 5 | **Edit by voice.** Right after it saves: "nahi, barah sau." | "Job (Iqbal ji): amount changed from ₹700 to ₹1,200." | "Said the wrong number? Just say the right one." |
-| 6 | **Edit on the job page.** Tap **Iqbal ji**, then: "Hey KaamKosh, parts cost 300." | "Job (Iqbal ji): parts cost changed from - to ₹300." Bill shows profit ₹900. | "On a job, he changes any field by saying it. No name needed: the page knows the job." |
-| 7 | **Remove by voice.** "Hey KaamKosh, yeh job galti se bana, hata do." | Read-back asks to remove it; after the 5 s countdown: "Job (Iqbal ji) removed. Say undo to bring it back." | "A job made by mistake? Remove it by voice." |
-| 8 | "Hey KaamKosh, undo." | "The job is back." | "And one word brings it back." |
-| 9 | Back to Jobs. "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." | "A part payment goes to the right old job." |
-| 10 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "6 jobs unpaid, ₹13,300 in all." Pending money list with Mark received. | "Who owes him money? He just asks." |
-| 11 | Tap the **chart icon** (top right) for Insights. On **Ask**: "Pichhle mahine kitna kamaya?" Then: "Is mahine ka profit kitna hai?" | "October: billed ₹4,150 across 6 jobs. My cost ₹5,970, loss ₹1,820." Then "November: billed … profit …". | "Profit by month, and the month he lost money on a battery he bought for a job. Counted by code from his own jobs." |
+| 2 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "Saved for Iqbal ji: work done, ₹700 charged, received." | "A new customer, one amount, paid in cash." |
+| 3 | **Edit by voice.** Right after it saves: "nahi, barah sau." | "Job (Iqbal ji): amount changed from ₹700 to ₹1,200." | "Said the wrong number? Just say the right one." |
+| 4 | **Edit on the job page.** Tap **Iqbal ji**, then: "Hey KaamKosh, parts cost 300." | "Job (Iqbal ji): parts cost changed from - to ₹300." Bill shows profit ₹900. | "On a job, he changes any field by saying it. No name needed: the page knows the job." |
+| 5 | **Remove by voice.** "Hey KaamKosh, yeh job galti se bana, hata do." | Read-back asks to remove it; after the 5 s countdown: "Job (Iqbal ji) removed. Say undo to bring it back." | "A job made by mistake? Remove it by voice." |
+| 6 | "Hey KaamKosh, undo." | "The job is back." | "And one word brings it back." |
+| 7 | Back to Jobs. "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." | "A part payment goes to the right old job." |
+| 8 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "4 jobs unpaid, ₹9,300 in all." Pending money list with Mark received. (After the complex lines at the end it reads 6 jobs, ₹13,300.) | "Who owes him money? He just asks." |
+| 9 | Tap the **chart icon** (top right) for Insights. On **Ask**: "Pichhle mahine kitna kamaya?" Then: "Is mahine ka profit kitna hai?" | "October: billed ₹4,150 across 6 jobs. My cost ₹5,970, loss ₹1,820." Then "November: billed … profit …" (read the November figures from the screen). | "Profit by month, and the month he lost money on a battery he bought for a job. Counted by code from his own jobs." |
+| | **Now the complex sentences. Same app, same voice: it handles long updates too.** | | "Those were simple updates. It also handles the long, real ones." |
+| 10 | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." (English backup line: "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 300. I charged 3,000, he paid 1,500.") Wait for the save. | Read-back "For Rathi ji: work done, ₹3,000 total, ₹1,000 parts cost. ₹1,500 received, ₹1,500 due…". | "One breath: the customer, two jobs and what each part cost, the bill, and what was paid." |
+| 10b | **Open and show (no talking).** Back to Jobs, tap **Rathi ji**, tap the **Bill** row. | Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. **Profit ₹2,000.** Advance received ₹1,500. **Balance due ₹1,500.** | "KaamKosh works out the profit and what is still due, from the parts he named." |
+| 11 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
+| 11b | **Open and show.** Tap **Verma ji**, tap the **Bill** row. | Four costs: fan ₹400, mixer ₹250, switch ₹60, geyser ₹900. Total cost ₹1,610 against ₹2,500. **Profit ₹890.** Balance due ₹2,500. | "Every part he bought is on the bill, so he sees what he really made." |
 | 12 | (nothing; open Verma ji, tap the **send icon**, show the Send bill sheet, then switch the language from the account menu: Hindi, then back to English) | WhatsApp bill text "Hello Verma ji, your bill from Imran Electricals. Total ₹2,500. Due ₹2,500." Screens in Hindi. | "One tap sends the bill or a reminder on WhatsApp. Five screen languages." |
+
+> **Say on camera, after row 11b:** "Simple or complex, he talks the way he normally does. One sentence can carry the customer, two jobs, every part cost, the bill and the payment."
 
 ## B. Raju, technician, phone. Log out, log in 9000000003, OTP 3333
 
@@ -66,7 +76,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 
 ## Where to switch
 
-1. After row 12: log out of Imran on the phone, log in as Raju.
+1. After row 12 (the last row of A): log out of Imran on the phone, log in as Raju.
 2. After row 15: move to the laptop, log in as Meena.
 3. After row 22: back to the phone, log out, type a new number.
 4. Record the voice-over last, in one pass, against the final cut.
