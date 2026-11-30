@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/logo.svg" alt="KaamKosh logo: a microphone with a rupee coin" width="96" />
+
 # KaamKosh
 
 ### Hands busy. Just say it.
@@ -88,6 +90,10 @@ Models are tried in the order Claude, Groq, Gemini. A provider that fails or has
 - **Hands-free wake phrase** ("Hey KaamKosh") and the mic, in Chrome, on the browser's own speech recognition.
 - What a key adds: better hearing of Indian-language speech (Sarvam) and better reading of unusual sentences (a model). A code check still refuses any amount, name or status that is not in your words.
 
+## Where it can go next
+
+The sentence reader, the read-back before saving, the code-counted totals and the Ask box do not depend on repairs. Only the ledger does: customers, items and categories. The same pieces can carry a **khata book for a small shop** ("Sharma ji ke 500 baaki, 200 aaj diye"), a **simple personal finance manager** ("auto 120, chai 30, salary 40,000 aaya"), and tuition fees, rent, rickshaw or tiffin accounts. Today KaamKosh is the job register for tradespeople and small service centres; these are where it goes next (see the pitch deck's "Say it once" slide).
+
 ---
 
 ## Why
@@ -139,6 +145,7 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 - **Five languages** in the app: हिन्दी, English, ಕನ್ನಡ, বাংলা, தமிழ். Hindi is the default.
 - **Installs from the browser** on a phone, works full screen, updates itself.
 - **Safe to retry**: the same sentence sent twice saves once.
+- **Typing is one tap away**: the **/ type** button (or the `/` key) on the web panel opens the text box. Chrome's speech slips (a stray zero on money received, "साथ लगे" for "साठ लगे", "1.500") are corrected before the sentence is read.
 - **Tooltips and help bulbs** explain each control; the read-back is a compact card that never blocks the screen.
 
 ## How one sentence becomes a job
