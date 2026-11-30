@@ -4,6 +4,7 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { TONE } from "@/components/ts/tokens.js";
+import HeardEdit from "@/features/voice/HeardEdit.jsx";
 import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
 import { useHeldLook, useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { phoneSurface } from "@/features/voice/surface.js";
@@ -98,10 +99,12 @@ function HeldNote() {
           {handsFree ? (
             <span style={SMALL}>{held.hint}</span>
           ) : held.heardSpans ? (
-            <div data-part="heard" style={HEARD}>
-              <Icon name="mic" size={14} stroke="var(--ink-muted)" strokeWidth={1.75} />
-              <span style={ONE_LINE}>{`“${held.heardSpans.text}”`}</span>
-            </div>
+            <HeardEdit text={held.heardSpans.text}>
+              <div data-part="heard" style={HEARD}>
+                <Icon name="mic" size={14} stroke="var(--ink-muted)" strokeWidth={1.75} />
+                <span style={ONE_LINE}>{`“${held.heardSpans.text}”`}</span>
+              </div>
+            </HeardEdit>
           ) : null}
         </div>
       </div>
@@ -159,6 +162,14 @@ function ReplyNote() {
             ) : null}
           </div>
           {look.line ? <p style={LINE}>{look.line}</p> : null}
+          {look.heardSpans && !voice.handsFree?.on ? (
+            <HeardEdit text={look.heardSpans.text}>
+              <div data-part="heard" style={HEARD}>
+                <Icon name="mic" size={14} stroke="var(--ink-muted)" strokeWidth={1.75} />
+                <span style={ONE_LINE}>{`“${look.heardSpans.text}”`}</span>
+              </div>
+            </HeardEdit>
+          ) : null}
           {look.quietNote ? <span style={QUIET}>{look.quietNote}</span> : null}
         </div>
       </div>

@@ -439,3 +439,79 @@ describe("a tap's reply", () => {
     expect(hook.result.current.response).toBe(removed);
   });
 });
+
+describe("fixing what was heard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("resend on a held sentence cancels it once, then sends the new one once", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.cancelHeld.mockResolvedValueOnce({
+      status: "cancelled",
+      outcome: "cancelled",
+      response: null,
+    });
+    apiMock.say.mockResolvedValueOnce(HELD);
+    await act(async () => {
+      await hook.result.current.resendHeard("sharma ji pandrah sau liye");
+    });
+    await act(async () => {});
+    expect(apiMock.cancelHeld).toHaveBeenCalledTimes(1);
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    expect(apiMock.say.mock.calls[1][0]).toMatchObject({
+      source: "typed",
+      text: "sharma ji pandrah sau liye",
+      hold: true,
+    });
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("resend after the save sends once and cancels nothing", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.commitHeld.mockResolvedValueOnce({
+      status: "committed",
+      outcome: "saved",
+      response: SAVED,
+    });
+    await act(async () => {
+      hook.result.current.saveHeld();
+    });
+    await act(async () => {});
+    apiMock.say.mockResolvedValueOnce(HELD);
+    await act(async () => {
+      await hook.result.current.resendHeard("sharma ji pandrah sau liye");
+    });
+    expect(apiMock.cancelHeld).not.toHaveBeenCalled();
+    expect(apiMock.say).toHaveBeenCalledTimes(2);
+    expect(apiMock.say.mock.calls[1][0]).toMatchObject({ source: "typed" });
+  });
+
+  it("the countdown stands still while the editor is open and goes on when it closes", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    act(() => hook.result.current.setHeardEditing(true));
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+    expect(hook.result.current.held.secondsLeft).toBeGreaterThanOrEqual(3);
+    act(() => hook.result.current.setHeardEditing(false));
+    apiMock.commitHeld.mockResolvedValueOnce({
+      status: "committed",
+      outcome: "saved",
+      response: SAVED,
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    await act(async () => {});
+    expect(apiMock.commitHeld).toHaveBeenCalledTimes(1);
+  });
+});

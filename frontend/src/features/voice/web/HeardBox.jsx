@@ -1,4 +1,5 @@
 import { HeardText } from "@/components/ts/index.js";
+import HeardEdit from "@/features/voice/HeardEdit.jsx";
 import { useT } from "@/i18n/index.jsx";
 
 // en-gap-web-held, en-gap-web-receipt: the sentence as heard, what was understood underlined, and
@@ -35,7 +36,9 @@ export default function HeardBox({ heard, label }) {
   return (
     <div style={BOX} data-part="heard-box">
       <span style={LABEL}>{label || t("gap.heard")}</span>
-      <HeardText heard={heard} dark style={SENTENCE} />
+      <HeardEdit text={heard.text} dark>
+        <HeardText heard={heard} dark style={SENTENCE} />
+      </HeardEdit>
       <div style={LEGEND}>
         <span style={KEY}>
           <span aria-hidden="true" style={{ ...SWATCH, background: "var(--primary-light)" }} />
