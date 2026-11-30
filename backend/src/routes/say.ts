@@ -154,7 +154,16 @@ export function sentenceOf(fields: Record<string, string>, audio: Audio | null):
   const text = fields.text.trim();
   if (text === "") throw badRequest();
   if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
-  return text;
+  return stripWake(text);
+}
+
+// "Hey KaamKosh, yeh job galti se bana, hata do": the wake phrase is not part of the sentence. The speech engine
+// spells it many ways (Kamkosh, kaam kosh, कामकोष, kaam kaushal). Left alone when nothing else was said.
+const WAKE =
+  /^\s*(?:(?:hey|hi|hello|ok|okay|ए|हे|हाय|हेलो)[\s,]+)?(?:kaam|kam|काम)\s*(?:kosh|kos|kaushal|kaush|कोष|कोश|कौशल)(?![\p{L}])[\s,.!:;-]*/iu;
+export function stripWake(text: string): string {
+  const rest = text.replace(WAKE, "").trim();
+  return rest === "" ? text : rest;
 }
 
 export type Heard =
@@ -253,7 +262,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const heard = await hear(deps, auth, claimed, mode, audio, () => keyTerms(shop), timing);
         if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
         counted = true;
-        input.text = heard.text;
+        input.text = stripWake(heard.text);
         input.raw = heard.raw;
         input.engine = heard.engine;
         input.spokenLang = heard.lang;

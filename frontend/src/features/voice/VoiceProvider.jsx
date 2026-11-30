@@ -773,6 +773,14 @@ export function VoiceProvider({
     return () => document.removeEventListener("pointerdown", again, true);
   }, [handsOn, handsError]);
 
+  // The wake listener gives up ("failed") when the browser ends it again and again right after a mic session (after a
+  // save, or opening a job): try again by itself after a pause, so nobody has to switch hands-free off and on.
+  useEffect(() => {
+    if (handsError !== "failed") return;
+    const timer = setTimeout(() => setHandsError(null), 3000);
+    return () => clearTimeout(timer);
+  }, [handsError]);
+
   useEffect(() => {
     const onVisible = () => setPageVisible(document.visibilityState !== "hidden");
     document.addEventListener("visibilitychange", onVisible);

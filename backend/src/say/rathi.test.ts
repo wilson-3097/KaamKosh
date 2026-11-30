@@ -243,3 +243,19 @@ test("'N lage, M liya' is cost N and charge M received; 'के साथ लग
   assert.equal(v.fields.parts_cost, 1610);
   assert.equal(v.fields.amount, 2500);
 });
+
+test("the wake phrase is not part of the sentence, however it is spelled", async () => {
+  const { stripWake } = await import("../routes/say.ts");
+  for (const [said = "", left] of [
+    ["Hey KaamKosh, yeh job galti se bana, hata do.", "yeh job galti se bana, hata do."],
+    ["Hey Kamkosh, undo the last job.", "undo the last job."],
+    ["हे कामकोष यह जॉब गलती से बना हटा दो", "यह जॉब गलती से बना हटा दो"],
+    ["hey kaam kosh undo", "undo"],
+    ["Hey KaamKosh", "Hey KaamKosh"],
+  ])
+    assert.equal(stripWake(said ?? ""), left);
+  assert.equal(
+    parse(stripWake("Hey KaamKosh, yeh job galti se bana, hata do."), SOLO_CTX).intent,
+    "remove_job",
+  );
+});
