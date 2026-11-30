@@ -140,6 +140,25 @@ test("LLM_ORDER picks and orders the providers: the deployed link leaves Claude 
   assert.deepEqual(unknownInOrder({}), []);
 });
 
+test("a Claude Code token is the local Claude; an API key wins over it; the deployed order never uses it", () => {
+  const token = { CLAUDE_CODE_OAUTH_TOKEN: "oat", LLM_API_KEY: "g" };
+  assert.deepEqual(
+    backends(token).map((b) => [b.id, b.kind]),
+    [
+      ["claude", "claude-code"],
+      ["groq", "openai"],
+    ],
+  );
+  assert.deepEqual(
+    backends({ ...token, ANTHROPIC_API_KEY: "k" }).map((b) => b.kind),
+    ["anthropic", "openai"],
+  );
+  assert.deepEqual(
+    backends({ ...token, LLM_ORDER: "groq,gemini" }).map((b) => b.id),
+    ["groq"],
+  );
+});
+
 test("Groq answers first when Claude has no key: Gemini is never called, and each key goes only to its own provider", async () => {
   const { d, calls } = rig(() => says({ n: 7 }));
   const r = await chat(d, job);

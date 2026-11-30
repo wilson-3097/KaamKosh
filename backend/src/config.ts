@@ -56,6 +56,7 @@ export const PROVIDER_DAILY_CAP = { sarvam: 300, model: 300 };
 
 export const STT_TIMEOUT_MS = 6000;
 export const MODEL_TIMEOUT_MS = 4000;
+export const CLAUDE_CODE_TIMEOUT_MS = 60_000; // local runs through Claude Code (llm.ts): it starts a process each call
 export const ACTIVE_HOURS = 48;
 export const NAHI_UNDO_MS = 30_000;
 export const QUESTION_MS = 60_000; // an open question waits this long for a spoken answer (design 6.4, P1 item 7)

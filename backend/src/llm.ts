@@ -12,6 +12,7 @@ import {
   ANTHROPIC_DEFAULT_BASE_URL,
   ANTHROPIC_DEFAULT_MODEL,
   ANTHROPIC_VERSION,
+  CLAUDE_CODE_TIMEOUT_MS,
   GEMINI_DEFAULT_BASE_URL,
   GEMINI_DEFAULT_MODEL,
   LLM_DEFAULT_BASE_URL,
@@ -28,7 +29,8 @@ export type Backend = {
   id: "claude" | "groq" | "gemini";
   /** The switch of this key: the provider's id for its first key, "groq#2" for its second (a key list). */
   slot: Switch;
-  kind: "anthropic" | "openai";
+  /** "claude-code": Claude Code itself, under the developer's own login (local runs only; see viaClaudeCode). */
+  kind: "anthropic" | "openai" | "claude-code";
   key: string;
   base: string;
   model: string;
@@ -88,13 +90,21 @@ export function backends(env: Deps["env"]): Backend[] {
       model,
     }));
   const have: Record<Backend["id"], Backend[]> = {
-    claude: each(
-      "claude",
-      "anthropic",
-      keys(env.ANTHROPIC_API_KEY),
-      noSlash(trimmed(env.ANTHROPIC_BASE_URL) || ANTHROPIC_DEFAULT_BASE_URL),
-      trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
-    ),
+    claude: keys(env.ANTHROPIC_API_KEY).length
+      ? each(
+          "claude",
+          "anthropic",
+          keys(env.ANTHROPIC_API_KEY),
+          noSlash(trimmed(env.ANTHROPIC_BASE_URL) || ANTHROPIC_DEFAULT_BASE_URL),
+          trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
+        )
+      : each(
+          "claude",
+          "claude-code",
+          keys(env.CLAUDE_CODE_OAUTH_TOKEN).slice(0, 1),
+          "",
+          trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
+        ),
     groq: each(
       "groq",
       "openai",
@@ -144,6 +154,9 @@ function retryAfter(res: Response): number {
 
 type Wire = { url: string; headers: Record<string, string>; body: unknown };
 
+const claudeSystem = (job: ChatJob<unknown>) =>
+  `${job.system}\n\nAnswer with one JSON object that fits this JSON Schema, and nothing else (no code fence):\n${JSON.stringify(job.schema)}`;
+
 function wire(b: Backend, job: ChatJob<unknown>): Wire {
   if (b.kind === "anthropic")
     return {
@@ -157,7 +170,7 @@ function wire(b: Backend, job: ChatJob<unknown>): Wire {
         model: b.model,
         max_tokens: job.maxTokens * 2, // what thinking uses counts against it; only what is written is billed
         output_config: { effort: LLM_REASONING_EFFORT },
-        system: `${job.system}\n\nAnswer with one JSON object that fits this JSON Schema, and nothing else (no code fence):\n${JSON.stringify(job.schema)}`,
+        system: claudeSystem(job),
         messages: [{ role: "user", content: job.user }],
       },
     };
@@ -236,12 +249,54 @@ async function creditLow(res: Response): Promise<boolean> {
   }
 }
 
+/**
+ * Local runs only: Claude Code itself (the Agent SDK, a dev dependency the deployed image does not have), signed in
+ * with the developer's own CLAUDE_CODE_OAUTH_TOKEN, so testing spends their Claude limit and never the live keys.
+ * One turn, no tools, no settings from ~/.claude. Starting Claude Code takes seconds, so it gets its own deadline.
+ */
+async function viaClaudeCode<T>(b: Backend, job: ChatJob<T>): Promise<Attempt<T>> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), CLAUDE_CODE_TIMEOUT_MS);
+  try {
+    const { query } = await import("@anthropic-ai/claude-agent-sdk");
+    for await (const m of query({
+      prompt: job.user,
+      options: {
+        model: b.model,
+        systemPrompt: claudeSystem(job),
+        tools: [],
+        maxTurns: 3,
+        effort: "low",
+        settingSources: [],
+        persistSession: false,
+        abortController: stop,
+        // the child process's environment: ours, signed in with the token, never with an API key
+        env: { ...process.env, ANTHROPIC_API_KEY: undefined, CLAUDE_CODE_OAUTH_TOKEN: b.key },
+      },
+    })) {
+      if (m.type !== "result") continue;
+      if (m.subtype !== "success") return { kind: "failed" };
+      if (/not logged in|invalid api key|oauth|authenticat/i.test(m.result))
+        return { kind: "auth" };
+      const raw = firstObject(m.result);
+      const value = raw === undefined ? null : job.check(raw);
+      return value === null ? { kind: "refused" } : { kind: "value", value };
+    }
+    return { kind: "failed" };
+  } catch {
+    return { kind: "failed" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function attempt<T>(
   deps: Deps,
   b: Backend,
   job: ChatJob<T>,
   timeoutMs: number,
 ): Promise<Attempt<T>> {
+  if (b.kind === "claude-code") return viaClaudeCode(b, job);
   try {
     const w = wire(b, job);
     const res = await deps.fetch(w.url, {
