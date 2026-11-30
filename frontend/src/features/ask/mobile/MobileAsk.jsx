@@ -10,7 +10,7 @@ import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
 import { LISTEN_SECONDS, useVoice } from "@/features/voice/VoiceProvider.jsx";
-import { useT } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { readStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
@@ -22,7 +22,7 @@ import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx
 import { useVisitSplit } from "../visit.js";
 import { AnswerCard, Chips, Composer, UserBubble } from "./chatParts.jsx";
 
-const BODY = { padding: "20px", gap: "14px" };
+const BODY = { padding: "16px", gap: "14px" };
 const HERO = {
   flex: "1",
   display: "flex",
@@ -56,6 +56,7 @@ const showMessage = (message) =>
 /** /ask on a phone: the thread oldest first, then the chips, with the composer pinned below. */
 export default function MobileAsk() {
   const t = useT();
+  const { lang } = useLang();
   const { me } = useSession();
   const queryClient = useQueryClient();
   const chat = useChat();
@@ -148,7 +149,7 @@ export default function MobileAsk() {
     // The words go into the box as they come; the person reads them and taps Send.
     const before = draft.trim();
     const put = (words) => setDraft(before ? `${before} ${words}` : words);
-    const handle = dictate({ kind, onPartial: put });
+    const handle = dictate({ kind, lang, onPartial: put });
     recording.current = handle;
     setListening(true);
     // A recorder keeps recording until told: the mic stops itself after the voice loop's limit.

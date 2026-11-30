@@ -12,7 +12,7 @@ import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { ErrorLine, LoadFailed, StillBlocks } from "@/features/hisaab/web/hisaabParts.jsx";
-import { useT } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { pickEngine } from "@/speech/capabilities.js";
@@ -71,6 +71,7 @@ const showMessage = (message) =>
 /** The Ask page. */
 export default function WebAsk() {
   const t = useT();
+  const { lang } = useLang();
   const { me } = useSession();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -188,7 +189,7 @@ export default function WebAsk() {
     // The words go into the box as they come; the person reads them and presses Enter.
     const before = draft.trim();
     const put = (words) => setDraft(before ? `${before} ${words}` : words);
-    const handle = dictate({ kind, onPartial: put });
+    const handle = dictate({ kind, lang, onPartial: put });
     recording.current = handle;
     setListening(true);
     handle.result.then(

@@ -500,7 +500,7 @@ describe("WebAsk", () => {
     show();
     await box();
     fireEvent.click(screen.getByRole("button", { name: "Speak" }));
-    expect(world.session).toHaveBeenCalledWith(expect.objectContaining({ lang: "hi-IN" }));
+    expect(world.session).toHaveBeenCalledWith(expect.objectContaining({ lang: "en-IN" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     expect(stop).toHaveBeenCalled();
     const input = await screen.findByDisplayValue("kis kaam se sabse zyada kamaai hui");
