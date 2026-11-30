@@ -72,16 +72,16 @@ describe("WebShopJobs as a technician", () => {
   it("draws the table with the tabs and their counts, the subtitle and no view control", async () => {
     show();
     await rowsLoaded();
-    expect(screen.getByRole("heading", { name: "Job cards" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Job Cards" })).toBeTruthy();
     expect(screen.getByText(/Meena Service Centre · /)).toBeTruthy();
     const mine = screen.getByRole("button", { name: /^Mine/ });
     expect(mine.getAttribute("aria-pressed")).toBe("true");
     expect(within(mine).getByText("3")).toBeTruthy();
     expect(within(screen.getByRole("button", { name: /^All/ })).getByText("14")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^This week/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^This Week/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Late/ })).toBeNull();
     expect(rows().sort()).toEqual(["135", "138", "141"]);
-    expect(screen.queryByRole("group", { name: "Job cards" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Job Cards" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull(); // with a mic there is no text box
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
@@ -132,7 +132,7 @@ describe("WebShopJobs as a technician", () => {
   it("shows With you: the open jobs of the signed-in technician", async () => {
     show();
     await rowsLoaded();
-    const card = screen.getByText("With you").closest("[data-card]");
+    const card = screen.getByText("With You").closest("[data-card]");
     expect(
       within(card)
         .getAllByRole("link")
@@ -146,15 +146,15 @@ describe("WebShopJobs as a technician", () => {
     await rowsLoaded();
     expect(document.querySelector('tr[data-job="141"]').hasAttribute("data-highlight")).toBe(true);
     expect(document.querySelector('tr[data-job="138"]').hasAttribute("data-highlight")).toBe(false);
-    expect(screen.getByText("Earlier visits · Swift")).toBeTruthy();
-    expect(screen.queryByText("With you")).toBeNull();
+    expect(screen.getByText("Earlier Visits · Swift")).toBeTruthy();
+    expect(screen.queryByText("With You")).toBeNull();
   });
 
   it("has no Earlier visits card and no tinted row without a history answer", async () => {
     show();
     await rowsLoaded();
     expect(document.querySelector("tr[data-highlight]")).toBeNull();
-    expect(screen.queryByText(/Earlier visits/)).toBeNull();
+    expect(screen.queryByText(/Earlier Visits/)).toBeNull();
   });
 
   it("speaks Hindi: tabs, columns and the subtitle", async () => {
@@ -177,7 +177,7 @@ describe("WebShopJobs when the jobs fail to load", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Could not load this.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(world.fail).toHaveBeenCalled();
-    expect(screen.queryByText("Team today")).toBeNull();
+    expect(screen.queryByText("Team Today")).toBeNull();
   });
 });
 
@@ -187,7 +187,7 @@ describe("WebShopJobs as a manager", () => {
   it("opens on the board with the Table / Board control and the search", async () => {
     show();
     await cardsLoaded();
-    const view = screen.getByRole("group", { name: "Job cards" });
+    const view = screen.getByRole("group", { name: "Job Cards" });
     expect(within(view).getByRole("button", { name: "Board" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -220,7 +220,7 @@ describe("WebShopJobs as a manager", () => {
     await cardsLoaded();
     const card = document.querySelector('a[data-job="141"]');
     expect(card.hasAttribute("data-made")).toBe(true);
-    expect(within(card).getByText("Just made")).toBeTruthy();
+    expect(within(card).getByText("Just Made")).toBeTruthy();
     expect(document.querySelectorAll("a[data-made]")).toHaveLength(1);
     cleanup();
     show();
@@ -256,8 +256,8 @@ describe("WebShopJobs as a manager", () => {
       screen.getByText("Late: the due day is before today and the job is not completed"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Late/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByText("With you")).toBeNull();
-    expect(await screen.findByText("Team today")).toBeTruthy();
+    expect(screen.queryByText("With You")).toBeNull();
+    expect(await screen.findByText("Team Today")).toBeTruthy();
   });
 
   it("speaks Hindi: the board columns and the view control", async () => {

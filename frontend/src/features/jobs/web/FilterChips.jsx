@@ -26,7 +26,7 @@ export function chipText(t, chip, names) {
   const label = t(`gap.jw.chip.${chip.id}`);
   const values = [];
   if (chip.id === "mine") return label;
-  for (const key of chip.valueKeys) values.push(t(chipValueKey(key)).toLocaleLowerCase());
+  for (const key of chip.valueKeys) values.push(t(chipValueKey(key)));
   if (chip.text) values.push(chip.text);
   if (chip.id === "customer")
     values.push(names?.[chip.args.customer_id] ?? `#${chip.args.customer_id}`);

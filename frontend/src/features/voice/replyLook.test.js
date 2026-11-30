@@ -153,15 +153,15 @@ describe("replyLook", () => {
   it("words the titles in both languages", () => {
     expect(look("saved-shop").title).toBe("Saved");
     expect(look("saved-shop", "phone", "hi").title).toBe("Save हो गया");
-    expect(look("new_job").title).toBe("Job 142 made");
+    expect(look("new_job").title).toBe("Job 142 Made");
     expect(look("new_job", "phone", "hi").title).toBe("Job 142 बना");
-    expect(look("matches").title).toBe("2 jobs found");
+    expect(look("matches").title).toBe("2 Jobs Found");
     expect(look("matches", "phone", "hi").title).toBe("2 job मिले");
-    expect(look("count-parts").title).toBe("Parts wait · 3");
+    expect(look("count-parts").title).toBe("Parts Wait · 3");
     expect(look("count-parts", "phone", "hi").title).toBe("Parts का wait · 3");
-    expect(look("count-parts", "web").title).toBe("Waiting for parts · 3");
+    expect(look("count-parts", "web").title).toBe("Waiting for Parts · 3");
     expect(look("count-late").title).toBe("Late · 2");
-    expect(look("pending_answer").title).toBe("Pending money · ₹1,450");
+    expect(look("pending_answer").title).toBe("Pending Money · ₹1,450");
     expect(look("pending_answer", "phone", "hi").title).toBe("पैसा बाक़ी · ₹1,450");
     expect(look("history-solo").title).toBe("Sharma ji · Sector 12");
     const shop = look("history-shop");
@@ -248,12 +248,12 @@ describe("replyLook", () => {
     expect(ids(look("history-shop"))).toEqual(["ok"]);
     const open = look("history-shop", "web");
     expect(ids(open)).toEqual(["open_job", "ok"]);
-    expect(open.actions[0].label).toBe("Open job 141");
+    expect(open.actions[0].label).toBe("Open Job 141");
     expect(look("history-shop", "web", "hi").actions[0].label).toBe("Job 141 खोलें");
     expect(ids(look("history-solo", "web"))).toEqual(["ok"]);
     const ask = look("ask");
     expect(ids(ask)).toEqual(["ok", "open_ask"]);
-    expect(ask.actions[1].label).toBe("See the answer");
+    expect(ask.actions[1].label).toBe("See the Answer");
     expect(ids(look("job_closed", "web"))).toEqual(["ok"]);
     expect(ids(look("job_closed", "web", "en", { screen: "job" }))).toEqual([]);
     expect(ids(look("job_closed", "phone", "en", { screen: "job" }))).toEqual(["ok"]);
@@ -282,7 +282,7 @@ describe("replyLook", () => {
     });
     expect(value("status")).toMatchObject({
       value: "",
-      badge: { tone: "primary", icon: "wrench", label: "In progress" },
+      badge: { tone: "primary", icon: "wrench", label: "In Progress" },
     });
     const hi = look("saved-shop", "phone", "hi");
     expect(value("finding", hi).value).toBe("आगे के brake pad घिस गए हैं");
@@ -292,7 +292,7 @@ describe("replyLook", () => {
     expect(web.facts.map((fact) => fact.value)).toEqual([
       "141 · Sharma ji · Swift",
       "₹1,500 · not added",
-      "In progress",
+      "In Progress",
     ]);
     const webHi = look("saved-shop-s2", "web", "hi");
     expect(webHi.facts.map((fact) => fact.value).slice(1)).toEqual(["₹1,500 · नहीं जुड़ा", "काम चालू"]);
@@ -677,52 +677,52 @@ describe("replyLook: the gap cards", () => {
     "held-cancelled": ["cancelled", "Cancelled", "Cancelled. Nothing saved.", ["ok"]],
     "held-gave_up": [
       "gave_up",
-      "Could not save",
+      "Could Not Save",
       "Could not save, please say it again.",
       ["type", "speak"],
     ],
     "held-drifted": [
       "drifted",
-      "Not saved",
+      "Not Saved",
       "The job changed meanwhile. Nothing saved. Say it again.",
       ["speak"],
     ],
     nothing_saved: [
       "nothing_saved",
-      "Nothing saved",
+      "Nothing Saved",
       "Nothing to save. Say whose job, what was done, and how much.",
       ["ok"],
     ],
     edit_locked: [
       "job_closed",
-      "Job closed",
+      "Job Closed",
       "This job is closed. Only Meena can change it now. A payment can still be noted.",
       ["ok"],
     ],
     not_allowed: [
       "not_allowed",
-      "Not allowed",
+      "Not Allowed",
       "Only the manager can change a phone number. Tell Meena.",
       ["ok"],
     ],
     hisaab_not_yours: [
       "manager_only",
-      "Manager only",
+      "Manager Only",
       "Accounts are the manager’s. Ask “mera aaj ka kaam” for your own work.",
       ["ok"],
     ],
-    speech_down: ["speech_down", "Could not hear", "Could not hear, type instead.", ["type"]],
+    speech_down: ["speech_down", "Could Not Hear", "Could not hear, type instead.", ["type"]],
     "slow_down-seconds": ["slow_down", "Wait", "Too fast, try again in 12 s.", ["retry"]],
     repeat_payment: [
       "repeat_payment",
-      "Already saved",
+      "Already Saved",
       "Same payment already saved: Sharma ji, ₹1,500 received at 12:20.",
       ["add_again", "ok"],
     ],
     discount: ["discount", "Discount", "Reddy ji, i20: ₹200 off.", ["undo", "ok"]],
     edit_place: [
       "edit_field",
-      "Place changed",
+      "Place Changed",
       "Sharma ji: place Sector 12 to Sector 14.",
       ["undo", "ok"],
     ],
@@ -734,13 +734,13 @@ describe("replyLook: the gap cards", () => {
     ],
     decide: [
       "decided",
-      "Approved by voice",
+      "Approved by Voice",
       "137 Fernandes, Pulsar: clutch wire, ₹350. Approved by voice.",
       ["undo", "ok"],
     ],
     remove_job: [
       "job_removed",
-      "Job removed",
+      "Job Removed",
       "Gupta ji: tubelight lagayi, ₹400 removed. Undo brings it back.",
       ["undo", "ok"],
     ],
@@ -758,14 +758,14 @@ describe("replyLook: the gap cards", () => {
     ],
     ask_mine: [
       "mine_answer",
-      "Your work today",
+      "Your Work Today",
       "2 done today, 1 in progress: 136 Patel ji · Innova.",
       ["ok"],
     ],
-    payment_noted: ["payment_noted", "Payment noted", null, ["undo", "ok"]],
+    payment_noted: ["payment_noted", "Payment Noted", null, ["undo", "ok"]],
     advance: [
       "advance",
-      "Advance saved",
+      "Advance Saved",
       "₹300 advance received. Say the bill when it is ready.",
       ["undo", "ok"],
     ],
@@ -815,7 +815,7 @@ describe("replyLook: the gap cards", () => {
       expect.objectContaining({ label: "Amount", before: "₹2,400", after: "₹3,000" }),
       expect.objectContaining({ label: "Still due", before: "₹2,400", after: "₹3,000" }),
     ]);
-    expect(gap("receipt_correction").changesTitle).toBe("What changed");
+    expect(gap("receipt_correction").changesTitle).toBe("What Changed");
     expect(gap("edit_place").changes[0]).toMatchObject({ before: "Sector 12", after: "Sector 14" });
     expect(gap("schedule").changes).toEqual([
       expect.objectContaining({ label: "Due", before: "Mon", after: "Tue" }),
@@ -875,9 +875,9 @@ describe("replyLook: the gap cards", () => {
     expect(l.moneyRows.map((row) => [row.label, row.value])).toEqual([
       ["Total", "₹1,000"],
       ["Received", "₹600"],
-      ["Still due", "₹400"],
+      ["Still Due", "₹400"],
     ]);
-    expect(l.payBadge.label).toBe("Part paid");
+    expect(l.payBadge.label).toBe("Part Paid");
   });
 
   it("subtitles a payment's job choices with what each owes", () => {

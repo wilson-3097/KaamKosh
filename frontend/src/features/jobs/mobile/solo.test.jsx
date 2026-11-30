@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The solo worker's phone pages on the mock world: Jobs, the job page, Pending money.
+// The solo worker's phone pages on the mock world: Jobs, the job page, Pending Money.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -143,12 +143,12 @@ describe("Jobs", () => {
         <PayIcon payment="partial" />
       </LanguageProvider>,
     );
-    expect(screen.getByRole("img", { name: "Part paid" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Part Paid" })).toBeTruthy();
   });
 
   it.each([
     ["received", "Paid", "Paid in full."],
-    ["partial", "Part paid", "Part paid. The rest is still due."],
+    ["partial", "Part Paid", "Part paid. The rest is still due."],
     ["pending", "Pending", "Not paid yet."],
   ])("explains the %s icon in a bubble on a tap, with no native title", (payment, name, tip) => {
     render(
@@ -164,7 +164,7 @@ describe("Jobs", () => {
 
   it("shows the pending banner with the total and the count, linking to Pending", async () => {
     show();
-    const banner = await screen.findByRole("link", { name: /Pending money/ });
+    const banner = await screen.findByRole("link", { name: /Pending Money/ });
     expect(banner.textContent).toContain("₹650 · 2 jobs");
     expect(banner.getAttribute("href")).toBe("/pending");
   });
@@ -174,7 +174,7 @@ describe("Jobs", () => {
     await api.markPaid(8);
     show();
     await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(screen.queryByRole("link", { name: /Pending money/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Pending Money/ })).toBeNull();
   });
 
   it("tints the row of the job just saved while its reply is open", async () => {
@@ -199,7 +199,7 @@ describe("Jobs", () => {
     adapt({ jobs: async () => ({ jobs: [] }) });
     show();
     expect(await screen.findByText("No jobs yet")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Pending money/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Pending Money/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
 
@@ -262,11 +262,11 @@ describe("Job", () => {
     openRows();
     expect(screen.getByText("Completed")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Paid" })).toBeTruthy();
-    expect(screen.getByText("As said")).toBeTruthy();
+    expect(screen.getByText("As Said")).toBeTruthy();
     expect(
       screen.getByText("“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”"),
     ).toBeTruthy();
-    for (const label of ["Finding", "Work", "Amount", "Payment", "Parts cost"])
+    for (const label of ["Finding", "Work", "Amount", "Payment", "Parts Cost"])
       expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getAllByText("₹650", { selector: "span" }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Received").length).toBeGreaterThan(0);
@@ -324,7 +324,7 @@ describe("Job", () => {
       },
     });
     show({ path: "/jobs/9" });
-    expect(await screen.findByText("Earlier here · 2")).toBeTruthy();
+    expect(await screen.findByText("Earlier Here · 2")).toBeTruthy();
     openRows();
     expect(screen.getByText("Oct 14")).toBeTruthy();
     expect(screen.getByText("switchboard theek kiya")).toBeTruthy();
@@ -355,9 +355,9 @@ describe("Job", () => {
 
   it("leaves Earlier here out with no earlier jobs", async () => {
     show({ path: "/jobs/9" });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
-    expect(screen.queryByText(/Earlier here/)).toBeNull();
+    expect(screen.queryByText(/Earlier Here/)).toBeNull();
   });
 
   it("goes back to Jobs when the job is gone (404 and 403)", async () => {
@@ -377,7 +377,7 @@ describe("Job", () => {
 
   it("edits the amount in place: the pencil opens an input, Cancel and an unchanged value leave it", async () => {
     show({ path: "/jobs/9" });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
@@ -391,7 +391,7 @@ describe("Job", () => {
   it("refuses an empty or zero amount in the field, without asking the server", async () => {
     const edit = vi.spyOn(api, "editJob");
     show({ path: "/jobs/9" });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
@@ -407,7 +407,7 @@ describe("Job", () => {
   it("saves a new amount and shows the reply with Undo", async () => {
     const present = vi.fn();
     show({ path: "/jobs/9", voice: { present } });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
@@ -425,7 +425,7 @@ describe("Job", () => {
     const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
     const openTyping = vi.fn();
     show({ path: "/jobs/9", voice: { openTyping } });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
     const type = (name, label, value) => {
       fireEvent.click(screen.getByRole("button", { name }));
@@ -436,7 +436,7 @@ describe("Job", () => {
     await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
     type("Change Work", "Work", "capacitor badla");
     await waitFor(() => expect(edit).toHaveBeenCalledTimes(2));
-    type("Change Parts cost", "Parts cost", "300");
+    type("Change Parts Cost", "Parts Cost", "300");
     await waitFor(() => expect(edit).toHaveBeenCalledTimes(3));
     expect(edit.mock.calls.map(([, body]) => body)).toEqual([
       { field: "finding", value: "capacitor kharab" },
@@ -449,11 +449,11 @@ describe("Job", () => {
   it("the payment pencil is a select: paid in full, or part paid with what came now", async () => {
     const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
     show({ path: "/jobs/9" });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
     const select = screen.getByRole("combobox", { name: "Payment" });
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Paid in full", "Part paid"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Paid in Full", "Part Paid"]);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(edit).toHaveBeenLastCalledWith(9, { field: "payment", value: "paid" }),
@@ -462,7 +462,7 @@ describe("Job", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Payment" }), {
       target: { value: "partial" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Received now (₹)" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Received Now (₹)" }), {
       target: { value: "200" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -475,15 +475,15 @@ describe("Job", () => {
       card: { kind: "refused" },
     });
     show({ path: "/jobs/9" });
-    await screen.findByText("As said");
+    await screen.findByText("As Said");
     openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Parts cost" }), {
+    fireEvent.click(screen.getByRole("button", { name: "Change Parts Cost" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Parts Cost" }), {
       target: { value: "5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Only the manager can do that.")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Parts cost" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Parts Cost" })).toBeTruthy();
   });
 
   it("edits the customer by tapping the title", async () => {
@@ -510,12 +510,12 @@ describe("Job", () => {
   });
 });
 
-describe("Pending money", () => {
+describe("Pending Money", () => {
   it("draws the total, one card per pending job and the dock example", async () => {
     show({ path: "/pending" });
     expect(await screen.findByText("₹650")).toBeTruthy();
     expect(screen.getByText("from 2 jobs")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Mark received" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Mark Received" })).toHaveLength(2);
     // Newest first: Mehta ji (yesterday) before Rao ji.
     const names = [...document.querySelectorAll("[data-card][data-job]")].map(
       (card) => card.dataset.job,
@@ -541,7 +541,7 @@ describe("Pending money", () => {
     });
     show({ path: "/pending" });
     expect(await screen.findByText("Sharma ji · Swift")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Mark received" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Mark Received" })).toHaveLength(1);
   });
 
   it("says when nothing is pending", async () => {
@@ -561,7 +561,7 @@ describe("Pending money", () => {
         }),
     });
     show({ path: "/pending", voice: { present } });
-    const buttons = await screen.findAllByRole("button", { name: "Mark received" });
+    const buttons = await screen.findAllByRole("button", { name: "Mark Received" });
     fireEvent.click(buttons[0]);
     await waitFor(() => expect(buttons[0].getAttribute("aria-busy")).toBe("true"));
     expect(buttons[0].hasAttribute("disabled")).toBe(true);
@@ -576,7 +576,7 @@ describe("Pending money", () => {
   it("shows a line when Mark received fails", async () => {
     adapt({ markPaid: () => Promise.reject(apiError("network")) });
     show({ path: "/pending" });
-    const buttons = await screen.findAllByRole("button", { name: "Mark received" });
+    const buttons = await screen.findAllByRole("button", { name: "Mark Received" });
     fireEvent.click(buttons[0]);
     expect(await screen.findByText("No network.")).toBeTruthy();
     expect(buttons[0].hasAttribute("disabled")).toBe(false);

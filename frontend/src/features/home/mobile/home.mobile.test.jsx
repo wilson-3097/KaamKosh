@@ -74,26 +74,26 @@ describe("MobileHome", () => {
     expect(strip.textContent).toContain(money(brief.pending_total));
     expect(document.querySelector("[data-tile]")).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
+    expect(screen.getByRole("link", { name: "All Job Cards" }).getAttribute("href")).toBe("/jobs");
   });
 
   it("the waiting card counts the jobs, shows each one's payment, and has no per-row OK", async () => {
     show("/home");
     const summary = await api.summary();
     const n = summary.to_confirm.length;
-    const card = (await screen.findByText(`Finished jobs to approve · ${n}`)).closest(
+    const card = (await screen.findByText(`Finished Jobs to Approve · ${n}`)).closest(
       "[data-part=awaiting]",
     );
     expect(card.querySelectorAll("[data-job]")).toHaveLength(n);
     expect(within(card).queryByRole("button", { name: "OK" })).toBeNull();
-    expect(within(card).getByRole("button", { name: `Confirm all (${n})` })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: `Confirm All (${n})` })).toBeTruthy();
   });
 
   it("Confirm all confirms everything and shows the answer", async () => {
     const present = vi.fn();
     show("/home", { voice: { present } });
     const spy = vi.spyOn(api, "confirmAll");
-    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm All \(/ }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -103,9 +103,9 @@ describe("MobileHome", () => {
     vi.spyOn(api, "confirmAll").mockRejectedValue(
       Object.assign(new Error("x"), { code: "network" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm All \(/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
-    expect(screen.getByRole("button", { name: /^Confirm all \(/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Confirm All \(/ })).toBeTruthy();
   });
 
   it("OK on a cost request approves it", async () => {
@@ -167,8 +167,8 @@ describe("MobileHome", () => {
     show("/home");
     const brief = await api.brief();
     const list = await api.jobs({ payment: "due", sort: "due_high" });
-    const card = (await screen.findByText("Pending money")).closest("[data-part=owed]");
-    expect(card.textContent).toContain("Most owed first");
+    const card = (await screen.findByText("Pending Money")).closest("[data-part=owed]");
+    expect(card.textContent).toContain("Most Owed First");
     expect(card.textContent).toContain(money(brief.pending_total));
     expect(card.textContent).toContain(`${list.shown} job`);
     const rows = [...card.querySelectorAll("[data-owed]")];
@@ -181,7 +181,7 @@ describe("MobileHome", () => {
 
   it("Remind opens the bill sheet for that job in remind mode", async () => {
     show("/home");
-    const card = (await screen.findByText("Pending money")).closest("[data-part=owed]");
+    const card = (await screen.findByText("Pending Money")).closest("[data-part=owed]");
     const row = card.querySelector("[data-owed]");
     fireEvent.click(within(row).getByRole("button", { name: "Remind" }));
     expect(bill.calls.at(-1)).toMatchObject({
@@ -194,7 +194,7 @@ describe("MobileHome", () => {
   it("says what the card is for: finished jobs the manager approves, never Awaiting OK", async () => {
     show("/home");
     const n = (await api.summary()).to_confirm.length;
-    expect(await screen.findByText(`Finished jobs to approve · ${n}`)).toBeTruthy();
+    expect(await screen.findByText(`Finished Jobs to Approve · ${n}`)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Awaiting|Waiting for (your )?OK/);
   });
 
@@ -228,7 +228,7 @@ describe("MobileTileList", () => {
     const summary = await api.summary();
     expect(
       await screen.findByRole("heading", {
-        name: `Parts wait · ${summary.tiles.waiting_parts.length}`,
+        name: `Parts Wait · ${summary.tiles.waiting_parts.length}`,
       }),
     ).toBeTruthy();
     expect(document.querySelectorAll("a[data-job]")).toHaveLength(

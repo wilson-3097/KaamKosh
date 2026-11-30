@@ -27,7 +27,7 @@ export default {
     "start.noAccount": "There is no account for this number yet. Sign up first.",
     "start.taken": "This number already has an account. Log in.",
     "start.otpExpired": "This OTP has expired. Start again.",
-    "start.startAgain": "Start again",
+    "start.startAgain": "Start Again",
     "start.wrongOtp": "Wrong OTP. Please try again.",
     "start.noCode": "No SMS is sent yet. Ask the person who gave you this link for your code.",
     "start.slowDown": "Wait a minute and try again.",

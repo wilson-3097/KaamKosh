@@ -51,7 +51,7 @@ function show(ui, { lang = "en", voice } = {}) {
 }
 
 const awaitingRows = async () => {
-  await screen.findByText("Finished jobs to approve");
+  await screen.findByText("Finished Jobs to Approve");
   return [...document.querySelectorAll("tr[data-job]")];
 };
 const requestRows = async () => {
@@ -71,14 +71,14 @@ describe("WebHome", () => {
       return found;
     });
     expect(strip.textContent).toMatch(/^Good (morning|afternoon|evening), Meena\. /);
-    for (const label of ["Done today", "Billed today", "Pending", "To approve"]) {
+    for (const label of ["Done Today", "Billed Today", "Pending", "To Approve"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
-    expect(screen.queryByText("Waiting for parts")).toBeNull();
+    expect(screen.queryByText("Waiting for Parts")).toBeNull();
     const pending = screen.getByRole("link", { name: /^Pending/ });
     expect(pending.getAttribute("href")).toBe("/jobs?payment=due&sort=due_high");
     expect(pending.textContent).toContain(money(brief.pending_total));
-    expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
+    expect(screen.getByRole("link", { name: "All Job Cards" }).getAttribute("href")).toBe("/jobs");
     expect(screen.getByLabelText("Voice")).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe("WebHome", () => {
     for (const box of screen.getAllByRole("checkbox", { name: "Select" })) {
       expect(box.checked).toBe(true);
     }
-    expect(screen.getByRole("button", { name: `Confirm all (${rows.length})` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Confirm All (${rows.length})` })).toBeTruthy();
   });
 
   it("Confirm on a row confirms that job and shows the answer", async () => {
@@ -111,7 +111,7 @@ describe("WebHome", () => {
     show(<WebHome />, { voice: { present } });
     const rows = await awaitingRows();
     const all = vi.spyOn(api, "confirmAll");
-    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm All (${rows.length})` }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(all).toHaveBeenCalledTimes(1);
   });
@@ -123,7 +123,7 @@ describe("WebHome", () => {
     expect(rows.length).toBeGreaterThan(1);
     const [first, ...rest] = rows;
     fireEvent.click(within(first).getByRole("checkbox"));
-    const button = screen.getByRole("button", { name: `Confirm all (${rest.length})` });
+    const button = screen.getByRole("button", { name: `Confirm All (${rest.length})` });
     const all = vi.spyOn(api, "confirmAll");
     const one = vi.spyOn(api, "confirmJob");
     fireEvent.click(button);
@@ -138,7 +138,7 @@ describe("WebHome", () => {
     show(<WebHome />);
     const rows = await awaitingRows();
     for (const row of rows) fireEvent.click(within(row).getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Confirm all (0)" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Confirm All (0)" }).disabled).toBe(true);
   });
 
   it("every button waits while a confirm is on its way, then a failure is said", async () => {
@@ -151,7 +151,7 @@ describe("WebHome", () => {
           fail = () => reject(net());
         }),
     );
-    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm All (${rows.length})` }));
     await waitFor(() =>
       expect(within(rows[0]).getByRole("button", { name: "Confirm" }).disabled).toBe(true),
     );
@@ -182,9 +182,9 @@ describe("WebHome", () => {
     const menu = await screen.findByRole("menu", { name: "Why not?" });
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "Customer said no",
-      "Amount is wrong",
-      "Not needed",
+      "Customer Said No",
+      "Amount Is Wrong",
+      "Not Needed",
     ]);
     expect(within(menu).getByText("The work does not stop either way.")).toBeTruthy();
     expect(no.getAttribute("aria-expanded")).toBe("true");
@@ -218,7 +218,7 @@ describe("WebHome", () => {
     const id = Number(row.getAttribute("data-request"));
     const spy = vi.spyOn(api, "decide");
     fireEvent.click(within(row).getByRole("button", { name: "No" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Amount is wrong" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Amount Is Wrong" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith(id, { decision: "no", reason: "wrong_amount" });
     expect(screen.queryByRole("menu")).toBeNull();
@@ -236,7 +236,7 @@ describe("WebHome", () => {
     show(<WebHome />);
     const brief = await api.brief();
     const list = await api.jobs({ payment: "due", sort: "due_high" });
-    const card = (await screen.findByText(`Pending money · ${money(brief.pending_total)}`)).closest(
+    const card = (await screen.findByText(`Pending Money · ${money(brief.pending_total)}`)).closest(
       "[data-card]",
     );
     await waitFor(() =>
@@ -246,7 +246,7 @@ describe("WebHome", () => {
       [...card.querySelectorAll("[data-owed]")].map((row) => Number(row.getAttribute("data-owed"))),
     ).toEqual(list.groups.flatMap((group) => group.ids));
     expect(within(card).getAllByRole("button", { name: "Remind" })).toHaveLength(list.jobs.length);
-    expect(within(card).getByRole("button", { name: `Export these ${list.shown}` })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: `Export These ${list.shown}` })).toBeTruthy();
   });
 
   it("Remind opens the bill dialog for that job in remind mode", async () => {
@@ -271,7 +271,7 @@ describe("WebHome", () => {
       .mockResolvedValue({ filename: "jobs.csv", blob: new Blob(["x"]) });
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
-    fireEvent.click(await screen.findByRole("button", { name: /^Export these/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Export These/ }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ payment: "due", sort: "due_high" }));
   });
 
@@ -293,7 +293,7 @@ describe("WebHome", () => {
     });
     show(<WebHome />);
     expect(await screen.findByText("No finished jobs are waiting for your approval.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Confirm all/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Confirm All/ })).toBeNull();
   });
 
   it("every button waits while a cost decision is on its way", async () => {
@@ -314,7 +314,7 @@ describe("WebHome", () => {
     show(<WebHome />);
     const [row] = await requestRows();
     fireEvent.click(within(row).getByRole("button", { name: "No" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Not needed" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Not Needed" }));
     await waitFor(() =>
       expect(within(row).getByRole("button", { name: "No" }).disabled).toBe(false),
     );
@@ -324,7 +324,7 @@ describe("WebHome", () => {
   it("shows a still block, not the empty line, while the cost requests load", async () => {
     vi.spyOn(api, "job").mockReturnValue(new Promise(() => {}));
     show(<WebHome />);
-    const title = await screen.findByText("Cost requests");
+    const title = await screen.findByText("Cost Requests");
     const card = title.closest("[data-card]");
     await waitFor(() => expect(within(card).getByRole("status")).toBeTruthy());
     expect(screen.queryByText("No cost request is waiting.")).toBeNull();
@@ -333,7 +333,7 @@ describe("WebHome", () => {
   it("says so, with Retry, when the cost requests cannot be loaded", async () => {
     vi.spyOn(api, "job").mockRejectedValue(net());
     show(<WebHome />);
-    const title = await screen.findByText("Cost requests");
+    const title = await screen.findByText("Cost Requests");
     const card = title.closest("[data-card]");
     expect(await within(card).findByText("Could not load this.")).toBeTruthy();
     expect(within(card).getByRole("button", { name: "Retry" })).toBeTruthy();
@@ -359,7 +359,7 @@ describe("WebHome", () => {
     expect(alert[0].textContent).toContain("Could not load this.");
     vi.restoreAllMocks();
     fireEvent.click(within(alert[0]).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Finished jobs to approve")).toBeTruthy();
+    expect(await screen.findByText("Finished Jobs to Approve")).toBeTruthy();
   });
 });
 
@@ -367,7 +367,7 @@ describe("TeamTodayCard", () => {
   it("has a row for each technician with open and done counts", async () => {
     show(<TeamTodayCard />);
     const summary = await api.summary();
-    expect(await screen.findByText("Team today")).toBeTruthy();
+    expect(await screen.findByText("Team Today")).toBeTruthy();
     const rows = await waitFor(() => {
       const found = [...document.querySelectorAll("[data-technician]")];
       expect(found).toHaveLength(summary.by_technician.length);

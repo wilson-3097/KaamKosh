@@ -7,7 +7,7 @@ const WORDS = {
   "reply.fact.need": "Need",
   "reply.fact.due": "Due",
   "reply.fact.with": "With",
-  "w.job.partsCost": "Parts cost",
+  "w.job.partsCost": "Parts Cost",
   "reply.title.removed": "Removed",
   "reply.title.restored": "Restored",
   "status.completed": "Completed",
@@ -23,7 +23,7 @@ describe("the job's change log as a person reads it", () => {
     expect(label("needs")).toBe("Need");
     expect(label("due_date")).toBe("Due");
     expect(label("assigned_to")).toBe("With");
-    expect(label("parts_cost")).toBe("Parts cost");
+    expect(label("parts_cost")).toBe("Parts Cost");
   });
 
   it("leaves out a column that has no word of its own", () => {

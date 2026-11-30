@@ -59,25 +59,25 @@ export default {
     "w.shop.boardNote": "{n} open · new job by voice, no form",
     "w.shop.lateNote": "Late: the due day is before today and the job is not completed",
     "w.shop.tab.open": "Open",
-    "w.shop.tab.completed_today": "Completed today",
+    "w.shop.tab.completed_today": "Completed Today",
     "w.shop.search": "Search name, plate or number",
     "w.shop.col.no": "No.",
-    "w.shop.col.customer": "Customer · vehicle",
-    "w.shop.col.complaint": "Complaint or latest",
+    "w.shop.col.customer": "Customer · Vehicle",
+    "w.shop.col.complaint": "Complaint or Latest",
     "w.shop.view.table": "Table",
     "w.shop.view.board": "Board",
     "w.shop.empty": "There are no job cards in this list.", // not drawn
     "w.shop.noMatch": "No job card matches.", // not drawn
-    "w.shop.withYou": "With you",
+    "w.shop.withYou": "With You",
     "w.shop.withYou.note":
       "Assignment is information, not a lock. Anyone in the shop can add to any job.",
     "w.shop.withYou.empty": "No job is with you right now.", // not drawn
-    "w.shop.earlier": "Earlier visits · {vehicle}",
+    "w.shop.earlier": "Earlier Visits · {vehicle}",
     "w.shop.earlier.date": "Date",
-    "w.shop.earlier.work": "Work, as said",
+    "w.shop.earlier.work": "Work, as Said",
     "w.shop.earlier.total": "Total",
-    "w.board.justMade": "Just made",
-    "w.board.awaitingOk": "To approve",
+    "w.board.justMade": "Just Made",
+    "w.board.awaitingOk": "To Approve",
     "w.board.total": "Total {amount}",
     "w.job.previous": "Previous",
     "w.job.next": "Next",
@@ -85,13 +85,13 @@ export default {
     "w.job.complaintAt": "Complaint · {time}",
     "w.job.updates": "Updates",
     "w.job.updatesSub": "Every update, as said, with who and when",
-    "w.job.showRemoved": "Show removed",
+    "w.job.showRemoved": "Show Removed",
     "w.job.noUpdates": "No updates yet.", // not drawn
     "w.job.removedHidden": "Removed updates are hidden.", // not drawn
     "w.job.charged": "Charged",
-    "w.job.paymentNote": "Payment note",
-    "w.job.partsCost": "Parts cost",
-    "w.job.costRequest": "Cost request",
+    "w.job.paymentNote": "Payment Note",
+    "w.job.partsCost": "Parts Cost",
+    "w.job.costRequest": "Cost Request",
     "w.job.costOk": "Cost request · OK by {name}, {time}",
     "w.job.costNo": "Cost request · sent back by {name}, {time}", // not drawn
     "w.job.costNoReason": "Cost request · sent back by {name}, {time} · {reason}", // not drawn
@@ -105,6 +105,6 @@ export default {
       "Only {manager} can change this job now. Anyone can still note a payment. {tech}’s record is stamped Employer attested.",
     "w.job.lockNoteNoTech":
       "Only {manager} can change this job now. Anyone can still note a payment.", // not drawn
-    "w.job.earlier": "Earlier visits",
+    "w.job.earlier": "Earlier Visits",
   },
 };

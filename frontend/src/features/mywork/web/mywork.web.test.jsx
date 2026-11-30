@@ -49,12 +49,12 @@ describe("WebMyWork", () => {
   it("draws the stat strip, the tabs and one table row per finished job", async () => {
     const work = await api.myWork();
     show("/my-work");
-    expect(await screen.findByRole("heading", { level: 1, name: "My work" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "My Work" })).toBeTruthy();
     expect(screen.getByText("Your completed jobs with their stamps")).toBeTruthy();
     await waitFor(() => expect(rowsOf().length).toBe(work.rows.length));
-    expect(screen.getByText("Jobs completed")).toBeTruthy();
+    expect(screen.getByText("Jobs Completed")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^All/ })).toBeTruthy();
-    for (const word of ["No.", "Vehicle", "Work, as said", "Date", "Stamp"])
+    for (const word of ["No.", "Vehicle", "Work, as Said", "Date", "Stamp"])
       expect(screen.getByRole("columnheader", { name: word })).toBeTruthy();
   });
 
@@ -83,10 +83,10 @@ describe("WebMyWork", () => {
     });
     show("/my-work");
     await waitFor(() => expect(rowsOf().length).toBe(2));
-    fireEvent.click(screen.getByRole("button", { name: /^Self recorded/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Self Recorded/ }));
     await waitFor(() => expect(rowsOf().length).toBe(1));
     expect(within(screen.getByRole("table")).getByText("Oil change")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Employer attested/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Employer Attested/ }));
     await waitFor(() => expect(rowsOf().length).toBe(1));
     expect(within(screen.getByRole("table")).getByText("Fitted pads")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^All/ }));
@@ -107,25 +107,25 @@ describe("WebMyWork", () => {
     });
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     show("/my-work");
-    const button = await screen.findByRole("button", { name: "Copy link" });
+    const button = await screen.findByRole("button", { name: "Copy Link" });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await act(async () => {
       fireEvent.click(button);
     });
     expect(write).toHaveBeenCalledWith(expect.stringMatching(/\/p\/.+/));
     expect(share).not.toHaveBeenCalled();
-    expect(screen.getByText("Link copied")).toBeTruthy();
+    expect(screen.getByText("Link Copied")).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(2100);
     });
-    expect(screen.getByText("Copy link")).toBeTruthy();
+    expect(screen.getByText("Copy Link")).toBeTruthy();
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
   });
 
   it("Open page is a link to the public page in a new tab", async () => {
     const work = await api.myWork();
     show("/my-work");
-    const link = await screen.findByRole("link", { name: "Open page" });
+    const link = await screen.findByRole("link", { name: "Open Page" });
     expect(link.getAttribute("href")).toContain(`/p/${work.passport_token}`);
     expect(link.getAttribute("target")).toBe("_blank");
   });
@@ -162,13 +162,13 @@ describe("WebPassport", () => {
     show(`/p/${work.passport_token}`);
     expect(await screen.findByRole("heading", { level: 1, name: page.name })).toBeTruthy();
     expect(screen.getByText("· Work record")).toBeTruthy();
-    expect(screen.getByText("Jobs completed")).toBeTruthy();
+    expect(screen.getByText("Jobs Completed")).toBeTruthy();
     expect(screen.getByText("Working since")).toBeTruthy();
-    expect(screen.getByText("Recent work")).toBeTruthy();
+    expect(screen.getByText("Recent Work")).toBeTruthy();
     expect(screen.getByText("No customer details or prices are shown on this page.")).toBeTruthy();
     expect(rowsOf().length).toBeLessThanOrEqual(10);
     expect(document.body.textContent).not.toMatch(/₹/);
-    expect(screen.queryByText("Work by type")).toBeNull();
+    expect(screen.queryByText("Work by Type")).toBeNull();
   });
 
   it("says not found for a token nobody has", async () => {

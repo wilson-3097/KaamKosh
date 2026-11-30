@@ -44,7 +44,7 @@ describe("the heard line is tappable", () => {
     const voice = { resendHeard: vi.fn(), setHeardEditing: vi.fn() };
     show("held", <VoicePanel />, voice);
     fireEvent.click(document.querySelector('[data-part="heard-edit"]'));
-    const field = screen.getByRole("textbox", { name: "Corrected sentence" });
+    const field = screen.getByRole("textbox", { name: "Corrected Sentence" });
     expect(field.value.length).toBeGreaterThan(0);
     expect(voice.setHeardEditing).toHaveBeenLastCalledWith(true);
     fireEvent.change(field, { target: { value: "sharma ji pandrah sau liye" } });
@@ -52,7 +52,7 @@ describe("the heard line is tappable", () => {
     expect(voice.resendHeard).toHaveBeenCalledWith("sharma ji pandrah sau liye");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(voice.setHeardEditing).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole("textbox", { name: "Corrected sentence" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Corrected Sentence" })).toBeNull();
   });
 
   it("web reply after a save: the same editor", () => {
@@ -68,7 +68,7 @@ describe("the heard line is tappable", () => {
     const voice = { resendHeard: vi.fn(), setHeardEditing: vi.fn() };
     show("held", <VoiceNote />, voice);
     fireEvent.click(document.querySelector('[data-part="heard-edit"]'));
-    fireEvent.change(screen.getByRole("textbox", { name: "Corrected sentence" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Corrected Sentence" }), {
       target: { value: "kal tak do" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resend" }));
