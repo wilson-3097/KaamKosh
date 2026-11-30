@@ -16,18 +16,18 @@ import { LangChip, LangPickerBody } from "./LangPicker.jsx";
 const FOOTER = {
   flex: "none",
   borderTop: "1px solid var(--line)",
-  padding: "12px 20px 20px",
+  padding: "8px 16px 12px",
   background: "var(--surface)",
   display: "flex",
   flexDirection: "column",
   gap: "10px",
 };
 // type-mode and no-mic draw the same footer with 14px on top. Kept apart on purpose.
-const FOOTER_TYPE = { ...FOOTER, padding: "14px 20px 20px" };
-const HINT = { fontSize: "16px", color: "var(--ink-muted)", textAlign: "center" };
+const FOOTER_TYPE = { ...FOOTER, padding: "10px 16px 12px" };
+const HINT = { fontSize: "14px", color: "var(--ink-muted)", textAlign: "center" };
 const GRID = {
   display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 88px minmax(0, 1fr)",
+  gridTemplateColumns: "minmax(0, 1fr) 64px minmax(0, 1fr)",
   alignItems: "start",
   gap: "12px",
 };
@@ -50,20 +50,20 @@ const TYPE_CIRCLE = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "56px",
-  height: "56px",
+  width: "44px",
+  height: "44px",
   borderRadius: "999px",
   border: "1px solid var(--line)",
   background: "var(--surface)",
   boxShadow: "var(--shadow-xs)",
 };
-const TYPE_LABEL = { fontSize: "16px", fontWeight: "500" };
+const TYPE_LABEL = { fontSize: "14px", fontWeight: "500" };
 const SPEAK_CIRCLE = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "88px",
-  height: "88px",
+  width: "64px",
+  height: "64px",
   borderRadius: "999px",
   background: "var(--primary)",
   boxShadow: "var(--shadow-primary)",
@@ -158,7 +158,7 @@ function RestingDock({ screen, job, hint, onType, onSpeak, lang, underHints = fa
           onClick={onSpeak}
         >
           <span className="kk-hover-primary" style={SPEAK_CIRCLE}>
-            <Icon name="mic" size={36} stroke="#ffffff" strokeWidth={2} />
+            <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
           </span>
           <span style={SPEAK_LABEL}>{t("voice.dock.speak")}</span>
         </button>

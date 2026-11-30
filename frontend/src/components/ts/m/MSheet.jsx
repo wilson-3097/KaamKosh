@@ -25,11 +25,11 @@ const SHEET_16 = {
   bottom: "0",
   background: "var(--surface)",
   borderRadius: "16px 16px 0 0",
-  padding: "10px 20px 24px",
+  padding: "8px 16px 16px",
   boxShadow: "var(--shadow-md)",
   display: "flex",
   flexDirection: "column",
-  gap: "16px",
+  gap: "10px",
 };
 // en-salim-history, en-meena-job137: the same string with gap 14px.
 const SHEET_14 = {
@@ -39,11 +39,11 @@ const SHEET_14 = {
   bottom: "0",
   background: "var(--surface)",
   borderRadius: "16px 16px 0 0",
-  padding: "10px 20px 24px",
+  padding: "8px 16px 16px",
   boxShadow: "var(--shadow-md)",
   display: "flex",
   flexDirection: "column",
-  gap: "14px",
+  gap: "10px",
 };
 const GRABBER = {
   alignSelf: "center",

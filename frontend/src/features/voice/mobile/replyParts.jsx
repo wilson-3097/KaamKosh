@@ -26,7 +26,7 @@ const HEARD_BLOCK = {
   display: "flex",
   flexDirection: "column",
   gap: "8px",
-  padding: "14px 16px",
+  padding: "10px 12px",
   borderRadius: "12px",
   background: "var(--surface-subtle)",
 };
@@ -37,7 +37,7 @@ const HEARD_LABEL = {
   fontSize: "15px",
   color: "var(--ink-muted)",
 };
-const HEARD_TEXT = { fontSize: "18px", lineHeight: "1.7" };
+const HEARD_TEXT = { fontSize: "16px", lineHeight: "1.55" };
 const LEGEND = { display: "flex", flexWrap: "wrap", gap: "14px" };
 const LEGEND_ITEM = {
   display: "inline-flex",
@@ -53,8 +53,8 @@ const legendBar = (color) => ({
   background: color,
 });
 const HEARD_PLAIN = { display: "flex", gap: "8px", fontSize: "15px", color: "var(--ink-muted)" };
-const HEAD = { display: "flex", alignItems: "center", gap: "14px" };
-const HEAD_TITLE = { fontSize: "22px", fontWeight: "600" };
+const HEAD = { display: "flex", alignItems: "center", gap: "10px" };
+const HEAD_TITLE = { fontSize: "18px", fontWeight: "600" };
 const REPLY_NOTE = {
   display: "inline-flex",
   alignItems: "flex-start",
@@ -113,8 +113,8 @@ const WRONG_TEXT = { flex: "1", fontSize: "16px", fontWeight: "500" };
 const RING_BOX = {
   position: "relative",
   display: "inline-flex",
-  width: "64px",
-  height: "64px",
+  width: "44px",
+  height: "44px",
   flex: "none",
 };
 const RING_NUMBER = {
@@ -123,7 +123,7 @@ const RING_NUMBER = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  fontSize: "22px",
+  fontSize: "17px",
   fontWeight: "600",
 };
 const HELD_TEXT = { display: "flex", flexDirection: "column", gap: "2px" };
@@ -232,15 +232,15 @@ function BadgeHead({ look, titleId }) {
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          width: "56px",
-          height: "56px",
+          width: "36px",
+          height: "36px",
           flex: "none",
           borderRadius: "999px",
           background: c.soft,
           border: `1px solid ${c.line}`,
         }}
       >
-        <Icon name={look.icon} size={28} stroke={c.text} strokeWidth={2} />
+        <Icon name={look.icon} size={18} stroke={c.text} strokeWidth={2} />
       </span>
       <span id={titleId} style={HEAD_TITLE}>
         {look.title}
@@ -261,7 +261,7 @@ function Buttons({ look, onAction }) {
     <MButton
       key={action.id}
       variant={action.primary ? "primary" : "secondary"}
-      size="56"
+      size="48"
       flex={flex}
       icon={action.icon}
       onClick={() => onAction(action.id)}
@@ -297,7 +297,7 @@ export function HeldBody({ held, speaking, onStopSpeaking, onAction, titleId }) 
     <>
       <div style={HEAD}>
         <span style={RING_BOX}>
-          <CountdownRing size={64} stroke={6} fraction={held.fraction} label={held.ringLabel} />
+          <CountdownRing size={44} stroke={5} fraction={held.fraction} label={held.ringLabel} />
           <span style={RING_NUMBER}>{held.secondsLeft}</span>
         </span>
         <div style={HELD_TEXT}>
@@ -315,7 +315,7 @@ export function HeldBody({ held, speaking, onStopSpeaking, onAction, titleId }) 
           <MButton
             key={action.id}
             variant={action.primary ? "primary" : "secondary"}
-            size="56"
+            size="48"
             flex
             icon={action.icon}
             disabled={held.busy}

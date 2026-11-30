@@ -2,6 +2,11 @@
 import { deferred, SpeechError } from "@/speech/errors.js";
 
 const BITS_PER_SECOND = 24000;
+// Auto-stop: once speech was heard, this much quiet ends the clip, as a person would stop listening.
+const SPEECH_LEVEL = 0.12;
+const QUIET_LEVEL = 0.05;
+const SPEECH_FRAMES = 4; // about 70 ms above SPEECH_LEVEL counts as speech
+const QUIET_MS = 1600;
 const MIME_CHOICES = ["audio/webm;codecs=opus", "audio/mp4"];
 
 function pickMime() {
@@ -36,7 +41,7 @@ export function clipFile(mime) {
  *   `result` settles after `stop()`. It rejects with a SpeechError: "denied", "failed" or "cancelled".
  *   The microphone is always released.
  */
-export function start({ onStart, onLevel } = {}) {
+export function start({ onStart, onLevel, autoStop = true } = {}) {
   const out = deferred();
   let stream = null;
   let recorder = null;
@@ -62,13 +67,18 @@ export function start({ onStart, onLevel } = {}) {
 
   function watchLevels() {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!onLevel || !Context) return;
+    if ((!onLevel && !autoStop) || !Context) return;
     try {
       audioContext = new Context();
+      // iPhones open a context "suspended" outside the tap itself: its levels stay flat until it is resumed.
+      audioContext.resume?.().catch?.(() => {});
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
       audioContext.createMediaStreamSource(stream).connect(analyser);
       const samples = new Uint8Array(analyser.fftSize);
+      let loud = 0;
+      let heard = false;
+      let quietSince = null;
       const read = () => {
         analyser.getByteTimeDomainData(samples);
         let sum = 0;
@@ -76,7 +86,20 @@ export function start({ onStart, onLevel } = {}) {
           const centred = (sample - 128) / 128;
           sum += centred * centred;
         }
-        onLevel(Math.min(1, Math.sqrt(sum / samples.length) * 4));
+        const level = Math.min(1, Math.sqrt(sum / samples.length) * 4);
+        onLevel?.(level);
+        if (autoStop && !stopAsked && !cancelled) {
+          loud = level >= SPEECH_LEVEL ? loud + 1 : 0;
+          if (loud >= SPEECH_FRAMES) heard = true;
+          if (heard && level < QUIET_LEVEL) {
+            quietSince ??= Date.now();
+            if (Date.now() - quietSince >= QUIET_MS) {
+              stopAsked = true;
+              if (recorder && recorder.state !== "inactive") recorder.stop();
+              return;
+            }
+          } else quietSince = null;
+        }
         frame = requestAnimationFrame(read);
       };
       frame = requestAnimationFrame(read);

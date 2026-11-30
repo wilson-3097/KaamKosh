@@ -30,9 +30,9 @@ const HEAD_TEXT = { display: "flex", flexDirection: "column" };
 const HEAD_SUBTITLE = { fontSize: "16px", color: "var(--ink-muted)" };
 
 // en-reply-saved.
-const LINE_19 = { margin: "0", fontSize: "19px", lineHeight: "1.45", color: "var(--ink)" };
+const LINE_19 = { margin: "0", fontSize: "17px", lineHeight: "1.4", color: "var(--ink)" };
 // en-network: an error line is a little smaller and looser.
-const LINE_18 = { margin: "0", fontSize: "18px", lineHeight: "1.5", color: "var(--ink)" };
+const LINE_18 = { margin: "0", fontSize: "16px", lineHeight: "1.45", color: "var(--ink)" };
 
 // en-reply-saved "Speaking · tap to stop". Drawn as a <div>; a button here, so a tap stops it.
 const SPEAKING = {

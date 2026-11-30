@@ -21,7 +21,7 @@ import { useSession } from "@/session/index.jsx";
 import { hasRecognition, micPermission, pickEngine } from "@/speech/capabilities.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
-import { isSpeaking, onSpeakingChange, speak, stopSpeaking } from "@/speech/speak.js";
+import { isSpeaking, onSpeakingChange, primeSpeech, speak, stopSpeaking } from "@/speech/speak.js";
 import { useSpeechLang } from "@/speech/speechLang.js";
 import {
   changesData,
@@ -102,7 +102,7 @@ const DEFAULT_ENGINES = {
   wake: { listen: listenForWake },
 };
 const DEFAULT_CAPABILITIES = { pickEngine, micPermission, hasRecognition };
-const DEFAULT_SPEECH = { speak, stopSpeaking, isSpeaking, onSpeakingChange };
+const DEFAULT_SPEECH = { speak, stopSpeaking, isSpeaking, onSpeakingChange, primeSpeech };
 
 /** The voice loop's context. Exported for the DEV previews and for tests that supply their own value. */
 export const VoiceContext = createContext(null);
@@ -505,6 +505,7 @@ export function VoiceProvider({
 
   const startListening = useCallback(async () => {
     explainFor.current = null;
+    live.current.speech.primeSpeech?.(); // still inside the tap: unlocks the voice on iPhones
     const { state: now, engineKind: kind, capabilities: caps } = live.current;
     if (!kind || session.current) return;
     if (now.phase === "listening" || now.phase === "thinking") return;

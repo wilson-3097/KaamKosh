@@ -70,7 +70,8 @@ export function speak(text, lang) {
   turn += 1;
   const mine = turn;
   try {
-    engine.cancel();
+    // Only when something is being said: on iPhones a cancel right before speak can swallow the new line.
+    if (engine.speaking || engine.pending) engine.cancel();
   } catch {
     // Nothing was being said.
   }
@@ -100,6 +101,24 @@ export function speak(text, lang) {
       if (mine === turn) stopSpeaking();
     },
   };
+}
+
+/**
+ * Call inside a tap: iPhones speak only after the page spoke once from a tap, so the first reply, which comes after
+ * the network, would be silent. A silent, empty line from the tap unlocks the voice for the rest of the visit.
+ */
+let primed = false;
+export function primeSpeech() {
+  const engine = synth();
+  if (!engine || primed) return;
+  primed = true;
+  try {
+    const u = new window.SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    engine.speak(u);
+  } catch {
+    // Nothing to unlock.
+  }
 }
 
 /** Stop the voice now. */
