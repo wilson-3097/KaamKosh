@@ -155,3 +155,40 @@ test("the payment said first, before the tasks (30 Nov)", () => {
     undefined,
   );
 });
+
+// The demo's simple form (30 Nov): each part's cost, then one bill and what was paid. Speech gives no commas.
+test("parts per task, then 'I charged 3,000, he paid 1,500', with and without commas, and in Hindi script", () => {
+  for (const [say, names] of [
+    [
+      "Rathi ji. Fan swapped, parts 700. New MCB, parts 250. Switchboard rewired, parts 300. I charged 3,000, he paid 1,500.",
+      ["Fan swapped", "New MCB", "Switchboard rewired"],
+    ],
+    [
+      "Rathi ji fan swapped parts 700 new MCB parts 250 switchboard rewired parts 300 I charged 3000 he paid 1500",
+      ["fan swapped", "new MCB", "switchboard rewired"],
+    ],
+    [
+      "Rathi ji. Fan swapped, parts 700. New MCB, parts 250. Switchboard rewired, parts 300. Total I charged 3,000, of which he paid 1,500.",
+      ["Fan swapped", "New MCB", "Switchboard rewired"],
+    ],
+    [
+      "Rathi ji ke yahan fan badla parts 700 naya MCB lagaya parts 250 switchboard rewire kiya parts 300 total 3000 charge kiya 1500 mil gaye",
+      ["fan", "naya MCB", "switchboard rewire"],
+    ],
+    [
+      "राठी जी फैन बदला पार्ट्स 700 नया एमसीबी पार्ट्स 250 स्विचबोर्ड रिवायर पार्ट्स 300 टोटल 3000 चार्ज किया 1500 मिले",
+      ["फैन", "नया एमसीबी", "स्विचबोर्ड रिवायर"],
+    ],
+  ] as const) {
+    const u = parse(say, SOLO_CTX);
+    assert.equal(u.intent, "update_job", say);
+    assert.equal(u.fields.amount, 3000, say);
+    assert.equal(u.fields.parts_cost, 1250, say);
+    assert.equal(u.paid_now, 1500, say);
+    assert.deepEqual(
+      u.cost_items?.map((c) => [c.description, c.amount]),
+      names.map((n, i) => [n, [700, 250, 300][i]]),
+      say,
+    );
+  }
+});

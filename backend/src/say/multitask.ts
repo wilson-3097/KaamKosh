@@ -807,10 +807,13 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
   // the thing a cost was for: the words before its number in its part, else those of the part before
   const nameOf = (g: Got): string => {
     const c = clauseOf(g.n.start);
+    // a sentence said with no commas is one part: a name starts after the number before it, never across it
+    const from = Math.max(0, ...got.filter((x) => x.n.end <= g.n.start).map((x) => x.n.end));
     const pick = (clause: number | undefined, upto: number) =>
       tokens
         .flatMap((t, i) =>
           t.clause === clause &&
+          i >= from &&
           i < upto &&
           !taken.has(i) &&
           !drop.has(i) &&

@@ -131,15 +131,15 @@ const L = (latin: string, deva: string) => (DEVA ? deva : latin);
 const imran = await as("9000000001", "1111");
 
 let said = L(
-  "Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500.",
-  "राठी जी फैन बदला 1200 पार्ट्स 700 नया एमसीबी 450 पार्ट्स 250 स्विचबोर्ड रिवायर 900 पार्ट्स 300 उन्होंने 1500 दिए",
+  "Rathi ji. Fan swapped, parts 700. New MCB, parts 250. Switchboard rewired, parts 300. I charged 3,000, he paid 1,500.",
+  "राठी जी फैन बदला पार्ट्स 700 नया एमसीबी पार्ट्स 250 स्विचबोर्ड रिवायर पार्ट्स 300 टोटल 3000 चार्ज किया 1500 मिले",
 );
 let r = await say(imran, said);
 let j = await jobOf(DEVA ? "R" : "Rathi");
 check(
   "I-0 deck sentence",
   said,
-  Number(j?.total) === 2550 && Number(j?.cost_items) === 1250 && Number(j?.paid) === 1500,
+  Number(j?.total) === 3000 && Number(j?.cost_items) === 1250 && Number(j?.paid) === 1500,
   `${en(r)} | job ${j?.name} total ${j?.total} cost ${j?.cost_items} (${j?.n_cost} items) paid ${j?.paid}`,
 );
 
@@ -205,10 +205,10 @@ check(
 
 said = L("kiska paisa baaki hai?", "किसका पैसा बाकी है");
 r = await say(imran, said);
-check("I-7 who owes", said, /6 jobs unpaid, ₹12,850/.test(en(r)), en(r));
+check("I-7 who owes", said, /6 jobs unpaid, ₹13,300/.test(en(r)), en(r));
 {
   const a = await ask(imran, said);
-  check("I-7 who owes (Ask)", said, /₹12,850 pending, on 6 jobs/.test(en(a)), en(a));
+  check("I-7 who owes (Ask)", said, /₹13,300 pending, on 6 jobs/.test(en(a)), en(a));
 }
 
 for (const [beat, q, want] of [

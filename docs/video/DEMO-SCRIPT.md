@@ -1,7 +1,7 @@
 # KaamKosh demo: the script
 
 Say each line exactly as written, in this order. Every spoken line is checked by `npm run demo:check`
-(28/28, typed and in Hindi script), and the money on screen matches what is written under **Screen shows**.
+(28/28, typed and in Hindi script; a spoken line arrives without commas, and that reads the same), and the money on screen matches what is written under **Screen shows**.
 Details and fallbacks: [DEMO-VIDEO-PLAYBOOK.md](DEMO-VIDEO-PLAYBOOK.md).
 
 **Before you start**
@@ -21,7 +21,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | # | Say (exact words) | Screen shows | Voice-over (recorded later) |
 |---|---|---|---|
 | 1 | (nothing; show busy hands, then the Jobs screen) | Jobs list, "Listening for "Hey KaamKosh"" | "Imran is an electrician. His hands are full of wire, so he just says it." |
-| 2 | "Hey KaamKosh, Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500." Wait for the save, tap **Rathi ji**, tap the **Bill** row. | Read-back "For Rathi ji: work done, ₹2,550 charged, ₹1,250 parts cost. ₹1,500 received, ₹1,050 due…". Bill: Fan swapped ₹1,200 / ₹700, New MCB ₹450 / ₹250, Switchboard rewired ₹900 / ₹300. Total ₹2,550 / ₹1,250. Profit ₹1,300. Advance received ₹1,500. Balance due ₹1,050. | "One breath: the customer, three tasks, what he charged for each, what the parts cost, and the advance. KaamKosh writes the bill and works out the profit and what is still due." |
+| 2 | "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 250. Switchboard rewired, parts 300. I charged 3,000, he paid 1,500." Wait for the save, tap **Rathi ji**, tap the **Bill** row. | Read-back "For Rathi ji: work done, ₹3,000 charged, ₹1,250 parts cost. ₹1,500 received, ₹1,500 due…". Bill: Fan swapped ₹700, New MCB ₹250, Switchboard rewired ₹300 in the Cost column; Total ₹3,000 / ₹1,250. Profit ₹1,750. Advance received ₹1,500. Balance due ₹1,500. | "One breath: the customer, three jobs and what each part cost, what he charged, and what was paid. KaamKosh works out the profit and what is still due." |
 | 3 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
 | 4 | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | "Saved for Iqbal ji: work done, ₹700 charged, received." | "A new customer, one amount, paid in cash." |
 | 5 | **Edit by voice.** Right after it saves: "nahi, barah sau." | "Job (Iqbal ji): amount changed from ₹700 to ₹1,200." | "Said the wrong number? Just say the right one." |
@@ -29,7 +29,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | 7 | **Remove by voice.** "Hey KaamKosh, yeh job galti se bana, hata do." | Read-back asks to remove it; after the 5 s countdown: "Job (Iqbal ji) removed. Say undo to bring it back." | "A job made by mistake? Remove it by voice." |
 | 8 | "Hey KaamKosh, undo." | "The job is back." | "And one word brings it back." |
 | 9 | Back to Jobs. "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." | "A part payment goes to the right old job." |
-| 10 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "6 jobs unpaid, ₹12,850 in all." Pending money list with Mark received. | "Who owes him money? He just asks." |
+| 10 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "6 jobs unpaid, ₹13,300 in all." Pending money list with Mark received. | "Who owes him money? He just asks." |
 | 11 | Tap the **chart icon** (top right) for Insights. On **Ask**: "Pichhle mahine kitna kamaya?" Then: "Is mahine ka profit kitna hai?" | "October: billed ₹4,150 across 6 jobs. My cost ₹5,970, loss ₹1,820." Then "November: billed … profit …". | "Profit by month, and the month he lost money on a battery he bought for a job. Counted by code from his own jobs." |
 | 12 | (nothing; open Verma ji, tap the **send icon**, show the Send bill sheet, then switch the language from the account menu: Hindi, then back to English) | WhatsApp bill text "Hello Verma ji, your bill from Imran Electricals. Total ₹2,500. Due ₹2,500." Screens in Hindi. | "One tap sends the bill or a reminder on WhatsApp. Five screen languages." |
 

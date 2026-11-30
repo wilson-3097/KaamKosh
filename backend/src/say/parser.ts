@@ -2141,7 +2141,8 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   // A money question about a named customer, or "kitna aaya": the accounts chat answers it, not a count of jobs.
   if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))
     return pick("unknown");
-  if (has(COUNT_WORDS)) {
+  // "I charged 3,000, of which he paid 1,500": a sentence that says two amounts reports work, it does not ask a count
+  if (has(COUNT_WORDS) && r.amounts.length < 2) {
     // "kaun se jobs ka paisa baaki hai": the jobs with money pending, not a count of open ones
     if (
       has(COUNT_BAAKI) &&
