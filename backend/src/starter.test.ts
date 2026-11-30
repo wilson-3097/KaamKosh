@@ -40,7 +40,7 @@ test("a new number gets the starter set once, however often it logs in", async (
   );
   assert.deepEqual(
     [me.user.name, me.user.trade.id, me.shop.kind],
-    ["Sample user", "electrician", "solo"],
+    ["Rohit Yadav", "electrician", "solo"],
   );
   const first = await snapshot(kit);
   const otp = json<{ otp: string }>(
