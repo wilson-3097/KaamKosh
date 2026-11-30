@@ -217,6 +217,29 @@ test("undo, as said and as the speech engine hears it ('gandu'), in English and 
     "अनडू",
     "अनडू करो",
     "गंडू",
+    "गांडू",
   ])
     assert.equal(parse(say, SOLO_CTX).intent, "undo", say);
+});
+
+// Real sentences from the trace (30 Nov): "N lage" is the cost, a bare "liya" after an amount is money taken,
+// and Chrome hears "के साठ लगे" (60) as "के साथ लगे".
+test("'N lage, M liya' is cost N and charge M received; 'के साथ लगे' is 60", () => {
+  for (const say of [
+    "पाटिल जी के घर गया और उनका TV ठीक किया, 500 लगे, 1000 लिया।",
+    "Patil ji ke ghar TV theek kiya, 500 lage, 1000 liya",
+    "Patil ji ke ghar TV theek kiya 500 lage 1000 liye",
+  ]) {
+    const u = parse(say, SOLO_CTX);
+    assert.equal(u.amount_unclear, undefined, say);
+    assert.equal(u.fields.amount, 1000, say);
+    assert.equal(u.fields.parts_cost, 500, say);
+    assert.equal(u.fields.payment, "received", say);
+  }
+  const v = parse(
+    "वर्मा जी के घर गया था 400 लगे मिक्सर के 250 लगे स्विच के साथ लगे गीजर के 900 लगे ढाई हजार ले लिया",
+    SOLO_CTX,
+  );
+  assert.equal(v.fields.parts_cost, 1610);
+  assert.equal(v.fields.amount, 2500);
 });

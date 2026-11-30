@@ -2217,7 +2217,11 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
 const REFUND =
   /\brefund\b|\b(?:wapas|vapas|waapas)\s+(?:kiye|kiya|kar|diye|diya|de)\b|रिफंड|वापस\s+(?:किए|किया|कर|दिए|दिया|दे)/i;
 
+// Chrome hears "स्विच के साठ लगे" (60) as "के साथ लगे" (with): in that frame it is the number.
+const SAATH_LAGE = /(के|ke)\s+(साथ|saath)\s+(?=(लगे|लगा|लगी|lage|laga|lagi)(?![\p{L}]))/giu;
+
 export function parse(text: string, ctx: ParseCtx): Understood {
+  text = text.replace(SAATH_LAGE, "$1 60 ");
   const r = read(text, ctx);
   if (r.tokens.length === 0) return emptyUnderstood("unknown");
   if (REFUND.test(text) && /\d|[०-९]/.test(text)) return emptyUnderstood("unknown");
