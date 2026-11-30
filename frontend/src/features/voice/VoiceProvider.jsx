@@ -330,11 +330,15 @@ export function VoiceProvider({
         take(response, false);
         dispatch({ type: "reply", response, ending: late ? "no_answer" : null });
       } else if (outcome === "drifted" && response) {
+        // The server saved it by itself while the clock waited (the read-back was being spoken): fetch the lists again.
+        take(response, false);
         dispatch({ type: "reply", response, ending: "drifted" });
         sayReply(response, response.reply);
       } else if (outcome === "cancelled") {
         dispatch({ type: "reply", response, ending: "cancelled" });
       } else {
+        // Unknown whether the server saved it: what is shown must not stay old.
+        refresh(live.current.queryClient);
         dispatch({ type: "reply", response: null, ending: "gave_up" });
       }
     },
