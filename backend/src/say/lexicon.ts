@@ -235,7 +235,10 @@ export const COST_AFTER = phrases(
   "on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide",
   "का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
 );
-export const COST_BEFORE = phrases("saamaan, samaan, saman, maal, parts", "सामान, माल");
+export const COST_BEFORE = phrases(
+  "saamaan, samaan, saman, maal, parts, part",
+  "सामान, माल, पार्ट्स, पार्ट, पार्टस",
+);
 /** "parts cost 300", "parts ka kharcha 300": the job's parts cost is that figure (set, not added). */
 export const COST_SET = phrases(
   "parts mein, parts me, part mein, the parts were, parts were, the parts cost, the part cost, material cost, the material cost, material was, parts cost, part cost, spare parts cost, my parts cost, parts ka cost, parts ki cost, parts ka kharcha, parts ka kharch, saamaan ka kharcha, samaan ka kharcha, saamaan ki cost, cost of parts",

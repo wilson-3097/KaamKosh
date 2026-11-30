@@ -2220,8 +2220,31 @@ const REFUND =
 // Chrome hears "स्विच के साठ लगे" (60) as "के साथ लगे" (with): in that frame it is the number.
 const SAATH_LAGE = /(के|ke)\s+(साथ|saath)\s+(?=(लगे|लगा|लगी|lage|laga|lagi)(?![\p{L}]))/giu;
 
+// Chrome sometimes writes "1500 mile" as 15000: money received is more than the bill said beside it by one zero.
+const BILL_SAID = /(?<![\d,.])(\d[\d,]*)\s*(?:ka|का)\s*(?:bill|बिल|total|टोटल)/iu;
+const SLIP =
+  /(?<![\d.,])(\d{4,6})(\s*(?:rupaye|rupees|रुपये)?\s*(?:mile|mila|मिले|मिला|liye|लिए|diye|दिए))(?![\p{L}])/giu;
+
+/**
+ * What Chrome writes wrongly, set right once, at the door: every later step (the rules, the model's checks, the stored
+ * words) then reads the same text. Idempotent.
+ */
+export function normHeard(input: string): string {
+  const text = input.replace(SAATH_LAGE, "$1 60 ");
+  return text
+    .replace(SLIP, (all, n: string, rest: string) => {
+      const bill = Number((text.match(BILL_SAID)?.[1] ?? "0").replaceAll(",", ""));
+      const got = Number(n);
+      return bill > 0 && got > bill && got % 10 === 0 && got / 10 >= 100 && got / 10 <= bill
+        ? `${got / 10}${rest}`
+        : all;
+    })
+    .replace(/(\d{1,2})\.(\d{3})(?!\d)/g, "$1$2")
+    .replace(/काबिल/g, "का बिल");
+}
+
 export function parse(text: string, ctx: ParseCtx): Understood {
-  text = text.replace(SAATH_LAGE, "$1 60 ");
+  text = normHeard(text);
   const r = read(text, ctx);
   if (r.tokens.length === 0) return emptyUnderstood("unknown");
   if (REFUND.test(text) && /\d|[०-९]/.test(text)) return emptyUnderstood("unknown");

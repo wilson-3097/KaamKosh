@@ -259,3 +259,27 @@ test("the wake phrase is not part of the sentence, however it is spelled", async
     "remove_job",
   );
 });
+
+// What Chrome really wrote for the demo's first line (30 Nov trace): "पार्ट" singular, "1.500", and "15000" for 1500.
+test("the Rathi line as Chrome hears it: singular पार्ट, 1.500 and a stray zero", () => {
+  for (const say of [
+    "राठी जी के यहां फन बदला पार्ट्स 700 एमसी लगाया पार्ट 300 3000 का बिल 1500 मिले",
+    "राठी जी के यहां फन बदला पार्ट्स 700 एमसी लगाया पार्ट 300 3000 का बिल 1.500 मिले",
+    "राठी जी के यहां फन बदला पार्ट्स 700 एमसी लगाया पार्ट 300 3000 का बिल 15000 मिले",
+    "Rathi ji ke yahan fan badla part 700 MCB lagaya part 300 3000 ka bill 15000 mile",
+  ]) {
+    const u = parse(say, SOLO_CTX);
+    assert.equal(u.amount_unclear, undefined, say);
+    assert.equal(u.fields.amount, 3000, say);
+    assert.equal(u.fields.parts_cost, 1000, say);
+    assert.equal(u.paid_now, 1500, say);
+  }
+});
+
+test("normHeard fixes Chrome's writing once, at the door, and is idempotent (the checks read the same text)", async () => {
+  const { normHeard } = await import("./parser.ts");
+  const said = "स्विच के साथ लगे गीजर के 900 लगे 3000 का बिल 15000 मिले 1.500";
+  const fixed = normHeard(said);
+  assert.equal(fixed, "स्विच के 60 लगे गीजर के 900 लगे 3000 का बिल 1500 मिले 1500");
+  assert.equal(normHeard(fixed), fixed);
+});

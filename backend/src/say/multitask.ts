@@ -44,7 +44,7 @@ const COST_A = phrases(
 );
 const COST_B = phrases(
   "cost me, costed me, costs me, it cost me, it costed me, spent, i spent, kharcha, kharch, saamaan, samaan, maal, parts, part, ka saamaan, ka maal, ka samaan, bought, purchased, parts cost, part cost",
-  "खर्चा, खर्च, सामान, माल, का सामान, का माल, मुझे लगे, मुझे खर्चा, खर्च हुआ",
+  "खर्चा, खर्च, सामान, माल, का सामान, का माल, मुझे लगे, मुझे खर्चा, खर्च हुआ, पार्ट्स, पार्ट, पार्ट्स कॉस्ट, पार्ट कॉस्ट, पार्टस",
 );
 // The job's total: "total 2000", "I will charge him 2000", "2000 lunga", "unse 2000 loonga".
 const TOTAL_A = phrases(
@@ -559,15 +559,15 @@ function range(a: number, b: number): number[] {
 type AmountRole = "cost" | "total" | "paid" | "due" | "taken" | "item" | "owed";
 const COST_BEF = phrases(
   "cost me, costed me, costs me, cost, costs, costed, spent, bought, purchased, kharida, kharide, kharcha, kharch, parts cost, part cost, parts mein, parts me, part mein, parts, part, saamaan, samaan, maal",
-  "खर्चा, खर्च, सामान, माल, पार्ट्स में",
+  "खर्चा, खर्च, सामान, माल, पार्ट्स में, पार्ट्स, पार्ट, पार्ट्स कॉस्ट, पार्ट कॉस्ट, पार्टस",
 );
 const TOTAL_BEF = phrases(
   "charged, charge, charges, bill diya, bill, total, kul, final",
-  "बिल, टोटल, कुल, चार्ज",
+  "बिल, टोटल, कुल, चार्ज, चार्जड, चार्ज्ड, चार्जेड",
 );
 const PAID_BEF = phrases(
   "paid, received, got, collected, advance, unhone, usne, mile, mila, he gave, she gave, gave, jama",
-  "एडवांस, उन्होंने, उसने, मिले, मिला",
+  "एडवांस, उन्होंने, उसने, मिले, मिला, ओन्ली पैड, ओनली पैड, ही पैड, ओन्ली पेड",
 );
 const DUE_BEF = phrases(
   "baaki, baki, balance, remaining, pending, due, rest, bakaya, udhaar, udhar",
@@ -774,6 +774,9 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
   } else {
     const dueV = dueNum?.value ?? null;
     if (paid === null && dueV !== null) paid = bill - dueV;
+    // Chrome adds a digit ('1500 mile' written 15000): more than the bill, one zero too many, is the amount less that zero.
+    if (paid !== null && paid > bill && paid % 10 === 0 && paid / 10 <= bill && paid / 10 >= 100)
+      paid /= 10;
     if (paid !== null && (paid > bill || paid < 0 || (dueV !== null && paid + dueV !== bill)))
       return null;
     if (costSum > bill) return null;

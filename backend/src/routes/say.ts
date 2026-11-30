@@ -23,7 +23,7 @@ import { devaEnglish } from "../say/devaEnglish.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
 import { moneyWords } from "../say/moneyWords.ts";
-import { parse } from "../say/parser.ts";
+import { normHeard, parse } from "../say/parser.ts";
 import {
   cancelHeld,
   commitHeld,
@@ -154,7 +154,7 @@ export function sentenceOf(fields: Record<string, string>, audio: Audio | null):
   const text = fields.text.trim();
   if (text === "") throw badRequest();
   if (Array.from(text).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
-  return stripWake(text);
+  return normHeard(stripWake(text));
 }
 
 // "Hey KaamKosh, yeh job galti se bana, hata do": the wake phrase is not part of the sentence. The speech engine
@@ -262,7 +262,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         const heard = await hear(deps, auth, claimed, mode, audio, () => keyTerms(shop), timing);
         if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
         counted = true;
-        input.text = stripWake(heard.text);
+        input.text = normHeard(stripWake(heard.text));
         input.raw = heard.raw;
         input.engine = heard.engine;
         input.spokenLang = heard.lang;
