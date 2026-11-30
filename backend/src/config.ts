@@ -52,7 +52,20 @@ export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
 // Daily calls by capped users (judge kits are never counted), so a public login cannot use up the keys the judges
 // need. model: one free Groq key is about 100 calls a day and one free Gemini key 500, so 300 leaves the rest of
 // even one key each for the judges.
-export const PROVIDER_DAILY_CAP = { sarvam: 300, model: 300 };
+export const PROVIDER_DAILY_CAP = { sarvam: 600, model: 1000 };
+// Abuse ceilings, each overridable by env (a bad or missing value keeps the default). The judge kits and team logins
+// have published OTPs, so "no cap" for them still stops at a generous per-user day and at a ceiling over EVERYONE:
+// past it speech goes to the typed box, the model to the keyless rules, `limited` is set, nothing errors.
+const num = (v: string | undefined, d: number) =>
+  Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d;
+export const dailyCaps = (env: Record<string, string | undefined>) => ({
+  speechAll: num(env.SPEECH_DAILY_CEILING, 2000), // recordings a day, all users
+  modelAll: num(env.MODEL_DAILY_CEILING, 4000), // model-read sentences and questions a day, all users
+  exemptVoice: num(env.EXEMPT_VOICE_PER_DAY, 400), // recordings a day by one judge-kit or team user
+  exemptModel: num(env.EXEMPT_MODEL_PER_DAY, 1500), // model calls a day by one judge-kit or team user
+  signupAddressDay: num(env.SIGNUP_PER_IP_DAY, 40), // sign-up OTPs asked per address per day, even with LOGIN_LIMITS=off
+  signupAllDay: num(env.SIGNUP_PER_DAY, 600), // sign-up OTPs asked per day in all, even with LOGIN_LIMITS=off
+});
 
 export const STT_TIMEOUT_MS = 6000;
 export const MODEL_TIMEOUT_MS = 4000;

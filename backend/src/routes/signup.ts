@@ -11,7 +11,7 @@ import type {
 } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
-import { FEATURES, LIMITS, SIGNUP_OTP_DIGITS, SIGNUP_OTP_MS } from "../config.ts";
+import { dailyCaps, FEATURES, LIMITS, SIGNUP_OTP_DIGITS, SIGNUP_OTP_MS } from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { newTeamCode } from "../teamCode.ts";
 import {
@@ -46,6 +46,11 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
   const verifyAddress = off(limiterOf(now, LIMITS.addressWrong));
   const codeAddress = off(limiterOf(now, LIMITS.teamCodeAddress));
   const codeAll = off(limiterOf(now, LIMITS.teamCodeAll));
+  // Daily ceilings that LOGIN_LIMITS=off does not lift: accounts and rows are not free, and a script would otherwise
+  // mint accounts (each with fresh quotas) without end. Generous for judges behind one shared address.
+  const caps = dailyCaps(deps.env);
+  const dayAddress = limiterOf(now, [caps.signupAddressDay, 86_400_000]);
+  const dayAll = limiterOf(now, [caps.signupAllDay, 86_400_000]);
 
   const gate = async () => {
     if (!FEATURES.includes("signup")) throw notFound();
@@ -63,6 +68,8 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     // Every call counts: each one makes a new OTP. Counted per address and in all too, before the number is
     // looked up, so a taken number (409) cannot be tested faster than the limits allow.
     takeAll(reply, [
+      [dayAll, "all"],
+      [dayAddress, req.ip],
       [signupAll, "all"],
       [signupAddress, req.ip],
       [takeSignup, `${mobile}|${req.ip}`],
