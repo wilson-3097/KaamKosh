@@ -9,6 +9,7 @@ import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import BrowserNote from "../BrowserNote.jsx";
 import DemoRoles from "../DemoRoles.jsx";
 import LoginOtpHint from "../LoginOtpHint.jsx";
 import { afterLogin, errorWords } from "../logic.js";
@@ -116,6 +117,7 @@ export default function WebLogin() {
       >
         {asking ? t("start.login") : t("w.start.getOtp")}
       </WButton>
+      <BrowserNote variant="web" />
       {signupOffered ? (
         <SwitchLine>
           {t("w.start.newHere")}

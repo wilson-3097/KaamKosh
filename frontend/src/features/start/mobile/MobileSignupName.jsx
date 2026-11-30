@@ -9,6 +9,7 @@ import { MErrorLine, MField, MPhoneField, MTextInput } from "@/components/ts/m/M
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import BrowserNote from "../BrowserNote.jsx";
 import LanguageChoice from "../LanguageChoice.jsx";
 import { errorWords } from "../logic.js";
 import { StepMeter, TakenLine } from "./parts.jsx";
@@ -88,6 +89,7 @@ export default function MobileSignupName() {
       <MButton type="submit" variant="primary" size="56" busy={busy} disabled={!ready}>
         {t("m.start.next")}
       </MButton>
+      <BrowserNote />
     </MobileShell>
   );
 }

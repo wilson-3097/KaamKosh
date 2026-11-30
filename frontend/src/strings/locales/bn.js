@@ -101,6 +101,7 @@ export default {
   "start.slowDownMinutes": "{n} মিনিট পরে আবার চেষ্টা করুন।",
   "start.taken": "এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে, লগ ইন করুন।",
   "start.login": "লগ ইন",
+  "start.bestBrowser": "সবচেয়ে ভালো অভিজ্ঞতার জন্য আপনার মোবাইল বা কম্পিউটারে Google Chrome ব্যবহার করুন",
   "start.trade": "আপনি কী কাজ করেন?",
   "start.trade.vehicle": "গাড়ির মেকানিক",
   "start.trade.electrician": "ইলেকট্রিশিয়ান",

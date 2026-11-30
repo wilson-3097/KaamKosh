@@ -9,6 +9,7 @@ import { useHealth } from "@/data/queries.js";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 
+import BrowserNote from "../BrowserNote.jsx";
 import DemoRoles from "../DemoRoles.jsx";
 
 const BODY = { padding: "28px 24px", gap: "20px" };
@@ -53,6 +54,7 @@ export default function MobileLogin() {
       <MButton type="submit" variant="primary" size="56" disabled={!ready}>
         {t("m.start.getOtp")}
       </MButton>
+      <BrowserNote />
       <div style={SPACER} />
       <DemoRoles variant="mobile" />
       {signupOffered ? (

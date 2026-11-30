@@ -13,6 +13,7 @@ import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
+import BrowserNote from "../BrowserNote.jsx";
 import LanguageChoice from "../LanguageChoice.jsx";
 import { errorWords, normaliseTeamCode, verifySignup } from "../logic.js";
 import { AuthPage } from "./AuthPage.jsx";
@@ -150,6 +151,7 @@ function StepName({ t, navigate, location }) {
           {t("w.start.next")}
         </WButton>
       </ButtonRow>
+      <BrowserNote variant="web" />
     </AuthPage>
   );
 }

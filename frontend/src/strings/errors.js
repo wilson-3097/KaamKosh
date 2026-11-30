@@ -5,6 +5,7 @@
 export default {
   hi: {
     "start.login": "Login करें",
+    "start.bestBrowser": "सबसे अच्छे अनुभव के लिए अपने मोबाइल या कंप्यूटर पर Google Chrome इस्तेमाल करें",
     "start.otpShown": "लॉग इन के लिए यही OTP डालें",
     "start.otpShownSub": "अभी SMS नहीं जाता, इसलिए OTP यहीं दिखता है। इसे डालकर अंदर आइए।",
     "start.noAccount": "इस नंबर का अभी कोई खाता नहीं है। पहले साइन अप कीजिए।",
@@ -22,6 +23,7 @@ export default {
   },
   en: {
     "start.login": "Log in",
+    "start.bestBrowser": "For the best experience use Google Chrome on your mobile or computer",
     "start.otpShown": "Enter this OTP to log in",
     "start.otpShownSub": "No SMS is sent yet, so the OTP is shown here. Type it to get in.",
     "start.noAccount": "There is no account for this number yet. Sign up first.",

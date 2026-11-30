@@ -101,6 +101,7 @@ export default {
   "start.slowDownMinutes": "{n} ನಿಮಿಷ ಕಾಯಿರಿ, ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   "start.taken": "ಈ ನಂಬರಿಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. ಲಾಗ್ ಇನ್ ಮಾಡಿ.",
   "start.login": "ಲಾಗ್ ಇನ್",
+  "start.bestBrowser": "ಅತ್ಯುತ್ತಮ ಅನುಭವಕ್ಕಾಗಿ ನಿಮ್ಮ ಮೊಬೈಲ್ ಅಥವಾ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ Google Chrome ಬಳಸಿ",
   "start.trade": "ನೀವು ಯಾವ ಕೆಲಸ ಮಾಡುತ್ತೀರಿ?",
   "start.trade.vehicle": "ವಾಹನ ಮೆಕ್ಯಾನಿಕ್",
   "start.trade.electrician": "ಎಲೆಕ್ಟ್ರಿಷಿಯನ್",

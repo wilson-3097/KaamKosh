@@ -101,6 +101,7 @@ export default {
   "start.slowDownMinutes": "{n} நிமிடம் காத்திருந்து மீண்டும் முயற்சிக்கவும்.",
   "start.taken": "இந்த எண்ணுக்கு ஏற்கனவே கணக்கு உள்ளது, லாக் இன் செய்யுங்கள்.",
   "start.login": "லாக் இன்",
+  "start.bestBrowser": "சிறந்த அனுபவத்திற்கு உங்கள் மொபைல் அல்லது கணினியில் Google Chrome பயன்படுத்துங்கள்",
   "start.trade": "நீங்கள் என்ன வேலை செய்கிறீர்கள்?",
   "start.trade.vehicle": "வாகன மெக்கானிக்",
   "start.trade.electrician": "எலக்ட்ரீஷியன்",
