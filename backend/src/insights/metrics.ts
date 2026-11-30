@@ -96,9 +96,13 @@ export function metrics(db: Db, shopId: number) {
     if (f.payment !== undefined) where.push(`j.payment = ${p(f.payment)}`);
     if (f.work_type !== undefined) where.push(`${KEY.work_type} = ${p(f.work_type)}`);
     const g = by ?? "none";
-    if (g === "customer" || g === "technician") where.push(`${KEY[g]} IS NOT NULL`);
+    // Money owed on a job with no name stays a row ("No name"), so the rows add up to the total pending.
+    const noName = b === "pending" && g === "customer";
+    if ((g === "customer" || g === "technician") && !noName) where.push(`${KEY[g]} IS NOT NULL`);
+    const key = noName ? "coalesce(j.customer_id::text, 'none')" : KEY[g];
+    const label = noName ? "coalesce(max(c.name), 'No name')" : LABEL[g];
     const rows = await db.query<{ key: string; label: string; jobs: number; value: number }>(
-      `SELECT ${KEY[g]} AS key, ${LABEL[g]} AS label, count(DISTINCT j.id) AS jobs,
+      `SELECT ${key} AS key, ${label} AS label, count(DISTINCT j.id) AS jobs,
               coalesce(sum(${value}), 0) AS value
          FROM ${from}
          LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
@@ -215,8 +219,9 @@ export async function hisaab(
   const before = addMonths(month, -1);
   const lastFull = monthDays(before, today);
   const sameDay = `${before}-${thisMonth.to.slice(8)}`;
+  // In its first week a running month is set against all of the last one: one day of it is no comparison.
   const lastMonth: Days =
-    thisMonth.to < monthDays(month, "9999-12-31").to
+    thisMonth.to < monthDays(month, "9999-12-31").to && Number(thisMonth.to.slice(8)) > 7
       ? { from: lastFull.from, to: lastFull.to < sameDay ? lastFull.to : sameDay }
       : lastFull;
   const sixMonths: Days = { from: `${addMonths(month, -5)}-01`, to: thisMonth.to };

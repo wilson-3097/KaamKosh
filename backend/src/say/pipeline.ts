@@ -42,6 +42,7 @@ import {
   applyNewJob,
   applyPayment,
   applyRemove,
+  applyRemoveUpdate,
   applySchedule,
   applySetCost,
   applySetText,
@@ -525,7 +526,7 @@ export async function runSentence(
       // A removal is held too: read back, then done when the countdown ends.
       if (
         err.res.card?.kind === "saved" ||
-        (err.res.intent === "remove_job" && err.res.card?.kind === "done")
+        (REMOVALS.includes(err.res.intent) && err.res.card?.kind === "done")
       )
         return hold_(deps, auth, input, understood ?? null, err.res);
     }
@@ -563,6 +564,7 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   };
 }
 
+const REMOVALS = ["remove_job", "remove_update"];
 /** "Job 41 (Sharma ji) removed. Say undo..." read back before it is done: "will be removed". */
 function removeReadBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   if (!reply) return reply;
@@ -588,7 +590,7 @@ async function hold_(
   const id = randomUUID();
   const held: SayResponse = {
     ...res,
-    reply: res.intent === "remove_job" ? removeReadBack(res.reply) : readBack(res.reply),
+    reply: REMOVALS.includes(res.intent) ? removeReadBack(res.reply) : readBack(res.reply),
     card: res.card && "can_undo" in res.card ? { ...res.card, can_undo: false } : res.card,
     held: { id, commit_after_ms: HELD_COMMIT_MS },
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
@@ -1095,6 +1097,23 @@ async function decide(
   };
   if (fast?.kind === "history_unnamed")
     return window ? DROPPED : history(emptyUnderstood("ask_history"));
+  // "aakhri wala hata do": an update is removed and nothing is saved, whatever else the sentence says. The job is
+  // the page's, else the one the sentence names, else the one this session just touched; with none, nothing is done.
+  if (fast?.kind === "remove_update") {
+    if (window) return undo();
+    let jobId = pageJobId;
+    if (jobId === null) {
+      const said = parse(input.text, ctx);
+      const t = said.target;
+      if (t.ref !== null || t.job_number !== null)
+        jobId = await jobOfFound(await resolve(said, ctx, null, shop), shop);
+      else if (!t.named) jobId = await recentJob(q, shop, auth.sessionId, now);
+    }
+    if (jobId === null)
+      return { intent: "remove_update", outcome: errorOutcome(reply.r14()), last: undefined };
+    const out = await applyRemoveUpdate(jobId, fast.words, req, shop, now);
+    return { intent: "remove_update", outcome: out, last: out.change ?? undefined, touched: jobId };
+  }
 
   // "nahi, Verma ji" after a save: the same sentence, for that customer's job.
   if (!window) {

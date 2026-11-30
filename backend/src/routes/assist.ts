@@ -8,7 +8,7 @@ import type { Deps } from "../app.ts";
 import { inr } from "../display.ts";
 import { badRequest, notAllowed, notFound } from "../errors.ts";
 import { shopDb } from "../shopdb.ts";
-import { istDay, istDayStartUtc } from "../time.ts";
+import { addDays, istDay, istDayStartUtc } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
 import { etag } from "./jobs.ts";
 
@@ -75,51 +75,64 @@ const h = (hi: string, en: string, whyHi: string, whyEn: string): Hint => ({
   why: { hi: whyHi, en: whyEn, ...WHY_3[whyEn] },
 });
 
+// Every sentence here is one the rules alone read as meant (assist.test.ts runs them all). Where the English
+// words are not read, the second sentence is the Roman-script Hindi that is. A technician gets no money sentence.
+const COUNT = () =>
+  h("आज कितने जॉब बाकी हैं?", "Aaj kitne job baaki hain?", "गिनती सुनें", "Hear the counts");
+const NEW_JOB = () =>
+  h(
+    "नया जॉब, गुप्ता जी की स्कूटी, चेन बदली",
+    "Naya job, Gupta ji ki scooty, chain badli",
+    "नया जॉब बनाएँ",
+    "Start a job",
+  );
+const MINE = (why: string, whyEn: string) => h("मेरा आज का काम", "My work today", why, whyEn);
+const DUE = () => h("कल शाम तक देना है", "Kal shaam tak dena hai", "दिन तय करें", "Set the due day");
+
 const HINTS: Record<string, (role: Role) => Hint[]> = {
-  first_run: (role) => [
-    h(
-      "शर्मा जी की गाड़ी आई, ब्रेक पैड बदले, पंद्रह सौ",
-      "Sharma ji's car came, changed brake pads, 1500",
-      "पूरा काम एक वाक्य में",
-      "A whole job in one sentence",
-    ),
-    h("पाँच सौ मिले", "Got 500", "पैसा मिलने पर", "When money comes in"),
+  first_run: (role) =>
     role === "technician"
-      ? h("मेरा आज का काम", "My work today", "अपना काम देखें", "See your own work")
-      : h(
-          "शर्मा जी का कितना बाकी है?",
-          "How much does Sharma ji owe?",
-          "बाकी पैसा पूछें",
-          "Ask what is pending",
-        ),
-  ],
+      ? [NEW_JOB(), MINE("अपना काम देखें", "See your own work"), COUNT()]
+      : [
+          h(
+            "शर्मा जी की गाड़ी आई, ब्रेक पैड बदले, पंद्रह सौ",
+            "Sharma ji's car came, changed brake pads, 1500",
+            "पूरा काम एक वाक्य में",
+            "A whole job in one sentence",
+          ),
+          h("पाँच सौ मिले", "Got 500", "पैसा मिलने पर", "When money comes in"),
+          h(
+            "शर्मा जी का कितना बाकी है?",
+            "Sharma ji ka kitna baaki hai?",
+            "बाकी पैसा पूछें",
+            "Ask what is pending",
+          ),
+        ],
   jobs: (role) => [
-    h(
-      "नया जॉब, गुप्ता जी की स्कूटी, चेन बदली, आठ सौ",
-      "New job, Gupta ji's scooter, chain changed, 800",
-      "नया जॉब बनाएँ",
-      "Start a job",
-    ),
-    ...(role === "technician"
-      ? [h("मेरा आज का काम", "My work today", "अपना काम", "Your own work")]
-      : [h("किसका पैसा बाकी है?", "Whose money is pending?", "बाकी की सूची", "The pending list")]),
-    h("आज कितने जॉब बाकी हैं?", "How many jobs are open today?", "गिनती सुनें", "Hear the counts"),
+    NEW_JOB(),
+    role === "technician"
+      ? MINE("अपना काम", "Your own work")
+      : h("किसका पैसा बाकी है?", "Whose money is pending?", "बाकी की सूची", "The pending list"),
+    COUNT(),
   ],
-  job: (role) => [
-    h("पंद्रह सौ मिले", "Got 1500", "इसी जॉब का पैसा", "Money for this job"),
-    h("कल शाम तक देना है", "Due by tomorrow evening", "दिन तय करें", "Set the due day"),
-    ...(role === "technician"
-      ? []
-      : [h("ये जॉब राजू को दो", "Give this job to Raju", "काम सौंपें", "Assign it")]),
-    h("नहीं, बारह सौ", "No, 1200", "रकम सुधारें", "Fix the amount"),
-  ],
+  job: (role) =>
+    role === "technician"
+      ? [DUE(), MINE("अपना काम", "Your own work")]
+      : [
+          h("पंद्रह सौ मिले", "Got 1500", "इसी जॉब का पैसा", "Money for this job"),
+          DUE(),
+          ...(role === "manager"
+            ? [h("ये जॉब राजू को दो", "Give this job to Raju", "काम सौंपें", "Assign it")]
+            : []),
+          h("नहीं, बारह सौ", "Nahi, 1200", "रकम सुधारें", "Fix the amount"),
+        ],
   hisaab: () => [
     h("पिछले हफ़्ते कितना कमाया?", "How much did I earn last week?", "कमाई", "Earnings"),
-    h("इस महीने कितना बाकी है?", "How much is pending this month?", "बाकी", "Pending"),
-    h("सबसे ज़्यादा किसने दिया?", "Who paid the most?", "बड़ा ग्राहक", "Top customer"),
+    h("कितना पैसा बाकी है?", "How much money is pending?", "बाकी", "Pending"),
+    h("सबसे ज़्यादा किसने दिया?", "My best customers", "बड़ा ग्राहक", "Top customer"),
   ],
   ask: () => [
-    h("इस महीने कितने जॉब हुए?", "How many jobs this month?", "गिनती", "Count"),
+    h("कितने जॉब हुए?", "How many jobs did I do?", "गिनती", "Count"),
     h("किसका पैसा बाकी है?", "Whose money is pending?", "बाकी", "Pending"),
   ],
 };
@@ -199,9 +212,9 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
       say: pendingTotal
         ? [
             h("सबका बाकी बताओ", "Tell me who owes", "सूची सुनें", "Hear the list"),
-            h("आज का काम बताओ", "What is due today?", "आज का काम", "Today's work"),
+            h("आज कितने जॉब बाकी हैं?", "Aaj kitne job baaki hain?", "आज का काम", "Today's work"),
           ]
-        : [h("आज का काम बताओ", "What is due today?", "आज का काम", "Today's work")],
+        : [h("आज कितने जॉब बाकी हैं?", "Aaj kitne job baaki hain?", "आज का काम", "Today's work")],
     };
   });
 
@@ -209,7 +222,10 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const { userId, shopId, role } = req.auth;
     const today = istDay(deps.now());
     const start = istDayStartUtc(today);
-    const monthStart = istDayStartUtc(`${today.slice(0, 7)}-01`);
+    // In the first week the month is too short to show anything: the last 30 days stand in for it.
+    const monthStart = istDayStartUtc(
+      Number(today.slice(8)) <= 7 ? addDays(today, -29) : `${today.slice(0, 7)}-01`,
+    );
     const count = async (from: Date) => {
       const r = (
         await db.query<{ sentences: string; jobs: string; money: string | null }>(

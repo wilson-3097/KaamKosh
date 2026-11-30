@@ -15,7 +15,10 @@ import type {
 // "₹1,500", "1,500 रुपये", "150 rupees": a figure with its currency, in the five scripts' words.
 const UNITS =
   "(?:₹|rs\\.?|rupees?|rupaye|rupaiye|rupiye|रुपये|रुपए|रूपये|ರೂಪಾಯಿ|টাকা|ரூபாய்)(?![\\p{L}\\p{M}])";
-const FIGURE = new RegExp(`₹|\\d[\\d,]*(?:\\.\\d+)?\\s*${UNITS}`, "iu");
+// "7342 का बिल", "bill of 7342": a figure beside the word bill, which a spoken answer reads out of the work text
+const BILL =
+  "\\d[\\d,]*\\s*(?:(?:का|के|की|ka|ke|ki)\\s+)?(?:bill|बिल)|(?:bill|बिल)\\s*(?:of|का|ka)?\\s*\\d";
+const FIGURE = new RegExp(`₹|\\d[\\d,]*(?:\\.\\d+)?\\s*${UNITS}|${BILL}`, "iu");
 // a money row's own text: any digit, or a number said in words ("pandrah sau")
 const NUMBERISH =
   /\d|(?<![\p{L}\p{M}])(?:sau|hazaar|hazar|lakh|thousand|hundred|rupees?|rupaye|सौ|हज़ार|हजार|लाख|रुपये|रुपए)/iu;
@@ -94,7 +97,7 @@ export const noMoney = (j: JobSummary): JobSummary => ({
   profit: null,
   owed: false,
   labels: { ...j.labels, total: "", paid: "", due_amount: "", payment: null },
-  work: lineOrNull(j.work),
+  work: lineOrNull(j.work, true),
 });
 
 /** A job summary anywhere in a response (the summary's tiles, OK list, cost requests) without its money. */
@@ -111,9 +114,11 @@ const MONEY_FIELD = /^(amount|amount_kind|payment|cost|parts_cost|total)$/;
 // an update that carries a figure: what was said in it is no more shown than the figure
 const bears = (t: { amount: number | null }) => t.amount !== null;
 
+// A technician's timeline keeps only the clauses of a sentence with no figure in them: a bill said inside a work
+// sentence ("battery changed, bill of 7342") goes, and so does a count ("2 fans fitted").
 function timelineItem(t: TimelineItem): TimelineItem {
   const row = bears(t);
-  const what = lineOrNull(t.work_done_t ?? t.diagnosis_t ?? t.needs_t);
+  const what = lineOrNull(t.work_done_t ?? t.diagnosis_t ?? t.needs_t, true);
   return {
     ...t,
     amount: null,
@@ -121,16 +126,17 @@ function timelineItem(t: TimelineItem): TimelineItem {
     old_amount: null,
     payment: null,
     // the sentence of a money update is its figure: only what was done is kept
-    transcript: row ? (t.work_done ?? t.diagnosis ?? t.needs ?? "") : (text(t.transcript) ?? ""),
-    transcript_t: row ? what : lineOrNull(t.transcript_t),
-    text: row ? what : lineOrNull(t.text),
-    work_done: text(t.work_done),
-    diagnosis: text(t.diagnosis),
-    needs: text(t.needs),
-    work_done_t: lineOrNull(t.work_done_t),
-    diagnosis_t: lineOrNull(t.diagnosis_t),
-    needs_t: lineOrNull(t.needs_t),
-    work: lineOrNull(t.work),
+    transcript:
+      text(row ? (t.work_done ?? t.diagnosis ?? t.needs ?? "") : t.transcript, true) ?? "",
+    transcript_t: row ? what : lineOrNull(t.transcript_t, true),
+    text: row ? what : lineOrNull(t.text, true),
+    work_done: text(t.work_done, true),
+    diagnosis: text(t.diagnosis, true),
+    needs: text(t.needs, true),
+    work_done_t: lineOrNull(t.work_done_t, true),
+    diagnosis_t: lineOrNull(t.diagnosis_t, true),
+    needs_t: lineOrNull(t.needs_t, true),
+    work: lineOrNull(t.work, true),
   };
 }
 
@@ -174,7 +180,8 @@ function cardOf(card: Card): Card {
           // a payment or a parts cost is a row of nothing but money
           .filter((r) => r.amount_kind !== "payment" && r.amount_kind !== "cost")
           .map((r) => {
-            const row = r.amount !== null;
+            // a job row keeps its number, customer and vehicle; a history row is a sentence that may hold a bill
+            const row = !r.job;
             return {
               ...r,
               title: stripMoney(r.title, row),

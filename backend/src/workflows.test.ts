@@ -140,9 +140,10 @@ test("W3: one update lands on the right job each way", async () => {
   await kit.say(t, { text: "chain set order kar diya", screen: "job", job_id: String(id(139)) });
   assert.equal(await latest(139), "chain set order kar diya");
   await kit.say(t, { text: "job 140, kaam chalu" });
-  assert.equal(await latest(140), "job 140, kaam chalu");
+  // a technician's page drops a clause that holds a number ("job 140"), so the words after it are what is checked
+  assert.equal(await latest(140), "kaam chalu");
   await kit.say(t, { text: "4321 wali WagonR, tyre badla" });
-  assert.equal(await latest(140), "4321 wali WagonR, tyre badla");
+  assert.equal(await latest(140), "tyre badla");
   await kit.say(t, { text: "Sharma ji ki Swift, battery chahiye" });
   assert.equal(await latest(141), "Sharma ji ki Swift, battery chahiye");
 });

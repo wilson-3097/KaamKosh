@@ -101,6 +101,9 @@ export type ShopDb = {
   /** Re-derives the job's status, total, payment and completed time. */
   recompute(jobId: number): Promise<void>;
 
+  /** The job's live updates, oldest first, each with the manager's answer to it and whether its sentence made the job. */
+  liveUpdates(jobId: number): Promise<LiveUpdate[]>;
+
   // Undo (Task C5)
   markUpdateDeleted(updateId: number, byUserId: number, at: Date): Promise<void>;
   markJobDeleted(jobId: number, byUserId: number, at: Date): Promise<void>;
@@ -213,6 +216,20 @@ const EDITABLE: Record<Entity, { table: string; fields: string[] }> = {
     fields: ["name", "name_spoken", "phone", "place", "place_spoken"],
   },
   machine: { table: "machine", fields: ["label", "label_spoken", "plate_last4"] },
+};
+
+export type LiveUpdate = {
+  id: number;
+  user_id: number;
+  created_at: string;
+  transcript: string | null;
+  diagnosis: string | null;
+  work_done: string | null;
+  needs: string | null;
+  amount: number | null;
+  translations: Pairs;
+  decision: "pending" | "approved" | "sent_back" | null;
+  made_job: boolean;
 };
 
 export type JobFacts = {
@@ -1244,6 +1261,21 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [updateId, shopId],
       );
       return rows[0] ?? null;
+    },
+
+    async liveUpdates(jobId) {
+      const rows = await db.query<
+        Omit<LiveUpdate, "translations"> & { translations: Pairs | null }
+      >(
+        `SELECT u.id, u.user_id, u.created_at, u.transcript, u.diagnosis, u.work_done, u.needs, u.amount,
+                u.translations, ${DECISION_SQL} AS decision,
+                (u.created_at = j.created_at AND u.user_id = j.created_by) AS made_job
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL
+          ORDER BY u.id`,
+        [jobId, shopId],
+      );
+      return rows.map((r) => ({ ...r, translations: r.translations ?? {} }));
     },
 
     async pendingCostRequests() {

@@ -45,6 +45,8 @@ const MAX_ROWS = 24; // a series has at most 24 rows; a range is at most 24 mont
 const MAX_LIMIT = 10;
 const DEFAULT_LIMIT = 5;
 const SERIES_DEFAULT_MONTHS = 6;
+const SERIES_DEFAULT_WEEKS = 12;
+const EARLY_MONTH_DAYS = 7; // up to this day of the month, "this month" is too short to answer from
 
 export type AskCtx = {
   today: string;
@@ -373,11 +375,22 @@ export async function answer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<
     return table(q, m, null, labelled, filter);
   }
 
-  const asked: PeriodAsked =
+  let asked: PeriodAsked =
     q.period ??
-    (series
-      ? { kind: "last_n", unit: "months", n: SERIES_DEFAULT_MONTHS }
-      : { kind: "named", name: "this_month" });
+    (q.group_by === "week"
+      ? { kind: "last_n", unit: "weeks", n: SERIES_DEFAULT_WEEKS }
+      : series
+        ? { kind: "last_n", unit: "months", n: SERIES_DEFAULT_MONTHS }
+        : { kind: "named", name: "this_month" });
+  // A month that has just begun has little in it: the last 30 days answer (the label shows the days).
+  if (
+    asked.kind === "named" &&
+    asked.name === "this_month" &&
+    !series &&
+    q.compare_to === null &&
+    Number(today.slice(8)) <= EARLY_MONTH_DAYS
+  )
+    asked = { kind: "last_n", unit: "days", n: 30 };
   const days = resolvePeriod(asked, today);
   if (!days) return unavailable();
   if (first === null || days.to < first)

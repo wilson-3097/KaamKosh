@@ -18,6 +18,7 @@ import {
   type Entity,
   type HistoryJob,
   type JobFacts,
+  type LiveUpdate,
   lineOf,
   type ShopDb,
   whatLine,
@@ -42,6 +43,7 @@ import {
   type Req,
   type Understood,
 } from "./types.ts";
+import { costAgain, stem, stems } from "./updateWords.ts";
 
 export type LastChange = {
   kind: "update" | "naya job" | "badlav" | "confirm" | "hataya";
@@ -49,6 +51,8 @@ export type LastChange = {
   update_id: number;
   at: string;
   made_job: boolean;
+  /** A removal (hataya) of an update and not of a job: the undo says so, and works the job out again. */
+  what?: "update";
   /** A correction (badlav): its change_log rows, put back in reverse by an undo. */
   log_ids?: number[];
   /** P1 item 10: the parts-cost row saved with the update, just before it; removed with it. */
@@ -620,6 +624,57 @@ export async function applyUpdate(
       found = { kind: "job", job_id: newest.id, chosen_by: "named" };
   }
 
+  // A cost said again for the same part ("seats ke 5000 lagenge" after "seat cover ... 2000 lagega") changes the
+  // speaker's own request that the manager has not answered. With "bhi", a new word or two that fit, it is a new one.
+  // The estimate is the rules' reading; a model may have put the words under work, so no need is asked of them.
+  if (!solo && found.kind === "job" && kind === "estimate" && f.amount !== null) {
+    const waiting = (await shop.liveUpdates(found.job_id)).filter(
+      (x) => x.user_id === req.userId && x.decision === "pending",
+    );
+    const hit = costAgain(
+      req.transcript ?? "",
+      f.amount,
+      waiting.map((x) => ({ id: x.id, text: allText(x) })),
+    );
+    const request = waiting.find((x) => x.id === hit?.id);
+    const facts = await shop.jobFacts(found.job_id);
+    if (hit && request && facts && f.status === null && f.parts_cost === null) {
+      const old = request.amount ?? 0;
+      const amount = hit.adds ? old + f.amount : f.amount;
+      if (amount === old) return { ...errorCard(reply.r32()), change: null };
+      const { logId } = await shop.setField(
+        "update",
+        request.id,
+        "amount",
+        amount,
+        req.userId,
+        now,
+      );
+      const out = await changed(
+        shop,
+        facts,
+        "amount",
+        String(old),
+        String(amount),
+        [logId],
+        now,
+        true,
+      );
+      const job = namedJob(facts);
+      const need = lineOf(request.needs, request.translations.needs);
+      return {
+        ...out,
+        reply: {
+          en: `${job.en}: earlier cost request${quoted(need?.en)} changed. No new request added.`,
+          hi: `${job.hi}: पहले वाला खर्चा${quoted(need?.hi)} बदल दिया। नया खर्चा नहीं जोड़ा।`,
+          kn: `${job.en}: ಹಿಂದಿನ ಖರ್ಚಿನ ಕೋರಿಕೆ ಬದಲಾಯಿತು. ಹೊಸದು ಸೇರಿಸಿಲ್ಲ.`,
+          bn: `${job.en}: আগের খরচের অনুরোধ বদলানো হয়েছে। নতুন কিছু যোগ হয়নি।`,
+          ta: `${job.en}: முந்தைய செலவு கோரிக்கை மாற்றப்பட்டது. புதியது சேர்க்கப்படவில்லை.`,
+        },
+      };
+    }
+  }
+
   let jobId: number;
   let madeJob = false;
   let chosenBy: "named" | "page" | "recent" | "choice" | null = null;
@@ -1113,6 +1168,119 @@ export async function applyRemove(
   };
 }
 
+/** The job as a reply names it: with its number in English, as it is called in Hindi. */
+const namedJob = (facts: JobFacts) => {
+  const who = [facts.customer, facts.vehicle].filter(Boolean).join(", ");
+  const spoken = [facts.customer_spoken ?? facts.customer, facts.vehicle_spoken ?? facts.vehicle]
+    .filter(Boolean)
+    .join(", ");
+  return {
+    en: `Job ${facts.number}${who ? ` (${who})` : ""}`,
+    hi: spoken || `जॉब ${facts.number}`,
+  };
+};
+/** What an update says, short enough to read back, with no figure in it: a technician hears the reply too. */
+function quoted(text: string | undefined): string {
+  const clean = (text ?? "")
+    .replace(/₹|[\d,]*\d/g, " ")
+    .replace(/[.।!?"]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length <= 40) return clean === "" ? "" : ` ("${clean}")`;
+  const cut = clean.slice(0, 40);
+  const short = cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : 40);
+  return ` ("${short.replace(/[,;:]+$/, "")}…")`;
+}
+const allText = (u: LiveUpdate) => [u.transcript, u.work_done, u.diagnosis, u.needs].join(" ");
+
+/** "aakhri wala hata do", "seat ka update hata do": one update of the job is removed (softly: "undo" brings it
+ * back) and nothing is saved. A technician removes only their own; a cost request the manager answered stays. */
+export async function applyRemoveUpdate(
+  jobId: number,
+  words: string[],
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const facts = await shop.jobFacts(jobId);
+  if (!facts) return { ...errorCard(reply.r14()), change: null };
+  if (isLocked(facts, req)) return closed();
+  const live = await shop.liveUpdates(jobId);
+  // the rows of one sentence (its work, its parts cost, its payment) were saved at one time by one person
+  const groups: LiveUpdate[][] = [];
+  for (const u of live) {
+    const first = groups.at(-1)?.[0];
+    if (first && String(first.created_at) === String(u.created_at) && first.user_id === u.user_id)
+      groups.at(-1)?.push(u);
+    else groups.push([u]);
+  }
+  const mine =
+    req.role === "technician" ? groups.filter((g) => g[0]?.user_id === req.userId) : groups;
+  if (mine.length === 0)
+    return { ...errorCard(groups.length === 0 ? reply.r16() : reply.r33()), change: null };
+  // the job's own name is said to find the job ("Sharma ji ki WagonR ka last update"): it is not what the update says
+  const name = stems(
+    [facts.customer, facts.customer_spoken, facts.vehicle, facts.vehicle_spoken].join(" "),
+  );
+  const said = words.filter((w) => !name.has(stem(w)));
+  const group =
+    said.length === 0
+      ? mine.at(-1)
+      : mine.findLast((g) => {
+          const has = stems(g.map(allText).join(" "));
+          return said.some((w) => has.has(stem(w)));
+        });
+  if (!group) {
+    return {
+      ...errorCard({
+        en: `Nothing to remove: no update about "${said.join(" ")}" on this job.`,
+        hi: `हटाने को कुछ नहीं है: इस जॉब में "${said.join(" ")}" का कोई अपडेट नहीं मिला।`,
+        kn: "ತೆಗೆಯಲು ಏನೂ ಇಲ್ಲ: ಈ job ನಲ್ಲಿ ಅಂತಹ ಅಪ್ಡೇಟ್ ಇಲ್ಲ.",
+        bn: "সরানোর মতো কিছু নেই: এই job-এ এমন কোনো আপডেট নেই।",
+        ta: "நீக்க எதுவும் இல்லை: இந்த job-இல் அப்படி ஒரு அப்டேட் இல்லை.",
+      }),
+      change: null,
+    };
+  }
+  if (group.some((u) => u.decision === "approved" || u.decision === "sent_back"))
+    return { ...errorCard(reply.r17(facts.customer, facts.customer_spoken)), change: null };
+
+  const at = now.toISOString();
+  const logIds: number[] = [];
+  for (const u of group) {
+    logIds.push((await shop.setField("update", u.id, "deleted_at", at, req.userId, now)).logId);
+    await shop.markUpdateDeleted(u.id, req.userId, now);
+  }
+  await shop.recompute(jobId);
+  // a job that one sentence made and that has nothing else on it goes with that sentence
+  if (group.length === live.length && group.some((u) => u.made_job)) {
+    logIds.push((await shop.setField("job", jobId, "deleted_at", at, req.userId, now)).logId);
+    await shop.markJobDeleted(jobId, req.userId, now);
+  }
+  const what = group.map(whatLine).find((l) => l !== null);
+  const job = namedJob(facts);
+  const last = said.length === 0;
+  return {
+    reply: {
+      en: `${job.en}: ${last ? "last update" : "update"}${quoted(what?.en)} removed. Say undo to bring it back.`,
+      hi: `${job.hi}: ${last ? "आख़िरी अपडेट" : "अपडेट"}${quoted(what?.hi)} हटा दिया। वापस लाने के लिए undo बोलिए।`,
+      kn: `${job.en}: ${last ? "ಕೊನೆಯ ಅಪ್ಡೇಟ್" : "ಅಪ್ಡೇಟ್"} ತೆಗೆದಿದೆ. ಮರಳಿ ತರಲು undo ಎಂದು ಹೇಳಿ.`,
+      bn: `${job.en}: ${last ? "শেষ আপডেট" : "আপডেট"} সরানো হয়েছে। ফিরিয়ে আনতে undo বলুন।`,
+      ta: `${job.en}: ${last ? "கடைசி அப்டேட்" : "அப்டேட்"} நீக்கப்பட்டது. மீண்டும் கொண்டுவர undo என்று சொல்லுங்கள்.`,
+    },
+    card: { kind: "done", can_undo: true },
+    change: {
+      kind: "hataya",
+      what: "update",
+      job_ids: [jobId],
+      update_id: 0,
+      at,
+      made_job: false,
+      log_ids: logIds,
+    },
+  };
+}
+
 export async function jobOfFound(found: Found, shop: ShopDb): Promise<number | null> {
   if (found.kind === "job") return found.job_id;
   if (found.kind === "customer" && found.customer_id !== null) {
@@ -1229,6 +1397,20 @@ export async function applyUndo(
     // A removed job comes back: its deleted_at goes back to what it was (null).
     for (const id of [...(last.log_ids ?? [])].reverse())
       await shop.revertChange(id, req.userId, now);
+    if (last.what === "update") {
+      await shop.recompute(jobId);
+      return {
+        card: { kind: "done", can_undo: false },
+        reply: {
+          en: "The update is back.",
+          hi: "अपडेट वापस आ गया।",
+          kn: "ಅಪ್ಡೇಟ್ ಮರಳಿ ಬಂದಿದೆ.",
+          bn: "আপডেট ফিরে এসেছে।",
+          ta: "அப்டேட் திரும்ப வந்துவிட்டது.",
+        },
+        cleared: true,
+      };
+    }
     return {
       card: { kind: "done", can_undo: false },
       reply: {

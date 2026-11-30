@@ -32,6 +32,8 @@ export type Fast =
   | { kind: "undo_if_recent" }
   | { kind: "other_one" }
   | { kind: "history_unnamed" }
+  // "aakhri wala hata do", "seat ka update hata do": words is what the update says, empty for "the last one"
+  | { kind: "remove_update"; words: string[] }
   | null;
 
 export type Note = "amount_dropped" | "two_amounts";
