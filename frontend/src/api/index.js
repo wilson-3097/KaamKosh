@@ -120,13 +120,17 @@ async function call(name, args, once = false, givenId = null, options = {}) {
     clientId = keptId(key) ?? newId();
     pendingIds.set(key, { id: clientId, at: null });
   }
+  const sent = token;
   try {
-    const result = await adapter(name, { token, args, clientId, ...options });
+    const result = await adapter(name, { token: sent, args, clientId, ...options });
     // An action went through: every failed one before it is over, a later one is new.
     if (once) pendingIds.clear();
     return result;
   } catch (thrown) {
     const error = toApiError(thrown);
+    // A refusal of a session that is no longer the one in use (a call made before a sign-out or
+    // a new sign-in, answered late) says nothing about the current session: it must not sign it out.
+    if (error.code === "no_session" && sent !== token) error.stale = true;
     // Only while the id is still this action's: an action that went through meanwhile cleared it,
     // and a late failure of an older try must not bring it back.
     if (key && pendingIds.get(key)?.id === clientId) {
