@@ -1,4 +1,4 @@
-// The "Try A Demo Role" strip of the login screens: one tap logs in as a published demo person through
+// The "Try a demo role" strip of the login screens: one tap logs in as a published demo person through
 // the normal session login, then goes where a normal login goes. `variant` "web" sits on the dark page
 // under the card (pills in a row), "mobile" on the white sheet (equal tiles).
 import { useRef, useState } from "react";

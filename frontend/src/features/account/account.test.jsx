@@ -123,7 +123,7 @@ describe("the phone account menu", () => {
 
   it("lists the five languages by their full names, not 'हिं' and 'EN'", () => {
     show(<MobileAccountMenu open onClose={vi.fn()} />);
-    const pick = screen.getByRole("combobox", { name: "Screen Language" });
+    const pick = screen.getByRole("combobox", { name: "Screen language" });
     expect([...pick.options].map((o) => o.textContent)).toEqual([
       "हिंदी",
       "English",
