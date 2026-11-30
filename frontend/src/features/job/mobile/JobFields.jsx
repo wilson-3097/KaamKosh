@@ -18,7 +18,7 @@ export function latestLine(timeline, kind) {
 }
 
 /**
- * jobEditRows({ t, line, job, timeline }): `[{ key, label, node }]`. `line` turns a { hi, en } line into the shown
+ * jobEditRows({ t, line, job, timeline }): `[{ key, label, text, node }]` (`text` is the value as shown). `line` turns a { hi, en } line into the shown
  * language's text. The value of each row is its own InlineEdit.
  */
 export function jobEditRows({ t, line, job, timeline = [] }) {
@@ -30,6 +30,7 @@ export function jobEditRows({ t, line, job, timeline = [] }) {
   const row = (key, field, label, kind, initial, shown) => ({
     key,
     label,
+    text: shown,
     node: (
       <InlineEdit job={job} field={field} label={label} kind={kind} initial={initial}>
         {shown}

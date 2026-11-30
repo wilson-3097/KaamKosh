@@ -96,12 +96,12 @@ describe("MobileShopJob", () => {
   it("draws a completed, confirmed job: header, badges, fields and every timeline state", async () => {
     await as("raju");
     const { container } = show("/jobs/126");
-    expect(await screen.findByText("Job 126")).toBeTruthy();
+    expect(await screen.findByText(/^Job 126 · /)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
     expect(screen.getAllByText("Completed").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Confirmed").length).toBeGreaterThan(0);
     expect(screen.getByText("Repeat")).toBeTruthy();
-    expect(screen.getByText("With")).toBeTruthy();
+    expect(screen.getAllByText("With").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Paid").length).toBeGreaterThan(0);
     expect(screen.getByText("Updates")).toBeTruthy();
     expect(screen.getByText("Opened the job card")).toBeTruthy();
@@ -110,6 +110,38 @@ describe("MobileShopJob", () => {
     expect(container.querySelector('[data-update="confirmed"]')).toBeTruthy();
     // technician: nothing to press on a request
     expect(screen.queryByRole("button", { name: "No" })).toBeNull();
+  });
+
+  it("never shows a technician money: no Bill row, no total, no payment icon", async () => {
+    await as("raju");
+    show("/jobs/126");
+    await screen.findByText("Opened the job card");
+    expect(document.querySelector('[data-section="bill"]')).toBeNull();
+    expect(document.querySelector('[data-section="finding"]')).toBeNull();
+    expect(screen.queryByRole("img", { name: "Paid" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send bill" })).toBeNull();
+    // the updates open by themselves for a technician; the details row opens on a tap
+    expect(screen.getByRole("button", { name: /^Updates/ }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    const details = screen.getByRole("button", { name: /^With/ });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(details);
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps the updates open for a manager while a cost request waits, closed otherwise", async () => {
+    await as("meena");
+    const first = show("/jobs/139");
+    expect(await screen.findByRole("button", { name: "OK" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Updates/ }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    first.unmount();
+    cleanup();
+    show("/jobs/126");
+    const updates = await screen.findByRole("button", { name: /^Updates/ });
+    expect(updates.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows a pending cost request with No and OK only to the manager", async () => {

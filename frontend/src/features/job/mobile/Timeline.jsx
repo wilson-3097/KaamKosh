@@ -9,9 +9,10 @@ import { timelineOf } from "@/data/derive.js";
 import { isPartsCost } from "@/features/job/meta.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money, whenShort } from "@/lib/format.js";
+import { CHIP } from "./JobRows.jsx";
 
 // raju-job141: one entry. The rail runs down to the next dot and is left out of the last entry.
-const ITEM = { position: "relative", display: "flex", gap: "14px", paddingBottom: "18px" };
+const ITEM = { position: "relative", display: "flex", gap: "14px", paddingBottom: "12px" };
 const RAIL = {
   position: "absolute",
   left: "7px",
@@ -39,18 +40,18 @@ const BODY = {
   flexDirection: "column",
   gap: "6px",
 };
-const HEAD = { display: "flex", gap: "8px", fontSize: "16px" };
+const HEAD = { display: "flex", gap: "8px", fontSize: "14px" };
 const AUTHOR = { fontWeight: "600" };
 const TIME = { color: "var(--ink-muted)" };
-const TEXT = { fontSize: "17px", lineHeight: "1.45" };
+const TEXT = { fontSize: "15px", lineHeight: "1.45" };
 const TEXT_REMOVED = {
-  fontSize: "17px",
+  fontSize: "15px",
   lineHeight: "1.45",
   textDecoration: "line-through",
   color: "var(--ink-subtle)",
 };
-const META = { fontSize: "16px", color: "var(--ink-muted)" };
-const AMOUNT_ROW = { display: "flex", alignItems: "center", gap: "8px", fontSize: "16px" };
+const META = { fontSize: "14px", color: "var(--ink-muted)" };
+const AMOUNT_ROW = { display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" };
 const AMOUNT_OLD = { textDecoration: "line-through", color: "var(--ink-subtle)" };
 const AMOUNT_NEW = { fontWeight: "600" };
 const BADGES = { display: "flex", flexWrap: "wrap", gap: "6px" };
@@ -76,7 +77,7 @@ function StatusBadge({ status }) {
   const look = STATUS[status];
   if (!look) return null;
   return (
-    <MBadge tone={look.tone} icon={look.icon}>
+    <MBadge style={CHIP} tone={look.tone} icon={look.icon}>
       {t(`status.${status}`)}
     </MBadge>
   );
@@ -194,7 +195,7 @@ function UpdateEntry({ item, detail, last, now, canDecide, busy, error, onApprov
       >
         {words ? <span style={TEXT_REMOVED}>{`“${words}”`}</span> : null}
         <div style={BADGES}>
-          <MBadge tone="neutral" icon="x">
+          <MBadge style={CHIP} tone="neutral" icon="x">
             {t("status.removed")}
           </MBadge>
         </div>
@@ -254,14 +255,14 @@ function UpdateEntry({ item, detail, last, now, canDecide, busy, error, onApprov
       {pending || item.status || payment ? (
         <div style={BADGES}>
           {pending ? (
-            <MBadge tone="warning" icon="indian-rupee">
+            <MBadge style={CHIP} tone="warning" icon="indian-rupee">
               {t("m.shop.costRequest")}
             </MBadge>
           ) : (
             <>
               {item.status ? <StatusBadge status={item.status} /> : null}
               {payment ? (
-                <MBadge tone={payment.tone} icon={payment.icon}>
+                <MBadge style={CHIP} tone={payment.tone} icon={payment.icon}>
                   {t(payment.key)}
                 </MBadge>
               ) : null}
@@ -336,10 +337,10 @@ export default function Timeline({
           data-update="confirmed"
         >
           <div style={BADGES}>
-            <MBadge tone="success" icon="shield-check">
+            <MBadge style={CHIP} tone="success" icon="shield-check">
               {t("status.confirmed")}
             </MBadge>
-            <MBadge tone="success" icon="shield-check">
+            <MBadge style={CHIP} tone="success" icon="shield-check">
               {t("stamp.employer")}
             </MBadge>
           </div>

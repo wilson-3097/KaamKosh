@@ -39,6 +39,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The job page opens with its rows closed: open every one.
+function openRows() {
+  for (const button of document.querySelectorAll(
+    '[data-part="job-rows"] button[aria-expanded="false"]',
+  ))
+    fireEvent.click(button);
+}
+
+/** Wait for the job page, then open its rows. */
+async function openPage() {
+  await screen.findByRole("button", { name: /^With/ });
+  openRows();
+}
+
 function wrap(children, { voice, lang = "en", path = "/jobs/126" } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -138,7 +152,6 @@ describe("BillCard", () => {
       ["advance", "Advance received− ₹500"],
       ["balance", "Balance due₹2,300"],
     ]);
-    expect(screen.getByText("2 items")).toBeTruthy();
   });
 
   it("draws the table for a job with one amount and no parts cost: one row, cost dashed", () => {
@@ -293,6 +306,7 @@ describe("MobileShopJob as a form", () => {
     const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
     const first = wrap(<MobileShopJob />, { path: "/jobs/139" });
     await screen.findByRole("button", { name: "Delete job" });
+    openRows();
     for (const label of ["Finding", "Work", "Amount", "Payment", "Parts cost"])
       expect(screen.getByRole("button", { name: `Change ${label}` })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
@@ -308,6 +322,7 @@ describe("MobileShopJob as a form", () => {
     await as("raju");
     wrap(<MobileShopJob />, { path: "/jobs/126" });
     await screen.findByText("Updates");
+    openRows();
     expect(
       screen.queryByRole("button", { name: /^Change (Finding|Work|Amount|Payment|Parts cost)/ }),
     ).toBeNull();
@@ -346,7 +361,8 @@ describe("MobileShopJob as a form", () => {
       });
       const present = vi.fn();
       wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present } });
-      fireEvent.click(await screen.findByRole("button", { name: "Assign" }));
+      await openPage();
+      fireEvent.click(screen.getByRole("button", { name: "Assign" }));
       expect(await screen.findByText("Give this job to")).toBeTruthy();
       expect(await screen.findByText("4 open")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: /Raju/ }));
@@ -363,7 +379,8 @@ describe("MobileShopJob as a form", () => {
         card: { kind: "done", can_undo: true },
       });
       wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present: vi.fn() } });
-      expect(await screen.findByText(job.assignee)).toBeTruthy();
+      await openPage();
+      expect(screen.getByText(job.assignee)).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Give to someone else" }));
       fireEvent.click(await screen.findByRole("button", { name: "Nobody" }));
@@ -379,7 +396,8 @@ describe("MobileShopJob as a form", () => {
       });
       const present = vi.fn();
       wrap(<MobileShopJob />, { path: `/jobs/${job.id}`, voice: { present } });
-      fireEvent.click(await screen.findByRole("button", { name: "Assign" }));
+      await openPage();
+      fireEvent.click(screen.getByRole("button", { name: "Assign" }));
       fireEvent.click(await screen.findByRole("button", { name: /Salim/ }));
       expect(await screen.findByText("It is finished.")).toBeTruthy();
       expect(present).not.toHaveBeenCalled();
@@ -389,6 +407,7 @@ describe("MobileShopJob as a form", () => {
       await as("meena");
       wrap(<MobileShopJob />, { path: "/jobs/126" });
       await screen.findByRole("button", { name: "Send bill" });
+      openRows();
       expect(screen.queryByRole("button", { name: "Assign" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Give to someone else" })).toBeNull();
     });
@@ -401,7 +420,8 @@ describe("MobileShopJob as a form", () => {
       refused: { code: "job_locked", text: { en: "Only Meena can change this job now.", hi: "x" } },
     });
     wrap(<MobileShopJob />, { path: "/jobs/139", voice: { present } });
-    fireEvent.click(await screen.findByRole("button", { name: "Change Complaint" }));
+    await openPage();
+    fireEvent.click(screen.getByRole("button", { name: "Change Complaint" }));
     const box = await screen.findByRole("textbox", { name: "Complaint" });
     fireEvent.change(box, { target: { value: "Brake noise" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

@@ -4,40 +4,23 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
-import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
+import { MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
-import {
-  AsSaidBox,
-  LoadFailed,
-  LoadingBlocks,
-  PayBadge,
-} from "@/features/jobs/mobile/soloParts.jsx";
+import { LoadFailed, LoadingBlocks } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { dateTime, money, monthDay } from "@/lib/format.js";
 import FieldEditSheet from "./FieldEditSheet.jsx";
 import { jobEditRows, latestLine } from "./JobFields.jsx";
-import { BillActions, BillCard, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
+import { BillActions, ChangesCard, RemoveButton } from "./JobFormParts.jsx";
+import { CHIP, JobHead, JobRow, JobRows, RowCount, WorkAndBillRows } from "./JobRows.jsx";
 
-const BODY = { padding: "16px", gap: "12px" };
-// en-imran-job: the title and the time under it.
-const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "6px" };
-// The name, with the customer's page as an icon on its right.
-const TITLE_ROW = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: "8px",
-};
-const ICON = { width: "44px", height: "44px", margin: "-6px -6px -6px 0", flex: "none" };
-const WHEN = { fontSize: "15px", color: "var(--ink-muted)" };
-// The time and the two badges on one wrapping line.
-const BADGES = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" };
+const BODY = { padding: "12px 16px 16px", gap: "12px" };
+const ICON = { margin: "0", flex: "none" };
 // The tappable customer name inside the title: it draws exactly as the title does.
-const NAME_BUTTON = { display: "inline", textAlign: "inherit" };
+const NAME_BUTTON = { display: "inline", textAlign: "inherit", font: "inherit", color: "inherit" };
 
 const STATUS = {
   new: { tone: "info", icon: "plus" },
@@ -55,7 +38,7 @@ function firstSaid(timeline) {
   return null;
 }
 
-/** One job of a solo worker: badges, the sentence as said, four fields, earlier jobs. */
+/** One job of a solo worker: the head, then one list of rows that open in place (as said, finding, work, bill, changes, earlier jobs). */
 export default function MobileSoloJob() {
   const t = useT();
   const { lang } = useLang();
@@ -124,69 +107,82 @@ export default function MobileSoloJob() {
       }
     >
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-      <div style={TITLE_BLOCK}>
-        <div style={TITLE_ROW}>
-          <PageTitle24>
-            {customer ? (
-              <button
-                type="button"
-                className="kk-btn-reset"
-                style={NAME_BUTTON}
-                onClick={() => setEditing("customer")}
-              >
-                {title}
-              </button>
-            ) : (
-              title
-            )}
-          </PageTitle24>
-          {job.customer_id ? (
-            <MIconButton
-              to={`/customers/${job.customer_id}`}
-              icon="user"
-              label={t("gap.customer.title")}
-              title={t("gap.customer.title")}
-              style={ICON}
-            />
-          ) : null}
-        </div>
-        <div style={BADGES}>
-          <span style={WHEN}>{dateTime(lang, started, { joiner: ", " })}</span>
-          {status ? (
-            <MBadge tone={status.tone} icon={status.icon}>
+      <JobHead
+        title={
+          customer ? (
+            <button
+              type="button"
+              className="kk-btn-reset"
+              style={NAME_BUTTON}
+              onClick={() => setEditing("customer")}
+            >
+              {title}
+            </button>
+          ) : (
+            title
+          )
+        }
+        actions={
+          <>
+            {job.customer_id ? (
+              <MIconButton
+                to={`/customers/${job.customer_id}`}
+                icon="user"
+                label={t("gap.customer.title")}
+                title={t("gap.customer.title")}
+                style={ICON}
+              />
+            ) : null}
+            <BillActions job={job} onOpen={setBill} />
+          </>
+        }
+        meta={dateTime(lang, started, { joiner: ", " })}
+        chips={
+          status ? (
+            <MBadge tone={status.tone} icon={status.icon} style={CHIP}>
               {t(`status.${job.status}`)}
             </MBadge>
-          ) : null}
-          <PayBadge payment={job.payment} />
-        </div>
-      </div>
-      {said ? <AsSaidBox>{pick.line(said)}</AsSaidBox> : null}
-      <MRowList pad="4">
-        {jobEditRows({ t, line: pick.line, job, timeline }).map((row, index) => (
-          <MFieldRow key={row.key} label={row.label} first={index === 0} data-field={row.key}>
-            {row.node}
-          </MFieldRow>
-        ))}
-      </MRowList>
-      <BillCard detail={detail} />
-      <BillActions job={job} onOpen={setBill} />
-      <ChangesCard detail={detail} />
-      {earlier.length > 0 ? (
-        <>
-          <SectionTitle17 top="4">{t("m.solo.earlierHere", { n: earlier.length })}</SectionTitle17>
-          <MRowList pad="2">
-            {earlier.map((visit, index) => (
-              <MVisitRow
-                key={visit.id}
-                first={index === 0}
-                date={monthDay(lang, visit.at)}
-                work={visit.work ?? ""}
-                amount={money(visit.amount)}
-              />
-            ))}
-          </MRowList>
-        </>
-      ) : null}
+          ) : null
+        }
+      />
+      <JobRows>
+        {said ? (
+          <JobRow name="said" icon="mic" label={t("m.solo.asSaid")} text={`“${pick.line(said)}”`} />
+        ) : null}
+        <WorkAndBillRows
+          detail={detail}
+          rows={jobEditRows({ t, line: pick.line, job, timeline })}
+        />
+        {(detail.log ?? []).length > 0 ? (
+          <JobRow
+            name="changes"
+            icon="history"
+            label={t("gap.pm.changes")}
+            side={<RowCount n={detail.log.length} />}
+          >
+            <ChangesCard detail={detail} />
+          </JobRow>
+        ) : null}
+        {earlier.length > 0 ? (
+          <JobRow
+            name="earlier"
+            icon="calendar"
+            label={t("m.solo.earlierHere", { n: earlier.length })}
+          >
+            <div>
+              {earlier.map((visit, index) => (
+                <MVisitRow
+                  key={visit.id}
+                  first={index === 0}
+                  date={monthDay(lang, visit.at)}
+                  work={visit.work ?? ""}
+                  amount={money(visit.amount)}
+                />
+              ))}
+            </div>
+          </JobRow>
+        ) : null}
+      </JobRows>
       <RemoveButton job={job} onRemoved={() => navigate("/jobs", { replace: true })} />
     </MobileShell>
   );

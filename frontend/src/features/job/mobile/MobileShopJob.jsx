@@ -9,7 +9,6 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { PageTitle24, SectionTitle17 } from "@/components/ts/m/MTitles.jsx";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
@@ -24,7 +23,6 @@ import FieldEditSheet from "./FieldEditSheet.jsx";
 import { jobEditRows } from "./JobFields.jsx";
 import {
   BillActions,
-  BillCard,
   ChangesCard,
   ConfirmButton,
   completedWhen,
@@ -32,20 +30,13 @@ import {
   FieldCard,
   RemoveButton,
 } from "./JobFormParts.jsx";
+import { CHIP, JobHead, JobRow, JobRows, RowCount, WorkAndBillRows } from "./JobRows.jsx";
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
-const BODY = { padding: "16px", gap: "12px" };
+const BODY = { padding: "12px 16px 16px", gap: "12px" };
 const NO_MARGIN = { margin: "0" };
-
-// raju-job141: the job header, the badge row.
-const HEADER = { display: "flex", flexDirection: "column", gap: "4px" };
-const NUMBER = { fontSize: "16px", fontWeight: "600", color: "var(--ink-muted)" };
-const PLATE = { fontSize: "15px", color: "var(--ink-muted)" };
-// The job number and plate, with the customer's page as an icon on the right.
-const TOP_ROW = { display: "flex", alignItems: "center", gap: "10px", minHeight: "32px" };
-const ICON = { width: "44px", height: "44px", margin: "-6px -6px -6px 0", flex: "none" };
-const BADGES = { display: "flex", flexWrap: "wrap", gap: "6px" };
+const ICON = { margin: "0", flex: "none" };
 
 // Undrawn states (ARCHITECTURE 10.18).
 const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
@@ -94,7 +85,7 @@ function LoadFailed({ error, onRetry }) {
   );
 }
 
-/** The job as a form: header, badges, With / Due / Complaint, the bill, actions, changes, updates. */
+/** The job: the head with its chips and icon actions, Confirm, then one list of rows that open in place (details, finding, work, bill, updates, changes). */
 function JobBody({
   detail,
   manager,
@@ -148,7 +139,7 @@ function JobBody({
             <MIconButton label={t("bm.assign.change")} onClick={onAssign} style={NO_MARGIN} />
           ) : null}
           {assignable && !job.assignee ? (
-            <MButton variant="secondary" size="48" style={{ padding: "0 14px" }} onClick={onAssign}>
+            <MButton variant="secondary" size="48" style={{ padding: "0 12px" }} onClick={onAssign}>
               {t("bm.assign")}
             </MButton>
           ) : null}
@@ -184,36 +175,27 @@ function JobBody({
     });
   }
 
-  if (manager) {
-    rows.push(
-      ...jobEditRows({
-        t,
-        line: (line) => pickLine(lang, line),
-        job,
-        timeline: detail.timeline ?? [],
-      }),
-    );
-  }
+  const timeline = detail.timeline ?? [];
+  // A cost request waits for the manager: the updates stay open so OK / No are never hidden.
+  const waiting = timeline.some(
+    (item) => item.kind === "cost_request" && item.decision === null && !item.deleted_at,
+  );
+  const people = [
+    job.assignee ? pickField(lang, job, "assignee") : null,
+    job.due ? dueValue(lang, job.due) : null,
+    complaint,
+  ].filter(Boolean);
+  const chip = (tone, icon, word) => (
+    <MBadge tone={tone} icon={icon} style={CHIP}>
+      {word}
+    </MBadge>
+  );
 
   return (
     <>
-      <div style={HEADER}>
-        <div style={TOP_ROW}>
-          <span style={NUMBER}>{t("m.shop.job.number", { n: job.number })}</span>
-          {subline ? <span style={PLATE}>{subline}</span> : null}
-          <span style={{ flex: "1" }} />
-          {manager && job.customer_id ? (
-            <MIconButton
-              to={`/customers/${job.customer_id}`}
-              icon="user"
-              label={t("gap.customer.title")}
-              title={t("gap.customer.title")}
-              style={ICON}
-            />
-          ) : null}
-        </div>
-        <PageTitle24>
-          {job.customer ? (
+      <JobHead
+        title={
+          job.customer ? (
             <>
               <button
                 type="button"
@@ -227,56 +209,86 @@ function JobBody({
             </>
           ) : (
             title
-          )}
-        </PageTitle24>
-      </div>
-      <div style={BADGES}>
-        {status ? (
-          <MBadge tone={status.tone} icon={status.icon}>
-            {t(`status.${job.status}`)}
-          </MBadge>
-        ) : null}
-        {job.confirm?.state === "awaiting" ? (
-          <MBadge tone="primary" icon="shield-check">
-            {t("gap.pm.awaiting")}
-          </MBadge>
-        ) : null}
-        {payment && showMoney ? (
-          <MBadge tone={payment.tone} icon={payment.icon}>
-            {t(payment.key)}
-          </MBadge>
-        ) : null}
-        {job.overdue ? (
-          <MBadge tone="danger" icon="triangle-alert">
-            {t("status.late")}
-          </MBadge>
-        ) : null}
-        {job.confirmed ? (
-          <MBadge tone="success" icon="shield-check">
-            {t("status.confirmed")}
-          </MBadge>
-        ) : null}
-        {job.is_repeat ? (
-          <MBadge tone="neutral" icon="rotate-ccw">
-            {t("status.repeat")}
-          </MBadge>
-        ) : null}
-      </div>
-      <FieldCard rows={rows} />
-      {manager ? <BillCard detail={detail} /> : null}
-      {manager ? <BillActions job={job} onOpen={onBill} /> : null}
-      {manager ? <ConfirmButton job={job} /> : null}
-      <ChangesCard detail={detail} />
-      <SectionTitle17 top="6">{t("m.shop.updates")}</SectionTitle17>
-      <Timeline
-        detail={detail}
-        canDecide={manager}
-        busyId={busyId}
-        error={error}
-        errorId={errorId}
-        onApprove={onApprove}
-        onSendBack={onSendBack}
+          )
+        }
+        actions={
+          manager ? (
+            <>
+              {job.customer_id ? (
+                <MIconButton
+                  to={`/customers/${job.customer_id}`}
+                  icon="user"
+                  label={t("gap.customer.title")}
+                  title={t("gap.customer.title")}
+                  style={ICON}
+                />
+              ) : null}
+              <BillActions job={job} onOpen={onBill} />
+            </>
+          ) : null
+        }
+        meta={[t("m.shop.job.number", { n: job.number }), subline].filter(Boolean).join(" · ")}
+        chips={
+          <>
+            {status ? chip(status.tone, status.icon, t(`status.${job.status}`)) : null}
+            {job.confirm?.state === "awaiting"
+              ? chip("primary", "shield-check", t("gap.pm.awaiting"))
+              : null}
+            {/* a manager reads the payment as the icon on the Bill row */}
+            {payment && showMoney && !manager
+              ? chip(payment.tone, payment.icon, t(payment.key))
+              : null}
+            {job.overdue ? chip("danger", "triangle-alert", t("status.late")) : null}
+            {job.confirmed ? chip("success", "shield-check", t("status.confirmed")) : null}
+            {job.is_repeat ? chip("neutral", "rotate-ccw", t("status.repeat")) : null}
+          </>
+        }
       />
+      {manager ? <ConfirmButton job={job} /> : null}
+      <JobRows>
+        {rows.length > 0 ? (
+          <JobRow
+            name="details"
+            icon="user-check"
+            label={t("reply.fact.with")}
+            text={people.join(" · ")}
+          >
+            <FieldCard rows={rows} />
+          </JobRow>
+        ) : null}
+        {manager ? (
+          <WorkAndBillRows
+            detail={detail}
+            rows={jobEditRows({ t, line: (line) => pickLine(lang, line), job, timeline })}
+          />
+        ) : null}
+        <JobRow
+          name="updates"
+          icon="message-circle"
+          label={t("m.shop.updates")}
+          defaultOpen={!manager || waiting}
+        >
+          <Timeline
+            detail={detail}
+            canDecide={manager}
+            busyId={busyId}
+            error={error}
+            errorId={errorId}
+            onApprove={onApprove}
+            onSendBack={onSendBack}
+          />
+        </JobRow>
+        {(detail.log ?? []).length > 0 ? (
+          <JobRow
+            name="changes"
+            icon="history"
+            label={t("gap.pm.changes")}
+            side={<RowCount n={detail.log.length} />}
+          >
+            <ChangesCard detail={detail} />
+          </JobRow>
+        ) : null}
+      </JobRows>
       {manager ? <RemoveButton job={job} onRemoved={onRemoved} /> : null}
     </>
   );

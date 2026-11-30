@@ -25,19 +25,20 @@ import {
 } from "@/lib/format.js";
 import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 
-const CARD = { border: "1px solid var(--line)", borderRadius: "12px", padding: "0 16px" };
+// Rows inside an open JobRow: no card of their own (owner, 30 Nov: smaller and more compact).
+const CARD = { display: "flex", flexDirection: "column" };
 const FIELD_ROW = {
   display: "flex",
   alignItems: "center",
   gap: "10px",
-  padding: "10px 0",
-  fontSize: "16px",
+  padding: "6px 0",
+  fontSize: "15px",
 };
-const FIELD_LABEL = { flex: "none", width: "92px", color: "var(--ink-muted)" };
+const FIELD_LABEL = { flex: "none", width: "84px", color: "var(--ink-muted)" };
 const FIELD_VALUE = { flex: "1", minWidth: "0", fontWeight: "500" };
 const NO_MARGIN = { margin: "0" };
 
-/** `{ key, label, value, onEdit?, editLabel?, node? }[]` (a `node` is the whole value cell, pencil and all) as the rows of the With / Due / Complaint card. */
+/** `{ key, label, value, onEdit?, editLabel?, node? }[]` (a `node` is the whole value cell, pencil and all) as label / value rows. */
 export function FieldCard({ rows }) {
   if (rows.length === 0) return null;
   return (
@@ -65,24 +66,17 @@ export function FieldCard({ rows }) {
   );
 }
 
-// The bill card.
-const BILL = { border: "1px solid var(--line)", borderRadius: "12px", padding: "6px 16px 10px" };
-const BILL_HEAD = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  padding: "6px 0",
-};
+// The bill as a payment summary: the tasks, a dashed rule, the total, the profit, then what was paid.
+const BILL = { display: "flex", flexDirection: "column" };
 const BILL_ROW = {
   display: "flex",
   justifyContent: "space-between",
   gap: "12px",
-  padding: "10px 0",
-  borderTop: "1px solid var(--line)",
-  fontSize: "16px",
+  padding: "6px 0",
+  fontSize: "15px",
 };
 const AMOUNT = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
-const BIG = { fontWeight: "600", fontSize: "18px" };
+const BIG = { fontWeight: "600", fontSize: "16px" };
 
 function BillRow({ label, value, kind, style }) {
   return (
@@ -95,23 +89,23 @@ function BillRow({ label, value, kind, style }) {
 
 const BD_ROW = {
   display: "grid",
-  gridTemplateColumns: "1fr auto auto",
-  gap: "12px",
-  padding: "10px 0",
-  borderTop: "1px solid var(--line)",
-  fontSize: "16px",
+  gridTemplateColumns: "1fr 64px 56px",
+  gap: "10px",
+  padding: "6px 0",
+  fontSize: "15px",
 };
+const BD_TOTAL = { fontWeight: "600", borderTop: "1px dashed var(--line-strong)" };
 const PROFIT = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "baseline",
-  gap: "4px 14px",
-  padding: "12px 14px",
+  gap: "2px 12px",
+  padding: "8px 12px",
   margin: "6px 0",
   borderRadius: "8px",
   background: "var(--surface-subtle)",
 };
-const MUTED = { fontSize: "14px", color: "var(--ink-muted)" };
+const MUTED = { fontSize: "13px", color: "var(--ink-muted)" };
 const dash = (value) => (value === null ? "–" : money(value));
 
 /** The table that is always drawn: Task | Charged | Cost, the tasks, then a Total row. `model` is billTable's. */
@@ -119,25 +113,23 @@ function BreakdownRows({ model }) {
   const t = useT();
   const line = (kind, task, charged, cost, style) => (
     <div data-row={kind} style={{ ...BD_ROW, ...style }}>
-      <span>{task}</span>
-      <span style={AMOUNT}>{charged}</span>
-      <span style={AMOUNT}>{cost}</span>
+      <span style={{ minWidth: "0", overflowWrap: "anywhere" }}>{task}</span>
+      <span style={{ ...AMOUNT, textAlign: "right" }}>{charged}</span>
+      <span style={{ ...AMOUNT, textAlign: "right", color: "var(--ink-muted)" }}>{cost}</span>
     </div>
   );
   return (
     <div data-part="breakdown">
       {line("bd-head", t("bd.task"), t("bd.charged"), t("bd.cost"), {
         color: "var(--ink-muted)",
-        fontSize: "14px",
-        borderTop: "0",
+        fontSize: "13px",
+        paddingTop: "0",
       })}
       {model.rows.map((row, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows are static text, task names may repeat
         <div key={index}>{line("bd-task", row.task, dash(row.charged), dash(row.cost))}</div>
       ))}
-      {line("bd-total", t("bd.total"), dash(model.charged), dash(model.cost), {
-        fontWeight: "600",
-      })}
+      {line("bd-total", t("bd.total"), dash(model.charged), dash(model.cost), BD_TOTAL)}
     </div>
   );
 }
@@ -150,7 +142,7 @@ function ProfitLine({ model }) {
   return (
     <div data-row="profit" style={PROFIT}>
       <span
-        style={{ fontSize: "18px", fontWeight: "700", color: loss ? LOSS_COLOR : "#15803d" }}
+        style={{ fontSize: "16px", fontWeight: "700", color: loss ? LOSS_COLOR : "#15803d" }}
       >{`${t(profitKey(model.profit, "job.profit", "job.loss"))} ${profitMoney(model.profit)}`}</span>
       <span style={MUTED}>{`${t("bd.cost")} ${dash(model.cost)}`}</span>
       <span style={MUTED}>{`${t("bd.charged")} ${dash(model.charged)}`}</span>
@@ -167,21 +159,12 @@ function ProfitLine({ model }) {
 export function BillCard({ detail }) {
   const t = useT();
   const { lang } = useLang();
-  const { job, items = [] } = detail;
+  const { job } = detail;
   const model = billTable(detail, pickLine(lang, job.work));
   const estimateOnly = job.amount_kind === "estimate" && job.estimate;
   const received = Math.max(0, (job.paid ?? 0) - (job.advance ?? 0));
-  const count = items.length;
   return (
     <div style={BILL} data-part="bill">
-      <div style={BILL_HEAD}>
-        <span style={{ fontSize: "17px", fontWeight: "600" }}>{t("gap.pm.bill")}</span>
-        {count > 0 ? (
-          <span style={{ fontSize: "14px", color: "var(--ink-muted)" }}>
-            {count === 1 ? t("gap.pm.items.one") : t("gap.pm.items", { n: count })}
-          </span>
-        ) : null}
-      </div>
       <BreakdownRows model={model} />
       <ProfitLine model={model} />
       {job.discount != null ? (
@@ -227,21 +210,31 @@ export function BillCard({ detail }) {
   );
 }
 
-/** Send bill, and Remind while money is due. `onOpen("bill" | "remind")` opens the sheet. */
+const ICON = { margin: "0", flex: "none" };
+
+/** Send bill, and Remind while money is due, as icons for the page head. `onOpen("bill" | "remind")` opens the sheet. */
 export function BillActions({ job, onOpen }) {
   const t = useT();
   if (!(job.total > 0)) return null;
   return (
-    <div style={{ display: "flex", gap: "10px" }}>
-      <MButton variant="secondary" size="48" flex icon="send" onClick={() => onOpen("bill")}>
-        {t("gap.pm.sendBill")}
-      </MButton>
+    <>
+      <MIconButton
+        icon="send"
+        label={t("gap.pm.sendBill")}
+        title={t("gap.pm.sendBill")}
+        style={ICON}
+        onClick={() => onOpen("bill")}
+      />
       {job.due_amount > 0 ? (
-        <MButton variant="secondary" size="48" flex icon="clock" onClick={() => onOpen("remind")}>
-          {t("gap.pm.remind")}
-        </MButton>
+        <MIconButton
+          icon="clock"
+          label={t("gap.pm.remind")}
+          title={t("gap.pm.remind")}
+          style={ICON}
+          onClick={() => onOpen("remind")}
+        />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -263,14 +256,9 @@ export function ConfirmButton({ job }) {
   );
 }
 
-const LOG = { border: "1px solid var(--line)", borderRadius: "12px", padding: "6px 16px 4px" };
-const LOG_ROW = {
-  display: "flex",
-  gap: "10px",
-  padding: "10px 0",
-  borderTop: "1px solid var(--line)",
-};
-const LOG_TIME = { flex: "none", width: "58px", fontSize: "15px", color: "var(--ink-muted)" };
+const LOG = { display: "flex", flexDirection: "column" };
+const LOG_ROW = { display: "flex", gap: "10px", padding: "6px 0" };
+const LOG_TIME = { flex: "none", width: "52px", fontSize: "13px", color: "var(--ink-muted)" };
 const LOG_BODY = { flex: "1", display: "flex", flexDirection: "column", gap: "2px" };
 
 /** A logged value as a person reads it: money, the status and payment words, else as stored. */
@@ -291,7 +279,7 @@ export function logValue(t, field, value) {
   return String(value);
 }
 
-/** The Changes card: who changed what, before to after, and the sentence it was said in. */
+/** The Changes list: who changed what, before to after, and the sentence it was said in. */
 export function ChangesCard({ detail }) {
   const t = useT();
   const { lang } = useLang();
@@ -303,9 +291,6 @@ export function ChangesCard({ detail }) {
   }
   return (
     <div style={LOG} data-part="changes">
-      <div style={{ padding: "6px 0", fontSize: "17px", fontWeight: "600" }}>
-        {t("gap.pm.changes")}
-      </div>
       {log.map((row) => {
         const labelKey = `reply.fact.${row.field}`;
         const label = t(labelKey) === labelKey ? row.field : t(labelKey);
@@ -319,12 +304,12 @@ export function ChangesCard({ detail }) {
           <div key={row.id} style={LOG_ROW} data-change={row.field}>
             <span style={LOG_TIME}>{time}</span>
             <div style={LOG_BODY}>
-              <span style={{ fontSize: "16px" }}>
+              <span style={{ fontSize: "14px" }}>
                 <b style={{ fontWeight: "600" }}>{pickField(lang, row, "by")}</b>
                 {` · ${change.trim()}`}
               </span>
               {sentence ? (
-                <span style={{ fontSize: "15px", color: "var(--ink-muted)" }}>
+                <span style={{ fontSize: "13px", color: "var(--ink-muted)" }}>
                   {`“${pickLine(lang, sentence)}”`}
                 </span>
               ) : null}
@@ -341,12 +326,12 @@ const REMOVE = {
   display: "inline-flex",
   alignItems: "center",
   gap: "8px",
-  height: "48px",
+  height: "40px",
   padding: "0 4px",
   border: "0",
   background: "transparent",
   fontFamily: "inherit",
-  fontSize: "16px",
+  fontSize: "14px",
   fontWeight: "500",
   color: "var(--danger-text)",
   cursor: "pointer",
@@ -395,7 +380,7 @@ export function RemoveButton({ job, onRemoved }) {
             setAsking(true);
           }}
         >
-          <Icon name="x" size={18} stroke="var(--danger-text)" strokeWidth={2} />
+          <Icon name="x" size={16} stroke="var(--danger-text)" strokeWidth={2} />
           {t("bm.delete")}
         </button>
         {failed}
@@ -404,7 +389,7 @@ export function RemoveButton({ job, onRemoved }) {
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-      <span style={{ fontSize: "16px", fontWeight: "500" }}>{t("bm.delete.ask")}</span>
+      <span style={{ fontSize: "15px", fontWeight: "500" }}>{t("bm.delete.ask")}</span>
       <div style={{ display: "flex", gap: "10px" }}>
         <MButton variant="secondary" size="48" flex onClick={() => setAsking(false)}>
           {t("action.cancel")}

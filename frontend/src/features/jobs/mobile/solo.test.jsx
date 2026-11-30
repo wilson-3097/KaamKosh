@@ -13,7 +13,7 @@ import MobilePending from "@/features/pending/mobile/MobilePending.jsx";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import MobileSoloJobs from "./MobileSoloJobs.jsx";
-import { PayBadge } from "./soloParts.jsx";
+import { PayIcon } from "./soloParts.jsx";
 
 const world = vi.hoisted(() => ({ me: null }));
 vi.mock("@/session/index.jsx", () => ({
@@ -65,6 +65,14 @@ function show({ lang = "en", path = "/jobs", voice } = {}) {
 }
 
 /** Answer like the mock, except for the calls in `over`. */
+// The job page opens with its rows closed: open every one.
+function openRows() {
+  for (const button of document.querySelectorAll(
+    '[data-part="job-rows"] button[aria-expanded="false"]',
+  ))
+    fireEvent.click(button);
+}
+
 function adapt(over) {
   setAdapter((name, request) => over[name]?.(request) ?? mockAdapter(name, request));
 }
@@ -100,12 +108,15 @@ describe("Jobs", () => {
     for (const row of rows) expect(row.getAttribute("href")).toBe(`/jobs/${row.dataset.job}`);
   });
 
-  it("draws Paid or Pending on each row from the payment, and the amount", async () => {
+  it("draws a Paid or Pending icon beside the amount of each row, named for screen readers", async () => {
     show();
     await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(within(rowOf(9)).getByText("Paid")).toBeTruthy();
+    expect(within(rowOf(9)).getByRole("img", { name: "Paid" })).toBeTruthy();
     expect(within(rowOf(9)).getByText("₹650")).toBeTruthy();
-    expect(within(rowOf(8)).getByText("Pending")).toBeTruthy();
+    expect(within(rowOf(8)).getByRole("img", { name: "Pending" }).getAttribute("title")).toBe(
+      "Pending",
+    );
+    expect(within(rowOf(8)).queryByText("Pending")).toBeNull();
     expect(within(rowOf(8)).getByText("Mehta ji")).toBeTruthy();
     expect(within(rowOf(8)).getByText("Fitted a socket in the kitchen")).toBeTruthy();
   });
@@ -113,10 +124,10 @@ describe("Jobs", () => {
   it("draws Part paid for a partial payment", () => {
     render(
       <LanguageProvider initial="en">
-        <PayBadge payment="partial" />
+        <PayIcon payment="partial" />
       </LanguageProvider>,
     );
-    expect(screen.getByText("Part paid")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Part paid" })).toBeTruthy();
   });
 
   it("shows the pending banner with the total and the count, linking to Pending", async () => {
@@ -207,8 +218,8 @@ describe("Jobs", () => {
     show({ lang: "hi" });
     expect(await screen.findByText("कल · बुध, 25 नवंबर")).toBeTruthy();
     expect(screen.getByText("₹650 · 2 job")).toBeTruthy();
-    expect(within(rowOf(8)).getByText("बाक़ी")).toBeTruthy();
-    expect(within(rowOf(9)).getByText("मिले")).toBeTruthy();
+    expect(within(rowOf(8)).getByRole("img", { name: "बाक़ी" })).toBeTruthy();
+    expect(within(rowOf(9)).getByRole("img", { name: "मिले" })).toBeTruthy();
   });
 });
 
@@ -216,8 +227,9 @@ describe("Job", () => {
   it("draws the title, badges, the sentence as said and the four fields", async () => {
     show({ path: "/jobs/9" });
     expect(await screen.findByRole("heading", { name: "Gupta ji · Shop" })).toBeTruthy();
+    openRows();
     expect(screen.getByText("Completed")).toBeTruthy();
-    expect(screen.getByText("Paid")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Paid" })).toBeTruthy();
     expect(screen.getByText("As said")).toBeTruthy();
     expect(
       screen.getByText("“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”"),
@@ -229,6 +241,29 @@ describe("Job", () => {
     expect(screen.getAllByRole("button", { name: /^Change / })).toHaveLength(5);
     expect(screen.getByText("Say more for Gupta ji, no name needed")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
+  });
+
+  it("opens a row in place and closes it again, keeping what was typed", async () => {
+    show({ path: "/jobs/9" });
+    const finding = await screen.findByRole("button", { name: /^Finding/ });
+    expect(finding.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Change Finding" })).toBeNull();
+    fireEvent.click(finding);
+    expect(finding.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Change Finding" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(finding);
+    expect(screen.queryByRole("button", { name: "Change Finding" })).toBeNull();
+
+    const bill = screen.getByRole("button", { name: /^Bill/ });
+    expect(bill.textContent).toContain("₹650");
+    fireEvent.click(bill);
+    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Amount" }), { target: { value: "720" } });
+    fireEvent.click(bill);
+    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
+    fireEvent.click(bill);
+    expect(screen.getByRole("textbox", { name: "Amount" }).value).toBe("720");
   });
 
   it("lists earlier jobs under Earlier here", async () => {
@@ -258,6 +293,7 @@ describe("Job", () => {
     });
     show({ path: "/jobs/9" });
     expect(await screen.findByText("Earlier here · 2")).toBeTruthy();
+    openRows();
     expect(screen.getByText("Oct 14")).toBeTruthy();
     expect(screen.getByText("switchboard theek kiya")).toBeTruthy();
     expect(screen.getByText("₹350")).toBeTruthy();
@@ -266,6 +302,7 @@ describe("Job", () => {
   it("leaves Earlier here out with no earlier jobs", async () => {
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
+    openRows();
     expect(screen.queryByText(/Earlier here/)).toBeNull();
   });
 
@@ -287,6 +324,7 @@ describe("Job", () => {
   it("edits the amount in place: the pencil opens an input, Cancel and an unchanged value leave it", async () => {
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
+    openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     expect(box.value).toBe("650");
@@ -300,6 +338,7 @@ describe("Job", () => {
     const edit = vi.spyOn(api, "editJob");
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
+    openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "" } });
@@ -315,6 +354,7 @@ describe("Job", () => {
     const present = vi.fn();
     show({ path: "/jobs/9", voice: { present } });
     await screen.findByText("As said");
+    openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
     const box = await screen.findByRole("textbox", { name: "Amount" });
     fireEvent.change(box, { target: { value: "700" } });
@@ -332,6 +372,7 @@ describe("Job", () => {
     const openTyping = vi.fn();
     show({ path: "/jobs/9", voice: { openTyping } });
     await screen.findByText("As said");
+    openRows();
     const type = (name, label, value) => {
       fireEvent.click(screen.getByRole("button", { name }));
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
@@ -355,6 +396,7 @@ describe("Job", () => {
     const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
+    openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
     const select = screen.getByRole("combobox", { name: "Payment" });
     expect([...select.options].map((o) => o.textContent)).toEqual(["Paid in full", "Part paid"]);
@@ -380,6 +422,7 @@ describe("Job", () => {
     });
     show({ path: "/jobs/9" });
     await screen.findByText("As said");
+    openRows();
     fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Parts cost" }), {
       target: { value: "5" },
@@ -404,6 +447,7 @@ describe("Job", () => {
   it("words the page in Hindi", async () => {
     show({ lang: "hi", path: "/jobs/9" });
     expect(await screen.findByText("जैसा बोला")).toBeTruthy();
+    openRows();
     expect(screen.getByText("क्या मिला")).toBeTruthy();
     expect(screen.getByText("पेमेंट")).toBeTruthy();
     for (const name of ["क्या मिला बदलें", "सामान का खर्च बदलें"])

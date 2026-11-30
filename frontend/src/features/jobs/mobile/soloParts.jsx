@@ -1,16 +1,15 @@
 // Parts that only the solo worker's phone pages draw (so they are not in the kit): the day card,
-// the job row, the empty panel, the "As said" box, the pending job card, the payment badge and
+// the job row, the empty panel, the pending job card, the payment icon and
 // the still blocks of a loading page. Styles are lifted from en-imran-jobs, en-empty-jobs,
 // en-imran-job and en-imran-pending.
 
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { SERIF } from "@/components/ts/tokens.js";
+import { SERIF, TONE } from "@/components/ts/tokens.js";
 import { owedOf } from "@/data/derive.js";
 import { usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
@@ -50,7 +49,7 @@ const ROW_TEXT = {
   flexDirection: "column",
   gap: "2px",
 };
-const ROW_TITLE = { fontSize: "17px", fontWeight: "600" };
+const ROW_TITLE = { fontSize: "16px", fontWeight: "600" };
 const ROW_WORK = {
   fontSize: "16px",
   color: "var(--ink-muted)",
@@ -59,8 +58,10 @@ const ROW_WORK = {
   textOverflow: "ellipsis",
 };
 const ROW_SIDE = { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" };
+// The amount with its payment icon right beside it (owner, 30 Nov: icons, not word badges).
+const ROW_MONEY = { display: "inline-flex", alignItems: "center", gap: "6px" };
 const ROW_AMOUNT = {
-  fontSize: "18px",
+  fontSize: "17px",
   fontWeight: "600",
   fontVariantNumeric: "tabular-nums",
   whiteSpace: "nowrap",
@@ -102,24 +103,6 @@ const EMPTY_LINE = {
   color: "var(--ink-muted)",
 };
 
-// en-imran-job: the quoted sentence.
-const AS_SAID = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "6px",
-  padding: "14px 16px",
-  borderRadius: "12px",
-  background: "var(--surface-subtle)",
-};
-const AS_SAID_CAPTION = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "6px",
-  fontSize: "16px",
-  color: "var(--ink-muted)",
-};
-const AS_SAID_QUOTE = { fontSize: "17px", lineHeight: "1.5" };
-
 // en-imran-pending: the top row of a pending card and its three lines.
 const PENDING_TOP = { display: "flex", alignItems: "flex-start", gap: "12px" };
 const PENDING_NAME = { fontSize: "17px", fontWeight: "600" };
@@ -143,28 +126,58 @@ const BLOCK = { height: "112px", borderRadius: "8px", background: "var(--surface
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
 const QUIET = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 
-/** The payment badge of a job: Paid (wallet), Pending (clock) or Part paid; nothing without a payment. */
-export function PayBadge({ payment }) {
+// The payment of a job as a small icon: a filled check (paid), a clock (pending), a half-filled disc (part paid).
+const PAY_ICON = {
+  received: { key: "pay.paid", tone: "success" },
+  pending: { key: "pay.pending", tone: "warning" },
+  partial: { key: "pay.partial", tone: "warning" },
+};
+const DISC = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: "999px",
+  boxSizing: "border-box",
+};
+
+/** The payment icon of a job, named for screen readers ("Paid", "Pending", "Part paid"); nothing without a payment. */
+export function PayIcon({ payment, size = 16 }) {
   const t = useT();
+  const spec = PAY_ICON[payment];
+  if (!spec) return null;
+  const color = TONE[spec.tone].text;
+  const label = t(spec.key);
+  const box = { ...DISC, width: `${size}px`, height: `${size}px` };
+  let glyph;
   if (payment === "received")
-    return (
-      <MBadge tone="success" icon="wallet" data-pay="received">
-        {t("pay.paid")}
-      </MBadge>
+    glyph = (
+      <span style={{ ...box, background: color }}>
+        <Icon name="check" size={size - 5} stroke="var(--surface)" strokeWidth={3} />
+      </span>
     );
-  if (payment === "pending")
-    return (
-      <MBadge tone="warning" icon="clock" data-pay="pending">
-        {t("pay.pending")}
-      </MBadge>
+  else if (payment === "pending")
+    glyph = <Icon name="clock" size={size} stroke={color} strokeWidth={2.25} />;
+  else
+    glyph = (
+      <span
+        style={{
+          ...box,
+          border: `2px solid ${color}`,
+          background: `linear-gradient(90deg, ${color} 50%, transparent 50%)`,
+        }}
+      />
     );
-  if (payment === "partial")
-    return (
-      <MBadge tone="warning" icon="clock" data-pay="partial">
-        {t("pay.partial")}
-      </MBadge>
-    );
-  return null;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-pay={payment}
+      style={{ display: "inline-flex", flex: "none" }}
+    >
+      {glyph}
+    </span>
+  );
 }
 
 /** One day: its heading and the rows under it (en-imran-jobs). */
@@ -177,7 +190,7 @@ export function DayCard({ label, children }) {
   );
 }
 
-/** One job of the list: customer, the work line, the amount and the payment badge. Opens the job. */
+/** One job of the list: customer, the work line, the amount and its payment icon. Opens the job. */
 export function JobRow({ job, first = false, saved = false }) {
   const t = useT();
   const pick = usePick();
@@ -196,9 +209,15 @@ export function JobRow({ job, first = false, saved = false }) {
         {work ? <span style={ROW_WORK}>{work}</span> : null}
       </div>
       <div style={ROW_SIDE}>
-        {showAmount ? <span style={ROW_AMOUNT}>{money(job.total)}</span> : null}
+        {showAmount ? (
+          <span style={ROW_MONEY}>
+            <span style={ROW_AMOUNT}>{money(job.total)}</span>
+            <PayIcon payment={job.payment} />
+          </span>
+        ) : (
+          <PayIcon payment={job.payment} />
+        )}
         <ProfitLine job={job} />
-        <PayBadge payment={job.payment} />
       </div>
     </Link>
   );
@@ -214,20 +233,6 @@ export function EmptyStatePanel() {
       </span>
       <div style={EMPTY_TITLE}>{t("m.solo.emptyTitle")}</div>
       <p style={EMPTY_LINE}>{t("m.solo.emptyLine")}</p>
-    </div>
-  );
-}
-
-/** The sentence the job was saved from, in curly quotes (en-imran-job). */
-export function AsSaidBox({ children }) {
-  const t = useT();
-  return (
-    <div style={AS_SAID} data-part="as-said">
-      <span style={AS_SAID_CAPTION}>
-        <Icon name="mic" size={16} stroke="var(--ink-muted)" strokeWidth={1.75} />
-        {t("m.solo.asSaid")}
-      </span>
-      <span style={AS_SAID_QUOTE}>{`“${children}”`}</span>
     </div>
   );
 }

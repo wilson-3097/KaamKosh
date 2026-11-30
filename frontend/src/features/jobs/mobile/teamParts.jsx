@@ -7,6 +7,7 @@ import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dayDiff, dueText, monthDay } from "@/lib/format.js";
 import ProfitLine from "../ProfitLine.jsx";
+import { PayIcon } from "./soloParts.jsx";
 
 const TABS = { display: "flex", gap: "4px", overflow: "hidden" };
 const TAB = {
@@ -43,9 +44,9 @@ const CARD = {
   textDecoration: "none",
   color: "var(--ink)",
 };
-const HEAD = { display: "flex", alignItems: "baseline", gap: "8px" };
+const HEAD = { display: "flex", alignItems: "center", gap: "8px" };
 const NUMBER = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
-const TITLE = { flex: "1", fontSize: "17px", fontWeight: "600" };
+const TITLE = { flex: "1", fontSize: "16px", fontWeight: "600" };
 const AMOUNT = {
   fontSize: "18px",
   fontWeight: "600",
@@ -62,12 +63,6 @@ const STATUS = {
   waiting_parts: { tone: "warning", icon: "package" },
   completed: { tone: "success", icon: "check" },
 };
-const PAYMENT = {
-  received: { tone: "success", icon: "wallet" },
-  pending: { tone: "warning", icon: "clock" },
-  partial: { tone: "warning", icon: "wallet" },
-};
-
 /** The tabs: `tabs` is [{ id, label, count, on, onClick }]. The counts are the whole shop's. */
 export function TabRow({ tabs }) {
   return (
@@ -128,7 +123,6 @@ export function TeamJobCard({ job, money, flat = false, now }) {
   }
   const line = meta.filter(Boolean).join(" · ");
   const status = STATUS[job.status];
-  const pay = PAYMENT[job.payment];
   const late = job.overdue && open;
   return (
     <Link
@@ -142,17 +136,13 @@ export function TeamJobCard({ job, money, flat = false, now }) {
         <span style={NUMBER}>{job.number}</span>
         <span style={TITLE}>{title}</span>
         {money && job.total > 0 ? <span style={AMOUNT}>{job.labels?.total}</span> : null}
+        {money ? <PayIcon payment={job.payment} /> : null}
       </div>
       {line ? <span style={META}>{line}</span> : null}
       {money ? <ProfitLine job={job} /> : null}
       {money ? (
-        pay || late ? (
+        late ? (
           <div style={BADGES}>
-            {pay ? (
-              <MBadge tone={pay.tone} icon={pay.icon} data-pay={job.payment}>
-                {pick.line(job.labels?.payment)}
-              </MBadge>
-            ) : null}
             {late ? (
               <MBadge tone="danger" icon="triangle-alert">
                 {t("status.late")}
