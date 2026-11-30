@@ -61,7 +61,7 @@ Check it from a terminal with `curl http://localhost:8080/api/health`: it answer
   - **Imran**, works alone (solo): `9000000001` / `1111`. Own jobs, own money. The best one to start with.
   - **Meena**, manager of a garage team: `9000000002` / `2222`. Team jobs, cost requests, pending money.
   - **Raju**, technician: `9000000003` / `3333`. Own jobs only, no shop money.
-  - Or sign up with any 10-digit number: the sign-up screen shows the OTP on screen. More logins: [`docs/local/test-logins.md`](docs/local/test-logins.md).
+  - Or sign up with any 10-digit number: the sign-up screen shows the OTP on screen.
 - **Try a sentence**: type `Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila` in the box and press Enter. You get a read-back, then it saves itself after 5 seconds (**Save now** or "haan" saves at once, **Cancel** or "nahi" cancels).
 - **A port is taken?** Change it for one run: `WEB_PORT=8090 API_PORT=8091 DB_PORT=5543 docker compose up -d --build` and open `http://localhost:8090`.
 - **Stop**: `docker compose down`. Add `-v` to also delete the local database.
@@ -419,6 +419,5 @@ Everything is indexed in [`docs/README.md`](docs/README.md). The ones to open fi
 | [`docs/architecture/coverage-matrix.md`](docs/architecture/coverage-matrix.md)               | What can be said, by role and situation            |
 | [`docs/localisation/localisation-plan.md`](docs/localisation/localisation-plan.md)           | The five languages and what is still a draft       |
 | [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf)                   | The pitch deck (PDF; the HTML source is beside it) |
-| [`docs/local/test-logins.md`](docs/local/test-logins.md)                                     | Demo logins for testers and judges                 |
 
 <div align="center"><sub>Hands busy. Just say it.</sub></div>
