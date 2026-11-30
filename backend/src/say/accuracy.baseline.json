@@ -14,7 +14,6 @@
   "540": ["work"],
   "554": ["work"],
   "622": ["work"],
-  "659": ["work"],
   "706": ["work"],
   "724": ["customer"],
   "734": ["amount", "pay", "paid", "work"],
@@ -24,7 +23,6 @@
   "832": ["amount", "items", "work"],
   "927": ["work"],
   "955": ["work"],
-  "1015": ["amount", "pay", "paid", "parts_cost", "profit", "work"],
   "1020": ["work"],
   "1027": ["pay", "paid"],
   "1057": ["work"],
@@ -44,7 +42,6 @@
   "1599": ["work"],
   "1717": ["work"],
   "1754": ["work"],
-  "1779": ["work"],
   "1810": ["work"],
   "1852": ["amount", "pay", "paid", "work"],
   "1913": ["work"]

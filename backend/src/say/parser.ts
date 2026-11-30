@@ -82,7 +82,7 @@ import {
   UNDO,
   WAITING_PARTS,
 } from "./lexicon.ts";
-import { readTasks } from "./multitask.ts";
+import { readAmounts, readTasks } from "./multitask.ts";
 import { isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
 import {
   findNumbers,
@@ -327,6 +327,7 @@ function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: 
   return null;
 }
 
+const BILL_WORDS = new Set("bill बिल paise paisa पैसे charge चार्ज".split(" "));
 const HOME_WORDS = new Set(["ghar", "yahan", "yaha", "घर", "यहाँ", "यहां"]);
 const KAAM = new Set(["kaam", "काम"]);
 const TO_FIX = phrases(
@@ -338,7 +339,7 @@ const LEAD_AFTER = new Set(["then", "and", "today", "aur", "phir", "fir"]);
 const PRONOUNS = new Set("it that he she there what who here let where".split(" "));
 // Words that are never a name before an honorific: "kar diya ji", "kaam ho gaya bhai", "theek hai ji"
 const NOT_NAMES = new Set(
-  "kar kiya kiye diya diye gaya gayi gaye hai hain tha thi ho hua hue liya liye mila mile theek thik sahi accha achha acha haan han nahi bilkul chalo dekho bolo suno ok okay yes no thanks thank done sir boss bas aap tum main hum yeh woh ye wo us is un in".split(
+  "kar kiya kiye diya diye gaya gayi gaye hai hain tha thi ho hua hue liya liye mila mile theek thik sahi accha achha acha haan han nahi bilkul chalo dekho bolo suno ok okay yes no thanks thank done sir boss bas aap tum main hum yeh woh ye wo us is un in for to of from with by on at i we my her his the a an and fixed repaired replaced changed charged serviced installed fitted checked cleaned took got paid received gave called visited met saw".split(
     " ",
   ),
 );
@@ -399,7 +400,8 @@ function spokenName(
       if (
         matchAt(tokens, hon, HONORIFICS) === 1 &&
         tokens[hon]?.clause === clause &&
-        at(hon + 1) !== "ko"
+        // "Raju bhai ko do" gives the job to a member; "Tara ji ko bill diya" names the customer
+        (at(hon + 1) !== "ko" || BILL_WORDS.has(at(hon + 2)))
       ) {
         const home =
           HOME_NOUNS.has(at(hon + 1)) || (at(hon + 1) === "s" && HOME_NOUNS.has(at(hon + 2)));
@@ -1337,6 +1339,8 @@ function readLoss(tokens: Tok[], nums: Num[]): Num | undefined {
   });
 }
 
+// "which cost me 200": a relative pronoun is not the item; the thing is in the clause before
+const RELATIVE = new Set("which that it they jo jiske jiska jisme जो जिसके जिसका जिसमें".split(" "));
 function readCosts(
   tokens: Tok[],
   nums: Num[],
@@ -1412,7 +1416,12 @@ function readCosts(
     const lead: number[] = [];
     for (let i = start - 1; i >= 0 && tokens[i]?.clause === clause; i--)
       if (!taken.has(i)) lead.push(i);
-    let item = lead.length === 1 && !isKnownWord(tokens, lead[0] as number) ? lead : [];
+    let item =
+      lead.length === 1 &&
+      !isKnownWord(tokens, lead[0] as number) &&
+      !RELATIVE.has(tokens[lead[0] as number]?.norm ?? "")
+        ? lead
+        : [];
     // "fan cost me 500": the word straight before the cost phrase is the thing
     const prev = start - 1;
     if (
@@ -1799,6 +1808,48 @@ function read(raw: string, ctx: ParseCtx) {
         at: pay?.at ?? { start: 0, end: 0 },
         context: pay?.context ?? [],
       };
+  }
+  // Three or more amounts, every one told by the words beside it and adding up: that reading stands (multitask.ts).
+  const sums =
+    !correction &&
+    !newJob &&
+    discountAmount === undefined &&
+    loss === undefined &&
+    mistaken === undefined &&
+    setTo === undefined
+      ? readAmounts(
+          tokens,
+          nums.filter((n) =>
+            mayBeMoney(tokens, n, ctx, { newJob: false, labelEnds: tg.labelEnds }),
+          ),
+          tg.remove,
+        )
+      : null;
+  // beside a task reading the multi-task reader trusts, this one stands when money was received or a number retracted:
+  // that is what the multi-task reader cannot place
+  if (sums && (!multi || multi.hold || sums.paid !== null || sums.retracted)) {
+    multi = sums.multi;
+    costs = sums.multi.costs;
+    roles = null;
+    // the checks hold a model's split to the numbers the rules find: the bill first, then the money paid and the due
+    amounts = sums.said;
+    const total = sums.bill?.value ?? 0;
+    split =
+      sums.paid !== null && sums.paid > 0 && sums.paid < total
+        ? { paid: sums.paid, due: total - sums.paid }
+        : null;
+    // no money said: the older reading of "he paid", "payment pending" stands
+    if (sums.paid !== null && sums.paid > 0)
+      pay =
+        sums.bill && sums.paid === total
+          ? pay?.payment === "received"
+            ? pay
+            : {
+                payment: "received" as const,
+                at: { start: sums.bill.end, end: sums.bill.end },
+                context: [] as number[],
+              }
+          : null;
   }
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);

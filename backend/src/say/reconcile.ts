@@ -24,6 +24,36 @@ function toldWork(text: string): boolean {
   return findNumbers(tokens).some((n) => n.value >= 50) && tokens.length >= 8;
 }
 
+/**
+ * With four or more different amounts said, the rules' reading is believed only when every number has a place in it
+ * (the bill, the money received, what is due, a price or a cost) and the money adds up: a number left out is a number
+ * misread, and the model, when there is one, gets the sentence.
+ */
+function placed(rules: Understood, text: string): boolean {
+  const said = new Set(
+    findNumbers(tokenize(text).tokens)
+      .filter((n) => n.value >= 50)
+      .map((n) => n.value),
+  );
+  if (said.size < 4) return true;
+  const { amount, parts_cost: cost } = rules.fields;
+  const paid = rules.paid_now;
+  if (amount !== null && ((paid ?? 0) > amount || (cost ?? 0) > amount)) return false;
+  const used = new Set<number>(
+    [
+      amount,
+      paid,
+      amount !== null && paid !== undefined ? amount - paid : null,
+      cost,
+      rules.discount,
+      rules.loss,
+      ...(rules.items ?? []).map((x) => x.amount),
+      ...(rules.cost_items ?? []).map((x) => x.amount),
+    ].filter((x): x is number => typeof x === "number"),
+  );
+  return [...said].every((v) => used.has(v));
+}
+
 export function rulesDecide(rules: Understood, text: string): boolean {
   const { intent } = rules;
   // "nahi, doosra wala" is the pipeline's own command: no model is asked about it.
@@ -41,6 +71,7 @@ export function rulesDecide(rules: Understood, text: string): boolean {
     intent === "remove_job" ||
     intent === "edit_field" ||
     ((intent === "update_job" || intent === "new_job") &&
+      placed(rules, text) &&
       ((rules.items?.length ?? 0) >= 2 ||
         (rules.cost_items?.length ?? 0) >= 2 ||
         rules.amount_unclear === true ||

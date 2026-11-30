@@ -211,3 +211,18 @@ test("the customer is the rules' where the model named none, or the same name it
   };
   assert.equal(withRulesFill(other, rules)?.target.customer_said, "Sharma ji");
 });
+
+test("four or more amounts: the rules decide only when every number has a place and the money adds up", () => {
+  const text = "brake 200 lage, pad 300 lage, tyre 400 lage, 3000 liye, 2500 mile";
+  const read = (costs: number[], paid = 2500) => {
+    const u = reading("update_job", { amount: 3000, parts_cost: costs.reduce((a, b) => a + b, 0) });
+    u.paid_now = paid;
+    u.cost_items = costs.map((amount) => ({ description: "x", amount }));
+    return u;
+  };
+  assert.equal(rulesDecide(read([200, 300, 400]), text), true);
+  // 400 is said and has no place in the reading
+  assert.equal(rulesDecide(read([200, 300]), text), false);
+  // money received above the bill does not add up
+  assert.equal(rulesDecide(read([200, 300, 400], 3500), text), false);
+});

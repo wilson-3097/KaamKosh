@@ -83,6 +83,24 @@ export function check(
   }
   // A bill said as "500 liye, 200 baaki" is 700, a sum no one said: it stands when both parts were said.
   const found0 = findAmounts(text, ctx);
+  // Several amounts said (three or more different numbers) and the model's reading uses only numbers that were said, with
+  // the sums right (the costs add up to the parts cost, below the bill; the money received is no more than the bill):
+  // it stands, though the rules found fewer amounts than the sentence has.
+  const plates = new Set(ctx.entries.map((e) => e.plate_last4));
+  const numbersSaid = findNumbers(tokenize(text).tokens)
+    .filter((n) => n.value >= 50 && !plates.has(String(n.value)))
+    .map((n) => n.value);
+  const was = (v: number) => numbersSaid.includes(v);
+  const costSum = (out.cost_items ?? []).reduce((n, c) => n + c.amount, 0);
+  const coherent =
+    new Set(numbersSaid).size >= 3 &&
+    f.amount !== null &&
+    was(f.amount) &&
+    (out.paid_now === undefined || (was(out.paid_now) && out.paid_now <= f.amount)) &&
+    (out.cost_items ?? []).every((c) => was(c.amount)) &&
+    (f.parts_cost === null ||
+      (f.parts_cost <= f.amount && (was(f.parts_cost) || f.parts_cost === costSum))) &&
+    (out.cost_items === undefined || out.cost_items.length === 0 || costSum === f.parts_cost);
   // Any two of the paid part, the due part and the whole were said, and the three add up.
   const split =
     out.paid_now !== undefined &&
@@ -94,9 +112,9 @@ export function check(
     findNumbers(tokenize(text).tokens).some((n) => n.value === out.paid_now) &&
     (f.amount === null || out.paid_now <= f.amount) &&
     /advance|एडवांस/i.test(text);
-  if (out.paid_now !== undefined && !split && !advance) delete out.paid_now;
+  if (out.paid_now !== undefined && !split && !advance && !coherent) delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
-  const priced = (out.items !== undefined && out.items.length > 0) || split;
+  const priced = (out.items !== undefined && out.items.length > 0) || split || coherent;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
     if (!found.includes(f.amount) && new Set(found).size === 1) {
@@ -137,7 +155,12 @@ export function check(
   // Several costs said ("fan 500, light 300 cost me") are one cost of their sum.
   const costsSaid = findCosts(text, ctx);
   const costTotal = costsSaid.reduce((n, x) => n + x, 0);
-  if (f.parts_cost !== null && !costsSaid.includes(f.parts_cost) && f.parts_cost !== costTotal)
+  if (
+    f.parts_cost !== null &&
+    !coherent &&
+    !costsSaid.includes(f.parts_cost) &&
+    f.parts_cost !== costTotal
+  )
     f.parts_cost = null;
 
   complaintToFinding(out);

@@ -740,3 +740,34 @@ test("model: a filler word ('aur') is not the customer 'Rao ji' (live, 29 Nov)",
   assert.equal(t?.ref, "c6");
   assert.deepEqual(t?.alternatives, []);
 });
+
+test("several amounts said: a model reading made of the numbers said, with the sums right, is kept", () => {
+  const text = "Sharma ji ke brake 200 pad 300 tyre 400 total 3000 paid 2500";
+  const model = () => {
+    const u = update({
+      work_done: "brake pad tyre",
+      amount: 3000,
+      amount_kind: "total",
+      parts_cost: 900,
+    });
+    u.paid_now = 2500;
+    u.cost_items = [
+      { description: "brake", amount: 200 },
+      { description: "pad", amount: 300 },
+      { description: "tyre", amount: 400 },
+    ];
+    return u;
+  };
+  const kept = check(model(), text, TEAM_CTX);
+  assert.ok("u" in kept);
+  assert.deepEqual(
+    [kept.u.fields.amount, kept.u.paid_now, kept.u.fields.parts_cost, kept.notes],
+    [3000, 2500, 900, []],
+  );
+  // a cost that was not said, or money received above the bill, is not kept
+  const bad = model();
+  bad.paid_now = 3500;
+  const r = check(bad, text, TEAM_CTX);
+  assert.ok("u" in r);
+  assert.notEqual(r.u.paid_now, 3500);
+});

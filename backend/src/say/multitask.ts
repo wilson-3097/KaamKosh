@@ -7,6 +7,7 @@ import {
   AND_WORDS,
   CURRENCY,
   DISCOUNT,
+  FULL_PAID,
   ITEM_NOISE,
   LOSS_WORDS,
   MONEY_WORDS,
@@ -422,4 +423,276 @@ export function readTasks(tokens: Tok[], nums: Num[], remove: Set<number>): Mult
 
 function range(a: number, b: number): number[] {
   return Array.from({ length: b - a }, (_, i) => a + i);
+}
+
+// Three or more amounts in one update ("brake 200 lage, pad 300 lage, tyre 400 lage, 3000 liye, 2500 mile"): each
+// number gets a role from the words beside it, and the reading stands only when every number has one and they add up
+// (costs below the bill, money received not above it, the due the difference). Null otherwise: the older readers answer.
+type AmountRole = "cost" | "total" | "paid" | "due" | "taken" | "item";
+const COST_BEF = phrases(
+  "cost me, costed me, costs me, cost, costs, costed, spent, kharcha, kharch, parts cost, part cost, parts mein, parts me, part mein, parts, part, saamaan, samaan, maal",
+  "खर्चा, खर्च, सामान, माल, पार्ट्स में",
+);
+const TOTAL_BEF = phrases(
+  "charged, charge, charges, bill diya, bill, total, kul, final",
+  "बिल, टोटल, कुल, चार्ज",
+);
+const PAID_BEF = phrases(
+  "paid, received, got, collected, advance, unhone, usne, mile, mila, he gave, she gave, gave",
+  "एडवांस, उन्होंने, उसने, मिले, मिला",
+);
+const DUE_BEF = phrases("baaki, baki, balance, remaining, pending, due, rest", "बाकी, बचा");
+const TAKEN_BEF = phrases("took, taken, i took", "");
+const COST_AFT = phrases(
+  "lage, laga, lagi, lag gaye, lag gaya, lag gayi, aaya, aayi, kharcha hua",
+  "लगे, लगा, लगी, लग गए, लग गया, खर्चा हुआ",
+);
+const TOTAL_AFT = phrases(
+  "lunga, loonga, lungi, lenge, charge kiya, charge kiye, charge kar diya, bana, bani, bill, total, kaam",
+  "लूँगा, लूंगा, लेंगे, चार्ज किया, बना, बिल, टोटल, काम",
+);
+const PAID_AFT = phrases(
+  "mile, mila, mil gaye, mil gaya, mil chuke, diye, diya, de diye, de diya, received, paid, advance, cash, upi, gpay, online",
+  "मिले, मिला, मिल गए, मिल गया, दिए, दिया, एडवांस, कैश",
+);
+const DUE_AFT = phrases("baaki, baki, pending, due, bacha hai", "बाकी, बचा");
+const TAKEN_AFT = phrases("liye, liya, le liya", "लिए, लिया, लिये");
+const FILL_BEF = new Set(
+  "me her him them it only just is was are of rs rupees rupaye the a to from mujhe ko ne unse usse se हैं है तो से को ने मुझे".split(
+    " ",
+  ),
+);
+const FILL_AFT = new Set("ka ki ke rs rupees rupaye hai hain tha का की के रुपये है हैं था".split(" "));
+// words that are not the name of what a cost was for
+const REL = new Set(
+  "which jo जो जिसके जिसमें badla badle badli बदला बदले बदली replaced changed gaadi gadi गाड़ी उनका उनकी उसका उसकी jiske nahi nahin matlab sorry plus".split(
+    " ",
+  ),
+);
+
+const endingAt = (tokens: Tok[], p: number, list: readonly Phrase[]): number => {
+  for (let len = 4; len >= 1; len--)
+    if (p - len + 1 >= 0 && matchAt(tokens, p - len + 1, list) === len) return len;
+  return 0;
+};
+
+export type AmountRead = {
+  multi: Multi;
+  bill: Num | null;
+  paid: number | null;
+  said: Num[];
+  retracted: boolean;
+};
+
+export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): AmountRead | null {
+  if (nums.length < 3) return null;
+  if (tokens.some((_, i) => matchAt(tokens, i, BLOCK) > 0)) return null;
+  const drop = new Set<number>();
+  // "gas 800 lagi, nahi nahi gas 900 lagi": a number taken back by a "nahi" and said again for the same word
+  const live = nums.filter((a, k) => {
+    const b = nums[k + 1];
+    if (!b || tokens[a.start]?.clause === undefined) return true;
+    const gap = tokens.slice(a.end, b.start).map((t) => t.norm);
+    const same = tokens[a.start - 1]?.norm === tokens[b.start - 1]?.norm;
+    if (!same || !gap.some((w) => ["nahi", "nahin", "नहीं", "nhi"].includes(w))) return true;
+    for (let i = a.start; i < b.start - 1; i++) drop.add(i);
+    return false;
+  });
+  const clauseOf = (i: number) => tokens[i]?.clause;
+  const fill = (i: number, set: Set<string>) => set.has(tokens[i]?.norm ?? "") || taken.has(i);
+  type Got = { n: Num; role: AmountRole; words: number[] };
+  const got: Got[] = [];
+  for (const n of live) {
+    const c = clauseOf(n.start);
+    const cur = matchAt(tokens, n.end, CURRENCY);
+    const prev = tokens[n.start - 1]?.norm ?? "";
+    // "parts 200 plus 300 plus 400": the same role as the amount before
+    const last = got.at(-1);
+    if (prev === "plus" && last && last.role === "cost") {
+      got.push({ n, role: "cost", words: [n.start - 1] });
+      continue;
+    }
+    let found: Got | null = null;
+    // before the number, past a few filler words: paid and due first (they are said with the more particular words)
+    for (const [list, role] of [
+      [PAID_BEF, "paid"],
+      [DUE_BEF, "due"],
+      [TOTAL_BEF, "total"],
+      [COST_BEF, "cost"],
+      [TAKEN_BEF, "taken"],
+    ] as const) {
+      if (found) break;
+      const mid: number[] = [];
+      for (let p = n.start - 1, k = 0; p >= 0 && clauseOf(p) === c && k < 5; p--, k++) {
+        const len = endingAt(tokens, p, list);
+        if (len > 0) {
+          found = { n, role, words: [...range(p - len + 1, p + 1), ...mid] };
+          break;
+        }
+        if (!fill(p, FILL_BEF)) break;
+        mid.push(p);
+      }
+    }
+    if (!found) {
+      // after the number, past "ka", "ki", "rupaye": the first word that says what it was
+      let p = n.end + cur;
+      const mid = range(n.end, p);
+      for (let k = 0; k < 3 && clauseOf(p) === c && !found; k++, p++) {
+        for (const [list, role] of [
+          [COST_AFT, "cost"],
+          [PAID_AFT, "paid"],
+          [DUE_AFT, "due"],
+          [TOTAL_AFT, "total"],
+          [TAKEN_AFT, "taken"],
+        ] as const) {
+          const len = matchAt(tokens, p, list);
+          if (len > 0) {
+            found = { n, role, words: [...mid, ...range(p, p + len)] };
+            break;
+          }
+        }
+        if (!found && !FILL_AFT.has(tokens[p]?.norm ?? "")) break;
+        mid.push(p);
+      }
+    }
+    if (!found) {
+      // "compressor 1500 ka", "filter 150": a thing and its price, nothing else in the part
+      const after = n.end + cur;
+      const tail =
+        FILL_AFT.has(tokens[after]?.norm ?? "") && clauseOf(after) === c ? after + 1 : after;
+      const ends = clauseOf(tail) !== c || tail === after;
+      const thing = tokens[n.start - 1];
+      if (
+        ends &&
+        thing &&
+        thing.clause === c &&
+        !NOISE.has(thing.norm) &&
+        !DEVA_NOISE.has(thing.norm) &&
+        !/\d/.test(thing.norm)
+      )
+        found = { n, role: "item", words: range(n.end, tail) };
+    }
+    if (!found) return null;
+    got.push(found);
+  }
+
+  const of = (r: AmountRole) => got.filter((g) => g.role === r);
+  const one = (list: Got[]): Num | null | undefined => {
+    const v = new Set(list.map((g) => g.n.value));
+    return v.size > 1 ? undefined : (list[0]?.n ?? null);
+  };
+  const billNum = one(of("total"));
+  const paidNum = one(of("paid"));
+  const dueNum = one(of("due"));
+  if (billNum === undefined || paidNum === undefined || dueNum === undefined) return null;
+  // a bare "paid 1000 cash" with no one said to pay and no due beside it: paid by whom? Held for the older readers.
+  const SUBJECT = new Set("he she they unhone usne customer ne".split(" "));
+  if (
+    dueNum === null &&
+    of("paid").some(
+      (g) =>
+        g.words.length === 1 &&
+        tokens[g.words[0] as number]?.norm === "paid" &&
+        !SUBJECT.has(tokens[(g.words[0] as number) - 1]?.norm ?? ""),
+    )
+  )
+    return null;
+  const costs = of("cost");
+  let bill = billNum?.value ?? null;
+  let paid = paidNum?.value ?? null;
+  const fullPaid = tokens.some((_, i) => matchAt(tokens, i, FULL_PAID) > 0);
+  let billAt = billNum;
+  let paidAt = paidNum;
+  // "4000 liye, 3000 mile": the amount taken is the bill when the money received is said apart; beside a bill it is money in
+  for (const g of of("taken")) {
+    if (bill === null && (paid !== null || fullPaid)) {
+      bill = g.n.value;
+      billAt = g.n;
+    } else if (bill !== null && paid === null) {
+      paid = g.n.value;
+      paidAt = g.n;
+    } else return null;
+  }
+  if (fullPaid && paid === null && bill !== null) paid = bill;
+  const itemSum = of("item").reduce((s, g) => s + g.n.value, 0);
+  const costSum = costs.reduce((s, g) => s + g.n.value, 0) + itemSum;
+  // priced things that are as much as the bill are its charges (the older readers); less than it, they are what it cost
+  if (itemSum > 0 && (bill === null || costSum >= bill)) return null;
+  if (bill === null) {
+    if (paid !== null || dueNum) return null;
+  } else {
+    const dueV = dueNum?.value ?? null;
+    if (paid === null && dueV !== null) paid = bill - dueV;
+    if (paid !== null && (paid > bill || paid < 0 || (dueV !== null && paid + dueV !== bill)))
+      return null;
+    if (costSum > bill) return null;
+  }
+  if (costSum === 0 && of("item").length === 0) return null;
+  const costGot = got
+    .filter((g) => g.role === "cost" || g.role === "item")
+    .sort((a, b) => a.n.start - b.n.start);
+  // what follows the number and only says it: "rupees", "ka", "lage", "mile", "he paid" stays with the pay words
+  const trailing = (n: Num): number[] => {
+    const c = clauseOf(n.start);
+    const out = range(n.end, n.end + matchAt(tokens, n.end, CURRENCY));
+    let p = n.end + out.length;
+    for (let k = 0; k < 3 && clauseOf(p) === c; k++) {
+      const len = Math.max(
+        ...[COST_AFT, PAID_AFT, DUE_AFT, TOTAL_AFT, TAKEN_AFT].map((l) => matchAt(tokens, p, l)),
+      );
+      if (len > 0) return [...out, ...range(p, p + len)];
+      if (!FILL_AFT.has(tokens[p]?.norm ?? "")) break;
+      out.push(p++);
+    }
+    return out;
+  };
+  const mark = (g: Got) => {
+    for (let i = g.n.start; i < g.n.end; i++) drop.add(i);
+    for (const i of [...g.words, ...trailing(g.n)]) drop.add(i);
+  };
+  for (const g of got) mark(g);
+  // the thing a cost was for: the words before its number in its part, else those of the part before
+  const nameOf = (g: Got): string => {
+    const c = clauseOf(g.n.start);
+    const pick = (clause: number | undefined, upto: number) =>
+      tokens
+        .flatMap((t, i) =>
+          t.clause === clause &&
+          i < upto &&
+          !taken.has(i) &&
+          !drop.has(i) &&
+          !NOISE.has(t.norm) &&
+          !DEVA_NOISE.has(t.norm) &&
+          !REL.has(t.norm) &&
+          !/\d/.test(t.norm)
+            ? [t.text]
+            : [],
+        )
+        .join(" ");
+    const here = pick(c, g.n.start);
+    if (here) return here;
+    const before = (c ?? 0) - 1;
+    return live.some((x) => clauseOf(x.start) === before) ? "" : pick(before, tokens.length);
+  };
+  const names = costGot.map(nameOf);
+  const named = names.every((x) => x !== "");
+  const multi: Multi = {
+    costs: costGot.map((g) => ({
+      num: g.n,
+      span: {
+        start: Math.min(g.n.start, ...g.words),
+        end: Math.max(g.n.end, ...g.words.map((i) => i + 1)),
+      },
+    })),
+    priced: [],
+    items: null,
+    costItems:
+      named && costGot.length > 1
+        ? costGot.map((g, i) => ({ description: names[i] as string, amount: g.n.value }))
+        : [],
+    drop,
+    hold: false,
+  };
+  const said = [billAt, paidAt, dueNum].filter((x): x is Num => !!x);
+  return { multi, bill: billAt ?? null, paid, said, retracted: live.length < nums.length };
 }
