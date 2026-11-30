@@ -9,6 +9,7 @@ import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import DemoRoles from "../DemoRoles.jsx";
 import LoginOtpHint from "../LoginOtpHint.jsx";
 import { afterLogin, errorWords } from "../logic.js";
 import { AuthPage } from "./AuthPage.jsx";
@@ -60,7 +61,11 @@ export default function WebLogin() {
   };
 
   return (
-    <AuthPage label={t("start.login")} onSubmit={() => submit()}>
+    <AuthPage
+      label={t("start.login")}
+      onSubmit={() => submit()}
+      footer={<DemoRoles variant="web" />}
+    >
       <CardHeading title={t("start.login")} subtitle={t("w.start.login.subtitle")} />
       <Field
         label={t("w.start.mobile")}

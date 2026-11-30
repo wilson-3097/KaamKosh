@@ -101,6 +101,13 @@ const PANE = {
   padding: "48px 24px",
   boxSizing: "border-box",
 };
+const COLUMN = {
+  width: "100%",
+  maxWidth: "480px",
+  display: "flex",
+  flexDirection: "column",
+  gap: "20px",
+};
 const CARD = {
   width: "100%",
   background: "var(--surface)",
@@ -148,32 +155,36 @@ function Hero() {
 }
 
 /**
- * AuthPage({ wide = false, onSubmit, label, children }): the dark page, the hero and the form pane that centres its
+ * AuthPage({ wide = false, onSubmit, label, footer, children }): the dark page, the hero and the form pane that centres its
  * card. `wide` is the sign-up card (pane basis 560, card 640) against the login card (440, 480).
  * `children` are the card's content; `onSubmit` makes the card a form (Enter submits); `label` is the form's accessible name (aria-label).
+ * `footer` sits under the card, on the dark page.
  */
-export function AuthPage({ wide = false, onSubmit, label, children }) {
+export function AuthPage({ wide = false, onSubmit, label, footer, children }) {
   const pane = { ...PANE, flex: wide ? "1 1 560px" : "1 1 440px" };
   const card = { ...CARD, maxWidth: wide ? "640px" : "480px" };
   return (
     <main style={PAGE}>
       <Hero />
       <section style={pane}>
-        {onSubmit ? (
-          <form
-            noValidate
-            aria-label={label}
-            style={card}
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSubmit();
-            }}
-          >
-            {children}
-          </form>
-        ) : (
-          <div style={card}>{children}</div>
-        )}
+        <div style={footer ? COLUMN : { display: "contents" }}>
+          {onSubmit ? (
+            <form
+              noValidate
+              aria-label={label}
+              style={card}
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit();
+              }}
+            >
+              {children}
+            </form>
+          ) : (
+            <div style={card}>{children}</div>
+          )}
+          {footer}
+        </div>
       </section>
     </main>
   );
