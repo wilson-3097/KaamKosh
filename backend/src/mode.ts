@@ -2,7 +2,7 @@
 // present; a cap or a refusal can switch one off. An app decides the mic from `speech` alone.
 import type { Mode } from "@kaamkosh/shared/types";
 import type { Deps } from "./app.ts";
-import { PROVIDER_DAILY_CAP, VOICE_CAP_PER_USER } from "./config.ts";
+import { dailyCaps, PROVIDER_DAILY_CAP, VOICE_CAP_PER_USER } from "./config.ts";
 import type { Db } from "./db.ts";
 import { backends } from "./llm.ts";
 import { whisperKey } from "./stt.ts";
@@ -24,65 +24,77 @@ export async function modeFor(deps: Deps, user: { id: number } | null): Promise<
   let model = backends(deps.env).some((b) => !isOff(deps, b.slot));
   let limited = false;
 
-  if (user) {
-    const day = istDay(deps.now());
-    // One statement: the user's counters and today's provider counts.
-    const [u] = await deps.db.query<{
-      voice_day: string | null;
-      voice_count: number;
-      no_voice_cap: boolean;
-      usage: Partial<Record<Provider, number>>;
-    }>(
-      `SELECT voice_day, voice_count, no_voice_cap,
-              (SELECT coalesce(jsonb_object_agg(provider, count), '{}') FROM usage WHERE day = $2) AS usage
-         FROM "user" WHERE id = $1`,
-      [user.id, day],
-    );
-    // Nothing limits a judge (Wilson, 27 Nov night): a kit user has no cap, and the counters do not hide a judge's mic.
-    if (u && !u.no_voice_cap) {
-      const used = (p: Provider) => u.usage[p] ?? 0;
-      if (speech && u.voice_day === day && u.voice_count >= VOICE_CAP_PER_USER) {
-        speech = false;
-        limited = true;
-      }
-      if (speech && used("sarvam") >= PROVIDER_DAILY_CAP.sarvam) {
-        speech = false;
-        limited = true;
-      }
-      if (model && used("model") >= PROVIDER_DAILY_CAP.model) {
-        model = false;
-        limited = true;
-      }
+  const caps = dailyCaps(deps.env);
+  const day = istDay(deps.now());
+  // One statement: today's counts (all users) and, for a user, theirs.
+  const [u] = await deps.db.query<{
+    voice_day: string | null;
+    voice_count: number;
+    no_voice_cap: boolean;
+    usage: Record<string, number>;
+  }>(
+    `SELECT ${user ? "voice_day, voice_count, no_voice_cap" : "NULL::text AS voice_day, 0 AS voice_count, true AS no_voice_cap"},
+            (SELECT coalesce(jsonb_object_agg(provider, count), '{}') FROM usage WHERE day = $2
+              AND provider IN ('sarvam', 'model', 'sarvam_all', 'model_all', 'model:u' || $1::int::text)) AS usage
+       FROM (SELECT 1) one LEFT JOIN "user" ON id = $1::int`,
+    [user?.id ?? 0, day],
+  );
+  if (u) {
+    const used = (p: string) => u.usage[p] ?? 0;
+    const voiceToday = u.voice_day === day ? u.voice_count : 0;
+    // The ceiling over everyone, judges included.
+    const speechOut = used("sarvam_all") >= caps.speechAll;
+    const modelOut = used("model_all") >= caps.modelAll;
+    // Judges are not capped as testers are, only at the generous exempt numbers; others at the user and provider caps.
+    const exempt = !!user && u.no_voice_cap;
+    const capped = !!user && !u.no_voice_cap;
+    const voiceOut = user && voiceToday >= (exempt ? caps.exemptVoice : VOICE_CAP_PER_USER);
+    if (
+      speech &&
+      (speechOut || voiceOut || (capped && used("sarvam") >= PROVIDER_DAILY_CAP.sarvam))
+    ) {
+      speech = false;
+      limited = true;
+    }
+    if (
+      model &&
+      (modelOut ||
+        (capped && used("model") >= PROVIDER_DAILY_CAP.model) ||
+        (exempt && used(`model:u${user.id}`) >= caps.exemptModel))
+    ) {
+      model = false;
+      limited = true;
     }
   }
   return { speech: speech ? "sarvam" : "none", nlu: model ? "model" : "rules", limited };
 }
 
-/** Counts a spoken sentence: one for the user's day and one for the provider's day. Judge-kit users count for neither. */
+/** Counts a spoken sentence: the user's day, the all-users day, and for a capped user the provider's day. */
 export async function countSpeech(db: Db, userId: number, now: Date): Promise<void> {
   const day = istDay(now);
-  const rows = await db.query<{ id: number }>(
+  const rows = await db.query<{ no_voice_cap: boolean }>(
     `UPDATE "user" SET voice_count = CASE WHEN voice_day = $2 THEN voice_count + 1 ELSE 1 END, voice_day = $2
-      WHERE id = $1 AND NOT no_voice_cap RETURNING id`,
+      WHERE id = $1 RETURNING no_voice_cap`,
     [userId, day],
   );
-  if (rows.length > 0) await countProvider(db, "sarvam", now);
+  await countProvider(db, "sarvam_all", now);
+  if (rows[0] && !rows[0].no_voice_cap) await countProvider(db, "sarvam", now);
 }
 
-/** Adds one to a provider's counter for today, in one statement, so two requests at once add two. */
-export async function countProvider(db: Db, provider: Provider, now: Date): Promise<void> {
+/** Adds one to a counter for today, in one statement, so two requests at once add two. */
+export async function countProvider(db: Db, provider: string, now: Date): Promise<void> {
   await db.query(
     "INSERT INTO usage (day, provider, count) VALUES ($1, $2, 1) ON CONFLICT (day, provider) DO UPDATE SET count = usage.count + 1",
     [istDay(now), provider],
   );
 }
 
-/** Counts a model call for a user who has a cap; judges' calls do not count. */
+/** Counts a model call: always for the all-users day, then for a capped user's provider day or a judge's own day. */
 export async function countModel(db: Db, userId: number, now: Date): Promise<void> {
-  await db.query(
-    `INSERT INTO usage (day, provider, count)
-     SELECT $1, 'model', 1 FROM "user" WHERE id = $2 AND NOT no_voice_cap
-     ON CONFLICT (day, provider) DO UPDATE SET count = usage.count + 1`,
-    [istDay(now), userId],
+  await countProvider(db, "model_all", now);
+  const [u] = await db.query<{ no_voice_cap: boolean }>(
+    'SELECT no_voice_cap FROM "user" WHERE id = $1',
+    [userId],
   );
+  if (u) await countProvider(db, u.no_voice_cap ? `model:u${userId}` : "model", now);
 }

@@ -69,11 +69,11 @@ test("another user keeps the mic, and the next India day gives it back", async (
   assert.equal((await mode(kit, imran)).speech, "sarvam");
 });
 
-test("a judge-kit user has no cap", async () => {
+test("a judge-kit user has no tester cap (only the generous exempt and global ceilings)", async () => {
   const kit = await makeKit({ env: KEYS, seed: "all" });
   const judge = await kit.login("9000010001", "7101");
   await kit.db.query(
-    `UPDATE "user" SET voice_day = '2026-11-28', voice_count = 500 WHERE phone = '9000010001'`,
+    `UPDATE "user" SET voice_day = '2026-11-28', voice_count = 50 WHERE phone = '9000010001'`,
   );
   await kit.db.query(
     "INSERT INTO usage (day, provider, count) VALUES ('2026-11-28', 'sarvam', 99999), ('2026-11-28', 'model', 99999)",
@@ -86,7 +86,7 @@ test("a judge-kit user has no cap", async () => {
       `SELECT voice_count AS c FROM "user" WHERE phone = '9000010001'`,
     )
   )[0]?.c;
-  assert.equal(count, 500, "a judge's sentences are not counted");
+  assert.equal(count, 51, "a judge's recordings count only toward the exempt ceiling");
 });
 
 test("the provider caps hide the mic or send everyone to the rules parser", async () => {
