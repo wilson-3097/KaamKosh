@@ -251,7 +251,20 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     takeHint(req.ip, reply);
     if (deps.env.SHOW_OTP === "false") throw notFound();
     const user = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
-    if (user && user.otp !== null) return { otp: user.otp, name: user.name, role: user.role };
+    if (user && user.otp !== null) {
+      // An account made from this screen that nobody has logged in to yet (the first look was lost on the way) is
+      // still new: the screen logs it in as it would have.
+      const fresh =
+        user.name === "New user" &&
+        (await db.query("SELECT 1 FROM session WHERE user_id = $1 LIMIT 1", [user.id])).length ===
+          0;
+      return {
+        otp: user.otp,
+        name: user.name,
+        role: user.role,
+        ...(fresh ? { created: true } : {}),
+      };
+    }
     if (user || !FEATURES.includes("signup")) throw notFound();
     // A new number typed on the login screen: a solo shop of one, with a pretend OTP kept on the account, so the
     // next login finds the same code. The name is a placeholder the person can change on their profile.

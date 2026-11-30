@@ -285,9 +285,12 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
   assert.match(made.otp, /^\d{4}$/);
   const again = (await ask("9111111111")).json() as { otp: string; created?: boolean };
   assert.equal(again.otp, made.otp);
-  assert.equal(again.created, undefined);
+  assert.equal(again.created, true, "still new until someone has logged in to it");
   const session = await login(kit, "9111111111", made.otp);
   assert.equal(session.statusCode, 200);
+  const later = (await ask("9111111111")).json() as { otp: string; created?: boolean };
+  assert.equal(later.otp, made.otp);
+  assert.equal(later.created, undefined, "after a login it is an ordinary account");
   assert.equal((session.json() as { shop: { kind: string } }).shop.kind, "solo");
   const off = await makeKit({ seed: "all", env: { SHOW_OTP: "false" } });
   const hidden = await off.app.inject({
