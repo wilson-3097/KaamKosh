@@ -146,13 +146,13 @@ describe("mic explainer", () => {
   it("Allow mic asks, Type instead closes and opens the text box, scrim does nothing", async () => {
     const voice = { allowMic: vi.fn(), dismiss: vi.fn(), typeInstead: vi.fn() };
     show("permission", { value: voice });
-    expect(screen.getByText("KaamKosh Needs Your Mic")).toBeTruthy();
+    expect(screen.getByText("KaamKosh needs your mic")).toBeTruthy();
     expect(screen.getByText("Your browser will ask next.")).toBeTruthy();
     await tapScrim();
     expect(voice.dismiss).not.toHaveBeenCalled();
-    fireEvent.click(button("Allow Mic"));
+    fireEvent.click(button("Allow mic"));
     expect(voice.allowMic).toHaveBeenCalledTimes(1);
-    fireEvent.click(button("Type Instead"));
+    fireEvent.click(button("Type instead"));
     expect(voice.typeInstead).toHaveBeenCalledTimes(1);
   });
 
@@ -176,7 +176,7 @@ describe("listening", () => {
   it("the stop button and a scrim tap both stop and send", async () => {
     const voice = { stopListening: vi.fn(), dismiss: vi.fn(), cancel: vi.fn() };
     show("listening18", { value: voice });
-    fireEvent.click(button("Stop Recording"));
+    fireEvent.click(button("Stop recording"));
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
     await tapScrim();
     expect(voice.stopListening).toHaveBeenCalledTimes(2);
@@ -380,7 +380,7 @@ describe("saved facts, in the full view", () => {
     expect(screen.getByText("aage ke brake pad ghis gaye hain")).toBeTruthy();
     expect(screen.getByText("naye lagane padenge")).toBeTruthy();
     expect(screen.getByText("· not added to total")).toBeTruthy();
-    expect(screen.getByText("In Progress")).toBeTruthy();
+    expect(screen.getByText("In progress")).toBeTruthy();
   });
 
   it("a solo save: customer, finding, work, amount, Paid badge", () => {
@@ -393,7 +393,7 @@ describe("saved facts, in the full view", () => {
 
   it("a new job draws chips", () => {
     show("new_job", { detail: true });
-    expect(screen.getByText("Job 142 Made")).toBeTruthy();
+    expect(screen.getByText("Job 142 made")).toBeTruthy();
     expect(screen.getByText("New")).toBeTruthy();
   });
 });
@@ -404,7 +404,7 @@ describe("history sheets", () => {
     expect(screen.getByText("“Sharma ji ke yahan pehle kya kiya tha?”")).toBeTruthy();
     expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
     expect(screen.getByText("pankhe ka regulator badla", { selector: "span" })).toBeTruthy();
-    expect(screen.queryByText(/Earlier Visits/)).toBeNull();
+    expect(screen.queryByText(/Earlier visits/)).toBeNull();
     expect(button("OK")).toBeTruthy();
   });
 
@@ -412,7 +412,7 @@ describe("history sheets", () => {
     show("history-shop");
     expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
     expect(screen.getByText("Job 141")).toBeTruthy();
-    expect(screen.getByText("Earlier Visits · 2")).toBeTruthy();
+    expect(screen.getByText("Earlier visits · 2")).toBeTruthy();
     expect(screen.getByText("clutch plate badli")).toBeTruthy();
     expect(button("OK")).toBeTruthy();
   });

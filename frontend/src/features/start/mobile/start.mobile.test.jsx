@@ -108,11 +108,11 @@ describe("MobileLogin", () => {
     adapt({ health: () => ({ mode: "demo", version: "t", features: [] }) });
     show("/login");
     await waitFor(() => expect(screen.getByRole("button", { name: "Get OTP" })).toBeTruthy());
-    expect(screen.queryByRole("link", { name: "Sign Up" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sign up" })).toBeNull();
     cleanup();
     adapt({ health: () => ({ mode: "demo", version: "t", features: ["signup"] }) });
     show("/login");
-    expect(await screen.findByRole("link", { name: "Sign Up" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Sign up" })).toBeTruthy();
   });
 
   it("is drawn in Hindi", () => {
@@ -232,7 +232,7 @@ describe("MobileOtp", () => {
 
   it("Change number returns to the login with the number in", () => {
     show(entry);
-    fireEvent.click(screen.getByRole("link", { name: /Change Number/ }));
+    fireEvent.click(screen.getByRole("link", { name: /Change number/ }));
     expect(here.path).toBe("/login");
     expect(here.state.mobile).toBe("9000000001");
   });
@@ -241,7 +241,7 @@ describe("MobileOtp", () => {
 describe("MobileSignupName", () => {
   const fill = (name, mobile) => {
     fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: name } });
-    fireEvent.change(screen.getByLabelText(/Mobile Number/), { target: { value: mobile } });
+    fireEvent.change(screen.getByLabelText(/Mobile number/), { target: { value: mobile } });
   };
 
   it("asks for the pretend OTP and opens step 2 with everything carried", async () => {
@@ -311,7 +311,7 @@ describe("MobileSignupName", () => {
   it("restores name and number when coming back", () => {
     show({ pathname: "/signup", state: { name: "Asha", mobile: "9111111111" } });
     expect(screen.getByPlaceholderText("Name").value).toBe("Asha");
-    expect(screen.getByLabelText(/Mobile Number/).value.replace(/\s/g, "")).toBe("9111111111");
+    expect(screen.getByLabelText(/Mobile number/).value.replace(/\s/g, "")).toBe("9111111111");
   });
 
   it("Enter submits the form", async () => {
@@ -383,7 +383,7 @@ describe("MobileSignupKind", () => {
     adapt({ signupVerify });
     session.adopt.mockReturnValue({ role: "solo" });
     show(entry);
-    fireEvent.click(screen.getByRole("radio", { name: /Start a Team/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Start a team/ }));
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(signupVerify).toHaveBeenCalled());
     expect(sent().kind).toBe("team");
@@ -396,7 +396,7 @@ describe("MobileSignupKind", () => {
     adapt({ signupVerify });
     session.adopt.mockReturnValue({ role: "solo" });
     show(entry);
-    fireEvent.click(screen.getByRole("radio", { name: /Join a Team/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Join a team/ }));
     const start = screen.getByRole("button", { name: "Start" });
     expect(start.disabled).toBe(true);
     const code = screen.getByPlaceholderText("ABC-123");
@@ -421,7 +421,7 @@ describe("MobileSignupKind", () => {
       },
     });
     show(entry);
-    fireEvent.click(screen.getByRole("radio", { name: /Join a Team/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Join a team/ }));
     fireEvent.change(screen.getByPlaceholderText("ABC-123"), { target: { value: "zzz" } });
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("No team has this code. Check it again.")).toBeTruthy();
@@ -454,7 +454,7 @@ describe("MobileSignupKind", () => {
     show(entry);
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("This OTP has expired. Start again.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Start Again" }));
+    fireEvent.click(screen.getByRole("link", { name: "Start again" }));
     expect(here.path).toBe("/signup");
     expect(here.state).toEqual({ name: "Asha", mobile: "9111111111" });
   });

@@ -102,9 +102,9 @@ describe("the read-back note", () => {
 describe("its endings", () => {
   it.each([
     ["held-cancelled", "Cancelled"],
-    ["held-gave_up", "Could Not Save"],
+    ["held-gave_up", "Could not save"],
     ["held-no_answer", "Saved"],
-    ["held-drifted", "Not Saved"],
+    ["held-drifted", "Not saved"],
   ])("%s is titled %s", (name, title) => {
     show(name);
     expect(screen.getByText(title)).toBeTruthy();
@@ -116,7 +116,7 @@ describe("its endings", () => {
     cleanup();
     const voice = { submitText: vi.fn(), dismiss: vi.fn() };
     show("repeat_payment", voice);
-    fireEvent.click(button("Add Again"));
+    fireEvent.click(button("Add again"));
     expect(voice.submitText).toHaveBeenCalledTimes(1);
     expect(voice.submitText.mock.calls[0][0]).toMatch(/phir se$/);
   });
@@ -128,7 +128,7 @@ describe("a receipt", () => {
     show("receipt_correction", voice);
     const card = within(noteOf("reply"));
     expect(card.getByText(/far from/)).toBeTruthy();
-    expect(screen.queryByText("What Changed")).toBeNull();
+    expect(screen.queryByText("What changed")).toBeNull();
     expect(screen.queryByRole("button", { name: "OK" })).toBeNull();
     fireEvent.click(card.getByRole("button", { name: "Undo" }));
     expect(voice.undo).toHaveBeenCalledTimes(1);
@@ -140,15 +140,15 @@ describe("a receipt", () => {
 
   it("the small note keeps the badge beside the title", () => {
     show("heard_spans");
-    expect(within(noteOf("reply")).getByText("Part Paid")).toBeTruthy();
-    expect(screen.queryByText("Still Due")).toBeNull();
+    expect(within(noteOf("reply")).getByText("Part paid")).toBeTruthy();
+    expect(screen.queryByText("Still due")).toBeNull();
   });
 
   it("in full: before to after, the quiet note beside Undo and the next chips", () => {
     const voice = { undo: vi.fn(), submitText: vi.fn(), choose: vi.fn(), detailOpen: true };
     show("receipt_correction", voice);
     expect(noteOf("reply")).toBeNull();
-    expect(screen.getByText("What Changed")).toBeTruthy();
+    expect(screen.getByText("What changed")).toBeTruthy();
     const before = screen.getAllByText("₹2,400")[0];
     expect(before.style.textDecoration).toBe("line-through");
     expect(screen.getAllByText("₹3,000").length).toBeGreaterThan(0);
@@ -168,8 +168,8 @@ describe("a receipt", () => {
     expect(within(block).getByText("Money")).toBeTruthy();
     expect(within(block).queryByText("Job")).toBeNull();
     // The bill's lines and the badge beside the title.
-    expect(screen.getByText("Part Paid")).toBeTruthy();
-    expect(screen.getByText("Still Due")).toBeTruthy();
+    expect(screen.getByText("Part paid")).toBeTruthy();
+    expect(screen.getByText("Still due")).toBeTruthy();
   });
 });
 
@@ -191,12 +191,12 @@ describe("the dock", () => {
     fireEvent.click(screen.getByRole("radio", { name: /தமிழ்/ }));
     expect(voice.setSpeechLang).toHaveBeenCalledWith("ta");
     fireEvent.click(button("Done"));
-    expect(screen.queryByRole("heading", { name: "I Speak in" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "I speak in" })).toBeNull();
   });
 
   it("draws no chip when the server has no speech", () => {
     show("idle", { speechLangVisible: false }, <Dock />);
-    expect(screen.queryByRole("button", { name: /I Speak in/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
   });
 
   it("lists the example sentences and a tap sends one as typed", () => {

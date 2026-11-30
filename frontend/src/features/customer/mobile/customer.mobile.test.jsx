@@ -91,7 +91,7 @@ describe("MobileCustomer", () => {
     show();
     expect(await screen.findByRole("heading", { level: 1, name: "Sharma ji" })).toBeTruthy();
     expect(screen.getByText("Sector 14")).toBeTruthy();
-    expect(screen.getByText("Not Saved")).toBeTruthy();
+    expect(screen.getByText("Not saved")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change Place" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Change Phone" })).toBeTruthy();
     expect(screen.getByText(/^Place changed: Sector 12 to Sector 14, by voice, /)).toBeTruthy();
@@ -116,7 +116,7 @@ describe("MobileCustomer", () => {
   it("draws Coming up with the visit chip for a job due ahead", async () => {
     await feed();
     show();
-    await screen.findByText("Coming Up");
+    await screen.findByText("Coming up");
     expect(screen.getByText("Visit 10:00")).toBeTruthy();
     expect(screen.getByText(/^Tomorrow, /)).toBeTruthy();
   });
@@ -130,7 +130,7 @@ describe("MobileCustomer", () => {
     });
     show();
     await screen.findByText("Sector 14");
-    expect(screen.queryByText("Coming Up")).toBeNull();
+    expect(screen.queryByText("Coming up")).toBeNull();
     expect(screen.queryByText(/by voice/)).toBeNull();
   });
 

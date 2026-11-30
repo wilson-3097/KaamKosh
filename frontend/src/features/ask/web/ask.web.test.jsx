@@ -65,11 +65,11 @@ function show({ lang = "en", entry = "/ask", strict = false } = {}) {
   );
 }
 
-// what was asked before this visit sits in a left pane behind "Earlier Questions"; a tap adds a question and its answer
+// what was asked before this visit sits in a left pane behind "Earlier questions"; a tap adds a question and its answer
 const openEarlier = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: /Earlier Questions|पहले के सवाल/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Earlier questions|पहले के सवाल/ }));
   const pane = await screen.findByRole("navigation", {
-    name: /Hide Earlier Questions|पहले के सवाल छिपाएँ/,
+    name: /Hide earlier questions|पहले के सवाल छिपाएँ/,
   });
   for (const button of within(pane).getAllByRole("button")) fireEvent.click(button);
 };
@@ -185,12 +185,12 @@ describe("WebAsk", () => {
   it("opens clean: earlier questions wait in a closed left pane; a tap adds one with its answer", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 4) });
     show();
-    const button = await screen.findByRole("button", { name: "Earlier Questions (2)" });
+    const button = await screen.findByRole("button", { name: "Earlier questions (2)" });
     expect(parts()).toHaveLength(0);
-    expect(screen.queryByRole("navigation", { name: "Hide Earlier Questions" })).toBeNull();
-    expect(screen.getByText("Ask About Your Work and Money")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Hide earlier questions" })).toBeNull();
+    expect(screen.getByText("Ask about your work and money")).toBeTruthy();
     fireEvent.click(button);
-    const pane = screen.getByRole("navigation", { name: "Hide Earlier Questions" });
+    const pane = screen.getByRole("navigation", { name: "Hide earlier questions" });
     expect(parts()).toHaveLength(0);
     fireEvent.click(within(pane).getByRole("button", { name: "kis kaam se" }));
     expect(parts()).toHaveLength(2);
@@ -203,10 +203,10 @@ describe("WebAsk", () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: [] });
     const spy = vi.spyOn(api, "ask");
     show();
-    expect(await screen.findByText("Ask About Your Work and Money")).toBeTruthy();
-    expect(screen.getByText("My Best Customers")).toBeTruthy();
-    expect(screen.queryByText("Work by Technician")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Who Owes Me Money/ }));
+    expect(await screen.findByText("Ask about your work and money")).toBeTruthy();
+    expect(screen.getByText("My best customers")).toBeTruthy();
+    expect(screen.queryByText("Work by technician")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Who owes me money/ }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Kiska paisa baaki hai?" }));
   });
 
@@ -228,7 +228,7 @@ describe("WebAsk", () => {
     await openEarlier();
     const card = (await screen.findByText("Wiring earned the most.")).closest("[data-part=answer]");
     expect(within(card).getByText("Wiring")).toBeTruthy();
-    expect(within(card).getByText("MCB and Fuse")).toBeTruthy();
+    expect(within(card).getByText("MCB and fuse")).toBeTruthy();
     expect(within(card).getByText("6 jobs")).toBeTruthy();
     expect(within(card).getByText("₹4,800")).toBeTruthy();
     expect(within(card).getByRole("columnheader", { name: "Type" })).toBeTruthy();
@@ -316,7 +316,7 @@ describe("WebAsk", () => {
     await openEarlier();
     const card = (await screen.findByText("By payment.")).closest("[data-part=answer]");
     expect(within(card).getByRole("columnheader", { name: "Payment" })).toBeTruthy();
-    for (const word of ["Received", "Pending", "No Payment Noted"]) {
+    for (const word of ["Received", "Pending", "No payment noted"]) {
       expect(within(card).getByText(word)).toBeTruthy();
     }
   });
@@ -329,7 +329,7 @@ describe("WebAsk", () => {
       "[data-part=answer]",
     );
     expect(within(card).getByText("Billed")).toBeTruthy();
-    expect(within(card).getByText("My Cost")).toBeTruthy();
+    expect(within(card).getByText("My cost")).toBeTruthy();
     expect(within(card).getByText("Sep")).toBeTruthy();
     expect(within(card).getByText("Oct")).toBeTruthy();
     const heights = [...card.querySelectorAll("[data-bar=earned]")].map((b) => b.style.height);
@@ -433,7 +433,7 @@ describe("WebAsk", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(parts()).toHaveLength(0));
-    expect(screen.getByText("Ask About Your Work and Money")).toBeTruthy();
+    expect(screen.getByText("Ask about your work and money")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
     expect((await api.chat()).messages).toEqual([]);
   });
@@ -513,7 +513,7 @@ describe("WebAsk", () => {
   it("the side cards list what can and cannot be answered, and link to Hisaab", async () => {
     show();
     await box();
-    const can = screen.getByText("What I Can Answer").closest("[data-card]");
+    const can = screen.getByText("What I can answer").closest("[data-card]");
     expect(within(can).getAllByRole("listitem")).toHaveLength(8);
     expect(within(can).getByText("Advice and forecasts")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Insights" }).getAttribute("href")).toBe(
@@ -533,7 +533,7 @@ describe("WebAsk", () => {
     show();
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Ask About Your Work and Money")).toBeTruthy();
+    expect(await screen.findByText("Ask about your work and money")).toBeTruthy();
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

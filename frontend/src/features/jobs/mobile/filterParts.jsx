@@ -258,7 +258,9 @@ export function chipText(chip, t, lang, names = {}) {
   const label = t(`gap.jm.${chip.labelKey}`);
   let value = chip.valueKeys.map((key) => t(`gap.jm.${key.replace("filter.", "chip.")}`));
   if (chip.id === "status") {
-    value = chip.valueKeys.map((key) => t(`status.${key.slice("filter.status.".length)}`));
+    value = chip.valueKeys.map((key) =>
+      t(`status.${key.slice("filter.status.".length)}`).toLowerCase(),
+    );
   }
   if (chip.id === "mine") return value.join(", ");
   if (chip.id === "repeat" || chip.id === "confirmed") return value.join(", ");

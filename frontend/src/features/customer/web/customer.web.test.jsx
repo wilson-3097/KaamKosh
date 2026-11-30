@@ -80,7 +80,7 @@ describe("WebCustomer", () => {
       stats: { ...real.stats, pending: 1200 },
     });
     show("/customers/1");
-    const due = (await screen.findByText("Still Due")).parentElement;
+    const due = (await screen.findByText("Still due")).parentElement;
     expect(due.textContent).toContain("₹0");
     vi.restoreAllMocks();
   });
@@ -106,18 +106,18 @@ describe("WebCustomer", () => {
         .getAllByRole("link", { name: "Jobs" })
         .some((link) => link.getAttribute("href") === "/jobs"),
     ).toBe(true);
-    expect(screen.getByRole("button", { name: "Merge Customer" })).toBeTruthy();
-    expect(screen.getByText("Selected Job")).toBeTruthy();
-    expect(screen.getByText("As Said")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Merge customer" })).toBeTruthy();
+    expect(screen.getByText("Selected job")).toBeTruthy();
+    expect(screen.getByText("As said")).toBeTruthy();
     expect(screen.getByText("Details")).toBeTruthy();
     expect(screen.getByText("· no name needed")).toBeTruthy();
-    expect(screen.getByText("Jobs Here")).toBeTruthy();
+    expect(screen.getByText("Jobs here")).toBeTruthy();
   });
 
   it("draws the five field cards with pencils and Not said for a missing one", async () => {
     await showOpen("/customers/1");
-    await screen.findByText("Selected Job");
-    for (const label of ["Finding", "Work Done", "Amount", "Payment", "Parts Cost"]) {
+    await screen.findByText("Selected job");
+    for (const label of ["Finding", "Work done", "Amount", "Payment", "Parts cost"]) {
       expect(screen.getByRole("button", { name: `Edit ${label}` })).toBeTruthy();
     }
     expect(screen.getAllByText("Not said").length).toBeGreaterThan(0);
@@ -128,13 +128,13 @@ describe("WebCustomer", () => {
     expect(page.jobs.length).toBeGreaterThan(1);
     const [first, second] = page.jobs;
     show(`/customers/1?job=${second.id}`);
-    await screen.findByText("Selected Job");
+    await screen.findByText("Selected job");
     await waitFor(() =>
       expect(document.querySelector("[data-selected-job]")?.getAttribute("data-selected-job")).toBe(
         String(second.id),
       ),
     );
-    const table = screen.getByRole("table", { name: "Jobs Here" });
+    const table = screen.getByRole("table", { name: "Jobs here" });
     const firstRow = table.querySelector(`tr[data-job="${first.id}"] a`);
     fireEvent.click(firstRow);
     expect(screen.getByTestId("where").textContent).toBe(`/customers/1?job=${first.id}`);
@@ -169,7 +169,7 @@ describe("WebCustomer", () => {
 
   it("merges into another customer after a confirm step", async () => {
     show("/customers/1");
-    fireEvent.click(await screen.findByRole("button", { name: "Merge Customer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Merge customer" }));
     const dialog = await screen.findByRole("dialog");
     const choice = await waitFor(() => {
       const found = within(dialog)
@@ -189,7 +189,7 @@ describe("WebCustomer", () => {
   it("shows the refusal line in the merge dialog", async () => {
     vi.spyOn(api, "mergeCustomer").mockRejectedValue({ code: "not_found" });
     show("/customers/1");
-    fireEvent.click(await screen.findByRole("button", { name: "Merge Customer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Merge customer" }));
     const dialog = await screen.findByRole("dialog");
     const choice = await waitFor(() => {
       const found = within(dialog)
@@ -207,28 +207,28 @@ describe("WebCustomer", () => {
 
   it("never opens the pane by default", async () => {
     show("/customers/1");
-    await screen.findByText("Jobs Here");
-    expect(screen.queryByRole("complementary", { name: "Selected Job" })).toBeNull();
+    await screen.findByText("Jobs here");
+    expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull();
   });
 
   it("tints no row by default; a click opens the pane and the X closes it", async () => {
     show("/customers/1");
-    await screen.findByText("Jobs Here");
+    await screen.findByText("Jobs here");
     const rows = document.querySelectorAll("tr[data-job]");
     const tint = (r) => r.querySelector("td").style.background;
     expect(tint(rows[0])).toBe(tint(rows[1]));
     fireEvent.click(within(rows[1]).getAllByRole("cell")[1]);
-    await screen.findByRole("complementary", { name: "Selected Job" });
+    await screen.findByRole("complementary", { name: "Selected job" });
     expect(tint(rows[0])).not.toBe(tint(rows[1]));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "Selected Job" })).toBeNull(),
+      expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull(),
     );
   });
 
   it("draws the pane's bill once: one breakdown table, with the Profit line", async () => {
     await showOpen("/customers/1");
-    const pane = await screen.findByRole("complementary", { name: "Selected Job" });
+    const pane = await screen.findByRole("complementary", { name: "Selected job" });
     await waitFor(() => expect(pane.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1));
     expect(pane.querySelectorAll('[data-part="profit"]')).toHaveLength(1);
     expect(within(pane).getAllByText("Total").length).toBeGreaterThan(0);
@@ -242,9 +242,9 @@ describe("WebCustomer", () => {
     const id = (await api.customer(1)).jobs[0].id;
     const fields = [
       ["Finding", "capacitor gone", "finding", "capacitor gone"],
-      ["Work Done", "replaced it", "work_done", "replaced it"],
+      ["Work done", "replaced it", "work_done", "replaced it"],
       ["Amount", "1250", "amount", 1250],
-      ["Parts Cost", "300", "parts_cost", 300],
+      ["Parts cost", "300", "parts_cost", 300],
     ];
     for (const [label, typed, field, value] of fields) {
       fireEvent.click(await screen.findByRole("button", { name: `Edit ${label}` }));
@@ -253,13 +253,13 @@ describe("WebCustomer", () => {
       await waitFor(() => expect(edit).toHaveBeenLastCalledWith(id, { field, value }));
       await waitFor(() => expect(screen.queryByRole("textbox", { name: label })).toBeNull());
       // the pane stays open and the mic is never touched
-      expect(screen.getByRole("complementary", { name: "Selected Job" })).toBeTruthy();
+      expect(screen.getByRole("complementary", { name: "Selected job" })).toBeTruthy();
     }
     fireEvent.click(screen.getByRole("button", { name: "Edit Payment" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Payment" }), {
       target: { value: "part" },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Received Now (₹)" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Received now (₹)" }), {
       target: { value: "400" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -294,7 +294,7 @@ describe("WebCustomer", () => {
     fireEvent.submit(again.closest("form"));
     expect((await screen.findByRole("alert")).textContent).toBe("This job is closed.");
     expect(screen.getByRole("textbox", { name: "Finding" })).toBeTruthy();
-    expect(screen.getByRole("complementary", { name: "Selected Job" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Selected job" })).toBeTruthy();
   });
 
   it("deletes the job from the pane after a confirm and closes the pane", async () => {
@@ -305,9 +305,9 @@ describe("WebCustomer", () => {
     });
     await showOpen("/customers/1");
     const id = (await api.customer(1)).jobs[0].id;
-    fireEvent.click(await screen.findByRole("button", { name: "Delete Job" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete job" }));
     expect(remove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Yes, Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(id));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/customers/1"));
   });
@@ -329,13 +329,13 @@ describe("WebCustomer", () => {
     vi.spyOn(api, "job").mockRejectedValue({ code: "not_found" });
     show(`/customers/1?job=${second.id}`);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/customers/1"));
-    expect(screen.queryByText("Selected Job")).toBeNull();
+    expect(screen.queryByText("Selected job")).toBeNull();
     vi.restoreAllMocks();
   });
 
   it("draws a failed line with Retry in the merge dialog when customers cannot load", async () => {
     show("/customers/1");
-    const open = await screen.findByRole("button", { name: "Merge Customer" });
+    const open = await screen.findByRole("button", { name: "Merge customer" });
     vi.spyOn(api, "jobs").mockRejectedValue({ code: "network" });
     fireEvent.click(open);
     const dialog = await screen.findByRole("dialog");
@@ -404,10 +404,10 @@ describe("WebCustomer gap additions", () => {
     show("/customers/1");
     expect(await screen.findByText("Details")).toBeTruthy();
     expect(screen.getByText("Sector 14")).toBeTruthy();
-    expect(screen.getByText("Not Saved")).toBeTruthy();
-    expect(screen.getByText("Coming Up")).toBeTruthy();
+    expect(screen.getByText("Not saved")).toBeTruthy();
+    expect(screen.getByText("Coming up")).toBeTruthy();
     expect(screen.getAllByText("Visit 10:00").length).toBeGreaterThan(0);
-    expect(screen.getByRole("columnheader", { name: "Work, as Said" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Work, as said" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
     vi.restoreAllMocks();
   });
@@ -437,7 +437,7 @@ describe("WebSoloJob", () => {
       job: { ...real.job, customer_id: null, customer: null },
     });
     show(`/jobs/${jobs[0].id}`);
-    expect(await screen.findByText("Selected Job")).toBeTruthy();
+    expect(await screen.findByText("Selected job")).toBeTruthy();
     expect(
       screen
         .getAllByRole("link", { name: "Jobs" })
@@ -454,7 +454,7 @@ describe("WebSoloJob", () => {
     await waitFor(() =>
       expect(screen.getByTestId("where").textContent).toBe(`/customers/1?job=${jobs[1].id}`),
     );
-    expect(await screen.findByRole("complementary", { name: "Selected Job" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "Selected job" })).toBeTruthy();
   });
 
   it("keeps a customer's only job on its own page, with the bill breakdown and no pane", async () => {
@@ -462,7 +462,7 @@ describe("WebSoloJob", () => {
     show(`/jobs/${loner.jobs[0].id}`);
     expect(await screen.findByText("Bill")).toBeTruthy();
     expect(document.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
-    expect(screen.queryByRole("complementary", { name: "Selected Job" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull();
     expect(screen.getByTestId("where").textContent).toBe(`/jobs/${loner.jobs[0].id}`);
     // a visit to /customers/:id?job= for that customer lands on the job page too
     cleanup();
@@ -480,7 +480,7 @@ describe("WebSoloJob", () => {
       expect(found).toBeTruthy();
       return found;
     });
-    expect(screen.queryByRole("complementary", { name: "Selected Job" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull();
     fireEvent.click(within(row).getAllByRole("cell")[1]);
     await waitFor(() =>
       expect(screen.getByTestId("where").textContent).toBe(`/jobs/${loner.jobs[0].id}`),

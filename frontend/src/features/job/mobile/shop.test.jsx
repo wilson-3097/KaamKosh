@@ -61,7 +61,7 @@ describe("MobileShopJobs", () => {
       return found;
     });
     await waitFor(() =>
-      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Job Cards"),
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Job cards"),
     );
     const all = container.querySelectorAll("a[data-job]");
     expect(all.length).toBeGreaterThan(1);
@@ -105,7 +105,7 @@ describe("MobileShopJob", () => {
     expect(screen.getAllByText("Paid").length).toBeGreaterThan(0);
     expect(screen.getByText("Updates")).toBeTruthy();
     expect(screen.getByText("Opened the job card")).toBeTruthy();
-    expect(screen.getByText("Employer Attested")).toBeTruthy();
+    expect(screen.getByText("Employer attested")).toBeTruthy();
     expect(screen.getByText(/Only Meena can change this job now/)).toBeTruthy();
     expect(container.querySelector('[data-update="confirmed"]')).toBeTruthy();
     // technician: nothing to press on a request
@@ -119,7 +119,7 @@ describe("MobileShopJob", () => {
     expect(document.querySelector('[data-section="bill"]')).toBeNull();
     expect(document.querySelector('[data-section="finding"]')).toBeNull();
     expect(screen.queryByRole("img", { name: "Paid" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Send Bill" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send bill" })).toBeNull();
     // the updates open by themselves for a technician; the details row opens on a tap
     expect(screen.getByRole("button", { name: /^Updates/ }).getAttribute("aria-expanded")).toBe(
       "true",
@@ -147,7 +147,7 @@ describe("MobileShopJob", () => {
   it("shows a pending cost request with No and OK only to the manager", async () => {
     await as("raju");
     const first = show("/jobs/139");
-    await screen.findByText("Cost Request");
+    await screen.findByText("Cost request");
     expect(screen.queryByRole("button", { name: "No" })).toBeNull();
     expect(screen.queryByRole("button", { name: "OK" })).toBeNull();
     first.unmount();
@@ -177,10 +177,10 @@ describe("MobileShopJob", () => {
     show("/jobs/139", { state: { decide: request.id, from: "home" }, voice: { present } });
     expect(await screen.findByText("Why not?")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Home", hidden: true })).toBeTruthy();
-    for (const word of ["Customer Said No", "Amount Is Wrong", "Not Needed", "Cancel"]) {
+    for (const word of ["Customer said no", "Amount is wrong", "Not needed", "Cancel"]) {
       expect(screen.getByRole("button", { name: word })).toBeTruthy();
     }
-    fireEvent.click(screen.getByRole("button", { name: "Amount Is Wrong" }));
+    fireEvent.click(screen.getByRole("button", { name: "Amount is wrong" }));
     await waitFor(() => expect(screen.getByText("HOME PAGE")).toBeTruthy());
     expect(spy).toHaveBeenCalledWith(request.id, { decision: "no", reason: "wrong_amount" });
     expect(present).toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe("MobileShopJob", () => {
     const detail = await api.job(139);
     const request = detail.timeline.find((i) => i.kind === "cost_request");
     show("/jobs/139", { state: { decide: request.id, from: "home" } });
-    await screen.findByText("Cost Request");
+    await screen.findByText("Cost request");
     expect(screen.queryByText("Why not?")).toBeNull();
   });
 
@@ -213,7 +213,7 @@ describe("MobileShopJob", () => {
     await api.decide(request.id, { decision: "no", reason: "not_needed" });
     show("/jobs/139");
     expect(await screen.findByText(/sent back by Meena/)).toBeTruthy();
-    expect(screen.getByText(/Not Needed/)).toBeTruthy();
+    expect(screen.getByText(/Not needed/)).toBeTruthy();
   });
 
   it("shows the approved note, the estimate meta, a corrected amount, a removed update and a payment note", async () => {
@@ -263,9 +263,9 @@ describe("MobileShopJob", () => {
 
   it("each of the three reasons sends no with that reason", async () => {
     for (const [label, reason] of [
-      ["Customer Said No", "customer_refused"],
-      ["Amount Is Wrong", "wrong_amount"],
-      ["Not Needed", "not_needed"],
+      ["Customer said no", "customer_refused"],
+      ["Amount is wrong", "wrong_amount"],
+      ["Not needed", "not_needed"],
     ]) {
       freshWorld();
       await as("meena");
@@ -326,6 +326,6 @@ describe("MobileShopJob", () => {
   it("a job that is not there goes back to the list", async () => {
     await as("raju");
     show("/jobs/99999");
-    expect(await screen.findByRole("heading", { name: "Job Cards" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Job cards" })).toBeTruthy();
   });
 });

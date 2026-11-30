@@ -18,11 +18,11 @@ export default {
     "w.voice.saving": "Save हो रहा है…",
   },
   en: {
-    "w.voice.mic.title": "KaamKosh Needs Your Mic",
+    "w.voice.mic.title": "KaamKosh needs your mic",
     "w.voice.mic.body":
       "So you can say your work instead of typing it. It listens only after you click the mic or press Space, and this panel always shows when it is listening. Your browser will ask next.",
-    "w.voice.mic.type": "Type Instead",
-    "w.voice.mic.allow": "Allow Mic",
+    "w.voice.mic.type": "Type instead",
+    "w.voice.mic.allow": "Allow mic",
     "w.voice.listening": "Listening",
     "w.voice.left": "{n} s left · stops by itself at 30 s",
     "w.voice.stop.before": "Click or press ",

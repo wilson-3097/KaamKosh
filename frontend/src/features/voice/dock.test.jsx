@@ -97,10 +97,10 @@ describe("VoiceDock", () => {
 
   it("draws the text box when the person chose to type", () => {
     const { container } = show(<Dock />, { name: "type" });
-    const field = screen.getByRole("textbox", { name: "Type One Sentence" });
+    const field = screen.getByRole("textbox", { name: "Type one sentence" });
     expect(field.getAttribute("placeholder")).toBe("Whose job, what you did, how much");
     expect(document.activeElement).toBe(field);
-    expect(screen.getByRole("button", { name: "Speak Instead" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speak instead" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByText(/Mic won’t work here/)).toBeNull();
     expect(container.querySelector('[data-dock="type"]')).not.toBeNull();
@@ -157,7 +157,7 @@ describe("VoiceDock", () => {
   it("Speak instead closes the box then listens", () => {
     const voice = { closeTyping: vi.fn(), startListening: vi.fn() };
     show(<Dock />, { name: "type", value: voice });
-    fireEvent.click(screen.getByRole("button", { name: "Speak Instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speak instead" }));
     expect(voice.closeTyping.mock.invocationCallOrder[0]).toBeLessThan(
       voice.startListening.mock.invocationCallOrder[0],
     );
@@ -178,7 +178,7 @@ describe("VoiceDock", () => {
     const voice = { closeTyping: vi.fn() };
     show(<Dock />, { name: "nomic", value: voice });
     expect(screen.getByText("Mic won’t work here, please type.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Speak Instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Speak instead" })).toBeNull();
     expect(document.activeElement).not.toBe(box());
     fireEvent.blur(box(), { relatedTarget: null });
     expect(voice.closeTyping).not.toHaveBeenCalled();
@@ -190,7 +190,7 @@ describe("VoiceDock", () => {
       value: { micAvailable: true, micBlocked: true, inputMode: "text" },
     });
     expect(screen.getByText("Mic won’t work here, please type.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Speak Instead" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Speak instead" })).toBeNull();
   });
 
   it("draws the voice note first, right above the controls, in the resting dock and in the text dock", () => {
@@ -223,7 +223,7 @@ describe("VoicePanel", () => {
   it("draws the ready panel", () => {
     show(<VoicePanel />);
     expect(screen.getByRole("region", { name: "Voice" })).toBeTruthy();
-    expect(screen.getByText("Speak or Type")).toBeTruthy();
+    expect(screen.getByText("Speak or type")).toBeTruthy();
     const silent = screen.getByText("Silent here");
     expect(silent.closest("[title]").getAttribute("title")).toBe(
       "Replies are shown, not spoken, on a wide screen; the read-back before saving is spoken",

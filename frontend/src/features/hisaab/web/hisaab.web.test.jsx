@@ -59,35 +59,35 @@ function show({ lang = "en", path = "/hisaab" } = {}) {
   );
 }
 
-const period6 = () => screen.getByRole("button", { name: "Last 6 Months" });
-const chooseDates = () => screen.getByRole("button", { name: "Choose Dates" });
+const period6 = () => screen.getByRole("button", { name: "Last 6 months" });
+const chooseDates = () => screen.getByRole("button", { name: "Choose dates" });
 
 describe("WebHisaab", () => {
   it("solo: four figures from the answer, a subtitle with the range, regular customers", async () => {
     await as("imran");
     const data = await api.hisaab();
     show();
-    expect(await screen.findByText("Total Billed")).toBeTruthy();
+    expect(await screen.findByText("Total billed")).toBeTruthy();
     expect(screen.getAllByText(money(data.totals.billed)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(money(data.totals.profit)).length).toBeGreaterThan(0);
-    expect(screen.getByText("Total Cost")).toBeTruthy();
-    expect(screen.getByText("Total Profit")).toBeTruthy();
+    expect(screen.getByText("Total cost")).toBeTruthy();
+    expect(screen.getByText("Total profit")).toBeTruthy();
     expect(screen.getByText(/counted from saved jobs$/)).toBeTruthy();
     // The label of the tile and the legend of the chart.
-    expect(screen.getAllByText("My Cost").length).toBeGreaterThan(0);
-    expect(screen.getByText("Regular Customers")).toBeTruthy();
-    expect(screen.queryByText("Jobs by Technician")).toBeNull();
+    expect(screen.getAllByText("My cost").length).toBeGreaterThan(0);
+    expect(screen.getByText("Regular customers")).toBeTruthy();
+    expect(screen.queryByText("Jobs by technician")).toBeNull();
     // The side column: the Ask panel and the pending money card of a solo worker.
-    expect(screen.getAllByText("Pending Money").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("Pending money").length).toBeGreaterThan(1);
     expect(screen.getByRole("button", { name: "Pichhle mahine kitna kamaya?" })).toBeTruthy();
   });
 
   it("manager: the shop in the subtitle, technicians, no pending money card", async () => {
     await as("meena");
     show();
-    expect(await screen.findByText("Jobs by Technician")).toBeTruthy();
+    expect(await screen.findByText("Jobs by technician")).toBeTruthy();
     expect(screen.getByText(/^Meena Service Centre · /)).toBeTruthy();
-    expect(screen.queryByText("Regular Customers")).toBeNull();
+    expect(screen.queryByText("Regular customers")).toBeNull();
     expect(screen.queryByText(/counted from saved jobs/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Received/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Is mahine kisne kitne job kiye?" })).toBeTruthy();
@@ -96,12 +96,12 @@ describe("WebHisaab", () => {
   it("the pending tile links to Jobs filtered for a solo worker and to Home for a manager", async () => {
     await as("imran");
     const first = show();
-    const link = await screen.findByRole("link", { name: /Pending Money/ });
+    const link = await screen.findByRole("link", { name: /Pending money/ });
     expect(link.getAttribute("href")).toBe("/jobs?filter=pending");
     first.unmount();
     await as("meena");
     show();
-    expect((await screen.findByRole("link", { name: /Pending Money/ })).getAttribute("href")).toBe(
+    expect((await screen.findByRole("link", { name: /Pending money/ })).getAttribute("href")).toBe(
       "/home",
     );
   });
@@ -109,7 +109,7 @@ describe("WebHisaab", () => {
   it("the period filter is Last 6 months or Choose dates, and the last 6 months is the default", async () => {
     await as("imran");
     show();
-    await screen.findByText("Total Billed");
+    await screen.findByText("Total billed");
     expect(period6().getAttribute("aria-pressed")).toBe("true");
     expect(chooseDates().getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByLabelText("From")).toBeNull();
@@ -119,7 +119,7 @@ describe("WebHisaab", () => {
     await as("imran");
     const spy = vi.spyOn(api, "hisaab");
     show();
-    await screen.findByText("Total Billed");
+    await screen.findByText("Total billed");
     fireEvent.click(chooseDates());
     const from = await screen.findByLabelText("From");
     fireEvent.change(from, { target: { value: "2026-10-05" } });
@@ -135,7 +135,7 @@ describe("WebHisaab", () => {
     await as("imran");
     const spy = vi.spyOn(api, "hisaab");
     show({ path: "/hisaab?from=2026-10-05&to=2026-11-10" });
-    await screen.findByText("Total Billed");
+    await screen.findByText("Total billed");
     expect(chooseDates().getAttribute("aria-pressed")).toBe("true");
     await waitFor(() =>
       expect(spy).toHaveBeenCalledWith(
@@ -152,10 +152,10 @@ describe("WebHisaab", () => {
       arg?.from === "2026-10-05" ? new Promise(() => {}) : real(arg),
     );
     show({ path: "/hisaab?from=2026-06-01&to=2026-11-10" });
-    await screen.findByText("Total Billed");
+    await screen.findByText("Total billed");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-05" } });
     await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeTruthy());
-    expect(screen.getByText("Total Billed")).toBeTruthy();
+    expect(screen.getByText("Total billed")).toBeTruthy();
   });
 
   it("a malformed or future range in the address is ignored", async () => {
@@ -166,7 +166,7 @@ describe("WebHisaab", () => {
       "from=2026-11-05&to=2026-11-01",
     ]) {
       const view = show({ path: `/hisaab?${bad}` });
-      await screen.findByText("Total Billed");
+      await screen.findByText("Total billed");
       expect(period6().getAttribute("aria-pressed")).toBe("true");
       view.unmount();
     }
@@ -176,7 +176,7 @@ describe("WebHisaab", () => {
     await as("imran");
     const data = await api.hisaab();
     show();
-    await screen.findByText("Total Billed");
+    await screen.findByText("Total billed");
     const months = data.totals.months;
     const biggest = Math.max(...months.map((m) => m.billed));
     const bars = (kind) =>
@@ -192,7 +192,7 @@ describe("WebHisaab", () => {
     await as("meena");
     const data = await api.hisaab();
     show();
-    const table = (await screen.findByText("Work by Type")).closest("[data-card]");
+    const table = (await screen.findByText("Work by type")).closest("[data-card]");
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(data.work_types.length);
     const labels = {
@@ -200,13 +200,13 @@ describe("WebHisaab", () => {
       clutch_gears: "Clutch",
       brakes: "Brakes",
       battery_electrical: "Battery",
-      other: "Other Work",
+      other: "Other work",
     };
     data.work_types.forEach((w, i) => {
-      expect(within(rows[i]).getByText(labels[w.type] ?? "Other Work")).toBeTruthy();
+      expect(within(rows[i]).getByText(labels[w.type] ?? "Other work")).toBeTruthy();
       expect(within(rows[i]).getByText(money(w.value))).toBeTruthy();
     });
-    expect(within(table).getAllByText("Other Work").length).toBeLessThanOrEqual(1);
+    expect(within(table).getAllByText("Other work").length).toBeLessThanOrEqual(1);
     const top = Math.max(...data.work_types.map((w) => w.value));
     const widest = [...table.querySelectorAll("td div div div")].filter(
       (d) => d.style.width === "100%",
@@ -217,12 +217,12 @@ describe("WebHisaab", () => {
   it("the people table follows people.kind: customers for a solo worker, technicians for a manager", async () => {
     await as("imran");
     const first = show();
-    const card = (await screen.findByText("Regular Customers")).closest("[data-card]");
+    const card = (await screen.findByText("Regular customers")).closest("[data-card]");
     expect(within(card).getByRole("columnheader", { name: "Customer" })).toBeTruthy();
     first.unmount();
     await as("meena");
     show();
-    const tech = (await screen.findByText("Jobs by Technician")).closest("[data-card]");
+    const tech = (await screen.findByText("Jobs by technician")).closest("[data-card]");
     expect(within(tech).getByRole("columnheader", { name: "Technician" })).toBeTruthy();
     expect(within(tech).getByText("Raju")).toBeTruthy();
   });
@@ -241,7 +241,7 @@ describe("WebHisaab", () => {
       },
     });
     show();
-    const card = (await screen.findByText("Regular Customers")).closest("[data-card]");
+    const card = (await screen.findByText("Regular customers")).closest("[data-card]");
     const rows = within(card).getAllByRole("row");
     expect(within(rows[0]).getByRole("columnheader", { name: "Profit" })).toBeTruthy();
     expect(within(rows[1]).getByText("₹2,000")).toBeTruthy();
@@ -308,7 +308,7 @@ describe("WebHisaab", () => {
     show();
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Total Billed")).toBeTruthy();
+    expect(await screen.findByText("Total billed")).toBeTruthy();
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 

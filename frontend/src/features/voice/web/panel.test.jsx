@@ -57,16 +57,16 @@ describe("the mic dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
     show(<MicPermissionDialog />, { name: "permission" });
-    const dialog = screen.getByRole("dialog", { name: "KaamKosh Needs Your Mic" });
+    const dialog = screen.getByRole("dialog", { name: "KaamKosh needs your mic" });
     expect(within(dialog).getByText(/Your browser will ask next/)).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Type Instead" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Allow Mic" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Type instead" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Allow mic" })).toBeTruthy();
   });
 
   it("Allow mic opens the mic", () => {
     const voice = { allowMic: vi.fn(), dismiss: vi.fn() };
     show(<MicPermissionDialog />, { name: "permission", value: voice });
-    fireEvent.click(screen.getByRole("button", { name: "Allow Mic" }));
+    fireEvent.click(screen.getByRole("button", { name: "Allow mic" }));
     expect(voice.allowMic).toHaveBeenCalledTimes(1);
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
@@ -81,7 +81,7 @@ describe("the mic dialog", () => {
       </>,
       { name: "permission", value: voice },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Type Instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Type instead" }));
     expect(voice.typeInstead).toHaveBeenCalledTimes(1);
     // The loop moves on: the dialog goes, then the keyboard goes to the text box.
     view.rerender(
@@ -329,7 +329,7 @@ describe("the reply card", () => {
   it("opens the job a history answer is about", () => {
     const voice = { dismiss: vi.fn() };
     show(<VoicePanel />, { name: "history-shop", value: voice });
-    fireEvent.click(screen.getByRole("button", { name: /^Open Job \d+/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open job \d+/ }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("where").textContent).toMatch(/^\/jobs\/\d+$/);
     // The question as heard is above the head.
