@@ -121,3 +121,37 @@ test("more paid than the bill, or the speaker paying, is not read as money recei
   ])
     assert.equal(parse(say, SOLO_CTX).paid_now, undefined, say);
 });
+
+test("the payment said first, before the tasks (30 Nov)", () => {
+  for (const say of [
+    "Rathi ji, 1500 advance mila. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250.",
+    "He paid 1,500 advance. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250.",
+    "Rathi ji. He paid 1500. Fan swapped, 1200, parts 700. New MCB, 450, parts 250.",
+    "Rathi ji, unhone 1500 diye. Fan swapped, 1200, parts 700. New MCB, 450, parts 250.",
+  ]) {
+    const u = parse(say, SOLO_CTX);
+    assert.equal(u.intent, "update_job", say);
+    assert.equal(u.fields.amount, 1650, say);
+    assert.equal(u.paid_now, 1500, say);
+    assert.equal(u.fields.parts_cost, 950, say);
+    assert.deepEqual(
+      u.items,
+      [
+        { description: "Fan swapped", amount: 1200 },
+        { description: "New MCB", amount: 450 },
+      ],
+      say,
+    );
+    assert.equal(u.fields.work_done, "Fan swapped, New MCB", say);
+  }
+  // a bare amount first is not said to be money received: held, never guessed
+  const bare = parse(
+    "Rathi ji, 1500. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250.",
+    SOLO_CTX,
+  );
+  assert.equal(bare.paid_now, undefined);
+  assert.equal(
+    parse("I paid 500. Fan swapped, 1200, parts 700. New MCB, 450, parts 250.", SOLO_CTX).paid_now,
+    undefined,
+  );
+});

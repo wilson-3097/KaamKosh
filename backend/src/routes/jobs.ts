@@ -122,7 +122,8 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       // finished and not yet confirmed: the manager's own queue
       awaiting_ok: (j) => req.auth.role === "manager" && j.status === "completed" && !j.confirmed,
       this_week: (j) => dayKey(j.at) >= weekFrom,
-      mine: (j) => j.status !== "completed" && j.assignee === me,
+      // every job given to me, done ones too: the same jobs the "Mine only" list shows, so the tab count matches it
+      mine: (j) => j.assignee === me,
     };
     const counts = Object.fromEntries(TABS.map((t) => [t, all.filter(is[t]).length])) as Record<
       Tab,

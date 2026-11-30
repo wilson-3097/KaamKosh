@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, money } from "@/lib/format.js";
 import { EmptyLine, FailedLine, LoadFailed, LoadingBlock } from "./homeParts.jsx";
 import ReasonMenu from "./ReasonMenu.jsx";
@@ -49,7 +49,7 @@ function CostRequestRow({ request, menuOpen, onMenu, onApprove, onRefuse, busy, 
         <div style={TEXT}>
           <span style={LINE_1}>
             <span style={NUMBER}>{job.number}</span>
-            {` ${t("w.home.cost.by", { what, name: request.author, time: clock24(request.at) })}`}
+            {` ${t("w.home.cost.by", { what, name: pickField(lang, request, "author"), time: clock24(request.at) })}`}
           </span>
           <span style={LINE_2}>{`“${pickLine(lang, request.text)}”`}</span>
         </div>

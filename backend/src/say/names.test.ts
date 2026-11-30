@@ -96,3 +96,35 @@ test("sameLoose: one consonant off also needs the vowels to agree (Madhuri is no
   assert.equal(sameLoose("Madhuri", "Mishra"), false);
   assert.equal(sameLoose("Kamran", "Kamraz"), true);
 });
+
+test("sameStrict: a name in Devanagari is the same customer typed in Latin, either way round (30 Nov)", () => {
+  const latin = (name: string) => ({ name, spoken: null });
+  for (const [said, name] of [
+    ["राठी जी", "Rathi ji"],
+    ["वर्मा जी", "Verma ji"],
+    ["शर्मा जी", "Sharma ji"],
+    ["इकबाल जी", "Iqbal ji"],
+    ["मेहता जी", "Mehta ji"],
+    ["सिंह जी", "Singh ji"],
+    ["राठौड़ जी", "Rathod ji"],
+  ] as const)
+    assert.equal(sameStrict(said, latin(name)), true, `${said} / ${name}`);
+  // the stored record kept the script: a Latin spelling of it finds it
+  assert.equal(sameStrict("Verma ji", { name: "Varma ji", spoken: "वर्मा जी" }), true);
+  assert.equal(sameStrict("Iqbal ji", { name: "Ikabal ji", spoken: "इकबाल जी" }), true);
+  assert.equal(sameStrict("Mehta", { name: "Mehata", spoken: "मेहता" }), true);
+  // different names stay apart
+  for (const [said, name] of [
+    ["राठी जी", "Rathod ji"],
+    ["राठौड़ जी", "Rathi ji"],
+    ["शर्मा जी", "Verma ji"],
+    ["वर्मा जी", "Sharma ji"],
+    ["सिन्हा जी", "Singh ji"],
+    ["सिंह जी", "Sinha ji"],
+    ["राणा जी", "Rane ji"],
+    ["मोहिते जी", "Mehta ji"],
+  ] as const)
+    assert.equal(sameStrict(said, latin(name)), false, `${said} / ${name}`);
+  assert.equal(sameStrict("Rathod ji", { name: "Rathi ji", spoken: "राठी जी" }), false);
+  assert.equal(sameStrict("Sinha", { name: "Singh", spoken: "सिंह" }), false);
+});

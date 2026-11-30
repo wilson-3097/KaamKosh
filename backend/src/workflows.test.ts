@@ -1110,9 +1110,20 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   const monday = await at("2026-11-29T18:31:00.000Z"); // Monday 00:01: a new week, the same month
   assert.deepEqual(monday.weeks[3], { from: "2026-11-30", to: "2026-12-06", earned: 0 });
   assert.equal(monday.month, "2026-11");
-  const december = await at("2026-11-30T18:31:00.000Z"); // 1 Dec 00:01
+  // 1 Dec 00:01 and 2 Dec: the first 7 days show the last 30 days, as Insights and Ask answer "this month"
+  const first = await at("2026-11-30T18:31:00.000Z"); // 2 Nov to 1 Dec: all of November's eleven
   assert.deepEqual(
-    [december.month, december.received, december.jobs, december.pending],
+    [first.month, first.received, first.jobs, first.pending],
+    ["2026-12", 13550, 11, 10800],
+  );
+  const second = await at("2026-12-02T06:00:00.000Z"); // 3 Nov to 2 Dec: the job done on 2 Nov drops out
+  assert.deepEqual(
+    [second.month, second.received, second.jobs, second.pending],
+    ["2026-12", 13100, 10, 10800],
+  );
+  const eighth = await at("2026-12-08T06:00:00.000Z"); // the 8th: back to the calendar month
+  assert.deepEqual(
+    [eighth.month, eighth.received, eighth.jobs, eighth.pending],
     ["2026-12", 0, 0, 10800],
   );
 });

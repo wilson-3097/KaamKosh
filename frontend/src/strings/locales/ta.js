@@ -235,6 +235,7 @@ export default {
   "reply.title.which_job": "எந்த ஜாப்?",
   "reply.title.ask": "கேளுங்கள்",
   "reply.title.removed": "நீக்கப்பட்டது",
+  "reply.title.update_removed": "நீக்கப்பட்டது",
   "reply.title.restored": "திரும்ப வந்துவிட்டது",
   "reply.title.confirmed": "உறுதியானது",
   "reply.title.done": "முடிந்தது",

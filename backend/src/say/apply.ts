@@ -2145,7 +2145,12 @@ function moneyOf(jobs: JobSummary[], now: Date): Money {
   const today = istDay(now);
   const month = today.slice(0, 7);
   const doneOn = (j: JobSummary) => (j.completed_at ? istDay(new Date(j.completed_at)) : null);
-  const thisMonth = jobs.filter((j) => doneOn(j)?.startsWith(month));
+  // Same rule as Insights and Ask: in the first 7 days of a month, "this month" is the last 30 days.
+  const from = Number(today.slice(8)) <= 7 ? addDays(today, -29) : `${month}-01`;
+  const thisMonth = jobs.filter((j) => {
+    const d = doneOn(j);
+    return d !== null && d >= from && d <= today;
+  });
   const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
   const weeks = [3, 2, 1, 0].map((k) => {
     const from = addDays(monday, -7 * k);

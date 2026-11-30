@@ -186,6 +186,7 @@ export function costRequestsOf(details) {
         updateId: item.id,
         job: detail.job,
         author: item.author,
+        author_hi: item.author_hi,
         at: item.at,
         text: item.text,
         amount: item.amount,

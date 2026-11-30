@@ -140,7 +140,7 @@ export default function MobileHome() {
                 said: pickLine(lang, request.text),
                 meta:
                   t("m.home.costMeta", {
-                    name: request.author,
+                    name: pickField(lang, request, "author"),
                     amount: money(request.amount ?? 0),
                   }) + (request.job.status === "waiting_parts" ? "" : t("m.home.costNotWaiting")),
               }}

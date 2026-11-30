@@ -126,70 +126,106 @@ function readPerTask(tokens: Tok[], nums: Num[], remove: Set<number>): Multi | n
   const k = (nums.length - 1) / 2;
   if (nums.length < 5 || !Number.isInteger(k)) return null;
   if (tokens.some((_, i) => matchAt(tokens, i, BLOCK) > 0)) return null;
-  const drop = new Set<number>();
   const cur = (n: Num) => matchAt(tokens, n.end, CURRENCY);
-  const dropNum = (n: Num) => {
-    for (let i = n.start; i < n.end + cur(n); i++) drop.add(i);
+  // the received words after an amount ("diye", "advance mila", "cash"): how many tokens they take
+  const payTail = (at: number): number => {
+    let tail = 0;
+    for (; at + tail < tokens.length; ) {
+      const len = Math.max(
+        matchAt(tokens, at + tail, RECEIVED),
+        matchAt(tokens, at + tail, RECEIVED_NE),
+        PAY_AFTER.has(tokens[at + tail]?.norm ?? "") ||
+          ["cash", "upi", "only", "mila", "mile", "liya", "liye"].includes(
+            tokens[at + tail]?.norm ?? "",
+          )
+          ? 1
+          : 0,
+      );
+      if (len === 0) break;
+      tail += len;
+    }
+    return tail;
   };
-  // the cost word before a number ("parts 700", "parts cost 250", "saamaan 300"): where its saying starts
-  const costLead = (n: Num): number => {
-    for (let p = n.start - 1; p >= 0 && p >= n.start - 4; p--)
-      for (let len = 3; len >= 1; len--)
-        if (p - len + 1 >= 0 && matchAt(tokens, p - len + 1, COST_B) === len && p + 1 === n.start)
-          return p - len + 1;
-    return -1;
+  // "he paid 1500", "paid 1,500", "unhone 1500 diye", "usne 1500 de diye": money received, never a task; "I paid" is not.
+  // The span it takes, or null.
+  const payAt = (pay: Num): Span | null => {
+    const before = tokens[pay.start - 1]?.norm ?? "";
+    const lead2 = tokens[pay.start - 2]?.norm ?? "";
+    const end = pay.end + cur(pay);
+    const tail = payTail(end);
+    const verbBefore = PAID_LEAD.has(before) && !SPEAKER.has(lead2);
+    const subjectBefore = PAYER_OF.has(before) && tail > 0;
+    if (!verbBefore && !subjectBefore) return null;
+    return { start: pay.start - (verbBefore && PAYER_OF.has(lead2) ? 2 : 1), end: end + tail };
   };
-  const priced: { name: string; charge: Num; cost: Num }[] = [];
-  const costs: Multi["costs"] = [];
-  let from = 0;
-  for (let j = 0; j < k; j++) {
-    const charge = nums[2 * j] as Num;
-    const cost = nums[2 * j + 1] as Num;
-    const lead = costLead(cost);
-    if (lead < 0 || costLead(charge) >= 0 || cost.value > charge.value) return null;
-    const name = tokens
-      .flatMap((t, i) =>
-        i >= from && i < charge.start && !remove.has(i) && noiseAt(tokens, i) === 0 ? [t.text] : [],
+  const read = (list: Num[], from: number, drop: Set<number>) => {
+    const dropNum = (n: Num) => {
+      for (let i = n.start; i < n.end + cur(n); i++) drop.add(i);
+    };
+    // the cost word before a number ("parts 700", "parts cost 250", "saamaan 300"): where its saying starts
+    const costLead = (n: Num): number => {
+      for (let p = n.start - 1; p >= 0 && p >= n.start - 4; p--)
+        for (let len = 3; len >= 1; len--)
+          if (p - len + 1 >= 0 && matchAt(tokens, p - len + 1, COST_B) === len && p + 1 === n.start)
+            return p - len + 1;
+      return -1;
+    };
+    const priced: { name: string; charge: Num; cost: Num }[] = [];
+    const costs: Multi["costs"] = [];
+    for (let j = 0; j < k; j++) {
+      const charge = list[2 * j] as Num;
+      const cost = list[2 * j + 1] as Num;
+      const lead = costLead(cost);
+      if (lead < 0 || costLead(charge) >= 0 || cost.value > charge.value) return null;
+      const name = tokens
+        .flatMap((t, i) =>
+          i >= from && i < charge.start && !remove.has(i) && noiseAt(tokens, i) === 0
+            ? [t.text]
+            : [],
+        )
+        .join(" ");
+      if (
+        name === "" ||
+        tokens.slice(charge.end + cur(charge), lead).some((t) => !LINKS.has(t.norm))
       )
-      .join(" ");
-    if (name === "" || tokens.slice(charge.end + cur(charge), lead).some((t) => !LINKS.has(t.norm)))
-      return null;
-    dropNum(charge);
-    for (let i = lead; i < cost.start; i++) drop.add(i);
-    dropNum(cost);
-    let end = cost.end + cur(cost);
-    const tail = matchAt(tokens, end, COST_A);
-    for (let i = 0; i < tail; i++) drop.add(end + i);
-    end += tail;
-    costs.push({ num: cost, span: { start: lead, end } });
-    priced.push({ name, charge, cost });
-    from = end;
+        return null;
+      dropNum(charge);
+      for (let i = lead; i < cost.start; i++) drop.add(i);
+      dropNum(cost);
+      let end = cost.end + cur(cost);
+      const tail = matchAt(tokens, end, COST_A);
+      for (let i = 0; i < tail; i++) drop.add(end + i);
+      end += tail;
+      costs.push({ num: cost, span: { start: lead, end } });
+      priced.push({ name, charge, cost });
+      from = end;
+    }
+    return { priced, costs, end: from };
+  };
+  const drop = new Set<number>();
+  let pay = nums[2 * k] as Num;
+  let span = payAt(pay);
+  let tasks = span && span.end === tokens.length ? read(nums.slice(0, 2 * k), 0, drop) : null;
+  if (!tasks) {
+    // the payment said first: "Rathi ji, 1500 advance mila. Fan swapped, 1,200, parts 700. ..."
+    drop.clear();
+    pay = nums[0] as Num;
+    const end = pay.end + cur(pay);
+    const tail = payTail(end);
+    // after the customer's name alone, the received words must say it; after "he paid", they need not
+    const named =
+      tail > 0 &&
+      tokens.slice(0, pay.start).every((_, i) => remove.has(i) || noiseAt(tokens, i) > 0);
+    span = payAt(pay) ?? (named ? { start: pay.start, end: end + tail } : null);
+    if (!span || tokens[span.end - 1]?.clause === tokens[span.end]?.clause) return null;
+    tasks = read(nums.slice(1), span.end, drop);
+    if (!tasks || tasks.end !== tokens.length) return null;
   }
-  const pay = nums[2 * k] as Num;
-  const before = tokens[pay.start - 1]?.norm ?? "";
-  const lead2 = tokens[pay.start - 2]?.norm ?? "";
-  const end = pay.end + cur(pay);
-  let tail = 0;
-  for (; end + tail < tokens.length; ) {
-    const len = Math.max(
-      matchAt(tokens, end + tail, RECEIVED),
-      matchAt(tokens, end + tail, RECEIVED_NE),
-      PAY_AFTER.has(tokens[end + tail]?.norm ?? "") ||
-        ["cash", "upi", "only"].includes(tokens[end + tail]?.norm ?? "")
-        ? 1
-        : 0,
-    );
-    if (len === 0) break;
-    tail += len;
-  }
-  // "he paid 1500", "paid 1,500", "unhone 1500 diye", "usne 1500 de diye": money received, never a task; "I paid" is not
-  const verbBefore = PAID_LEAD.has(before) && !SPEAKER.has(lead2);
-  const subjectBefore = PAYER_OF.has(before) && tail > 0;
-  if ((!verbBefore && !subjectBefore) || end + tail !== tokens.length) return null;
+  if (!span) return null;
+  const { priced, costs } = tasks;
   const total = priced.reduce((s, t) => s + t.charge.value, 0);
   if (pay.value > total) return null;
-  for (let i = pay.start - (verbBefore && PAYER_OF.has(lead2) ? 2 : 1); i < end + tail; i++)
-    drop.add(i);
+  for (let i = span.start; i < span.end; i++) drop.add(i);
   return {
     costs,
     priced: nums,

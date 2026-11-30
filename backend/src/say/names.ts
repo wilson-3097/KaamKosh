@@ -330,6 +330,32 @@ function sameSound(said: string, stored: string): boolean {
   return want.length >= 2 && forms(said).some((f) => sound(f) === want);
 }
 
+/**
+ * A romanised key for a name read out of an Indian script and one typed in Latin letters: no aspiration, sh as s, q as k,
+ * ee/oo/au/ai folded, the a and e inside the word gone (the reading adds a schwa: "mehata"; people write "Verma" for
+ * वर्मा), doubles single. The first and last letters stay, so Rathi/Rathod, Rane/Rana and Sharma/Verma stay apart.
+ */
+const romanKey = remembered((s: string): string => {
+  const k = nameKey(s)
+    .replace(/q/g, "k")
+    .replace(/sh/g, "s")
+    .replace(/([kgcjtdpb])h/g, "$1")
+    .replace(/au/g, "o")
+    .replace(/ai/g, "e")
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u");
+  return (k.charAt(0) + k.slice(1, -1).replace(/[ae]/g, "") + k.slice(-1)).replace(/(.)\1+/g, "$1");
+});
+
+/** `script` (an Indian script) and `latin` are one name: the known Latin spelling, else equal romanised keys. */
+function sameRoman(script: string, latin: string): boolean {
+  const key = nameKey(latin);
+  if (key === "") return false;
+  if (nameKey(latinName(script)) === key) return true;
+  const r = romanKey(latin);
+  return r.length >= 3 && forms(script).some((f) => romanKey(f) === r);
+}
+
 /** True when the two keys are equal, or the spoken forms are equal (5.5, "strict"). Empty never matches. */
 export function sameStrict(
   said: string,
@@ -344,6 +370,12 @@ export function sameStrict(
   }
   const spoken = stored.spoken === null ? "" : normDeva(stored.spoken);
   if (spoken !== "" && normDeva(said) === spoken) return true;
+  // "राठी जी" is "Rathi ji", "वर्मा जी" is "Verma ji": a name in letters against a name in script, either way round
+  if (isIndic(said)) {
+    if ([stored.name, ...(stored.aliases ?? [])].some((n) => !isIndic(n) && sameRoman(said, n)))
+      return true;
+  } else if (stored.spoken !== null && isIndic(stored.spoken) && sameRoman(stored.spoken, said))
+    return true;
   if (!own) return false;
   // a transliteration only guesses the sound: equal sounds are the name, for the name, its spoken form or an alias
   return (

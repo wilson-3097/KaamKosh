@@ -190,6 +190,7 @@ describe("one job", () => {
       updateId: expect.any(Number),
       job: details[0].job,
       author: "Raju",
+      author_hi: "राजू",
       at: expect.any(String),
       text: expect.objectContaining({ en: expect.any(String) }),
       amount: 4500,
