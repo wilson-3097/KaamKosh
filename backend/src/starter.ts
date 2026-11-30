@@ -7,7 +7,7 @@ import type { Db } from "./db.ts";
 import { recomputeJob } from "./recompute.ts";
 import { iso } from "./time.ts";
 
-export const STARTER_NAME = "Sample user";
+export const STARTER_NAME = "Rohit Yadav";
 export const STARTER_TRADE = "electrician";
 
 const HOUR = 3_600_000;
