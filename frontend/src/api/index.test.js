@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, announceMock, api, apiKindOf, setAdapter, setMockDelay } from "@/api";
+import { ApiError, announceMock, api, apiKindOf, setAdapter, setMockDelay, setToken } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
+import { onSessionLost, reportIfSessionLost } from "@/session/queryClient.js";
 
 describe("the seam's client_id", () => {
   beforeEach(async () => {
@@ -288,5 +289,47 @@ describe("the calls added for the redesign", () => {
     await api.ask({ text: "kitna kamaya" });
     expect((await api.chat()).messages).toHaveLength(2);
     expect((await api.exportJobs()).filename).toBe("kaamkosh-jobs.pdf");
+  });
+});
+
+describe("a late refusal of an old session", () => {
+  afterEach(() => {
+    setAdapter(null);
+    setToken(null);
+  });
+
+  it("is marked stale when the token changed meanwhile, and does not sign out the new session", async () => {
+    let refuse;
+    setAdapter((name) =>
+      name === "jobs"
+        ? new Promise((_, reject) => {
+            refuse = () => reject(new ApiError(401, "no_session"));
+          })
+        : Promise.resolve(null),
+    );
+    setToken("old");
+    const late = api.jobs().catch((error) => error);
+    setToken("new"); // signed in again before the old call was answered
+    refuse();
+    const error = await late;
+    expect(error.code).toBe("no_session");
+    expect(error.stale).toBe(true);
+    const lost = vi.fn();
+    const off = onSessionLost(lost);
+    expect(reportIfSessionLost(error)).toBe(false);
+    off();
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it("still signs out when the refused token is the current one", async () => {
+    setAdapter(() => Promise.reject(new ApiError(401, "no_session")));
+    setToken("now");
+    const error = await api.jobs().catch((e) => e);
+    expect(error.stale).toBeUndefined();
+    const lost = vi.fn();
+    const off = onSessionLost(lost);
+    expect(reportIfSessionLost(error)).toBe(true);
+    off();
+    expect(lost).toHaveBeenCalledOnce();
   });
 });

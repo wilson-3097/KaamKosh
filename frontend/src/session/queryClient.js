@@ -11,10 +11,11 @@ export function onSessionLost(fn) {
 /**
  * Every query and every useMutation of the app's client passes its failure here. A call made
  * outside react-query passes its own, so a refused token signs out the same way from anywhere.
- * Returns true when the failure was a lost session.
+ * Returns true when the failure was a lost session. A refusal marked `stale` (sent with a token that
+ * is no longer the current one) is not: a late answer to an old call must not end a new sign-in.
  */
 export function reportIfSessionLost(error) {
-  if (error?.code !== "no_session") return false;
+  if (error?.code !== "no_session" || error.stale) return false;
   for (const fn of [...listeners]) fn();
   return true;
 }
