@@ -211,6 +211,21 @@ describe("WebCustomer", () => {
     expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull();
   });
 
+  it("tints no row by default; a click opens the pane and the X closes it", async () => {
+    show("/customers/1");
+    await screen.findByText("Jobs here");
+    const rows = document.querySelectorAll("tr[data-job]");
+    const tint = (r) => r.querySelector("td").style.background;
+    expect(tint(rows[0])).toBe(tint(rows[1]));
+    fireEvent.click(within(rows[1]).getAllByRole("cell")[1]);
+    await screen.findByRole("complementary", { name: "Selected job" });
+    expect(tint(rows[0])).not.toBe(tint(rows[1]));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Selected job" })).toBeNull(),
+    );
+  });
+
   it("draws the pane's bill once: one breakdown table, with the Profit line", async () => {
     await showOpen("/customers/1");
     const pane = await screen.findByRole("complementary", { name: "Selected job" });

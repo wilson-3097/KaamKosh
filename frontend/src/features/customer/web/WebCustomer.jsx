@@ -370,7 +370,7 @@ export default function WebCustomer() {
                 </WTHead>
                 <tbody>
                   {jobs.map((job) => {
-                    const on = selected?.id === job.id;
+                    const on = opened && selected?.id === job.id;
                     return (
                       <tr
                         key={job.id}
