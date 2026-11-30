@@ -3,13 +3,29 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import type { AskResponse, Hisaab, TodayStrip } from "@kaamkosh/shared/types";
+import type { AskResponse, Hisaab, SoloSummary, TodayStrip } from "@kaamkosh/shared/types";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
+import { moneyMonthFrom } from "../time.ts";
 
 after(closeTestDb);
 
 const IMRAN = ["9000000001", "1111"] as const;
 const MEENA = ["9000000002", "2222"] as const;
+const MON = [
+  "",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const DEC_1 = "2026-12-01T06:30:00.000Z";
 const DEC_2 = "2026-12-02T06:30:00.000Z";
 
@@ -92,3 +108,37 @@ test("Ask: a weekly series with no period says the last 12 weeks, not unavailabl
     assert.ok(r.result.kind === "series" && r.result.rows.length <= 13);
   }
 });
+
+// One rule for "this month" money: days 1-7 the last 30 days, else the 1st. Home, Ask and Insights share it.
+test("moneyMonthFrom: the first week reaches back 30 days, later days start on the 1st", () => {
+  assert.equal(moneyMonthFrom("2026-12-01"), "2026-11-02");
+  assert.equal(moneyMonthFrom("2026-12-07"), "2026-11-08");
+  assert.equal(moneyMonthFrom("2026-12-08"), "2026-12-01");
+  assert.equal(moneyMonthFrom("2026-11-01"), "2026-10-03");
+});
+
+for (const [day, at, from, to] of [
+  ["2 Dec", DEC_2, "2026-11-03", "2026-12-02"],
+  ["7 Dec", "2026-12-07T06:30:00.000Z", "2026-11-08", "2026-12-07"],
+  ["8 Dec", "2026-12-08T06:30:00.000Z", "2026-12-01", "2026-12-08"],
+  ["30 Nov", "2026-11-30T06:30:00.000Z", "2026-11-01", "2026-11-30"],
+] as const) {
+  test(`${day}: Home, Ask and Insights count the same jobs over the same days`, async () => {
+    const kit = await makeKit();
+    const token = await kit.login(...IMRAN);
+    kit.clock.set(at);
+    const home = await get<SoloSummary>(kit, token, "/api/summary");
+    const h = await get<Hisaab>(kit, token, "/api/hisaab");
+    const a = await ask(kit, token, "how many jobs this month");
+    assert.equal(h.earned.jobs, home.jobs);
+    assert.match(
+      h.range.en,
+      new RegExp(`^${MON[Number(from.slice(5, 7))]} ${Number(from.slice(8))} `),
+    );
+    if (a.result?.kind === "figures") {
+      assert.equal(a.result.period.from, from);
+      assert.equal(a.result.period.to, to);
+      assert.equal(a.result.jobs, home.jobs);
+    } else assert.equal(home.jobs, 0, a.reply.en);
+  });
+}

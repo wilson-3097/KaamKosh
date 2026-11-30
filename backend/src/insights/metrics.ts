@@ -9,7 +9,7 @@ import type { Hisaab, Measure } from "@kaamkosh/shared/types";
 import { OTHER_WORK, OTHER_WORK_LABEL, WORK_TYPES } from "@kaamkosh/shared/workTypes";
 import type { Db } from "../db.ts";
 import { inr, jobsLine, monthLabel, monthShort, rangeLine } from "../display.ts";
-import { addDays, istDay, istDayStartUtc } from "../time.ts";
+import { addDays, istDay, istDayStartUtc, moneyMonthFrom } from "../time.ts";
 
 export type { Measure };
 export type Group = "work_type" | "customer" | "technician" | "payment";
@@ -214,7 +214,11 @@ export async function hisaab(
   const m = metrics(db, shopId);
   const today = istDay(now);
   const month = asked ?? today.slice(0, 7);
-  const thisMonth = monthDays(month, today);
+  // The running month follows the one money rule (days 1-7: the last 30 days); `range` names the real days.
+  const thisMonth: Days =
+    month === today.slice(0, 7)
+      ? { from: moneyMonthFrom(today), to: today }
+      : monthDays(month, today);
   // A month still running is set against the same days of the last one ("1-29 Nov" with "1-29 Oct"), not all of it.
   const before = addMonths(month, -1);
   const lastFull = monthDays(before, today);

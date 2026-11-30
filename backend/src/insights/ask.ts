@@ -18,7 +18,7 @@ import { chat, type Why } from "../llm.ts";
 import type { Role } from "../routes/auth.ts";
 import { type L3, L3S, MONTH_FULL_3 } from "../say/lang3.ts";
 import * as reply from "../say/replyAsk.ts";
-import { addDays } from "../time.ts";
+import { addDays, moneyMonthFrom } from "../time.ts";
 import type { Read } from "./askRules.ts";
 import { addMonths, type Days, type Filter, type Metrics, monthDays } from "./metrics.ts";
 
@@ -46,7 +46,6 @@ const MAX_LIMIT = 10;
 const DEFAULT_LIMIT = 5;
 const SERIES_DEFAULT_MONTHS = 6;
 const SERIES_DEFAULT_WEEKS = 12;
-const EARLY_MONTH_DAYS = 7; // up to this day of the month, "this month" is too short to answer from
 
 export type AskCtx = {
   today: string;
@@ -388,9 +387,9 @@ export async function answer(q: InsightQuery, m: Metrics, ctx: AskCtx): Promise<
     asked.name === "this_month" &&
     !series &&
     q.compare_to === null &&
-    Number(today.slice(8)) <= EARLY_MONTH_DAYS
+    moneyMonthFrom(today) < `${today.slice(0, 7)}-01`
   )
-    asked = { kind: "last_n", unit: "days", n: 30 };
+    asked = { kind: "range", from: moneyMonthFrom(today), to: today };
   const days = resolvePeriod(asked, today);
   if (!days) return unavailable();
   if (first === null || days.to < first)

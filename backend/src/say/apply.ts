@@ -23,7 +23,7 @@ import {
   type ShopDb,
   whatLine,
 } from "../shopdb.ts";
-import { addDays, istDay } from "../time.ts";
+import { addDays, istDay, moneyMonthFrom } from "../time.ts";
 import {
   aliasWorthKeeping,
   indicScript,
@@ -2245,8 +2245,7 @@ function moneyOf(jobs: JobSummary[], now: Date): Money {
   const today = istDay(now);
   const month = today.slice(0, 7);
   const doneOn = (j: JobSummary) => (j.completed_at ? istDay(new Date(j.completed_at)) : null);
-  // Same rule as Insights and Ask: in the first 7 days of a month, "this month" is the last 30 days.
-  const from = Number(today.slice(8)) <= 7 ? addDays(today, -29) : `${month}-01`;
+  const from = moneyMonthFrom(today);
   const thisMonth = jobs.filter((j) => {
     const d = doneOn(j);
     return d !== null && d >= from && d <= today;
