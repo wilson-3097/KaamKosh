@@ -6,7 +6,8 @@ import { deferred, SpeechError } from "@/speech/errors.js";
 const LEVEL_EVERY_MS = 80;
 const END_GRACE_MS = 2000;
 // A sentence ends after this much quiet once words came (people pause mid-sentence), or this long with no word at all.
-const QUIET_MS = 2000;
+const QUIET_MS = 3000;
+const QUIET_CHECK_MS = 250;
 const NOTHING_YET_MS = 8000;
 
 const ERROR_CODES = {
@@ -46,6 +47,7 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
   let started = false;
   let levelTimer = null;
   let graceTimer = null;
+  let quietTimer = null;
   let phase = 0;
   let lift = 0;
   let lastWordAt = 0;
@@ -63,6 +65,7 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     if (out.settled()) return;
     stopLevels();
     if (graceTimer !== null) clearTimeout(graceTimer);
+    if (quietTimer !== null) clearInterval(quietTimer);
     const text = joined();
     if (cancelled) out.reject(new SpeechError("cancelled"));
     else if (errorCode && errorCode !== "not_heard") out.reject(new SpeechError(errorCode));
@@ -142,28 +145,35 @@ export function start({ lang = "hi-IN", onStart, onLevel, onPartial } = {}) {
     mine.start();
   }
 
+  function finish() {
+    if (out.settled()) return out.promise;
+    stopAsked = true;
+    try {
+      recognition.stop();
+    } catch {
+      settle();
+    }
+    // Some browsers never send the end event after stop().
+    if (graceTimer === null) graceTimer = setTimeout(settle, END_GRACE_MS);
+    return out.promise;
+  }
+
   try {
     begin();
   } catch {
     errorCode = "failed";
     settle();
   }
+  // The browser's own end can come many seconds after the last word (a new session waits for speech): the sentence
+  // ends QUIET_MS after the last word whatever the browser is doing.
+  quietTimer = setInterval(() => {
+    if (!stopAsked && joined() && Date.now() - lastWordAt >= QUIET_MS) finish();
+  }, QUIET_CHECK_MS);
 
   return {
     result: out.promise,
     /** Finish: the sentence heard so far is the result. */
-    stop() {
-      if (out.settled()) return out.promise;
-      stopAsked = true;
-      try {
-        recognition.stop();
-      } catch {
-        settle();
-      }
-      // Some browsers never send the end event after stop().
-      if (graceTimer === null) graceTimer = setTimeout(settle, END_GRACE_MS);
-      return out.promise;
-    },
+    stop: finish,
     /** Throw the sentence away. */
     cancel() {
       if (out.settled()) return;

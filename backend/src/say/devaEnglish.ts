@@ -155,6 +155,16 @@ const WORDS: Record<string, string> = {
   मिक्सचर: "mixer",
   आईपैड: "iPad",
   फोन: "phone",
+  अनडू: "undo",
+  अनदो: "undo",
+  रिस्टोर: "restore",
+  ब्रिंग: "bring",
+  बैक: "back",
+  डिलीटेड: "deleted",
+  डिलीट्ड: "deleted",
+  रिमूव्ड: "removed",
+  प्लीज: "please",
+  प्लीज़: "please",
 };
 // Words that are Hindi too ("आई" came, "में" in, "हम" we): English only in a sentence spoken in English.
 const ENGLISH_ONLY: Record<string, string> = {
@@ -169,6 +179,8 @@ const ENGLISH_ONLY: Record<string, string> = {
   ही: "he",
   शी: "she",
   हर: "her",
+  // "ब्रिंग द लास्ट डिलीटेड जब बैक": the recogniser's "job"
+  जब: "job",
 };
 // Hindi's own small words: a sentence full of them is Hindi, whatever English nouns it holds.
 const HINDI = new Set(

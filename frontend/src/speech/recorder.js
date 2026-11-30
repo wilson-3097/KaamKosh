@@ -6,7 +6,7 @@ const BITS_PER_SECOND = 24000;
 const SPEECH_LEVEL = 0.12;
 const QUIET_LEVEL = 0.05;
 const SPEECH_FRAMES = 4; // about 70 ms above SPEECH_LEVEL counts as speech
-const QUIET_MS = 2000;
+const QUIET_MS = 3000;
 const MIME_CHOICES = ["audio/webm;codecs=opus", "audio/mp4"];
 
 function pickMime() {

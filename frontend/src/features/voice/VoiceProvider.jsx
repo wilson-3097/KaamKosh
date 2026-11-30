@@ -262,7 +262,7 @@ export function VoiceProvider({
 
   /** What every response does, shown or not: the mode, fresh lists, and the voice. */
   const take = useCallback(
-    (response, show) => {
+    (response, show, quiet = false) => {
       if (!response) return;
       const { setMode: applyMode, queryClient: client } = live.current;
       if (response.mode) applyMode(response.mode);
@@ -274,11 +274,12 @@ export function VoiceProvider({
       if (response.held) {
         heldRef.current = { id: response.held.id, startedAt: Date.now(), busy: false };
         dispatch({ type: "hold", response, now: Date.now() });
-        sayReply(response, response.held.line ?? response.reply, true);
+        if (!quiet) sayReply(response, response.held.line ?? response.reply, true);
         return;
       }
       dispatch({ type: "reply", response });
-      sayReply(response, response.reply);
+      // a tap's result is shown, never read aloud: only what was said out loud is answered out loud
+      if (!quiet) sayReply(response, response.reply);
     },
     [sayReply],
   );
@@ -637,7 +638,7 @@ export function VoiceProvider({
   }, [perform, startListening, runHeld]);
 
   const present = useCallback(
-    (response, { show = true } = {}) => {
+    (response, { show = true, quiet = true } = {}) => {
       // Nobody is looking any more (the surface was closed): only refresh the data.
       if (!show) {
         take(response, false);
@@ -650,7 +651,8 @@ export function VoiceProvider({
       current?.handle?.cancel();
       run.current += 1;
       lastAction.current = null;
-      take(response, true);
+      if (quiet) live.current.speech.stopSpeaking();
+      take(response, true, quiet);
     },
     [take],
   );

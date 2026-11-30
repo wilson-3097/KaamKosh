@@ -289,3 +289,19 @@ describe("the read-back", () => {
     expect(hook.result.current.phase).toBe("idle");
   });
 });
+
+describe("a tap's reply", () => {
+  it("is shown but never read aloud (a button delete, confirm or edit)", async () => {
+    const { hook, speech } = setup();
+    const removed = {
+      ...SAVED,
+      intent: "remove_job",
+      reply: { en: "Job 8 (Gupta ji) removed. Say undo to bring it back." },
+      card: { kind: "done", can_undo: true },
+    };
+    act(() => hook.result.current.present(removed));
+    await act(async () => {});
+    expect(speech.speak).not.toHaveBeenCalled();
+    expect(hook.result.current.response).toBe(removed);
+  });
+});

@@ -286,3 +286,26 @@ test("the first amount typed on a job with none is saved, shown, and undone", as
   await undo(r);
   assert.equal((await detail(r)).job.total, 0, "undo takes the first amount away");
 });
+
+test("a deleted job comes back when the person says so: undo, or bring the last deleted job back", async () => {
+  for (const said of [
+    "undo",
+    "अनडू",
+    "bring the last deleted job back",
+    "ब्रिंग द लास्ट डिलीटेड जब बैक",
+    "job wapas lao",
+    "वापस लाओ",
+  ]) {
+    const r = await rig("");
+    const gone = await r.kit.app.inject({
+      method: "DELETE",
+      url: `/api/jobs/${r.id}`,
+      headers: auth(r.meena),
+      payload: { client_id: cid() },
+    });
+    assert.equal(json(gone).card?.kind, "done", said);
+    const back = await r.kit.say(r.meena, { text: said, source: "device_speech" });
+    assert.equal(back.intent, "undo", `${said}: ${JSON.stringify(back.reply)}`);
+    assert.equal((await detail(r)).job.id, r.id, `${said}: the job is back`);
+  }
+});

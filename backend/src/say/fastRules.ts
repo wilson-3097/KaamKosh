@@ -1,5 +1,6 @@
 // Fast rules (design 3 step 5): a sentence that is only one known phrase needs no parsing.
 
+import { devaEnglish } from "./devaEnglish.ts";
 import {
   CONNECTORS,
   CORRECTION_START,
@@ -27,8 +28,16 @@ const NAMES_NOTHING = [
   FILLER_WORDS,
 ];
 
+// "bring the last deleted job back", "restore it", "job wapas lao": asking for what was just removed or changed back
+const BRING_BACK =
+  /^(?:please\s+|plz\s+)?(?:(?:bring|get)\s+(?:(?:it|that|the|my|last|deleted|removed|job)\s+){0,5}back|(?:bring|get)\s+back(?:\s+(?:the|my|last|deleted|removed|job|it|that)){0,5}|restore(?:\s+(?:the|my|last|deleted|removed|job|it|that)){0,5}|undo(?:\s+(?:the|my|last|delete|deletion|it|that|this)){0,4})(?:\s+please)?$|^(?:(?:job|jab|जॉब)\s+)?(?:wapas|vapas|waapas|वापस)\s+(?:lao|laao|le\s+aao|laiye|la\s+do|लाओ|लाइए|ले\s+आओ|ला\s+दो)$/iu;
+
 export function fastRule(text: string): Fast {
-  const t = tokenize(text).tokens;
+  const plain = devaEnglish(text)
+    .trim()
+    .replace(/[.!?।,]+$/u, "");
+  if (BRING_BACK.test(plain)) return { kind: "undo" };
+  const t = tokenize(plain).tokens;
   if (t.length === 0) return null;
   if (matchAt(t, 0, UNDO) === t.length) return { kind: "undo" };
   if (matchAt(t, 0, NAHI_ALONE) === t.length) return { kind: "undo_if_recent" };
