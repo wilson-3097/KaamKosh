@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/api/index.js";
-import { useT } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 
 const CARD = {
   background: "var(--primary-soft)",
@@ -34,6 +34,7 @@ const NOTE = { margin: "0", fontSize: "14px", lineHeight: "1.4", color: "var(--i
  * server makes it) and `onCreated(otp)` is called so the screen can log in with it. */
 export default function LoginOtpHint({ mobile, signupTo = "/signup", onCreated }) {
   const t = useT();
+  const { setLang } = useLang();
   const [hint, setHint] = useState({ mobile: "", otp: null, none: false, failed: false });
   const current = useRef(mobile);
   current.current = mobile;
@@ -49,13 +50,16 @@ export default function LoginOtpHint({ mobile, signupTo = "/signup", onCreated }
       .then((r) => {
         done({ otp: r.otp });
         // A new number was just given an account: log it in with its code, as the person would by typing it.
-        if (r.created && current.current === mobile) created.current?.(r.otp);
+        if (r.created && current.current === mobile) {
+          setLang("en"); // a fresh account starts in English; the person can change it in the account menu
+          created.current?.(r.otp);
+        }
       })
       .catch((e) => {
         const none = e?.code === "not_found";
         done({ none, failed: !none });
       });
-  }, [mobile]);
+  }, [mobile, setLang]);
   useEffect(() => load(), [load]);
   // The card holds its place while the code is fetched (a cold server takes a few seconds), so the page does not
   // read as empty.
