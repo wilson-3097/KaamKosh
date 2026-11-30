@@ -67,6 +67,7 @@ export function settings(file = {}) {
     ["CORS_ORIGINS", ""],
     ["LIVE_URL", ""],
     ["RATE_LIMIT_FACTOR", ""], // 1 when empty; a private test deployment sets e.g. 10
+    ["LOGIN_LIMITS", "off"], // the public link never refuses a login or sign-up; the API limits guard the keys
   ])
     if (pick(k, d) !== "") app[k] = pick(k, d);
   return {

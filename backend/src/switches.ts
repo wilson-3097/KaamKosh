@@ -5,7 +5,13 @@ import type { Deps } from "./app.ts";
 import { PROVIDER_OFF_MS } from "./config.ts";
 
 /** The speech service and each model provider (llm.ts), each switched on its own. */
-export type Switch = "sarvam" | "whisper" | "claude" | "groq" | "gemini";
+export type Switch =
+  | "sarvam"
+  | "whisper"
+  | "claude"
+  | "groq"
+  | "gemini"
+  | `${"claude" | "groq" | "gemini"}#${number}`;
 
 const offUntil = new WeakMap<object, Map<Switch, number>>();
 

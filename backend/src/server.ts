@@ -22,7 +22,7 @@ const app = buildApp({ db, now, env: process.env, fetch }, { logger: true });
 console.log(
   `Model providers, in order: ${
     backends(process.env)
-      .map((b) => b.id)
+      .map((b) => b.slot)
       .join(", ") || "none, the rules answer alone"
   }.`,
 );

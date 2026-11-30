@@ -22,10 +22,12 @@ import {
   MODEL_TIMEOUT_MS,
   MODEL_TOTAL_MS,
 } from "./config.ts";
-import { isOff, switchOff } from "./switches.ts";
+import { isOff, type Switch, switchOff } from "./switches.ts";
 
 export type Backend = {
   id: "claude" | "groq" | "gemini";
+  /** The switch of this key: the provider's id for its first key, "groq#2" for its second (a key list). */
+  slot: Switch;
   kind: "anthropic" | "openai";
   key: string;
   base: string;
@@ -64,38 +66,51 @@ export const unknownInOrder = (env: Deps["env"]): string[] => orderOf(env).unkno
 
 /** The providers that have a key, in the order they are tried (LLM_ORDER: a comma list of claude, groq, gemini). */
 export function backends(env: Deps["env"]): Backend[] {
-  const have: Record<Backend["id"], Backend | null> = {
-    claude: trimmed(env.ANTHROPIC_API_KEY)
-      ? {
-          id: "claude",
-          kind: "anthropic",
-          key: trimmed(env.ANTHROPIC_API_KEY),
-          base: noSlash(trimmed(env.ANTHROPIC_BASE_URL) || ANTHROPIC_DEFAULT_BASE_URL),
-          model: trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
-        }
-      : null,
-    groq: trimmed(env.LLM_API_KEY)
-      ? {
-          id: "groq",
-          kind: "openai",
-          key: trimmed(env.LLM_API_KEY),
-          base: noSlash(trimmed(env.LLM_BASE_URL) || LLM_DEFAULT_BASE_URL),
-          model: trimmed(env.LLM_MODEL) || LLM_DEFAULT_MODEL,
-        }
-      : null,
-    gemini: trimmed(env.GEMINI_API_KEY)
-      ? {
-          id: "gemini",
-          kind: "openai",
-          key: trimmed(env.GEMINI_API_KEY),
-          base: noSlash(trimmed(env.GEMINI_BASE_URL) || GEMINI_DEFAULT_BASE_URL),
-          model: trimmed(env.GEMINI_MODEL) || GEMINI_DEFAULT_MODEL,
-        }
-      : null,
+  // A key may be a comma list (team members' keys): each key is tried in turn, and one that is rate limited or
+  // refused is switched off on its own, so a free tier's daily quota on one key does not stop the model.
+  const keys = (v: string | undefined) =>
+    trimmed(v)
+      .split(/[,\s]+/)
+      .filter((k) => k !== "");
+  const each = (
+    id: Backend["id"],
+    kind: Backend["kind"],
+    list: string[],
+    base: string,
+    model: string,
+  ): Backend[] =>
+    list.map((key, i) => ({
+      id,
+      slot: (i === 0 ? id : `${id}#${i + 1}`) as Switch,
+      kind,
+      key,
+      base,
+      model,
+    }));
+  const have: Record<Backend["id"], Backend[]> = {
+    claude: each(
+      "claude",
+      "anthropic",
+      keys(env.ANTHROPIC_API_KEY),
+      noSlash(trimmed(env.ANTHROPIC_BASE_URL) || ANTHROPIC_DEFAULT_BASE_URL),
+      trimmed(env.ANTHROPIC_MODEL) || ANTHROPIC_DEFAULT_MODEL,
+    ),
+    groq: each(
+      "groq",
+      "openai",
+      keys(env.LLM_API_KEY),
+      noSlash(trimmed(env.LLM_BASE_URL) || LLM_DEFAULT_BASE_URL),
+      trimmed(env.LLM_MODEL) || LLM_DEFAULT_MODEL,
+    ),
+    gemini: each(
+      "gemini",
+      "openai",
+      keys(env.GEMINI_API_KEY),
+      noSlash(trimmed(env.GEMINI_BASE_URL) || GEMINI_DEFAULT_BASE_URL),
+      trimmed(env.GEMINI_MODEL) || GEMINI_DEFAULT_MODEL,
+    ),
   };
-  return orderOf(env)
-    .ids.map((id) => have[id])
-    .filter((b): b is Backend => b !== null);
+  return orderOf(env).ids.flatMap((id) => have[id]);
 }
 
 /**
@@ -270,18 +285,18 @@ export async function chat<T>(
   let answered = false;
   let why: Why = "failed";
   for (const b of backends(deps.env)) {
-    if (isOff(deps, b.id)) continue;
+    if (isOff(deps, b.slot)) continue;
     const left = MODEL_TOTAL_MS - (performance.now() - started);
     if (left < 500) break;
     // whole milliseconds: AbortSignal.timeout throws on a fraction, and `left` is one
     const a = await attempt(deps, b, job, Math.floor(Math.min(timeoutMs, left)));
     if (a.kind === "value") return { value: a.value, why: "ok", via: b.id };
     if (a.kind === "refused") answered = true;
-    else if (a.kind === "limited") switchOff(deps, b.id, a.ms);
-    else if (a.kind === "failed") switchOff(deps, b.id, MODEL_COOL_MS);
-    else if (a.kind === "gone") switchOff(deps, b.id);
+    else if (a.kind === "limited") switchOff(deps, b.slot, a.ms);
+    else if (a.kind === "failed") switchOff(deps, b.slot, MODEL_COOL_MS);
+    else if (a.kind === "gone") switchOff(deps, b.slot);
     else {
-      switchOff(deps, b.id);
+      switchOff(deps, b.slot);
       why = a.kind;
     }
   }

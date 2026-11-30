@@ -7,6 +7,7 @@ import type { Line } from "@kaamkosh/shared/strings";
 import type { AskResponse, ChatMessage, InsightQuery, Mode } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
+import { LIMITS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { badRequest, notAllowed } from "../errors.ts";
 import {
@@ -25,7 +26,7 @@ import { r20 } from "../say/reply.ts";
 import { r47, r48 } from "../say/replyAsk.ts";
 import { type Audio, transcribe } from "../stt.ts";
 import { istDay } from "../time.ts";
-import type { Auth, AuthHook } from "./auth.ts";
+import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
 import { clientIdOk, hear, readForm, sentenceOf } from "./say.ts";
 
 const KEEP = 50; // messages kept per user (design 7)
@@ -59,6 +60,7 @@ async function lastQueries(db: Db, userId: number): Promise<InsightQuery[]> {
 }
 
 export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
+  const takeAsk = limiterOf(deps.now, LIMITS.askPerUser);
   app.get("/api/ask", { onRequest: authHook }, async (req) => {
     if (req.auth.role === "technician") throw notAllowed();
     const rows = await deps.db.query<{
@@ -91,9 +93,10 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
   });
 
   // The Ask box's mic: what was said, as text for the box. Nothing is asked or stored; the person sends it.
-  app.post("/api/transcribe", { onRequest: authHook }, async (req) => {
+  app.post("/api/transcribe", { onRequest: authHook }, async (req, reply) => {
     const auth = req.auth;
     if (auth.role === "technician") throw notAllowed();
+    takeAsk(String(auth.userId), reply);
     if (!req.isMultipart()) throw badRequest();
     const { audio } = await readForm(req);
     if (!audio) throw badRequest();
@@ -104,9 +107,10 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     return { text: stt.text };
   });
 
-  app.post("/api/ask", { onRequest: authHook }, async (req) => {
+  app.post("/api/ask", { onRequest: authHook }, async (req, reply) => {
     const auth = req.auth;
     if (auth.role === "technician") throw notAllowed();
+    takeAsk(String(auth.userId), reply);
     // Multipart like /api/say, or JSON { client_id, text }.
     let fields: Record<string, string> = {};
     let audio: Audio | null = null;

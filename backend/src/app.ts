@@ -4,13 +4,13 @@ import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import type { Health } from "@kaamkosh/shared/types";
 import Fastify, { type FastifyInstance } from "fastify";
-import { FEATURES, MAX_AUDIO_BYTES } from "./config.ts";
+import { FEATURES, LIMITS, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
 import { ApiException, textOk } from "./errors.ts";
 import { modeFor } from "./mode.ts";
 import { registerAsk } from "./routes/ask.ts";
 import { registerAssist } from "./routes/assist.ts";
-import { registerAuth } from "./routes/auth.ts";
+import { limiterOf, registerAuth } from "./routes/auth.ts";
 import { registerHisaab } from "./routes/hisaab.ts";
 import { registerJobs } from "./routes/jobs.ts";
 import { registerProfile } from "./routes/profile.ts";
@@ -109,6 +109,14 @@ export function buildApp(
       reply.header("Access-Control-Allow-Headers", "Authorization, Content-Type, If-None-Match");
       return reply.code(204).send();
     }
+  });
+
+  // Every API call counts per address, so one script cannot flood the server. Login, sign-up and health are open.
+  const takeApi = limiterOf(deps.now, LIMITS.apiAddress);
+  app.addHook("onRequest", async (req, reply) => {
+    if (!req.url.startsWith("/api/") || /^\/api\/(login|signup|health)(\/|\?|$)/.test(req.url))
+      return;
+    takeApi(req.ip, reply);
   });
 
   app.setErrorHandler((err, req, reply) => {

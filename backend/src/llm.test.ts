@@ -72,6 +72,7 @@ test("the providers with a key, each with its defaults", () => {
   assert.deepEqual(backends({ ANTHROPIC_API_KEY: "c" }), [
     {
       id: "claude",
+      slot: "claude",
       kind: "anthropic",
       key: "c",
       base: "https://api.anthropic.com",
@@ -81,6 +82,7 @@ test("the providers with a key, each with its defaults", () => {
   assert.deepEqual(backends({ LLM_API_KEY: "a" }), [
     {
       id: "groq",
+      slot: "groq",
       kind: "openai",
       key: "a",
       base: "https://api.groq.com/openai/v1",
@@ -90,6 +92,7 @@ test("the providers with a key, each with its defaults", () => {
   assert.deepEqual(backends({ GEMINI_API_KEY: "g" }), [
     {
       id: "gemini",
+      slot: "gemini",
       kind: "openai",
       key: "g",
       base: "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -510,4 +513,40 @@ test("Claude's JSON is the first object that parses, not everything between the 
   }
   const braces = JSON.stringify({ n: 6, s: "a } and { inside a string" });
   assert.equal((await chat(rig(() => claudeSays(`Here: ${braces} ok`), ALL).d, job)).value, 6);
+});
+
+test("a comma list of keys: each key is tried in turn, and a rate-limited one is skipped on its own", async () => {
+  const env = { LLM_API_KEY: "k1, k2", LLM_ORDER: "groq" };
+  const seen: string[] = [];
+  const deps = {
+    env,
+    now: () => new Date("2026-11-30T06:30:00Z"),
+    fetch: (async (_url: string, init?: RequestInit) => {
+      const auth = String((init?.headers as Record<string, string>)?.authorization ?? "");
+      seen.push(auth);
+      return auth.endsWith("k1")
+        ? new Response("{}", { status: 429, headers: { "retry-after": "600" } })
+        : new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }), {
+            status: 200,
+          });
+    }) as unknown as typeof fetch,
+  } as unknown as Parameters<typeof chat>[0];
+  assert.deepEqual(
+    backends(env).map((b) => b.slot),
+    ["groq", "groq#2"],
+  );
+  const job = {
+    name: "t",
+    system: "s",
+    user: "u",
+    schema: { type: "object" },
+    maxTokens: 10,
+    check: (v: unknown) => v as { ok: boolean },
+  } as unknown as Parameters<typeof chat>[1];
+  const a = await chat(deps, job);
+  assert.deepEqual(a.value, { ok: true });
+  assert.deepEqual(seen, ["Bearer k1", "Bearer k2"]);
+  // the limited key stays off: the next call goes straight to the second key
+  await chat(deps, job);
+  assert.deepEqual(seen, ["Bearer k1", "Bearer k2", "Bearer k2"]);
 });

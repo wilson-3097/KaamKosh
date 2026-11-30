@@ -353,9 +353,60 @@ export function sameStrict(
   );
 }
 
+// Common names as people write them in Latin: a letter-by-letter reading gives "Varma ji", "Ikabal ji" (30 Nov).
+const KNOWN_LATIN: Record<string, string> = {
+  वर्मा: "Verma",
+  इकबाल: "Iqbal",
+  इक़बाल: "Iqbal",
+  हीरा: "Hira",
+  पवार: "Pawar",
+  कामत: "Kamat",
+  निकम: "Nikam",
+  सेन: "Sen",
+  मणि: "Mani",
+  मनी: "Mani",
+  शर्मा: "Sharma",
+  गुप्ता: "Gupta",
+  मेहता: "Mehta",
+  मेहरा: "Mehra",
+  माधुरी: "Madhuri",
+  राठौर: "Rathore",
+  राठौड़: "Rathod",
+  सिंह: "Singh",
+  कोहली: "Kohli",
+  विल्सन: "Wilson",
+  यादव: "Yadav",
+  खान: "Khan",
+  पटेल: "Patel",
+  जोशी: "Joshi",
+  अग्रवाल: "Agarwal",
+  चौहान: "Chauhan",
+  मिश्रा: "Mishra",
+  तिवारी: "Tiwari",
+  पांडे: "Pandey",
+  पाण्डेय: "Pandey",
+  दुबे: "Dubey",
+  ठाकुर: "Thakur",
+  कुमार: "Kumar",
+  सक्सेना: "Saxena",
+  कपूर: "Kapoor",
+  अय्यर: "Iyer",
+  देशमुख: "Deshmukh",
+  पाटिल: "Patil",
+  राणे: "Rane",
+  बोस: "Bose",
+  दलाल: "Dalal",
+  नायर: "Nair",
+  राव: "Rao",
+  अली: "Ali",
+};
+
 /** "Reddi ji": the Latin form of a name said in an Indian script, for a new record. Latin text is returned as said. */
 export function latinName(s: string): string {
   if (!isIndic(s)) return s.trim();
+  const words = s.trim().split(/\s+/);
+  if (words.some((w) => KNOWN_LATIN[w] !== undefined))
+    return words.map((w) => KNOWN_LATIN[w] ?? (w === "जी" ? "ji" : latinName(w))).join(" ");
   return (
     forms(s)
       .slice(-1)[0]

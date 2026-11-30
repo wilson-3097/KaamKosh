@@ -136,7 +136,8 @@ const trimmed = (v: string | undefined) => (typeof v === "string" ? v.trim() : "
 /** Whisper is reached with the Groq key and only on Groq's own endpoint: another base URL has no such model. */
 export function whisperKey(env: Deps["env"]): string {
   const base = trimmed(env.LLM_BASE_URL) || LLM_DEFAULT_BASE_URL;
-  return base.includes("groq.com") ? trimmed(env.LLM_API_KEY) : "";
+  // the first key of a comma list (llm.ts takes each key in turn for the model)
+  return base.includes("groq.com") ? (trimmed(env.LLM_API_KEY).split(/[,\s]+/)[0] ?? "") : "";
 }
 
 /**

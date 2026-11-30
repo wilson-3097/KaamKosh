@@ -42,13 +42,17 @@ export const LIMITS = {
   teamCodeAddress: [10 * FACTOR, HOUR], // wrong team codes per address
   teamCodeAll: [50 * FACTOR, HOUR], // wrong team codes in all
   sayPerUser: [40 * FACTOR, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
+  askPerUser: [20 * FACTOR, 60_000], // questions and Ask-mic clips per user per minute, for the same reason
+  apiAddress: [600 * FACTOR, 60_000], // API calls per address per minute (login, sign-up and health not counted)
 } as const satisfies Record<string, readonly [number, number]>;
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
-// Placeholders. Sizing rule (open question 2): daily cap x seconds a sentence x days up <= the key's balance.
-export const PROVIDER_DAILY_CAP = { sarvam: 300, model: 2000 };
+// Daily calls by capped users (judge kits are never counted), so a public login cannot use up the keys the judges
+// need. model: one free Groq key is about 100 calls a day and one free Gemini key 500, so 300 leaves the rest of
+// even one key each for the judges.
+export const PROVIDER_DAILY_CAP = { sarvam: 300, model: 300 };
 
 export const STT_TIMEOUT_MS = 6000;
 export const MODEL_TIMEOUT_MS = 4000;

@@ -181,6 +181,10 @@ export function takeAll(reply: FastifyReply, takes: [Take, string][]): () => voi
   };
 }
 
+/** LOGIN_LIMITS=off (the public link): login and sign-up never refuse; the API limits guard the keys instead. */
+export const loginLimit = (env: Deps["env"], take: Take): Take =>
+  env.LOGIN_LIMITS === "off" ? () => () => {} : take;
+
 /** A limiter from a [tries, window] pair of LIMITS. */
 export const limiterOf = (now: () => Date, [tries, windowMs]: readonly [number, number]) =>
   triesLimiter(now, tries, windowMs);
@@ -190,9 +194,9 @@ export type AuthHook = (req: FastifyRequest, reply: FastifyReply) => Promise<voi
 export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: AuthHook } {
   const { db, now } = deps;
   app.decorateRequest("auth", null as never); // set by the token hook
-  const take = triesLimiter(now);
-  const takeNumber = limiterOf(now, LIMITS.numberWrong);
-  const takeAddress = limiterOf(now, LIMITS.addressWrong);
+  const take = loginLimit(deps.env, triesLimiter(now));
+  const takeNumber = loginLimit(deps.env, limiterOf(now, LIMITS.numberWrong));
+  const takeAddress = loginLimit(deps.env, limiterOf(now, LIMITS.addressWrong));
 
   const authHook: AuthHook = async (req) => {
     const header = req.headers.authorization;
@@ -231,7 +235,7 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
   // No SMS exists, so the OTP is shown on the login screen: the person types the code they are shown. It is the
   // account's own code (a signed-up person's, or a seeded one), so what is typed is still checked by /api/login.
   // SHOW_OTP=false switches the hint off.
-  const takeHint = triesLimiter(now, 120, 60 * 60_000);
+  const takeHint = loginLimit(deps.env, triesLimiter(now, 120, 60 * 60_000));
   app.post("/api/login/otp", async (req, reply) => {
     const body = req.body as { mobile?: unknown } | null;
     if (typeof body?.mobile !== "string") throw badRequest();

@@ -16,6 +16,7 @@ import { ApiException, badRequest, notFound } from "../errors.ts";
 import { newTeamCode } from "../teamCode.ts";
 import {
   limiterOf,
+  loginLimit,
   normaliseMobile,
   openSession,
   type Take,
@@ -37,13 +38,14 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
   const { db, now } = deps;
   // The sign-ups waiting for their verify step are rows of signup_pending, so a restart or a second instance
   // does not lose them. The limiters below are in memory (one instance, plan decision 21): a restart resets them.
-  const takeSignup = triesLimiter(now);
-  const takeVerify = triesLimiter(now);
-  const signupAddress = limiterOf(now, LIMITS.signupAddress);
-  const signupAll = limiterOf(now, LIMITS.signupAll);
-  const verifyAddress = limiterOf(now, LIMITS.addressWrong);
-  const codeAddress = limiterOf(now, LIMITS.teamCodeAddress);
-  const codeAll = limiterOf(now, LIMITS.teamCodeAll);
+  const off = (take: Take) => loginLimit(deps.env, take);
+  const takeSignup = off(triesLimiter(now));
+  const takeVerify = off(triesLimiter(now));
+  const signupAddress = off(limiterOf(now, LIMITS.signupAddress));
+  const signupAll = off(limiterOf(now, LIMITS.signupAll));
+  const verifyAddress = off(limiterOf(now, LIMITS.addressWrong));
+  const codeAddress = off(limiterOf(now, LIMITS.teamCodeAddress));
+  const codeAll = off(limiterOf(now, LIMITS.teamCodeAll));
 
   const gate = async () => {
     if (!FEATURES.includes("signup")) throw notFound();

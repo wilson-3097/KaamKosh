@@ -34,6 +34,10 @@ const app = buildApp({
   fetch: (async (input: string | URL | Request, init?: RequestInit) => {
     const res = await globalThis.fetch(input, init);
     calls.push(`${String(input).replace(/\?.*/, "").slice(0, 60)} ${res.status}`);
+    if (res.status === 429 && process.env.DEMO_DEBUG)
+      console.log(
+        `429: ${(await res.clone().text()).replace(/gsk_\w+|AIza[\w-]+/g, "<key>").slice(0, 400)}`,
+      );
     return res;
   }) as typeof fetch,
 });

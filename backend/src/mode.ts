@@ -21,7 +21,7 @@ export async function modeFor(deps: Deps, user: { id: number } | null): Promise<
     (whisperKey(deps.env) !== "" && !isOff(deps, "whisper"));
   // On while some provider with a key is not switched off (a refusal, a rate limit or a failure skips it for a
   // while). The base URL and the model have defaults (plan decision 11): a key is all a provider needs.
-  let model = backends(deps.env).some((b) => !isOff(deps, b.id));
+  let model = backends(deps.env).some((b) => !isOff(deps, b.slot));
   let limited = false;
 
   if (user) {
