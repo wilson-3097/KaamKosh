@@ -18,7 +18,7 @@ import { isOwed } from "./owed.ts";
 import { recomputeJob } from "./recompute.ts";
 import { indicScript } from "./say/names.ts";
 import type { Pair, Pairs, RefEntry } from "./say/types.ts";
-import { istDay } from "./time.ts";
+import { istDay, istDayStartUtc } from "./time.ts";
 
 export type ShopInfo = { id: number; name: string; kind: "solo" | "team" };
 
@@ -147,6 +147,8 @@ export type ShopDb = {
   /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is not yet received:
    * pending, or never said (design 5.4). */
   newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
+  /** The customer's newest job made or completed on this India day, with whether a manager confirmed it. */
+  todayJobOf(customerId: number): Promise<{ id: number; confirmed: boolean } | null>;
   /** The jobs of a vehicle ("v" ref) or a customer ("c" ref or id) with money still due, oldest first. */
   pendingJobsOf(by: "machine" | "customer", id: number): Promise<{ id: number; due: number }[]>;
   /** The job's total against the shop's usual total for the same kind of work (at least five other jobs), or null. */
@@ -1167,6 +1169,18 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         [shopId, id, amount, since],
       );
       return rows.length > 0;
+    },
+
+    async todayJobOf(customerId) {
+      const from = istDayStartUtc(today()).toISOString();
+      const rows = await db.query<{ id: number; confirmed: boolean }>(
+        `SELECT id, (confirmed_at IS NOT NULL) AS confirmed FROM job
+          WHERE shop_id = $1 AND customer_id = $2 AND deleted_at IS NULL
+            AND (created_at >= $3 OR completed_at >= $3)
+          ORDER BY id DESC LIMIT 1`,
+        [shopId, customerId, from],
+      );
+      return rows[0] ?? null;
     },
 
     async newestJobOf(ref, which) {

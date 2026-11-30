@@ -253,6 +253,9 @@ const fields = ["amount", "status", "work_done", "diagnosis", "customer", "vehic
 const CALLS: Record<string, unknown[][]> = {
   r1: facts.map((f) => [f]),
   r2: facts.map((f) => [f]),
+  rAdd: facts.map((f) => [f]),
+  addedConfirmed: [[140]],
+  addedReadBack: facts.map((f) => [r.rAdd(f)]),
   r3: [[2300]],
   r4: [[]],
   r5: [[500]],

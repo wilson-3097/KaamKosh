@@ -14,7 +14,7 @@ const TOOK = new RegExp(
   "gi",
 );
 const GAVE = new RegExp(
-  String.raw`\b(?:he|she|they)\s+(?:gave|paid)\s+me\s+(?:₹\s*)?${NUM}${RS}${FIX}${RS}(?:\s+in\s+total)?\b`,
+  String.raw`\b(?:he|she|they)\s+(?:gave|paid)\s+me\s+(?:₹\s*)?${NUM}${RS}${FIX}${RS}(?:\s+in\s+total)?\b(?!\s+(?:advance|now|first|already|so\s+far|more|extra))`,
   "gi",
 );
 const HINGLISH_TOOK = new RegExp(

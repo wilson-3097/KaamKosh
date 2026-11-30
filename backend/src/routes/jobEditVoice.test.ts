@@ -226,7 +226,7 @@ test("solo: a customer with several jobs is asked about, one job is removed, and
   assert.equal(one.intent, "remove_job", one.reply?.en);
   assert.equal(one.card?.kind, "done");
   await kit.say(t, { text: "undo" });
-  await kit.say(t, { text: "Verma ji ka cooler theek kiya, 300 liye" });
+  await kit.say(t, { text: "Verma ji ka alag job, cooler theek kiya, 300 liye" });
   const jobs = async () =>
     (
       JSON.parse(

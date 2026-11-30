@@ -64,7 +64,13 @@ test("the same client id from another session is a separate request", async () =
   const before = await jobCount(kit);
   await kit.sayRaw(a, { client_id: "dup", text: IMRAN_LINE });
   await kit.sayRaw(b, { client_id: "dup", text: IMRAN_LINE });
-  assert.equal((await jobCount(kit)) - before, 2);
+  // the same customer the same day: one job, and both sentences are on it
+  assert.equal((await jobCount(kit)) - before, 1);
+  const rows = await kit.db.query<{ n: number }>(
+    "SELECT count(*) AS n FROM job_update WHERE transcript = $1",
+    [IMRAN_LINE],
+  );
+  assert.equal(Number(rows[0]?.n), 2);
 });
 
 test("a row with no response is 409 while young, and the request runs once it is old", async () => {

@@ -87,15 +87,23 @@ export function check(
   // the sums right (the costs add up to the parts cost, below the bill; the money received is no more than the bill):
   // it stands, though the rules found fewer amounts than the sentence has.
   const plates = new Set(ctx.entries.map((e) => e.plate_last4));
-  const numbersSaid = findNumbers(tokenize(text).tokens)
-    .filter((n) => n.value >= 50 && !plates.has(String(n.value)))
+  const said10 = findNumbers(tokenize(text).tokens)
+    .filter((n) => n.value >= 10 && !plates.has(String(n.value)))
     .map((n) => n.value);
-  const was = (v: number) => numbersSaid.includes(v);
+  const numbersSaid = said10.filter((v) => v >= 50);
+  const was = (v: number) => said10.includes(v);
   const costSum = (out.cost_items ?? []).reduce((n, c) => n + c.amount, 0);
+  // a bill less a discount said ("2200 banta tha, 200 kam kiye": 2000) is no number said, but its two parts were
+  const billSaid = (v: number) => was(v) || said10.some((d) => was(v + d));
+  const used = new Set(
+    [f.amount, out.paid_now, f.parts_cost, ...(out.cost_items ?? []).map((c) => c.amount)].filter(
+      (x): x is number => typeof x === "number",
+    ),
+  );
   const coherent =
-    new Set(numbersSaid).size >= 3 &&
+    (new Set(numbersSaid).size >= 3 || used.size >= 2) &&
     f.amount !== null &&
-    was(f.amount) &&
+    billSaid(f.amount) &&
     (out.paid_now === undefined || (was(out.paid_now) && out.paid_now <= f.amount)) &&
     (out.cost_items ?? []).every((c) => was(c.amount)) &&
     (f.parts_cost === null ||
@@ -105,6 +113,7 @@ export function check(
   const split =
     out.paid_now !== undefined &&
     f.amount !== null &&
+    out.paid_now <= f.amount &&
     [out.paid_now, f.amount - out.paid_now, f.amount].filter((x) => found0.includes(x)).length >= 2;
   // "fan 500, advance 300": an advance said, no more than the bill
   const advance =
@@ -113,7 +122,8 @@ export function check(
     (f.amount === null || out.paid_now <= f.amount) &&
     /advance|एडवांस/i.test(text);
   if (out.paid_now !== undefined && !split && !advance && !coherent) delete out.paid_now;
-  if (out.discount !== undefined && !found0.includes(out.discount)) delete out.discount;
+  if (out.discount !== undefined && !found0.includes(out.discount) && !was(out.discount))
+    delete out.discount;
   const priced = (out.items !== undefined && out.items.length > 0) || split || coherent;
   if (f.amount !== null && !priced) {
     const found = findAmounts(text, ctx);
@@ -384,11 +394,68 @@ const oneOf = (v: unknown, allowed: (string | null)[]) => allowed.includes(v as 
 const strArray = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
 
+const MONEY_KEYS = ["charged_total", "received_now", "due", "discount", "costs", "charges"];
+const priced = (v: unknown): v is { what: string; amount: number }[] =>
+  Array.isArray(v) &&
+  v.every(
+    (x) =>
+      isObj(x) &&
+      sameKeys(x, ["what", "amount"]) &&
+      typeof x.what === "string" &&
+      Number.isInteger(x.amount) &&
+      (x.amount as number) > 0,
+  );
+
+/**
+ * The model's `money` (several amounts said in one sentence) put into the Understood fields the rules fill too: the
+ * bill is fields.amount, the money received so far is paid_now (or payment "received" when it is the whole bill), each
+ * cost is a cost item and parts_cost their sum. Only the shape is checked here; that every number was said and that the
+ * sums hold is check()'s. False: the shape is wrong, and the reading is refused.
+ */
+function applyMoney(u: Understood, raw: unknown): boolean {
+  if (!isObj(raw) || !sameKeys(raw, MONEY_KEYS)) return false;
+  const { charged_total: total, received_now: got, due, discount, costs, charges } = raw;
+  const n = (v: unknown): v is number | null =>
+    v === null || (Number.isInteger(v) && (v as number) > 0);
+  if (!n(total) || !n(got) || !n(due) || !n(discount) || !priced(costs) || !priced(charges))
+    return false;
+  const sum = (l: { amount: number }[]) => l.reduce((a, x) => a + x.amount, 0);
+  const f = u.fields;
+  let bill = total ?? (charges.length > 0 ? sum(charges) : null);
+  let paid = got;
+  if (bill === null && got !== null && due !== null) bill = got + due;
+  if (bill !== null && paid === null && due !== null && due < bill) paid = bill - due;
+  if (discount !== null && total !== null && discount < total) bill = total - discount;
+  if (bill === null && due !== null && got === null && costs.length === 0) {
+    f.amount = due;
+    f.payment = "pending";
+    return true;
+  }
+  if (bill !== null) {
+    f.amount = bill;
+    f.payment = null;
+    if (paid !== null) u.paid_now = paid;
+  } else if (paid !== null && costs.length === 0) {
+    // money in with no bill said ("Gupta ji ne 300 aur de diye"): a payment, as the rules read it
+    f.amount = paid;
+    f.payment = "received";
+  } else if (paid !== null) u.paid_now = paid;
+  if (charges.length > 1 && sum(charges) === bill)
+    u.items = charges.map((c) => ({ description: c.what, amount: c.amount }));
+  if (costs.length > 0) {
+    f.parts_cost = sum(costs);
+    if (costs.length > 1)
+      u.cost_items = costs.map((c) => ({ description: c.what, amount: c.amount }));
+  }
+  if (discount !== null && u.discount === undefined && total === null) u.discount = discount;
+  return true;
+}
+
 /** A strict parse of the fixed shape of design 4.2: known intent, known enums, no extra or missing field. */
 function parseShape(raw: unknown): Understood | null {
   if (!isObj(raw)) return null;
   // The pairs are checked apart and never cost the reading: an output without them is still whole.
-  const { translations, ...rest } = raw;
+  const { translations, money: moneyRaw, ...rest } = raw;
   if (!sameKeys(rest, ["intent", "target", "fields", "correct", "count_type"])) return null;
   const { intent, target: t, fields: f, correct, count_type } = rest;
   if (typeof intent !== "string" || !INTENTS.includes(intent)) return null;
@@ -465,6 +532,7 @@ function parseShape(raw: unknown): Understood | null {
   )
     return null;
   const out = structuredClone(rest) as Understood;
+  if (moneyRaw !== undefined && !applyMoney(out, moneyRaw)) return null;
   const pairs = checkPairs(translations);
   if (Object.keys(pairs).length > 0) out.translations = pairs;
   // An empty or blank text was not said.

@@ -64,6 +64,7 @@ import { tokenize } from "./numbers.ts";
 import { parse } from "./parser.ts";
 import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
+import { addedReadBack } from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
 import { buildCtx, resolve } from "./resolve.ts";
 import {
@@ -545,7 +546,7 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   if (!reply) return reply;
   // "Saved" may open the English line ("Saved on job 12", "Saved for Mehta ji") and a note may follow the Hindi one:
   // remove it wherever it is, so a read-back never claims a save that has not happened
-  return {
+  return addedReadBack({
     hi: reply.hi
       .replace(/\s*सेव हो गया[।.]?/gu, "")
       .replace(/\s+/gu, " ")
@@ -561,7 +562,7 @@ function readBack(reply: SayResponse["reply"]): SayResponse["reply"] {
     ...(reply.kn !== undefined && { kn: reply.kn.replace(/\s*ಸೇವ್ ಆಯಿತು[.]?/gu, "").trim() }),
     ...(reply.bn !== undefined && { bn: reply.bn.replace(/\s*সেভ হয়েছে[।.]?/gu, "").trim() }),
     ...(reply.ta !== undefined && { ta: reply.ta.replace(/\s*சேவ் ஆனது[.]?/gu, "").trim() }),
-  };
+  });
 }
 
 const REMOVALS = ["remove_job", "remove_update"];

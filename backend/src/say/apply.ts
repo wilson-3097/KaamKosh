@@ -226,6 +226,10 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
   }
 }
 
+/** "alag job", "dusra job", "another job", "new job": the speaker wants a job of its own, not today's one. */
+const SEPARATE_JOB =
+  /(?<![\p{L}\p{N}])(?:(?:alag|dusra|doosra|dusri|doosri|naya|naye|separate|another|new|ek aur|अलग|दूसरा|दूसरी|नया|नई)\s+(?:job|jobs|जॉब))(?![\p{L}\p{N}])/iu;
+
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
 const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
@@ -558,6 +562,27 @@ export async function applyUpdate(
     return { ...errorCard(reply.r14(), true), change: null };
   }
 
+  // A solo customer who has a job of today (made or finished on this India day) gets this sentence on that job, never
+  // a second job for the same visit. A confirmed one is the manager's: a new job is made and the reply says so. A
+  // job page, a tapped New job and "alag job" keep the one-sentence-one-job rule.
+  let reused: { open: boolean } | null = null;
+  let confirmedNumber: number | null = null;
+  if (
+    solo &&
+    found.kind === "customer" &&
+    found.customer_id !== null &&
+    !opts.create &&
+    opts.page == null &&
+    !SEPARATE_JOB.test(req.transcript ?? "")
+  ) {
+    const today = await shop.todayJobOf(found.customer_id);
+    const facts = today && (await shop.jobFacts(today.id));
+    if (today && facts && !today.confirmed) {
+      found = { kind: "job", job_id: today.id, chosen_by: "named" };
+      reused = { open: facts.status !== "completed" };
+    } else if (facts) confirmedNumber = facts.number;
+  }
+
   // Money that restates or lowers the bill is saved as the bill itself, so it never adds up: "100 kam kiye" is the
   // total less 100; the same amount as the total, said at hand-over with completed, is that total again.
   if (found.kind === "job" && !paymentNote) {
@@ -721,7 +746,7 @@ export async function applyUpdate(
   if (u.loss !== undefined && f.amount === null && !madeJob)
     f.parts_cost = (await shop.summary(jobId)).total + u.loss;
   const hadPrice = !madeJob && (await shop.hasPricedUpdate(jobId));
-  const status = f.status ?? (solo && madeJob ? "completed" : null);
+  const status = f.status ?? (solo && (madeJob || reused?.open) ? "completed" : null);
   const row = {
     jobId,
     userId: req.userId,
@@ -845,8 +870,9 @@ export async function applyUpdate(
     status: f.status,
     cost: f.parts_cost,
   } as const;
-  let line = solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
+  let line = reused ? reply.rAdd(saveFacts) : solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
   const extra: Line[] = [];
+  if (confirmedNumber !== null) extra.push(reply.addedConfirmed(confirmedNumber));
   if (hadPrice && !paymentNote && (kind === "charged" || kind === "total"))
     extra.push(reply.r3(summary.total));
   // A payment note never changes the total (design 6.1): when it names another amount, say the job's total too.

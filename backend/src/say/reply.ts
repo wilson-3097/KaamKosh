@@ -44,6 +44,7 @@ const PAYNOTE_3 = rec("ಪಾವತಿ ಟಿಪ್ಪಣಿ", "পেমেন�
 const PARTSCOST_3 = rec("ಪಾರ್ಟ್ಸ್ ಖರ್ಚು", "পার্টসের খরচ", "பார்ட்ஸ் செலவு");
 const SAVED_3 = rec("ಸೇವ್ ಆಯಿತು", "সেভ হয়েছে", "சேவ் ஆனது");
 const NEWJOB_3 = rec("ಹೊಸ job", "নতুন job", "புதிய job");
+const ADDED_3 = rec(" ಗೆ ಸೇರಿಸಲಾಗಿದೆ", "-এ যোগ করা হয়েছে", "-இல் சேர்க்கப்பட்டது");
 
 /** The money of a save in kn, bn, ta: the English line's parts, in words of that language. */
 function money3(f: SaveFacts, l: L3): string[] {
@@ -182,6 +183,45 @@ export function r2(f: SaveFacts): Line {
   });
   return { hi, en, ...t3 };
 }
+
+/** Reply 2 for a sentence that went onto the customer's job of today instead of a new one (solo). */
+export function rAdd(f: SaveFacts): Line {
+  const who = spokenOr(f.customer, f.customerSpoken) ?? "";
+  const n = f.jobNumber ?? "";
+  const hiBody = join([whatHi(f), moneyHi(f)]);
+  const enBody = join([...fieldsEn(f), ...moneyEn(f)]);
+  const t3 = tri((l) => {
+    const b3 = join([...fields3(f, l), ...money3(f, l)]);
+    const head = join([`job ${n}`, f.customer && `(${f.customer})`], " ");
+    return `${head}${ADDED_3[l]}${b3 ? `: ${b3}` : ""}${STOP[l]} ${SAVED_3[l]}${STOP[l]}`;
+  });
+  return {
+    hi: `जॉब ${n}${who ? ` (${who})` : ""} में जोड़ दिया${hiBody ? `: ${hiBody}` : ""}। सेव हो गया।`,
+    en: `Added to job ${n}${f.customer ? ` (${f.customer})` : ""}${enBody ? `: ${enBody}` : ""}.`,
+    ...t3,
+  };
+}
+
+/** The same line read back before it is saved: "Adding to today's job 140 ...". Other lines pass unchanged. */
+export function addedReadBack<T extends Partial<Line>>(line: T): T {
+  if (!line.en?.startsWith("Added to job ")) return line;
+  const out = { ...line };
+  out.en = line.en.replace("Added to job ", "Adding to today's job ");
+  if (out.hi) out.hi = out.hi.replace(/^जॉब /u, "आज के जॉब ").replace(" में जोड़ दिया", " में जोड़ रहे हैं");
+  if (out.kn) out.kn = `ಇಂದಿನ ${out.kn}`.replace(ADDED_3.kn, " ಗೆ ಸೇರಿಸಲಾಗುತ್ತಿದೆ");
+  if (out.bn) out.bn = `আজকের ${out.bn}`.replace(ADDED_3.bn, "-এ যোগ করা হচ্ছে");
+  if (out.ta) out.ta = `இன்றைய ${out.ta}`.replace(ADDED_3.ta, "-இல் சேர்க்கப்படுகிறது");
+  return out;
+}
+
+/** The note when today's job of the customer was confirmed by the manager, so this became a new job. */
+export const addedConfirmed = (n: number): Line => ({
+  hi: `आज का जॉब ${n} मैनेजर पक्का कर चुके हैं, इसलिए यह नया जॉब बना।`,
+  en: `Today's job ${n} is already confirmed, so this is a new job.`,
+  kn: `ಇಂದಿನ job ${n} ಈಗಾಗಲೇ ದೃಢೀಕರಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಇದು ಹೊಸ job.`,
+  bn: `আজকের job ${n} আগেই নিশ্চিত করা হয়েছে, তাই এটা নতুন job।`,
+  ta: `இன்றைய job ${n} ஏற்கனவே உறுதி செய்யப்பட்டது, அதனால் இது புதிய job.`,
+});
 
 export const r3 = (total: number): Line => ({
   hi: `कुल ${grouped(total)} रुपये।`,

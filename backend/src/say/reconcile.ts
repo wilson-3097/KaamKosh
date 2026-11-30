@@ -29,7 +29,7 @@ function toldWork(text: string): boolean {
  * (the bill, the money received, what is due, a price or a cost) and the money adds up: a number left out is a number
  * misread, and the model, when there is one, gets the sentence.
  */
-function placed(rules: Understood, text: string): boolean {
+export function placed(rules: Understood, text: string): boolean {
   const said = new Set(
     findNumbers(tokenize(text).tokens)
       .filter((n) => n.value >= 50)
@@ -127,7 +127,13 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
   // The money is the rules' whenever they read any: on generated updates the rules read the bill, the part paid and
   // the cost right more often than the models did (scripts/accuracy/saved.ts), and a model's sum is a guess.
   // A payment word alone ("paid") is not enough: the model's amount would be dropped with nothing in its place.
-  if (r.amount !== null || r.parts_cost !== null) {
+  // Not when the rules left a number of a long sentence unplaced and the model's reading places them all: the model's
+  // money is then the better one (several amounts said: the rules' misread was the reason the model was asked).
+  const modelMoney =
+    !placed(rules, text) &&
+    placed(model, text) &&
+    (model.fields.amount !== null || model.fields.parts_cost !== null);
+  if ((r.amount !== null || r.parts_cost !== null) && !modelMoney) {
     const {
       items: _i,
       cost_items: _c,
@@ -156,7 +162,9 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     fields.amount = r.amount;
     fields.amount_kind = r.amount_kind;
   }
-  for (const k of FACTS) if (m[k] === null) fields[k] = r[k] as never;
+  for (const k of FACTS)
+    if (m[k] === null && !(modelMoney && (k === "payment" || k === "parts_cost")))
+      fields[k] = r[k] as never;
   if (TEXTS.every((k) => m[k] === null)) for (const k of FILLED) fields[k] = r[k];
   // Priced tasks ("brake pads 1500, labor 500"): the model has no place for them, so the rules' items are kept when they
   // add up to the amount the job will carry. The breakdown is then shown on the job.

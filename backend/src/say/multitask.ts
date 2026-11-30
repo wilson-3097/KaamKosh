@@ -428,9 +428,9 @@ function range(a: number, b: number): number[] {
 // Three or more amounts in one update ("brake 200 lage, pad 300 lage, tyre 400 lage, 3000 liye, 2500 mile"): each
 // number gets a role from the words beside it, and the reading stands only when every number has one and they add up
 // (costs below the bill, money received not above it, the due the difference). Null otherwise: the older readers answer.
-type AmountRole = "cost" | "total" | "paid" | "due" | "taken" | "item";
+type AmountRole = "cost" | "total" | "paid" | "due" | "taken" | "item" | "owed";
 const COST_BEF = phrases(
-  "cost me, costed me, costs me, cost, costs, costed, spent, kharcha, kharch, parts cost, part cost, parts mein, parts me, part mein, parts, part, saamaan, samaan, maal",
+  "cost me, costed me, costs me, cost, costs, costed, spent, bought, purchased, kharida, kharide, kharcha, kharch, parts cost, part cost, parts mein, parts me, part mein, parts, part, saamaan, samaan, maal",
   "खर्चा, खर्च, सामान, माल, पार्ट्स में",
 );
 const TOTAL_BEF = phrases(
@@ -438,31 +438,44 @@ const TOTAL_BEF = phrases(
   "बिल, टोटल, कुल, चार्ज",
 );
 const PAID_BEF = phrases(
-  "paid, received, got, collected, advance, unhone, usne, mile, mila, he gave, she gave, gave",
+  "paid, received, got, collected, advance, unhone, usne, mile, mila, he gave, she gave, gave, jama",
   "एडवांस, उन्होंने, उसने, मिले, मिला",
 );
-const DUE_BEF = phrases("baaki, baki, balance, remaining, pending, due, rest", "बाकी, बचा");
+const DUE_BEF = phrases(
+  "baaki, baki, balance, remaining, pending, due, rest, bakaya, udhaar, udhar",
+  "बाकी, बचा, बकाया, उधार",
+);
 const TAKEN_BEF = phrases("took, taken, i took", "");
 const COST_AFT = phrases(
-  "lage, laga, lagi, lag gaye, lag gaya, lag gayi, aaya, aayi, kharcha hua",
-  "लगे, लगा, लगी, लग गए, लग गया, खर्चा हुआ",
+  "lage, laga, lagi, lagey, lagay, lag gaye, lag gaya, lag gayi, aaya, aayi, ke aaye, ke aye, kharcha hua, kharch hua, kharcha, kharch, kharida, kharide, kharidi, bought, purchased",
+  "लगे, लगा, लगी, लग गए, लग गया, खर्चा हुआ, खर्च हुआ, का आया, की आई, के आए, खरीदा, खरीदे, खरीदी",
 );
 const TOTAL_AFT = phrases(
-  "lunga, loonga, lungi, lenge, charge kiya, charge kiye, charge kar diya, bana, bani, bill, total, kaam",
-  "लूँगा, लूंगा, लेंगे, चार्ज किया, बना, बिल, टोटल, काम",
+  "lunga, loonga, lungi, lenge, charge kiya, charge kiye, charge kar diya, bill banaya, bill banaye, bill banayi, bana, bani, banta hai, banaya, bana hai, bill, total, kaam",
+  "लूँगा, लूंगा, लूँगी, लूंगी, लेंगे, चार्ज किया, बना, बिल, टोटल, काम",
 );
 const PAID_AFT = phrases(
-  "mile, mila, mil gaye, mil gaya, mil chuke, diye, diya, de diye, de diya, received, paid, advance, cash, upi, gpay, online",
-  "मिले, मिला, मिल गए, मिल गया, दिए, दिया, एडवांस, कैश",
+  "mile, mila, mil gaye, mil gaya, mil gayi, mil chuke, mile hain, mila hai, diye, diya, de diye, de diya, le liye, le liya, aaye, aa gaye, jama kiya, jama kiye, jama kar diye, jama kar diya, received, paid, got, advance, cash, upi, gpay, online",
+  "मिले, मिला, मिल गए, मिल गया, मिल गई, दिए, दिया, दे दिए, ले लिए, ले लिया, आए, आ गए, जमा किया, जमा किए, एडवांस, कैश, ಬಂತು, ಸಿಕ್ಕಿತು, পেয়েছি, নিয়েছি, வாங்கினேன், கிடைத்தது",
 );
-const DUE_AFT = phrases("baaki, baki, pending, due, bacha hai", "बाकी, बचा");
+const DUE_AFT = phrases(
+  "baaki, baki, pending, due, still due, still pending, bacha hai, baaki hai, bakaya, balance, udhaar, udhar",
+  "बाकी, बचा, बकाया, उधार, ಬಾಕಿ, বাকি, பாக்கி",
+);
+// "2000 dena hai unko", "3000 lene hain": the sum still to be paid. It is the bill when no bill is said, else what is due.
+const OWED_AFT = phrases(
+  "dena hai, dena padega, dene hain, dene hai, lena hai, lena padega, lene hain, lene hai",
+  "देना है, देना पड़ेगा, देने हैं, लेना है, लेने हैं",
+);
 const TAKEN_AFT = phrases("liye, liya, le liya", "लिए, लिया, लिये");
 const FILL_BEF = new Set(
-  "me her him them it only just is was are of rs rupees rupaye the a to from mujhe ko ne unse usse se हैं है तो से को ने मुझे".split(
+  "me her him them it only just now abhi ab will ill is was are of rs rupees rupaye the a to from mujhe ko ne unse usse se हैं है तो से को ने मुझे".split(
     " ",
   ),
 );
-const FILL_AFT = new Set("ka ki ke rs rupees rupaye hai hain tha का की के रुपये है हैं था".split(" "));
+const FILL_AFT = new Set(
+  "ka ki ke abhi aur bhi rs rupees rupaye hai hain tha का की के रुपये है हैं था".split(" "),
+);
 // words that are not the name of what a cost was for
 const REL = new Set(
   "which jo जो जिसके जिसमें badla badle badli बदला बदले बदली replaced changed gaadi gadi गाड़ी उनका उनकी उसका उसकी jiske nahi nahin matlab sorry plus".split(
@@ -513,6 +526,12 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
       continue;
     }
     let found: Got | null = null;
+    // "I bought the motor for 400": the number after "for" is the cost of what was bought
+    if (prev === "for" && tokens[n.start - 1]?.clause === c) {
+      for (let p = n.start - 2; p >= 0 && p >= n.start - 5 && clauseOf(p) === c && !found; p--)
+        if (["bought", "purchased"].includes(tokens[p]?.norm ?? ""))
+          found = { n, role: "cost", words: [p, n.start - 1] };
+    }
     // before the number, past a few filler words: paid and due first (they are said with the more particular words)
     for (const [list, role] of [
       [PAID_BEF, "paid"],
@@ -542,6 +561,7 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
           [COST_AFT, "cost"],
           [PAID_AFT, "paid"],
           [DUE_AFT, "due"],
+          [OWED_AFT, "owed"],
           [TOTAL_AFT, "total"],
           [TAKEN_AFT, "taken"],
         ] as const) {
@@ -576,6 +596,9 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
     got.push(found);
   }
 
+  // an owed sum is the bill unless a bill is said apart from it
+  const billSaid = got.some((g) => g.role === "total");
+  for (const g of got) if (g.role === "owed") g.role = billSaid ? "due" : "total";
   const of = (r: AmountRole) => got.filter((g) => g.role === r);
   const one = (list: Got[]): Num | null | undefined => {
     const v = new Set(list.map((g) => g.n.value));
@@ -638,7 +661,9 @@ export function readAmounts(tokens: Tok[], nums: Num[], taken: Set<number>): Amo
     let p = n.end + out.length;
     for (let k = 0; k < 3 && clauseOf(p) === c; k++) {
       const len = Math.max(
-        ...[COST_AFT, PAID_AFT, DUE_AFT, TOTAL_AFT, TAKEN_AFT].map((l) => matchAt(tokens, p, l)),
+        ...[COST_AFT, PAID_AFT, DUE_AFT, OWED_AFT, TOTAL_AFT, TAKEN_AFT].map((l) =>
+          matchAt(tokens, p, l),
+        ),
       );
       if (len > 0) return [...out, ...range(p, p + len)];
       if (!FILL_AFT.has(tokens[p]?.norm ?? "")) break;
