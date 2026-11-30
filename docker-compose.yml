@@ -7,8 +7,8 @@ services:
       POSTGRES_PASSWORD: kaamkosh
       POSTGRES_DB: kaamkosh
     ports:
-      # 5442 on this machine: 5432 and 5433 are often taken by other Postgres servers.
-      - "127.0.0.1:5442:5432"
+      # 5442 on this machine: 5432 and 5433 are often taken by other Postgres servers. DB_PORT=... if 5442 is taken too.
+      - "127.0.0.1:${DB_PORT:-5442}:5432"
     volumes:
       - kaamkosh-pg:/var/lib/postgresql/data
     healthcheck:

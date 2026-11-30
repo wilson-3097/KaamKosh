@@ -12,19 +12,81 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Fastify](https://img.shields.io/badge/API-Fastify-0b1110?logo=fastify&logoColor=white)
 ![Postgres](https://img.shields.io/badge/DB-Postgres%2017-0f766e?logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/App-React%2019%20PWA-0b1110?logo=react&logoColor=2dd4bf)
-![Tests](https://img.shields.io/badge/tests-2%2C784%20passing-15803d)
+![Tests](https://img.shields.io/badge/tests-3%2C306%20passing-15803d)
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
 **[Try it live: kaamkosh-f3bpj54bcq-el.a.run.app](https://kaamkosh-f3bpj54bcq-el.a.run.app)** · sign up with any mobile number, the code shows on screen
 
-[Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Run it](#run-it-locally) · [Deploy](#deploy) · [Docs](#documentation)
+[Judge checklist](#judge-checklist) · [Run it](#run-it-in-one-command) · [Keys](#keys-all-optional) · [Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Deploy](#deploy) · [Docs](#documentation)
 
 <sub>**Built for** Indian tradespeople who run their work from a phone and a memory, at the **Wispr Flow voice hackathon**, by team **Shard Spartans**.</sub>
 
 <img src="docs/assets/s-hero.png" alt="KaamKosh on a phone: the jobs list with the Hands-free switch listening for Hey KaamKosh" width="240" />
 
 </div>
+
+---
+
+## Judge checklist
+
+**What it is.** KaamKosh is a job and money register for India's small repair shops and tradespeople (electricians, mechanics, AC and appliance repairers), run by voice.
+You say one sentence in Hindi, Hinglish or English; it saves the customer, the tasks, the bill, the advance and the balance, then reads it back.
+It also shows what each job earned and who still owes money. Team Shard Spartans, Wispr Flow voice hackathon, theme Livelihoods and small business.
+
+| What                               | Where                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Live link** (optional bonus)     | **[https://kaamkosh-f3bpj54bcq-el.a.run.app](https://kaamkosh-f3bpj54bcq-el.a.run.app)**. Health check: [`/api/health`](https://kaamkosh-f3bpj54bcq-el.a.run.app/api/health). Sign up with any 10-digit number; the pretend code shows on the next screen                                                                                                                                 |
+| **Pitch deck (PDF)**               | [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf), or on GitHub: [github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf](https://github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf). Its slides are labelled (a) problem and solution, (b) who it is for and how many, (c) what it depends on, (d) launch plan |
+| **Demo video (3 minutes or less)** | YouTube link: to be added                                                                                                                                                                                                                                                                                                                                                                 |
+| **Code**                           | This repository, public. About 125,000 lines of our own code (tests included), see [By the numbers](#by-the-numbers)                                                                                                                                                                                                                                                                      |
+| **Run it**                         | [One command](#run-it-in-one-command), no keys, no `.env` file                                                                                                                                                                                                                                                                                                                            |
+
+### Run it in one command
+
+You need **Docker** (Docker Desktop, or Docker Engine with the Compose plugin). Node is not needed for this path.
+
+```bash
+git clone https://github.com/wilson-3097/KaamKosh.git
+cd KaamKosh
+docker compose up -d --build     # starts Postgres 17, the API and the web app; the first build takes a few minutes
+```
+
+You are done when `docker compose ps` shows `db`, `api` and `web` as `healthy`. Then open **http://localhost:8080**: the KaamKosh login screen is the app, not a server page.
+Check it from a terminal with `curl http://localhost:8080/api/health`: it answers `{"mode":{"speech":"none","nlu":"rules",...}}`, which says no keys are set and the rules parser is reading sentences.
+
+- **Demo logins** (a fresh start loads sample shops, so these exist with no setup): mobile number and OTP, no SMS is sent.
+  - **Imran**, works alone (solo): `9000000001` / `1111`. Own jobs, own money. The best one to start with.
+  - **Meena**, manager of a garage team: `9000000002` / `2222`. Team jobs, cost requests, pending money.
+  - **Raju**, technician: `9000000003` / `3333`. Own jobs only, no shop money.
+  - Or sign up with any 10-digit number: the sign-up screen shows the OTP on screen. More logins: [`docs/local/test-logins.md`](docs/local/test-logins.md).
+- **Try a sentence**: type `Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila` in the box and press Enter. You get a read-back, then it saves itself after 5 seconds (**Save now** or "haan" saves at once, **Cancel** or "nahi" cancels).
+- **A port is taken?** Change it for one run: `WEB_PORT=8090 API_PORT=8091 DB_PORT=5543 docker compose up -d --build` and open `http://localhost:8090`.
+- **Stop**: `docker compose down`. Add `-v` to also delete the local database.
+- Dev mode with hot reload (Node 24): see [Run it locally](#run-it-locally).
+
+### Keys: all optional
+
+No key is needed to start the app or to see its main screen. A key switches on one feature; without it you see a plain message or a fallback, never an error screen.
+Keys go in a `.env` file (`cp .env.example .env`; the file is optional and never committed). [`.env.example`](.env.example) lists every variable with a placeholder.
+
+| Key (in `.env`)     | What it enables                                                                                                                   | What you see without it                                                                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SARVAM_API_KEY`    | Speech to text for the mic, in Indian languages ([Sarvam](https://docs.sarvam.ai))                                                | The server answers a recording with "No microphone here. Type instead." In Chrome the mic uses the browser's own speech recognition (Web Speech); typing always works |
+| `LLM_API_KEY`       | A language model reading the sentence ([Groq](https://console.groq.com/keys)); the same key also runs the speech backup (Whisper) | The rules parser reads every sentence alone                                                                                                                           |
+| `GEMINI_API_KEY`    | A second model, used when the first fails or is rate limited ([Gemini](https://aistudio.google.com/apikey))                       | The same: the rules parser, or the model that has a key                                                                                                               |
+| `ANTHROPIC_API_KEY` | A third model, for local runs only                                                                                                | The same                                                                                                                                                              |
+| `UPI_ID`            | A UPI pay link in a bill or a reminder                                                                                            | Bills and reminders have no pay link                                                                                                                                  |
+
+Models are tried in the order Claude, Groq, Gemini. A provider that fails or has no key is skipped; with none, the rules parser answers. Where to get each key and what it costs: [`docs/architecture/infra-setup.md`](docs/architecture/infra-setup.md).
+
+### What works without a key
+
+- The whole app: sign-up and login, the three roles, the jobs list, job pages, Pending money, Insights, the Work Passport, PDF and CSV export, five screen languages.
+- **Typed sentences** in Hindi, Hinglish, English, Kannada, Bengali and Tamil, read by the rules parser: the customer, tasks and prices, parts cost, advance, payment, status, a fix ("nahi, 1200") and an undo ("hata do").
+- **Questions** about your books ("kiska paisa baaki hai?") and the money screens, which are computed by the server, not by a model.
+- **Hands-free wake phrase** ("Hey KaamKosh") and the mic, in Chrome, on the browser's own speech recognition.
+- What a key adds: better hearing of Indian-language speech (Sarvam) and better reading of unusual sentences (a model). A code check still refuses any amount, name or status that is not in your words.
 
 ---
 
@@ -43,7 +105,7 @@ KaamKosh turns that sentence into a record: the customer, the vehicle, the work,
 | Scheduled languages                                        | **22**                           |
 | Where the books live today                                 | A notebook, a voice note, memory |
 
-_Sources of the first three rows: ILO, NCAER, Census 2011, as cited in the [pitch deck](docs/pitch/KaamKosh-pitch-deck.html)._
+_Sources of the first three rows: ILO, NCAER, Census 2011, as cited in the [pitch deck](docs/pitch/KaamKosh-pitch-deck.pdf)._
 
 Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCredit, Vyapar) ask for typing, in English. KaamKosh is the one where you say it once and get **profit and dues** back.
 
@@ -54,14 +116,16 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 - **Say a job, it is saved.** Customer, tasks with prices, parts cost, advance, discount, visit day.
 - **Charge, cost, profit or loss** on every job card and in every list.
 - **Pending money**: who owes what, a bill or a reminder ready for WhatsApp, a UPI link.
-- **Ask your books** in your own language: "kiska paisa baaki hai?", "is mahine kitna kamaya?".
+- **Ask your books** in your own language: "kiska paisa baaki hai?", "is mahine kitna kamaya?". Early in the month, "this month" answers use the last 30 days so the answer is never an empty page.
 - **Insights**: earned, spent, kept and pending, month by month; PDF and CSV export.
-- **Fix or undo by voice**: "nahi, 1200", "hata do".
+- **Fix or undo by voice**: "nahi, 1200" corrects the amount; "hata do" takes back what was just saved, or, said alone, removes the last update of a job.
+- **One job per customer per day**: a second sentence for a customer who already has a job today is added to that job, and the read-back says so. Say "naya job" to start another.
+- **Many amounts, one sentence**: "fan 1200, MCB 450, parts 700, bill 2550, 1500 mila" is read by the rules and the model together: cost per task, the bill, what was received, what is due.
 
 ### Manager of a service centre
 
 - **Waiting for OK**: technicians' finished jobs, confirmed one by one or all at once.
-- **Cost requests** ("needs a battery, 4,500") approved or declined without stopping the work.
+- **Cost requests** ("needs a battery, 4,500") approved or declined without stopping the work. A technician who says a cost again for the same part amends the waiting request instead of making a second one.
 - **Team today**: who has what open, what is late, what is pending.
 - **Team code** so technicians join the shop at sign-up.
 
@@ -75,13 +139,14 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 - **Five languages** in the app: हिन्दी, English, ಕನ್ನಡ, বাংলা, தமிழ். Hindi is the default.
 - **Installs from the browser** on a phone, works full screen, updates itself.
 - **Safe to retry**: the same sentence sent twice saves once.
+- **Tooltips and help bulbs** explain each control; the read-back is a compact card that never blocks the screen.
 
 ## How one sentence becomes a job
 
 1. **Hands-free**: say "Hey KaamKosh" and keep talking, or press the mic once.
 2. **Speak the job**, in one breath. Names, amounts, how it was paid, a change of mind inside the sentence all work: _"1200, matlab 1500"_ saves 1500.
 3. **Hear it read back.** The reply comes in the script you spoke, and the sentence is shown with the amounts, names and numbers it heard marked, so a wrong one is caught at a glance.
-4. **It saves itself** after 4 seconds of silence. Say "haan" to save now, "nahi" to cancel, "hata do" to take it back.
+4. **It saves itself after 5 seconds.** The read-back is a compact card that does not block the screen. **Save now** or "haan" saves at once; **Cancel** or "nahi" cancels; "hata do" takes a saved update back.
 
 The model never saves a rupee you did not say. A code check compares every amount, status and name against what the rules found in your words, and refuses what is not there. With no key at all the rules parser answers alone, so the app still works.
 
@@ -137,7 +202,7 @@ sequenceDiagram
   S->>D: preview inside BEGIN ... ROLLBACK
   S-->>A: held: read-back, heard spans, receipt
   A-->>U: reads it back aloud
-  U-->>A: silence for 4 s (or "haan")
+  U-->>A: nothing for 5 s (or "haan", Save now)
   A->>S: commit the held save
   S->>D: save: one transaction under the shop's advisory lock
   S-->>A: saved card, receipt, Undo
@@ -174,19 +239,19 @@ sequenceDiagram
 
 All measured from this repository (`npm run check`, and counts of the files named).
 
-| What                                         | Number                                                                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Tests passing in `npm run check`             | **2,784** (backend 963, frontend 1,790, shared 3, infra 28); 5 more backend tests need a real Postgres and run in CI |
-| Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                           |
-| Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                    |
-| Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                               |
-| Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                    |
-| Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                 |
-| Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                    |
-| API routes                                   | **36**                                                                                                               |
-| Roles                                        | **3** (solo owner, manager, technician)                                                                              |
-| Source lines                                 | **about 115,000** (frontend 71.9k, backend 40.2k, infra 1.9k, shared 1.2k), tests included                           |
-| Tracked files                                | **840+**                                                                                                             |
+| What                                         | Number                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Tests passing in `npm test`                  | **3,306** (backend 1,290, frontend 1,985, shared 3, infra 28); 9 more backend tests need a real Postgres and run in CI |
+| Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                             |
+| Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                      |
+| Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                 |
+| Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                      |
+| Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                   |
+| Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                      |
+| API routes                                   | **36**                                                                                                                 |
+| Roles                                        | **3** (solo owner, manager, technician)                                                                                |
+| Source lines                                 | **about 125,000** (frontend 75.0k, backend 46.6k, infra 1.9k, shared 1.2k), tests included                             |
+| Tracked files                                | **890+**                                                                                                               |
 
 ## Using it well
 
@@ -195,6 +260,8 @@ All measured from this repository (`npm run check`, and counts of the files name
 - **Say the whole job in one breath**: who, what, how much, and what you got. Names are matched to your own customers and vehicles, and the app learns the spelling you correct.
 - **Say amounts any way**: _1500_, _pandrah sau_, _dedh hazaar_, _sava do hazaar_, _saadhe aath sau_, _2.5k_, _1.5 lakh_, _fifteen hundred_.
 - **Say how it was paid** (cash, GPay, PhonePe, UPI). It is read as a payment, never filed as work.
+- **Say many amounts in one go**: the rules and the model split them into cost per task, the bill, what was received and what is due.
+- **A second sentence for the same customer today** goes onto today's job; say "naya job" or "alag job" for a separate one.
 - **Change your mind mid-sentence**: "1200, matlab 1500" keeps 1500.
 - **A question on the mic is answered on the mic**: "kiska paisa baaki hai?" is a question, not a job.
 - A wrong guess is never lost: the old value stays in the job's change log.
@@ -230,16 +297,16 @@ The app also shows a "Try saying" line for the screen you are on.
 
 ### Hands-free
 
-Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for **"Hey KaamKosh"**, takes the sentence that follows in the same breath, reads it back and saves it. While a read-back waits, say **"hata do"** to cancel. It works in Chrome on Android and on desktop, and keeps listening only while the app is open. Notes for demoing it: [`docs/demo/hands-free-demo.md`](docs/demo/hands-free-demo.md).
+Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for **"Hey KaamKosh"**, takes the sentence that follows in the same breath, reads it back and saves it. While a read-back waits, say **"nahi"** to cancel it, or **"haan"** to save it now; it saves itself after 5 seconds. It works in Chrome on Android and on desktop, and keeps listening only while the app is open. Notes for demoing it: [`docs/demo/hands-free-demo.md`](docs/demo/hands-free-demo.md).
 
 ### Undo
 
-- **Before it saves**: say "nahi" or "hata do" during the read-back.
-- **After it saves**: press **Ctrl Z** / **Cmd Z**, tap Undo on the reply, or say "nahi, 1200" to correct the amount. Every change keeps its old value in the change log.
+- **Before it saves**: tap **Cancel** or say "nahi" during the 5-second read-back.
+- **After it saves**: press **Ctrl Z** / **Cmd Z**, tap Undo on the reply, say "hata do" to remove the last update of the job, or say "nahi, 1200" to correct the amount. Every change keeps its old value in the change log.
 
 ## Try it: sign up with any number
 
-There are no shared logins. Open the app and sign up with **any 10-digit mobile number**. No SMS is sent: the sign-up screen **shows a pretend OTP** on the next step, and you type it back. That same code logs you in later, and the login screen shows it again for your number.
+Open the app and sign up with **any 10-digit mobile number** (or use the [demo logins](#run-it-in-one-command) on a local run). No SMS is sent: the sign-up screen **shows a pretend OTP** on the next step, and you type it back. That same code logs you in later, and the login screen shows it again for your number.
 
 This is the default build. To hide the codes (a real launch, once SMS is wired), start the server with `SHOW_OTP=false`: the code then goes only to the server log. `SIGNUP_OTP_IN_REPLY=false` hides it on the sign-up screen alone.
 
@@ -247,15 +314,7 @@ A fresh account starts empty. Locally, `npm run seed:reset` wipes the database a
 
 ## Run it locally
 
-Node 24 (`nvm use`) and Docker Desktop.
-
-```bash
-cp .env.example .env          # every key is optional: with none, typing and the rules parser still work
-docker compose up -d --build  # db + api + web
-open http://localhost:8080    # the app, with /api passed to the API: one origin
-```
-
-Or run the pieces for development:
+The [one-command run](#run-it-in-one-command) above is all a judge needs. For development with hot reload you need Node 24 (`nvm use`) and Docker:
 
 ```bash
 docker compose up -d db
@@ -275,7 +334,7 @@ VITE_API=mock npm run dev:frontend   # the app alone, answered by an in-browser 
 | `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                                                   |
 | `LIVE_URL`                                                  | Base of the Work Passport link                                                                                                                               |
 | `SHOW_OTP`, `SIGNUP_OTP_IN_REPLY`                           | `false` hides the pretend OTP (see above). Default: shown                                                                                                    |
-| `API_BIND`, `WEB_PORT`, `API_PORT`                          | Network exposure and ports                                                                                                                                   |
+| `API_BIND`, `WEB_PORT`, `API_PORT`, `DB_PORT`               | Network exposure and the host ports (defaults 127.0.0.1, 8080, 8081, 5442)                                                                                   |
 
 Where to get each key and what it costs: [`docs/architecture/infra-setup.md`](docs/architecture/infra-setup.md).
 
@@ -286,7 +345,7 @@ npm run check          # Biome, types, and every test (API, app, shared, infra s
 scripts/smoke.sh       # end-to-end against a running stack
 ```
 
-Set `DATABASE_URL` to a Postgres (as CI does) to run the 5 tests that need a real one.
+Set `DATABASE_URL` to a Postgres (as CI does) to run the 9 tests that need a real one.
 
 ## Deploy
 
@@ -352,6 +411,7 @@ Everything is indexed in [`docs/README.md`](docs/README.md). The ones to open fi
 | [`docs/engineering/golden-set.md`](docs/engineering/golden-set.md)                           | The sentence set the models are measured with      |
 | [`docs/architecture/coverage-matrix.md`](docs/architecture/coverage-matrix.md)               | What can be said, by role and situation            |
 | [`docs/localisation/localisation-plan.md`](docs/localisation/localisation-plan.md)           | The five languages and what is still a draft       |
-| [`docs/pitch/KaamKosh-pitch-deck.html`](docs/pitch/KaamKosh-pitch-deck.html)                 | The pitch deck                                     |
+| [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf)                   | The pitch deck (PDF; the HTML source is beside it) |
+| [`docs/local/test-logins.md`](docs/local/test-logins.md)                                     | Demo logins for testers and judges                 |
 
 <div align="center"><sub>Hands busy. Just say it.</sub></div>

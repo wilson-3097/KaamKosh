@@ -2,7 +2,7 @@
 
 **What it does.** Signed in, with a voice dock (phone) or voice panel (web) on screen, the app listens for
 "Hey KaamKosh". Say it with the job in one breath ("Hey KaamKosh, Madhuri ke ghar fan badla, 500 liye") or say it
-alone and then the sentence. The sentence is read back aloud and saved after the countdown (10 s); say "hata do",
+alone and then the sentence. The sentence is read back aloud and saved after the 5-second countdown (Save now or "haan" saves at once); say "hata do",
 "undo" or "nahi" to cancel it. Then it goes back to listening. No tap at any step.
 
 **On by default.** A saved off choice (the switch) wins and is kept on the device (`kk.handsFree` = `false`).

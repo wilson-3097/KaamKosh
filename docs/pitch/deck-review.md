@@ -1,5 +1,7 @@
 # KaamKosh pitch deck: skeptical YC partner + seed VC review
 
+> **Status, 30 Nov.** This review was written against an earlier 14-page deck. The current deck is 19 slides. Applied since: the subtitle (voice-first job and money register for electricians, mechanics and small service centres), Hands-free shown with its limits (switch on once, app open, background listening not built), the 5-second read-back with "nahi" and "hata do" as the safety net, "illustrative" and "seeded sample data, not a usage claim" labels, a sized who-is-it-for slide with the Round 1 numbers unchanged (70 lakh, 100 technicians, 70% / 85% / half, as targets, not results), a dependencies table with the fallback per row, a cost slide, a privacy slide, a launch plan with a week-eight go or no-go, a "what we know, what we do not" slide, and the repo and live link on the last slide. Not done: a competitor slide beyond the "how people cope" table, a moat slide, team names, a real user quote (none exists yet).
+
 Reviewed: `KaamKosh-pitch-deck.pdf` (14 pages, 1440x810, 1.3 MB, about 800 words of real text), against the team brief (3.1 to 3.9) and the Round 1 idea and impact texts. Read-only; no files changed. Product glanced at only to check claims (localhost:5173 answered 200; Hands-free code and five-language list checked in `frontend/src`).
 
 ## Verdict

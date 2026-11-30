@@ -150,7 +150,7 @@ Hands-free mode is P1 item 7. Each of the four no-tap parts below ships only if 
 
 - **Start with no tap.** The installed shortcut opens the app already listening (T10).
 - **Stop with no tap.** Recording stops by itself after a pause (T10). It stays off until T10 passes, because a cut at a pause would save half a sentence.
-- **Cancel with no tap.** "Nahi" heard in the 4 seconds after a reply removes the save (T9). Sound from that window counts only as an undo or a correction.
+- **Cancel with no tap.** "Nahi" heard in the 5 seconds of the read-back removes the save (T9). Sound from that window counts only as an undo or a correction.
 - **Answer with no tap.** A question is answered by voice, and the mic reopens by itself (T9).
 - **Never in the background.** The mic opens only after a tap, the shortcut, or that window. The screen always shows when it is listening.
 

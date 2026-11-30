@@ -1,6 +1,6 @@
 # KaamKosh docs
 
-The index of everything under `docs/`. The product itself is described in the [root README](../README.md).
+The index of everything under `docs/`. The product, the one-command run and the judge checklist are in the [root README](../README.md).
 
 ## product/ : what we are building and why
 
@@ -45,8 +45,9 @@ The index of everything under `docs/`. The product itself is described in the [r
 ## demo/, pitch/, video/ : showing it
 
 - [demo/hands-free-demo.md](demo/hands-free-demo.md): hands-free voice, notes for the demo.
-- [pitch/KaamKosh-pitch-deck.html](pitch/KaamKosh-pitch-deck.html) and [.pdf](pitch/KaamKosh-pitch-deck.pdf): the pitch deck, with its screenshots in `pitch/img/`.
-- [pitch/deck-review.md](pitch/deck-review.md): a sceptical investor review of the deck.
+- [pitch/KaamKosh-pitch-deck.pdf](pitch/KaamKosh-pitch-deck.pdf): **the pitch deck** (19 slides; the text is real text). Its source is [KaamKosh-pitch-deck.html](pitch/KaamKosh-pitch-deck.html), printed to PDF at 1920x1080 with headless Chrome (`--headless=new --no-pdf-header-footer --print-to-pdf`); screenshots in `pitch/img/`. Slides are labelled (a) problem and solution, (b) who it is for and how many, (c) what it depends on, (d) launch plan.
+- [pitch/deck-review.md](pitch/deck-review.md): a sceptical investor review of an earlier version of the deck.
+- [local/test-logins.md](local/test-logins.md): demo logins for testers and judges (a fresh local start has them).
 - [video/](video): the demo video script and demo data.
 
 ## plans/ : implementation plans and specs

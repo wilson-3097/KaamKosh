@@ -445,7 +445,7 @@ flowchart TD
 
 **A job made by `create: true` from an update** has no complaint, is assigned to the speaker, gets Repeat by the usual rule, and takes its status and total from the update. The reply is "Naya job {n}." followed by reply 1.
 
-**The solo rule.** In a solo account `update_job` always saves a new job with one update, from any screen. On a job page with no customer named, the open job supplies only the customer. The status is completed unless the sentence says otherwise: `apply.ts` writes `completed` on the update itself when the sentence carries no status, and the seed does the same for Imran's jobs. The customer and the machine are both optional.
+**The solo rule (changed 30 Nov).** In a solo account `update_job` for a customer who already has a job today is added to that job as one more update, and the read-back says so ("adding to today's job"); a job of an earlier day is never reused, and "naya job" or "alag job" still starts another. A customer with no job today, or no customer named, still gets a new job with one update, from any screen. A job the manager confirmed today is not reopened. On a job page with no customer named, the open job supplies only the customer. The status is completed unless the sentence says otherwise: `apply.ts` writes `completed` on the update itself when the sentence carries no status, and the seed does the same for Imran's jobs. The customer and the machine are both optional.
 
 **`correct` (P1 item 2)** finds its job the same way. With nothing named and no job page, it is the job of the speaker's last change. None: reply 32.
 
@@ -548,7 +548,7 @@ Earlier visits are the vehicle's other live jobs, not the active one.
 |---|---|---|
 | Start | A tap on the mic | P1 item 7: the installed shortcut opens with `?listen=1` and starts listening (T10) |
 | Stop | A tap anywhere. Hard stop at 25 s with a countdown | P1 item 7: stops by itself after a pause (T10) |
-| Cancel | The Undo button, or a mic tap and "hata do" or "nahi" | P1 item 7: "nahi" heard in the 4 s after a reply, sent with `in_cancel_window`. Audio from that window counts only as an undo or a correction; anything else is dropped (T9) |
+| Cancel | The Undo button, or a mic tap and "hata do" or "nahi" | P1 item 7: "nahi" heard in the 5 s read-back after a reply, sent with `in_cancel_window`. Audio from that window counts only as an undo or a correction; anything else is dropped (T9) |
 | Answer a question | P1 item 1: a tap on a choice | P1 item 7: a spoken answer; the mic reopening by itself (T9) |
 
 Always, from P0:

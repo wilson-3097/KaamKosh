@@ -57,7 +57,7 @@ These have a call but no final screen yet; draw them from the fields named. Deta
 
 | Item | Screen | API |
 |---|---|---|
-| 12 | Read-back with a 10 s countdown | `POST /api/say` with `hold=true` (`held` reply), `POST /api/held/:id/commit`, `POST /api/held/:id/cancel` |
+| 12 | Read-back with a 5 s countdown | `POST /api/say` with `hold=true` (`held` reply), `POST /api/held/:id/commit`, `POST /api/held/:id/cancel` |
 | 13 | Receipt on every reply, with an "unusual amount" note | `receipt.status`, `changes`, `reason`, `warnings` (`amount_unusual`), `next` |
 | 14 | Heard words underlined; reply spoken in the speaker's script | `heard.spans`, `reply_lang` |
 | 15 | Example sentences, morning line, value strip | `GET /api/hints?screen=`, `GET /api/brief`, `GET /api/today` |

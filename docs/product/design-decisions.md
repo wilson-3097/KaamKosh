@@ -2,14 +2,25 @@
 
 Deviations from the agreed docs, with the reason. Newest first.
 
+## 30 Nov: final-submission behaviour (Wilson)
+
+- **The read-back saves itself after 5 seconds** (was 4 s). A compact card does not block the screen; **Save now** or "haan" saves at once, **Cancel** or "nahi" cancels.
+- **Tooltips and help bulbs** explain each control in the app.
+- **"Hata do" by voice removes the last update of a job** (said alone), as well as taking back a just-saved sentence.
+- **A repeated cost for the same part amends the waiting cost request** instead of making a second one.
+- **A second sentence for a customer who already has a job today is added to that job**; the read-back says so. "Naya job" or "alag job" still starts another. This replaces "every solo sentence is a new job".
+- **A sentence with many amounts is read by the rules and the model together:** costs per task, the bill, what was received, what is due.
+- **Early in the month, "this month" answers use the last 30 days.**
+- **Technicians never see shop money:** the server refuses prices, totals and Hisaab (403).
+
 ## 28 Nov, afternoon: the voice-first plan (Wilson)
 
 The plan is `docs/plans/2026-11-28-voice-first-accuracy.md`. Wilson decided:
 
 - **A part payment leaves the job partly paid** ("500 liye, 200 baaki"), with what was paid and what is due (Phase 1c).
 - **The same charge said again at hand-over restates the bill** and adds nothing: the same amount, completion words, no work (Phase 1c).
-- **A solo payment with an amount and no known customer still makes a new job.**
-- **Read back, then save.** A sentence that changes something is read aloud first; "haan" or a tap saves at once, "nahi" cancels, silence saves after 4 seconds (Phase 1b). This replaces "save at once, nahi undoes" of 27 Nov.
+- **A solo payment with an amount and no known customer still makes a new job.** (30 Nov: a second sentence for a customer who already has a job *today* now goes onto that job; "naya job" starts another. See `docs/architecture/kaamkosh-system-design.md`, "The solo rule".)
+- **Read back, then save.** A sentence that changes something is read aloud first; "haan" or a tap saves at once, "nahi" cancels, silence saves after 5 seconds (Phase 1b; 4 seconds at first, 10 s in one draft, 5 s since 30 Nov). This replaces "save at once, nahi undoes" of 27 Nov.
 - **The exact words are kept, not the audio recording.**
 - **Model accuracy is measured inside, later,** once the backend works and handles every case (Phase 8).
 - **Follow the recommendations that are right:** replace a wrong model amount when the sentence holds exactly one; a count that names someone answers for that person; Groq Whisper as the speech backup without a new `mode.speech` value.
