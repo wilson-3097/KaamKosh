@@ -9,6 +9,8 @@ import { useHealth } from "@/data/queries.js";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 
+import DemoRoles from "../DemoRoles.jsx";
+
 const BODY = { padding: "28px 24px", gap: "20px" };
 const SPACER = { flex: "1" };
 const PROMPT = {
@@ -52,6 +54,7 @@ export default function MobileLogin() {
         {t("m.start.getOtp")}
       </MButton>
       <div style={SPACER} />
+      <DemoRoles variant="mobile" />
       {signupOffered ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <div style={PROMPT}>{t("m.start.newHere")}</div>
