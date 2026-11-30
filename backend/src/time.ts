@@ -21,6 +21,11 @@ export function addDays(day: string, n: number): string {
   return toIstDayString(dayStartMs(day) + n * DAY_MS);
 }
 
+/** First day of "this month" for money (Home, Ask, Insights): in days 1-7 the last 30 days, else the 1st. */
+export function moneyMonthFrom(today: string): string {
+  return Number(today.slice(8)) <= 7 ? addDays(today, -29) : `${today.slice(0, 7)}-01`;
+}
+
 /** The UTC instant when that India day begins. */
 export function istDayStartUtc(day: string): Date {
   return new Date(dayStartMs(day) - IST_OFFSET_MS);
