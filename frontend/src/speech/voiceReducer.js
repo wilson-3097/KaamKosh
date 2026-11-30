@@ -199,6 +199,8 @@ export function voiceReducer(state, action) {
     case "holdTick": {
       const held = state.held;
       if (held?.status !== "waiting") return state;
+      // Paused while the read-back is spoken aloud: the time to answer starts when the voice stops.
+      if (action.paused) return { ...state, held: { ...held, endsAt: action.now + held.msLeft } };
       const msLeft = Math.max(0, held.endsAt - action.now);
       return msLeft === held.msLeft ? state : { ...state, held: { ...held, msLeft } };
     }

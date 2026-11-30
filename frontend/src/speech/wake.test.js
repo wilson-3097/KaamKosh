@@ -401,6 +401,30 @@ describe("listen", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it("cancel: a change said during the read-back (nahi, 1600) is an edit, not a no, and waits for the final words", () => {
+    for (const said of ["nahi, 1600", "nahi barah sau", "parts 300", "amount 1700 kar do"]) {
+      const { Fake, made } = fakeRecognition();
+      const onCancel = vi.fn();
+      const onEdit = vi.fn();
+      listen({ mode: "cancel", Recognition: Fake, onCancel, onEdit });
+      made[0].say([["nahi", false]]);
+      expect(onCancel).not.toHaveBeenCalled();
+      made[0].say([[said, true]]);
+      expect(onEdit).toHaveBeenCalledWith(said);
+      expect(onCancel).not.toHaveBeenCalled();
+    }
+  });
+
+  it("cancel: a plain nahi said alone still cancels", () => {
+    const { Fake, made } = fakeRecognition();
+    const onCancel = vi.fn();
+    const onEdit = vi.fn();
+    listen({ mode: "cancel", Recognition: Fake, onCancel, onEdit });
+    made[0].say([["nahi", true]]);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
   it("wake: a haan is not a wake phrase and confirms nothing", () => {
     const { Fake, made } = fakeRecognition();
     const onConfirm = vi.fn();

@@ -230,6 +230,101 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 const SEPARATE_JOB =
   /(?<![\p{L}\p{N}])(?:(?:alag|dusra|doosra|dusri|doosri|naya|naye|separate|another|new|ek aur|अलग|दूसरा|दूसरी|नया|नई)\s+(?:job|jobs|जॉब))(?![\p{L}\p{N}])/iu;
 
+const FIX_NEG = /(?<![\p{L}])(?:nahi|nahin|nhi|not|no|galat|wrong)(?![\p{L}])|नहीं|गलत/iu;
+const FIX_SET =
+  /(?<![\p{L}])(?:amount|total|bill)\s*(?:is|was|hai|tha)?\s*[:=]?\s*\d|\d\s*(?:rs|rupaye|rupees|₹)?\s*(?:tha|thi|hai|kar do|kardo|karo|rakho)(?![\p{L}])|(?<![\p{L}])it(?:'s| is| was)\s*\d/iu;
+const FIX_ADD = /(?<![\p{L}])(?:bhi|aur|also|more|extra|another|plus)(?![\p{L}])|भी|और/iu;
+const NEG_WORD = "(?:nahi|nahin|nhi|not|no|galat|wrong|नहीं|गलत)";
+
+/**
+ * A sentence for a customer's job of today that fixes its money ("1500 nahi, 1600 tha", "amount 1700 kar do",
+ * "1600 hai, parts 300") rather than adding work: the new amount and parts cost, else null. "bhi", "aur" add.
+ * shortcut: the amount is read from digits (else the parser's one amount); spoken number words with a retracted
+ * one fall back to adding, upgrade when the parser reads "X nahi Y" itself.
+ */
+function sameDayFix(
+  text: string,
+  u: Understood,
+): { amount: number | null; cost: number | null } | null {
+  if (FIX_ADD.test(text) || !(FIX_NEG.test(text) || FIX_SET.test(text))) return null;
+  const left: number[] = [];
+  for (const m of text.matchAll(/(?<![\d,])\d[\d,]*(?![\d,])/g)) {
+    const before = text.slice(0, m.index);
+    const after = text.slice((m.index ?? 0) + m[0].length);
+    if (new RegExp(`${NEG_WORD}\\s*[,.]?\\s*$`, "iu").test(before)) continue; // "not 1500"
+    if (
+      new RegExp(`^\\s*(?:rs|rupaye|rupees|₹)?\\s*[,.]?\\s*${NEG_WORD}(?![\\p{L}])`, "iu").test(
+        after,
+      )
+    )
+      continue; // "1500 nahi"
+    if (/(?:parts?|cost|saman|samaan)\s*(?:cost|ke|ka|ki)?\s*[:=]?\s*$/i.test(before)) continue; // "parts 300"
+    left.push(Number(m[0].replace(/,/g, "")));
+  }
+  const amount =
+    left.length === 1
+      ? (left[0] as number)
+      : left.length === 0 && !u.items
+        ? u.fields.amount
+        : null;
+  const cost = u.fields.parts_cost;
+  if (amount === null && cost === null) return null;
+  if (left.length > 1) return null;
+  return { amount, cost };
+}
+
+/** Today's job gets its amount and parts cost set, with a correction's reply and one undo for both. */
+async function correctToday(
+  jobId: number,
+  fix: { amount: number | null; cost: number | null },
+  u: Understood,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<Outcome & { change: LastChange | null }> {
+  const found: Found = { kind: "job", job_id: jobId, chosen_by: "named" };
+  const a =
+    fix.amount === null
+      ? null
+      : await applyCorrect(
+          { ...u, intent: "correct", correct: { field: "amount", value: fix.amount } },
+          found,
+          req,
+          shop,
+          now,
+        );
+  const c = fix.cost === null ? null : await applySetCost(jobId, fix.cost, req, shop, now);
+  const ok = [a, c].filter((o) => o?.card.kind === "saved") as (Outcome & { change: LastChange })[];
+  const [first, second] = ok;
+  if (!first) return (a ?? c) as Outcome & { change: LastChange | null };
+  if (!second) return first;
+  const joined = (k: keyof typeof first.reply) => `${first.reply[k]} ${second.reply[k]}`;
+  return {
+    ...second,
+    reply: {
+      en: joined("en"),
+      hi: joined("hi"),
+      kn: joined("kn"),
+      bn: joined("bn"),
+      ta: joined("ta"),
+    },
+    card:
+      second.card.kind === "saved" && first.card.kind === "saved"
+        ? {
+            ...second.card,
+            changes: [...first.card.changes, ...second.card.changes],
+            old_amount: first.card.old_amount,
+          }
+        : second.card,
+    change: {
+      ...second.change,
+      kind: "badlav",
+      log_ids: [...(first.change.log_ids ?? []), ...(second.change.log_ids ?? [])],
+      cost_id: second.change.cost_id ?? second.change.update_id,
+    },
+  };
+}
+
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
 const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
@@ -580,6 +675,11 @@ export async function applyUpdate(
     if (today && facts && !today.confirmed) {
       found = { kind: "job", job_id: today.id, chosen_by: "named" };
       reused = { open: facts.status !== "completed" };
+      // "Sharma ji ka 1500 nahi 1600 hai", "amount 1600, parts 300": today's amount said again is set, not added
+      const fix = sameDayFix(req.transcript ?? "", u);
+      // a job of an advance only has no bill yet: the bill said now is its first, not a fix
+      if (fix && (await shop.hasPricedUpdate(today.id)))
+        return correctToday(today.id, fix, u, req, shop, now);
     } else if (facts) confirmedNumber = facts.number;
   }
 

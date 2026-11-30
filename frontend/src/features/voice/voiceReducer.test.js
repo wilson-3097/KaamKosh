@@ -273,3 +273,16 @@ describe("response helpers", () => {
     expect(changesData({ intent: "x", card: null })).toBe(false);
   });
 });
+
+describe("the read-back countdown while it is spoken", () => {
+  it("stands still on a paused tick and runs on from where it stood", () => {
+    const held = { held: { id: "h1", line: { en: "x" }, commit_after_ms: 5000 } };
+    let s = run([{ type: "hold", response: held, now: 0 }]);
+    s = voiceReducer(s, { type: "holdTick", now: 1000 });
+    expect(s.held.msLeft).toBe(4000);
+    s = voiceReducer(s, { type: "holdTick", now: 4000, paused: true });
+    expect(s.held.msLeft).toBe(4000);
+    s = voiceReducer(s, { type: "holdTick", now: 5000 });
+    expect(s.held.msLeft).toBe(3000);
+  });
+});

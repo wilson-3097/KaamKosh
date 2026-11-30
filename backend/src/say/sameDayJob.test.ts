@@ -250,3 +250,81 @@ test("solo: money words on the added sentence: received now, or still due", asyn
     assert.deepEqual([jobs.length, jobs[0]?.total, jobs[0]?.paid], [1, total, paid], text);
   }
 });
+
+// The same customer said again the same day to fix the amount: the job's amount (and parts cost) is set, not added.
+const jobsOf = (kit: Kit, name: string) =>
+  kit.db.query<JobRow>(
+    `SELECT j.id, j.number, j.total, j.paid, j.status FROM job j JOIN customer c ON c.id = j.customer_id
+      WHERE c.name = $1 AND j.deleted_at IS NULL
+        AND j.shop_id = (SELECT id FROM shop WHERE kind = 'solo' LIMIT 1) ORDER BY j.id`,
+    [name],
+  );
+const FIRST = "Sharma ji ke yahan fan lagaya, 1500 liye";
+test("solo: a named correction the same day sets the amount, it does not add", async () => {
+  const cases: [string, number, number | null][] = [
+    ["Sharma ji ka 1500 nahi, 1600 tha", 1600, null],
+    ["Sharma ji ka amount 1500 nahi 1600 hai", 1600, null],
+    ["Sharma ji, not 1500, it was 1600", 1600, null],
+    ["Sharma ji ka amount 1700 kar do", 1700, null],
+    ["Sharma ji ke yahan 1600 liye the, 1500 nahi", 1600, null],
+    ["Sharma ji ka 1600 hai, parts 300", 1600, 300],
+    ["Sharma ji, amount 1600, parts cost 300", 1600, 300],
+  ];
+  const bad: string[] = [];
+  for (const [text, total, cost] of cases) {
+    const { kit, s } = await solo();
+    await say(s, FIRST);
+    const before = await jobsOf(kit, "Sharma ji");
+    const r = await say(s, text);
+    const jobs = await jobsOf(kit, "Sharma ji");
+    const job = jobs.at(-1) as JobRow;
+    try {
+      assert.equal(jobs.length, before.length, `${text}: no new job`);
+      assert.equal(job.total, total, `${text}: total`);
+      if (cost !== null) assert.equal(await costOf(kit, job.id), cost, `${text}: parts cost`);
+      assert.match(
+        r.reply?.en ?? "",
+        new RegExp(
+          `^Job ${job.number} \\(Sharma ji\\): amount changed from ₹1,500 to ₹${total.toLocaleString("en-IN")}`,
+        ),
+        `${text}: reply ${r.reply?.en}`,
+      );
+      if (cost !== null) assert.match(r.reply?.en ?? "", /parts cost/i, `${text}: cost reply`);
+    } catch (e) {
+      bad.push(
+        `${(e as Error).message} [total ${job.total}, cost ${await costOf(kit, job.id)}, jobs ${jobs.length}, intent ${r.intent}]`,
+      );
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("solo: new work the same day still adds", async () => {
+  for (const [text, total] of [
+    ["Sharma ji ke yahan TV bhi theek kiya, 400 aur liye", 1900],
+    ["Sharma ji ka TV bhi theek kiya, aur 400", 1900],
+  ] as const) {
+    const { kit, s } = await solo();
+    await say(s, FIRST);
+    await say(s, text);
+    const job = (await jobsOf(kit, "Sharma ji")).at(-1) as JobRow;
+    assert.equal(job.total, total, text);
+  }
+});
+
+test("solo: 'nahi, 1600' right after a save corrects it", async () => {
+  const { kit, s } = await solo();
+  await say(s, FIRST);
+  await say(s, "nahi, 1600");
+  const job = (await jobsOf(kit, "Sharma ji")).at(-1) as JobRow;
+  assert.equal(job.total, 1600);
+});
+
+test("solo: one undo takes back a same-day amount and parts cost fix", async () => {
+  const { kit, s } = await solo();
+  await say(s, FIRST);
+  await say(s, "Sharma ji, amount 1600, parts cost 300");
+  await say(s, "hata do");
+  const job = (await jobsOf(kit, "Sharma ji")).at(-1) as JobRow;
+  assert.deepEqual([job.total, await costOf(kit, job.id)], [1500, 0]);
+});

@@ -131,15 +131,15 @@ const L = (latin: string, deva: string) => (DEVA ? deva : latin);
 const imran = await as("9000000001", "1111");
 
 let said = L(
-  "Rathi ji. Fan swapped, parts 700. New MCB, parts 250. Switchboard rewired, parts 300. I charged 3,000, he paid 1,500.",
-  "राठी जी फैन बदला पार्ट्स 700 नया एमसीबी पार्ट्स 250 स्विचबोर्ड रिवायर पार्ट्स 300 टोटल 3000 चार्ज किया 1500 मिले",
+  "Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile.",
+  "राठी जी के यहां फैन बदला पार्ट्स 700 एमसीबी लगाया पार्ट्स 300 3000 का बिल 1500 मिले",
 );
 let r = await say(imran, said);
 let j = await jobOf(DEVA ? "R" : "Rathi");
 check(
   "I-0 deck sentence",
   said,
-  Number(j?.total) === 3000 && Number(j?.cost_items) === 1250 && Number(j?.paid) === 1500,
+  Number(j?.total) === 3000 && Number(j?.cost_items) === 1000 && Number(j?.paid) === 1500,
   `${en(r)} | job ${j?.name} total ${j?.total} cost ${j?.cost_items} (${j?.n_cost} items) paid ${j?.paid}`,
 );
 

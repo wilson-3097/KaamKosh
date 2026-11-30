@@ -144,6 +144,22 @@ function shortWords(text) {
   return words.length <= 4 ? words : [];
 }
 
+// Words that say an amount: a change, not a plain no ("nahi, barah sau").
+const NUMBER_WORDS = /\d|\b(sau|hazaar|hazar|hajar|hundred|thousand|lakh)\b|सौ|हज़ार|हजार|लाख/iu;
+const EDIT_WORDS = new Set(
+  "parts part amount kharcha cost saamaan saman पार्ट्स अमाउंट खर्चा".split(" "),
+);
+
+/** A change said while a read-back waits: an amount, or a word that names what to change. */
+export function isEdit(text) {
+  const t = String(text ?? "");
+  if (NUMBER_WORDS.test(t)) return true;
+  return t
+    .toLowerCase()
+    .split(/[\s.,!?;:।]+/u)
+    .some((w) => EDIT_WORDS.has(w));
+}
+
 /** A short spoken "hata do" / "undo" / "nahi": at most four words, one of them a cancel word. */
 export function isCancel(text) {
   return shortWords(text).some((w) => CANCEL_WORDS.has(w));
@@ -223,6 +239,7 @@ export function listen({
   onWake,
   onCancel,
   onConfirm,
+  onEdit,
   onError,
   onStart,
   onHeard,
@@ -296,9 +313,18 @@ export function listen({
       onHeard?.(heard);
       if (isFinal) trace("heard", variants);
       if (mode === "cancel") {
-        // A no in any of the recogniser's guesses wins and is taken at once. A yes waits for the final words, so
-        // "theek" cannot save before "nahi hai" is heard.
-        if (variants.some(isCancel)) {
+        // A change ("nahi, 1600", "parts 300", "nahi barah sau") is a sentence of its own: it waits for the final
+        // words and goes on as said. Otherwise a no in any of the recogniser's guesses wins over a yes, and both wait
+        // for the final words, so "theek" cannot save before "nahi hai" is heard.
+        if (isEdit(heard)) {
+          if (isFinal) {
+            quit();
+            onEdit?.(heard);
+          }
+          return;
+        }
+        // The no waits for the final words too: "nahi" may go on into "nahi, 1600".
+        if (isFinal && variants.some(isCancel)) {
           quit();
           onCancel?.();
         } else if (isFinal && variants.some(isConfirm)) {

@@ -710,13 +710,18 @@ export function VoiceProvider({
     if (listening && state.secondsLeft === 0) stopListening();
   }, [listening, state.secondsLeft, stopListening]);
 
-  // The read-back's clock: a tick every 200 ms, and the save when it runs out.
+  // The read-back's clock: a tick every 200 ms, and the save when it runs out. With hands-free on it stands still
+  // while the read-back is spoken, so the person has the whole countdown to say "haan", "nahi" or a change.
+  const holdPaused = useRef(false);
   const heldId = state.held?.id;
   const heldStatus = state.held?.status;
   const heldMsLeft = state.held?.msLeft;
   useEffect(() => {
     if (!heldId || heldStatus !== "waiting") return;
-    const timer = setInterval(() => dispatch({ type: "holdTick", now: Date.now() }), HOLD_TICK_MS);
+    const timer = setInterval(
+      () => dispatch({ type: "holdTick", now: Date.now(), paused: holdPaused.current }),
+      HOLD_TICK_MS,
+    );
     return () => clearInterval(timer);
   }, [heldId, heldStatus]);
   useEffect(() => {
@@ -736,6 +741,7 @@ export function VoiceProvider({
     !state.micBlocked &&
     handsError === null;
   const heldWaiting = state.phase === "held" && state.held?.status === "waiting";
+  holdPaused.current = handsActive && heldWaiting && speaking;
   // While a read-back waits the listener hears a spoken "hata do" or "haan"; at rest it hears the wake phrase.
   const handsMode = !handsActive
     ? null
@@ -821,6 +827,12 @@ export function VoiceProvider({
         onConfirm: () => {
           setWakeLive(false);
           handsFns.current.runHeld("commit");
+        },
+        // "nahi, 1600" or "parts 300" while the read-back waits: it is saved, then the change is sent as said.
+        onEdit: async (text) => {
+          setWakeLive(false);
+          await handsFns.current.runHeld("commit");
+          handsFns.current.send({ source: "device_speech", text }, text);
         },
         onError: async (code) => {
           setWakeLive(false);
