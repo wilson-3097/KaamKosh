@@ -11,6 +11,7 @@ import InlineField from "@/features/job/web/InlineField.jsx";
 import { useJobWrite } from "@/features/job/web/useJobWrite.js";
 import { PayBadge } from "@/features/jobs/web/soloTable.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { findingFromWork } from "@/lib/finding.js";
 import { dateTime, money } from "@/lib/format.js";
 
 const BADGES = { display: "flex", gap: "6px" };
@@ -114,10 +115,10 @@ export default function SelectedJobCard({ detail, saved = false }) {
         <InlineField
           field="finding"
           label={t("reply.fact.finding")}
-          initial={facts.diagnosis}
+          initial={facts.diagnosis || findingFromWork(facts.workDone)}
           onSave={save("finding")}
         >
-          {facts.diagnosis || notSaid}
+          {facts.diagnosis || findingFromWork(facts.workDone) || notSaid}
         </InlineField>
         <InlineField
           field="work_done"

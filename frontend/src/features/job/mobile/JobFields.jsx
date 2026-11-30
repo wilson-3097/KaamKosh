@@ -1,5 +1,6 @@
 // The five fields of a job a manager or a solo worker can fix by typing: Finding, Work done, Amount, Payment and
 // Parts cost, as rows with their pencils (InlineEdit). A technician gets none of these rows.
+import { findingFromWork } from "@/lib/finding.js";
 import { money } from "@/lib/format.js";
 import InlineEdit from "./InlineEdit.jsx";
 
@@ -23,8 +24,9 @@ export function latestLine(timeline, kind) {
 export function jobEditRows({ t, line, job, timeline = [] }) {
   const finding = latestLine(timeline, "diagnosis");
   const work = latestLine(timeline, "work_done") ?? job.work;
-  const findingText = finding ? line(finding) : "";
   const workText = work ? line(work) : "";
+  // no finding said: one written from the work, so the row is never empty (owner, 30 Nov)
+  const findingText = finding ? line(finding) : findingFromWork(workText);
   const row = (key, field, label, kind, initial, shown) => ({
     key,
     label,
