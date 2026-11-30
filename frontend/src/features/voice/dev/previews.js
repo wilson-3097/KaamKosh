@@ -65,6 +65,8 @@ export const IDLE_VOICE = {
   undo: nothing,
   saveHeld: nothing,
   cancelHeld: nothing,
+  resendHeard: nothing,
+  setHeardEditing: nothing,
   setSpeechLang: nothing,
   speechLangRows: ["hi", "en", "kn", "bn", "ta"].map((code) => ({
     code,

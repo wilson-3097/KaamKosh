@@ -364,7 +364,10 @@ describe("every short reply as the note", () => {
       for (const action of wanted)
         expect(card.getByRole("button", { name: action.label })).toBeTruthy();
       // Its own buttons, then Details and the x: OK has no button, the x and the clock close it.
-      const buttons = card.getAllByRole("button");
+      // The heard line is a button too (the quick fix), drawn in its own style.
+      const buttons = card
+        .getAllByRole("button")
+        .filter((each) => !each.matches('[data-part="heard-edit"]'));
       expect(buttons).toHaveLength(wanted.length + 2);
       for (const each of buttons) expect(each.style.height).toBe("40px");
     });

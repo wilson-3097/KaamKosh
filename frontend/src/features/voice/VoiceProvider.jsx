@@ -717,13 +717,20 @@ export function VoiceProvider({
   // The read-back's clock: a tick every 200 ms, and the save when it runs out. With hands-free on it stands still
   // while the read-back is spoken, so the person has the whole countdown to say "haan", "nahi" or a change.
   const holdPaused = useRef(false);
+  // The heard-text editor is open: the countdown stands still until it closes.
+  const editingHeard = useRef(false);
   const heldId = state.held?.id;
   const heldStatus = state.held?.status;
   const heldMsLeft = state.held?.msLeft;
   useEffect(() => {
     if (!heldId || heldStatus !== "waiting") return;
     const timer = setInterval(
-      () => dispatch({ type: "holdTick", now: Date.now(), paused: holdPaused.current }),
+      () =>
+        dispatch({
+          type: "holdTick",
+          now: Date.now(),
+          paused: editingHeard.current || holdPaused.current,
+        }),
       HOLD_TICK_MS,
     );
     return () => clearInterval(timer);
@@ -733,6 +740,24 @@ export function VoiceProvider({
   }, [heldId, heldStatus, heldMsLeft, runHeld]);
   const saveHeld = useCallback(() => runHeld("commit"), [runHeld]);
   const cancelHeld = useCallback(() => runHeld("cancel"), [runHeld]);
+  const setHeardEditing = useCallback((on) => {
+    editingHeard.current = on;
+  }, []);
+  /** A corrected sentence: a read-back still waiting is cancelled first (not saved twice), then this one is sent. */
+  const resendHeard = useCallback(
+    async (raw) => {
+      const text = String(raw ?? "").trim();
+      if (!text) return;
+      if (heldRef.current) {
+        await runHeld("cancel");
+        // Still there: the cancel did not go through, so the old sentence stays and nothing new is sent.
+        if (heldRef.current) return;
+      }
+      editingHeard.current = false;
+      send({ source: "typed", text }, text);
+    },
+    [runHeld, send],
+  );
 
   // ---- Hands-free ----
   const handsAvailable = capabilities.hasRecognition?.() ?? false;
@@ -969,6 +994,8 @@ export function VoiceProvider({
       openDetail,
       saveHeld,
       cancelHeld,
+      resendHeard,
+      setHeardEditing,
       speechLang: speechLang.speechLang,
       setSpeechLang: speechLang.setSpeechLang,
       speechLangRows: speechLang.rows,
@@ -1043,6 +1070,8 @@ export function VoiceProvider({
       stopVoice,
       saveHeld,
       cancelHeld,
+      resendHeard,
+      setHeardEditing,
       speechLang,
       wakeHeard,
     ],
