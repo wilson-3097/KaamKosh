@@ -122,7 +122,7 @@ export function moneyWords(text: string): string {
     )
     // Speech comes with no commas: a cost said ("जिसके 200 लगे") and a state said ("स्क्रीन टूटी हुई थी") end their
     // clause, so the next task, finding or payment is read on its own
-    .replace(/(?<=\s)(लगे|लगा|लगी|था|थी|थे)(?=\s+[ऀ-ॿA-Za-z])/gu, "$1,");
+    .replace(/(?<=\s)(लगे|लगा|लगी|था|थी|थे|है|हैं|पड़ेगा|पड़ेगी|पड़ेंगे|चाहिए)(?=\s+[ऀ-ॿA-Za-z])/gu, "$1,");
   // the total is the last one said
   const total = [...out.matchAll(CHARGED)].at(-1);
   const fors = [...out.matchAll(FOR_AMOUNT)];

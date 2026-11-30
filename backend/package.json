@@ -11,7 +11,9 @@
     "test:coverage": "node --test --experimental-test-coverage",
     "seed:reset": "node --env-file-if-exists=../.env src/seed.ts --reset",
     "accuracy": "node scripts/accuracy/run.ts --n 5000 --out scripts/accuracy/report.quick.md",
-    "accuracy:full": "node scripts/accuracy/run.ts --n 500000"
+    "accuracy:full": "node scripts/accuracy/run.ts --n 500000",
+    "demo:check": "node scripts/demo/run.ts && node scripts/demo/run.ts --deva",
+    "demo:check:model": "node scripts/demo/run.ts --model && node scripts/demo/run.ts --model --deva"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.9",

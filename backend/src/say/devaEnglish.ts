@@ -156,6 +156,8 @@ const WORDS: Record<string, string> = {
   आईपैड: "iPad",
   फोन: "phone",
   अनडू: "undo",
+  वेट: "wait",
+  वेटिंग: "waiting",
   अनदो: "undo",
   रिस्टोर: "restore",
   ब्रिंग: "bring",

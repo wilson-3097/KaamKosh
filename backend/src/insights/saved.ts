@@ -1,6 +1,7 @@
 // The questions asked most (the Ask screen's own examples among them) with their queries written once here: read
 // without the model, so they are always right and always fast (owner, 30 Nov). Matched on the words alone.
 import type { InsightQuery } from "@kaamkosh/shared/types";
+import { devaEnglish } from "../say/devaEnglish.ts";
 
 const q = (
   measures: InsightQuery["measures"],
@@ -92,6 +93,6 @@ const BY_WORDS = new Map(
 
 /** The saved query for a question asked in one of these words, else null. */
 export function savedQuery(text: string): InsightQuery | null {
-  const hit = BY_WORDS.get(key(text));
+  const hit = BY_WORDS.get(key(text)) ?? BY_WORDS.get(key(devaEnglish(text)));
   return hit ? structuredClone(hit) : null;
 }

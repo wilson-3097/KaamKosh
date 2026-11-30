@@ -146,7 +146,8 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
       ["Bose ji", 1400],
     ],
   );
-  assert.equal(byCustomer.reply.en, "So far: most from Rane ji, ₹5,500 from 1 job.");
+  // who owes: the total owed is the answer, and the table names each customer
+  assert.equal(byCustomer.reply.en, "₹10,800 pending, on 4 jobs.");
   const avg = await ask(kit, t, "Is mahine ka ausat kitna?");
   assert.equal(avg.reply.en, `1–28 Nov: ₹1,895 a job on average.`);
   const jobs = await ask(kit, t, "Is mahine kitne job kiye?");

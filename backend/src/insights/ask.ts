@@ -505,8 +505,19 @@ async function table(
     .filter((r) => r.value !== null && (r.jobs > 0 || (r.value ?? 0) !== 0))
     .map((r) => ({ label: r.label, jobs: r.jobs, value: r.value ?? 0 }));
   if (rows.length === 0) return { reply: reply.r49(p), result: null, period: p };
-  const shown = rows.slice(0, q.limit ?? DEFAULT_LIMIT);
+  // everyone who owes is listed, so the total said is the total shown
+  const shown =
+    measure === "pending" && q.limit === null ? rows : rows.slice(0, q.limit ?? DEFAULT_LIMIT);
   const result: InsightResult = { kind: "table", period: p, measure, rows: shown };
+  // "Kiska paisa baaki hai?": the money owed in all is the answer, and the table names who owes it
+  if (measure === "pending")
+    return {
+      reply: reply.r42(
+        shown.reduce((n, r) => n + r.value, 0),
+        shown.reduce((n, r) => n + r.jobs, 0),
+      ),
+      result,
+    };
   const top = shown[0] as { label: string; jobs: number; value: number };
   const name =
     by === "work_type"
@@ -548,6 +559,11 @@ export function allowedNumbers(result: InsightResult | null, period?: Period): S
   walk(result);
   walk(period ?? null);
   if (result?.kind === "series") out.add(result.rows.length);
+  // a table's totals are the code's own sums of its rows ("₹2,800 pending, on 3 jobs" over who owes it)
+  if (result?.kind === "table") {
+    out.add(result.rows.reduce((n, r) => n + r.value, 0));
+    out.add(result.rows.reduce((n, r) => n + r.jobs, 0));
+  }
   if (result?.kind === "compare") out.add(Math.abs(result.now.value - result.before.value));
   return out;
 }

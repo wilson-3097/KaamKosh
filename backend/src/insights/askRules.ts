@@ -2,8 +2,10 @@
 // optional period word or two (two make a comparison) and an optional grouping. Anything without a measure word is
 // "other" (reply 47), or a "work_sentence" (reply 48) when the say parser reads it as work. Follow-ups are left to
 // the model: the rules never read one.
+
 import type { GroupBy, InsightQuery, Measure, PeriodAsked } from "@kaamkosh/shared/types";
 import { workTypeOf } from "../recompute.ts";
+import { devaEnglish } from "../say/devaEnglish.ts";
 import { EARNED_Q, findPhrase, matchAt, type Phrase, phrases } from "../say/lexicon.ts";
 import { nameKey } from "../say/names.ts";
 import { type Tok, tokenize } from "../say/numbers.ts";
@@ -201,7 +203,9 @@ export function saysPeriod(text: string): boolean {
   );
 }
 
-export function readByRules(text: string, ctx: RulesCtx): Read {
+export function readByRules(said: string, ctx: RulesCtx): Read {
+  // "इस महीने का प्रॉफिट": English said into the Hindi recogniser comes back in Devanagari
+  const text = devaEnglish(said);
   const { tokens } = tokenize(text);
   const measures = [...new Set(hits(tokens, MEASURES).map((h) => h.what))];
   if (measures.length === 0) {
