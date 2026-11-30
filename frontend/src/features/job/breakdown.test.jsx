@@ -212,7 +212,7 @@ describe("web bill", () => {
 describe("web customer card", () => {
   it("holds the five fields with pencils and no breakdown table of its own", () => {
     const { container } = show(<SelectedJobCard detail={COSTS} />);
-    for (const name of ["Finding", "Work Done", "Amount", "Payment", "Parts Cost"])
+    for (const name of ["Finding", "Work done", "Amount", "Payment", "Parts cost"])
       expect(screen.getByRole("button", { name: `Edit ${name}` })).toBeTruthy();
     expect(container.querySelector('[data-part="breakdown"]')).toBeNull();
   });

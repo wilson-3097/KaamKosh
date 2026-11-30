@@ -87,7 +87,7 @@ describe("useTrade", () => {
 
   it("names the trade by its English label", () => {
     expect(tradeIdOf({ en: "Electrician" })).toBe("electrician");
-    expect(tradeIdOf({ en: "Vehicle Technician" })).toBe("vehicle");
+    expect(tradeIdOf({ en: "Vehicle technician" })).toBe("vehicle");
     expect(tradeIdOf({ en: "Plumber" })).toBe("general");
     expect(tradeIdOf(null)).toBe("general");
   });

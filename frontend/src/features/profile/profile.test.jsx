@@ -53,7 +53,7 @@ function show() {
 describe("ProfilePage", () => {
   it("opens with empty fields, the name and the mobile filled, and saves what is typed", async () => {
     show();
-    const areas = await screen.findByLabelText("Areas You Work in");
+    const areas = await screen.findByLabelText("Areas you work in");
     expect(areas.value).toBe("");
     expect(screen.getByLabelText("Name").value).toBe("Imran");
     fireEvent.change(areas, { target: { value: "Rohini" } });
@@ -74,7 +74,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText("Saved.")).toBeTruthy();
     expect(save).toHaveBeenCalledWith({ address: "Rohini" });
     // the saved profile the server answers with is now what the form shows
-    expect(screen.getByLabelText("Areas You Work in").value).toBe("Pitampura");
+    expect(screen.getByLabelText("Areas you work in").value).toBe("Pitampura");
   });
 
   it("still shows the form when the read fails, or comes back with nothing", async () => {

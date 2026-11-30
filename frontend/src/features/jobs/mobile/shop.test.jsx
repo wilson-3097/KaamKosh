@@ -63,7 +63,7 @@ const chips = () => document.querySelector('[data-part="chips"]');
 describe("Job cards (manager)", () => {
   it("draws the tabs with the shop's counts, the jobs by day and the amounts", async () => {
     await show("meena");
-    expect(await screen.findByRole("heading", { name: "Job Cards" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Job cards" })).toBeTruthy();
     const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
     expect(tabs.map((tab) => tab.dataset.tab)).toEqual([
       "all",
@@ -90,7 +90,7 @@ describe("Job cards (manager)", () => {
   it("keeps the To approve tab in the URL", async () => {
     await show("meena");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole("tab", { name: /To Approve/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /To approve/ }));
     await waitFor(() => expect(here.search).toBe("?tab=awaiting_ok"));
   });
 
@@ -108,17 +108,17 @@ describe("Job cards (manager)", () => {
     const before = cards().length;
     fireEvent.click(document.querySelector('[data-part="filter-button"]'));
     const sheet = await screen.findByRole("dialog");
-    fireEvent.click(within(sheet).getByRole("button", { name: "Still Owed" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Still owed" }));
     const showButton = await within(sheet).findByRole("button", { name: /^Show \d+ jobs?$/ });
     fireEvent.click(showButton);
     await waitFor(() => expect(here.search).toBe("?payment=due"));
     expect(
-      await screen.findByRole("button", { name: "Remove filter Payment: Still Owed" }),
+      await screen.findByRole("button", { name: "Remove filter Payment: still owed" }),
     ).toBeTruthy();
     expect(document.querySelector('[data-part="filter-button"]').textContent).toContain("1");
     await waitFor(() => expect(cards().length).toBeLessThanOrEqual(before));
     // Removing the chip clears the URL.
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Payment: Still Owed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Payment: still owed" }));
     await waitFor(() => expect(here.search).toBe(""));
   });
 
@@ -126,14 +126,14 @@ describe("Job cards (manager)", () => {
     await show("meena", "/jobs?sort=due_high");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     expect(screen.queryByText(/^(Today|Yesterday) · /)).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove filter Sort: Most Owed" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter Sort: most owed" })).toBeTruthy();
   });
 
   it("says No jobs match and Clear filters empties the URL", async () => {
     await show("meena", "/jobs?payment=paid&assignee=none&period=today&min_amount=999999");
     expect(await screen.findByText("No jobs match")).toBeTruthy();
     expect(chips().textContent).toContain("0 jobs");
-    fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(here.search).toBe(""));
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
   });
@@ -168,7 +168,7 @@ describe("Job cards (technician)", () => {
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("tab", { name: /Mine/ }));
     await waitFor(() => expect(here.search).toBe("?assignee=me"));
-    expect(screen.getByRole("button", { name: "Remove filter Mine Only" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter Mine only" })).toBeTruthy();
   });
 
   it("offers only Status, When and Mine only in the sheet", async () => {
@@ -178,7 +178,7 @@ describe("Job cards (technician)", () => {
     const sheet = await screen.findByRole("dialog");
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);
     expect(legends).toEqual(["Status", "When"]);
-    expect(within(sheet).getByText("Mine Only")).toBeTruthy();
+    expect(within(sheet).getByText("Mine only")).toBeTruthy();
     expect(within(sheet).queryByText("Payment")).toBeNull();
     expect(within(sheet).getByText("Money and customer filters are the manager’s.")).toBeTruthy();
   });
@@ -207,6 +207,6 @@ describe("Jobs (solo)", () => {
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);
     expect(legends).toEqual(["Payment", "When", "Amount", "Sort"]);
     expect(within(sheet).queryByText("Given to")).toBeNull();
-    expect(within(sheet).queryByText("Waiting for My Approval")).toBeNull();
+    expect(within(sheet).queryByText("Waiting for my approval")).toBeNull();
   });
 });

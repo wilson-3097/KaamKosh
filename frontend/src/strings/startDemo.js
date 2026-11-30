@@ -13,9 +13,9 @@ export default {
     "start.demo.label": "{name}, {role} के रूप में लॉग इन करें",
   },
   en: {
-    "start.demo.title": "Try A Demo Role",
-    "start.demo.footWeb": "One Tap Logs You In. Any Other Number Starts Solo With Sample Data.",
-    "start.demo.footMobile": "Any Other Number Starts Solo, With Sample Data.",
+    "start.demo.title": "Try a demo role",
+    "start.demo.footWeb": "One tap logs you in. Any other number starts solo with sample data.",
+    "start.demo.footMobile": "Any other number starts solo, with sample data.",
     "start.demo.owner": "Owner",
     "start.demo.manager": "Manager",
     "start.demo.technician": "Technician",

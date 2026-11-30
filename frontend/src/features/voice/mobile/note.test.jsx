@@ -161,7 +161,7 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     await ahead(0);
     const mic = mics.at(-1);
     act(() => mic.opts.onStart());
-    fireEvent.click(button("Stop Recording"));
+    fireEvent.click(button("Stop recording"));
     await act(async () => {
       mic.resolve({ text: "sharma ji ka fan badla paanch sau liye" });
     });
@@ -291,7 +291,7 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
   it("a tap on the note that closes the text box still lands on its button", async () => {
     await saved(mount());
     fireEvent.click(button("Type"));
-    const box = screen.getByRole("textbox", { name: "Type One Sentence" });
+    const box = screen.getByRole("textbox", { name: "Type one sentence" });
     const undo = button("Undo");
     // The finger goes from the empty box to Undo: the text box gives way to the resting dock under the note.
     fireEvent.blur(box, { relatedTarget: undo });

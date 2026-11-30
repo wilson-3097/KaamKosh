@@ -52,7 +52,7 @@ describe.each([
 ])("demo roles on the %s login", (_, Page) => {
   it("shows the three chips", () => {
     show(Page);
-    expect(screen.getByText("Try A Demo Role")).toBeTruthy();
+    expect(screen.getByText("Try a demo role")).toBeTruthy();
     for (const [name, role] of CASES) {
       expect(screen.getByRole("button", { name: `Log in as ${name}, ${role}` })).toBeTruthy();
     }

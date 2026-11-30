@@ -18,8 +18,8 @@ describe("the approval wording", () => {
   });
 
   it("names the approval in English and Hindi", () => {
-    expect(STRINGS.en["m.home.tile.awaiting"]).toBe("To Approve");
-    expect(STRINGS.en["gap.home.awaiting.title"]).toBe("Finished Jobs to Approve");
+    expect(STRINGS.en["m.home.tile.awaiting"]).toBe("To approve");
+    expect(STRINGS.en["gap.home.awaiting.title"]).toBe("Finished jobs to approve");
     expect(STRINGS.en["w.home.awaiting.empty"]).toBe(
       "No finished jobs are waiting for your approval.",
     );

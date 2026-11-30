@@ -48,7 +48,7 @@ describe("MobileMyWork", () => {
     const work = await api.myWork();
     const { container } = show("/my-work");
     expect(await screen.findByText("This record is yours, not the shop’s.")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "My Work" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "My work" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
     const statValue = (label) => screen.getByText(label).nextElementSibling.textContent;
     expect(statValue("Completed")).toBe(String(work.count));
@@ -61,7 +61,7 @@ describe("MobileMyWork", () => {
       (b) => b.textContent,
     );
     expect(stamps.length).toBe(work.rows.length);
-    for (const s of stamps) expect(["Self Recorded", "Employer Attested"]).toContain(s);
+    for (const s of stamps) expect(["Self recorded", "Employer attested"]).toContain(s);
   });
 
   it("speaks Hindi", async () => {
@@ -78,18 +78,18 @@ describe("MobileMyWork", () => {
     });
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
     show("/my-work");
-    const button = await screen.findByRole("button", { name: "Share My Work Page" });
+    const button = await screen.findByRole("button", { name: "Share my work page" });
     await waitFor(() => expect(button.disabled).toBe(false));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await act(async () => {
       fireEvent.click(button);
     });
     expect(write).toHaveBeenCalledWith(expect.stringContaining("/p/"));
-    expect(screen.getByText("Link Copied")).toBeTruthy();
+    expect(screen.getByText("Link copied")).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(2100);
     });
-    expect(screen.getByText("Share My Work Page")).toBeTruthy();
+    expect(screen.getByText("Share my work page")).toBeTruthy();
   });
 
   it("Share uses the phone's share sheet when there is one", async () => {
@@ -97,7 +97,7 @@ describe("MobileMyWork", () => {
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     try {
       show("/my-work");
-      const button = await screen.findByRole("button", { name: "Share My Work Page" });
+      const button = await screen.findByRole("button", { name: "Share my work page" });
       await waitFor(() => expect(button.disabled).toBe(false));
       await act(async () => {
         fireEvent.click(button);
@@ -106,7 +106,7 @@ describe("MobileMyWork", () => {
         title: "KaamKosh",
         url: expect.stringContaining("/p/"),
       });
-      expect(screen.queryByText("Link Copied")).toBeNull();
+      expect(screen.queryByText("Link copied")).toBeNull();
     } finally {
       Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
     }
@@ -128,7 +128,7 @@ describe("MobileMyWork", () => {
     });
     try {
       show("/my-work");
-      const button = await screen.findByRole("button", { name: "Share My Work Page" });
+      const button = await screen.findByRole("button", { name: "Share my work page" });
       await waitFor(() => expect(button.disabled).toBe(false));
       await act(async () => {
         fireEvent.click(button);
@@ -166,15 +166,15 @@ describe("MobilePassport", () => {
     const page = await api.passport(work.passport_token);
     show(`/p/${work.passport_token}`);
     expect(await screen.findByRole("heading", { level: 1, name: page.name })).toBeTruthy();
-    expect(screen.getByText("Work Record · KaamKosh")).toBeTruthy();
-    expect(screen.getByText("Jobs Completed")).toBeTruthy();
-    expect(screen.getByText("Recent Work")).toBeTruthy();
-    const recent = screen.getByText("Recent Work").parentElement.parentElement;
+    expect(screen.getByText("Work record · KaamKosh")).toBeTruthy();
+    expect(screen.getByText("Jobs completed")).toBeTruthy();
+    expect(screen.getByText("Recent work")).toBeTruthy();
+    const recent = screen.getByText("Recent work").parentElement.parentElement;
     const badges = [...recent.querySelectorAll("[data-tone]")];
     expect(badges.length).toBe(page.rows.length);
     // The stamps keep the word for screen readers, so the stat label is the one with a value after it.
     const employerStat = screen
-      .getAllByText("Employer Attested")
+      .getAllByText("Employer attested")
       .find((el) => el.nextElementSibling);
     expect(employerStat.nextElementSibling.textContent).toBe(
       String(page.rows.filter((r) => r.stamp === "employer").length),
@@ -182,7 +182,7 @@ describe("MobilePassport", () => {
     expect(screen.getByText(/since /)).toBeTruthy();
     expect(screen.getByText("No customer details or prices are shown on this page.")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/₹/);
-    expect(screen.queryByText("Work by Type")).toBeNull();
+    expect(screen.queryByText("Work by type")).toBeNull();
   });
 
   it("says not found for a token nobody has", async () => {

@@ -17,14 +17,14 @@ export default {
     "m.solo.edit": "बदलें",
   },
   en: {
-    "m.solo.pendingMoney": "Pending Money",
+    "m.solo.pendingMoney": "Pending money",
     "m.solo.emptyTitle": "No jobs yet",
     "m.solo.emptyLine": "Just say it: whose job, what you did, how much. It is saved at once.",
     "m.solo.fromJobs": "from {count}",
-    "m.solo.markReceived": "Mark Received",
+    "m.solo.markReceived": "Mark received",
     "m.solo.nothingPending": "No money is pending.",
-    "m.solo.asSaid": "As Said",
-    "m.solo.earlierHere": "Earlier Here · {n}",
+    "m.solo.asSaid": "As said",
+    "m.solo.earlierHere": "Earlier here · {n}",
     "m.solo.edit": "Edit",
   },
 };

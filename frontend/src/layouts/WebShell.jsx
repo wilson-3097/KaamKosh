@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { LogoGlyph } from "@/components/ts/LogoGlyph.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import WebAccountMenu from "@/features/account/WebAccountMenu.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -129,7 +130,7 @@ export default function WebShell({ children, overlay = null }) {
         <header style={HEADER}>
           <div style={BRAND}>
             <span style={MARK}>
-              <Icon name="mic" size={18} stroke="#ffffff" strokeWidth={2} />
+              <LogoGlyph size={24} />
             </span>
             <span style={WORDMARK}>{t("brand.name")}</span>
           </div>

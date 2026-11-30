@@ -21,8 +21,8 @@ export default {
       "ये शब्द हर recording के साथ जाते हैं ताकि नाम सही सुने जाएँ। कोई गलत हो तो हटा दीजिए। सिर्फ़ मैनेजर और अकेले काम करने वाले अकाउंट के लिए; टेक्नीशियन को यह सूची नहीं दिखती।",
   },
   en: {
-    "gap.account.screenLang": "Screen Language",
-    "gap.account.words": "Words I Learned",
+    "gap.account.screenLang": "Screen language",
+    "gap.account.words": "Words I learned",
     "gap.account.back": "Account",
     "gap.account.words.intro":
       "These go with every recording so names are heard right. Delete one if it is wrong.",
@@ -34,7 +34,7 @@ export default {
     "gap.account.words.empty": "No words learned yet.",
     "gap.account.words.colWord": "Word",
     "gap.account.words.colHeard": "Heard as",
-    "gap.account.words.what": "What This List Does",
+    "gap.account.words.what": "What this list does",
     "gap.account.words.whatBody":
       "These words go with every recording so names are heard right. Delete one if it is wrong. Manager and solo accounts only; technicians do not see this list.",
   },
