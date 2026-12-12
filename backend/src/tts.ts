@@ -10,7 +10,7 @@ export const SARVAM_TTS_SPEAKER = "shubh"; // bulbul:v3's default voice; it spea
 // ElevenLabs: checked against elevenlabs.io/docs (text-to-speech convert) on 8 Dec 2026; untested with a real key.
 export const ELEVEN_TTS_URL = "https://api.elevenlabs.io/v1/text-to-speech";
 export const ELEVEN_MODEL = "eleven_flash_v2_5"; // its fastest and cheapest; ELEVENLABS_TTS_MODEL overrides
-export const ELEVEN_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"; // the docs' example voice; ELEVENLABS_VOICE_ID overrides
+export const ELEVEN_DEFAULT_VOICE = "0muxiGNHAVvmM1qWRtyV"; // Indian English male voice chosen by Wilson; ELEVENLABS_VOICE_ID overrides
 export const TTS_MAX_CHARS = 400;
 // One deadline for the whole line, under the app's 6 s wait. The backup provider starts when the first has not
 // answered after TTS_HEDGE_MS (or at once when it fails), so a slow first one no longer eats the backup's time.

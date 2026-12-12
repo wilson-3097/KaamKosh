@@ -83,7 +83,7 @@ test("no Sarvam key: ElevenLabs answers, with its key and the default voice", as
   assert.equal(r.provider, "elevenlabs");
   assert.deepEqual(Buffer.from(r.bytes), MP3);
   assert.equal(calls.length, 1);
-  assert.ok(calls[0]?.url.startsWith(`${ELEVEN_TTS_URL}/JBFqnCBsd6RMkjVDRZzb?`));
+  assert.ok(calls[0]?.url.startsWith(`${ELEVEN_TTS_URL}/0muxiGNHAVvmM1qWRtyV?`));
   assert.equal(
     ((calls[0] as { init: RequestInit }).init.headers as Record<string, string>)["xi-api-key"],
     "e-key",
