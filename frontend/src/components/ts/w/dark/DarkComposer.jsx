@@ -13,9 +13,10 @@ const FIELD = {
   height: "52px",
   padding: "0 6px 0 14px",
   boxSizing: "border-box",
-  borderRadius: "12px",
+  borderRadius: "var(--r-card-inner)",
   background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-line)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
 };
 const INPUT = {
   flex: "1",
@@ -68,7 +69,7 @@ export function DarkComposer({
         }}
         style={INPUT}
       />
-      <SendButton40 label={sendLabel} disabled={busy} onClick={send} />
+      <SendButton40 label={sendLabel} disabled={busy} busy={busy} onClick={send} />
     </label>
   );
 }

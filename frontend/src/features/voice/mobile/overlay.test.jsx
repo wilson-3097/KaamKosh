@@ -71,27 +71,27 @@ async function tapScrim() {
 }
 
 describe("one sheet across the loop", () => {
-  it("keeps the same dialog from the explainer through listening and saving to an answer", () => {
-    const view = show("permission");
+  it("keeps the same full-screen dialog from listening through understanding to the read-back", () => {
+    const view = show("listening18");
     const dialog = screen.getByRole("dialog");
-    for (const name of ["listening18", "thinking", "history-shop"]) {
+    for (const name of ["thinking", "held", "held-saving"]) {
       view.rerender(tree(name, {}, "en"));
       expect(screen.getByRole("dialog")).toBe(dialog);
     }
-    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
   });
 
-  it("closes for the read-back and for a short reply: those are the note's, above the mic", () => {
+  it("an answer opens in the bottom sheet after the full-screen view", () => {
+    const view = show("thinking");
+    view.rerender(tree("history-shop", {}, "en"));
+    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
+    expect(document.querySelector("[data-voice-flow]")).toBeNull();
+  });
+
+  it("closes for a short reply: those are the note's, above the mic", () => {
     const view = show("thinking");
     expect(screen.getByRole("dialog")).toBeTruthy();
-    for (const name of [
-      "held",
-      "held-saving",
-      "saved-shop",
-      "not_heard",
-      "removed",
-      "held-cancelled",
-    ]) {
+    for (const name of ["saved-shop", "not_heard", "removed", "held-cancelled"]) {
+      view.rerender(tree("idle", {}, "en"));
       view.rerender(tree(name, {}, "en"));
       expect(screen.queryByRole("dialog"), name).toBeNull();
       expect(document.querySelector('[data-part="scrim"]'), name).toBeNull();
@@ -103,9 +103,9 @@ describe("one sheet across the loop", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     view.rerender(tree("saved-shop", { detailOpen: true }, "en"));
     expect(screen.getByRole("dialog", { name: "Saved" })).toBeTruthy();
-    // The read-back has no full view: it is answered where it stands.
+    // The read-back is the full-screen view whatever Details says.
     view.rerender(tree("held", { detailOpen: true }, "en"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Saving in 4 s" })).toBeTruthy();
   });
 
   it("draws nothing at rest", () => {
@@ -126,7 +126,7 @@ describe("one sheet across the loop", () => {
     opener.remove();
   });
 
-  it("returns to the dock's Speak button when the opener is gone (Send, then the read-back)", async () => {
+  it("returns to the dock's Speak button when the opener is gone (Send, then a short reply)", async () => {
     const speak = document.createElement("button");
     speak.setAttribute("data-dock-primary", "");
     const send = document.createElement("button");
@@ -136,7 +136,7 @@ describe("one sheet across the loop", () => {
     view.rerender(tree("thinking", {}, "en"));
     screen.getByRole("dialog");
     send.remove();
-    view.rerender(tree("held", {}, "en"));
+    view.rerender(tree("not_heard", {}, "en"));
     await waitFor(() => expect(document.activeElement).toBe(speak));
     speak.remove();
   });
@@ -173,28 +173,38 @@ describe("listening", () => {
     expect(fill.style.width).toBe("60%");
   });
 
-  it("the stop button sends; a scrim tap throws the turn away and never sends", async () => {
+  it("the stop button sends; Close and Escape throw the turn away and never send", () => {
     const voice = { stopListening: vi.fn(), dismiss: vi.fn(), cancel: vi.fn() };
     show("listening18", { value: voice });
     fireEvent.click(button("Stop recording"));
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
-    await tapScrim();
-    expect(voice.stopListening).toHaveBeenCalledTimes(1);
+    fireEvent.click(button("Close"));
     expect(voice.cancel).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(voice.cancel).toHaveBeenCalledTimes(2);
+    expect(voice.stopListening).toHaveBeenCalledTimes(1);
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
 
-  it("names the scrim Close in English and बंद करें in Hindi", () => {
-    show("listening18");
-    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("Close");
-    cleanup();
-    show("listening18", { lang: "hi" });
-    expect(document.querySelector('[data-part="scrim"]').getAttribute("aria-label")).toBe("बंद करें");
+  it("Type instead throws the recording away and opens the text box", () => {
+    const voice = { cancel: vi.fn(), openTyping: vi.fn() };
+    show("listening18", { value: voice });
+    fireEvent.click(button("Type"));
+    expect(voice.cancel).toHaveBeenCalledTimes(1);
+    expect(voice.openTyping).toHaveBeenCalledTimes(1);
   });
 
-  it("has no scrim name while thinking or asking for the mic", () => {
+  it("names the close button Close in English and बंद करें in Hindi", () => {
+    show("listening18");
+    expect(button("Close")).toBeTruthy();
+    cleanup();
+    show("listening18", { lang: "hi" });
+    expect(button("बंद करें")).toBeTruthy();
+  });
+
+  it("has no close button while understanding; the mic explainer has no scrim name", () => {
     show("thinking");
-    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     cleanup();
     show("permission");
     expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
@@ -206,7 +216,9 @@ describe("listening", () => {
     expect(document.querySelector(".kk-progress")).not.toBeNull();
     cleanup();
     show("thinking");
-    expect(document.querySelectorAll(".kk-dot").length).toBe(3);
+    expect(document.querySelector(".kkv-spin")).not.toBeNull();
+    cleanup();
+    show("permission");
     expect(document.querySelector('[data-part="sheet"]').classList.contains("kk-sheet-up")).toBe(
       true,
     );
@@ -214,23 +226,23 @@ describe("listening", () => {
 });
 
 describe("thinking", () => {
-  it("shows Saving and what was heard, and cannot be closed", async () => {
+  it("shows Understanding with what was heard dimmed, and cannot be closed", () => {
     const voice = { dismiss: vi.fn(), stopListening: vi.fn() };
     show("thinking", { value: voice });
-    expect(screen.getByText("Saving…")).toBeTruthy();
-    expect(screen.getByText("Heard")).toBeTruthy();
-    expect(screen.getByText(/pandrah sau ka kharcha hai/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Understanding" })).toBeTruthy();
+    const words = document.querySelector('[data-part="words"]');
+    expect(words.textContent).toMatch(/pandrah sau ka kharcha hai/);
+    expect(words.querySelector(".kkv-word").style.opacity).toBe("0.55");
     expect(screen.getByText("About 2 seconds")).toBeTruthy();
-    await tapScrim();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(voice.dismiss).not.toHaveBeenCalled();
     expect(voice.stopListening).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("leaves the Heard box out for a recording", () => {
+  it("has no words for a recording that was not transcribed yet", () => {
     show("thinking", { value: { heard: null } });
-    expect(screen.queryByText("Heard")).toBeNull();
+    expect(document.querySelector('[data-part="words"]').textContent).toBe("");
   });
 });
 

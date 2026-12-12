@@ -952,6 +952,34 @@ describe("money check card", () => {
     expect(l.title).not.toBe("Already open");
     expect(ids(l)).toEqual(["no", "yes"]);
   });
+  it("the check line is the card's text, nothing is saved yet, in every language", () => {
+    const f = FIXTURES.duplicate;
+    const title_t = {
+      en: "Parts ₹300 but bill ₹1,00,000: is that right?",
+      hi: "पुर्ज़े ₹300 पर बिल ₹1,00,000: क्या यह सही है?",
+      kn: "ಕನ್",
+      bn: "বাংলা",
+      ta: "தமிழ்",
+    };
+    for (const lang of ["en", "hi", "kn", "bn", "ta"]) {
+      const card = {
+        ...f.response.card,
+        about: "money",
+        choices: [{ ...f.response.card.choices[0], title_t }],
+      };
+      const l = replyLook({
+        response: { ...f.response, card },
+        lang,
+        team: f.team,
+        platform: "phone",
+        now: FIXTURE_NOW,
+      });
+      expect(l.line).toBe(title_t[lang]);
+      expect(l.note).toBe(translate(lang, "sense.note"));
+      expect(l.note).not.toBe("sense.note");
+      expect(l.title).not.toBe("Already open");
+    }
+  });
   it("a real duplicate-job question still says Already open", () => {
     expect(look("duplicate").title).toBe("Already open");
   });

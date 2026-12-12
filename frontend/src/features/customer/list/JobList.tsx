@@ -1,9 +1,11 @@
 // biome-ignore-all lint/a11y: rows are div buttons/checkboxes (they hold a chip, so they are not native controls) in a keyboard-reachable scroll box
 import { type KeyboardEvent, useRef } from "react";
+import { StatusIcon } from "@/components/ts/m/redesign/index.ts";
 import { StateChip } from "@/components/ts/r3/index.ts";
 import { Ico } from "@/features/job/details/Ico.tsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money, monthDay } from "@/lib/format.js";
+import { jobKind, type PageJob } from "../mobile/heroData.ts";
 import { canSelect, type ListJob, monthGroups, rowChip } from "./jobList.ts";
 import "./styles.js";
 
@@ -113,6 +115,12 @@ export function JobList(props: JobListProps) {
                     <Ico name="check" />
                   </span>
                 ) : null}
+                {selecting || props.amounts ? null : (
+                  <StatusIcon
+                    kind={jobKind(job as unknown as PageJob, props.money)}
+                    label={t(chip.key)}
+                  />
+                )}
                 <div className="cj-jb">
                   <div className="cj-r1">
                     <b>{pickLine(lang, job.work)}</b>

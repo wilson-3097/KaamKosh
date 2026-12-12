@@ -2,9 +2,11 @@
 // Select for bulk delete), in the middle and on the right the selected job's details (?job=<id>, no reload). A customer with
 // one job has no list: the page is the job, under a small customer header. Money is the middle pane's, never the list's.
 
+import { useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { WPageHead } from "@/components/ts/w/WPage.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
+import BillDialog from "@/features/bill/web/BillDialog.jsx";
 import { JobMain, JobRail, jobContext } from "@/features/job/details/index.ts";
 import ChangesCard from "@/features/job/web/ChangesCard.jsx";
 import { FailedLine, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
@@ -18,6 +20,8 @@ import { LeftPane, ListPill } from "../list/LeftPane.tsx";
 import { UndoToast } from "../list/UndoToast.tsx";
 import { useBulkDelete } from "../list/useBulkDelete.ts";
 import { useCollapsed } from "../list/useCollapsed.ts";
+import { CustomerHero, MonthChart } from "../mobile/CustomerSections.tsx";
+import { remindJob } from "../view.js";
 import "../list/styles.js";
 
 function positive(value) {
@@ -34,6 +38,7 @@ export default function WebCustomer() {
   const [params, setParams] = useSearchParams();
   const session = useSession();
   const [collapsed, setCollapsed] = useCollapsed();
+  const [bill, setBill] = useState(false);
   const customerId = positive(id);
   const page = useCustomer(customerId);
   const jobs = page.data?.jobs ?? [];
@@ -88,39 +93,58 @@ export default function WebCustomer() {
           {toast}
         </>
       ) : (
-        <div className={`cj-grid${many ? "" : " two"}${hidden ? " lc" : ""}`}>
-          {many ? (
-            <LeftPane
+        <>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 20 }}>
+            <CustomerHero
               name={name}
               phone={customer.phone}
               sub={sub}
               jobs={jobs}
-              current={selected?.id ?? null}
-              money={owner}
-              bulk={bulk}
-              onOpen={pick}
-              onCollapse={() => setCollapsed(true)}
-              inert={hidden}
+              owner={owner}
+              onRemind={() => setBill(true)}
             />
-          ) : null}
-          <SelectedJob
-            key={selected.id}
-            jobId={selected.id}
-            owner={owner}
-            pill={
-              hidden ? <ListPill count={jobs.length} onShow={() => setCollapsed(false)} /> : null
-            }
-            head={
-              many ? null : (
-                <div style={{ marginBottom: 12 }}>
-                  <CustomerHead name={name} phone={customer.phone} sub={sub} size={36} />
-                </div>
-              )
-            }
-            onDeleted={() => setParams({}, { replace: true })}
-          />
-        </div>
+            {owner ? <MonthChart jobs={jobs} name={name} /> : null}
+          </div>
+          <div className={`cj-grid${many ? "" : " two"}${hidden ? " lc" : ""}`}>
+            {many ? (
+              <LeftPane
+                name={name}
+                phone={customer.phone}
+                sub={sub}
+                jobs={jobs}
+                current={selected?.id ?? null}
+                money={owner}
+                bulk={bulk}
+                onOpen={pick}
+                onCollapse={() => setCollapsed(true)}
+                inert={hidden}
+              />
+            ) : null}
+            <SelectedJob
+              key={selected.id}
+              jobId={selected.id}
+              owner={owner}
+              pill={
+                hidden ? <ListPill count={jobs.length} onShow={() => setCollapsed(false)} /> : null
+              }
+              head={
+                many ? null : (
+                  <div style={{ marginBottom: 12 }}>
+                    <CustomerHead name={name} phone={customer.phone} sub={sub} size={36} />
+                  </div>
+                )
+              }
+              onDeleted={() => setParams({}, { replace: true })}
+            />
+          </div>
+        </>
       )}
+      <BillDialog
+        open={bill}
+        onClose={() => setBill(false)}
+        jobId={remindJob(jobs)?.id ?? 0}
+        kind="remind"
+      />
       <BulkConfirm bulk={bulk} name={name} />
       {jobs.length === 0 ? null : toast}
     </WebShell>

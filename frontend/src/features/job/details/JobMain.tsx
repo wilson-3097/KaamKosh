@@ -10,17 +10,15 @@ import { dateTime, money } from "@/lib/format.js";
 import { EditField } from "./EditField.tsx";
 import { factsOf } from "./jobFacts.ts";
 import { jobMoney } from "./jobMoney.ts";
-import { MoneyTiles } from "./MoneyTiles.tsx";
-import { MyCost } from "./MyCost.tsx";
 import { parseRupees } from "./PartModal.tsx";
 import { PaymentField } from "./PaymentField.tsx";
 import { applyAmount, applyText } from "./patches.ts";
 import { railSteps } from "./railSteps.ts";
-import { Stamp } from "./Stamp.tsx";
 import { Timeline, TimelineCard } from "./Timeline.tsx";
 import { ToastView } from "./ToastView.tsx";
 import type { Detail, T, Viewer } from "./types.ts";
 import { useJobEdit } from "./useJobEdit.ts";
+import { WebMoney } from "./WebMoney.tsx";
 import "./styles.js";
 
 /** The words that name the job to the voice: "Patil ji · Job 42 · fitted inverter". */
@@ -51,6 +49,14 @@ function useNarrow(limit: number) {
 }
 
 const NO_DATA = "";
+const VISUALLY_HIDDEN = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
 
 export interface JobMainProps {
   detail: Detail;
@@ -87,6 +93,10 @@ export default function JobMain({
   const title = [customer, work ? work.toLocaleLowerCase() : pickField(lang, job, "vehicle")]
     .filter(Boolean)
     .join(" · ");
+  const subtitle = [
+    t("voice.context.job", { n: job.number }),
+    dateTime(lang, job.created_at || job.at),
+  ].join(" · ");
   const said = [
     { label: t("r3.job.heard.customer"), value: customer },
     { label: t("r3.job.heard.work"), value: work },
@@ -124,23 +134,6 @@ export default function JobMain({
           </div>
         </div>
       ) : null}
-      {viewer.money && m.billed ? (
-        <section className="jd-in" data-part="bill" aria-label={t("jd.bill")}>
-          <h2 style={{ marginBottom: 4 }}>{t("jd.bill")}</h2>
-          {bill.map((r, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static lines, task names may repeat
-            <div className="jd-li" key={i}>
-              <span>{r.task}</span>
-              <span className="jd-num">{r.charged === null ? "–" : money(r.charged)}</span>
-            </div>
-          ))}
-          <div className="jd-tot">
-            <span>{t("jd.bill.total")}</span>
-            <span className="jd-num">{money(m.total)}</span>
-          </div>
-        </section>
-      ) : null}
-      {viewer.money ? <MyCost detail={detail} run={run} /> : null}
       <div className={`jd-fields${phone || !viewer.money ? " one" : ""}`}>
         <EditField
           label={t("jd.field.finding")}
@@ -180,17 +173,21 @@ export default function JobMain({
       data-selected-job={job.id}
     >
       {head}
-      {viewer.money ? <MoneyTiles m={m} jobId={job.id} compact={phone} /> : null}
-      <div style={{ display: "flex", flexDirection: "column", gap: 3, marginBottom: 22 }}>
-        <div className="jd-row" style={{ gap: 12, flexWrap: "wrap" }}>
-          <h1 className="jd-title">{title}</h1>
-          <div className="jd-sp" />
-          {viewer.money ? <Stamp m={m} /> : null}
-        </div>
-        <div className="jd-mut">
-          {t("voice.context.job", { n: job.number })} {"·"}{" "}
-          {dateTime(lang, job.created_at || job.at)}
-        </div>
+      <h1 className="jd-title" style={VISUALLY_HIDDEN}>
+        {title}
+      </h1>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 22 }}>
+        <WebMoney
+          detail={detail}
+          viewer={viewer}
+          m={m}
+          run={run}
+          title={title}
+          who={customer}
+          subtitle={subtitle}
+          work={work}
+          lines={bill}
+        />
       </div>
       {phone ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

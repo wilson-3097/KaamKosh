@@ -4,7 +4,9 @@
 
 import { lazy, Suspense, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
+import { EmptyHint, SectionHead } from "@/components/ts/m/redesign/index.ts";
 import { useCustomer, useJob } from "@/data/queries.js";
 import { changeRows } from "@/features/job/changeLog.js";
 import { Ico } from "@/features/job/details/Ico.tsx";
@@ -18,12 +20,22 @@ import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { BulkConfirm } from "../BulkConfirm.tsx";
-import { CustomerHead, NoJobsLeft, subLine } from "../list/CustomerHead.tsx";
+import { CustomerHead, subLine } from "../list/CustomerHead.tsx";
 import { JobList } from "../list/JobList.tsx";
 import { SelectBar } from "../list/SelectBar.tsx";
 import { UndoToast } from "../list/UndoToast.tsx";
 import { useBulkDelete } from "../list/useBulkDelete.ts";
-import { Totals } from "../parts.jsx";
+import { UndoStrip } from "../SelectedJobCard.jsx";
+import { useMarkReceived } from "../useMarkReceived.js";
+import { remindJob } from "../view.js";
+import {
+  ActionTiles,
+  CustomerHero,
+  CustomerJobRows,
+  jobsSay,
+  MonthChart,
+} from "./CustomerSections.tsx";
+import { heroMoney } from "./heroData.ts";
 import "../list/styles.js";
 
 const BillSheet = lazy(() => import("@/features/bill/mobile/BillSheet.jsx"));
@@ -48,6 +60,7 @@ export default function MobileCustomer() {
   const jobs = page.data?.jobs ?? [];
   const bulk = useBulkDelete(customerId ?? 0, jobs, owner);
   const [bill, setBill] = useState(null);
+  const received = useMarkReceived();
 
   const code = page.error?.code;
   if (code === "not_found" || code === "bad_request" || code === "not_allowed") {
@@ -127,55 +140,115 @@ export default function MobileCustomer() {
           onDelete={bulk.ask}
         />
       ) : null}
+      {owner ? (
+        <UndoStrip offer={received.offer} onUndo={received.undo} busy={received.busy} />
+      ) : null}
       {toast}
       <VoiceDock screen="jobs" jobId={null} hint={t("gap.customer.hint", { name })} />
     </>
   );
+  const aim = remindJob(jobs);
+  const money = heroMoney(jobs);
+  const overlay = (
+    <Suspense fallback={null}>
+      <BillSheet
+        open={Boolean(bill) && Boolean(aim)}
+        kind={bill ?? "bill"}
+        jobId={aim?.id ?? 0}
+        onClose={() => setBill(null)}
+      />
+    </Suspense>
+  );
+  const sectionHead = (title, say, extra) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <SectionHead title={title} speakText={say} speakLabel={t("rd.customer.read")} />
+      </div>
+      {extra}
+    </div>
+  );
   return (
-    <MobileShell body={BODY} footer={footer}>
+    <MobileShell body={BODY} footer={footer} overlay={overlay}>
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
+      <CustomerHero
+        name={name}
+        phone={customer.phone}
+        sub={sub}
+        jobs={jobs}
+        owner={owner}
+        onRemind={() => setBill("remind")}
+      />
+      {sectionHead(
+        t("rd.customer.jobs"),
+        jobs.length ? jobsSay(t, lang, jobs, owner) : undefined,
+        bulk.allowed && jobs.length ? (
+          <button
+            type="button"
+            className="jd-ic"
+            aria-label={t("cp.select")}
+            title={t("cp.select")}
+            aria-pressed={bulk.selecting}
+            onClick={() => (bulk.selecting ? bulk.cancel() : bulk.start())}
+          >
+            <Ico name="chk" />
+          </button>
+        ) : null,
+      )}
       {jobs.length === 0 ? (
-        <NoJobsLeft name={name} onBack={() => navigate("/jobs")} />
+        <>
+          <EmptyHint
+            icon={<Icon name="package" size={22} strokeWidth={2} />}
+            title={t("cp.empty", { name })}
+            hint={t("cp.emptyNote")}
+            sayPhrase={t("rd.customer.noJobsSay", { name })}
+          />
+          <button type="button" className="jd-btn pri" onClick={() => navigate("/jobs")}>
+            {t("cp.emptyBack")}
+          </button>
+        </>
       ) : (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <CustomerHead className="cj-mhead" name={name} phone={customer.phone} sub={sub} />
+          {owner ? (
+            <ActionTiles
+              name={name}
+              owed={money.owed > 0}
+              busy={received.busy}
+              onPay={() => {
+                if (!aim) return;
+                // Part paid: marking would take the whole bill and one Undo may undo another change, so ask on the job page.
+                if (Number(aim.paid) > 0) setParams({ job: String(aim.id) });
+                else received.mark(aim);
+              }}
+              onBill={() => setBill("bill")}
+            />
+          ) : null}
+          {received.failed ? <p role="alert">{t("r3.customer.markFailed")}</p> : null}
+          {bulk.selecting ? (
+            <div className="cj-mlist cj-sel">
+              <JobList
+                jobs={jobs}
+                current={null}
+                selecting
+                selected={bulk.selected}
+                leaving={bulk.leaving}
+                arrived={bulk.arrived}
+                money={owner}
+                amounts
+                label={t("cp.list", { name })}
+                onOpen={() => {}}
+                onToggle={(job) => bulk.toggle(job.id)}
+              />
             </div>
-            {bulk.allowed ? (
-              <button
-                type="button"
-                className="jd-ic"
-                aria-label={t("cp.select")}
-                title={t("cp.select")}
-                aria-pressed={bulk.selecting}
-                onClick={() => (bulk.selecting ? bulk.cancel() : bulk.start())}
-              >
-                <Ico name="chk" />
-              </button>
-            ) : null}
-          </div>
-          <Totals
-            jobs={jobs}
-            billed={jobs.reduce((sum, job) => sum + (job.total ?? 0), 0)}
-            owner={owner}
-          />
-          <div className={`cj-mlist${bulk.selecting ? " cj-sel" : ""}`}>
-            <JobList
+          ) : (
+            <CustomerJobRows
               jobs={jobs}
-              current={null}
-              selecting={bulk.selecting}
-              selected={bulk.selected}
-              leaving={bulk.leaving}
-              arrived={bulk.arrived}
-              money={owner}
-              amounts
+              owner={owner}
               label={t("cp.list", { name })}
               onOpen={(job) => setParams({ job: String(job.id) })}
-              onToggle={(job) => bulk.toggle(job.id)}
               onHold={bulk.allowed ? (job) => bulk.start(job.id) : undefined}
             />
-          </div>
+          )}
+          {owner ? <MonthChart jobs={jobs} name={name} /> : null}
         </>
       )}
       <BulkConfirm bulk={bulk} name={name} />

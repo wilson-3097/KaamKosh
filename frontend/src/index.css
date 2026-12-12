@@ -161,6 +161,13 @@
   --r-m: 16px;
   --r-l: 24px;
   --r-pill: 999px;
+  /* Redesign recipes. Alpha border: hex fallback here, oklch in the @supports block below. Nested radius = outer radius - padding
+     (+4px for optical weight): a --r-card card with --pad-card padding holds children with --r-card-inner. */
+  --line-a: #dde0e0;
+  --line-a-dark: rgb(255 255 255 / 0.1);
+  --r-card: 20px;
+  --pad-card: 14px;
+  --r-card-inner: calc(var(--r-card) - var(--pad-card) + 4px);
   --sh-1: 0 1px 2px rgb(16 18 18 / 0.09), 0 12px 24px -14px rgb(16 18 18 / 0.3);
   --sh-2: 0 1px 2px rgb(16 18 18 / 0.06), 0 8px 24px -12px rgb(16 18 18 / 0.18); /* flat surfaces */
   --sh-raise:
@@ -169,6 +176,13 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-1: 0.14s;
   --dur-2: 0.28s;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* fallback; linear() spring below */
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+  --dur-sheet: 240ms;
+  --dur-panel: 600ms;
+  --line-a-strong: #8a9090;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -222,6 +236,36 @@
   --text-body-sm-strong: 600 12px / 16px var(--font-sans);
   --text-metric-lg: 600 36px / 40px var(--font-sans);
   --text-metric-md: 600 24px / 32px var(--font-sans);
+}
+
+@supports (color: oklch(0 0 0)) {
+  :root {
+    --line-a: oklch(0.25 0.01 180 / 0.11);
+    --line-a-dark: oklch(1 0 0 / 0.1);
+    --line-a-strong: oklch(0.25 0.01 180 / 0.3);
+    --surface-page: oklch(0.96 0.002 180);
+    --surface-subtle: oklch(0.975 0.002 180);
+    --surface-hover: oklch(0.93 0.003 180);
+    --shell: oklch(0.18 0.004 180);
+    --shell-raised: oklch(0.22 0.004 180);
+    --shell-overlay: oklch(0.26 0.004 180);
+    --shell-high: oklch(0.33 0.005 180);
+    --line: oklch(0.9 0.003 180);
+    --ink: oklch(0.18 0.004 180);
+    --ink-muted: oklch(0.49 0.01 180);
+    --primary: oklch(0.5 0.12 165);
+    --primary-hover: oklch(0.44 0.11 165);
+    --primary-pressed: oklch(0.38 0.1 165);
+    --primary-soft: oklch(0.95 0.03 165);
+    --field: oklch(0.75 0.15 165);
+    --danger-solid: oklch(0.54 0.18 27);
+    --danger-soft: oklch(0.95 0.025 27);
+  }
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.5 12%, 1.04 30%, 0.99 55%, 1);
+  }
 }
 
 @theme inline {
@@ -316,6 +360,21 @@ a,
 .kk-hover-surface:not(.kk-disabled):not(:disabled):active {
   background-color: var(--surface-hover) !important;
 }
+/* A short press: a button gives a little under the finger. transform only, off for reduced motion. */
+.kk-hover-primary,
+.kk-hover-surface {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.kk-hover-primary:not(.kk-disabled):not(:disabled):active,
+.kk-hover-surface:not(.kk-disabled):not(:disabled):active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk-hover-primary:not(.kk-disabled):not(:disabled):active,
+  .kk-hover-surface:not(.kk-disabled):not(:disabled):active {
+    transform: none;
+  }
+}
 /* A whole table row that opens a job. */
 .kk-row-link {
   cursor: pointer;
@@ -364,10 +423,10 @@ button:disabled {
 
 /* Motion. */
 .kk-sheet-up {
-  animation: kk-sheet-up 200ms ease-out;
+  animation: kk-sheet-up var(--dur-sheet) var(--ease-out);
 }
 .kk-fade-in {
-  animation: kk-fade-in 200ms ease-out;
+  animation: kk-fade-in var(--dur-base) var(--ease-out);
 }
 .kk-dot {
   animation: kk-dot 1.2s ease-in-out infinite;
@@ -386,6 +445,94 @@ button:disabled {
 }
 .kk-progress {
   transition: width 1s linear;
+}
+/* Edge fade for a horizontal scroller. */
+.kk-fade-x {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18px,
+    #000 calc(100% - 36px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18px,
+    #000 calc(100% - 36px),
+    transparent
+  );
+}
+/* Mask wipe reveal: add the class to play it once. */
+.kk-wipe {
+  animation: kk-wipe 700ms var(--ease-out) backwards;
+}
+@keyframes kk-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* Icon swap: two stacked icons, the first with .kk-icon-a, the second with .kk-icon-b, in a .kk-icon-swap box.
+   Set data-on="true" on the box to show the second. */
+.kk-icon-swap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.kk-icon-swap > .kk-icon-a,
+.kk-icon-swap > .kk-icon-b {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    filter var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+.kk-icon-swap > .kk-icon-b,
+.kk-icon-swap[data-on="true"] > .kk-icon-a {
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(0.7);
+}
+.kk-icon-swap[data-on="true"] > .kk-icon-b {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+/* Listening: a parent with data-listening="true" dims every descendant not marked data-active. */
+[data-listening="true"] .kk-dim-rest :not([data-active], [data-active] *) {
+  opacity: 0.35;
+  filter: blur(1.5px);
+}
+[data-listening="true"].kk-dim-rest :not([data-active], [data-active] *) {
+  opacity: 0.35;
+  filter: blur(1.5px);
+}
+.kk-dim-rest * {
+  transition:
+    opacity var(--dur-sheet) var(--ease-out),
+    filter var(--dur-sheet) var(--ease-out);
+}
+/* Save tick: draws once when the button turns done. */
+.kk-tick path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: kk-tick-draw 400ms var(--ease-out) 100ms forwards;
+}
+@keyframes kk-tick-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk-tick path {
+    stroke-dashoffset: 0;
+  }
+}
+html[data-still] .kk-tick path {
+  stroke-dashoffset: 0;
 }
 html[data-still] *,
 html[data-still] *::before,

@@ -278,11 +278,19 @@ const LOG_ROW = { display: "flex", gap: "10px", padding: "6px 0" };
 const LOG_TIME = { flex: "none", width: "52px", fontSize: "13px", color: "var(--ink-muted)" };
 const LOG_BODY = { flex: "1", display: "flex", flexDirection: "column", gap: "2px" };
 
-/** The Changes list: who changed what, before to after, and the sentence it was said in. */
-export function ChangesCard({ detail }) {
+/**
+ * The Changes list: who changed what, before to after, and the sentence it was said in.
+ * @param {{ detail: any, limit?: number | null }} props
+ */
+export function ChangesCard({ detail, limit = null }) {
   const t = useT();
   const { lang } = useLang();
-  const log = changeRows(detail.log);
+  const all = changeRows(detail.log);
+  // With a limit the newest come first and only that many show.
+  const log =
+    limit === null
+      ? all
+      : [...all].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id).slice(0, limit);
   if (log.length === 0) return null;
   const said = new Map();
   for (const item of detail.timeline ?? []) {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
@@ -44,24 +44,70 @@ function show(ui) {
 }
 
 describe("solo Home", () => {
-  it("phone: the owed money on the hero, the open jobs as slips, the hold pill", async () => {
+  it("phone: three stat tiles, Needs you with one action each, Today grid, the hold pill", async () => {
     show(<MobileSoloHome />);
     const brief = await api.brief();
     expect(
       await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Imran$/ }),
     ).toBeTruthy();
-    const hero = await waitFor(() => {
-      const found = document.querySelector("[data-part=hero]");
+    const stats = await waitFor(() => {
+      const found = document.querySelector("[data-part=stats]");
       expect(found).toBeTruthy();
       return found;
     });
-    expect(hero.textContent).toContain(money(brief.pending_total));
-    expect(within(hero).getByText("Money still to collect")).toBeTruthy();
-    const slips = document.querySelectorAll("a[data-job]");
+    expect(stats.textContent).toContain(money(brief.pending_total));
+    for (const label of ["To collect", "Earned", "Profit"]) {
+      expect(within(stats).getByText(label)).toBeTruthy();
+    }
+    expect(stats.textContent).not.toContain("NaN");
+    expect(stats.querySelector("a[href='/hisaab']")).toBeTruthy();
+    expect(stats.querySelector("a[href^='/jobs?payment=due']")).toBeTruthy();
+    expect(within(stats).getByRole("button", { name: "This month" })).toBeTruthy();
+    const needs = document.querySelector("[data-part=needs]");
+    expect(within(needs).getByRole("heading", { name: "Needs you" })).toBeTruthy();
+    const cards = needs.querySelectorAll("[data-need]");
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      const kind = card.getAttribute("data-kind");
+      const action = card.querySelector("button") ?? card.querySelectorAll("a")[1];
+      expect(action.textContent).toBe({ owed: "Remind", nobill: "Add bill", loss: "Open" }[kind]);
+    }
+    const slips = document.querySelectorAll("[data-part=today] a[data-job]");
     expect(slips.length).toBeGreaterThan(0);
     expect(slips[0].getAttribute("href")).toMatch(/^\/jobs\/\d+$/);
     expect(screen.getByRole("button", { name: "See all jobs" })).toBeTruthy();
     expect(document.querySelector("[data-dock=voice]")).toBeTruthy();
+  });
+
+  it("phone: Remind opens the reminder sheet of that job", async () => {
+    show(<MobileSoloHome />);
+    const remind = await screen.findAllByRole("button", { name: "Remind" });
+    fireEvent.click(remind[0]);
+    expect(await screen.findByRole("button", { name: /Reminder/ })).toBeTruthy();
+  });
+
+  it("phone: nothing owed shows All paid up; no open jobs shows the Today hint", async () => {
+    const { jobs } = await api.jobs({});
+    const done = jobs.map((j) => ({
+      ...j,
+      status: "completed",
+      owed: false,
+      payment: "received",
+      due_amount: 0,
+      profit: 10,
+    }));
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: done });
+    show(<MobileSoloHome />);
+    expect(await screen.findByText("All paid up")).toBeTruthy();
+    expect(screen.getByText("No open jobs today")).toBeTruthy();
+    expect(document.querySelector("[data-need]")).toBeNull();
+  });
+
+  it("phone: a brand-new account shows the first-run hint and no NaN", async () => {
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: [] });
+    show(<MobileSoloHome />);
+    expect(await screen.findByText("No jobs yet")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("NaN");
   });
 
   it("web: the same hero and slips beside the voice panel", async () => {

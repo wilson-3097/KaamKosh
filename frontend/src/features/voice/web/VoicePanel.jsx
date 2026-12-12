@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { DarkComposer } from "@/components/ts/w/dark/DarkComposer.jsx";
 import { DARK_VARS, PanelHeader, PanelMark, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
@@ -64,7 +64,7 @@ const ORB = {
   borderRadius: "999px",
   border: "0",
   background: "var(--primary)",
-  boxShadow: "0 8px 20px rgba(0,0,0,0.3)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   fontFamily: "inherit",
   cursor: "pointer",
 };
@@ -89,7 +89,13 @@ const TOP_TITLE = {
 };
 
 // The held block is plain white text: it sits on a black card on the field.
-const HELD = { ...DARK_VARS, padding: "16px", borderRadius: "12px", background: "var(--shell)" };
+const HELD = {
+  ...DARK_VARS,
+  padding: "16px",
+  borderRadius: "var(--r-card-inner)",
+  background: "var(--shell)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
+};
 
 // Where a key already means something of its own.
 const TEXT_FIELDS = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
@@ -183,6 +189,30 @@ export default function VoicePanel({
     [act],
   );
   const micUsable = micAvailable && !micBlocked;
+  // The panel body grows out of the mic button: remember where the button was, open a circle there.
+  const orb = useRef(null);
+  const orbAt = useRef(null);
+  const bodyBox = useRef(null);
+  const hadBody = useRef(false);
+  useEffect(() => {
+    if (orb.current) orbAt.current = orb.current.getBoundingClientRect();
+  });
+  useLayoutEffect(() => {
+    const opened = Boolean(body) && !hadBody.current;
+    hadBody.current = Boolean(body);
+    const box = bodyBox.current;
+    if (!opened || !box?.animate) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const at = box.getBoundingClientRect();
+    const from = orbAt.current;
+    const x = from ? from.left + from.width / 2 - at.left : at.width / 2;
+    const y = from ? from.top + from.height / 2 - at.top : 0;
+    const open = `circle(${Math.hypot(at.width, at.height) + 40}px at ${x}px ${y}px)`;
+    box.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: open }], {
+      duration: 600,
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+    });
+  }, [body]);
   // While listening and while saving the panel shows only its header and that block.
   const quiet = body === "listening" || body === "thinking";
 
@@ -272,7 +302,13 @@ export default function VoicePanel({
     screen === "home" ? t("voice.panel.placeholder.home") : t("voice.panel.placeholder");
 
   return (
-    <PanelShell ring={body === "listening"} label={t("voice.panel.aria")} style={ASK_MATCH}>
+    <PanelShell
+      ring={body === "listening"}
+      label={t("voice.panel.aria")}
+      style={ASK_MATCH}
+      className="kk-dim-rest"
+      data-listening={body === "listening" || body === "held" ? "true" : undefined}
+    >
       {showChip ? (
         <div style={TOP}>
           <PanelMark />
@@ -308,7 +344,11 @@ export default function VoicePanel({
       ) : null}
       {body ? (
         // Listening is drawn on the field; the dark reply parts keep their own dark tokens.
-        <div style={body === "listening" ? undefined : body === "held" ? HELD : DARK_VARS}>
+        <div
+          ref={bodyBox}
+          data-active=""
+          style={body === "listening" ? undefined : body === "held" ? HELD : DARK_VARS}
+        >
           <PanelBody
             kind={body}
             look={look}
@@ -324,6 +364,7 @@ export default function VoicePanel({
           <button
             type="button"
             aria-label={t("voice.panel.speak")}
+            ref={orb}
             onClick={startListening}
             style={ORB}
           >

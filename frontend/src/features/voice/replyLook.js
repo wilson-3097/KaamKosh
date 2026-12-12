@@ -700,6 +700,11 @@ export function replyLook({
     look.rows = rowsOf(id, card, { team, lang, web, meName, now, t });
   } else if (id === "new_job_q" || id === "duplicate" || id === "money_check") {
     look.choice = card.choices?.[0] ?? null;
+    // the check line is the question; the card says nothing is saved yet
+    if (id === "money_check") {
+      look.line = pickLine(lang, look.choice?.title_t) || look.line;
+      look.note = t("sense.note");
+    }
   } else if (id === "job_closed") {
     // The panel on a job page shows this without a button (web-raju-job141).
     if (web && screen === "job") wanted = [];

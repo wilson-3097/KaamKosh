@@ -1,12 +1,15 @@
 // The Changes card of the web job page (en-gap-web-job): who changed what, before and after, and
 // the sentence it was said in. Rows are the API's change log, newest first, as sent.
+import { useState } from "react";
 import { Avatar } from "@/components/ts/Avatar.jsx";
-import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
+import { SectionHead } from "@/components/ts/m/redesign/index.ts";
+import { WCard } from "@/components/ts/w/WCard.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, dayDiff, monthDay } from "@/lib/format.js";
 import { changeLabel, changeRows, changeValue } from "../changeLog.js";
 
+const LATEST = 3;
 const NONE = "—";
 const WHO = { display: "inline-flex", alignItems: "center", gap: "8px" };
 /** "16:02" for a change of today, else "Nov 27". */
@@ -19,13 +22,20 @@ function whenOf(lang, at) {
 export default function ChangesCard({ detail }) {
   const t = useT();
   const { lang } = useLang();
-  const log = changeRows(detail.log);
-  if (log.length === 0) return null;
+  const [all, setAll] = useState(false);
+  const rows = changeRows(detail.log);
+  if (rows.length === 0) return null;
+  const log = all ? rows : rows.slice(0, LATEST);
+  const title = t("rd.job.changesTitle");
+  const read = t("rd.job.readChanges", {
+    n: rows.length,
+    last: [pickField(lang, rows[0], "by"), changeLabel(t, rows[0])].filter(Boolean).join(" "),
+  });
   // The sentence of a change is the update it belongs to: "as said", in the words that were said.
   const said = new Map((detail.timeline ?? []).map((item) => [item.id, item.transcript]));
   return (
     <WCard>
-      <WCardHead title={t("gap.pw.changes")} subtitle={t("gap.pw.changesSub")} />
+      <SectionHead title={title} speakText={read} speakLabel={t("rd.job.listen", { title })} />
       <WTableFrame>
         <WTable minWidth={720} label={t("gap.pw.changes")}>
           <WTHead>
@@ -63,6 +73,16 @@ export default function ChangesCard({ detail }) {
           </tbody>
         </WTable>
       </WTableFrame>
+      {rows.length > LATEST ? (
+        <button
+          type="button"
+          className="jd-btn sm"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {all ? t("rd.job.showLess") : t("rd.job.showAll", { n: rows.length })}
+        </button>
+      ) : null}
     </WCard>
   );
 }

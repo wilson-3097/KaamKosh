@@ -73,7 +73,7 @@ const TABBAR = {
   padding: "5px",
   margin: "8px 12px calc(8px + env(safe-area-inset-bottom))",
   background: "var(--card)",
-  border: "1px solid var(--rule)",
+  border: "1px solid var(--line-a)",
   borderRadius: "999px",
   boxShadow: "var(--sh-1)",
 };

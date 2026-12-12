@@ -1,50 +1,66 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MBottomSheet, useColumnHost } from "@/components/ts/m/MSheet.jsx";
 import { TITLE_ID, useIsTeam, useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { closeSurface, phoneSurface, surfaceKind } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { LangPickerBody } from "./LangPicker.jsx";
-import ListeningSheet from "./ListeningSheet.jsx";
 import PermissionSheet from "./PermissionSheet.jsx";
 import ReplySheet from "./ReplySheet.jsx";
 import { sheetGap } from "./replyParts.jsx";
-import ThinkingSheet from "./ThinkingSheet.jsx";
+import VoiceFlow from "./VoiceFlow.tsx";
+import "./VoiceFlow.css";
+
+const SAVED_TICK_MS = 800; // the tick stays this long before the page shows again
 
 /**
- * The bottom sheet of the voice loop, rendered by MobileShell inside the phone column. ONE sheet
- * stays open from the mic explainer through listening and saving; only its inside changes. A
- * question and an answer open in it too. The read-back and a short reply do not: they are VoiceNote's,
- * above the mic row, and come here only as the full view that Details asks for (see phoneSurface).
- * A scrim tap throws a listening turn away (the Stop button sends), closes a reply, and does nothing while the mic is
- * being asked for or the answer is on its way.
+ * The voice loop of the phone, rendered by MobileShell inside the phone column. Listening, understanding, the
+ * read-back and the save are ONE full-screen dark view (VoiceFlow) that grows from the mic. The mic explainer, a
+ * question and an answer are a bottom sheet; a short reply is VoiceNote's, above the mic row, and comes here only as
+ * the full view that Details asks for (see phoneSurface). A scrim tap closes a reply and does nothing while the mic is
+ * being asked for.
  */
 export default function VoiceOverlay() {
   const voice = useVoice();
-  const { lang } = useLang();
-  const t = useT();
   const sessionTeam = useIsTeam();
   const look = useReplyLook("phone");
   const { onAction, onRow, onChip } = useReplyActions(look);
   const [picking, setPicking] = useState(false);
   const column = useColumnHost();
   const kind = surfaceKind(voice);
-  const inLoop = kind === "permission" || kind === "listening" || kind === "thinking";
+  // A save that just came out of the flow shows its tick for a moment, then the note takes over.
+  const before = useRef(null);
+  const [ticking, setTicking] = useState(false);
+  const arriving = kind === "saved" && (before.current === "thinking" || before.current === "held");
+  useEffect(() => {
+    const was = before.current;
+    before.current = kind;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (kind === "saved" && (was === "thinking" || was === "held") && !reduced) {
+      setTicking(true);
+      const id = setTimeout(() => setTicking(false), SAVED_TICK_MS);
+      return () => clearTimeout(id);
+    }
+    setTicking(false);
+  }, [kind]);
   // The hands-free card draws this wake-word turn.
-  if (voice.handsTurn || phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return null;
+  if (voice.handsTurn) return null;
+  if (kind === "listening" || kind === "thinking" || kind === "held") {
+    return <VoiceFlow kind={kind} />;
+  }
+  if (kind === "saved" && phoneSurface(voice) === "note" && (arriving || ticking)) {
+    return <VoiceFlow kind="saved" />;
+  }
+  const inLoop = kind === "permission";
+  if (phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return null;
 
   const team = voice._team ?? sessionTeam;
-  const fixed = kind === "permission" || kind === "thinking";
+  const fixed = kind === "permission";
   // The wrong-language card opens the picker inside the same sheet; Done brings the card back.
   const pickerOpen = picking && look?.wrongLang;
 
   let inside;
   if (kind === "permission") {
     inside = <PermissionSheet onAllow={voice.allowMic} onType={voice.typeInstead} />;
-  } else if (kind === "listening") {
-    inside = <ListeningSheet secondsLeft={voice.secondsLeft} onStop={voice.stopListening} />;
-  } else if (kind === "thinking") {
-    inside = <ThinkingSheet heard={pickLine(lang, voice.heard)} />;
   } else if (pickerOpen) {
     inside = (
       <LangPickerBody
@@ -81,7 +97,6 @@ export default function VoiceOverlay() {
           "button[data-dock-primary], textarea[data-dock-primary], [data-dock-primary] button",
         )
       }
-      scrimLabel={kind === "listening" ? t("shell.close") : undefined}
     >
       {inside}
     </MBottomSheet>

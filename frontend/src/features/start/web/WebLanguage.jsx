@@ -51,7 +51,7 @@ export default function WebLanguage({ signedIn = false }) {
   );
   if (signedIn) return <WebShell>{body}</WebShell>;
   return (
-    <div style={{ minHeight: "100vh", background: "var(--paper)", color: "var(--ink)" }}>
+    <div style={{ minHeight: "100dvh", background: "var(--paper)", color: "var(--ink)" }}>
       <header style={{ padding: "16px 40px" }}>
         <WBrandMark size={36} label={t("brand.name")} />
       </header>

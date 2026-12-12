@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSoloHome } from "./soloShared.tsx";
+import { needsOf, useSoloHome } from "./soloShared.tsx";
 
 afterEach(cleanup);
 
@@ -22,5 +22,22 @@ describe("useSoloHome", () => {
   it("the oldest owing job is the lowest id, not the last in the list", () => {
     const { result } = renderHook(() => useSoloHome());
     expect(result.current.oldest?.id).toBe(1);
+  });
+
+  it("needsOf: owed first (oldest first), then no bill yet, then loss; a job once", () => {
+    const j = (id: number, o: object) => ({ id, status: "open", total: 100, owed: false, ...o });
+    const list = [
+      j(5, { profit: -20, status: "completed" }),
+      j(4, { total: 0 }),
+      j(3, { owed: true, profit: -5 }),
+      j(2, { owed: true }),
+      j(1, { profit: 30 }),
+    ] as never;
+    expect(needsOf(list).map((n) => `${n.job.id}:${n.kind}`)).toEqual([
+      "2:owed",
+      "3:owed",
+      "4:nobill",
+      "5:loss",
+    ]);
   });
 });

@@ -1,23 +1,15 @@
-import { CountdownRing } from "@/components/ts/CountdownRing.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { TONE } from "@/components/ts/tokens.js";
 import HeardEdit from "@/features/voice/HeardEdit.jsx";
-import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
 import ReadbackStatus from "@/features/voice/ReadbackStatus.jsx";
-import {
-  useHeldLook,
-  useReadback,
-  useReplyActions,
-  useReplyLook,
-} from "@/features/voice/shared.js";
+import { useReadback, useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { phoneSurface } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 
-const TITLE_ID = "voice-note-title";
 // A strip in the page's own flow, above the mic row: no scrim, so the page behind scrolls and takes taps.
 const NOTE = {
   flex: "none",
@@ -27,12 +19,6 @@ const NOTE = {
   padding: "10px 16px",
   borderTop: "1px solid var(--line)",
   background: "var(--surface)",
-};
-// The read-back still waits for an answer: tinted, so it is not taken for a saved one.
-const NOTE_WAITING = {
-  ...NOTE,
-  borderTop: "1px solid var(--primary-line)",
-  background: "var(--primary-mist)",
 };
 const TOP = { display: "flex", alignItems: "flex-start", gap: "10px" };
 const TEXTS = { flex: "1", minWidth: "0", display: "flex", flexDirection: "column", gap: "2px" };
@@ -44,22 +30,6 @@ const HEARD = { ...SMALL, display: "flex", alignItems: "center", gap: "6px", min
 const ONE_LINE = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 const QUIET = { ...SMALL, color: "var(--warning-text)" };
 const BADGE = { height: "24px", padding: "0 8px", fontSize: "13px" };
-const RING = {
-  position: "relative",
-  display: "inline-flex",
-  flex: "none",
-  width: "32px",
-  height: "32px",
-};
-const RING_NUMBER = {
-  position: "absolute",
-  inset: "0",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "13px",
-  fontWeight: "600",
-};
 const TONE_ICON = {
   display: "inline-flex",
   alignItems: "center",
@@ -69,81 +39,9 @@ const TONE_ICON = {
   height: "28px",
   borderRadius: "999px",
 };
-const ANSWERS = { display: "flex", gap: "8px" };
 const ACTIONS = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" };
 // The kit's 40px icon button without the field row's pull, pushed to the end of the row.
 const CLOSE = { margin: "0 -8px 0 auto" };
-
-/** The read-back: the countdown, the sentence about to be saved, what was heard, Cancel and Save now. */
-function HeldNote() {
-  const voice = useVoice();
-  const held = useHeldLook();
-  const readback = useReadback();
-  const { onAction } = useReplyActions(null);
-  if (!held) return null;
-  // Only then does anything hear a spoken "haan" or "nahi"; and with it on, nobody is reading the heard words.
-  const handsFree = Boolean(voice.handsFree?.on && voice.handsFree.available);
-  return (
-    <section
-      data-voice-note="held"
-      data-review={held.review ? "true" : undefined}
-      aria-labelledby={TITLE_ID}
-      className="kk-fade-in"
-      style={NOTE_WAITING}
-    >
-      <div style={TOP}>
-        {held.review ? null : (
-          <span
-            style={RING}
-            role="progressbar"
-            aria-label={held.ringLabel}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round((held.fraction ?? 0) * 100)}
-          >
-            <CountdownRing size={32} stroke={4} fraction={held.fraction} label={held.ringLabel} />
-            <span style={RING_NUMBER}>{held.secondsLeft}</span>
-          </span>
-        )}
-        <div style={TEXTS}>
-          <div style={TITLE_ROW}>
-            <span id={TITLE_ID} style={TITLE}>
-              {held.title}
-            </span>
-            <ReadbackBulb />
-          </div>
-          <p style={LINE}>{held.line}</p>
-          <ReadbackStatus readback={readback} />
-          {handsFree && !held.review ? (
-            <span style={SMALL}>{held.hint}</span>
-          ) : held.heardSpans ? (
-            <HeardEdit text={held.heardSpans.text}>
-              <div data-part="heard" style={HEARD}>
-                <Icon name="mic" size={14} stroke="var(--ink-muted)" strokeWidth={1.75} />
-                <span style={ONE_LINE}>{`“${held.heardSpans.text}”`}</span>
-              </div>
-            </HeardEdit>
-          ) : null}
-        </div>
-      </div>
-      <div style={ANSWERS}>
-        {held.actions.map((action) => (
-          <MButton
-            key={action.id}
-            variant={action.primary ? "primary" : "secondary"}
-            size="40"
-            flex
-            icon={action.icon}
-            disabled={held.busy}
-            onClick={() => onAction(action.id)}
-          >
-            {action.label}
-          </MButton>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 /**
  * A save or a short message: tone, title, the server's sentence, then its buttons, Details (the full sheet) and
@@ -232,5 +130,5 @@ export default function VoiceNote() {
   const voice = useVoice();
   // The hands-free card draws this wake-word turn.
   if (voice.handsTurn || phoneSurface(voice) !== "note") return null;
-  return voice.phase === "held" ? <HeldNote /> : <ReplyNote />;
+  return <ReplyNote />;
 }

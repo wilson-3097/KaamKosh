@@ -1,6 +1,7 @@
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IconButton, Skeleton } from "@/components/ts/r3/index.ts";
+import BillSheetJsx from "@/features/bill/mobile/BillSheet.jsx";
 import { greetKey, istHour } from "@/features/home/gapShared.js";
 import { LoadFailed } from "@/features/home/mobile/homeParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
@@ -8,8 +9,15 @@ import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import MobileShellJsx from "@/layouts/MobileShell.jsx";
 import { weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
-import { OpenSlips, SectionHead, useSoloHome } from "./soloShared.tsx";
-import { SoloTiles } from "./soloTiles.tsx";
+import { FirstRun, NeedsRow, StatTiles, TodayGrid } from "./soloMobileParts.tsx";
+import { useSoloHome } from "./soloShared.tsx";
+
+const BillSheet = BillSheetJsx as ComponentType<{
+  open: boolean;
+  onClose: () => void;
+  jobId: number | null;
+  kind: "bill" | "remind";
+}>;
 
 // The shell is JSX with a `footer = null` default, so its inferred prop types are too narrow.
 const MobileShell = MobileShellJsx as ComponentType<{
@@ -25,6 +33,7 @@ export default function MobileSoloHome() {
   const { me } = useSession() as { me: { user?: Record<string, unknown> } | null };
   const go = useNavigate();
   const home = useSoloHome();
+  const [remindFor, setRemindFor] = useState<number | null>(null);
   const name = me?.user ? pickField(lang, me.user, "name") : "";
   return (
     <MobileShell
@@ -46,7 +55,25 @@ export default function MobileSoloHome() {
         {t(greetKey(istHour()), { name })}
       </h1>
       {home.loaded ? (
-        <SoloTiles home={home} columns="repeat(2, minmax(0, 1fr))" />
+        home.jobs.length === 0 ? (
+          <FirstRun />
+        ) : (
+          <div style={{ display: "grid", gap: 18 }}>
+            <StatTiles home={home} />
+            <NeedsRow home={home} onRemind={setRemindFor} />
+            <TodayGrid
+              home={home}
+              action={
+                <IconButton
+                  sm
+                  icon="file-text"
+                  aria-label={t("r3.home.seeAll", undefined)}
+                  onClick={() => go("/jobs")}
+                />
+              }
+            />
+          </div>
+        )
       ) : home.failed ? (
         <LoadFailed error={home.error} onRetry={home.retry} />
       ) : (
@@ -54,23 +81,12 @@ export default function MobileSoloHome() {
           <Skeleton height={260} radius={16} />
         </div>
       )}
-      <SectionHead
-        action={
-          <IconButton
-            sm
-            icon="file-text"
-            aria-label={t("r3.home.seeAll", undefined)}
-            onClick={() => go("/jobs")}
-          />
-        }
-      >
-        {t("r3.home.openJobs", undefined)}
-      </SectionHead>
-      {home.loaded ? (
-        <OpenSlips home={home} />
-      ) : home.failed ? null : (
-        <Skeleton height={72} radius={10} />
-      )}
+      <BillSheet
+        open={remindFor !== null}
+        onClose={() => setRemindFor(null)}
+        jobId={remindFor}
+        kind="remind"
+      />
     </MobileShell>
   );
 }

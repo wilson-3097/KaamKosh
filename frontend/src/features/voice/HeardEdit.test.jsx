@@ -22,6 +22,7 @@ import bn from "@/strings/locales/bn.js";
 import kn from "@/strings/locales/kn.js";
 import ta from "@/strings/locales/ta.js";
 import VoiceNote from "./mobile/VoiceNote.jsx";
+import VoiceOverlay from "./mobile/VoiceOverlay.jsx";
 import VoicePanel from "./web/VoicePanel.jsx";
 
 const show = (name, ui, value) =>
@@ -63,10 +64,10 @@ describe("the heard line is tappable", () => {
     expect(voice.resendHeard).toHaveBeenCalledTimes(1);
   });
 
-  it("phone read-back and phone reply", () => {
+  it("phone read-back (the full-screen view) and phone reply", () => {
     wide.on = false;
     const voice = { resendHeard: vi.fn(), setHeardEditing: vi.fn() };
-    show("held", <VoiceNote />, voice);
+    show("held", <VoiceOverlay />, voice);
     fireEvent.click(document.querySelector('[data-part="heard-edit"]'));
     fireEvent.change(screen.getByRole("textbox", { name: "Corrected sentence" }), {
       target: { value: "kal tak do" },

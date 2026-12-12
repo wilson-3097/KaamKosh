@@ -157,7 +157,7 @@ describe("BillCard", () => {
 describe("ChangesCard", () => {
   it("draws who changed what, before and after, and the sentence as said", () => {
     show(<ChangesCard detail={artboardJob()} />);
-    const card = screen.getByText("Who changed what, before and after").closest("[data-card]");
+    const card = screen.getByText("Changes").closest("[data-card]");
     const rows = within(card).getAllByRole("row");
     expect(rows[1].textContent).toContain("Meena");
     expect(rows[1].textContent).toContain("Amount₹3,000₹2,800“do sau kam kar do”");

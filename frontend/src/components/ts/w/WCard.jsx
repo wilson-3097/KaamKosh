@@ -5,7 +5,7 @@
 // both with max-width: 760px).
 const BASE_20 = {
   background: "var(--surface)",
-  border: "1px solid var(--line)",
+  border: "1px solid var(--line-a)",
   borderRadius: "12px",
   padding: "20px",
   display: "flex",

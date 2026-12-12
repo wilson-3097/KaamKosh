@@ -16,12 +16,6 @@ import { LanguageProvider } from "@/i18n/index.jsx";
 import Dock from "./VoiceDock.jsx";
 import VoiceOverlay from "./VoiceOverlay.jsx";
 
-// The dock's mic is the r3 VoiceBar: it listens on pointer events; a short press is a tap.
-const tap = (el) => {
-  fireEvent.pointerDown(el);
-  fireEvent.pointerUp(el);
-};
-
 afterEach(cleanup);
 
 // The phone's two voice surfaces as MobileShell draws them: the sheet, and the dock with the note above its mic.
@@ -55,22 +49,28 @@ const button = (name) => screen.getByRole("button", { name });
 const noteOf = (kind) => document.querySelector(`[data-voice-note="${kind}"]`);
 const HINT = "Say “haan” to save now, “nahi” to cancel";
 
-describe("the read-back note", () => {
-  it("counts down above the mic: the sentence, what was heard on one line, and its two buttons", () => {
+describe("the read-back view", () => {
+  it("counts down on the Save button: the sentence, what was heard on one line, Edit, Cancel and Save now", () => {
     const voice = { saveHeld: vi.fn(), cancelHeld: vi.fn(), dismiss: vi.fn() };
     show("held", voice);
     const card = within(noteOf("held"));
     expect(card.getByText("Saving in 4 s")).toBeTruthy();
-    expect(card.getByRole("img", { name: "Saving in 4 s" })).toBeTruthy();
-    expect(card.getByText("4")).toBeTruthy();
+    // The Save button fills as the provider's clock runs: 4 s of 5 s left is 20 % filled.
     expect(
-      card.getByText("Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete."),
-    ).toBeTruthy();
+      card.getByRole("button", { name: "Save now" }).querySelector("[data-fraction]").dataset
+        .fraction,
+    ).toBe("0.20");
+    expect(card.getByText("Check and save")).toBeTruthy();
+    expect(noteOf("held").querySelector('[data-part="line"]').textContent).toBe(
+      "Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete.",
+    );
+    expect(card.getByRole("list", { name: "What I understood" })).toBeTruthy();
+    expect(card.getByRole("button", { name: /Fix what was heard/ })).toBeTruthy();
     const heard = card.getByText(/^“Sharma ji ki Swift, naye brake pad laga diye/);
     expect([heard.style.whiteSpace, heard.style.textOverflow]).toEqual(["nowrap", "ellipsis"]);
     // Hands-free is off: nothing would hear a spoken answer, so the note does not ask for one.
     expect(screen.queryByText(HINT)).toBeNull();
-    for (const name of ["Cancel", "Save now"]) expect(button(name).style.height).toBe("40px");
+    for (const name of ["Cancel", "Save now"]) expect(button(name).style.height).toBe("56px");
     fireEvent.click(button("Save now"));
     fireEvent.click(button("Cancel"));
     expect(voice.saveHeld).toHaveBeenCalledTimes(1);
@@ -84,18 +84,15 @@ describe("the read-back note", () => {
     expect(screen.queryByText(/^“Sharma ji ki Swift/)).toBeNull();
   });
 
-  it("blocks nothing: no scrim, no dialog, the mic in reach; its buttons stop while it works", () => {
-    const voice = { dismiss: vi.fn(), saveHeld: vi.fn(), startListening: vi.fn() };
+  it("is the loop's one full-screen dialog; its buttons stop while it works", () => {
+    const voice = { dismiss: vi.fn(), saveHeld: vi.fn() };
     show("held-saving", voice);
     expect(screen.getByText("Saving…")).toBeTruthy();
     expect(button("Save now").disabled).toBe(true);
     expect(button("Cancel").disabled).toBe(true);
     fireEvent.click(button("Save now"));
     expect(voice.saveHeld).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.querySelector('[data-part="scrim"]')).toBeNull();
-    tap(button("Speak"));
-    expect(voice.startListening).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: "Saving…" })).toBeTruthy();
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
 

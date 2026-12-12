@@ -18,7 +18,7 @@ const CELL_VALUE = {
 const CHART = {
   display: "flex",
   gap: "8px",
-  borderBottom: "1px solid var(--line)",
+  borderBottom: "1px solid var(--line-a)",
   paddingBottom: "8px",
 };
 const MONTH = {

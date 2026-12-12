@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 describe("Icon", () => {
   it("has the artboard icons plus the R3 additions", () => {
-    expect(Object.keys(ICON_NODES)).toHaveLength(53);
+    expect(Object.keys(ICON_NODES)).toHaveLength(55);
   });
 
   it("draws an icon with the size, stroke and stroke width it is given", () => {

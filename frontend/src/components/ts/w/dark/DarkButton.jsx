@@ -3,6 +3,7 @@
 // a dark secondary drawn as an <a>).
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { IconSwap } from "@/components/ts/IconSwap.tsx";
 
 // en-web-salim-history "Open job 141" (an <a>): no font-family, no cursor.
 const SECONDARY_A = {
@@ -16,7 +17,8 @@ const SECONDARY_A = {
   boxSizing: "border-box",
   borderRadius: "8px",
   background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-line)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   color: "#ffffff",
   fontSize: "14px",
   fontWeight: "500",
@@ -39,7 +41,7 @@ const PRIMARY = {
   background: "var(--primary)",
   border: "1px solid var(--primary)",
   color: "#ffffff",
-  boxShadow: "var(--shadow-primary)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   fontSize: "14px",
   fontWeight: "500",
   textDecoration: "none",
@@ -61,7 +63,7 @@ const PRIMARY_A = {
   background: "var(--primary)",
   border: "1px solid var(--primary)",
   color: "#ffffff",
-  boxShadow: "var(--shadow-primary)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   fontSize: "14px",
   fontWeight: "500",
   textDecoration: "none",
@@ -78,7 +80,7 @@ const MIC_52 = {
   borderRadius: "999px",
   background: "var(--primary)",
   border: "0",
-  boxShadow: "var(--shadow-primary)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   textDecoration: "none",
   fontFamily: "inherit",
   cursor: "pointer",
@@ -92,6 +94,8 @@ const SEND_40 = {
   borderRadius: "8px",
   border: "0",
   background: "var(--shell-high)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
+  color: "#ffffff",
   cursor: "pointer",
 };
 
@@ -161,10 +165,10 @@ export function DarkButton({
 }
 
 /**
- * MicButton52({ label, disabled = false, onClick, ...rest })
+ * MicButton52({ label, disabled = false, active = false, onClick, ...rest })
  * The round teal mic of the panel: a <button type="button" aria-label={label}>, mic 24px white.
  */
-export function MicButton52({ label, disabled = false, onClick, ...rest }) {
+export function MicButton52({ label, disabled = false, active = false, onClick, ...rest }) {
   return (
     <button
       {...rest}
@@ -175,17 +179,23 @@ export function MicButton52({ label, disabled = false, onClick, ...rest }) {
       disabled={disabled}
       onClick={onClick}
     >
-      <Icon name="mic" size={24} stroke="#ffffff" strokeWidth={2} />
+      <IconSwap
+        icon="mic"
+        activeIcon="square"
+        active={active}
+        size={24}
+        style={{ color: "#ffffff" }}
+      />
     </button>
   );
 }
 
 /**
- * SendButton40({ label, disabled = false, onClick, ...rest })
+ * SendButton40({ label, disabled = false, busy = false, onClick, ...rest })
  * The square send button inside DarkComposer: <button type="button" aria-label={label}>,
  * send 18px white, width 1.75.
  */
-export function SendButton40({ label, disabled = false, onClick, ...rest }) {
+export function SendButton40({ label, disabled = false, busy = false, onClick, ...rest }) {
   return (
     <button
       {...rest}
@@ -196,7 +206,14 @@ export function SendButton40({ label, disabled = false, onClick, ...rest }) {
       disabled={disabled}
       onClick={onClick}
     >
-      <Icon name="send" size={18} stroke="#ffffff" strokeWidth={1.75} />
+      <IconSwap
+        icon="send"
+        activeIcon="clock"
+        active={busy}
+        size={18}
+        strokeWidth={1.75}
+        style={{ color: "#ffffff" }}
+      />
     </button>
   );
 }

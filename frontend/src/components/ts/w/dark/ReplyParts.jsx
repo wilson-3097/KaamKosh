@@ -1,6 +1,7 @@
 // The pieces of a reply inside the dark panel. Lifted from en-web-voice-states (reply card, tone
 // chips in six dark tones, fact rows, job choice rows, the job context chip, kbd) and
 // en-web-imran-hisaab (the suggestion chip of the Ask panel).
+import { useEffect, useRef } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { TONE_DARK } from "@/components/ts/tokens.js";
 
@@ -10,9 +11,10 @@ const CARD_12 = {
   flexDirection: "column",
   gap: "12px",
   padding: "14px",
-  borderRadius: "12px",
+  borderRadius: "var(--r-card-inner)",
   background: "var(--shell)",
-  border: "1px solid var(--shell-line)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
 };
 const CARD_10 = { ...CARD_12, gap: "10px" };
 
@@ -28,6 +30,7 @@ function chipStyle(tone) {
     borderRadius: "999px",
     background: tone.soft,
     border: `1px solid ${tone.line}`,
+    position: "relative",
   };
 }
 const CHIP_BY = Object.fromEntries(Object.entries(TONE_DARK).map(([k, v]) => [k, chipStyle(v)]));
@@ -55,7 +58,8 @@ const CHOICE = {
   padding: "6px 12px",
   borderRadius: "8px",
   background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-line)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   textDecoration: "none",
   textAlign: "left",
   fontFamily: "inherit",
@@ -78,7 +82,8 @@ const CONTEXT = {
   padding: "8px 12px",
   borderRadius: "8px",
   background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-line)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   fontSize: "13px",
   color: "var(--on-shell-muted)",
 };
@@ -146,9 +151,41 @@ export function ReplyCardShell({ gap = "12px", children, ...rest }) {
  */
 export function ReplyIconChip({ tone = "neutral", icon }) {
   const key = CHIP_BY[tone] ? tone : "neutral";
+  const ref = useRef(null);
+  // Felt success: a short colour wash and a small pop when a success chip appears.
+  useEffect(() => {
+    const wash = ref.current;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (key !== "success" || reduce || !wash?.animate) return;
+    wash.animate([{ opacity: 0.45 }, { opacity: 0 }], { duration: 700, easing: "ease-out" });
+    wash.parentElement?.animate(
+      [{ transform: "scale(0.85)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }],
+      { duration: 360, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
+  }, [key]);
+  const glyph = <Icon name={icon} size={18} stroke={TONE_DARK[key].text} strokeWidth={2} />;
   return (
     <span aria-hidden="true" data-tone={key} style={CHIP_BY[key]}>
-      <Icon name={icon} size={18} stroke={TONE_DARK[key].text} strokeWidth={2} />
+      {key === "success" ? (
+        <span
+          ref={ref}
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: "999px",
+            background: TONE_DARK.success.text,
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
+      {key === "success" && icon === "check" ? (
+        <span className="kk-tick" style={{ display: "grid" }}>
+          {glyph}
+        </span>
+      ) : (
+        glyph
+      )}
     </span>
   );
 }

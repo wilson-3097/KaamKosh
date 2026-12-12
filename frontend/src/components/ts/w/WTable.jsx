@@ -3,7 +3,7 @@
 // content-box on purpose: a cell of height 36px with padding 6px 16px is a 48px row.
 const FRAME = {
   overflowX: "auto",
-  border: "1px solid var(--line)",
+  border: "1px solid var(--line-a)",
   borderRadius: "12px",
   background: "var(--surface)",
 };
@@ -33,7 +33,7 @@ const TH = {
   fontWeight: "500",
   color: "var(--ink-muted)",
   whiteSpace: "nowrap",
-  borderBottom: "1px solid var(--line)",
+  borderBottom: "1px solid var(--line-a)",
 };
 const TH_RIGHT = { ...TH, textAlign: "right" };
 const TD = {
@@ -43,7 +43,7 @@ const TD = {
   fontSize: "14px",
   color: "var(--ink)",
   verticalAlign: "middle",
-  borderBottom: "1px solid var(--line)",
+  borderBottom: "1px solid var(--line-a)",
 };
 const TD_RIGHT = { ...TD, textAlign: "right" };
 const TD_HIGHLIGHT = { ...TD, background: "var(--primary-soft)" };
@@ -54,7 +54,7 @@ const GROUP = {
   fontSize: "13px",
   fontWeight: "600",
   color: "var(--ink-muted)",
-  borderBottom: "1px solid var(--line)",
+  borderBottom: "1px solid var(--line-a)",
 };
 
 /** WTableFrame({ children, ...rest }): the rounded frame that scrolls the table sideways. */

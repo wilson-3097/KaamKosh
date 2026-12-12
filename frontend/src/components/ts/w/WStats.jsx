@@ -9,7 +9,7 @@ import { TONE } from "@/components/ts/tokens.js";
 const GROUP = {
   display: "flex",
   flexWrap: "wrap",
-  border: "1px solid var(--line)",
+  border: "1px solid var(--line-a)",
   borderRadius: "12px",
   background: "var(--surface)",
 };
@@ -56,7 +56,7 @@ const VALUE = {
 // en-web-raju-job141: words and dates sit at 20px inside the 34px value line.
 const VALUE_SMALL = { fontSize: "20px" };
 const SUB = { fontSize: "13px", color: "var(--ink-subtle)" };
-const DIVIDER = { width: "0", alignSelf: "stretch", borderLeft: "1px dashed var(--line)" };
+const DIVIDER = { width: "0", alignSelf: "stretch", borderLeft: "1px dashed var(--line-a)" };
 
 const MINI = { display: "flex", flexDirection: "column", gap: "2px" };
 const MINI_LABEL = { fontSize: "13px", color: "var(--ink-muted)" };

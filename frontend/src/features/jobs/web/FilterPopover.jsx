@@ -47,7 +47,7 @@ const PANEL = {
 };
 const BODY = {
   display: "flex",
-  height: "min(340px, calc(100vh - 300px))",
+  height: "min(340px, calc(100dvh - 300px))",
   minHeight: "200px",
 };
 const LEFT = {

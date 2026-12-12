@@ -21,7 +21,7 @@ import { jobsCount, monthYearLocal } from "@/lib/format.js";
 import { RECENT_ROWS } from "../recentRows.js";
 
 const PAGE = {
-  minHeight: "100vh",
+  minHeight: "100dvh",
   boxSizing: "border-box",
   background: "var(--surface-page)",
   fontFamily: FONT,

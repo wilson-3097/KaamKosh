@@ -6,9 +6,10 @@ import { Icon } from "@/components/ts/Icon.jsx";
 
 const SHELL = {
   padding: "20px",
-  borderRadius: "16px",
-  background: "linear-gradient(180deg, var(--shell-raised), var(--shell-high))",
-  boxShadow: "var(--shadow-md)",
+  borderRadius: "var(--r-card)",
+  background: "var(--shell-raised)",
+  border: "1px solid var(--line-a-dark)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   color: "#ffffff",
   display: "flex",
   flexDirection: "column",
@@ -18,7 +19,7 @@ const SHELL = {
 const SHELL_RING = {
   ...SHELL,
   boxShadow:
-    "0 0 0 4px color-mix(in srgb, var(--field) 33%, transparent), 0 4px 12px rgba(16,16,16,0.06), 0 16px 32px rgba(16,16,16,0.08)",
+    "0 0 0 4px color-mix(in srgb, var(--field) 33%, transparent), inset 0 1px 0 var(--line-a-dark)",
 };
 // tone "field" (the web voice panel): flat bright emerald with --field-ink text. The dark kit parts
 // inside read these tokens, so re-pointing them re-colours the hints, toggle, composer and key caps.

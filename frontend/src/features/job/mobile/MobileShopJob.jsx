@@ -18,12 +18,12 @@ import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { money } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
-import { changeRows } from "../changeLog.js";
 import { rememberDecide } from "../returnFocus.js";
 import AssignSheet from "./AssignSheet.jsx";
+import { ChangesSection } from "./ChangesSection.tsx";
 import FieldEditSheet from "./FieldEditSheet.jsx";
-import { ChangesCard, ConfirmButton, dueValue, FieldCard } from "./JobFormParts.jsx";
-import { JobRow, JobRows, RowCount } from "./JobRows.jsx";
+import { ConfirmButton, dueValue, FieldCard } from "./JobFormParts.jsx";
+import { JobRow, JobRows } from "./JobRows.jsx";
 import MobileJobDetails from "./MobileJobDetails.tsx";
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
@@ -185,17 +185,8 @@ function JobBody({
                 />
               </JobRow>
             ) : null}
-            {changeRows(detail.log).length > 0 ? (
-              <JobRow
-                name="changes"
-                icon="history"
-                label={t("gap.pm.changes")}
-                side={<RowCount n={changeRows(detail.log).length} />}
-              >
-                <ChangesCard detail={detail} />
-              </JobRow>
-            ) : null}
           </JobRows>
+          <ChangesSection detail={detail} />
         </>
       }
     />

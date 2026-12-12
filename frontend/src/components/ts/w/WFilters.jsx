@@ -61,7 +61,7 @@ const VIEW_TRAY = {
   padding: "4px",
   borderRadius: "8px",
   background: "var(--surface-subtle)",
-  border: "1px solid var(--line)",
+  border: "1px solid var(--line-a)",
 };
 const VIEW_ON = {
   display: "inline-flex",

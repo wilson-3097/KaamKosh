@@ -10,9 +10,7 @@ import { LoadFailed, LoadingBlocks } from "@/features/jobs/mobile/soloParts.jsx"
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import { changeRows } from "../changeLog.js";
-import { ChangesCard } from "./JobFormParts.jsx";
-import { JobRow, JobRows, RowCount } from "./JobRows.jsx";
+import { ChangesSection } from "./ChangesSection.tsx";
 import MobileJobDetails from "./MobileJobDetails.tsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
@@ -50,7 +48,6 @@ export default function MobileSoloJob() {
     );
   }
 
-  const changes = changeRows(detail.log);
   return (
     <MobileShell
       body={BODY}
@@ -81,20 +78,7 @@ export default function MobileSoloJob() {
         viewer={SOLO}
         onBill={setBill}
         onRemoved={() => navigate("/jobs", { replace: true })}
-        extras={
-          changes.length > 0 ? (
-            <JobRows>
-              <JobRow
-                name="changes"
-                icon="history"
-                label={t("gap.pm.changes")}
-                side={<RowCount n={changes.length} />}
-              >
-                <ChangesCard detail={detail} />
-              </JobRow>
-            </JobRows>
-          ) : null
-        }
+        extras={<ChangesSection detail={detail} />}
       />
     </MobileShell>
   );

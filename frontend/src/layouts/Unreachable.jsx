@@ -11,7 +11,7 @@ import { useLayoutMode } from "./useLayoutMode.js";
 // Not drawn (ARCHITECTURE 4.1, 10.18): the start pages' body on the phone; a small white card on the web.
 const BODY = { padding: "28px 24px", gap: "20px" };
 const WEB_ROOT = {
-  minHeight: "100vh",
+  minHeight: "100dvh",
   boxSizing: "border-box",
   background: "var(--shell)",
   fontFamily: FONT,

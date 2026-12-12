@@ -7,7 +7,6 @@ import { useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
-import { DISPLAY } from "@/components/ts/tokens.js";
 import {
   activeChips,
   allowedFor,
@@ -122,13 +121,14 @@ const NONE_PANEL = {
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
-  gap: "14px",
+  gap: "10px",
   textAlign: "center",
   padding: "24px",
-  borderRadius: "16px",
-  background: "var(--primary-mist)",
+  borderRadius: "var(--r-card, 16px)",
+  background: "var(--card)",
+  border: "1px dashed var(--line-a)",
 };
-const NONE_TITLE = { fontFamily: DISPLAY, fontSize: "32px", color: "var(--ink-display)" };
+const NONE_TITLE = { fontSize: "17px", fontWeight: "700", color: "var(--ink)" };
 const NONE_LINE = { fontSize: "16px", color: "var(--ink-muted)" };
 
 // The sheet.
@@ -366,8 +366,8 @@ export function NoMatch({ onClear }) {
   const t = useT();
   return (
     <div style={NONE_PANEL} data-part="no-match">
-      <span style={NONE_TITLE}>{t("gap.jm.none.title")}</span>
-      <span style={NONE_LINE}>{t("gap.jm.none.line")}</span>
+      <span style={NONE_TITLE}>{t("rd.jobs.noMatchTitle")}</span>
+      <span style={NONE_LINE}>{t("rd.jobs.noMatchLine")}</span>
       <MButton icon="x" onClick={onClear}>
         {t("gap.jm.none.clear")}
       </MButton>

@@ -4,9 +4,11 @@
 // en-gap-filter-empty, en-gap-tech-jobs, en-gap-tech-filter). A technician never sees money.
 import { Fragment, useMemo, useState } from "react";
 import { loadFailedKey } from "@/api/errors.js";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
+import { EmptyHint } from "@/components/ts/m/redesign/index.ts";
 import { clearFilters, isNarrowed } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
 import { rowsFor } from "@/features/jobs/customerRows.tsx";
@@ -16,6 +18,7 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import GroupedList from "./GroupedList.tsx";
+import { JobsViewSwitch, useJobsView } from "./jobsView.tsx";
 import { DayHeading, TabRow, TeamJobCard } from "./teamParts.jsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
@@ -32,7 +35,6 @@ const TITLE_ROW = {
 // Undrawn states (ARCHITECTURE 10.18): still blocks, a failure line with Retry, one muted line.
 const BLOCK = { height: "120px", borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-const EMPTY = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
 
 function Loading() {
   return (
@@ -92,6 +94,7 @@ function orderOf(data) {
  */
 export default function MobileShopJobs() {
   const t = useT();
+  const [view, setView] = useJobsView();
   const { filters, set, role } = useJobFilters();
   const technician = role === "technician";
   const [sheet, setSheet] = useState(false);
@@ -145,7 +148,10 @@ export default function MobileShopJobs() {
     content = narrowed ? (
       <NoMatch onClear={clearAll} />
     ) : (
-      <p style={EMPTY}>{t("m.shop.jobs.empty")}</p>
+      <EmptyHint
+        icon={<Icon name="package" size={22} strokeWidth={2} />}
+        title={t("rd.jobs.shopEmpty")}
+      />
     );
   } else if (data) {
     content = data.flat ? (
@@ -155,6 +161,7 @@ export default function MobileShopJobs() {
         rows={rowsFor(everything.data?.jobs ?? data.jobs, orderOf(data), false, true)}
         money={!technician}
         customerLinks={!technician}
+        view={view}
       />
     );
   } else if (query.isError) {
@@ -169,6 +176,7 @@ export default function MobileShopJobs() {
         <PageTitle22>{t("nav.jobCards")}</PageTitle22>
         <ExportButton filters={filters} role={role} />
       </div>
+      {data && !data.flat ? <JobsViewSwitch view={view} onChange={setView} /> : null}
       <TabRow tabs={tabs} />
       <SearchBar
         filters={filters}

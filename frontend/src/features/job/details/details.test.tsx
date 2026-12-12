@@ -321,7 +321,7 @@ describe("JobMain", () => {
       transcript: "inverter laga diya",
     }),
   ]);
-  it("draws tiles, stamp, bill, My cost, Finding, Amount and Payment for the owner", () => {
+  it("draws hero, split, bill, My cost, Finding, Amount and Payment for the owner", () => {
     wrap(
       <JobMain
         detail={d}
@@ -329,8 +329,8 @@ describe("JobMain", () => {
         now={new Date("2026-12-08T15:00:00+05:30")}
       />,
     );
-    expect(document.querySelectorAll("[data-tile]")).toHaveLength(4);
-    expect(document.querySelector("[data-stamp]")?.getAttribute("data-stamp")).toBe("pending");
+    expect(document.querySelector('[data-part="split"]')).toBeTruthy();
+    expect(screen.getByText("Still due")).toBeTruthy();
     expect(document.querySelector('[data-part="my-cost"]')).toBeTruthy();
     expect(screen.getByText("Finding")).toBeTruthy();
     expect(screen.getByText("Amount")).toBeTruthy();
@@ -344,7 +344,7 @@ describe("JobMain", () => {
   });
   it("shows a technician no money: no tiles, stamp, bill, cost, amount or payment", () => {
     wrap(<JobMain detail={d} viewer={{ money: false, solo: false }} />);
-    for (const q of ["[data-tile]", "[data-stamp]", '[data-part="bill"]', '[data-part="my-cost"]'])
+    for (const q of ['[data-part="split"]', '[data-part="bill"]', '[data-part="my-cost"]'])
       expect(document.querySelector(q)).toBeNull();
     expect(screen.queryByText("Amount")).toBeNull();
     expect(screen.queryByText("Payment")).toBeNull();
@@ -356,7 +356,6 @@ describe("JobMain", () => {
     wrap(<JobMain detail={d} viewer={{ money: true, solo: true }} variant="phone" />);
     expect(document.querySelector('[data-part="timeline-card"]')).toBeTruthy();
     expect(document.querySelector('[data-part="timeline"]')).toBeNull();
-    expect(document.querySelector(".jd-strip.m")).toBeTruthy();
   });
   it("on the web the rail is open beside the work area", () => {
     wrap(<JobMain detail={d} viewer={{ money: true, solo: true }} />);

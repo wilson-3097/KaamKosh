@@ -145,7 +145,8 @@ describe("Jobs", () => {
     show();
     await ready();
     expect(within(card(8)).getByText("₹400")).toBeTruthy();
-    expect(within(card(8)).getByText(/Pending/)).toBeTruthy();
+    expect(within(card(8)).getByRole("img", { name: "Pending" })).toBeTruthy();
+    expect(within(card(8)).getByText("₹400 due")).toBeTruthy();
     expect(within(card(9)).getByText("₹650")).toBeTruthy();
     expect(within(card(9)).getByText("Paid")).toBeTruthy();
     expect(within(card(9)).queryByRole("button")).toBeNull();
@@ -160,7 +161,8 @@ describe("Jobs", () => {
   it("shows the state chip as plain text with no help bulb", async () => {
     show();
     await ready();
-    expect(within(card(8)).getByText("Pending").closest("button")).toBeNull();
+    expect(within(card(8)).getByRole("img", { name: "Pending" }).closest("button")).toBeNull();
+    expect(within(card(8)).queryByText("Pending")).toBeNull();
   });
 
   it("calls a bill that is owed with nothing said about payment Pending", async () => {
@@ -176,7 +178,7 @@ describe("Jobs", () => {
     });
     show();
     await ready();
-    expect(within(card(9)).getByText(/Pending/)).toBeTruthy();
+    expect(within(card(9)).getByRole("img", { name: "Pending" })).toBeTruthy();
     expect(within(card(9)).getByText("₹650")).toBeTruthy();
   });
 
@@ -196,9 +198,10 @@ describe("Jobs", () => {
     show();
     await ready();
     const part = within(card(8));
-    expect(part.getByText(/Part paid/)).toBeTruthy();
+    expect(part.getByRole("img", { name: "Part paid" })).toBeTruthy();
+    expect(part.getByText("₹150 due")).toBeTruthy();
     expect(part.getByText("₹400")).toBeTruthy();
-    expect(within(card(6)).getByText(/Late/)).toBeTruthy();
+    expect(within(card(6)).getByRole("img", { name: "Late" })).toBeTruthy();
   });
 
   it("draws Part paid for a partial payment", () => {
@@ -213,7 +216,9 @@ describe("Jobs", () => {
   it("shows the owed total and count as plain text, not a button", async () => {
     show();
     await ready();
-    expect(screen.getByText("₹650 pending")).toBeTruthy();
+    const owed = document.querySelector('[data-part="owed"]');
+    expect(owed.textContent).toContain("₹650");
+    expect(screen.getByRole("button", { name: "Read out what is owed" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Pending money|Show pending/ })).toBeNull();
     expect(within(card(8)).getByText("₹400")).toBeTruthy();
     expect(within(card(6)).getByText("₹250")).toBeTruthy();
@@ -224,7 +229,7 @@ describe("Jobs", () => {
     await api.markPaid(8);
     show();
     await ready();
-    expect(screen.queryByText(/₹\d+ pending/)).toBeNull();
+    expect(document.querySelector('[data-part="owed"]')).toBeNull();
   });
 
   it("tints the row of the job just saved while its reply is open", async () => {
@@ -248,7 +253,9 @@ describe("Jobs", () => {
   it("draws the empty state when nothing is saved", async () => {
     adapt({ jobs: async () => ({ jobs: [] }) });
     show();
-    expect(await screen.findByText("Say your first job")).toBeTruthy();
+    expect(await screen.findByText("No jobs saved yet")).toBeTruthy();
+    expect(screen.getByText("Mehta ji, fan fitting 800")).toBeTruthy();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("button", { name: /Pending money/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });

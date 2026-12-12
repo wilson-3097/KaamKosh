@@ -225,12 +225,12 @@ describe("WebShopJob on the canvas job", () => {
     world.detail = canvasJob();
   });
 
-  it("draws the head: title, job number, stamp, back link", () => {
+  it("draws the head: title, job number, hero, back link", () => {
     show();
     const head = screen.getByRole("heading", { level: 1 });
     expect(head.textContent).toBe("Sharma ji · Swift");
     expect(screen.getByText(/^Job 141 · /)).toBeTruthy();
-    expect(document.querySelector("[data-stamp]").dataset.stamp).toBe("paid");
+    expect(screen.getByText("Paid in full")).toBeTruthy();
     expect(backLink().getAttribute("href")).toBe("/jobs");
   });
 
@@ -239,17 +239,14 @@ describe("WebShopJob on the canvas job", () => {
     expect(backLink().getAttribute("href")).toBe("/jobs?filter=late&q=sh");
   });
 
-  it("draws the four money tiles, the bill, My cost and the money card for a manager", () => {
+  it("draws the hero, where the money goes, the bill, work and parts and the money card for a manager", () => {
     const { container } = show();
-    const tiles = container.querySelector('[data-part="money-tiles"]');
-    expect(tiles.querySelector('[data-tile="billed"]').textContent).toContain("Billed");
-    expect(tiles.querySelector('[data-tile="left"]').dataset.tone).toBe("oweOk");
-    expect(tiles.querySelector('[data-tile="profit"]').dataset.tone).toBe("open");
+    expect(screen.getByText("Paid in full")).toBeTruthy();
+    expect(container.querySelector('[data-part="split"]').textContent).toContain(
+      "Not enough to show",
+    );
     expect(container.querySelector('[data-part="bill"]').textContent).toContain("₹1,200");
     expect(container.querySelector('[data-part="my-cost"]')).toBeTruthy();
-    expect(container.querySelector('[data-part="profit-line"]').textContent).toContain(
-      "Profit not known",
-    );
     expect(container.querySelector('[data-part="money-card"]')).toBeTruthy();
     expect(container.querySelector('[data-part="actions"]')).toBeTruthy();
   });

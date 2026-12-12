@@ -2,10 +2,11 @@
 // place to show its jobs. Holds the "N jobs" chip, the status of a job as one chip (no help bulb), and
 // the open/close state with its keyboard and click rules.
 import { type KeyboardEvent, type MouseEvent, useState } from "react";
+import type { StatusKind } from "@/components/ts/m/redesign/index.ts";
 import { StateChip } from "@/components/ts/r3/index.ts";
 import { isOwed } from "@/data/derive.js";
 import { useT } from "@/i18n/index.jsx";
-import { isLoss } from "@/lib/profit.js";
+import { customerProfit, isLoss } from "@/lib/profit.js";
 import { type GroupRow, type Job, LATE, WARN } from "./customerRows.tsx";
 
 type Tone = { bg: string; fg: string };
@@ -48,6 +49,35 @@ export function RowChip({ jobs, tech }: { jobs: Job[]; tech: boolean }) {
   const t = useT() as (key: string) => string;
   const look = jobs.map((job) => lookOf(job, tech)).sort((a, b) => a.rank - b.rank)[0];
   return look ? <StateChip label={t(look.key)} tone={look.tone} /> : null;
+}
+
+/**
+ * The status icon of a row and the string key that names it (the aria label), from the same look as the chip.
+ * `bill` 0 with money on is "nobill" unless the jobs owe; a technician only sees open or done.
+ */
+export function statusOf(
+  jobs: Job[],
+  tech: boolean,
+  bill: number,
+): { kind: StatusKind; key: string } {
+  const look = jobs.map((job) => lookOf(job, tech)).sort((a, b) => a.rank - b.rank)[0];
+  const kind: StatusKind =
+    (
+      {
+        "status.late": "owed",
+        "pay.pending": "owed",
+        "pay.partial": "owed",
+        "job.loss": "loss",
+        "pay.paid": "paid",
+        "status.completed": "paid",
+      } as Record<string, StatusKind>
+    )[look.key] ?? "open";
+  // a loss shows even before the payment is said
+  const profit = customerProfit(jobs);
+  if (!tech && kind !== "owed" && profit !== null && isLoss(profit))
+    return { kind: "loss", key: "job.loss" };
+  if (!tech && kind !== "owed" && !(bill > 0)) return { kind: "nobill", key: "rd.jobs.nobill" };
+  return { kind, key: look.key };
 }
 
 const COUNT = {

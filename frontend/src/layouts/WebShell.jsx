@@ -16,7 +16,7 @@ const MicPermissionDialog = lazy(() => import("@/features/voice/web/MicPermissio
 
 // en-web-imran-menu: the dark page; the white sheet sits 12px inside it.
 const ROOT = {
-  minHeight: "100vh",
+  minHeight: "100dvh",
   boxSizing: "border-box",
   background: "var(--shell)",
   fontFamily: FONT,

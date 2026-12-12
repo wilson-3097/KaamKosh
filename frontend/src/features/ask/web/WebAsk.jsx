@@ -49,7 +49,7 @@ const PAGE = {
   display: "flex",
   flexDirection: "column",
   gap: "16px",
-  minHeight: "calc(100vh - 230px)",
+  minHeight: "calc(100dvh - 230px)",
 };
 const THREAD = { display: "flex", flexDirection: "column", gap: "14px" };
 

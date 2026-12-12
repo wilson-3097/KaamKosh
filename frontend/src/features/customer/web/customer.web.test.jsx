@@ -294,7 +294,7 @@ describe("WebSoloJob", () => {
   it("keeps a customer's only job on its own page, with the bill breakdown", async () => {
     const loner = await soloCustomer();
     show(`/jobs/${loner.jobs[0].id}`);
-    expect(await screen.findByText("Bill")).toBeTruthy();
+    expect(await screen.findByText("Work and parts")).toBeTruthy();
     expect(screen.getByTestId("where").textContent).toBe(`/jobs/${loner.jobs[0].id}`);
   });
 });

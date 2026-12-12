@@ -10,7 +10,7 @@ const PANE = {
   gap: "12px",
   paddingRight: "16px",
   borderRight: "1px solid var(--line)",
-  maxHeight: "70vh",
+  maxHeight: "70dvh",
   overflowY: "auto",
 };
 const DAY = { fontSize: "12px", fontWeight: "600", color: "var(--ink-muted)", margin: "0" };

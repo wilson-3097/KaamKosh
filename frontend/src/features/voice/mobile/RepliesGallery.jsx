@@ -11,7 +11,7 @@ const PAGE = {
   background: "var(--surface-page)",
   fontFamily: "var(--font-sans)",
   color: "var(--ink)",
-  minHeight: "100vh",
+  minHeight: "100dvh",
 };
 const GRID = {
   display: "grid",

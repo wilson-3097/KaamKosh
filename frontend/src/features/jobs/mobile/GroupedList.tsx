@@ -2,21 +2,22 @@
 // with several jobs shows an "N jobs" chip and opens in place to list them; one job opens that job.
 // `money` false (a technician) draws no amounts.
 import { Link, useNavigate } from "react-router-dom";
-import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { StatusIcon } from "@/components/ts/m/redesign/index.ts";
+import { isOwed } from "@/data/derive.js";
 import { type GroupRow, type Job, rowPath } from "@/features/jobs/customerRows.tsx";
 import {
   CountChip,
   KIDS_SHOWN,
   openerProps,
-  RowChip,
+  statusOf,
   useOpenRows,
 } from "@/features/jobs/groups.tsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { money, monthDay } from "@/lib/format.js";
 import { riseStyle } from "@/lib/motion.ts";
-import { customerProfit } from "@/lib/profit.js";
-import ProfitLine from "../ProfitLine.jsx";
+import { customerProfit, profitMoney } from "@/lib/profit.js";
+import type { JobsView } from "./jobsView.tsx";
 
 const LIST = {
   display: "flex",
@@ -29,17 +30,17 @@ const LIST = {
 } as const;
 const ROW = {
   display: "grid",
-  gridTemplateColumns: "28px minmax(0,1fr) auto",
+  gridTemplateColumns: "44px minmax(0,1fr) auto",
   gap: "10px",
   alignItems: "center",
-  minHeight: "60px",
+  minHeight: "64px",
   padding: "10px 12px",
   borderBottom: "1px solid var(--rule)",
   cursor: "pointer",
 } as const;
 const KID = {
   ...ROW,
-  gridTemplateColumns: "minmax(0,1fr) auto",
+  gridTemplateColumns: "36px minmax(0,1fr) auto",
   minHeight: "52px",
   margin: "0 0 0 28px",
   padding: "8px 12px 8px 14px",
@@ -73,6 +74,15 @@ const SIDE = {
   alignItems: "flex-end",
   gap: "3px",
 } as const;
+const COMPACT = { minHeight: "48px", padding: "6px 12px" } as const;
+const METER = {
+  width: "64px",
+  height: "4px",
+  borderRadius: "2px",
+  background: "var(--line-a)",
+  overflow: "hidden",
+} as const;
+const LINE = { fontSize: "12px", fontWeight: 600, whiteSpace: "nowrap" } as const;
 const AMOUNT = { fontSize: "16px", fontWeight: 600, fontVariantNumeric: "tabular-nums" } as const;
 const FOOT = {
   ...KID,
@@ -97,11 +107,13 @@ export default function GroupedList({
   money: showMoney,
   highlightId = null,
   customerLinks = true,
+  view = "cards",
 }: {
   rows: GroupRow[];
   money: boolean;
   highlightId?: number | null;
   customerLinks?: boolean;
+  view?: JobsView;
 }) {
   const t = useT() as (key: string, vars?: Record<string, unknown>) => string;
   const { lang } = useLang() as { lang: string };
@@ -115,13 +127,58 @@ export default function GroupedList({
     if ((event.target as HTMLElement).closest("a, button")) return;
     navigate(`/jobs/${id}`);
   };
-  const side = (jobs: Job[], bill: number) => (
-    <div style={SIDE}>
-      {showMoney && bill > 0 ? <b style={AMOUNT}>{money(bill)}</b> : null}
-      {showMoney ? <ProfitLine job={jobs[0]} profit={customerProfit(jobs)} /> : null}
-      <RowChip jobs={jobs} tech={!showMoney} />
-    </div>
-  );
+  // The amount, and in Cards one short coloured line and the paid-of-bill meter. A technician gets none of it.
+  const side = (jobs: Job[], bill: number, left: number, kind: string) => {
+    if (!showMoney) return <div style={SIDE} />;
+    if (kind === "nobill")
+      return (
+        <div style={SIDE}>
+          <span style={{ ...LINE, color: "var(--muted)" }}>{t("rd.jobs.nobill")}</span>
+        </div>
+      );
+    const line =
+      kind === "owed"
+        ? { text: t("rd.jobs.due", { amount: money(left) }), color: "var(--warning-text)" }
+        : kind === "loss"
+          ? {
+              text: `${t("job.loss")} ${profitMoney(customerProfit(jobs) ?? 0)}`,
+              color: "var(--danger-text)",
+            }
+          : kind === "paid"
+            ? { text: t("pay.paid"), color: "var(--success-text)" }
+            : null;
+    const share = kind === "paid" || kind === "loss" ? 1 : kind === "owed" ? 1 - left / bill : 0;
+    return (
+      <div style={SIDE}>
+        <b style={AMOUNT}>{money(bill)}</b>
+        {view === "cards" && line ? (
+          <span style={{ ...LINE, color: line.color }}>{line.text}</span>
+        ) : null}
+        {view === "cards" && share > 0 ? (
+          <span aria-hidden="true" data-meter="" style={METER}>
+            <i
+              style={{
+                display: "block",
+                height: "100%",
+                background: kind === "loss" ? "var(--danger-text)" : "var(--success-text)",
+                transformOrigin: "left center",
+                transform: `scaleX(${Math.min(1, share)})`,
+              }}
+            />
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+  const leftOf = (job: Job) => (isOwed(job) ? (job.due_amount ?? job.total ?? 0) : 0);
+  const kindOf = (jobs: Job[], bill: number) => statusOf(jobs, !showMoney, bill).kind;
+  const icon = (jobs: Job[], bill: number, size: 36 | 44) => {
+    const { kind, key } = statusOf(jobs, !showMoney, bill);
+    return <StatusIcon kind={kind} size={size} label={t(key)} />;
+  };
+  const rowStyle = view === "list" ? COMPACT : null;
+  const jobSide = (job: Job) =>
+    side([job], job.total ?? 0, leftOf(job), kindOf([job], job.total ?? 0));
 
   function single(row: GroupRow, index: number) {
     const job = row.shown[0];
@@ -134,15 +191,9 @@ export default function GroupedList({
         data-job={job.id}
         data-highlight={hit ? "" : undefined}
         onClick={goJob(job.id)}
-        style={{ ...ROW, ...riseStyle(index), ...(hit ? TINT : null) }}
+        style={{ ...ROW, ...rowStyle, ...riseStyle(index), ...(hit ? TINT : null) }}
       >
-        <Avatar
-          name={job.customer || "?"}
-          size={28}
-          phone={undefined}
-          photo={undefined}
-          style={{}}
-        />
+        {icon([job], job.total ?? 0, 44)}
         <div style={TEXT}>
           <Link to={`/jobs/${job.id}`} style={NAME}>
             {job.customer || t("reply.noCustomer")}
@@ -153,7 +204,7 @@ export default function GroupedList({
               .join(" · ")}
           </span>
         </div>
-        {side([job], job.total ?? 0)}
+        {jobSide(job)}
       </div>
     );
   }
@@ -172,25 +223,9 @@ export default function GroupedList({
             <div
               {...openerProps(expanded, () => toggle(row.key))}
               data-highlight={hit ? "" : undefined}
-              style={{ ...ROW, ...riseStyle(i), ...(hit ? TINT : null) }}
+              style={{ ...ROW, ...rowStyle, ...riseStyle(i), ...(hit ? TINT : null) }}
             >
-              <span
-                style={{
-                  display: "grid",
-                  placeItems: "center",
-                  color: expanded ? "var(--primary-text)" : "var(--muted)",
-                  transform: expanded ? "rotate(90deg)" : undefined,
-                  transition: "transform .2s",
-                }}
-              >
-                <Icon
-                  name="chevron-right"
-                  size={18}
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  style={{}}
-                />
-              </span>
+              {icon(row.jobs, row.bill, 44)}
               <div style={TEXT}>
                 <span style={NAME_LINE}>
                   {link ? (
@@ -201,6 +236,24 @@ export default function GroupedList({
                     <span style={NAME}>{name || t("reply.noCustomer")}</span>
                   )}
                   <CountChip count={row.count} />
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      display: "grid",
+                      flex: "none",
+                      color: expanded ? "var(--primary-text)" : "var(--muted)",
+                      transform: expanded ? "rotate(90deg)" : undefined,
+                      transition: "transform .2s",
+                    }}
+                  >
+                    <Icon
+                      name="chevron-right"
+                      size={16}
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      style={{}}
+                    />
+                  </span>
                 </span>
                 <span style={SMALL}>
                   {[
@@ -211,7 +264,7 @@ export default function GroupedList({
                     .join(" · ")}
                 </span>
               </div>
-              {side(row.shown, row.bill)}
+              {side(row.jobs, row.bill, row.left, kindOf(row.jobs, row.bill))}
             </div>
             {expanded
               ? kids.map((job) => (
@@ -224,6 +277,7 @@ export default function GroupedList({
                     onClick={goJob(job.id)}
                     style={{ ...KID, ...(job.id === highlightId ? TINT : null) }}
                   >
+                    {icon([job], job.total ?? 0, 36)}
                     <div style={TEXT}>
                       <Link to={`/jobs/${job.id}`} style={{ ...NAME, fontSize: "15px" }}>
                         {pick.line(job.work) || `#${job.number}`}
@@ -232,7 +286,7 @@ export default function GroupedList({
                         style={SMALL}
                       >{`#${job.number} · ${monthDay(lang, job.created_at || job.at)}`}</span>
                     </div>
-                    {side([job], job.total ?? 0)}
+                    {jobSide(job)}
                   </div>
                 ))
               : null}

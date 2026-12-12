@@ -51,7 +51,10 @@ function show(path = "/customers/1", { lang = "en", voice } = {}) {
   );
 }
 
-const rows = () => [...document.querySelectorAll(".cj-mlist [data-job]")];
+const rows = () => [...document.querySelectorAll("section > div[data-job], .cj-mlist [data-job]")];
+// a row's tap target: the IconRow button inside it (select mode: the row itself)
+const tap = (row) => fireEvent.click(row.querySelector("button") ?? row);
+const NAME = { name: "Sharma ji" };
 
 async function soloCustomer() {
   const { jobs } = await api.jobs();
@@ -66,11 +69,12 @@ describe("MobileCustomer", () => {
   it("draws the header, the totals and one row per job; a tap opens the job and Back returns", async () => {
     const page = await api.customer(1);
     show();
-    expect(await screen.findByRole("heading", { name: "Sharma ji" })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`${page.jobs.length} jobs$`))).toBeTruthy();
+    expect(await screen.findByText(NAME.name, { selector: "b" })).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${page.jobs.length} jobs · since`))).toBeTruthy();
     expect(rows()).toHaveLength(page.jobs.length);
-    expect(screen.queryByRole("button", { name: /merge|remind|call|edit/i })).toBeNull();
-    fireEvent.click(rows()[0]);
+    expect(screen.queryByRole("button", { name: /merge|call|edit/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /call/i })).toBeNull();
+    tap(rows()[0]);
     expect(screen.getByTestId("where").textContent).toBe(
       `/customers/1?job=${rows()[0]?.dataset.job ?? page.jobs[0].id}`,
     );
@@ -84,7 +88,7 @@ describe("MobileCustomer", () => {
     const page = await api.customer(1);
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Select" }));
-    fireEvent.click(rows()[0]);
+    tap(rows()[0]);
     const bar = screen.getByRole("region", { name: "Selection actions" });
     expect(bar.textContent).toContain("1 selected");
     fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
@@ -101,13 +105,14 @@ describe("MobileCustomer", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       show();
-      await screen.findByRole("heading", { name: "Sharma ji" });
-      fireEvent.pointerDown(rows()[0]);
+      await screen.findByText(NAME.name, { selector: "b" });
+      const row = rows()[0];
+      fireEvent.pointerDown(row);
       act(() => {
         vi.advanceTimersByTime(700);
       });
-      fireEvent.pointerUp(rows()[0]);
-      fireEvent.click(rows()[0]);
+      fireEvent.pointerUp(row);
+      tap(row); // the browser's click lands on the old (now replaced) row: ignored
       const bar = await screen.findByRole("region", { name: "Selection actions" });
       expect(bar.textContent).toContain("1 selected");
       expect(rows()[0].getAttribute("aria-checked")).toBe("true");
@@ -142,7 +147,7 @@ describe("MobileCustomer", () => {
   it("a technician never sees Select", async () => {
     world.me = { ...world.me, user: { ...world.me.user, role: "technician" } };
     show();
-    await screen.findByRole("heading", { name: "Sharma ji" });
+    await screen.findByText(NAME.name, { selector: "b" });
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
   });
 
@@ -155,6 +160,135 @@ describe("MobileCustomer", () => {
     vi.spyOn(api, "customer").mockRejectedValue({ code: "not_allowed" });
     show();
     expect(await screen.findByText("the jobs list")).toBeTruthy();
+  });
+
+  it("draws the hero, tiles, job rows with icons and the month chart; Remind opens the reminder", async () => {
+    const page = await api.customer(1);
+    show();
+    await screen.findByText(NAME.name, { selector: "b" });
+    expect(screen.getByRole("img", { name: /% collected/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Read out" }).length).toBeGreaterThanOrEqual(3);
+    for (const tile of ["New job", "Bill"])
+      expect(screen.getByRole("button", { name: tile })).toBeTruthy();
+    expect(rows()).toHaveLength(page.jobs.length);
+    expect(rows()[0].querySelector('[role="img"]')).toBeTruthy();
+    expect(screen.queryByText("NaN")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New job" }));
+    expect(screen.getByText(/New job for Sharma ji, wiring/)).toBeTruthy();
+  });
+
+  it("owing: To collect, Remind opens the reminder, Got payment marks the owed job received with Undo", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j, i) =>
+      i === 0
+        ? { ...j, payment: "pending", owed: true, paid: 0, due_amount: j.total, overdue: false }
+        : j,
+    );
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    const mark = vi.spyOn(api, "markPaid").mockResolvedValue({});
+    show();
+    await screen.findByText("to collect");
+    fireEvent.click(screen.getByRole("button", { name: "Got payment" }));
+    await waitFor(() => expect(mark).toHaveBeenCalledWith(jobs[0].id));
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remind Sharma ji" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("owing on a part-paid job: Got payment opens the job to ask the amount, it does not mark all received", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j, i) =>
+      i === 0
+        ? { ...j, payment: "partial", owed: true, total: 3000, paid: 1000, due_amount: 2000 }
+        : j,
+    );
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    const mark = vi.spyOn(api, "markPaid").mockResolvedValue({});
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Got payment" }));
+    expect(mark).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("nothing owed: All paid, no Remind, no Got payment", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j) => ({
+      ...j,
+      payment: "received",
+      owed: false,
+      due_amount: 0,
+      overdue: false,
+    }));
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    show();
+    expect(await screen.findByText("All paid")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Remind/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Got payment" })).toBeNull();
+  });
+
+  it("zero billed: no ring, no chart, no NaN; a hint to say instead", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j) => ({
+      ...j,
+      total: 0,
+      paid: 0,
+      due_amount: 0,
+      payment: null,
+      owed: false,
+      cost: 0,
+      profit: null,
+    }));
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    show();
+    expect(await screen.findByText("No bill yet")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /collected/ })).toBeNull();
+    expect(screen.getByText("Only one month so far")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/NaN|₹0/);
+  });
+
+  it("one month of bills: the chart is replaced by a hint with a phrase to say", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j) => ({
+      ...j,
+      created_at: "2026-11-10T05:00:00Z",
+      at: "2026-11-10T05:00:00Z",
+    }));
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    show();
+    expect(await screen.findByText("Only one month so far")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /chart/ })).toBeNull();
+  });
+
+  it("two months of bills draw the chart with a read-out", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j, i) => ({
+      ...j,
+      total: 1000 + i,
+      created_at: i % 2 ? "2026-10-10T05:00:00Z" : "2026-11-10T05:00:00Z",
+      at: "2026-11-10T05:00:00Z",
+    }));
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    show();
+    expect(await screen.findByRole("img", { name: /Billed by month chart/ })).toBeTruthy();
+  });
+
+  it("a customer with no jobs: hint with a phrase to say and Back to jobs", async () => {
+    const page = await api.customer(1);
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs: [] });
+    show();
+    expect(await screen.findByText("No jobs left for Sharma ji")).toBeTruthy();
+    expect(screen.getByText(/New job for Sharma ji, wiring, 2000/)).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /collected/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/NaN/);
+  });
+
+  it("a technician sees no money, ring, tiles or chart", async () => {
+    world.me = { ...world.me, user: { ...world.me.user, role: "technician" } };
+    show();
+    await screen.findByText(NAME.name, { selector: "b" });
+    expect(screen.queryByRole("img", { name: /collected/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bill" })).toBeNull();
+    expect(screen.queryByText("Billed by month")).toBeNull();
   });
 
   it("draws the words in Hindi", async () => {

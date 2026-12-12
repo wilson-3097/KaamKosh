@@ -1,0 +1,68 @@
+/* The phone's full-screen voice view: keyframes only (transform and opacity). Reduced motion is switched off globally in index.css. */
+@keyframes kkv-ring {
+  from {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes kkv-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes kkv-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes kkv-shim {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes kkv-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.kkv-ring {
+  animation: kkv-ring 2.2s var(--ease) infinite;
+}
+.kkv-ring-2 {
+  animation-delay: 0.7s;
+}
+.kkv-ring-3 {
+  animation-delay: 1.4s;
+}
+.kkv-bar {
+  transform-origin: center;
+  animation: kkv-bar 1s ease-in-out infinite;
+}
+.kkv-spin {
+  animation: kkv-rot 1s linear infinite;
+}
+.kkv-shim {
+  animation: kkv-shim 1.2s linear infinite;
+}
+.kkv-word {
+  animation: kkv-in 0.3s var(--ease) both;
+}
+.kkv-field {
+  animation: kkv-in 0.5s var(--ease) both;
+}

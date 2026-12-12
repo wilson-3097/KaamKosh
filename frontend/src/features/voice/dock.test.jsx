@@ -223,7 +223,7 @@ describe("VoiceDock", () => {
 
   it("draws the voice note first, right above the controls, in the resting dock and in the text dock", () => {
     for (const value of [undefined, { inputMode: "text" }]) {
-      const { container, unmount } = show(<Dock />, { name: "held", value });
+      const { container, unmount } = show(<Dock />, { name: "saved-shop", value });
       const note = container.querySelector("[data-voice-note]");
       expect(note).not.toBeNull();
       expect(container.firstElementChild).toBe(note);

@@ -8,7 +8,8 @@ import { jobsCount, money, monthDay, weekdayDateShort } from "@/lib/format.js";
 import { Count } from "../Count.tsx";
 import { useOwed } from "../gapShared.js";
 
-type Job = JobSummary;
+// The client's typedef lacks `profit` (total - cost; null when no cost is known), which the API sends.
+export type Job = JobSummary & { profit?: number | null };
 
 /** The month's accounts the tiles read (a part of the Hisaab the API returns). */
 export type MonthFigures = {
@@ -43,6 +44,7 @@ export function useSoloHome() {
     count: owed.count as number,
     // Oldest by id (ids rise with creation); the list is sorted by latest activity, not by when it was logged.
     oldest: owing.reduce<Job | null>((a, b) => (a && a.id < b.id ? a : b), null),
+    jobs,
     open: open.slice(0, MAX_SLIPS),
     openCount: open.length,
     // The share of what is billed that is paid, from the jobs held here.
@@ -52,6 +54,24 @@ export function useSoloHome() {
 }
 
 export type SoloHome = ReturnType<typeof useSoloHome>;
+
+export type Need = { job: Job; kind: "owed" | "nobill" | "loss" };
+const MAX_NEEDS = 8;
+
+/** What needs the worker: jobs owing money (oldest first), open jobs with no bill, finished jobs at a loss; a job once. */
+export function needsOf(jobs: Job[]): Need[] {
+  const owed = jobs.filter(isOwed).sort((a, b) => a.id - b.id);
+  const rest = jobs.filter((j) => !isOwed(j));
+  const noBill = (j: Job) => j.status !== "completed" && !(j.total > 0);
+  const list: Need[] = [
+    ...owed.map((job) => ({ job, kind: "owed" as const })),
+    ...rest.filter(noBill).map((job) => ({ job, kind: "nobill" as const })),
+    ...rest
+      .filter((j) => !noBill(j) && j.profit != null && j.profit < 0)
+      .map((job) => ({ job, kind: "loss" as const })),
+  ];
+  return list.slice(0, MAX_NEEDS);
+}
 
 const HERO: CSSProperties = {
   position: "relative",

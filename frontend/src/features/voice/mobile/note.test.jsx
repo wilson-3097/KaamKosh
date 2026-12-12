@@ -184,17 +184,17 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     await ahead(0);
   }
 
-  it("the read-back takes the Saving sheet's place and blocks nothing", async () => {
+  it("the read-back carries on in the same full-screen view as the Saving", async () => {
     const answer = await say(mount());
-    // While the answer is awaited the sheet is still a modal layer: this is what the read-back used to be.
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(document.body.style.pointerEvents).toBe("none");
+    const dialog = screen.getByRole("dialog");
     await answer(HELD);
+    expect(screen.getByRole("dialog")).toBe(dialog);
     const card = within(noteOf("held"));
     expect(card.getByText("Saving in 5 s")).toBeTruthy();
-    expect(card.getByText("Sharma ji: fan badla, ₹500.")).toBeTruthy();
+    expect(noteOf("held").querySelector('[data-part="line"]').textContent).toBe(
+      "Sharma ji: fan badla, ₹500.",
+    );
     expect(card.getByText("“sharma ji ka fan badla paanch sau liye”")).toBeTruthy();
-    expectNothingBlocked();
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
   });
 
@@ -202,6 +202,10 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     await saved(mount());
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
     expect(noteOf("held")).toBeNull();
+    // The tick shows for a moment, then the page and the saved note.
+    expect(document.querySelector('[data-voice-flow][data-stage="saved"]')).not.toBeNull();
+    await ahead(900);
+    expect(document.querySelector("[data-voice-flow]")).toBeNull();
     const card = within(noteOf("reply"));
     expect(within(card.getByRole("status")).getByText("Saved")).toBeTruthy();
     expect(card.getByText("Sharma ji: fan badla, ₹500. Saved.")).toBeTruthy();

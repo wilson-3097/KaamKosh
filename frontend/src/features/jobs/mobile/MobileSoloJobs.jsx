@@ -2,12 +2,14 @@
 // with the search box, the Filter button and sheet and the chips of the active filters (the
 // shop list's, in en-gap-jobs-filtered, with the rows a solo worker has).
 import { useMemo, useState } from "react";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
+import { EmptyHint } from "@/components/ts/m/redesign/index.ts";
 import { OfflineStrip } from "@/components/ts/r3/index.ts";
 import { pendingOf } from "@/data/derive.js";
 import { clearFilters, isNarrowed } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
-import { owedLine, RowsSkeleton, rowsFor, useOnline } from "@/features/jobs/customerRows.tsx";
+import { RowsSkeleton, rowsFor, useOnline } from "@/features/jobs/customerRows.tsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -15,7 +17,8 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import GroupedList from "./GroupedList.tsx";
-import { EmptyStatePanel, LoadFailed } from "./soloParts.jsx";
+import { JobsViewSwitch, OwedLine, useJobsView } from "./jobsView.tsx";
+import { LoadFailed } from "./soloParts.jsx";
 import { TabRow } from "./teamParts.jsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
@@ -29,11 +32,10 @@ const TITLE_ROW = {
   minHeight: "44px",
 };
 
-const OWED = { fontSize: "var(--t13, 13px)", color: "var(--ink-muted)" };
-
 /** Jobs of a solo worker: the owed line, then one card per day, newest first. */
 export default function MobileSoloJobs() {
   const t = useT();
+  const [view, setView] = useJobsView();
   const online = useOnline();
   const { highlightJobId } = useVoice();
   const { filters, set, role } = useJobFilters();
@@ -75,7 +77,14 @@ export default function MobileSoloJobs() {
   } else if (!jobs || !everything.data) {
     content = <RowsSkeleton count={5} />;
   } else if (nothingAtAll) {
-    content = <EmptyStatePanel />;
+    content = (
+      <EmptyHint
+        icon={<Icon name="mic" size={22} strokeWidth={2} />}
+        title={t("rd.jobs.emptyTitle")}
+        hint={t("rd.jobs.emptyHint")}
+        sayPhrase={t("rd.jobs.emptySay")}
+      />
+    );
   } else {
     // Rows come from every job, so "N jobs", Bill and Left to pay do not change with a filter or a search.
     const rows = rowsFor(everything.data.jobs, jobs, pendingOnly);
@@ -83,7 +92,7 @@ export default function MobileSoloJobs() {
       rows.length === 0 ? (
         <NoMatch onClear={() => set({})} />
       ) : (
-        <GroupedList rows={rows} money highlightId={highlightJobId ?? null} />
+        <GroupedList rows={rows} money highlightId={highlightJobId ?? null} view={view} />
       );
   }
 
@@ -105,6 +114,7 @@ export default function MobileSoloJobs() {
       </div>
       {nothingAtAll ? null : (
         <>
+          <JobsViewSwitch view={view} onChange={setView} />
           <TabRow tabs={tabs} />
           <SearchBar
             filters={filters}
@@ -123,7 +133,7 @@ export default function MobileSoloJobs() {
         </>
       )}
       {pending.count > 0 && jobs && !nothingAtAll ? (
-        <div style={OWED}>{owedLine(t, pending)}</div>
+        <OwedLine total={pending.total} count={pending.count} />
       ) : null}
       {content}
       <FilterSheet
