@@ -7,8 +7,8 @@ import { closeTestDb, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const JOB_A = ["bill 3000", "1500 mile", "parts cost 1000"];
-const JOB_B = ["wiring ki 1000", "fan badla 2000", "parts cost 1000", "1500 mile"];
+const JOB_A = ["bill 3000 pending", "1500 mile", "parts cost 1000"];
+const JOB_B = ["wiring ki 1000 pending", "fan badla 2000 pending", "parts cost 1000", "1500 mile"];
 
 async function rig(setup: string[], model = false) {
   const kit = await makeKit({ env: model ? { LLM_API_KEY: "l" } : {} });
@@ -125,7 +125,8 @@ for (const said of [
   test(`Job A: "${said}" adds 2000`, async () => {
     const r = await rig(JOB_A);
     assert.equal((await r.say(said)).card?.kind, "saved");
-    assert.equal(await r.figs(), "5000/1500/1000");
+    // the added 2000 has no pending cue, so it is received too (default paid, 12 Dec 2026)
+    assert.equal(await r.figs(), "5000/3500/1000");
   });
 
 for (const said of [
@@ -140,7 +141,7 @@ for (const said of [
   test(`Job A: "${said}" adds 500 and saves no bare "add" as work`, async () => {
     const r = await rig(JOB_A);
     assert.equal((await r.say(said)).card?.kind, "saved");
-    assert.equal(await r.figs(), "3500/1500/1000");
+    assert.equal(await r.figs(), "3500/2000/1000"); // the added 500 is received too (default paid)
     assert.ok(!(await r.junk()).some((w) => /^(add|aur|bhi|extra)$/i.test((w ?? "").trim())));
   });
 
@@ -168,7 +169,7 @@ for (const said of [
 test("a bare number asks: set the bill or add more; each tap saves once", async () => {
   for (const [pick, want] of [
     [0, "2000/1500/1000"],
-    [1, "5000/1500/1000"],
+    [1, "5000/3500/1000"],
   ] as const) {
     const r = await rig(JOB_A);
     const o = await r.say("2000");
@@ -202,10 +203,10 @@ test("Job B: nahi 2500 after a charge corrects that line and the reply says the 
   const r = await rig(JOB_B);
   assert.equal((await r.say("fan ki jagah light, 2000 ka kaam kiya")).card?.kind, "saved");
   const before = await r.figs();
-  assert.equal(before, "5000/1500/1000");
+  assert.equal(before, "5000/3500/1000");
   const o = await r.say("nahi 2500");
   assert.equal(o.card?.kind, "saved");
-  assert.equal(await r.figs(), "5500/1500/1000");
+  assert.equal(await r.figs(), "5500/4000/1000");
   assert.match(o.reply?.en ?? "", /5500|5,500/);
 });
 

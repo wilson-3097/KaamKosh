@@ -379,7 +379,9 @@ export default function VoiceModal() {
     stage === "readback" ? t("rd.voice.reading") : stage === "confirm" ? t("rd.voice.check") : null;
   const titleText =
     view === "listening"
-      ? t("m.voice.listening")
+      ? voice.follow
+        ? t(`rd.fl.${voice.follow}`)
+        : t("m.voice.listening")
       : view === "thinking"
         ? t("rd.voice.understanding")
         : view === "held"

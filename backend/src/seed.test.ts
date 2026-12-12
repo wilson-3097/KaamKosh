@@ -83,7 +83,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       },
     );
 
-    await t.test("team shops hold jobs 97 to 143 with the table's statuses", async () => {
+    await t.test("team shops hold 19 jobs, 97 to 143, with the table's statuses", async () => {
       for (const shop of await teamShops()) {
         const jobs = await db.query<{ number: number; status: string }>(
           "SELECT number, status FROM job WHERE shop_id = $1 ORDER BY number",
@@ -91,7 +91,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         );
         assert.deepEqual(
           jobs.map((j) => j.number),
-          Array.from({ length: 47 }, (_, i) => 97 + i),
+          [97, 98, 99, 120, 124, 128, 129, 130, ...Array.from({ length: 11 }, (_, i) => 133 + i)],
         );
         const status = (num: number) => jobs.find((j) => j.number === num)?.status;
         assert.equal(status(142), "new");
@@ -156,25 +156,28 @@ for (const [label, at] of Object.entries(CLOCKS)) {
       }
     });
 
-    await t.test("jobs 117 to 132 are completed and confirmed 3 to 56 days ago", async () => {
-      for (const shop of await teamShops()) {
-        const rows = await db.query<{
-          completed_at: string;
-          status: string;
-          confirmed_by: number | null;
-        }>(
-          "SELECT completed_at, status, confirmed_by FROM job WHERE shop_id = $1 AND number BETWEEN 117 AND 132",
-          [shop],
-        );
-        assert.equal(rows.length, 16);
-        for (const r of rows) {
-          assert.equal(r.status, "completed");
-          assert.notEqual(r.confirmed_by, null);
-          const days = (now.getTime() - new Date(r.completed_at).getTime()) / 86_400_000;
-          assert.ok(days >= 3 && days <= 56, `completed ${days} days ago`);
+    await t.test(
+      "the eight older jobs are completed and confirmed 10 to 150 days ago",
+      async () => {
+        for (const shop of await teamShops()) {
+          const rows = await db.query<{
+            completed_at: string;
+            status: string;
+            confirmed_by: number | null;
+          }>(
+            "SELECT completed_at, status, confirmed_by FROM job WHERE shop_id = $1 AND number < 133",
+            [shop],
+          );
+          assert.equal(rows.length, 8);
+          for (const r of rows) {
+            assert.equal(r.status, "completed");
+            assert.notEqual(r.confirmed_by, null);
+            const days = (now.getTime() - new Date(r.completed_at).getTime()) / 86_400_000;
+            assert.ok(days >= 9 && days <= 151, `completed ${days} days ago`);
+          }
         }
-      }
-    });
+      },
+    );
 
     await t.test("Sharma ji, Verma ji and the rest in a team shop", async () => {
       for (const shop of await teamShops()) {
@@ -241,11 +244,11 @@ for (const [label, at] of Object.entries(CLOCKS)) {
           payment: string | null;
           completed_at: string;
         }>("SELECT status, payment, completed_at FROM job WHERE shop_id = $1", [shop]);
-        assert.equal(jobs.length, 41);
-        // four staged open jobs: Deshmukh ji, Patil ji's estimate, Rane ji's advance (the fourth, Joglekar ji, is done and part paid)
-        assert.equal(jobs.filter((j) => j.status !== "completed").length, 3);
-        assert.equal(jobs.filter((j) => j.payment === "partial").length, 2);
-        assert.equal(jobs.filter((j) => j.payment === "pending").length, 2);
+        assert.equal(jobs.length, 7);
+        // two open jobs: Deshmukh ji (an estimate waiting) and Rane ji (an advance, so part paid)
+        assert.equal(jobs.filter((j) => j.status !== "completed").length, 2);
+        assert.equal(jobs.filter((j) => j.payment === "partial").length, 1);
+        assert.equal(jobs.filter((j) => j.payment === "pending").length, 1);
         assert.ok(jobs.every((j) => istDay(new Date(j.completed_at)) !== today));
         assert.equal(await n("SELECT count(*) AS n FROM machine WHERE shop_id = $1", [shop]), 0);
         const names = await db.query<{ name: string }>(
@@ -259,7 +262,8 @@ for (const [label, at] of Object.entries(CLOCKS)) {
           [shop],
         );
         assert.equal(sharma.length, 2);
-        assert.equal(sharma[1]?.work, "pankhe ka regulator badla");
+        assert.equal(sharma[0]?.work, "pankhe ka regulator badla");
+        assert.equal(sharma[1]?.work, "switch board ki wiring theek ki");
         assert.equal(sharma[0]?.place, "Sector 12");
       }
     });
@@ -306,7 +310,7 @@ test("every parts cost is listed line by line, adds up to what the cost update s
        FROM job_update u LEFT JOIN job_item i ON i.update_id = u.id AND i.kind = 'cost'
       WHERE u.amount_kind = 'cost' GROUP BY u.id`,
   );
-  assert.ok(ups.length > 100);
+  assert.ok(ups.length > 40);
   for (const u of ups) {
     assert.ok(u.lines > 0, `cost update ${u.id} has no lines`);
     assert.equal(u.sum, u.amount, `cost update ${u.id}`);
@@ -349,7 +353,7 @@ test("a heard line that names a rupee amount names the saved one, in Hindi and i
       u.translations.transcript.en,
     );
   }
-  assert.ok(checked > 100);
+  assert.ok(checked > 40);
 });
 
 test("every job is dated within the six months before the seed day, none in the future", async () => {
@@ -393,7 +397,7 @@ test("a reset that fails halfway changes nothing", async () => {
         fn({
           ...q,
           query: (text: string, params?: unknown[]) => {
-            if (text.includes("INSERT INTO job ") && ++jobInserts === 30)
+            if (text.includes("INSERT INTO job ") && ++jobInserts === 15)
               throw new Error("disk full");
             return q.query(text, params);
           },
@@ -419,9 +423,9 @@ test("importing seed.ts runs nothing, and the bare script prints its usage and e
 });
 
 test("a seeded transcript with an amount is built from its work line, and a text with no pair throws", () => {
-  assert.deepEqual(seedPair("socket badla, 1200 rupaye"), {
-    hi: "सॉकेट बदला, 1200 रुपये",
-    en: "Replaced the socket, 1,200 rupees",
+  assert.deepEqual(seedPair("dukaan ka meter board theek kiya, 1800 rupaye"), {
+    hi: "दुकान का मीटर बोर्ड ठीक किया, 1800 रुपये",
+    en: "Fixed the meter board at the shop, 1,800 rupees",
   });
   assert.throws(() => seedPair("kuch aur kiya"));
 });
@@ -472,10 +476,13 @@ test("Imran's shop shows every state of the redesigned screens, and Meena's shop
     number: number;
     paid: number;
     total: number;
+    cost: number;
     ups: number;
     status: string;
   }>(
-    `SELECT j.number, j.paid, j.total, j.status, (SELECT count(*) FROM job_update u WHERE u.job_id = j.id)::int AS ups
+    `SELECT j.number, j.paid, j.total, j.status,
+            coalesce((SELECT sum(i.amount) FROM job_item i WHERE i.job_id = j.id AND i.kind = 'cost'), 0)::int AS cost,
+            (SELECT count(*) FROM job_update u WHERE u.job_id = j.id)::int AS ups
        FROM job j WHERE j.shop_id = $1`,
     [team],
   );
@@ -484,9 +491,8 @@ test("Imran's shop shows every state of the redesigned screens, and Meena's shop
     [imran, new Date(NOW.getTime() - 6 * 3_600_000).toISOString()],
   );
   const shows: Record<string, boolean> = {
-    "4+ jobs over 4+ months":
-      jobs.some((j) => j.name === "Mehta ji" && j.months >= 4) &&
-      jobs.filter((j) => j.name === "Mehta ji").length >= 4,
+    "repeat customer over two months":
+      jobs.filter((j) => j.name === "Sharma ji" && j.months >= 2).length === 2,
     "owing customer": jobs.some((j) => j.name === "Mehta ji" && j.total > j.paid),
     "no bill yet": jobs.some((j) => j.total === 0 && j.status === "in_progress"),
     "bill, no parts cost": jobs.some((j) => j.total > 0 && j.cost === 0),
@@ -518,17 +524,37 @@ test("Imran's shop shows every state of the redesigned screens, and Meena's shop
       (await n(
         "SELECT count(*) AS n FROM job j JOIN \"user\" u ON u.id = j.assigned_to WHERE j.shop_id = $1 AND u.name = 'Raju'",
         [team],
-      )) > 3,
+      )) === 7,
+    "team: loss": teamJobs.some((j) => j.cost > j.total && j.total > 0),
+    "team: an estimate waiting": teamJobs.some(
+      (j) => j.status === "waiting_parts" && j.total === 0,
+    ),
+    "team: money due": teamJobs.some((j) => j.total > j.paid),
+    "team: no bill yet": teamJobs.some((j) => j.total === 0 && j.status === "in_progress"),
   };
   for (const [what, ok] of Object.entries(shows)) assert.ok(ok, what);
   // money stays consistent, and each shop is a curated size, not hundreds of fillers
   for (const j of [...jobs, ...teamJobs]) assert.ok(j.paid >= 0 && j.paid <= j.total);
-  assert.ok(jobs.length >= 25 && jobs.length <= 60, String(jobs.length));
-  assert.ok(teamJobs.length >= 25 && teamJobs.length <= 60, String(teamJobs.length));
-  // the Mehta ji chart spans at least four distinct months
+  assert.equal(jobs.length, 7);
+  assert.ok(teamJobs.length >= 15 && teamJobs.length <= 20, String(teamJobs.length));
+  // Dutta ji's customer chart spans three distinct months, and Banerjee ji has no job (the empty state)
   const m = await db.query<{ ym: string }>(
-    "SELECT DISTINCT to_char(j.created_at, 'YYYY-MM') AS ym FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.shop_id = $1 AND c.name = 'Mehta ji'",
-    [imran],
+    "SELECT DISTINCT to_char(j.created_at, 'YYYY-MM') AS ym FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.shop_id = $1 AND c.name = 'Dutta ji'",
+    [team],
   );
-  assert.ok(m.length >= 4);
+  assert.equal(m.length, 3);
+  assert.equal(
+    await n(
+      "SELECT count(*) AS n FROM customer c WHERE c.shop_id = $1 AND NOT EXISTS (SELECT 1 FROM job j WHERE j.customer_id = c.id)",
+      [team],
+    ),
+    1,
+  );
+  assert.equal(
+    await n(
+      "SELECT count(*) AS n FROM customer c WHERE c.shop_id = $1 AND NOT EXISTS (SELECT 1 FROM job j WHERE j.customer_id = c.id)",
+      [imran],
+    ),
+    2,
+  );
 });

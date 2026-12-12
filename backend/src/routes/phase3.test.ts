@@ -353,7 +353,7 @@ test("a technician cannot lower a bill, say 'manzoor' as a charge, or export the
 test("'500 liye, 200 baaki' on a job that already has a bill is a payment on it, not a new charge", async () => {
   const kit = await makeKit();
   const t = await kit.login("9000000002", "222222");
-  const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500" });
+  const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500 baaki" });
   const job = first.card?.kind === "saved" ? first.card.job.id : null;
   assert.ok(job, first.reply?.en);
   const money = async () =>

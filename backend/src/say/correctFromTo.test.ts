@@ -259,7 +259,7 @@ test("a part with its price is still a bill line", async () => {
   assert.equal((await r.say("fan 700 laga diya")).card?.kind, "saved");
   const f = await r.figs();
   assert.equal(f.total, 2700);
-  assert.equal(f.paid, 700);
+  assert.equal(f.paid, 1400); // the 700 said for the new work is received too (default paid, 12 Dec 2026)
 });
 
 test("work said with two figures and a common word is still work, never a change", async () => {

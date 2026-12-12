@@ -79,6 +79,28 @@ describe("listening", () => {
     expect(spans.map((s) => s.dataset.live)).toEqual([undefined, undefined, undefined, "true"]);
   });
 
+  it("says what a follow-up listen is for, in the five languages, and stays open", () => {
+    const words = {
+      correct: ["Listening: say your correction", "सुन रहा है: बदलाव बोलिए"],
+      answer: ["Listening: say haan or nahi", "सुन रहा है: हाँ या नहीं बोलिए"],
+      again: ["Listening: say it again", "सुन रहा है: फिर से बोलिए"],
+    };
+    for (const [follow, [en, hi]] of Object.entries(words)) {
+      cleanup();
+      show("listening18", { follow });
+      expect(screen.getAllByText(en).length).toBeGreaterThan(0);
+      cleanup();
+      show("listening18", { follow }, { lang: "hi" });
+      expect(screen.getAllByText(hi).length).toBeGreaterThan(0);
+      expect(flow().dataset.stage).toBe("listening");
+    }
+    for (const lang of ["kn", "bn", "ta"]) {
+      cleanup();
+      show("listening18", { follow: "correct" }, { lang });
+      expect(flow().textContent).toMatch(/[\u0C80-\u0CFF\u0980-\u09FF\u0B80-\u0BFF]/);
+    }
+  });
+
   it("shows the language and, on a job page, the job it will go to", () => {
     show(
       "listening18",

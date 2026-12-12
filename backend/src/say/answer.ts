@@ -34,10 +34,13 @@ export type OpenQuestion = {
     number?: number;
     names: string[]; // customer and vehicle, each in both scripts
     plate: string | null;
+    /** A choice with its own words ("set", "jodo"): said as the whole answer it runs `text` on its job. */
+    says?: string[];
+    text?: string;
   }[];
 };
 
-export type Answer = { job_id: number } | { create: true } | "yes" | "no";
+export type Answer = { job_id: number; text?: string } | { create: true } | "yes" | "no";
 
 type Choice = Extract<Card, { kind: "question" }>["choices"][number];
 export function questionOf(
@@ -58,6 +61,7 @@ export function questionOf(
         (x): x is string => !!x,
       ),
       plate: c.job?.plate_last4 ?? null,
+      ...(c.says && { says: c.says, text: c.text }),
     })),
   };
 }
@@ -72,7 +76,27 @@ const PLACE = ["pehla", "pehli", "doosra", "doosri", "teesra", "teesri"];
 const PLACE_HI = ["पहला", "पहली", "दूसरा", "दूसरी", "तीसरा", "तीसरी"];
 
 const pick = (c: OpenQuestion["choices"][number] | undefined): Answer | null =>
-  c === undefined ? null : c.job_id !== undefined ? { job_id: c.job_id } : { create: true };
+  c === undefined
+    ? null
+    : c.job_id !== undefined
+      ? { job_id: c.job_id, ...(c.text !== undefined && c.says && { text: c.text }) }
+      : { create: true };
+
+// "haan, set kar do": what is said around the choice's own words
+const ANSWER_FILLER = new Set([
+  "haan",
+  "han",
+  "ha",
+  "ji",
+  "jee",
+  "please",
+  "rupaye",
+  "rupees",
+  "rs",
+  "हाँ",
+  "हां",
+  "जी",
+]);
 
 function describes(t: Tok, c: OpenQuestion["choices"][number]): boolean {
   if (t.norm === String(c.number) || t.norm === c.plate) return true;
@@ -95,6 +119,18 @@ export function answerOf(q: OpenQuestion, text: string): Answer | null {
   if (whole(NO) || whole(NAHI_ALONE)) return "no";
   if (q.confirm) return whole(YES) ? "yes" : null;
   if (q.yes_no) return whole(YES) ? pick(q.choices[0]) : null;
+  // "Bill karein ya aur jodein?": the words of one choice, with any figure left out
+  if (q.choices.some((c) => c.says)) {
+    const said = toks
+      .map((t) => t.norm)
+      .filter((x) => !/^[\d,]+$/.test(x) && !ANSWER_FILLER.has(x))
+      .join(" ");
+    const plain = (x: string) =>
+      tokenize(x)
+        .tokens.map((t) => t.norm)
+        .join(" ");
+    return pick(q.choices.find((c) => c.says?.some((x) => plain(x) === said)));
+  }
   const make = q.choices.find((c) => c.create);
   if (make && /^(naya|nayi|new)( job)?$/i.test(toks.map((t) => t.norm).join(" ")))
     return pick(make);

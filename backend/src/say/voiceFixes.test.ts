@@ -94,7 +94,7 @@ test("a name with Babu after it is the customer, and a Bengali 'received' is not
   const r = await say("Suresh Babu-র tube light লাগালাম, ₹750 পেয়েছি।");
   assert.equal(r.card?.kind, "saved");
   assert.deepEqual(
-    [(await customerOf(kit, 42))?.name, (await customerOf(kit, 42))?.paid],
+    [(await customerOf(kit, 8))?.name, (await customerOf(kit, 8))?.paid],
     ["Suresh ji", 750],
   );
   assert.equal(nameKey("Ravi anna"), nameKey("Ravi"));

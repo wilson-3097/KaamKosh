@@ -72,10 +72,8 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
     to: "2026-10-31",
   });
   assert.equal(a.result.jobs, oct.jobs);
-  assert.equal(
-    a.reply.en,
-    `October: billed ₹4,150 across ${oct.jobs} jobs. My cost ₹5,970, loss ₹1,820.`,
-  );
+  assert.equal(oct.jobs, 1);
+  assert.equal(a.reply.en, "October: billed ₹2,400 across 1 job. My cost ₹2,900, loss ₹500.");
   assert.equal(a.mode.nlu, "rules");
 
   const b = await ask(kit, t, "Kis kaam se sabse zyada kamaai hui?");
@@ -86,7 +84,7 @@ test("W18, no key: Imran's two questions answer with Hisaab's numbers, name thei
     jobs: h.work_types[0]?.jobs,
     value: h.work_types[0]?.value,
   });
-  assert.equal(b.reply.en, "1–28 Nov: most from Inverter and battery, ₹7,800 from 1 job.");
+  assert.equal(b.reply.en, "1–28 Nov: most from Fan, ₹1,750 from 1 job.");
 
   assert.equal(await untouched(kit), before);
   const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
@@ -108,7 +106,7 @@ test("W18: Meena's 'Is mahine kisne kitne job kiye?' equals Hisaab's people", as
     r.result.rows.map((x) => [x.label, x.jobs, x.value]),
     h.people.rows.map((x) => [x.name, x.jobs, x.value]),
   );
-  assert.equal(r.reply.en, "1–28 Nov: most from Deepak, ₹6,600 from 4 jobs.");
+  assert.equal(r.reply.en, "1–28 Nov: most from Deepak, ₹4,200 from 2 jobs.");
 });
 
 test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaab", async () => {
@@ -128,13 +126,13 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
     [compare.result.now.value, compare.result.before.value],
     [h.earned.value, h.earned.last_month],
   );
-  assert.equal(compare.reply.en, "1–28 Nov: ₹20,850. October: ₹4,150. ₹16,700 more.");
+  assert.equal(compare.reply.en, "1–28 Nov: ₹3,250. October: ₹2,400. ₹850 more.");
   const spent = await ask(kit, t, "Is mahine saamaan pe kitna laga?");
   assert.ok(spent.result?.kind === "figures");
   assert.equal(spent.result.figures[0]?.value, h.spent.value);
   const pending = await ask(kit, t, "Kitna udhaar hai?");
-  assert.equal(pending.reply.en, `₹10,800 pending, on 4 jobs.`);
-  assert.equal(h.pending.value, 10800);
+  assert.equal(pending.reply.en, `₹7,900 pending, on 2 jobs.`);
+  assert.equal(h.pending.value, 7900);
   const byCustomer = await ask(kit, t, "Kiska paisa baaki hai?");
   assert.ok(byCustomer.result?.kind === "table");
   assert.deepEqual(
@@ -142,14 +140,12 @@ test("each query shape gets its kind, and its numbers equal metrics.ts and Hisaa
     [
       ["Rane ji", 5500],
       ["Mehta ji", 2400],
-      ["Joglekar ji", 1500],
-      ["Bose ji", 1400],
     ],
   );
   // who owes: the total owed is the answer, and the table names each customer
-  assert.equal(byCustomer.reply.en, "₹10,800 pending, on 4 jobs.");
+  assert.equal(byCustomer.reply.en, "₹7,900 pending, on 2 jobs.");
   const avg = await ask(kit, t, "Is mahine ka ausat kitna?");
-  assert.equal(avg.reply.en, `1–28 Nov: ₹1,895 a job on average.`);
+  assert.equal(avg.reply.en, `1–28 Nov: ₹1,625 a job on average.`);
   const jobs = await ask(kit, t, "Is mahine kitne job kiye?");
   assert.equal(jobs.reply.en, `1–28 Nov: ${h.earned.jobs} jobs.`);
 });
@@ -308,13 +304,13 @@ test("with the model: it reads, code counts; a follow-up reuses the last query; 
   assert.ok(a.result?.kind === "figures");
   assert.equal(a.result.figures[0]?.value, (await hisaabOf(kit, t)).earned.last_month);
   // "Aur usse pehle wale mahine?": the model gets the last query and returns September
-  kit.respond(() => modelSays(modelQ({ ...Q, period: { kind: "month", month: 9, year: null } })));
+  kit.respond(() => modelSays(modelQ({ ...Q, period: { kind: "month", month: 8, year: null } })));
   const b = await ask(kit, t, "Aur usse pehle wale mahine?");
   const sent = JSON.parse(JSON.parse(kit.calls.at(-1)?.init?.body as string).messages[1].content);
   assert.deepEqual(sent.last_queries[0], Q);
   assert.equal(sent.question, "Aur usse pehle wale mahine?");
   assert.ok(b.result?.kind === "figures");
-  assert.equal(b.result.period.label_en, "September");
+  assert.equal(b.result.period.label_en, "August");
   const body = JSON.parse(kit.calls[0]?.init?.body as string);
   assert.equal(body.response_format.json_schema.strict, true);
   assert.doesNotMatch(kit.calls[0]?.init?.body as string, /llm-test/);

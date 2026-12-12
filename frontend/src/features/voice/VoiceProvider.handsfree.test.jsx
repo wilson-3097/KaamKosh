@@ -1119,11 +1119,10 @@ describe("hands-free", () => {
       expect(recs).toHaveLength(1);
     });
 
-    it("a spoken change while the read-back waits, with the recorder: the save is cancelled, not committed, the browser's words are not sent, and the recorder listens again", async () => {
+    it("a spoken change while the read-back waits, with the recorder: the draft stays held, nothing is cancelled or sent, and the recorder opens by itself", async () => {
       const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
       said(speech);
       apiMock.say.mockResolvedValue(HELD);
-      apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
       await turnOn(hook);
       await act(async () => {
         wakes[0].opts.onWake("");
@@ -1141,16 +1140,22 @@ describe("hands-free", () => {
       });
       const waiting = wakes.at(-1);
       expect(waiting.opts.mode).toBe("cancel");
+      expect(recs).toHaveLength(1); // the wake listener has the mic: no second one under it
       apiMock.say.mockClear();
       await act(async () => {
         await waiting.opts.onEdit("nahi 600");
-        await later(450);
       });
-      expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+      await act(async () => {
+        await later(900);
+      });
+      expect(apiMock.cancelHeld).not.toHaveBeenCalled();
       expect(apiMock.commitHeld).not.toHaveBeenCalled();
       expect(apiMock.say).not.toHaveBeenCalled();
-      expect(speech.speak).toHaveBeenCalledWith("Okay, say it again", "en", expect.anything());
+      expect(speech.speak).not.toHaveBeenCalledWith("Okay, say it again", "en", expect.anything());
       expect(recs).toHaveLength(2);
+      act(() => recs[1].opts.onStart());
+      expect(hook.result.current.phase).toBe("listening");
+      expect(hook.result.current.follow).toBe("correct");
     });
 
     it("a stop phrase heard by the wake listener cancels a held save and sends nothing", async () => {
@@ -1217,38 +1222,6 @@ describe("hands-free", () => {
       expect(apiMock.say).toHaveBeenCalledWith(
         expect.objectContaining({ source: "device_speech", text: "parts 300" }),
       );
-    });
-
-    it("a spoken change whose cancel failed does not ask to say it again", async () => {
-      const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
-      speech.speak.mockImplementation(() => ({
-        done: Promise.resolve({ status: "complete" }),
-        stop() {},
-      }));
-      apiMock.say.mockResolvedValue(HELD);
-      apiMock.cancelHeld.mockRejectedValue(Object.assign(new Error("gone"), { code: "not_found" }));
-      await turnOn(hook);
-      await act(async () => {
-        wakes[0].opts.onWake("");
-        await later(450);
-      });
-      act(() => recs[0].opts.onStart());
-      await act(async () => {
-        recs[0].finish();
-        await later(0);
-      });
-      await flush();
-      await act(async () => {
-        await later(450);
-      });
-      speech.speak.mockClear();
-      await act(async () => {
-        await wakes.at(-1).opts.onEdit("nahi 600");
-        await later(450);
-      });
-      expect(apiMock.cancelHeld).toHaveBeenCalled();
-      expect(speech.speak).not.toHaveBeenCalledWith("Okay, say it again", "en", expect.anything());
-      expect(recs).toHaveLength(1);
     });
 
     it("the listener that ended by itself is replaced once a session that blocked it closes", async () => {

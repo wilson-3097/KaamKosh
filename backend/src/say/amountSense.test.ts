@@ -225,8 +225,8 @@ test("a spoken yes answers the question card once; a spoken no saves nothing", a
   assert.equal(yes.card?.kind === "saved" ? yes.card.job.total : 0, 100000);
   // a spoken no on a second question saves nothing
   const text2 = "Nair ji ka fan theek kiya, parts 300, bill 100000";
-  const mid = await jobs(kit);
   assert.equal(kindOf(await kit.say(t, { text: text2, hold: "true" })), "question");
+  const mid = await jobs(kit);
   const no = await kit.say(t, { text: "nahi", hold: "true" });
   assert.notEqual(kindOf(no), "saved");
   assert.equal(await jobs(kit), mid, "no saves nothing");

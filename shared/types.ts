@@ -334,6 +334,8 @@ export type Card =
         job?: JobSummary;
         /** A choice that is not a job ("New job"): its title in both scripts. */
         title_t?: Line;
+        /** Words that choose it when said ("set", "jodo"): the whole answer, in any script. */
+        says?: string[];
       }[];
       /** P1 item 7, hands-free: a spoken answer counts until this time (ISO, UTC). After it the app shows
        * `timeout_reply` (reply 30, "सेव नहीं हुआ: …") in place of `reply`, and the choices stay tappable. */

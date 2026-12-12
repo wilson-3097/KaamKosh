@@ -633,7 +633,7 @@ test("an unknown name in a team shop does not credit the open job", async () => 
 // NEW-04: a payment that clears the whole bill is not an advance
 
 test("a remaining payment equal to the whole bill reads as received, not as an advance", async () => {
-  const r = await rathi(IMRAN, "Rathi ji ka fan badla, 1500 ka bill");
+  const r = await rathi(IMRAN, "Rathi ji ka fan badla, 1500 ka bill baaki");
   assert.deepEqual((({ total, paid }) => ({ total, paid }))(await r.state()), {
     total: 1500,
     paid: 0,

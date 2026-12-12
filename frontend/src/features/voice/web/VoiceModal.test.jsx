@@ -95,6 +95,18 @@ describe("the modal steps", () => {
     expect(screen.getByRole("log").textContent).toContain("Sharma");
   });
 
+  it("a follow-up listen is worded for its situation and the modal stays open", () => {
+    const view = show("listening18", loop({ follow: "correct" }));
+    const first = document.querySelector("[data-voice-modal]");
+    expect(first.textContent).toContain("Listening: say your correction");
+    view.rerender(tree("listening18", loop({ follow: "answer" })));
+    expect(document.querySelector("[data-voice-modal]")).toBe(first);
+    expect(first.textContent).toContain("Listening: say haan or nahi");
+    view.rerender(tree("listening18", loop({ follow: "again" })));
+    expect(first.textContent).toContain("Listening: say it again");
+    expect(dialog()).not.toBeNull();
+  });
+
   it("goes on to understanding and the read-back in the same modal", () => {
     const view = show("listening18", loop());
     const first = document.querySelector("[data-voice-modal]");

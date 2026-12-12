@@ -57,6 +57,7 @@ export function clipFile(mime) {
  * @param {(stream: MediaStream) => void} [options.onStream] called once, right after onStart, with the
  *   microphone stream, so live text can listen to the same stream. The recorder still owns and stops its tracks.
  * @param {(level: number) => void} [options.onLevel] the loudness now, 0..1, about 25 times a second
+ * @param {number} [options.notHeardMs] how long with no speech ends the turn as "not heard" (default 7 s; a follow-up turn uses 6 s)
  * @param {boolean} [options.autoStop] end the turn by itself after quiet, or as "not heard" (default true)
  * @returns {{ result: Promise<{ blob: Blob, filename: string, type: string, durationMs: number, heard: boolean, clipped: boolean }>, stop: () => Promise<object>, cancel: () => void }}
  *   `result` settles after `stop()` or an auto-stop. It rejects with a SpeechError: "denied", "failed",
@@ -64,7 +65,13 @@ export function clipFile(mime) {
  *   `heard`: speech was detected (true when the loudness could not be read). `clipped`: the sound hit the
  *   edge of the range for a while.
  */
-export function start({ onStart, onStream, onLevel, autoStop = true } = {}) {
+export function start({
+  onStart,
+  onStream,
+  onLevel,
+  autoStop = true,
+  notHeardMs = NOT_HEARD_MS,
+} = {}) {
   const out = deferred();
   let stream = null;
   let recorder = null;
@@ -196,7 +203,7 @@ export function start({ onStart, onStream, onLevel, autoStop = true } = {}) {
         } else quietSince = null;
 
         // A suspended context reads flat: that says nothing about the room, so it is not "not heard".
-        if (!heard && now - startedAt >= NOT_HEARD_MS && audioContext?.state !== "suspended") {
+        if (!heard && now - startedAt >= notHeardMs && audioContext?.state !== "suspended") {
           notHeard = true;
           requestStop();
         }

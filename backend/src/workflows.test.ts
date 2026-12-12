@@ -598,7 +598,7 @@ test("W9: a solo correction changes Imran's last job; undo restores it", async (
   const t = await kit.login(...IMRAN);
   await kit.say(t, { text: S(2).latin });
   const r = await kit.say(t, { text: "Nahi, amount saat sau hai" });
-  assert.equal(r.reply?.en, "Job 42 (Sharma ji): amount changed from ₹450 to ₹700.");
+  assert.equal(r.reply?.en, "Job 8 (Sharma ji): amount changed from ₹450 to ₹700.");
   assert.equal(r.card?.kind === "saved" && r.card.job.total, 700);
   assert.equal(
     (await kit.say(t, { text: "hata do" })).reply?.en,
@@ -815,7 +815,7 @@ test("D1: a corrected work line loses its old pair", async () => {
   const kit = await makeKit();
   const t = await kit.login(...IMRAN);
   const first = (await jobsOf(kit, t)).find(
-    (j) => j.work?.en === "Replaced the socket",
+    (j) => j.work?.en === "Fixed the meter board at the shop",
   ) as JobSummary;
   const { db } = kit;
   const [u] = await db.query<{ id: number }>("SELECT id FROM job_update WHERE job_id = $1", [
@@ -831,7 +831,7 @@ test("D1: a corrected work line loses its old pair", async () => {
     hi: "socket aur plug badla",
     en: "socket aur plug badla",
   });
-  assert.ok(detail.timeline[0]?.transcript_t?.hi.includes("सॉकेट"), "the transcript keeps its pair");
+  assert.ok(detail.timeline[0]?.transcript_t?.hi.includes("मीटर"), "the transcript keeps its pair");
 });
 
 test("W9: the undo of a typed rename is refused once someone else renamed the same customer", async () => {
@@ -931,7 +931,7 @@ test("W10: the four tiles match the lists behind them, and the spoken counts mat
   const kit = await makeKit();
   const t = await kit.login(...MEENA);
   const jobs = await jobsOf(kit, t);
-  assert.equal(jobs.length, 47);
+  assert.equal(jobs.length, 19);
   const s = await summaryOf(kit, t);
   assert.deepEqual(ids(s.tiles.open), ids(jobs.filter((j) => j.status !== "completed")));
   assert.deepEqual(ids(s.tiles.overdue), ids(jobs.filter((j) => j.overdue)));
@@ -1087,26 +1087,24 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   const { kind, tiles, today, counts, pending_jobs, ...money } = s;
   assert.equal(kind, "solo");
   assert.deepEqual([counts.open, today.open], [tiles.open.length, tiles.open.length]); // the common part is there
-  // November (seeded 28 Nov): eleven jobs done, ₹13,550 received; pending: Mehta ji's ₹2,400, Bose ji's ₹1,400, Rane ji's
-  // ₹5,500 (a ₹7,500 bill with a ₹2,000 advance) and Joglekar ji's ₹1,500 (₹3,500 with ₹2,000 paid).
+  // November (seeded 28 Nov): two jobs done, ₹3,250 received; pending: Mehta ji's ₹2,400 and Rane ji's ₹5,500
+  // (a ₹7,500 bill with a ₹2,000 advance).
   assert.deepEqual(money, {
     month: "2026-11",
-    received: 13550,
-    pending: 10800,
-    jobs: 11,
+    received: 3250,
+    pending: 7900,
+    jobs: 2,
     weeks: [
-      { from: "2026-11-02", to: "2026-11-08", earned: 2850 },
-      { from: "2026-11-09", to: "2026-11-15", earned: 150 },
-      { from: "2026-11-16", to: "2026-11-22", earned: 11300 },
-      { from: "2026-11-23", to: "2026-11-29", earned: 6550 },
+      { from: "2026-11-02", to: "2026-11-08", earned: 0 },
+      { from: "2026-11-09", to: "2026-11-15", earned: 0 },
+      { from: "2026-11-16", to: "2026-11-22", earned: 1500 },
+      { from: "2026-11-23", to: "2026-11-29", earned: 1750 },
     ],
   });
   assert.deepEqual(
     pending_jobs.map((j) => [j.customer, j.customer_hi, j.total]),
     [
-      ["Joglekar ji", "जोगलेकर जी", 3500],
       ["Rane ji", "राणे जी", 7500],
-      ["Bose ji", "बोस जी", 1400],
       ["Mehta ji", "मेहता जी", 2400],
     ],
   );
@@ -1119,20 +1117,20 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
   assert.deepEqual(monday.weeks[3], { from: "2026-11-30", to: "2026-12-06", earned: 0 });
   assert.equal(monday.month, "2026-11");
   // 1 Dec 00:01 and 2 Dec: the first 7 days show the last 30 days, as Insights and Ask answer "this month"
-  const first = await at("2026-11-30T18:31:00.000Z"); // 2 Nov to 1 Dec: all of November's eleven
+  const first = await at("2026-11-30T18:31:00.000Z"); // 2 Nov to 1 Dec: both of November's jobs
   assert.deepEqual(
     [first.month, first.received, first.jobs, first.pending],
-    ["2026-12", 13550, 11, 10800],
+    ["2026-12", 3250, 2, 7900],
   );
-  const second = await at("2026-12-02T06:00:00.000Z"); // 3 Nov to 2 Dec: the job done on 2 Nov drops out
+  const second = await at("2026-12-02T06:00:00.000Z"); // 3 Nov to 2 Dec: the same two
   assert.deepEqual(
     [second.month, second.received, second.jobs, second.pending],
-    ["2026-12", 13100, 10, 10800],
+    ["2026-12", 3250, 2, 7900],
   );
   const eighth = await at("2026-12-08T06:00:00.000Z"); // the 8th: back to the calendar month
   assert.deepEqual(
     [eighth.month, eighth.received, eighth.jobs, eighth.pending],
-    ["2026-12", 0, 0, 10800],
+    ["2026-12", 0, 0, 7900],
   );
 });
 
@@ -1140,16 +1138,16 @@ test("W12: 'paise mil gaye' with no amount settles the customer's pending job, a
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
   const before = await jobsOf(kit, imran);
-  const bose = before.find(
-    (j) => j.customer === "Bose ji" && j.payment === "pending",
+  const mehta = before.find(
+    (j) => j.customer === "Mehta ji" && j.payment === "pending",
   ) as JobSummary;
-  for (const text of ["Bose ji ke paise mil gaye", "Bose ji ne paise de diye"]) {
+  for (const text of ["Mehta ji ke paise mil gaye", "Mehta ji ne paise de diye"]) {
     const r = await kit.say(imran, { text });
-    assert.equal(r.reply?.en, "Saved for Bose ji: payment note, ₹1,400 received.", text);
-    assert.equal(r.card?.kind === "saved" && r.card.job.id, bose.id, text);
+    assert.equal(r.reply?.en, "Saved for Mehta ji: payment note, ₹2,400 received.", text);
+    assert.equal(r.card?.kind === "saved" && r.card.job.id, mehta.id, text);
     assert.equal((await jobsOf(kit, imran)).length, before.length, `${text}: no new job`);
     assert.equal((await kit.say(imran, { text: "hata do" })).intent, "undo");
-    assert.equal((await jobsOf(kit, imran)).find((j) => j.id === bose.id)?.payment, "pending");
+    assert.equal((await jobsOf(kit, imran)).find((j) => j.id === mehta.id)?.payment, "pending");
   }
 });
 
@@ -1157,17 +1155,17 @@ test("W12, H5: 'paisa baaki' lists the jobs with payment pending and their sum",
   const kit = await makeKit();
   const imran = await kit.login(...IMRAN);
   const r = await kit.say(imran, { text: "Paisa baaki kiska hai" });
-  assert.equal(r.reply?.en, "4 jobs unpaid, ₹10,800 in all.");
+  assert.equal(r.reply?.en, "2 jobs unpaid, ₹7,900 in all.");
   assert.equal(r.card?.kind, "answer");
   if (r.card?.kind === "answer") {
     assert.deepEqual(
       [r.card.about?.kind, r.card.about?.total, r.card.about?.count],
-      ["pending", 10800, 4],
+      ["pending", 7900, 2],
     );
     const pending = (await soloSummary(kit, imran)).pending_jobs;
     assert.deepEqual(
       r.card.list.map((x) => [x.job_id, x.amount, x.payment, x.job?.customer_hi]),
-      pending.map((j) => [j.id, j.total, j.payment, j.customer_hi]), // two of them part paid
+      pending.map((j) => [j.id, j.total, j.payment, j.customer_hi]), // one of them part paid
     );
   }
 });
@@ -1194,7 +1192,7 @@ test("W12, H6: one tap marks a job received, once only, and Undo takes it back",
   );
   assert.equal(await updates(kit), (before ?? 0) + 1);
   const money = await soloSummary(kit, imran);
-  assert.deepEqual([money.received, money.pending], [15950, 8400]);
+  assert.deepEqual([money.received, money.pending], [3250, 5500]);
   const page = (await pageOf(kit, imran, mehta.number)).detail.timeline[0];
   assert.deepEqual(
     [page?.transcript, page?.transcript_t?.en, page?.amount_kind],

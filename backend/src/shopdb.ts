@@ -163,7 +163,7 @@ export type ShopDb = {
   // Money (P1 item 5) and the manager's summary
   /** The newest live job of an entry ("v" or "c" ref) that is completed, or whose payment is not yet received:
    * pending, or never said (design 5.4). */
-  newestJobOf(ref: string, which: "completed" | "pending"): Promise<number | null>;
+  newestJobOf(ref: string, which: "completed" | "pending" | "any"): Promise<number | null>;
   /** The customer's newest job made or completed on this India day, with whether a manager confirmed it. */
   todayJobOf(customerId: number): Promise<{ id: number; confirmed: boolean } | null>;
   /** The jobs of a vehicle ("v" ref) or a customer ("c" ref or id) with money still due, oldest first. */
@@ -1266,7 +1266,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const rows = await db.query<{ id: number }>(
         `SELECT id FROM job
           WHERE shop_id = $1 AND ${column} = $2 AND deleted_at IS NULL
-            AND ${which === "completed" ? "status = 'completed'" : "payment IS DISTINCT FROM 'received'"}
+            AND ${which === "completed" ? "status = 'completed'" : which === "any" ? "TRUE" : "payment IS DISTINCT FROM 'received'"}
           ORDER BY id DESC LIMIT 1`,
         [shopId, id],
       );

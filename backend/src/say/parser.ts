@@ -42,6 +42,7 @@ import {
   HONORIFICS,
   IN_PROGRESS,
   ITEM_NOISE,
+  LABOUR,
   LEFTOVER_WORDS,
   LOSS_FILLER,
   LOSS_WORDS,
@@ -76,6 +77,7 @@ import {
   SET_TO,
   SPENT_LEAD,
   SPENT_TAIL,
+  STATED_BEFORE,
   STATUS_Q,
   THINGS,
   TODAY_Q,
@@ -797,6 +799,15 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
           matchAt(tokens, i, FULL_PAID) > 0);
       const selfPending = pen > 0 && matchAt(tokens, i, PENDING_SELF) > 0;
       if (selfPending)
+        return { payment: "pending" as const, at: { start: i, end: i + len }, context };
+      // "fan lagaya, 800, pending": a clause of nothing but the cue, right after the amount's own clause
+      if (
+        pen > rec &&
+        typeof c === "number" &&
+        typeof home === "number" &&
+        c === home + 1 &&
+        idx.length <= len + 1
+      )
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
       if (notPaid && (follows || context.length > 0 || selfPay))
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
@@ -1621,6 +1632,61 @@ function read(raw: string, ctx: ParseCtx) {
   const startsNahi = matchAt(tokens, 0, CORRECTION_START) > 0;
   // A cost is never the price: it leaves the numbers before the amounts are picked. A correction has none.
   // Several tasks with their own costs, prices and a total: read as a whole, or held when they cannot be told apart.
+  // "labour 500, parts 300, received 1000": labour said bare is a cost when a separate amount is also said; alone, or
+  // as "labour charge 500" / "meri mazdoori 500", it is the income. A cost reads as "parts" to every reader below.
+  if (!startsNahi) {
+    const mine = new Set(["meri", "mera", "my", "मेरी", "मेरा"]);
+    const lab = nums.filter(
+      (n) =>
+        matchAt(tokens, n.start - 1, LABOUR) === 1 &&
+        !mine.has(tokens[n.start - 2]?.norm ?? "") &&
+        // a pending or received word after the number says the labour is money due or paid
+        !(
+          tokens[n.end]?.clause === tokens[n.start]?.clause &&
+          (matchAt(tokens, n.end, PENDING) > 0 || matchAt(tokens, n.end, RECEIVED) > 0)
+        ),
+    );
+    if (lab.length > 0) {
+      const rest = nums.filter((n) => !lab.includes(n));
+      // a separate amount said as charged, billed, total, received or pending: a price alone ("pipe 200") is not one
+      const stated = (n: Num) => {
+        const k = n.end + matchAt(tokens, n.end, CURRENCY);
+        const near = (i: number, list: readonly Phrase[]) =>
+          matchAt(tokens, i, list) > 0 && tokens[i]?.clause === tokens[n.start]?.clause;
+        return (
+          matchAt(tokens, n.start - 1, TOTAL_WORDS) === 1 ||
+          matchAt(tokens, n.start - 1, STATED_BEFORE) === 1 ||
+          matchAt(tokens, n.start - 1, PENDING) === 1 ||
+          near(k, RECEIVED) ||
+          near(k, PENDING) ||
+          near(k, TOOK)
+        );
+      };
+      // every other price must be stated: "clutch 3500, labour 500, total 4000" has labour inside the total, not a cost
+      const loose = rest.filter(
+        (n) =>
+          mayBeMoney(tokens, n, ctx, { newJob: newJob !== null, labelEnds: tg.labelEnds }) &&
+          !readCosts(tokens, rest, tg.remove).some((c) => c.num === n),
+      );
+      const priceds = loose.length > 0 && loose.every(stated) ? loose : [];
+      if (priceds.length > 0)
+        for (const n of lab)
+          tokens[n.start - 1] = { ...(tokens[n.start - 1] as Tok), text: "parts", norm: "parts" };
+    }
+  }
+  // "cost 300", "kharcha 300", "material 300" starting a clause: the parts cost, said bare (mid-clause "TV cost 100" is an item)
+  if (!startsNahi)
+    for (const n of nums) {
+      const w = tokens[n.start - 1];
+      if (
+        w &&
+        ["cost", "कॉस्ट", "kharcha", "kharch", "खर्चा", "खर्च"].includes(w.norm) &&
+        tokens[n.start - 2]?.clause !== w.clause &&
+        // "cost 800 kar do" alone is the older set-the-cost reading; beside other money or words it is a cost
+        (n.start - 1 > 0 || nums.some((x) => x !== n && x.value >= 50))
+      )
+        tokens[n.start - 1] = { ...w, text: "parts", norm: "parts" };
+    }
   let multi = startsNahi ? null : readTasks(tokens, nums, tg.remove);
   let costs = multi ? multi.costs : startsNahi ? [] : readCosts(tokens, nums, tg.remove);
   const loss = startsNahi || multi ? undefined : readLoss(tokens, nums);
@@ -1887,6 +1953,21 @@ function read(raw: string, ctx: ParseCtx) {
         ? { payment: "received" as const, at: { start: 0, end: 0 }, context: [] as number[] }
         : null;
   }
+  // "baaki 800", "pending 800": the one amount said after its pending word is money owed, never paid by default
+  const only = amounts[0];
+  if (
+    pay === null &&
+    split === null &&
+    amounts.length === 1 &&
+    only &&
+    matchAt(tokens, only.start - 1, PENDING) === 1 &&
+    tokens[only.start - 1]?.clause === tokens[only.start]?.clause
+  )
+    pay = {
+      payment: "pending" as const,
+      at: { start: only.start - 1, end: only.start },
+      context: [] as number[],
+    };
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day
@@ -2254,16 +2335,20 @@ const SLIP =
  */
 export function normHeard(input: string): string {
   const text = input.replace(SAATH_LAGE, "$1 60 ");
-  return text
-    .replace(SLIP, (all, n: string, rest: string) => {
-      const bill = Number((text.match(BILL_SAID)?.[1] ?? "0").replaceAll(",", ""));
-      const got = Number(n);
-      return bill > 0 && got > bill && got % 10 === 0 && got / 10 >= 100 && got / 10 <= bill
-        ? `${got / 10}${rest}`
-        : all;
-    })
-    .replace(/(\d{1,2})\.(\d{3})(?!\d)/g, "$1$2")
-    .replace(/काबिल/g, "का बिल");
+  return (
+    text
+      .replace(SLIP, (all, n: string, rest: string) => {
+        const bill = Number((text.match(BILL_SAID)?.[1] ?? "0").replaceAll(",", ""));
+        const got = Number(n);
+        return bill > 0 && got > bill && got % 10 === 0 && got / 10 >= 100 && got / 10 <= bill
+          ? `${got / 10}${rest}`
+          : all;
+      })
+      .replace(/(\d{1,2})\.(\d{3})(?!\d)/g, "$1$2")
+      .replace(/काबिल/g, "का बिल")
+      // "billed 2000" says the bill like "bill 2000" does, to every reader
+      .replace(/(?<![\p{L}\p{N}])billed(?![\p{L}\p{N}])/giu, "bill")
+  );
 }
 
 export function parse(text: string, ctx: ParseCtx): Understood {

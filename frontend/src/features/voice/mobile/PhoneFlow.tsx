@@ -131,7 +131,7 @@ export default function PhoneFlow({
   const left = Math.max(0, Math.min(30, voice.secondsLeft ?? 0));
   const level = Math.max(0, Math.min(1, Number(voice.levels?.at?.(-1) ?? 0)));
   const labels: Record<number, string> = {
-    1: t("m.voice.listening"),
+    1: voice.follow ? t(`rd.fl.${voice.follow}`) : t("m.voice.listening"),
     2: t("rd.voice.understanding"),
     3: t("rd.voice.reading"),
     4: held?.review || held?.busy ? held.title : t("rd.voice.check"),

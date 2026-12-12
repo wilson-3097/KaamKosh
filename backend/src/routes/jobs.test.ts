@@ -47,7 +47,7 @@ test("a manager sees the whole shop, open jobs first, and job 141 as seeded", as
   const kit = await makeKit();
   const token = await kit.login(...MEENA);
   const list = await jobs(kit, token);
-  assert.equal(list.length, 47);
+  assert.equal(list.length, 19);
   assert.ok(list.slice(0, 9).every((j) => j.status !== "completed"));
   assert.ok(list.slice(9).every((j) => j.status === "completed"));
   const j141 = list.find((j) => j.number === 141);
@@ -109,13 +109,13 @@ test("a row carries its latest work line, latest activity and who confirmed it (
   const j135 = list.find((j) => j.number === 135);
   assert.deepEqual(j135?.work, { hi: "गाड़ी बंद हो जाती है", en: "The vehicle keeps stalling" });
   for (const j of list) assert.ok(j.at.endsWith("Z"), `job ${j.number}`);
-  const j117 = list.find((j) => j.number === 117);
-  assert.deepEqual([j117?.confirmed_by, j117?.confirmed_by_hi], ["Meena", "मीना"]);
-  assert.ok(j117?.confirmed_at && j117.completed_at && j117.confirmed_at > j117.completed_at);
-  assert.equal(j117?.at, j117?.completed_at);
+  const j120 = list.find((j) => j.number === 120);
+  assert.deepEqual([j120?.confirmed_by, j120?.confirmed_by_hi], ["Meena", "मीना"]);
+  assert.ok(j120?.confirmed_at && j120.completed_at && j120.confirmed_at > j120.completed_at);
+  assert.equal(j120?.at, j120?.completed_at);
 
   const imran = await jobs(kit, await kit.login(...IMRAN));
-  assert.deepEqual(imran[0]?.work, { hi: "इन्वर्टर चाहिए", en: "Needs an inverter" }); // Patil ji, the newest
+  assert.deepEqual(imran[0]?.work, { hi: "इन्वर्टर चाहिए", en: "Needs an inverter" }); // Deshmukh ji, the newest
   assert.ok(imran.every((j) => j.work !== null && j.confirmed_by === null));
 });
 
@@ -130,7 +130,7 @@ test("overdue, confirmed, due and completed_at read as the design says", async (
     [136, 139],
   );
   for (const j of list) {
-    assert.equal(j.confirmed, j.number >= 97 && j.number <= 132, `job ${j.number}`);
+    assert.equal(j.confirmed, j.number < 133, `job ${j.number}`);
     if (j.due) assert.match(j.due, /^\d{4}-\d\d-\d\d$/);
     assert.ok(j.completed_at === null || j.completed_at.endsWith("Z"));
   }
@@ -150,7 +150,7 @@ test("at the next India midnight, the jobs due today become overdue", async () =
 test("the day Imran's jobs are listed newest first with no vehicle or assignee", async () => {
   const kit = await makeKit();
   const list = await jobs(kit, await kit.login(...IMRAN));
-  assert.equal(list.length, 41);
+  assert.equal(list.length, 7);
   assert.ok(list.every((j) => j.vehicle === null && j.assignee === null));
   const numbers = list.map((j) => j.number);
   assert.deepEqual(
@@ -208,7 +208,7 @@ test("a deleted job leaves the list and its page is a 404", async () => {
   const token = await kit.login(...MEENA);
   const id = await idOf(kit, token, 141);
   await kit.db.query("UPDATE job SET deleted_at = now(), deleted_by = 1 WHERE id = $1", [id]);
-  assert.equal((await jobs(kit, token)).length, 46);
+  assert.equal((await jobs(kit, token)).length, 18);
   assert.equal((await get(kit, token, `/api/jobs/${id}`)).statusCode, 404);
 });
 
@@ -416,9 +416,9 @@ test("a technician sees only the jobs they are involved in; a manager sees all; 
   const mine = await jobs(kit, raju);
   const all = await jobs(kit, meena);
   assert.ok(mine.some((j) => j.id === madeId));
-  assert.equal(all.length, 48);
+  assert.equal(all.length, 20);
   // seeded: given to Raju, or with an update of his, plus the one he created
-  assert.equal(mine.length, 20);
+  assert.equal(mine.length, 9);
   assert.ok(mine.every((j) => all.some((a) => a.id === j.id)));
   const rows = await kit.db.query<{ id: number }>(
     `SELECT j.id FROM job j WHERE j.shop_id = (SELECT shop_id FROM "user" WHERE phone = $1)
@@ -431,7 +431,7 @@ test("a technician sees only the jobs they are involved in; a manager sees all; 
   assert.deepEqual(mine.map((j) => j.id).sort(), rows.map((r) => r.id).sort());
   const res = await get(kit, raju, "/api/jobs");
   const counts = (JSON.parse(res.body) as { counts: { all: number; mine: number } }).counts;
-  assert.equal(counts.all, 20);
+  assert.equal(counts.all, 9);
   // search never reaches a job that is not theirs
   const outsider = all.find((j) => !mine.some((m) => m.id === j.id)) as JobSummary;
   const found = (await get(kit, raju, `/api/jobs?q=${outsider.number}`)).body;

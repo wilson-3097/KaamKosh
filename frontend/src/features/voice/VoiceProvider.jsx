@@ -17,6 +17,7 @@ import "@/features/voice/HandsFreeModal.css";
 import HandsFreeModal from "@/features/voice/HandsFreeModal.tsx";
 import { handsStatusKey } from "@/features/voice/handsWords.js";
 import { holdMic, micHeld, onMicHold } from "@/features/voice/micHold.js";
+import { replyId } from "@/features/voice/replyLook.js";
 import { phoneSurface, surfaceKind } from "@/features/voice/surface.js";
 import { undoShortcut } from "@/features/voice/undoKey.ts";
 import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
@@ -110,6 +111,9 @@ const WAKE_RETRY_MS = 1000;
 const WAKE_HEALTHY_MS = 30000; // a listener that lived this long before failing starts the count again
 const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser to end
 const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
+const FOLLOW_MAX = 2; // follow-up listens in a row after one thing the person did, then the buttons stay
+const FOLLOW_SILENCE_MS = 6000; // no speech this long ends a follow-up listen, the screen as it was
+const FOLLOW_MISSES = new Set(["not_heard", "not_understood", "network"]); // replies after which the mic reopens by itself
 
 const LOCAL_LINES = {
   network: "reply.network",
@@ -326,6 +330,12 @@ export function VoiceProvider({
   const [draft, setDraft] = useState(null);
   const draftSeq = useRef(0);
   const heldMemo = useRef(null); // the read-back last shown: { id, startedAt, review, response }, for a server that says it still waits
+  const followCount = useRef(0); // follow-up listens since the person last tapped, typed or said the wake phrase
+  const followPrev = useRef(null); // the screen a follow-up listen replaced, put back when nothing is said
+  const micUsed = useRef(false); // a recording really opened on this page load (a browser that cannot report the permission)
+  const [followKind, setFollowKind] = useState(null); // the follow-up listen on: "correct" | "answer" | "again"
+  const followForced = useRef(false); // the wake listener heard a change but cannot be trusted with the words: record it
+  const [followNudge, setFollowNudge] = useState(0); // a reason to look again at whether a follow-up listen is due
   const turnSeen = useRef(false); // the turn has left idle at least once (idle also precedes the first listen)
   const [pageVisible, setPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState !== "hidden",
@@ -995,13 +1005,40 @@ export function VoiceProvider({
         else startPeek();
       };
 
+      const follow = options?.follow ?? null;
+      setFollowKind(follow);
+      // Nothing was said in a follow-up listen: no error card, the screen it replaced comes back as it was.
+      const missed = () => {
+        if (!follow) {
+          failWith("not_heard");
+          return;
+        }
+        followCount.current = FOLLOW_MAX;
+        const prev = followPrev.current;
+        const memo = heldMemo.current;
+        if (prev?.held && heldRef.current && memo) {
+          // The same read-back, the same time left (never more than the server's sweep allows).
+          const sweep = SERVER_SWEEP_MS - (Date.now() - memo.startedAt) - 1000;
+          restoreHeld(memo, Math.max(0, Math.min(prev.held.msLeft, sweep)));
+        } else if (prev?.response) dispatch({ type: "reply", response: prev.response });
+        else if (prev?.localError)
+          dispatch({
+            type: "fail",
+            error: prev.localError,
+            waitMinutes: prev.waitMinutes,
+            waitSeconds: prev.waitSeconds,
+          });
+        else dispatch({ type: "cancel" });
+      };
       const inner = all[kind].start({
+        ...(follow ? { notHeardMs: FOLLOW_SILENCE_MS } : {}),
         // The browser's own recognition needs a language: the screen's. A recording is sent without one and the
         // server hears whichever language was spoken.
         lang: options?.lang ?? recognitionTag(live.current.lang),
         onStart: () => {
           if (session.current !== current) return;
           current.started = true;
+          micUsed.current = true;
           // A tap turn is drawn by the HandsFreeModal like a wake turn, from the moment the mic is really open.
           if (options?.tap) {
             turnSeen.current = false;
@@ -1070,7 +1107,7 @@ export function VoiceProvider({
               result.heard === false ||
               (typeof result.durationMs === "number" && result.durationMs < MIN_CLIP_MS)
             ) {
-              failWith("not_heard");
+              missed();
               return;
             }
             // A clip over the server's limit would only be refused: say so here.
@@ -1088,7 +1125,7 @@ export function VoiceProvider({
           const text = String(result?.text ?? "").trim();
           if (text && isStopCommand(text)) noteStopped();
           else if (text) send({ source: "device_speech", text }, text, current.context);
-          else failWith("not_heard");
+          else missed();
         },
         (error) => {
           if (session.current !== current || mine !== run.current) {
@@ -1110,15 +1147,16 @@ export function VoiceProvider({
           else if (code === "network") {
             lastAction.current = null;
             failWith("network");
-          } else failWith("not_heard");
+          } else missed();
         },
       );
     },
-    [send, failWith, blockMic, clearWords, noteStopped, rearm],
+    [send, failWith, blockMic, clearWords, noteStopped, rearm, restoreHeld],
   );
 
   const startListening = useCallback(async () => {
     explainFor.current = null;
+    followCount.current = 0;
     unlock(true); // still inside the tap: unlocks the voice (on iPhones too)
     const { state: now, engineKind: kind, capabilities: caps } = live.current;
     if (!kind || session.current) return;
@@ -1242,6 +1280,7 @@ export function VoiceProvider({
       if (!text || live.current.state.phase === "thinking")
         return Promise.resolve({ ok: false, skipped: true });
       unlock();
+      followCount.current = 0;
       setHandsTurnOn(false);
       closeOpenMic();
       return send({ source: "typed", text }, text, undefined, { draft: true });
@@ -1253,6 +1292,7 @@ export function VoiceProvider({
     (choice) => {
       if (!choice || live.current.state.phase === "thinking") return;
       unlock();
+      followCount.current = 0;
       setHandsTurnOn(false);
       // A choice while the mic is open ends that turn first, or the mic button and the wake listener stay dead.
       closeOpenMic();
@@ -1271,6 +1311,7 @@ export function VoiceProvider({
 
   const undo = useCallback(() => {
     if (live.current.state.phase === "thinking") return;
+    followCount.current = 0;
     setHandsTurnOn(false);
     closeOpenMic();
     live.current.speech.stopSpeaking();
@@ -1449,6 +1490,7 @@ export function VoiceProvider({
         if (outcome !== "cancelled") return;
       }
       editingHeard.current = false;
+      followCount.current = 0;
       send({ source: "typed", text }, text, turnContext);
     },
     [runHeld, send],
@@ -1824,6 +1866,7 @@ export function VoiceProvider({
             return;
           }
           turnSeen.current = false;
+          followCount.current = 0;
           setTurnVia("wake");
           setHandsTurnOn(true);
           live.current.speech.stopSpeaking();
@@ -1870,16 +1913,12 @@ export function VoiceProvider({
             return;
           }
           if (live.current.engineKind === "recorder") {
-            const result = await handsFns.current.runHeld("cancel");
-            if (result !== "cancelled") {
-              // The cancel did not go through: the read-back (or a save that may have happened) is not repeated.
-              rearm();
-              return;
-            }
-            turnSeen.current = false;
-            setTurnVia("wake");
-            setHandsTurnOn(true);
-            acknowledge("voice.sayAgain", handle);
+            // The browser's words are not trusted, but the read-back stays held: the follow-up listen opens the
+            // recorder (no tap) and the server hears the correction against the draft.
+            followCount.current = 0;
+            followForced.current = true;
+            setFollowNudge((n) => n + 1);
+            rearm();
             return;
           }
           const turnContext = live.current.state.context;
@@ -1935,6 +1974,87 @@ export function VoiceProvider({
       setWakeLive(false);
     };
   }, [handsMode, audible, lang, wakeKick]);
+
+  // Follow-up listen: after the app has said something that needs an answer, the mic opens by itself (no tap, with or
+  // without hands-free): a read-back that waits (a correction, "haan", "nahi"), a question, a miss. It opens only once the
+  // voice is really gone plus a beat, never under sound, only where the microphone is already allowed.
+  const reviewHeld = reviewRequired;
+  const missId =
+    state.phase === "reply"
+      ? replyId({ response: state.response, localError: state.localError, ending: state.ending })
+      : null;
+  const followWanted = heldWaiting
+    ? reviewHeld
+      ? "answer"
+      : "correct"
+    : state.phase === "reply" && !state.ending && state.response?.card?.kind === "question"
+      ? "answer"
+      : state.phase === "reply" && FOLLOW_MISSES.has(missId)
+        ? "again"
+        : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new reply (state.response, localError, heldId) is a new chance
+  useEffect(() => {
+    if (!followWanted || audible || rbState === "preparing" || rbState === "blocked") return;
+    if (!signedIn || !pageVisible || state.micBlocked || micHeldNow || !engineKind) return;
+    if (followCount.current >= FOLLOW_MAX) return;
+    // Hands-free already listens for "haan" / "nahi" / a change while a read-back waits: it asks for the recorder itself.
+    if (heldWaiting && handsMode === "cancel" && !followForced.current) return;
+    let on = true;
+    const sounding = () => {
+      const voice = live.current.speech;
+      return voice.isAudible ? voice.isAudible() : (voice.isSpeaking?.() ?? false);
+    };
+    const timer = setTimeout(async () => {
+      if (sounding() || session.current || prompting.current) return;
+      prompting.current = true; // the wake listener does not start under the follow-up
+      try {
+        const caps = live.current.capabilities;
+        const permission = (await caps.micPermission?.()) ?? "unknown";
+        // A browser that cannot report the permission (iPhone Safari) is trusted once a recording has opened here.
+        const allowed = permission === "granted" || (permission === "unknown" && micUsed.current);
+        if (!on || !allowed || sounding() || session.current) return;
+        const wake = wakeHandle.current;
+        wake?.stop();
+        await settled(wake?.stopped, WAKE_STOP_WAIT_MS);
+        if (!on || sounding() || session.current) return;
+        const now = live.current.state;
+        followPrev.current = {
+          held: now.held ? { msLeft: now.held.msLeft } : null,
+          response: now.response,
+          localError: now.localError,
+          waitMinutes: now.waitMinutes,
+          waitSeconds: now.waitSeconds,
+        };
+        followCount.current += 1;
+        followForced.current = false;
+        open(live.current.engineKind, { follow: followWanted });
+      } finally {
+        prompting.current = false;
+        rearm();
+      }
+    }, WAKE_AFTER_SPEECH_MS);
+    return () => {
+      on = false;
+      clearTimeout(timer);
+    };
+  }, [
+    followWanted,
+    audible,
+    rbState,
+    signedIn,
+    pageVisible,
+    state.micBlocked,
+    micHeldNow,
+    engineKind,
+    followNudge,
+    handsMode,
+    heldWaiting,
+    heldId,
+    state.response,
+    state.localError,
+    open,
+    rearm,
+  ]);
 
   // The turn ends when the loop goes back to idle after having left it (not on the idle before the first listen).
   useEffect(() => {
@@ -2088,6 +2208,9 @@ export function VoiceProvider({
         !["permission", "answer", "message", "question"].includes(surfaceKind(state) ?? ""),
       handsVia: turnVia,
       partial,
+      // The listening on show is a follow-up listen the app opened by itself: "correct" (a read-back waits), "answer"
+      // (a question) or "again" (a miss), else null. The screens word it.
+      follow: state.phase === "listening" ? followKind : null,
       // Where the words of the turn come from: "live" (the server's live words), "preview" (the browser's recogniser,
       // desktop) or "off" (words appear after the server has heard). `micEngine`: "recorder" | "recognition" | null.
       liveWords: state.phase === "listening" ? liveWords : "off",
@@ -2153,6 +2276,7 @@ export function VoiceProvider({
       handsTurnOn,
       turnVia,
       partial,
+      followKind,
       liveWords,
       engineKind,
       draft,

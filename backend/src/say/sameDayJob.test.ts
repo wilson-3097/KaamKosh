@@ -240,7 +240,7 @@ test("solo: money words on the added sentence: received now, or still due", asyn
     ["Verma ji ka TV bhi theek kiya, 300 lage, 500 liye", 1500, 1500],
     ["Verma ji ka TV bhi theek kiya, 300 lage, 500 mil gaye", 1500, 1500],
     ["Verma ji ka TV bhi theek kiya, 300 lage, 500 mile", 1500, 1500],
-    ["Verma ji ka TV bhi theek kiya, 300 lage, 500 lunga", 1500, 1000],
+    ["Verma ji ka TV bhi theek kiya, 300 lage, 500 lunga", 1500, 1500], // no pending cue: the 500 is received too (default paid)
     ["Verma ji ka TV bhi theek kiya, 300 lage, 500 baaki", 1500, 1000],
   ];
   for (const [text, total, paid] of cases) {

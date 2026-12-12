@@ -23,6 +23,9 @@ const FIGURE = new RegExp(`₹|\\d[\\d,]*(?:\\.\\d+)?\\s*${UNITS}|${BILL}`, "iu"
 const NUMBERISH =
   /\d|(?<![\p{L}\p{M}])(?:sau|hazaar|hazar|lakh|thousand|hundred|rupees?|rupaye|सौ|हज़ार|हजार|लाख|रुपये|रुपए)/iu;
 
+// "received" / "pending" said on its own as a clause ("work done, ₹800 charged, received"): the default-paid read-back
+const STATUS_ONLY = /^(?:received|pending|मिले|मिला|बाकी|ಬಂದಿದೆ|ಬಾಕಿ|পাওয়া গেছে|বাকি|வந்தது|பாக்கி)$/iu;
+
 /** The clauses of a sentence, each with the separator that came before it (commas inside brackets do not split). */
 function clauses(body: string): { sep: string; text: string }[] {
   const out: { sep: string; text: string }[] = [];
@@ -58,7 +61,9 @@ export function stripMoney(text: string, rowText = false): string {
     .map((sentence) => {
       if (!says(sentence)) return sentence;
       const end = /[.।!?]$/.exec(sentence)?.[0] ?? "";
-      const kept = clauses(end ? sentence.slice(0, -1) : sentence).filter((c) => !says(c.text));
+      const kept = clauses(end ? sentence.slice(0, -1) : sentence).filter(
+        (c) => !says(c.text) && !STATUS_ONLY.test(c.text.trim()),
+      );
       if (kept.length === 0) return "";
       const body = kept.map((c, i) => (i === 0 ? c.text : `${c.sep}${c.text}`)).join("");
       return `${body.trim()}${end}`;

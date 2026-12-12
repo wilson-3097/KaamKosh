@@ -387,7 +387,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
       if (open && answer === "no") input.declined = r30(open.text_hi);
       else if (open && answer !== null && answer !== "no") {
         Object.assign(input, {
-          text: open.text,
+          text:
+            typeof answer === "object" && "text" in answer && answer.text ? answer.text : open.text,
           source: "choice",
           screen: open.screen,
           // as a tap sends it: a job choice fixes its job; "naya job" sends no job, or the page's job would win

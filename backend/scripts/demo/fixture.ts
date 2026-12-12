@@ -168,7 +168,7 @@ export const LINES: readonly Line[] = [
     kind: "say",
     intent: "ask_count",
     said: ["kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "4 jobs unpaid, ₹9,300",
+    reply: "2 jobs unpaid, ₹6,400",
     delta: NONE,
   },
   {
@@ -176,7 +176,7 @@ export const LINES: readonly Line[] = [
     who: "imran",
     kind: "ask",
     said: ["kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "₹9,300 pending, on 4 jobs",
+    reply: "₹6,400 pending, on 2 jobs",
   },
   {
     id: "I-8 last month",
@@ -233,8 +233,8 @@ export const LINES: readonly Line[] = [
     kind: "say",
     intent: "update_job",
     said: [
-      "Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga",
-      "वर्मा जी के यहां फैन के 400 लगे मिक्सर के 250 लगे स्विच के 60 लगे गीजर के 900 लगे 2500 लूंगा",
+      "Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga, baaki",
+      "वर्मा जी के यहां फैन के 400 लगे मिक्सर के 250 लगे स्विच के 60 लगे गीजर के 900 लगे 2500 लूंगा बाकी",
     ],
     job: { find: ["Verma", "V"], expect: { total: 2500, cost_items: 1610, n_cost: 4 } },
     delta: D(1, 2, 4, 1),
@@ -250,7 +250,7 @@ export const LINES: readonly Line[] = [
     kind: "say",
     intent: "ask_count",
     said: ["kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "5 jobs unpaid, ₹11,800",
+    reply: "3 jobs unpaid, ₹8,900",
     delta: NONE,
   },
   {
@@ -258,7 +258,7 @@ export const LINES: readonly Line[] = [
     who: "imran",
     kind: "ask",
     said: ["kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "₹11,800 pending, on 5 jobs",
+    reply: "₹8,900 pending, on 3 jobs",
   },
   {
     id: "I-10 history",

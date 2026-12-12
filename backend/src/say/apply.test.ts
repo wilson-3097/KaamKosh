@@ -124,7 +124,7 @@ test("solo: Imran's work line makes a finished job under Sharma ji", async () =>
   );
   assert.deepEqual(
     [out.card.job.status, out.card.job.total, out.card.job.payment, out.card.job.number],
-    ["completed", 450, "received", 42],
+    ["completed", 450, "received", 8],
   );
   assert.equal(out.change?.made_job, true);
   assert.equal(out.change?.kind, "update");
@@ -152,7 +152,7 @@ test("solo: a new customer is created, no customer is allowed, a said status win
     w.solo,
     nowOf(w),
   );
-  assert.equal(a.reply.en, "Saved for Reddy ji: work done, ₹200 charged.");
+  assert.equal(a.reply.en, "Saved for Reddy ji: work done, ₹200 charged, received.");
   assert.equal(
     (
       await w.kit.db.query<{ n: number }>(
@@ -181,7 +181,7 @@ test("solo: a new customer is created, no customer is allowed, a said status win
   );
   if (c.card.kind === "saved") {
     assert.equal(c.card.job.status, "in_progress");
-    assert.equal(c.card.job.number, 44, "numbers follow: 42, 43, 44");
+    assert.equal(c.card.job.number, 10, "numbers follow: 8, 9, 10");
   }
   const after = await counts(w);
   assert.equal(Number(after?.j) - Number(before?.j), 3);
@@ -240,7 +240,7 @@ test("team: a finding, then the work, then a payment note on job 141", async () 
   const b = await applyUpdate(said(WORK), found, req(w, "Raju", "work"), [], w.team, nowOf(w));
   assert.equal(
     b.reply.en,
-    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, completed.",
+    "Saved on job 141 (Sharma ji, Swift): work done, ₹1,500 charged, received, completed.",
   );
   const row = await jobRow(w, id);
   assert.deepEqual([row?.status, row?.total], ["completed", 1500]);
@@ -473,7 +473,7 @@ test("history: a solo customer, before and after a save", async () => {
   const found: Found = { kind: "customer", customer_id: await sharmaId(w.solo), new_name: null };
   const a = await applyHistory(emptyUnderstood("ask_history"), found, w.solo);
   assert.equal(a.reply.en, "2 earlier jobs. The last one is read out.");
-  assert.ok(a.reply.hi.endsWith("पंखे का रेगुलेटर बदला।"), a.reply.hi);
+  assert.ok(a.reply.hi.endsWith("स्विचबोर्ड की वायरिंग ठीक की।"), a.reply.hi);
   await applyUpdate(said(IMRAN_LINE), found, req(w, "Imran", "x"), [], w.solo, nowOf(w));
   assert.equal(
     (await applyHistory(emptyUnderstood("ask_history"), found, w.solo)).reply.en,
@@ -625,7 +625,7 @@ test("undo: a solo save removes its job, the customer stays, the history count d
   );
   const out = await applyUndo(last, req(w, "Imran", "hata do"), w.solo, nowOf(w));
   assert.equal(out.reply.en, "Removed the last change on Sharma ji.");
-  assert.equal((await w.solo.listJobs()).length, 41);
+  assert.equal((await w.solo.listJobs()).length, 7);
   assert.equal(
     (
       await applyHistory(

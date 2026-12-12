@@ -3,13 +3,7 @@ import { after, test } from "node:test";
 import type { Hisaab } from "@kaamkosh/shared/types";
 import type { Db } from "../db.ts";
 import { recomputeJob, workTypeOf } from "../recompute.ts";
-import {
-  giveTo,
-  IMRAN_OLD_CUSTOMERS,
-  imranOldJobs,
-  type OldJob,
-  shopOldJobs,
-} from "../seedHistory.ts";
+import { type OldJob, shopOldJobs } from "../seedHistory.ts";
 import { closeTestDb, IST_NOON, type Kit, makeKit } from "../testkit.ts";
 import { addDays, istDay, istDayStartUtc } from "../time.ts";
 import { addMonths, hisaab, metrics, monthDays } from "./metrics.ts";
@@ -386,42 +380,20 @@ const recent = (
 
 // seed.ts, IMRAN_JOBS, by hand: days ago, amount, work type, customer, cost (seedHistory.ts), payment
 const IMRAN_RECENT: Rec[] = [
-  recent(53, 850, "appliance", "Mehta ji", 300),
-  recent(48, 1200, "switch_socket", "Yadav ji", 350),
-  recent(42, 900, "wiring", "Sharma ji"),
-  recent(37, 600, "inverter_battery", "Bose ji", 5200),
-  recent(31, 250, "fan", "Nair ji"),
-  recent(26, 450, "mcb_fuse", "Rao ji", 180),
-  recent(21, 2400, "wiring", "Mehta ji", 2900, "pending"),
-  recent(16, 150, "lights", "Yadav ji"),
-  recent(12, 1800, "switch_socket", "Gupta ji"),
-  recent(9, 1400, "fan", "Bose ji", 500, "pending"),
-  recent(8, 7800, "inverter_battery", "Kapadia ji", 5400),
-  recent(6, 300, "fan", "Sharma ji", 450),
+  recent(165, 300, "fan", "Sharma ji", 450),
+  recent(100, 1800, "switch_socket", "Gupta ji"),
+  recent(38, 2400, "wiring", "Mehta ji", 2900, "pending"),
+  recent(6, 1500, "wiring", "Sharma ji", 300),
   recent(5, 1750, "fan", "Dalal ji", 2260), // three tasks, each with its cost; the geyser ran at a loss
-  { ...recent(4, 3500, "wiring", "Joglekar ji", 1600, "pending"), paid: 2000 }, // part paid
   { ...recent(5, 7500, "wiring", "Rane ji", null, "pending"), paid: 2000, open: true }, // advance on a job still going
-  recent(3, 200, "switch_socket", "Nair ji"),
-  recent(2, 1100, "wiring", "Mehra ji"),
 ];
-// seed.ts, jobs 117 to 134, by hand: days ago, amount, work type, technician, cost (seedHistory.ts)
+// seed.ts, the finished jobs of Meena's shop (120 to 134), by hand: days ago, amount, work type, technician, cost (seedHistory.ts)
 const SHOP_RECENT: Rec[] = [
-  recent(54, 900, "engine_oil", "Raju"),
-  recent(50, 1400, "brakes", "Salim", 600),
-  recent(47, 3200, "battery_electrical", "Deepak", 9500),
   recent(44, 1100, "engine_oil", "Raju"),
-  recent(40, 650, "chain_tyres", "Salim"),
-  recent(37, 400, "clutch_gears", "Deepak"),
-  recent(34, 2400, "chain_tyres", "Raju", 1500),
   recent(30, 750, "battery_electrical", "Salim"),
-  recent(27, 1800, "other", "Deepak", 700),
-  recent(24, 500, "other", "Raju"),
-  recent(20, 350, "other", "Salim", 120),
   recent(17, 3600, "clutch_gears", "Deepak"),
   recent(14, 1200, "engine_oil", "Raju", 300),
   recent(10, 700, "other", "Salim", 1400),
-  recent(7, 600, "other", "Deepak", 250),
-  recent(4, 1100, "engine_oil", "Raju"),
   { ...recent(0, 1500, "engine_oil", "Salim"), done: NOW.toISOString() }, // 133, completed at the seed's now
   { ...recent(0, 600, "brakes", "Deepak"), done: NOW.toISOString() }, // 134
 ];
@@ -514,59 +486,40 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   assert.equal(res.statusCode, 200);
   const full = JSON.parse(res.body) as Hisaab;
   const h = raw(full);
-  const old = giveTo(imranOldJobs(), -1); // four of them are Mehta ji's (-1)
-  const recs = [
-    ...IMRAN_RECENT,
-    ...fromOld(
-      old,
-      (j) =>
-        j.customer < 0 ? "Mehta ji" : (IMRAN_OLD_CUSTOMERS[j.customer] as { name: string }).name,
-      "electrician",
-    ),
-  ];
+  const recs = IMRAN_RECENT;
   const ids = await idsOf(
     kit,
     `SELECT c.id, c.name FROM customer c JOIN shop s ON s.id = c.shop_id WHERE s.kind = 'solo'`,
   );
   assert.deepEqual(h, handCount(recs, "solo", ids));
-  // Pinned from seed.ts: November is the eleven newest finished jobs (the open Rane ji job is not among them).
-  assert.deepEqual(h.earned, { value: 20850, jobs: 11, average: 1895, last_month: 4150 });
-  assert.deepEqual(h.spent, { value: 13290, kept: 7560 });
-  // Mehta ji 2,400 and Bose ji 1,400 unpaid, Joglekar ji 1,500 and Rane ji 5,500 still due
-  assert.deepEqual(h.pending, { value: 10800, jobs: 4 });
+  // Pinned from seed.ts: November is the two newest finished jobs (the open Rane ji job is not among them).
+  assert.deepEqual(h.earned, { value: 3250, jobs: 2, average: 1625, last_month: 2400 });
+  assert.deepEqual(h.spent, { value: 2560, kept: 690 });
+  // Mehta ji 2,400 unpaid and Rane ji 5,500 still due
+  assert.deepEqual(h.pending, { value: 7900, jobs: 2 });
   assert.deepEqual(h.work_types, [
-    { type: "inverter_battery", jobs: 1, value: 7800 },
-    { type: "wiring", jobs: 3, value: 7000 },
-    { type: "fan", jobs: 3, value: 3450 },
-    { type: "switch_socket", jobs: 2, value: 2000 },
-    { type: "other", jobs: 2, value: 600 },
+    { type: "fan", jobs: 1, value: 1750 },
+    { type: "wiring", jobs: 1, value: 1500 },
   ]);
-  // The older months come from seedHistory.ts's fixed generator; pinned so a change to it shows here.
-  // October is the loss month: 4,150 billed against 5,970 of parts.
+  // October is the loss month: 2,400 billed against 2,900 of parts.
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
     [
-      ["2026-06", 3900, 900],
-      ["2026-07", 2550, 1320],
-      ["2026-08", 9600, 3190],
-      ["2026-09", 2050, 1330],
-      ["2026-10", 4150, 5970],
-      ["2026-11", 20850, 13290],
+      ["2026-06", 300, 450],
+      ["2026-07", 0, 0],
+      ["2026-08", 1800, 0],
+      ["2026-09", 0, 0],
+      ["2026-10", 2400, 2900],
+      ["2026-11", 3250, 2560],
     ],
   );
   assert.deepEqual(
     h.people.rows.map((r) => [r.name, r.jobs, r.value]),
     [
-      ["Mehta ji", 6, 6350],
-      ["Chauhan ji", 3, 3050],
-      ["Saxena ji", 3, 2300],
-      ["Pandey ji", 3, 1700],
-      ["Tiwari ji", 3, 1000],
-      ["Malhotra ji", 2, 3150],
-      ["Bose ji", 2, 2000],
-      ["Yadav ji", 2, 1350],
-      ["Sharma ji", 2, 1200],
-      ["Nair ji", 2, 450],
+      ["Sharma ji", 2, 1800],
+      ["Mehta ji", 1, 2400],
+      ["Gupta ji", 1, 1800],
+      ["Dalal ji", 1, 1750],
     ],
   );
 });
@@ -585,33 +538,32 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
   const hand = handCount(recs, "team", ids);
   // the hand count knows only the lists' payment words; pending is pinned below (two finished jobs, 133 and 134, with no payment word, and 130)
   assert.deepEqual({ ...h, pending: hand.pending }, hand);
-  assert.deepEqual(h.earned, { value: 11950, jobs: 10, average: 1195, last_month: 10050 });
+  assert.deepEqual(h.earned, { value: 7600, jobs: 5, average: 1520, last_month: 1100 });
   assert.deepEqual(
     h.months.map((m) => [m.month, m.earned, m.spent]),
     [
-      ["2026-06", 9000, 3910],
-      ["2026-07", 7600, 3520],
-      ["2026-08", 7100, 4840],
-      ["2026-09", 8250, 940],
-      ["2026-10", 10800, 11600],
-      ["2026-11", 11950, 2770],
+      ["2026-07", 1800, 600],
+      ["2026-08", 2600, 1500],
+      ["2026-09", 1200, 400],
+      ["2026-10", 1850, 0],
+      ["2026-11", 7600, 1700],
     ],
   );
-  assert.deepEqual(h.spent, { value: 2770, kept: 9180 });
+  assert.deepEqual(h.spent, { value: 1700, kept: 5900 });
   // Naik ji 700 (marked pending), Menon ji 500 (part paid) and two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
   assert.deepEqual(h.pending, { value: 3300, jobs: 4 });
   assert.deepEqual(h.work_types, [
-    { type: "engine_oil", jobs: 3, value: 3800 },
     { type: "clutch_gears", jobs: 1, value: 3600 },
+    { type: "engine_oil", jobs: 2, value: 2700 },
     { type: "brakes", jobs: 1, value: 600 },
-    { type: "other", jobs: 5, value: 3950 },
+    { type: "other", jobs: 1, value: 700 },
   ]);
   assert.deepEqual(
     h.people.rows.map((r) => [r.name, r.jobs, r.value]),
     [
-      ["Deepak", 4, 6600],
-      ["Raju", 3, 2800],
-      ["Salim", 3, 2550],
+      ["Deepak", 2, 4200],
+      ["Salim", 2, 2200],
+      ["Raju", 1, 1200],
     ],
   );
 });

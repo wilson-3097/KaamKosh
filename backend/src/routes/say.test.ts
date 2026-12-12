@@ -1573,20 +1573,7 @@ test("a job said with priced tasks is stored as line items, with the total, and 
     ],
   );
   assert.equal(d.job.total, 1700);
-  assert.deepEqual([d.job.paid, d.job.due_amount, d.job.payment], [0, 1700, null]);
-  // an advance of 500: partly paid, 1200 due
-  const adv = await kit.say(imran, {
-    text: "500 advance mila",
-    screen: "job",
-    job_id: String(jobId),
-  });
-  assert.equal(adv.card?.kind, "saved");
-  const d2 = await detail();
-  assert.deepEqual([d2.job.paid, d2.job.due_amount, d2.job.payment], [500, 1200, "partial"]);
-  // the rest
-  await kit.say(imran, { text: "1200 mil gaye", screen: "job", job_id: String(jobId) });
-  const d3 = await detail();
-  assert.deepEqual([d3.job.paid, d3.job.due_amount, d3.job.payment], [1700, 0, "received"]);
+  assert.deepEqual([d.job.paid, d.job.due_amount, d.job.payment], [1700, 0, "received"]); // default paid (12 Dec 2026)
   await kit.say(imran, { text: "undo" });
 });
 

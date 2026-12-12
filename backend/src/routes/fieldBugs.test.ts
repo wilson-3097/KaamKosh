@@ -150,9 +150,9 @@ test("payment can be recorded on an open job that has a bill, and reset", async 
 // kn, bn, ta: draft, needs native review. The rules read only a lone "bill 2000" in kn, bn and ta (the model reads the
 // rest), so there the check is that the bill lands on the open job and a longer sentence makes no job.
 const BILL: Record<string, string> = {
-  en: "bill 2000 rupees, parts cost 500",
-  hinglish: "bill 2000 rupaye, parts cost 500",
-  hi: "बिल 2000 रुपये, पार्ट्स खर्चा 500",
+  en: "bill 2000 rupees pending, parts cost 500",
+  hinglish: "bill 2000 rupaye baaki, parts cost 500",
+  hi: "बिल 2000 रुपये बाकी, पार्ट्स खर्चा 500",
   kn: "ಬಿಲ್ 2000",
   bn: "বিল 2000",
   ta: "பில் 2000",
@@ -201,9 +201,9 @@ test("voice with an empty job open: the sentence fills that job, never a new one
   const t = await kit.login(...IMRAN);
   const id = await soloJob(kit, t, "naya job Verma ji");
   const jobs = await jobCount(kit);
-  await pageSay(kit, t, id, "bill 2000 rupaye, parts cost 500");
+  await pageSay(kit, t, id, "bill 2000 rupaye baaki, parts cost 500");
   assert.equal(await jobCount(kit), jobs);
-  assert.deepEqual(await figs(kit, t, id), { total: 2000, paid: 0, cost: 500, payment: null });
+  assert.deepEqual(await figs(kit, t, id), { total: 2000, paid: 0, cost: 500, payment: "pending" });
 });
 
 test("voice with a job open still makes a job when it says a new job", async () => {

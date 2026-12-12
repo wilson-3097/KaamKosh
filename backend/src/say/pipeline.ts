@@ -41,6 +41,7 @@ import {
   applyEdit,
   applyEditCostLine,
   applyHistory,
+  applyLastFix,
   applyMine,
   applyNewJob,
   applyPayment,
@@ -60,6 +61,7 @@ import {
   type LangReq,
   type LastChange,
   learnSpelling,
+  namedMoney,
   type Spent,
 } from "./apply.ts";
 import { check } from "./checks.ts";
@@ -1709,7 +1711,17 @@ async function decide(
     }
     // A solo customer (or a shop's entry with no open job) named in the sentence: the correction is for that
     // customer's newest job ("Mehta ji ka bill 3000 tha, galti se 2400 likha"), never a new one.
-    found = await newestOfNamed(found, shop);
+    // A solo customer who already has a job: the money said is that job's (moneyFix.ts), never "Nothing to change".
+    if (ctx.shopKind === "solo" && pageJobId === null && !input.create) {
+      const named = await namedMoney(checked.u, found, req, shop, now);
+      if ("done" in named) return saved("correct", named.done);
+    }
+    found = await newestOfNamed(found, shop, true);
+    // "nahi 300 liye, 400 parts ke the": the bill and the parts cost set together, one undo
+    if (found.kind === "job" && pageJobId === null) {
+      const both = await applyLastFix(found.job_id, input.text, checked.u, req, shop, now);
+      if (both) return saved("correct", both);
+    }
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {
@@ -1718,6 +1730,24 @@ async function decide(
       "new_job",
       await applyNewJob(checked.u, found, req, shop, now, { create: input.create }),
     );
+  }
+  // "parts 400 the" with no name, away from a job page: the parts cost of the job just changed, as an amount said
+  // alone is (design 5.4).
+  const lastJobId = last?.kind !== "confirm" ? last?.job_ids[0] : undefined;
+  const cf = checked.u.fields;
+  if (
+    checked.u.intent === "update_job" &&
+    pageJobId === null &&
+    !checked.u.target.named &&
+    checked.u.target.ref === null &&
+    checked.u.target.job_number === null &&
+    lastJobId !== undefined &&
+    cf.amount === null &&
+    cf.parts_cost !== null &&
+    [cf.diagnosis, cf.work_done, cf.needs, cf.payment, cf.status].every((v) => v === null)
+  ) {
+    const out = await applyLastFix(lastJobId, input.text, checked.u, req, shop, now);
+    if (out) return saved("correct", out);
   }
   // The 2-minute rule: an update in a shop that names nothing, away from a job page (design 5.3).
   const asks = on("new_job");
@@ -1767,7 +1797,7 @@ async function technicianScope(
   return (await shop.involvedJobIds(auth.userId)).has(found.job_id) ? found : { kind: "none_fit" };
 }
 
-async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
+async function newestOfNamed(found: Found, shop: ShopDb, any = false): Promise<Found> {
   const ref =
     found.kind === "customer" && found.customer_id !== null
       ? `c${found.customer_id}`
@@ -1775,7 +1805,9 @@ async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
         ? found.ref
         : null;
   if (ref === null) return found;
-  const id = await shop.newestJobOf(ref, "completed");
+  // a correction also reaches an open job (an open job is not "completed": it was "Nothing to change.")
+  const id =
+    (await shop.newestJobOf(ref, "completed")) ?? (any ? await shop.newestJobOf(ref, "any") : null);
   return id === null ? found : { kind: "job", job_id: id, chosen_by: "named" };
 }
 

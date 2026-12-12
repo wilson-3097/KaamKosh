@@ -816,7 +816,7 @@ const SAMPLE_LINES: [string, string, ParseCtx, Understood][] = [
     want(
       "correct",
       {},
-      { amount: 1200, amount_kind: "charged" },
+      { amount: 1200, amount_kind: "total" },
       { correct: { field: "amount", value: 1200 } },
     ),
   ],
@@ -827,7 +827,7 @@ const SAMPLE_LINES: [string, string, ParseCtx, Understood][] = [
     want(
       "correct",
       {},
-      { amount: 1200, amount_kind: "charged" },
+      { amount: 1200, amount_kind: "total" },
       { correct: { field: "amount", value: 1200 } },
     ),
   ],

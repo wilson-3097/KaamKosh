@@ -461,7 +461,7 @@ test("a status, payment, kind or due the rules do not read is not saved (the mod
   assert.ok("u" in r);
   assert.deepEqual(
     [r.u.fields.status, r.u.fields.payment, r.u.fields.amount_kind, r.u.fields.amount],
-    [null, null, "charged", 500],
+    [null, null, "total", 500], // the rules have no kind word: the model's "total" stays (a set, not an add)
   );
   // Said: kept.
   const kept = check(

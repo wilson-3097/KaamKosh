@@ -24,6 +24,7 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay, moneyMonthFrom } from "../time.ts";
+import { type MoneyFix, readMoneyFix } from "./moneyFix.ts";
 import { costCheck } from "./moneyGuard.ts";
 import {
   aliasWorthKeeping,
@@ -289,26 +290,62 @@ function sameDayFix(
   return { amount, cost };
 }
 
-/** Today's job gets its amount and parts cost set, with a correction's reply and one undo for both. */
-async function correctToday(
+/** The one last change of two saved pieces (a bill and a parts cost): one undo takes back both. Corrections are log
+ * rows (put back in reverse); a new row (a total update, a cost) is deleted with the change. */
+async function joinChanges(
+  a: LastChange,
+  b: LastChange,
+  shop: ShopDb,
+  jobId: number,
+): Promise<LastChange> {
+  const logs = [...(a.log_ids ?? []), ...(b.log_ids ?? [])];
+  const rows = [
+    ...(a.kind === "update" ? [a.update_id] : []),
+    ...(b.kind === "update" ? [b.update_id] : []),
+    ...[a.cost_id, b.cost_id].filter((n): n is number => n !== undefined),
+  ];
+  const [cost, other] = [rows.at(-1), rows.at(-2)];
+  return logs.length === 0
+    ? {
+        ...b,
+        kind: "update",
+        update_id: Math.max(...rows),
+        ...(other !== undefined && { cost_id: other }),
+      }
+    : {
+        ...b,
+        kind: "badlav",
+        log_ids: logs,
+        update_id: await shop.maxUpdateId(jobId),
+        ...(cost !== undefined && { cost_id: cost }),
+        ...(other !== undefined && { paid_id: other }),
+      };
+}
+
+/** A job gets its amount and parts cost set, with a correction's reply and one undo for both. The amount is the last
+ * update's own (a correction of a save) or, with `setBill`, the bill itself (applySetBill, money received stays). */
+export async function correctToday(
   jobId: number,
   fix: { amount: number | null; cost: number | null },
   u: Understood,
   req: Req,
   shop: ShopDb,
   now: Date,
+  setBill = false,
 ): Promise<Outcome & { change: LastChange | null }> {
   const found: Found = { kind: "job", job_id: jobId, chosen_by: "named" };
   const a =
     fix.amount === null
       ? null
-      : await applyCorrect(
-          { ...u, intent: "correct", correct: { field: "amount", value: fix.amount } },
-          found,
-          req,
-          shop,
-          now,
-        );
+      : setBill
+        ? await applySetBill(jobId, fix.amount, req, shop, now)
+        : await applyCorrect(
+            { ...u, intent: "correct", correct: { field: "amount", value: fix.amount } },
+            found,
+            req,
+            shop,
+            now,
+          );
   const c = fix.cost === null ? null : await applySetCost(jobId, fix.cost, req, shop, now);
   const ok = [a, c].filter((o) => o?.card.kind === "saved") as (Outcome & { change: LastChange })[];
   const [first, second] = ok;
@@ -332,13 +369,205 @@ async function correctToday(
             old_amount: first.card.old_amount,
           }
         : second.card,
-    change: {
-      ...second.change,
-      kind: "badlav",
-      log_ids: [...(first.change.log_ids ?? []), ...(second.change.log_ids ?? [])],
-      cost_id: second.change.cost_id ?? second.change.update_id,
-    },
+    change: await joinChanges(first.change, second.change, shop, jobId),
   };
+}
+
+/** "Bill 2,000 karein ya 2,000 aur jodein?": a bare figure for a customer with an open job is asked about, never guessed. */
+const SAYS_SET = [
+  "set",
+  "set karo",
+  "set karein",
+  "karein",
+  "karo",
+  "kar do",
+  "kardo",
+  "kar dijiye",
+  "bill karein",
+  "bill kar do",
+  "badlo",
+  "badal do",
+  "change",
+  "change karo",
+  "replace",
+  "update",
+  "सेट",
+  "करें",
+  "कर दो",
+  "करो",
+  "बदलो",
+  "बदल दो",
+];
+const SAYS_ADD = [
+  "add",
+  "add karo",
+  "add karein",
+  "jodo",
+  "jodein",
+  "jod do",
+  "jod dijiye",
+  "aur jodo",
+  "aur jodein",
+  "aur jod do",
+  "aur",
+  "plus",
+  "badhao",
+  "badha do",
+  "extra",
+  "ऐड",
+  "जोड़ो",
+  "जोड़ें",
+  "जोड़ दो",
+  "और जोड़ो",
+  "और जोड़ें",
+  "और",
+  "बढ़ाओ",
+];
+
+/** The line for an old job fixed from Home: it names the job and both figures, because only the undo takes it back. */
+function oldJobLine(
+  name: string,
+  nameHi: string,
+  no: number,
+  parts: { en: string; hi: string },
+): Line {
+  return {
+    en: `${name}, old job #${no}: ${parts.en}.`,
+    hi: `${nameHi}, पुराना जॉब #${no}: ${parts.hi}।`,
+    kn: `${name}, ಹಳೆಯ job #${no}: ${parts.en}.`,
+    bn: `${name}, পুরনো job #${no}: ${parts.en}।`,
+    ta: `${name}, பழைய job #${no}: ${parts.en}.`,
+  };
+}
+
+/**
+ * A solo customer's money sentence that is not new work (moneyFix.ts) lands on the job they already have: the newest
+ * open one, else the newest. A bill said as set (or "nahi"-ed) is that job's bill, as a correction with one undo; one
+ * said with an add word is added to it; a bare figure is asked about. Null: nothing to do here, the sentence goes on.
+ */
+async function applyNamedMoney(
+  fix: Extract<MoneyFix, { kind: "fix" }>,
+  customerId: number,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+  u: Understood,
+): Promise<(Outcome & { change: LastChange | null }) | null> {
+  const jobs = await shop.historyJobs({ customerId });
+  const target = [...jobs].reverse().find((j) => j.status !== "completed") ?? jobs.at(-1);
+  if (!target) return null;
+  const before = await shop.summary(target.id);
+  const { bill, cost } = fix;
+  const name = before.customer ?? "?";
+  if (bill?.mode === "ask") {
+    if (target.status === "completed") return null; // an old finished job: a figure alone is a new visit
+    const v = grouped(bill.value);
+    const choice = (title: string, says: string[], sentence: string): Choice => ({
+      title,
+      subtitle: `${name} · job #${before.number} · ₹${grouped(before.total)}`,
+      text: sentence,
+      job_id: target.id,
+      job: before,
+      says,
+    });
+    return {
+      ...question(
+        {
+          en: `Set the bill to ₹${v}, or add ₹${v} to it?`,
+          hi: `बिल ${v} करें या ${v} और जोड़ें?`,
+          kn: `Bill ${v} karein ya ${v} aur jodein?`,
+          bn: `Bill ${v} karein ya ${v} aur jodein?`,
+          ta: `Bill ${v} karein ya ${v} aur jodein?`,
+        },
+        [
+          choice(`Bill ₹${v} karein`, SAYS_SET, `bill ${bill.value} kar do`),
+          choice(`₹${v} aur jodein`, SAYS_ADD, `${bill.value} aur jod do`),
+        ],
+      ),
+      change: null,
+    };
+  }
+  const amount = bill ? (bill.mode === "add" ? before.total + bill.value : bill.value) : null;
+  const parts = cost ? (cost.mode === "add" ? before.cost + cost.value : cost.value) : null;
+  const out = await correctToday(target.id, { amount, cost: parts }, u, req, shop, now, true);
+  if (out.card.kind !== "saved" || target.status !== "completed") return out;
+  const was = [
+    amount !== null && {
+      en: `bill ₹${grouped(before.total)} to ₹${grouped(amount)}`,
+      hi: `बिल ₹${grouped(before.total)} से ₹${grouped(amount)}`,
+    },
+    parts !== null && {
+      en: `parts cost ₹${grouped(before.cost)} to ₹${grouped(parts)}`,
+      hi: `पार्ट्स खर्च ₹${grouped(before.cost)} से ₹${grouped(parts)}`,
+    },
+  ].filter((x): x is { en: string; hi: string } => !!x);
+  return {
+    ...out,
+    reply: oldJobLine(name, before.customer_hi ?? name, before.number, {
+      en: `${was.map((x) => x.en).join(", ")} done`,
+      hi: `${was.map((x) => x.hi).join(", ")} किया`,
+    }),
+  };
+}
+
+/** A named solo customer's money sentence (see applyNamedMoney): done, or the sentence (a payment made plain) to go on with. */
+export async function namedMoney(
+  u: Understood,
+  found: Found,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<{ done: Outcome & { change: LastChange | null } } | { u: Understood }> {
+  if (
+    found.kind !== "customer" ||
+    found.customer_id === null ||
+    req.role === "technician" ||
+    !FEATURES.includes("money") ||
+    SEPARATE_JOB.test(req.transcript ?? "") ||
+    (await shop.todayJobOf(found.customer_id))
+  )
+    return { u };
+  const e = (await shop.entries()).find((x) => x.ref === `c${found.customer_id}`);
+  const fix = readMoneyFix(req.transcript ?? "", [
+    u.target.customer_said,
+    e?.customer ?? null,
+    e?.customer_spoken ?? null,
+    ...(e?.customer_aliases ?? []),
+  ]);
+  if (fix?.kind === "pay" && !isPaymentNote(u) && !isPayOnly(u)) {
+    // said with words the parser read as work ("payment aa gaya"): money received, nothing else
+    const f = u.fields;
+    return {
+      u: {
+        ...u,
+        fields: { ...f, payment: "received", work_done: null, diagnosis: null, needs: null },
+      },
+    };
+  }
+  if (fix?.kind === "fix") {
+    const done = await applyNamedMoney(fix, found.customer_id, req, shop, now, u);
+    if (done) return { done };
+  }
+  return { u };
+}
+
+/** A correction of the job just changed that also says its parts cost ("nahi 300 liye, 400 parts ke the", "parts 400
+ * the"): the amount and the cost are set together, one undo. Null: nothing like that was said. */
+export async function applyLastFix(
+  jobId: number,
+  text: string,
+  u: Understood,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<(Outcome & { change: LastChange | null }) | null> {
+  const fix = readMoneyFix(text, [u.target.customer_said]);
+  if (fix?.kind !== "fix" || !fix.cost || (fix.bill && fix.bill.mode !== "set")) return null;
+  const cost =
+    fix.cost.mode === "add" ? (await shop.summary(jobId)).cost + fix.cost.value : fix.cost.value;
+  const amount =
+    fix.bill?.value ?? (u.correct?.field === "amount" ? Number(u.correct.value) : null);
+  return correctToday(jobId, { amount, cost }, u, req, shop, now);
 }
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
@@ -591,6 +820,13 @@ export async function applyUpdate(
       };
     }
   }
+  // A named customer with a job already, and no job of today: a bare money sentence (no new work said) is that job's
+  // bill or parts cost, set or added, or a payment on it, or asked about; never a second job (moneyFix.ts).
+  if (solo && !opts.create && opts.page == null) {
+    const named = await namedMoney(u, found, req, shop, now);
+    if ("done" in named) return named.done;
+    u = named.u;
+  }
   // A loss said ("500 ka nuksan") is a cost of the bill plus the loss; the bill said here, else the job's own below.
   if (u.loss !== undefined && u.fields.parts_cost === null)
     u = { ...u, fields: { ...u.fields, parts_cost: (u.fields.amount ?? 0) + u.loss } };
@@ -787,7 +1023,7 @@ export async function applyUpdate(
     )
       u = { ...u, fields: { ...u.fields, amount_kind: "total" } };
   }
-  const f = u.fields;
+  let f = u.fields;
   const kind = f.amount === null ? null : paymentNote ? "payment" : (f.amount_kind ?? "charged");
 
   // Anyone may still add a payment note to a confirmed job; one that also says a status is a change like any other.
@@ -829,6 +1065,26 @@ export async function applyUpdate(
       )
     )
       found = { kind: "job", job_id: newest.id, chosen_by: "named" };
+  }
+
+  // Default paid (12 Dec 2026): an income amount said with no pending cue is billed and received. Only an explicit
+  // pending cue (payment "pending"), or a split with money still due (paid_now), leaves money owing. A bill said after
+  // an advance alone (money received, no bill yet) is the exception: the advance is what was paid.
+  if (
+    f.amount !== null &&
+    f.payment === null &&
+    u.paid_now === undefined &&
+    u.discount === undefined &&
+    req.role !== "technician" && // a technician never marks money received
+    ["charged", "total"].includes(f.amount_kind ?? "charged") &&
+    !(
+      found.kind === "job" &&
+      (await shop.summary(found.job_id)).paid > 0 &&
+      !(await shop.hasPricedUpdate(found.job_id))
+    )
+  ) {
+    u = { ...u, fields: { ...f, payment: "received" } };
+    f = u.fields;
   }
 
   // A cost said again for the same part ("seats ke 5000 lagenge" after "seat cover ... 2000 lagega") changes the
@@ -1705,6 +1961,9 @@ export async function applyUndo(
     // a typed parts cost that replaced the old cost rows: its new row goes too
     if (last.kind === "badlav" && last.cost_id !== undefined)
       await shop.markUpdateDeleted(last.cost_id, req.userId, now);
+    // a bill and a cost set in one sentence: the bill's new row goes too
+    if (last.kind === "badlav" && last.paid_id !== undefined)
+      await shop.markUpdateDeleted(last.paid_id, req.userId, now);
     await shop.recompute(jobId);
     return {
       card: { kind: "done", can_undo: false },

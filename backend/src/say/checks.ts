@@ -183,7 +183,10 @@ export function check(
 
   f.status = agree(f.status, rules.status);
   f.payment = agree(f.payment, rules.payment);
-  if (f.amount !== null) f.amount_kind = rules.amount_kind;
+  // "charged" is the rules' default, not an opinion: a model's "total" (the bill is set, not added) stays
+  if (f.amount !== null)
+    f.amount_kind =
+      rules.amount_kind === "charged" && f.amount_kind === "total" ? "total" : rules.amount_kind;
 
   // This is a complete, bounded payment fact even though there is no bill amount in the sentence. Let it reach the
   // active-job payment path; the job's existing total is the safety boundary for the final mutation.
