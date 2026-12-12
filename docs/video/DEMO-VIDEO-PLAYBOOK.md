@@ -60,13 +60,13 @@ Things that are **not** rules, so do not treat them as such:
 | New customer, single amount, no cost | LIVE | phone, Imran | 3 (0:31) |
 | Edit (correct an amount) | LIVE | phone, Imran | 4 (0:38) |
 | Delete, then undo | LIVE | phone, Imran | 5 (0:42) |
-| Part payment, money still due | LIVE (Rane ji) + Rathi ji context beat + pre-done (Joglekar ji) | phone, Imran | 6 (0:50), 10c, 9 |
+| Part payment, money still due | LIVE (Rane ji) + Rathi ji context beat | phone, Imran | 6 (0:50), 10c, 9 |
 | Who owes me | LIVE question | phone, Imran | 7 (0:56) |
 | Insights and Ask (profit, last month's loss) | pre-done screen + LIVE questions | phone, Imran | 8 (1:03) |
 | Repeat customer (history read out) | LIVE, reserve beat | phone, Imran | section 6, I-10 (cut-first) |
 | Multi-task with a loss | pre-done (Dalal ji) | phone, Imran | 9 (1:13) |
-| No cost said | pre-done (Iqbal ji, Gupta ji) and live Iqbal | phone | 3, 9 |
-| Estimate waiting (a solo job stays in progress; waiting for parts is a team status) | pre-done (Patil ji) and Hira ji (live, reserve) | phone | 9, I-11 |
+| No cost said | pre-done (Gupta ji) and live Iqbal | phone | 3, 9 |
+| Estimate waiting (a solo job stays in progress; waiting for parts is a team status) | pre-done (Deshmukh ji) and Hira ji (live, reserve) | phone | 9, I-11 |
 | Languages (hi, en, kn, bn, ta) | pre-done flip, one typed line | phone | 9 (1:13) |
 | Hands-free ("Hey KaamKosh") | LIVE, used in every phone beat | phone | 1 to 9 |
 | Technician: My work, no money, cost request | LIVE | phone, Raju | 10 (1:21) |
@@ -156,7 +156,13 @@ Rules the parser follows (all checked):
 1. **Name first, then the work, then the money.** "Verma ji ke yahan ... 2500 lunga".
 2. **Per-task costs:** say "<task> ke <amount> lage" once per task, then the bill: "... 2500 lunga". The costs add up;
    the bill is what he charges; profit = bill minus costs. A bill below the costs prints **Loss**.
-3. **Money words:** "liye" / "mile" / "mil gaye" = received now. "lunga" / "dena hai" / "baaki" = a bill that is still due.
+3. **Money words (default-paid):** any income amount said counts as billed **and** received, unless a pending cue comes with it
+   ("baaki", "pending", "udhaar", "abhi nahi mila", "later"): "lunga ... baaki" / "fan lagaya 800 baaki" = a bill that is still due.
+   Parts words ("parts", "saman", "cost", "kharcha", "material") go to cost. "Labour 500" is cost when a separate amount
+   charged or received is also said, income when it is the only money. With no bill said, the bill is the income said.
+   Examples: "parts cost 300, my labour charge 800" = bill 800, paid 800, cost 300, profit 500; "labour 500, parts 300,
+   received 1000" = bill 1000, paid 1000, cost 800, profit 200; "labour 500, parts 300, billed 2000, 500 pending" = bill 2000,
+   paid 1500, due 500, cost 800, profit 1200.
    "ne <n> de diye" or "<n> aur de diye" = a payment on a job that is still owed.
 4. **Solo shop (Imran): every sentence about a customer is a NEW job.** A known name starts another job for that customer.
    The exceptions that act on an old job: payments ("ne 1500 aur de diye"), "nahi, <amount>" (right after a save),
@@ -198,13 +204,13 @@ backend returned.
 
 ### 6.1 Imran on the phone (log in once: 9000000001 / 111111, hands-free ON)
 
-Imran's shop before filming: 41 jobs, **Pending money ₹10,800 on 4 jobs** (Rane ji ₹5,500, Mehta ji ₹2,400, Joglekar ji
-₹1,500, Bose ji ₹1,400). Customers who do **not** exist (so they are new on camera): Verma ji, Iqbal ji, Hira ji, Pawar ji,
+Imran's shop before filming: 7 jobs and 8 customers (Kapadia ji and Nair ji have no job), **Pending money ₹7,900 on 2 jobs**
+(Rane ji ₹5,500, Mehta ji ₹2,400). Customers who do **not** exist (so they are new on camera): Verma ji, Iqbal ji, Hira ji, Pawar ji,
 Kamat ji, Nikam ji, Sen ji, Mani ji. Keep it that way.
 
 **I-1. The hero: four tasks with their costs (beat 2, capture ~35 s, on screen 26 s)**
-- **Say:** "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga."
-  Devanagari (verified): "वर्मा जी के यहाँ फैन के 400 लगे, मिक्सर के 250 लगे, स्विच के 60 लगे, गीज़र के 900 लगे, 2500 लूंगा" (the name
+- **Say:** "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga, baaki."
+  Devanagari (verified): "वर्मा जी के यहाँ फैन के 400 लगे, मिक्सर के 250 लगे, स्विच के 60 लगे, गीज़र के 900 लगे, 2500 लूंगा, बाकी" (the name
   then saves as "Varma ji"; prefer the Latin spelling). Word-numbers also work ("चार सौ ... ढाई हज़ार").
 - **Screen:** a buzz and "जी, बोलिए" when the wake phrase is heard, then the read-back sheet (on the phone with hands-free
   on, the "Heard" text is not shown): "For Verma ji: work done, ₹2,500 charged, ₹1,610 parts
@@ -225,13 +231,15 @@ Kamat ji, Nikam ji, Sen ji, Mani ji. Keep it that way.
 
 **I-3. Edit: "nahi, barah sau" (beat 4, capture ~8 s, on screen 4 s)**
 - **Say, right after I-2 saves:** "nahi, barah sau." (Phone writes: "नहीं बारह सौ"; verified.)
-- **Screen:** "Job 43 (Iqbal ji): amount changed from ₹700 to ₹1,200." The old amount is shown struck through.
-- **Point out:** a correction by voice, no form. **Fallback:** the job page, amount, edit.
+- **Screen:** "Job 9 (Iqbal ji): amount changed from ₹700 to ₹1,200." The old amount is shown struck through.
+- **Point out:** a correction by voice, no form. After a read-back the mic reopens by itself (no tap, no hands-free), so a
+  longer fix also works: "nahi nahi 200 nahi 300 liye, 400 parts ke the" gives bill ₹300, paid ₹300, cost ₹400. A correction
+  replaces the amount; "aur" adds to it. **Fallback:** the job page, amount, edit.
 
 **I-4 and I-5. Delete, then undo (beat 5, capture ~15 s, on screen 8 s)**
 - **Say:** "yeh job galti se bana, hata do." Then: "undo." (Phone writes: "यह जॉब गलती से बना हटा दो", then "अनडू"; verified.
   "Bring the last deleted job back" and "job wapas lao" also undo.)
-- **Screen:** "Job 43 (Iqbal ji) removed. Say undo to bring it back." then "The job is back."
+- **Screen:** "Job 9 (Iqbal ji) removed. Say undo to bring it back." then "The job is back."
 - **Point out:** a soft delete: nothing is lost. Distinguish: "hata do" alone, right after a save, only takes back the last
   change ("Removed the last change on Iqbal ji.").
 - **Fallback:** Ctrl Z on the web, or the Undo button on the reply sheet.
@@ -253,33 +261,33 @@ Kamat ji, Nikam ji, Sen ji, Mani ji. Keep it that way.
 
 **I-7. Who owes me (beat 7, capture ~6 s, on screen 7 s)**
 - **Say:** "Hey KaamKosh, kiska paisa baaki hai?" on the Jobs mic (phone writes "किसका पैसा बाकी है"; verified).
-- **Screen:** "5 jobs unpaid, ₹11,800 in all." and the Pending money list with Verma ji ₹2,500 on it.
-  On the Ask page the same question answers "₹11,800 pending, on 5 jobs." with the list of who owes what.
+- **Screen:** "3 jobs unpaid, ₹8,900 in all." and the Pending money list with Verma ji ₹2,500 on it.
+  (Right after I-6, before Verma ji, it reads "2 jobs unpaid, ₹6,400".) On the Ask page the same question answers "₹8,900 pending, on 3 jobs." with the list of who owes what.
 - **Point out:** the live sentence from I-1 already shows as money owed.
 
 **I-8. Insights and Ask (beat 8, capture ~25 s, on screen 10 s)**
 - **Screen first:** tap **Insights**: Total billed, cost, profit; "Month by month" bars with **October** red; "At a glance":
-  "Weakest month (Oct) ₹1,820".
-- **Then say on the Ask page** (or the Jobs mic): "Pichhle mahine kitna kamaya?" -> "October: billed ₹4,150 across 6 jobs. My cost
-  ₹5,970, loss ₹1,820." And: "is mahine ka profit kitna hai?" -> "November: billed ₹24,550 across 13 jobs. My cost ₹14,900,
-  profit ₹9,650." (at that point in the recording order). Devanagari verified: "पिछले महीने कितना कमाया?", "इस महीने का प्रॉफिट कितना है?".
+  "Weakest month (Oct)", a ₹500 loss (June also ran at a loss, ₹150).
+- **Then say on the Ask page** (or the Jobs mic): "Pichhle mahine kitna kamaya?" -> "October: billed ₹2,400 across 1 job. My cost
+  ₹2,900, loss ₹500." And: "is mahine ka profit kitna hai?" -> "November: billed ₹6,950 across 4 jobs. My cost ₹4,170,
+  profit ₹2,780." (at that point in the recording order). Devanagari verified: "पिछले महीने कितना कमाया?", "इस महीने का प्रॉफिट कितना है?".
   The example cards on the Ask page ("Pichhle mahine kitna kamaya?", "Kiska paisa baaki hai?", "Har mahine kitna bacha?",
   "Kis customer se sabse zyada kamaya?") are answered from saved queries: instant and always the same.
-- **Point out:** code does the counting, the model only reads the question; October is a loss because a battery was bought
-  for a job. **Fallback:** tap an example card ("Last month's billing", "Who owes me money", "Profit each month", "My best customers").
+- **Point out:** code does the counting, the model only reads the question; October is a loss because Mehta ji's wiring
+  parts cost more than its bill. **Fallback:** tap an example card ("Last month's billing", "Who owes me money", "Profit each month", "My best customers").
 
 **I-9. Pre-done jobs and languages (beat 9, on screen 8 s)** see section 7.
 
 **I-10 (reserve, cut first). Repeat customer.** Say "Sharma ji ke yahan pehle kya kiya tha?" (phone: "शर्मा जी के यहां पहले क्या किया था") -> "2 earlier jobs. The last one is
 read out." (English also works: "What did we do for Sharma ji before?") Sharma ji has two earlier jobs (a switchboard
-job and a fan regulator). Mehta ji also: "Mehta ji ka pehle kya hua tha?" -> "2 earlier jobs." (Mehta ji's later job is a loss.)
+job and a fan regulator). (Mehta ji has only one job, so use Sharma ji for this.)
 
 **I-11 (reserve). Waiting for parts.** Say "Hey KaamKosh, Hira ji ke yahan parts ka wait hai." (phone: "हीरा जी के यहां पार्ट्स का वेट है") -> "Saved for Hira ji." and the job lands in
 **Waiting for parts**. This is the only wording that gave waiting-for-parts for a new solo customer; judge it by the row, not the reply.
 
 ### 6.2 Raju on the phone (log out of Imran, log in 9000000003 / 333333)
 
-Raju's shop is Meena's. His job cards: **Mine 3** (141 Sharma ji Swift, 143 Kohli ji XUV700, 138 Iyer ji i20) and All 47.
+Raju's shop is Meena's. His job cards: **Mine 3** (141 Sharma ji Swift, 143 Kohli ji XUV700, 138 Iyer ji i20) and All 19.
 There is no money anywhere on his screens: "Totals and pending money are hidden for technicians." Ask him a money question
 and the app answers "Only the manager can do this."
 
@@ -347,8 +355,8 @@ The web design says "Silent here": replies are shown, not spoken.
   "Employer attested" in the technician's passport.
 
 **M-9. Insights, Ask and search (beat 12, capture ~25 s, on screen 10 s)**
-- **Say (Ask or the voice panel):** "Is mahine kitna kamaya?" -> "November: billed ₹11,950 across 10 jobs. My cost ₹2,770,
-  profit ₹9,180." Then "Is mahine kisne kitne job kiye?" -> "November: most from Deepak, ₹6,600 from 4 jobs."
+- **Say (Ask or the voice panel):** "Is mahine kitna kamaya?" -> "November: billed ₹7,600 across 5 jobs. My cost ₹1,700,
+  profit ₹5,900." Then "Is mahine kisne kitne job kiye?" -> "November: most from Deepak, ₹4,200 from 2 jobs."
   Then "Kiska paisa baaki hai?" -> on Ask "₹3,300 pending, on 4 jobs." with Dubey ji ₹1,500, Naik ji ₹700, Thomas ji ₹600, Menon ji ₹500 listed;
   on the Jobs mic "4 jobs unpaid, ₹3,300 in all."
 - **Search (typed, 3 s):** in Job cards, "Search name, plate or number": type **Sharma** (4 jobs: 140, 141, 128, 120), **Swift**
@@ -360,16 +368,14 @@ The web design says "Silent here": replies are shown, not spoken.
 
 | Scenario | Where | What it shows |
 |---|---|---|
-| Multi-task job with per-task costs and a **loss** | Imran, **Dalal ji**, job 35 | Did the fan, geyser and switch: billed ₹1,750, costs fan ₹400 + geyser ₹1,800 + switch ₹60 = ₹2,260, **Loss ₹510**, paid. Open the job page and tap the **Bill** row: it opens in place and lists each task with its cost |
+| Multi-task job with per-task costs and a **loss** | Imran, **Dalal ji**, job 5 | Did the fan, geyser and switch: billed ₹1,750, costs fan ₹400 + geyser ₹1,800 + switch ₹60 = ₹2,260, **Loss ₹510**, paid. Open the job page and tap the **Bill** row: it opens in place and lists each task with its cost |
 | Loss job, small | Imran, Sharma ji (fan regulator, ₹300, cost ₹450) and Mehta ji (kitchen wiring ₹2,400, cost ₹2,900, unpaid) | **Loss ₹150**, **Loss ₹500** tags in the Jobs list |
-| The loss month | Imran, October | billed ₹4,150, cost ₹5,970, **loss ₹1,820** (a battery bought for a job, Bose ji, ₹600 bill, ₹5,200 cost) |
-| Estimate waiting | Imran, Patil ji | in progress, ₹5,500 estimate, not billed |
-| Open job | Imran, Deshmukh ji | in progress, no bill |
-| Advance and part payment | Imran, Rane ji (₹7,500 bill, ₹2,000 paid), Joglekar ji (₹3,500, ₹2,000 paid, ₹1,500 due) | half-filled amber icon (part paid) |
-| Big job, thin margin | Imran, Kapadia ji | ₹7,800 billed, ₹5,400 cost, profit ₹2,400 |
-| No cost said | Imran, Gupta ji (₹1,800), Mehra ji (₹1,100) | paid, no Profit tag |
-| Customer with one job / several | Imran: Gupta ji (one job), Sharma ji and Mehta ji (several) | Mehra ji sounds like Mehta ji: avoid both in one take |
-| Money due | Imran: ₹10,800 on 4 jobs; Meena: ₹3,300 on 4 jobs | **Pending money** card |
+| The loss month | Imran, October | billed ₹2,400 on 1 job, cost ₹2,900, **loss ₹500** (Mehta ji's kitchen wiring) |
+| Estimate waiting | Imran, Deshmukh ji | in progress, ₹5,500 estimate, not billed |
+| Advance and part payment | Imran, Rane ji (₹7,500 bill, ₹2,000 paid) | half-filled amber icon (part paid) |
+| No cost said | Imran, Gupta ji (₹1,800) | paid, no Profit tag |
+| Customer with one job / several | Imran: Gupta ji and Mehta ji (one job each), Sharma ji (two jobs) | Kapadia ji and Nair ji have none (empty customer page) |
+| Money due | Imran: ₹7,900 on 2 jobs; Meena: ₹3,300 on 4 jobs | **Pending money** card |
 | Awaiting the manager's OK | Meena, 133 Dubey ji (₹1,500), 134 Thomas ji (₹600) | **To approve** |
 | Cost requests waiting | Meena, 138 Iyer ji (₹4,500, Raju), 139 Khan sahab (₹1,800, Deepak, late) | **Cost requests**, "Work never waits" |
 | Unassigned jobs | Meena, 142 Rathod ji (new), 135 Singh ji (in progress), 137 Joshi ji (waiting parts) | to assign by voice |
@@ -416,8 +422,8 @@ Speak slowly. Record the voice-over last, in one pass, in the same quiet room. C
 | 4 | "A wrong number? Say the right one." | "Fixed by voice: ₹700 to ₹1,200" |
 | 5 | "A job made by mistake? Gone, and one word brings it back." | "Delete. Undo." |
 | 6 | "Part payment goes to the right old job." | "₹1,500 received, ₹4,000 still due" |
-| 7 | "Who owes him money? He just asks." | "Who owes me? 5 jobs, ₹11,800" |
-| 8 | "Profit, and the month he lost money: a battery bought for a job. Counted by code, not guessed." | "October: loss ₹1,820" |
+| 7 | "Who owes him money? He just asks." | "Who owes me? 3 jobs, ₹8,900" |
+| 8 | "Profit, and the month he lost money: parts that cost more than the bill. Counted by code, not guessed." | "October: loss ₹500" |
 | 9 | "Jobs waiting for parts, estimates, losses, part payments: all in one list. In Hindi, English, Kannada, Bengali, Tamil." | "5 languages" |
 | 10 | "Raju is a technician. He sees only his work, never the shop's money. He needs a part: he says so, and it goes to the manager." | "Technicians never see shop money" |
 | 11a | "Meena runs the service centre, on the web. She approves Raju's request by voice." | "Approved by voice: ₹3,500" |
@@ -443,8 +449,8 @@ Running clock is the position in the **exported** video. "Cap" is how long it ta
 | 4 | 0:38-0:42 | 4 | Job reply | phone | Imran | I-3 "nahi, barah sau" | ₹700 to ₹1,200 |
 | 5 | 0:42-0:50 | 8 | Job reply | phone | Imran | I-4 hata do, I-5 undo | removed, "The job is back." |
 | 6 | 0:50-0:56 | 6 | Jobs | phone | Imran | I-6 Rane ji ne 1500 aur de diye | payment note, part-paid icon |
-| 7 | 0:56-1:03 | 7 | Pending money | phone | Imran | I-7 kiska paisa baaki hai? | 5 jobs unpaid, ₹11,800 |
-| 8 | 1:03-1:13 | 10 | Insights, Ask | phone | Imran | pichhle mahine kitna kamaya? | October loss ₹1,820; this month profit ₹9,650 |
+| 7 | 0:56-1:03 | 7 | Pending money | phone | Imran | I-7 kiska paisa baaki hai? | 3 jobs unpaid, ₹8,900 |
+| 8 | 1:03-1:13 | 10 | Insights, Ask | phone | Imran | pichhle mahine kitna kamaya? | October loss ₹500; this month profit ₹2,780 |
 | 9 | 1:13-1:21 | 8 | Jobs list, Dalal ji job page, language flip | phone | Imran | none | Waiting parts, part-paid icon, Loss lines; Bill row opened for per-task costs; 5 languages |
 | 10 | 1:21-1:38 | 17 | My work, Job cards, voice sheet | phone | Raju | R-1 mera aaj ka kaam; R-2 Kohli ji steering rack ... 3500 | 3 open jobs; no money; cost request ₹3,500 |
 | 11a | 1:38-1:48 | 10 | Home | web | Meena | M-2 Kohli ji ka 3500 manzoor hai, kar do | To approve, Cost requests, approval |
@@ -454,7 +460,7 @@ Running clock is the position in the **exported** video. "Cap" is how long it ta
 | 11e | 2:06-2:10 | 4 | Job page | web | Meena | M-6 Singh ji ka number 9876543210 hai | phone number changed |
 | 11f | 2:10-2:17 | 7 | Job cards | web | Meena | M-7 Verma ji ki Activa ka job galti se bana, hata do; undo | removed, back |
 | 11g | 2:17-2:22 | 5 | Home | web | Meena | M-8 Sab theek hai | 2 jobs confirmed |
-| 12 | 2:22-2:32 | 10 | Insights, Ask, search | web | Meena | M-9 is mahine kitna kamaya?; kisne kitne job kiye? | ₹11,950 / profit ₹9,180; Deepak 4 jobs ₹6,600; typed search "Sharma" |
+| 12 | 2:22-2:32 | 10 | Insights, Ask, search | web | Meena | M-9 is mahine kitna kamaya?; kisne kitne job kiye? | ₹7,600 / profit ₹5,900; Deepak 2 jobs ₹4,200; typed search "Sharma" |
 | 13 | 2:32-2:42 | 10 | My work, passport page, sign-up | phone | Raju, new user | none | Completed 15, Attested 15; pretend OTP card |
 | 14 | 2:42-2:50 | 8 | End card | | | none | "Hands busy. Just say it." Team Shard Spartans |
 
@@ -464,10 +470,10 @@ If it runs long in the edit, cut in this order: 13 (sign-up), the language flip 
 If a beat will not record, the replacement is a pre-done shot of the same screen with the caption and VO unchanged.
 
 **Numbers to expect (30 Nov seed, then the master sequence):** read them from the screen before captioning.
-Imran: Pending money ₹10,800 on 4 jobs before filming; after I-1 and I-6: ₹11,800 on 5 jobs. This month: billed ₹24,550, 13 jobs,
-cost ₹14,900, profit ₹9,650 (before the sequence ₹20,850, 11 jobs, cost ₹13,290, profit ₹7,560). October: billed ₹4,150, 6 jobs,
-cost ₹5,970, loss ₹1,820. Meena: this month billed ₹11,950, 10 jobs, cost ₹2,770, profit ₹9,180; October billed ₹10,950, cost ₹11,600 (loss
-₹650); pending ₹3,300 on 4 jobs; Deepak most jobs (4, ₹6,600). These are the figures at the clock and day of the seed;
+Imran: Pending money ₹7,900 on 2 jobs before filming; after I-1 and I-6: ₹8,900 on 3 jobs. This month: billed ₹6,950, 4 jobs,
+cost ₹4,170, profit ₹2,780 (before the sequence ₹3,250, 2 jobs, cost ₹2,560, profit ₹690; the after-figures are my sum of I-1 and
+I-2, not read from a run). October: billed ₹2,400, 1 job, cost ₹2,900, loss ₹500. Meena: this month billed ₹7,600, 5 jobs, cost ₹1,700,
+profit ₹5,900; October billed ₹1,850, cost ₹0; pending ₹3,300 on 4 jobs; Deepak most (2 jobs, ₹4,200). These are the figures at the clock and day of the seed;
 a reseed on another day moves the months.
 
 ## 10. Fallbacks and the edit
@@ -532,15 +538,15 @@ depend on earlier saves by **using a different name from the pool** (section 6.1
 `npm run seed:reset`. Every other login, the judge-kit numbers included, starts empty: the login screen makes a fresh
 account for a number it does not know.
 
-- **Imran (solo, 41 jobs):** history Jun to Oct (jobs 1 to about 25: the October loss), then the staged recent jobs: Mehta ji
-  (kitchen wiring, loss, unpaid), Bose ji (two fans, unpaid), Sharma ji (fan regulator, loss), Kapadia ji (inverter and
-  battery), Joglekar ji (part paid), **Dalal ji (three tasks, loss)**, Rane ji (advance, ₹5,500 due), Patil ji (estimate, in
-  progress), Deshmukh ji (in progress), Mehra ji, Nair ji, Gupta ji, Yadav ji, Rao ji.
-- **Meena's shop (47 jobs, 97 to 143):** history jobs 97 to 116 (Jun to Sep; Dutta ji has four of them, over four months), jobs 117 to 132 confirmed and paid, **133, 134 to
+- **Imran (solo, 7 jobs, 8 customers):** jobs 1 to 7 in time order: Sharma ji (fan regulator, loss), Gupta ji (meter board),
+  Mehta ji (kitchen wiring, loss, unpaid), Sharma ji (switch board), **5 Dalal ji (three tasks, loss)**, 6 Rane ji (advance,
+  ₹5,500 due), 7 Deshmukh ji (estimate, in progress). Kapadia ji and Nair ji have no job (empty customer page).
+- **Meena's shop (19 jobs):** Dutta ji's three history jobs 97 to 99 (Jun to Sep, with Banerjee ji as an empty customer), then
+  finished and confirmed 120 Sharma ji Swift, 124 Verma ji, 128 Sharma ji Swift, 129 Menon ji, 130 Naik ji; **133, 134 to
   approve**, **135 Singh ji Bolero (in progress, unassigned)**, 136 Patel ji (late), **137 Joshi ji (waiting parts, unassigned)**,
   **138 Iyer ji and 139 Khan sahab (cost requests)**, 140 Sharma ji WagonR (Salim), 141 Sharma ji Swift (Raju, new, repeat),
   **142 Rathod ji Ecosport (new, unassigned)**, **143 Kohli ji XUV700 (in progress, Raju)**.
-- **Absent on purpose, so the live sentences create them:** Imran: Verma ji, Iqbal ji, Hira ji, Pawar ji, Kamat ji, Nikam ji,
+- **Absent on purpose, so the live sentences create them:** Imran: Verma ji (new job 8), Iqbal ji (new job 9), Hira ji, Pawar ji, Kamat ji, Nikam ji,
   Sen ji, Mani ji. Meena's shop: Reddy ji and any Baleno. (Verma ji **exists** in Meena's shop with an old Activa, which is why M-5
   shows Repeat.)
 - Tests that hard-code the seed were updated for the new numbers (jobs 142 and 143, Dalal ji, new counts): see the backend tests.

@@ -214,7 +214,7 @@ Use this 75-second demo clock. Every line below passed the demo check on 12 Dec,
 |---|---|---|---|
 | 0:00-0:08 | Establish state | "Hands-free is on. I'm going to say the job the way a technician actually says it." | Makes the voice-first mode visible. |
 | 0:08-0:20 | Simple sentence | "Hey KaamKosh, Iqbal ji ke ghar ceiling fan lagaya, 700 liye." | The basic loop: speak, hear it back, saved. |
-| 0:20-0:30 | Correction by voice | Right after it saves: "Hey KaamKosh, nahi, barah sau." Screen: amount changed from ₹700 to ₹1,200. | The trust mechanism (risks criterion). |
+| 0:20-0:30 | Correction by voice | Right after it saves: "Hey KaamKosh, nahi, barah sau." Screen: amount changed from ₹700 to ₹1,200. | The trust mechanism (risks criterion). After the read-back the mic reopens by itself, so a longer fix works too: "nahi nahi 200 nahi 300 liye, 400 parts ke the" gives bill ₹300, paid ₹300, cost ₹400. |
 | 0:30-0:50 | Complex sentence | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." | Multi-task money capture. |
 | 0:50-1:02 | Explain result | "Two tasks, ₹1,000 of parts, a ₹3,000 bill, ₹1,500 paid, ₹1,500 still due, profit ₹2,000. The app does the sum." | The output, not the speech, is the point. Slide 5 shows the same numbers if the screen is hard to read. |
 | 1:02-1:15 | Ask a question | "Hey KaamKosh, kiska paisa baaki hai?" "That answer is a list the owner can act on." | Voice for retrieval too. |
@@ -271,7 +271,7 @@ The important difference is not that the app can hear. It is that voice becomes 
 
 **Presenter A — exact words:**
 
-“Money cannot be allowed to disappear because speech recognition guessed wrong. So the app reads the sentence back, shows the important names and amounts, waits briefly, and accepts ‘nahi’, ‘hata do’ or ‘undo’ by voice.
+“Money cannot be allowed to disappear because speech recognition guessed wrong. So the app reads the sentence back, shows the important names and amounts, waits briefly, and accepts ‘nahi’, ‘hata do’ or ‘undo’ by voice. The mic even reopens by itself after the read-back, so a worker can fix it in one breath: ‘nahi nahi, 200 nahi 300 liye, 400 parts ke the.’ No tap.
 
 The question is whether voice can produce a trustworthy ledger, not merely a transcript. B will show that in one sentence.”
 
