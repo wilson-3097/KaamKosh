@@ -4,11 +4,11 @@ import { api, setToken } from "../index.js";
 import { resetMock, setMockNow } from "./index.js";
 
 export const PEOPLE = {
-  imran: ["9000000001", "1111"],
-  meena: ["9000000002", "2222"],
-  raju: ["9000000003", "3333"],
-  salim: ["9000000004", "4444"],
-  deepak: ["9000000005", "5555"],
+  imran: ["9000000001", "111111"],
+  meena: ["9000000002", "222222"],
+  raju: ["9000000003", "333333"],
+  salim: ["9000000004", "444444"],
+  deepak: ["9000000005", "555555"],
 };
 
 /** Thu 26 Nov 2026, 4:00 pm in India: the "today" of the drawings. */

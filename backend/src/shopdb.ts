@@ -25,6 +25,8 @@ export type ShopInfo = { id: number; name: string; kind: "solo" | "team" };
 export type ShopDb = {
   shop(): Promise<ShopInfo>;
   listJobs(): Promise<JobSummary[]>;
+  /** The one definition of "involved": the live jobs given to this user, made by them, or with an update of theirs. */
+  involvedJobIds(userId: number): Promise<Set<number>>;
   /** null for an unknown id and for another shop's id alike; a deleted job is also null. */
   getJob(id: number): Promise<JobDetail | null>;
 
@@ -36,6 +38,21 @@ export type ShopDb = {
   technicians(): Promise<{ id: number; name: string; name_hi: string; open: number }[]>;
   /** A job's live parts-cost rows (amount_kind cost), oldest first. */
   costUpdates(jobId: number): Promise<{ id: number; amount: number }[]>;
+  /** A job's live money-received notes with an amount (amount_kind payment), newest first. */
+  receivedNotes(jobId: number): Promise<{ id: number; amount: number }[]>;
+  /** A job's live notes that say the bill (charged, total, or a payment still owed) with an amount, newest first. */
+  billNotes(jobId: number): Promise<{ id: number; amount: number }[]>;
+  /** A job's live cost items with the cost update that owns each, oldest first. */
+  costLines(jobId: number): Promise<
+    {
+      id: number;
+      update_id: number;
+      description: string;
+      amount: number;
+      update_amount: number;
+      has_status: boolean;
+    }[]
+  >;
   jobNumbers(): Promise<number[]>;
   /** Design 5.2: not completed, or completed within ACTIVE_HOURS; not-completed first, then newest. */
   activeJobsOf(ref: string): Promise<{ id: number; status: JobStatus }[]>;
@@ -107,8 +124,8 @@ export type ShopDb = {
   // Undo (Task C5)
   markUpdateDeleted(updateId: number, byUserId: number, at: Date): Promise<void>;
   markJobDeleted(jobId: number, byUserId: number, at: Date): Promise<void>;
-  /** Any update, live or removed, on the job with an id above `updateId`. */
-  hasUpdatesAfter(jobId: number, updateId: number): Promise<boolean>;
+  /** Any update, live or removed, on the job with an id above `updateId`, but for the `ignore` ids. */
+  hasUpdatesAfter(jobId: number, updateId: number, ignore?: number[]): Promise<boolean>;
 
   // Correction (P1 item 2). Every field write goes through setField, which logs the old value.
   /** The newest live update of the job with `field` set; by `userId` when given. */
@@ -126,9 +143,9 @@ export type ShopDb = {
     at: Date,
   ): Promise<{ logId: number; old: string | null }>;
   /** Puts back the old value of a change_log row of this shop, logging that too. */
-  revertChange(logId: number, byUserId: number, at: Date): Promise<void>;
-  /** Any change_log row on the job, its updates, its customer or its machine with an id above `logId`. */
-  changedAfter(jobId: number, logId: number): Promise<boolean>;
+  revertChange(logId: number, byUserId: number, at: Date): Promise<number>;
+  /** Any change_log row on the job, its updates, its customer or its machine with an id above `logId`, but for `ignore`. */
+  changedAfter(jobId: number, logId: number, ignore?: number[]): Promise<boolean>;
   /** The update has been corrected since it was saved (any change_log row on it). */
   updateCorrected(updateId: number): Promise<boolean>;
   /** A manager answered one of these updates, or an update behind one of these change_log rows (P1 item 6). */
@@ -279,6 +296,8 @@ export type NewUpdate = {
   source: string;
   at: Date;
   translations?: Pairs;
+  /** The language it was said in, when known. */
+  lang?: string | null;
 };
 
 /** A live job of a vehicle or customer with its live updates, oldest first. */
@@ -374,7 +393,7 @@ const SUMMARY_SQL = `
          coalesce(a.name_spoken, a.name) AS assignee_hi,
          (j.due_date IS NOT NULL AND j.due_date < $2::date AND j.status <> 'completed') AS overdue,
          (j.confirmed_at IS NOT NULL) AS confirmed, cb.name AS confirmed_by,
-         coalesce(cb.name_spoken, cb.name) AS confirmed_by_hi, j.confirmed_at, j.completed_at,
+         coalesce(cb.name_spoken, cb.name) AS confirmed_by_hi, j.confirmed_at, j.completed_at, j.created_at,
          coalesce((SELECT max(u.created_at) FROM job_update u WHERE u.job_id = j.id AND u.deleted_at IS NULL),
                   j.created_at) AS last_at,
          lw.work_done AS w_work, lw.diagnosis AS w_diagnosis, lw.needs AS w_needs, lw.translations AS w_t,
@@ -400,8 +419,6 @@ function toSummary(
     w_needs,
     w_t,
     machine_id: _m,
-    place: _p,
-    place_hi: _ph,
     ...row
   }: SummaryRow,
   today: string,
@@ -604,6 +621,18 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       return rows.map((r) => toSummary(r, today()));
     },
 
+    async involvedJobIds(userId) {
+      const rows = await db.query<{ id: number }>(
+        `SELECT j.id FROM job j
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL
+            AND (j.assigned_to = $2 OR j.created_by = $2
+                 OR EXISTS (SELECT 1 FROM job_update u
+                             WHERE u.job_id = j.id AND u.user_id = $2 AND u.deleted_at IS NULL))`,
+        [shopId, userId],
+      );
+      return new Set(rows.map((r) => r.id));
+    },
+
     async getJob(id) {
       const rows = await db.query<SummaryRow>(
         `${SUMMARY_SQL} WHERE j.shop_id = $1 AND j.id = $3 AND j.deleted_at IS NULL`,
@@ -630,7 +659,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
                 u.transcript, u.diagnosis, u.work_done, u.needs, u.amount, u.amount_kind, u.payment, u.status,
                 d.name AS deleted_by, coalesce(d.name_spoken, d.name) AS deleted_by_hi, u.deleted_at,
                 ${DECISION_SQL} AS decision, u.reason, dd.name AS decided_by,
-                coalesce(dd.name_spoken, dd.name) AS decided_by_hi, u.decided_at, u.translations
+                coalesce(dd.name_spoken, dd.name) AS decided_by_hi, u.decided_at, u.translations, u.source, u.lang
            FROM job_update u JOIN "user" w ON w.id = u.user_id LEFT JOIN "user" d ON d.id = u.deleted_by
                 LEFT JOIN "user" dd ON dd.id = u.decided_by JOIN shop s ON s.id = $2
           WHERE u.job_id = $1 ORDER BY u.id DESC`,
@@ -698,6 +727,10 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
             row.machine_id === null ? null : await visitNumberOf(row.id, row.machine_id),
         },
         timeline,
+        // timeline is newest first by id, and the heard line is the newest spoken one, as the page picks it
+        heard_id:
+          timeline.find((u) => u.deleted_at === null && u.source !== "typed" && u.transcript.trim())
+            ?.id ?? null,
         changes,
         items,
         cost_items: costItems,
@@ -762,6 +795,46 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
         `SELECT u.id, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
           WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.amount_kind = 'cost'
           ORDER BY u.id`,
+        [jobId, shopId],
+      );
+    },
+
+    async receivedNotes(jobId) {
+      return db.query<{ id: number; amount: number }>(
+        `SELECT u.id, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.amount_kind = 'payment'
+            AND u.payment = 'received' AND u.amount IS NOT NULL
+          ORDER BY u.id DESC`,
+        [jobId, shopId],
+      );
+    },
+
+    async billNotes(jobId) {
+      return db.query<{ id: number; amount: number }>(
+        `SELECT u.id, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.deleted_at IS NULL AND u.amount IS NOT NULL
+            AND (u.amount_kind IN ('charged', 'total') OR (u.amount_kind = 'payment' AND u.payment = 'pending'))
+          ORDER BY u.id DESC`,
+        [jobId, shopId],
+      );
+    },
+
+    async costLines(jobId) {
+      return db.query<{
+        id: number;
+        update_id: number;
+        description: string;
+        amount: number;
+        update_amount: number;
+        has_status: boolean;
+      }>(
+        `SELECT i.id, i.update_id, i.description, i.amount, u.amount AS update_amount,
+                u.status IS NOT NULL AS has_status FROM job_item i
+           JOIN job j ON j.id = i.job_id
+           JOIN job_update u ON u.id = i.update_id
+          WHERE i.job_id = $1 AND j.shop_id = $2 AND i.deleted_at IS NULL AND u.deleted_at IS NULL
+            AND i.kind = 'cost'
+          ORDER BY i.id`,
         [jobId, shopId],
       );
     },
@@ -940,12 +1013,13 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       const rows = await db.query<{ id: number }>(
         `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind,
                                  payment, status, chosen_by, source, created_at, translations,
-                                 decision, decided_by, decided_at)
+                                 decision, decided_by, decided_at, lang)
          SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
                 -- a manager's own cost request has nobody else to wait for: it is approved by them
                 CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN 'approved' END,
                 CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN $2::int END,
-                CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN $13::timestamptz END
+                CASE WHEN me.role = 'manager' AND $6::text IS NOT NULL AND $8 = 'estimate' THEN $13::timestamptz END,
+                $16::text
            FROM (SELECT $2::int AS id) x LEFT JOIN "user" me ON me.id = x.id
           WHERE EXISTS (SELECT 1 FROM job WHERE id = $1 AND shop_id = $15)
          RETURNING id`,
@@ -965,6 +1039,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           u.at.toISOString(),
           JSON.stringify(u.translations ?? {}),
           shopId,
+          u.lang ?? null,
         ],
       );
       if (!rows[0]) throw new Error(`job ${u.jobId} is not in shop ${shopId}`);
@@ -1023,11 +1098,11 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       );
     },
 
-    async hasUpdatesAfter(jobId, updateId) {
+    async hasUpdatesAfter(jobId, updateId, ignore = []) {
       const rows = await db.query<{ n: number }>(
         `SELECT count(*) AS n FROM job_update u JOIN job j ON j.id = u.job_id
-          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.id > $3`,
-        [jobId, shopId, updateId],
+          WHERE u.job_id = $1 AND j.shop_id = $2 AND u.id > $3 AND u.id <> ALL($4::int[])`,
+        [jobId, shopId, updateId, ignore],
       );
       return (rows[0]?.n ?? 0) > 0;
     },
@@ -1059,19 +1134,20 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
       )[0];
       if (!row) throw new Error(`no change ${logId}`);
       // setField checks that the row is this shop's before writing.
-      await setField(row.entity, row.entity_id, row.field, row.old_value, byUserId, at);
+      return (await setField(row.entity, row.entity_id, row.field, row.old_value, byUserId, at))
+        .logId;
     },
 
-    async changedAfter(jobId, logId) {
+    async changedAfter(jobId, logId, ignore = []) {
       const rows = await db.query(
         `SELECT 1 FROM change_log l JOIN job j ON j.id = $1 AND j.shop_id = $2
-          WHERE l.id > $3
+          WHERE l.id > $3 AND l.id <> ALL($4::int[])
             AND ((l.entity = 'job' AND l.entity_id = j.id)
               OR (l.entity = 'update' AND l.entity_id IN (SELECT id FROM job_update WHERE job_id = j.id))
               OR (l.entity = 'customer' AND l.entity_id = j.customer_id)
               OR (l.entity = 'machine' AND l.entity_id = j.machine_id))
           LIMIT 1`,
-        [jobId, shopId, logId],
+        [jobId, shopId, logId, ignore],
       );
       return rows.length > 0;
     },

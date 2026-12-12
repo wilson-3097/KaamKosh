@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { LoginResponse, Me } from "@kaamkosh/shared/types";
-import { FEATURES, JUDGE_KITS, TEAM_LOGINS } from "../config.ts";
+import { FEATURES, JUDGE_KITS, SESSION_MAX_DAYS, TEAM_LOGINS } from "../config.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
-import { normaliseMobile, triesLimiter } from "./auth.ts";
+import { normaliseMobile, sameCode, sessionIdOf, triesLimiter } from "./auth.ts";
 
 after(closeTestDb);
 
@@ -58,16 +58,16 @@ test("each of the 17 seeded logins opens its own account", async () => {
 
 test("Imran of a judge kit and Imran of the team are in different shops", async () => {
   const kit = await makeKit({ seed: "all" });
-  const team = JSON.parse((await login(kit, "9000000001", "1111")).body) as LoginResponse;
-  const judge = JSON.parse((await login(kit, "9000010001", "7101")).body) as LoginResponse;
+  const team = JSON.parse((await login(kit, "9000000001", "111111")).body) as LoginResponse;
+  const judge = JSON.parse((await login(kit, "9000010001", "710001")).body) as LoginResponse;
   assert.notEqual(team.shop.id, judge.shop.id);
 });
 
 test("a wrong OTP, an unknown number and a bad number all answer the same", async () => {
   const kit = await makeKit();
-  const a = await login(kit, "9000000001", "0000");
-  const b = await login(kit, "9111111111", "1111");
-  const c = await login(kit, "abc", "1111");
+  const a = await login(kit, "9000000001", "000000");
+  const b = await login(kit, "9111111111", "111111");
+  const c = await login(kit, "abc", "111111");
   assert.deepEqual([a.statusCode, b.statusCode, c.statusCode], [401, 401, 401]);
   assert.equal(a.body, b.body);
   assert.equal(b.body, c.body);
@@ -78,10 +78,10 @@ test("a wrong OTP, an unknown number and a bad number all answer the same", asyn
 // trailing space works against the mock and fails against the server.
 test("an OTP with spaces around it logs in", async () => {
   const kit = await makeKit();
-  assert.equal((await login(kit, "9000000001", " 1111 ")).statusCode, 200);
-  assert.equal((await login(kit, "9000000001", "1111\n")).statusCode, 200);
+  assert.equal((await login(kit, "9000000001", " 111111 ")).statusCode, 200);
+  assert.equal((await login(kit, "9000000001", "111111\n")).statusCode, 200);
   assert.equal(
-    (await login(kit, "9000000001", "11 11")).statusCode,
+    (await login(kit, "9000000001", "111 111")).statusCode,
     401,
     "spaces inside are no OTP",
   );
@@ -98,35 +98,35 @@ test("a body without a string mobile and otp is a 400", async () => {
 test("five wrong tries lock the number from that address for a minute", async () => {
   const kit = await makeKit();
   for (let i = 0; i < 5; i++)
-    assert.equal((await login(kit, "9000000001", "0000")).statusCode, 401);
-  const sixth = await login(kit, "9000000001", "1111");
+    assert.equal((await login(kit, "9000000001", "000000")).statusCode, 401);
+  const sixth = await login(kit, "9000000001", "111111");
   assert.equal(sixth.statusCode, 429);
   assert.deepEqual(JSON.parse(sixth.body), { error: "slow_down" });
   assert.equal(
-    (await login(kit, "9000000001", "1111", "10.0.0.2")).statusCode,
+    (await login(kit, "9000000001", "111111", "10.0.0.2")).statusCode,
     200,
     "another address is not blocked",
   );
   kit.clock.advance(61_000);
-  assert.equal((await login(kit, "9000000001", "1111")).statusCode, 200, "the window has passed");
+  assert.equal((await login(kit, "9000000001", "111111")).statusCode, 200, "the window has passed");
 });
 
 test("four wrong tries then the right OTP still log in", async () => {
   const kit = await makeKit();
-  for (let i = 0; i < 4; i++) await login(kit, "9000000001", "0000");
-  assert.equal((await login(kit, "9000000001", "1111")).statusCode, 200);
+  for (let i = 0; i < 4; i++) await login(kit, "9000000001", "000000");
+  assert.equal((await login(kit, "9000000001", "111111")).statusCode, 200);
 });
 
 test("a typo on one number does not block another number from the same address", async () => {
   const kit = await makeKit();
-  for (let i = 0; i < 5; i++) await login(kit, "9000000001", "0000");
-  assert.equal((await login(kit, "9000000003", "3333")).statusCode, 200);
+  for (let i = 0; i < 5; i++) await login(kit, "9000000001", "000000");
+  assert.equal((await login(kit, "9000000003", "333333")).statusCode, 200);
 });
 
 test("two logins make two tokens and both work", async () => {
   const kit = await makeKit();
-  const a = await kit.login("9000000001", "1111");
-  const b = await kit.login("9000000001", "1111");
+  const a = await kit.login("9000000001", "111111");
+  const b = await kit.login("9000000001", "111111");
   assert.notEqual(a, b);
   assert.equal((await authed(kit, "GET", "/api/me", a)).statusCode, 200);
   assert.equal((await authed(kit, "GET", "/api/me", b)).statusCode, 200);
@@ -150,7 +150,7 @@ test("me needs a Bearer token and creates nothing", async () => {
 
 test("me answers who is logged in", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000003", "3333");
+  const token = await kit.login("9000000003", "333333");
   const me = JSON.parse((await authed(kit, "GET", "/api/me", token)).body) as Me;
   assert.equal(me.user.name, "Raju");
   assert.equal(me.user.name_hi, "राजू");
@@ -162,8 +162,8 @@ test("me answers who is logged in", async () => {
     FEATURES.filter((f) => f !== "hisaab" && f !== "chat"),
   );
   for (const [mobile, otp] of [
-    ["9000000001", "1111"],
-    ["9000000002", "2222"],
+    ["9000000001", "111111"],
+    ["9000000002", "222222"],
   ] as const) {
     const t = await kit.login(mobile, otp);
     const m = JSON.parse((await authed(kit, "GET", "/api/me", t)).body) as Me;
@@ -173,8 +173,8 @@ test("me answers who is logged in", async () => {
 
 test("logout ends this session and only this one", async () => {
   const kit = await makeKit();
-  const a = await kit.login("9000000001", "1111");
-  const b = await kit.login("9000000001", "1111");
+  const a = await kit.login("9000000001", "111111");
+  const b = await kit.login("9000000001", "111111");
   assert.equal((await authed(kit, "POST", "/api/logout", a)).statusCode, 204);
   assert.equal((await authed(kit, "GET", "/api/me", a)).statusCode, 401);
   assert.equal((await authed(kit, "GET", "/api/me", b)).statusCode, 200);
@@ -182,7 +182,7 @@ test("logout ends this session and only this one", async () => {
 
 test("last_seen_at is written only when it is over a minute old", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const seen = async () =>
     (await kit.db.query<{ t: string }>("SELECT last_seen_at AS t FROM session"))[0]?.t;
   const first = await seen();
@@ -197,7 +197,7 @@ test("last_seen_at is written only when it is over a minute old", async () => {
 test("health needs no token, and an unknown path is 404 with or without one", async () => {
   const kit = await makeKit();
   assert.equal((await kit.app.inject({ method: "GET", url: "/api/health" })).statusCode, 200);
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   assert.equal((await kit.app.inject({ method: "GET", url: "/api/nope" })).statusCode, 404);
   assert.equal((await authed(kit, "GET", "/api/nope", token)).statusCode, 404);
 });
@@ -205,7 +205,7 @@ test("health needs no token, and an unknown path is 404 with or without one", as
 test("a burst of parallel wrong tries is stopped at five", async () => {
   const kit = await makeKit();
   const answers = await Promise.all(
-    Array.from({ length: 40 }, () => login(kit, "9000000001", "0000")),
+    Array.from({ length: 40 }, () => login(kit, "9000000001", "000000")),
   );
   assert.equal(answers.filter((r) => r.statusCode === 401).length, 5);
   assert.equal(answers.filter((r) => r.statusCode === 429).length, 35);
@@ -214,12 +214,12 @@ test("a burst of parallel wrong tries is stopped at five", async () => {
 test("a right try gives its slot back, so right tries never lock anyone", async () => {
   const kit = await makeKit();
   for (let i = 0; i < 8; i++)
-    assert.equal((await login(kit, "9000000001", "1111")).statusCode, 200);
+    assert.equal((await login(kit, "9000000001", "111111")).statusCode, 200);
 });
 
 test("logout works with a JSON content type and no body", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const res = await kit.app.inject({
     method: "POST",
     url: "/api/logout",
@@ -235,7 +235,7 @@ test("behind a proxy only the last forwarded address counts", async () => {
     const r = await kit.app.inject({
       method: "POST",
       url: "/api/login",
-      payload: { mobile: "9000000001", otp: "0000" },
+      payload: { mobile: "9000000001", otp: "000000" },
       headers: { "x-forwarded-for": `6.6.6.${i}, 10.9.9.9` },
     });
     assert.equal(r.statusCode, 401);
@@ -243,7 +243,7 @@ test("behind a proxy only the last forwarded address counts", async () => {
   const sixth = await kit.app.inject({
     method: "POST",
     url: "/api/login",
-    payload: { mobile: "9000000001", otp: "1111" },
+    payload: { mobile: "9000000001", otp: "111111" },
     headers: { "x-forwarded-for": "6.6.6.99, 10.9.9.9" },
   });
   assert.equal(sixth.statusCode, 429, "a forged first entry does not buy new tries");
@@ -271,7 +271,7 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
   const known = await ask("9000000001");
   assert.equal(known.statusCode, 200);
   const body = known.json() as { otp: string; role: string };
-  assert.equal(body.otp, "1111");
+  assert.equal(body.otp, "111111");
   assert.equal(body.role, "solo");
   // and the code it shows is the code that logs in
   assert.equal((await login(kit, "9000000001", body.otp)).statusCode, 200);
@@ -282,7 +282,7 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
   const made = fresh.json() as { otp: string; role: string; created?: boolean };
   assert.equal(made.created, true);
   assert.equal(made.role, "solo");
-  assert.match(made.otp, /^\d{4}$/);
+  assert.match(made.otp, /^\d{6}$/);
   const again = (await ask("9111111111")).json() as { otp: string; created?: boolean };
   assert.equal(again.otp, made.otp);
   assert.equal(again.created, true, "still new until someone has logged in to it");
@@ -305,4 +305,64 @@ test("the login screen can ask for the OTP of a number: a known number gets its 
     payload: { mobile: "9222222222" } as never,
   });
   assert.equal(closed.statusCode, 404, "with the code hidden, no account is made either");
+});
+
+test("the session row holds the hash of the token, flagged hashed, and the token works", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  const rows = await kit.db.query<{ id: string; hashed: boolean }>(
+    "SELECT id, hashed FROM session",
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.id, sessionIdOf(token));
+  assert.notEqual(rows[0]?.id, token);
+  assert.equal(rows[0]?.hashed, true);
+  assert.equal((await authed(kit, "GET", "/api/me", token)).statusCode, 200);
+});
+
+test("presenting the stored hash as the token is 401", async () => {
+  const kit = await makeKit();
+  await kit.login("9000000001", "111111");
+  const stored = (await kit.db.query<{ id: string }>("SELECT id FROM session"))[0]?.id as string;
+  assert.equal((await authed(kit, "GET", "/api/me", stored)).statusCode, 401);
+  assert.equal((await authed(kit, "POST", "/api/logout", stored)).statusCode, 401);
+  assert.equal(await sessions(kit), 1);
+});
+
+test("an old row whose id is the raw token (not hashed) still authenticates, and its hash does not", async () => {
+  const kit = await makeKit();
+  const first = await kit.login("9000000001", "111111");
+  const uid = (await kit.db.query<{ user_id: number }>("SELECT user_id FROM session"))[0]
+    ?.user_id as number;
+  await kit.db.query("INSERT INTO session (id, user_id) VALUES ('old-raw-token', $1)", [uid]);
+  assert.equal((await authed(kit, "GET", "/api/me", "old-raw-token")).statusCode, 200);
+  assert.equal((await authed(kit, "GET", "/api/me", sessionIdOf("old-raw-token"))).statusCode, 401);
+  assert.equal((await authed(kit, "POST", "/api/logout", "old-raw-token")).statusCode, 204);
+  assert.equal((await authed(kit, "GET", "/api/me", first)).statusCode, 200);
+});
+
+test("logout deletes the hashed row", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  assert.equal((await authed(kit, "POST", "/api/logout", token)).statusCode, 204);
+  assert.equal(await sessions(kit), 0);
+  assert.equal((await authed(kit, "GET", "/api/me", token)).statusCode, 401);
+});
+
+test("a session older than SESSION_MAX_DAYS is refused and deleted, even when used a moment ago", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  kit.clock.advance((SESSION_MAX_DAYS - 1) * 86_400_000);
+  assert.equal((await authed(kit, "GET", "/api/me", token)).statusCode, 200);
+  kit.clock.advance(2 * 86_400_000);
+  assert.equal((await authed(kit, "GET", "/api/me", token)).statusCode, 401);
+  assert.equal(await sessions(kit), 0);
+});
+
+test("sameCode compares by value, whatever the lengths", () => {
+  assert.equal(sameCode("123456", "123456"), true);
+  assert.equal(sameCode("123456", "123457"), false);
+  assert.equal(sameCode("123456", "12345"), false);
+  assert.equal(sameCode("", ""), true);
+  assert.equal(sameCode("", "0"), false);
 });

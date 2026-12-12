@@ -7,9 +7,9 @@ import { closeTestDb, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const; // solo
-const MEENA = ["9000000002", "2222"] as const; // manager
-const RAJU = ["9000000003", "3333"] as const; // technician
+const IMRAN = ["9000000001", "111111"] as const; // solo
+const MEENA = ["9000000002", "222222"] as const; // manager
+const RAJU = ["9000000003", "333333"] as const; // technician
 
 const EXAMPLE =
   "Went to sharma ji house, fixed fan costed me 500, repaired TV costed me 1000, fixed a mixer for 100 and I will charge him 2000.";

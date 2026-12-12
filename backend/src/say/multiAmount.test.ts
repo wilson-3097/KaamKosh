@@ -132,7 +132,7 @@ const CASES: [string, string, Want][] = [
 
 test("a long sentence with several amounts saves the right total, received and costs", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const bad: string[] = [];
   for (const [id, text, w] of CASES) {
     kit.clock.advance(5 * 60_000);

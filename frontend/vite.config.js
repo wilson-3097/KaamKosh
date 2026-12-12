@@ -4,11 +4,56 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// VITE_SITE_URL is the public origin (no trailing slash). Unset, no canonical, social image URL, sitemap or
+// Sitemap line is written (no made-up host): set it for a real build.
+const SITE_URL = (process.env.VITE_SITE_URL ?? "").replace(/\/+$/, "");
+const PUBLIC_PATHS = ["/login", "/signup"];
+
+// Fills %SITE_URL% in index.html and writes robots.txt and sitemap.xml (public pages only).
+function seoFiles() {
+  const site = SITE_URL;
+  return {
+    name: "kaamkosh-seo",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        // Preload the two latin body and display fonts (hashed names, so found in the bundle). Dev has no bundle.
+        const fonts = Object.keys(ctx.bundle ?? {}).filter((f) =>
+          /(hanken-grotesk|bricolage-grotesque)-latin-wght-normal-.*\.woff2$/.test(f),
+        );
+        const links = fonts
+          .map((f) => `<link rel="preload" href="/${f}" as="font" type="font/woff2" crossorigin />`)
+          .join("\n    ");
+        // Unset: drop the tags that carry the placeholder rather than point them at another host.
+        const filled = site
+          ? html.replaceAll("%SITE_URL%", site)
+          : html.replace(/^[ \t]*<[^<>]*%SITE_URL%[^<>]*>\n/gm, "");
+        return filled.replace("</head>", `${links}\n  </head>`);
+      },
+    },
+    generateBundle() {
+      const urls = PUBLIC_PATHS.map((p) => `  <url><loc>${site}${p}</loc></url>`).join("\n");
+      if (site)
+        this.emitFile({
+          type: "asset",
+          fileName: "sitemap.xml",
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+        });
+      this.emitFile({
+        type: "asset",
+        fileName: "robots.txt",
+        source: `User-agent: *\n${PUBLIC_PATHS.map((p) => `Allow: ${p}$`).join("\n")}\nDisallow: /api/\nDisallow: /home\nDisallow: /jobs\nDisallow: /job\nDisallow: /customers/\nDisallow: /ask\nDisallow: /hisaab\nDisallow: /team\nDisallow: /settings/${site ? `\n\nSitemap: ${site}/sitemap.xml` : ""}\n`,
+      });
+    },
+  };
+}
+
 // The API serves the built app from the same origin (port 8080). In dev, Vite proxies /api to it.
 export default defineConfig({
   base: "/",
   plugins: [
     react(),
+    seoFiles(),
     tailwindcss(),
     // Installable, and the app shell opens without a network. Nothing is saved offline; /api is never cached.
     VitePWA({
@@ -27,8 +72,8 @@ export default defineConfig({
         categories: ["business", "productivity"],
         display: "standalone",
         orientation: "portrait",
-        background_color: "#101010",
-        theme_color: "#101010",
+        background_color: "#101212",
+        theme_color: "#101212",
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
@@ -83,7 +128,7 @@ export default defineConfig({
         // Only an install sheet asks for these: they are not part of the app shell.
         globIgnores: ["screenshots/**"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(robots\.txt|sitemap\.xml)$/],
         cleanupOutdatedCaches: true,
       },
     }),
@@ -93,10 +138,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { "/api": "http://localhost:8080" },
+    // ws: the live speech socket. No changeOrigin, so the API sees the page's own Host, as it does behind nginx.
+    proxy: { "/api": { target: "http://localhost:8080", ws: true } },
   },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.{js,jsx}"],
+    include: ["src/**/*.test.{js,jsx,ts,tsx}"],
   },
 });

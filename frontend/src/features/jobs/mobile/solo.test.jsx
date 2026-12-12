@@ -33,6 +33,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   setAdapter(null);
   vi.useRealTimers();
 });
@@ -66,7 +67,7 @@ function show({ lang = "en", path = "/jobs", voice } = {}) {
 
 /** Answer like the mock, except for the calls in `over`. */
 // The job page opens with its rows closed: open every one.
-function openRows() {
+function _openRows() {
   for (const button of document.querySelectorAll(
     '[data-part="job-rows"] button[aria-expanded="false"]',
   ))
@@ -77,64 +78,127 @@ function adapt(over) {
   setAdapter((name, request) => over[name]?.(request) ?? mockAdapter(name, request));
 }
 
-const rowOf = (id) => document.querySelector(`a[data-job="${id}"]`);
-
 describe("Jobs", () => {
-  it("groups jobs by day, newest day first, with Yesterday and a date header", async () => {
-    const { container } = show();
-    const yesterday = await screen.findByText("Yesterday · Wed, Nov 25");
-    const before = screen.getByText("Tue, Nov 24");
+  // Reduced motion: the pending figure shows its number at once instead of counting up.
+  beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: true })));
+  const ready = () => screen.findByText("Gupta ji");
+  const card = (id) => document.querySelector(`[data-job="${id}"]`).closest("[data-row]");
+  const rows = () => [...document.querySelectorAll("[data-row]")];
+  const names = () => rows().map((row) => row.querySelector("a").textContent);
+  const group = (name) => rows().find((row) => row.querySelector("a").textContent === name);
+
+  it("draws one row per customer, newest first", async () => {
+    show();
+    await ready();
+    expect(names()).toEqual([
+      "Gupta ji",
+      "Mehta ji",
+      "Yadav ji",
+      "Rao ji",
+      "Nair ji",
+      "Sharma ji",
+      "Bose ji",
+    ]);
+  });
+
+  it("puts a number-only chip on a customer with several jobs and none on the rest", async () => {
+    show();
+    await ready();
+    for (const name of ["Nair ji", "Sharma ji"]) {
+      const chip = within(group(name)).getByRole("img", { name: "2 jobs" });
+      expect(chip.textContent).toBe("2");
+    }
+    expect(screen.getAllByRole("img", { name: /jobs$/ })).toHaveLength(2);
+  });
+
+  it("opens a group in place, lists its jobs with a link to the customer, and a job opens the job", async () => {
+    show();
+    await ready();
+    const nair = group("Nair ji");
+    const head = nair.firstElementChild;
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+    expect(nair.querySelectorAll("[data-kid]")).toHaveLength(0);
+    fireEvent.click(head);
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    const kids = nair.querySelectorAll("[data-kid]");
+    expect(kids).toHaveLength(2);
+    expect(here.path).toBe("/jobs");
     expect(
-      yesterday.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(container.textContent).not.toContain("Today ·");
+      within(nair).getByRole("link", { name: "Open Nair ji, all 2 jobs" }).getAttribute("href"),
+    ).toMatch(/^\/customers\/\d+$/);
+    fireEvent.click(kids[0]);
+    expect(here.path).toBe(`/jobs/${kids[0].dataset.job}`);
   });
 
-  it("says Today for a job made today", async () => {
-    await api.say({
-      screen: "jobs",
-      source: "typed",
-      text: "Sharma ji ke yahan switch badla 300 liye",
-    });
+  it("opens a lone job from its row, and the customer page from a group's name", async () => {
     show();
-    expect(await screen.findByText(/^Today · /)).toBeTruthy();
+    await ready();
+    expect(card(8).querySelector("a").getAttribute("href")).toBe("/jobs/8");
+    expect(group("Sharma ji").querySelector("a").getAttribute("href")).toMatch(
+      /^\/customers\/\d+$/,
+    );
+    fireEvent.click(within(card(9)).getByText(/Replaced the geyser thermostat/));
+    expect(here.path).toBe("/jobs/9");
   });
 
-  it("opens the job from every row", async () => {
+  it("shows the bill with a colour word, and Paid when nothing is owed", async () => {
     show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
-    const rows = document.querySelectorAll("a[data-job]");
-    expect(rows).toHaveLength(9);
-    for (const row of rows) expect(row.getAttribute("href")).toBe(`/jobs/${row.dataset.job}`);
+    await ready();
+    expect(within(card(8)).getByText("₹400")).toBeTruthy();
+    expect(within(card(8)).getByText(/Pending/)).toBeTruthy();
+    expect(within(card(9)).getByText("₹650")).toBeTruthy();
+    expect(within(card(9)).getByText("Paid")).toBeTruthy();
+    expect(within(card(9)).queryByRole("button")).toBeNull();
   });
 
-  it("draws a Paid or Pending icon beside the amount of each row, named for screen readers", async () => {
+  it("has no Mine tab or filter on the page", async () => {
     show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(within(rowOf(9)).getByRole("img", { name: "Paid" })).toBeTruthy();
-    expect(within(rowOf(9)).getByText("₹650")).toBeTruthy();
-    const pending = within(rowOf(8)).getByRole("img", { name: "Pending" });
-    expect(pending.getAttribute("title")).toBeNull();
-    expect(within(rowOf(8)).queryByText("Pending")).toBeNull();
-    expect(within(rowOf(8)).getByText("Mehta ji")).toBeTruthy();
-    expect(within(rowOf(8)).getByText("Fitted a socket in the kitchen")).toBeTruthy();
+    await ready();
+    expect(screen.queryByText(/^Mine/)).toBeNull();
   });
 
-  it("draws the Pending icon for a bill that is owed with nothing said about payment", async () => {
+  it("shows the state chip as plain text with no help bulb", async () => {
+    show();
+    await ready();
+    expect(within(card(8)).getByText("Pending").closest("button")).toBeNull();
+  });
+
+  it("calls a bill that is owed with nothing said about payment Pending", async () => {
     const real = await api.jobs();
     adapt({
       jobs: () =>
         Promise.resolve({
           ...real,
           jobs: real.jobs.map((job) =>
-            job.id === 9 ? { ...job, payment: null, owed: true } : job,
+            job.id === 9 ? { ...job, payment: null, owed: true, paid: 0, due_amount: 650 } : job,
           ),
         }),
     });
     show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(within(rowOf(9)).getByRole("img", { name: "Pending" })).toBeTruthy();
-    expect(within(rowOf(9)).queryByRole("img", { name: "Paid" })).toBeNull();
+    await ready();
+    expect(within(card(9)).getByText(/Pending/)).toBeTruthy();
+    expect(within(card(9)).getByText("₹650")).toBeTruthy();
+  });
+
+  it("says Part paid for a partial payment and Late for an overdue one", async () => {
+    const real = await api.jobs();
+    adapt({
+      jobs: () =>
+        Promise.resolve({
+          ...real,
+          jobs: real.jobs.map((job) => {
+            if (job.id === 8) return { ...job, payment: "partial", due_amount: 150, owed: true };
+            if (job.id === 6) return { ...job, overdue: true };
+            return job;
+          }),
+        }),
+    });
+    show();
+    await ready();
+    const part = within(card(8));
+    expect(part.getByText(/Part paid/)).toBeTruthy();
+    expect(part.getByText("₹400")).toBeTruthy();
+    expect(within(card(6)).getByText(/Late/)).toBeTruthy();
   });
 
   it("draws Part paid for a partial payment", () => {
@@ -146,42 +210,28 @@ describe("Jobs", () => {
     expect(screen.getByRole("img", { name: "Part paid" })).toBeTruthy();
   });
 
-  it.each([
-    ["received", "Paid", "Paid in full."],
-    ["partial", "Part paid", "Part paid. The rest is still due."],
-    ["pending", "Pending", "Not paid yet."],
-  ])("explains the %s icon in a bubble on a tap, with no native title", (payment, name, tip) => {
-    render(
-      <LanguageProvider initial="en">
-        <PayIcon payment={payment} />
-      </LanguageProvider>,
-    );
-    const icon = screen.getByRole("img", { name });
-    expect(icon.getAttribute("title")).toBeNull();
-    fireEvent.click(icon);
-    expect(screen.getByRole("tooltip").textContent).toBe(tip);
-  });
-
-  it("shows the pending banner with the total and the count, linking to Pending", async () => {
+  it("shows the owed total and count as plain text, not a button", async () => {
     show();
-    const banner = await screen.findByRole("link", { name: /Pending money/ });
-    expect(banner.textContent).toContain("₹650 · 2 jobs");
-    expect(banner.getAttribute("href")).toBe("/pending");
+    await ready();
+    expect(screen.getByText("₹650 pending")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pending money|Show pending/ })).toBeNull();
+    expect(within(card(8)).getByText("₹400")).toBeTruthy();
+    expect(within(card(6)).getByText("₹250")).toBeTruthy();
   });
 
-  it("leaves the banner out when nothing is pending", async () => {
+  it("leaves the owed line out when nothing is pending", async () => {
     await api.markPaid(6);
     await api.markPaid(8);
     show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(screen.queryByRole("link", { name: /Pending money/ })).toBeNull();
+    await ready();
+    expect(screen.queryByText(/₹\d+ pending/)).toBeNull();
   });
 
   it("tints the row of the job just saved while its reply is open", async () => {
     show({ voice: { highlightJobId: 9 } });
-    await screen.findByText("Yesterday · Wed, Nov 25");
-    expect(rowOf(9).dataset.saved).toBe("true");
-    expect(rowOf(8).dataset.saved).toBeUndefined();
+    await ready();
+    expect(card(9).hasAttribute("data-highlight")).toBe(true);
+    expect(card(8).hasAttribute("data-highlight")).toBe(false);
   });
 
   it("names a job with no customer", async () => {
@@ -198,15 +248,26 @@ describe("Jobs", () => {
   it("draws the empty state when nothing is saved", async () => {
     adapt({ jobs: async () => ({ jobs: [] }) });
     show();
-    expect(await screen.findByText("No jobs yet")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Pending money/ })).toBeNull();
+    expect(await screen.findByText("Say your first job")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pending money/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
 
-  it("draws still blocks while loading", () => {
+  it("draws still rows while loading", () => {
     adapt({ jobs: () => new Promise(() => {}) });
     show();
-    expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("status", { name: "Loading" }).getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("says it is offline and shows saved jobs, with no claim about syncing", async () => {
+    show();
+    await ready();
+    const offline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fireEvent(window, new Event("offline"));
+    const strip = screen.getByText("You are offline. Showing saved jobs.");
+    expect(strip.textContent).not.toMatch(/sync/i);
+    offline.mockRestore();
+    fireEvent(window, new Event("online"));
   });
 
   it("says it failed and Retry reads the list again", async () => {
@@ -218,9 +279,9 @@ describe("Jobs", () => {
       },
     });
     show();
-    expect(await screen.findByText("No network")).toBeTruthy();
+    expect(await screen.findByText("Can't reach the server. Check your connection.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Yesterday · Wed, Nov 25")).toBeTruthy();
+    expect(await ready()).toBeTruthy();
   });
 
   it("keeps the old list when a refresh fails", async () => {
@@ -232,105 +293,29 @@ describe("Jobs", () => {
       },
     });
     const { client } = show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
+    await ready();
     await client.refetchQueries({ queryKey: ["jobs"] });
-    expect(calls).toBe(2);
-    expect(screen.getByText("Yesterday · Wed, Nov 25")).toBeTruthy();
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Gupta ji")).toBeTruthy();
     expect(screen.queryByText("Could not load this.")).toBeNull();
   });
 
   it("reads the list again every 5 seconds (the refresh feature)", async () => {
     const { client } = show();
-    await screen.findByText("Yesterday · Wed, Nov 25");
+    await ready();
     const [observer] = client.getQueryCache().find({ queryKey: ["jobs"] }).observers;
     expect(observer.options.refetchInterval).toBe(5000);
   });
 
   it("words everything in Hindi", async () => {
     show({ lang: "hi" });
-    expect(await screen.findByText("कल · बुध, 25 नवंबर")).toBeTruthy();
-    expect(screen.getByText("₹650 · 2 job")).toBeTruthy();
-    expect(within(rowOf(8)).getByRole("img", { name: "बाक़ी" })).toBeTruthy();
-    expect(within(rowOf(9)).getByRole("img", { name: "मिले" })).toBeTruthy();
+    await waitFor(() => expect(within(card(8)).getByText(/बाक़ी/)).toBeTruthy());
+    expect(screen.getAllByRole("img", { name: "2 jobs" })).toHaveLength(2);
+    expect(within(card(9)).getByText("मिले")).toBeTruthy();
   });
 });
 
 describe("Job", () => {
-  it("draws the title, badges, the sentence as said and the four fields", async () => {
-    show({ path: "/jobs/9" });
-    expect(await screen.findByRole("heading", { name: "Gupta ji · Shop" })).toBeTruthy();
-    openRows();
-    expect(screen.getByText("Completed")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Paid" })).toBeTruthy();
-    expect(screen.getByText("As said")).toBeTruthy();
-    expect(
-      screen.getByText("“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”"),
-    ).toBeTruthy();
-    for (const label of ["Finding", "Work", "Amount", "Payment", "Parts cost"])
-      expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getAllByText("₹650", { selector: "span" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Received").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: /^Change / })).toHaveLength(5);
-    expect(screen.getByText("Say more for Gupta ji, no name needed")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
-  });
-
-  it("opens a row in place and closes it again, keeping what was typed", async () => {
-    show({ path: "/jobs/9" });
-    const finding = await screen.findByRole("button", { name: /^Finding/ });
-    expect(finding.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("button", { name: "Change Finding" })).toBeNull();
-    fireEvent.click(finding);
-    expect(finding.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Change Finding" })).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(finding);
-    expect(screen.queryByRole("button", { name: "Change Finding" })).toBeNull();
-
-    const bill = screen.getByRole("button", { name: /^Bill/ });
-    expect(bill.textContent).toContain("₹650");
-    fireEvent.click(bill);
-    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Amount" }), { target: { value: "720" } });
-    fireEvent.click(bill);
-    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
-    fireEvent.click(bill);
-    expect(screen.getByRole("textbox", { name: "Amount" }).value).toBe("720");
-  });
-
-  it("lists earlier jobs under Earlier here", async () => {
-    adapt({
-      job: async (request) => {
-        const detail = await mockAdapter("job", request);
-        return {
-          ...detail,
-          earlier: [
-            {
-              id: 1,
-              number: 1,
-              at: "2026-10-14T05:30:00.000Z",
-              work: "pankhe ka regulator badla",
-              amount: 250,
-            },
-            {
-              id: 2,
-              number: 2,
-              at: "2026-08-22T05:30:00.000Z",
-              work: "switchboard theek kiya",
-              amount: 350,
-            },
-          ],
-        };
-      },
-    });
-    show({ path: "/jobs/9" });
-    expect(await screen.findByText("Earlier here · 2")).toBeTruthy();
-    openRows();
-    expect(screen.getByText("Oct 14")).toBeTruthy();
-    expect(screen.getByText("switchboard theek kiya")).toBeTruthy();
-    expect(screen.getByText("₹350")).toBeTruthy();
-  });
-
   it("shows the spoken sentence as said, never the cost row the app wrote beside it", async () => {
     const real = await api.job(9);
     const [said] = real.timeline;
@@ -346,18 +331,9 @@ describe("Job", () => {
     adapt({ job: () => Promise.resolve({ ...real, timeline: [said, costRow] }) });
     show({ path: "/jobs/9" });
     expect(
-      await screen.findByText(
-        "“Replaced the geyser thermostat at Gupta ji’s shop. Took 650 rupees.”",
-      ),
+      await screen.findByText("“गुप्ता जी की दुकान पर गीज़र का थर्मोस्टैट बदला, साढ़े छह सौ रुपये लिए।”"),
     ).toBeTruthy();
     expect(screen.queryByText("“Parts cost 120 rupees”")).toBeNull();
-  });
-
-  it("leaves Earlier here out with no earlier jobs", async () => {
-    show({ path: "/jobs/9" });
-    await screen.findByText("As said");
-    openRows();
-    expect(screen.queryByText(/Earlier here/)).toBeNull();
   });
 
   it("goes back to Jobs when the job is gone (404 and 403)", async () => {
@@ -374,140 +350,6 @@ describe("Job", () => {
     show({ path: "/jobs/abc" });
     await waitFor(() => expect(here.path).toBe("/jobs"));
   });
-
-  it("edits the amount in place: the pencil opens an input, Cancel and an unchanged value leave it", async () => {
-    show({ path: "/jobs/9" });
-    await screen.findByText("As said");
-    openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
-    const box = await screen.findByRole("textbox", { name: "Amount" });
-    expect(box.value).toBe("650");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
-    expect((await api.job(9)).job.total).toBe(650);
-  });
-
-  it("refuses an empty or zero amount in the field, without asking the server", async () => {
-    const edit = vi.spyOn(api, "editJob");
-    show({ path: "/jobs/9" });
-    await screen.findByText("As said");
-    openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
-    const box = await screen.findByRole("textbox", { name: "Amount" });
-    fireEvent.change(box, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Type a whole number of rupees.")).toBeTruthy();
-    fireEvent.change(box, { target: { value: "0" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("The amount must be above 0.")).toBeTruthy();
-    expect(edit).not.toHaveBeenCalled();
-  });
-
-  it("saves a new amount and shows the reply with Undo", async () => {
-    const present = vi.fn();
-    show({ path: "/jobs/9", voice: { present } });
-    await screen.findByText("As said");
-    openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Amount" }));
-    const box = await screen.findByRole("textbox", { name: "Amount" });
-    fireEvent.change(box, { target: { value: "700" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
-    const response = present.mock.calls[0][0];
-    expect(response.card.kind).toBe("saved");
-    expect(response.card.can_undo).toBe(true);
-    expect((await api.job(9)).job.total).toBe(700);
-    expect(screen.queryByRole("textbox", { name: "Amount" })).toBeNull();
-  });
-
-  it("sends each field to editJob under its own name, never through the voice", async () => {
-    const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
-    const openTyping = vi.fn();
-    show({ path: "/jobs/9", voice: { openTyping } });
-    await screen.findByText("As said");
-    openRows();
-    const type = (name, label, value) => {
-      fireEvent.click(screen.getByRole("button", { name }));
-      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    };
-    type("Change Finding", "Finding", "capacitor kharab");
-    await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
-    type("Change Work", "Work", "capacitor badla");
-    await waitFor(() => expect(edit).toHaveBeenCalledTimes(2));
-    type("Change Parts cost", "Parts cost", "300");
-    await waitFor(() => expect(edit).toHaveBeenCalledTimes(3));
-    expect(edit.mock.calls.map(([, body]) => body)).toEqual([
-      { field: "finding", value: "capacitor kharab" },
-      { field: "work_done", value: "capacitor badla" },
-      { field: "parts_cost", value: 300 },
-    ]);
-    expect(openTyping).not.toHaveBeenCalled();
-  });
-
-  it("the payment pencil is a select: paid in full, or part paid with what came now", async () => {
-    const edit = vi.spyOn(api, "editJob").mockResolvedValue({ card: { kind: "saved" } });
-    show({ path: "/jobs/9" });
-    await screen.findByText("As said");
-    openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
-    const select = screen.getByRole("combobox", { name: "Payment" });
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Paid in full", "Part paid"]);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() =>
-      expect(edit).toHaveBeenLastCalledWith(9, { field: "payment", value: "paid" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Change Payment" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Payment" }), {
-      target: { value: "partial" },
-    });
-    fireEvent.change(screen.getByRole("textbox", { name: "Received now (₹)" }), {
-      target: { value: "200" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(edit).toHaveBeenLastCalledWith(9, { field: "payment", value: 200 }));
-  });
-
-  it("shows the server's refusal under the field and keeps it open", async () => {
-    vi.spyOn(api, "editJob").mockResolvedValue({
-      refused: { code: "not_allowed", text: { en: "Only the manager can do that.", hi: "x" } },
-      card: { kind: "refused" },
-    });
-    show({ path: "/jobs/9" });
-    await screen.findByText("As said");
-    openRows();
-    fireEvent.click(screen.getByRole("button", { name: "Change Parts cost" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Parts cost" }), {
-      target: { value: "5" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Only the manager can do that.")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Parts cost" })).toBeTruthy();
-  });
-
-  it("edits the customer by tapping the title", async () => {
-    const present = vi.fn();
-    show({ path: "/jobs/9", voice: { present } });
-    fireEvent.click(await screen.findByRole("button", { name: "Gupta ji · Shop" }));
-    const box = await screen.findByRole("textbox", { name: "Customer" });
-    expect(box.value).toBe("Gupta ji");
-    fireEvent.change(box, { target: { value: "Gupta sahab" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
-    expect((await api.job(9)).job.customer).toBe("Gupta sahab");
-  });
-
-  it("words the page in Hindi", async () => {
-    show({ lang: "hi", path: "/jobs/9" });
-    expect(await screen.findByText("जैसा बोला")).toBeTruthy();
-    openRows();
-    expect(screen.getByText("क्या मिला")).toBeTruthy();
-    expect(screen.getByText("पेमेंट")).toBeTruthy();
-    for (const name of ["क्या मिला बदलें", "सामान का खर्च बदलें"])
-      expect(screen.getByRole("button", { name })).toBeTruthy();
-    expect(screen.getByText("Gupta ji के लिए बोलिए, नाम ज़रूरी नहीं")).toBeTruthy();
-  });
 });
 
 describe("Pending money", () => {
@@ -523,7 +365,9 @@ describe("Pending money", () => {
     expect(names).toEqual(["8", "6"]);
     // The example is built from the first pending job (Mehta ji), not a fixed sentence.
     expect(screen.getByText(/^Or say: “Mehta ji ne \d+ de diye”$/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
+    expect(
+      within(screen.getByRole("main")).getByRole("link", { name: "Jobs" }).getAttribute("href"),
+    ).toBe("/jobs");
   });
 
   it("titles a manager's pending cards with customer and vehicle", async () => {

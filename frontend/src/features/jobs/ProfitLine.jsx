@@ -2,15 +2,17 @@
 import { useT } from "@/i18n/index.jsx";
 import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
 
-const LINE = { display: "block", fontSize: "12px", color: "var(--muted)" };
+const LINE = { display: "block", fontSize: "12px", color: "var(--success-text)" };
 
-/** Props: `job` (a JobSummary). */
-export default function ProfitLine({ job }) {
+/** Props: `job` (a JobSummary), or `profit` (a sum over a customer's jobs; null says nothing). */
+export default function ProfitLine({ job, profit }) {
   const t = useT();
-  if (!(job.cost > 0) || job.profit === null || job.profit === undefined) return null;
+  const value = profit === undefined ? job.profit : profit;
+  if (profit === undefined && !(job.cost > 0)) return null;
+  if (value === null || value === undefined) return null;
   return (
-    <span style={isLoss(job.profit) ? { ...LINE, color: LOSS_COLOR } : LINE}>
-      {t(profitKey(job.profit, "job.profit", "job.loss"))} {profitMoney(job.profit)}
+    <span style={isLoss(value) ? { ...LINE, color: LOSS_COLOR } : LINE}>
+      {t(profitKey(value, "job.profit", "job.loss"))} {profitMoney(value)}
     </span>
   );
 }

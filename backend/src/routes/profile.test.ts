@@ -19,7 +19,7 @@ const PIXEL =
 
 test("a profile is read, edited in part, and shows in /api/me", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const first = JSON.parse(
     (await kit.app.inject({ method: "GET", url: "/api/profile", headers: auth(t) })).body,
   ) as Profile;
@@ -50,7 +50,7 @@ test("a profile is read, edited in part, and shows in /api/me", async () => {
 
 test("a bad profile is refused: empty name, long text, a photo that is not a small image, no login", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   for (const bad of [
     { name: "  " },
     { expertise: "x".repeat(301) },

@@ -98,6 +98,9 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
     if (auth.role === "technician") throw notAllowed();
     takeAsk(String(auth.userId), reply);
     if (!req.isMultipart()) throw badRequest();
+    // No speech (no key, a cap, a provider switched off): the same mode the other speech routes answer, and the app shows its type-instead message.
+    const mode = await modeFor(deps, { id: auth.userId });
+    if (mode.speech === "none") return { text: "", error: "limited", mode };
     const { audio } = await readForm(req);
     if (!audio) throw badRequest();
     const names = (await metrics(deps.db, auth.shopId).names("customer")).map((x) => x.name);

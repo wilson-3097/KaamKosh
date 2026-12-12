@@ -1,8 +1,7 @@
 // "Cost requests" (en-web-meena-home, en-web-meena-cost): what a technician asked the manager to
 // approve, one row each. OK approves; No opens the "Why not?" menu and a reason sends it back.
 import { useRef } from "react";
-import { WBadge } from "@/components/ts/w/WBadge.jsx";
-import { WButton } from "@/components/ts/w/WButton.jsx";
+import { IconButton } from "@/components/ts/r3/index.ts";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { clock24, money } from "@/lib/format.js";
@@ -15,8 +14,10 @@ const ROW = {
   alignItems: "center",
   gap: "12px 16px",
   padding: "14px 16px",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
+  border: "1px solid var(--rule)",
+  borderLeft: "5px solid var(--warn)",
+  borderRadius: "var(--r-s)",
+  background: "var(--card)",
 };
 const TEXT = {
   flex: "1 1 320px",
@@ -31,9 +32,9 @@ const LINE_2 = { fontSize: "14px", color: "var(--ink-muted)" };
 const AMOUNT = { fontSize: "16px", fontWeight: "600" };
 const PAIR = { position: "relative", display: "flex", gap: "8px" };
 // en-web-meena-cost: while the reason menu is open the No button carries the focus ring.
-const RING = { outline: "2px solid var(--primary)", outlineOffset: "2px" };
+const RING = { outline: "2px solid var(--neem)", outlineOffset: "2px" };
 
-/** One request: badge, who asked and what, the amount, and the No / OK pair. */
+/** One request: who asked and what, the amount, and the No / OK pair. */
 function CostRequestRow({ request, menuOpen, onMenu, onApprove, onRefuse, busy, failed }) {
   const t = useT();
   const { lang } = useLang();
@@ -43,9 +44,6 @@ function CostRequestRow({ request, menuOpen, onMenu, onApprove, onRefuse, busy, 
   return (
     <>
       <div style={ROW} data-request={request.updateId}>
-        <WBadge tone="warning" icon="indian-rupee">
-          {t("w.home.cost.badge")}
-        </WBadge>
         <div style={TEXT}>
           <span style={LINE_1}>
             <span style={NUMBER}>{job.number}</span>
@@ -55,22 +53,25 @@ function CostRequestRow({ request, menuOpen, onMenu, onApprove, onRefuse, busy, 
         </div>
         <span style={AMOUNT}>{money(request.amount ?? 0)}</span>
         <div style={PAIR}>
-          <WButton
+          <IconButton
+            sm
             ref={no}
-            variant="secondary"
-            size={32}
             icon="x"
+            aria-label={t("r3.team.sendBack")}
             disabled={busy}
             aria-haspopup="menu"
             aria-expanded={menuOpen ? "true" : "false"}
             style={menuOpen ? RING : undefined}
             onClick={() => onMenu(menuOpen ? null : request.updateId)}
-          >
-            {t("action.no")}
-          </WButton>
-          <WButton variant="secondary" size={32} icon="check" disabled={busy} onClick={onApprove}>
-            {t("w.home.ok")}
-          </WButton>
+          />
+          <IconButton
+            pri
+            sm
+            icon="check"
+            aria-label={t("r3.team.approve")}
+            disabled={busy}
+            onClick={onApprove}
+          />
           <ReasonMenu
             open={menuOpen}
             anchorRef={no}
@@ -110,7 +111,7 @@ export default function CostRequestsCard({
   const t = useT();
   return (
     <WCard overflowVisible ref={cardRef} tabIndex={-1}>
-      <WCardHead title={t("w.home.cost.title")} subtitle={t("w.home.cost.sub")} />
+      <WCardHead title={t("w.home.cost.title")} />
       {requests.length === 0 && loading ? <LoadingBlock rows={1} /> : null}
       {requests.length === 0 && !loading && loadFailed ? (
         <LoadFailed onRetry={onRetry} busy={retrying} />

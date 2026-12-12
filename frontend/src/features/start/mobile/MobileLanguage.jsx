@@ -1,33 +1,59 @@
-// /language, not drawn (ARCHITECTURE 10.2): built only from the start kit parts, in the
-// login's body: the title and two full-width secondary buttons, each language in its own script.
-import { useLocation, useNavigate } from "react-router-dom";
-import { MButton } from "@/components/ts/m/MButton.jsx";
-import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
-import { LANG_NAMES, LANGS, useLang, useT } from "@/i18n/index.jsx";
+// /language (before login) and /settings/language (signed in) on a phone: the live preview on top, the five options
+// below. One tap applies the language; there is no Save. Signed out, a link goes on to log in.
+import { Link, useLocation } from "react-router-dom";
+import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
+import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import { LanguageOptions, LanguagePreview } from "../LanguageChoice.jsx";
 
-const BODY = { padding: "28px 24px", gap: "20px" };
+const BODY = { padding: "14px 16px 20px", gap: "14px" };
 
-/** The first screen: choose a language, then log in. */
-export default function MobileLanguage() {
+/** MobileLanguage({ signedIn }): inside the phone shell when signed in, else on a plain page. */
+export default function MobileLanguage({ signedIn = false }) {
   const t = useT();
-  const navigate = useNavigate();
   const { state } = useLocation();
-  const { setLang } = useLang();
-
-  const choose = (code) => {
-    setLang(code);
-    navigate("/login", { state });
-  };
-
+  const content = (
+    <>
+      {signedIn ? (
+        <MBackLink to="/jobs">{t("r3.language.settings")}</MBackLink>
+      ) : (
+        <Link
+          to="/login"
+          state={state}
+          style={{ color: "var(--primary-text)", fontWeight: 600, fontSize: "15px" }}
+        >
+          {t("r3.language.continue")}
+        </Link>
+      )}
+      <h1
+        style={{
+          margin: 0,
+          fontFamily: "var(--font-display)",
+          fontSize: "var(--t26)",
+          lineHeight: 1.1,
+        }}
+      >
+        {t("r3.language.title")}
+      </h1>
+      <LanguagePreview compact />
+      <LanguageOptions compact />
+    </>
+  );
+  if (signedIn) return <MobileShell body={BODY}>{content}</MobileShell>;
   return (
-    <MobileShell header="brand" body={BODY}>
-      <PageTitle24>{t("m.start.languageTitle")}</PageTitle24>
-      {LANGS.map((code) => (
-        <MButton key={code} variant="secondary" size="56" lang={code} onClick={() => choose(code)}>
-          {LANG_NAMES[code]}
-        </MButton>
-      ))}
-    </MobileShell>
+    <div
+      style={{
+        minHeight: "100dvh",
+        boxSizing: "border-box",
+        background: "var(--paper)",
+        color: "var(--ink)",
+        display: "flex",
+        flexDirection: "column",
+        gap: BODY.gap,
+        padding: BODY.padding,
+      }}
+    >
+      {content}
+    </div>
   );
 }

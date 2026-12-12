@@ -1,7 +1,7 @@
 // "Awaiting your OK" (en-web-meena-home): the completed jobs the manager has not confirmed, one
 // row each with a tick box and an OK, and "OK all ({n})" for the ticked rows.
+import { IconButton } from "@/components/ts/r3/index.ts";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
-import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
@@ -57,19 +57,16 @@ export default function AwaitingOkCard({
     <WCard>
       <WCardHead
         title={t("gap.home.awaiting.title")}
-        subtitle={t("gap.home.awaiting.sub")}
         action={
           jobs.length > 0 ? (
-            <WButton
-              variant="primary"
-              size={40}
-              icon="shield-check"
+            <IconButton
+              pri
+              icon="check-check"
+              aria-label={t("r3.team.confirmAll", { n: count })}
+              aria-busy={busyId === "all"}
               disabled={busy || count === 0}
-              busy={busyId === "all"}
               onClick={onOkAll}
-            >
-              {t("gap.home.confirmAll", { n: count })}
-            </WButton>
+            />
           ) : null
         }
       />
@@ -110,16 +107,15 @@ export default function AwaitingOkCard({
                     <Payment job={job} t={t} />
                   </WTd>
                   <WTd align="right">
-                    <WButton
-                      variant="secondary"
-                      size={32}
+                    <IconButton
+                      pri
+                      sm
                       icon="check"
+                      aria-label={t("gap.home.confirm")}
+                      aria-busy={busyId === job.id}
                       disabled={busy}
-                      busy={busyId === job.id}
                       onClick={() => onOk(job.id)}
-                    >
-                      {t("gap.home.confirm")}
-                    </WButton>
+                    />
                   </WTd>
                 </tr>
               ))}

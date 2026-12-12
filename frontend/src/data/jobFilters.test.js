@@ -140,11 +140,7 @@ describe("the chips and the count", () => {
     expect(chips[2].remove.to).toBeUndefined();
   });
 
-  it("a technician's assignee chip is 'mine'; amounts with one end", () => {
-    expect(activeChips({ assignee: "me" }, TECH)[0]).toMatchObject({
-      id: "mine",
-      valueKeys: ["filter.assignee.me"],
-    });
+  it("amounts with one end", () => {
     expect(activeChips({ min_amount: 500 })[0].text).toBe("₹500+");
     expect(activeChips({ max_amount: 500 })[0].text).toBe("≤ ₹500");
   });
@@ -158,11 +154,11 @@ describe("the chips and the count", () => {
 });
 
 describe("what a role may use", () => {
-  it("a technician: Status, When, Mine only", () => {
-    expect(rowsFor(TECH)).toEqual(["status", "when", "mine"]);
+  it("a technician: Status and When only", () => {
+    expect(rowsFor(TECH)).toEqual(["status", "when"]);
   });
 
-  it("a manager has every row but Mine; a solo worker has no Assigned to or Waiting for my OK", () => {
+  it("a manager has every row; a solo worker has no Assigned to or Waiting for my OK", () => {
     expect(rowsFor(MANAGER)).toEqual([
       "status",
       "payment",
@@ -178,7 +174,7 @@ describe("what a role may use", () => {
     expect(rowsFor({ role: "solo" })).not.toContain("confirmed");
   });
 
-  it("allowedFor drops a technician's money, customer and others' assignee filters", () => {
+  it("allowedFor drops a technician's money, customer and every assignee filter", () => {
     const filters = {
       q: "x",
       status: ["new"],
@@ -190,8 +186,11 @@ describe("what a role may use", () => {
       sort: "oldest",
     };
     expect(allowedFor(filters, TECH)).toEqual({ q: "x", status: ["new"], period: "today" });
-    expect(allowedFor({ assignee: "me", payment: "due" }, TECH)).toEqual({ assignee: "me" });
+    expect(allowedFor({ assignee: "none", payment: "due" }, TECH)).toEqual({});
     expect(allowedFor(filters, MANAGER)).toEqual(filters);
+    // a technician's tab (e.g. "late") is dropped too
+    expect(allowedFor({ q: "x", tab: "late" }, TECH)).toEqual({ q: "x" });
+    expect(allowedFor({ tab: "late" }, MANAGER)).toEqual({ tab: "late" });
   });
 });
 

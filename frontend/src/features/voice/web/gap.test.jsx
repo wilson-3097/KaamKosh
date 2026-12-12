@@ -131,9 +131,9 @@ describe("receipts", () => {
 });
 
 describe("the language", () => {
-  it("keeps Silent here until a language is chosen", () => {
+  it("shows no language chip until a language is chosen", () => {
     show("idle");
-    expect(screen.getByText("Silent here")).toBeTruthy();
+    expect(screen.queryByText("Silent here")).toBeNull();
     expect(screen.queryByRole("button", { name: /I speak in/ })).toBeNull();
   });
 
@@ -171,6 +171,25 @@ describe("example sentences", () => {
     const first = screen.getByRole("button", { name: /Gupta ji ke yahan fan lagaya/ });
     fireEvent.click(first);
     expect(voice.submitText).toHaveBeenCalledWith("Gupta ji ke yahan fan lagaya, 300 liye");
+  });
+
+  it("on a Tamil screen the chip starts with the server's Tamil reason", () => {
+    const hint = {
+      say: { hi: "x", en: "Got 500" },
+      why: { en: "When money comes in", ta: "பணம் வந்தால்" },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LanguageProvider initial="ta">
+          <MemoryRouter>
+            <StaticVoice name="hints" value={{ _hints: [hint] }}>
+              <VoicePanel />
+            </StaticVoice>
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "பணம் வந்தால் · “Got 500”" })).toBeTruthy();
   });
 
   it("is left out while a reply is on show", () => {

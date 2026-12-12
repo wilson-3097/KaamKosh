@@ -21,6 +21,13 @@ const THINK = {
   color: "var(--ink-muted)",
   fontSize: "15px",
 };
+// steady while the answer is on its way; it goes when the answer card replaces this line (no blink)
+const CARET = {
+  width: "2px",
+  height: "1em",
+  background: "var(--primary)",
+  marginLeft: "-6px",
+};
 const BARS = { display: "inline-flex", gap: "3px", alignItems: "center", height: "20px" };
 const BAR = {
   width: "3px",
@@ -66,6 +73,7 @@ export function ThinkingAnswer() {
       <span key={step} className="kk-fade-in">
         {t(`w.ask.think.${step}`)}
       </span>
+      <span aria-hidden="true" data-part="caret" style={CARET} />
     </div>
   );
 }

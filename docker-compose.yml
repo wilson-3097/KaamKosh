@@ -34,6 +34,11 @@ services:
       DATABASE_URL: postgres://kaamkosh:kaamkosh@db:5432/kaamkosh
       # Every key is optional: the app starts and shows its main screen with none set.
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      # Read-aloud and speech backup, and the order the speech providers are tried in (empty keeps the defaults).
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-}
+      STT_PROVIDER_ORDER: ${STT_PROVIDER_ORDER:-}
+      TTS_PROVIDER_ORDER: ${TTS_PROVIDER_ORDER:-}
       # The model providers, tried in the order claude, groq, gemini (LLM_ORDER narrows or reorders it).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
@@ -49,7 +54,7 @@ services:
       # and the pretend OTP shown on screen.
       WHISPER_MODEL: ${WHISPER_MODEL:-}
       UPI_ID: ${UPI_ID:-}
-      SHOW_OTP: ${SHOW_OTP:-}
+      SHOW_OTP: ${SHOW_OTP:-true}
       SIGNUP_OTP_IN_REPLY: ${SIGNUP_OTP_IN_REPLY:-}
       # The `web` container is the one proxy hop in front of this one: it writes the caller's address into
       # X-Forwarded-For, and without this every person would count as one address for the sign-in limits.

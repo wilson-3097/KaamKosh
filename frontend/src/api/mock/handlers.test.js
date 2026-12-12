@@ -54,7 +54,7 @@ describe("sessions", () => {
   });
 
   it("accepts a number written with +91 and spaces", async () => {
-    const session = await api.login({ mobile: "+91 90000 00001", otp: "1111" });
+    const session = await api.login({ mobile: "+91 90000 00001", otp: "111111" });
     expect(session.user.name_hi).toBe("इमरान");
     expect(session.shop.team_code).toBeUndefined();
   });
@@ -68,19 +68,19 @@ describe("sessions", () => {
 
   it("rejects a wrong OTP, and slows down after five wrong tries", async () => {
     for (let i = 0; i < 5; i += 1) {
-      const error = await failure(api.login({ mobile: "9000000001", otp: "1234" }));
+      const error = await failure(api.login({ mobile: "9000000001", otp: "123456" }));
       expect(error.status).toBe(401);
       expect(error.code).toBe("bad_login");
     }
-    const blocked = await failure(api.login({ mobile: "9000000001", otp: "1111" }));
+    const blocked = await failure(api.login({ mobile: "9000000001", otp: "111111" }));
     expect(blocked.status).toBe(429);
     expect(blocked.code).toBe("slow_down");
     expect(blocked.retryAfter).toBeGreaterThan(0);
     expect(blocked.retryAfter).toBeLessThanOrEqual(60);
     // Another number is not blocked, and the block ends with the minute.
-    expect((await api.login({ mobile: "9000000002", otp: "2222" })).user.name).toBe("Meena");
+    expect((await api.login({ mobile: "9000000002", otp: "222222" })).user.name).toBe("Meena");
     setMockNow(new Date(CANVAS_NOW.getTime() + 61 * 1000));
-    expect((await api.login({ mobile: "9000000001", otp: "1111" })).user.name).toBe("Imran");
+    expect((await api.login({ mobile: "9000000001", otp: "111111" })).user.name).toBe("Imran");
   });
 
   it("answers bad_request for a login with no fields", async () => {
@@ -581,9 +581,9 @@ describe("my work and the public page", () => {
 describe("sign-up", () => {
   it("solo: a test OTP, then a new empty shop", async () => {
     const { otp } = await api.signup({ mobile: "98765 43210", name: "जावेद" });
-    expect(otp).toMatch(/^\d{4}$/);
+    expect(otp).toMatch(/^\d{6}$/);
     expect(
-      (await failure(api.signupVerify({ mobile: "9876543210", otp: "0000", kind: "solo" }))).code,
+      (await failure(api.signupVerify({ mobile: "9876543210", otp: "000000", kind: "solo" }))).code,
     ).toBe("bad_login");
     const session = await api.signupVerify({ mobile: "9876543210", otp, kind: "solo" });
     expect(session.user).toMatchObject({ name: "जावेद", name_hi: "जावेद", role: "solo" });

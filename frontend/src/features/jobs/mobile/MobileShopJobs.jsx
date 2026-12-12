@@ -2,18 +2,21 @@
 // the Filter button and sheet, one chip per active filter, the jobs by day (or one flat list for an
 // amount sort), and "No jobs match" (en-gap-jobs-filtered, en-gap-filter-sheet, en-gap-sort-flat,
 // en-gap-filter-empty, en-gap-tech-jobs, en-gap-tech-filter). A technician never sees money.
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { loadFailedKey } from "@/api/errors.js";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
-import { clearFilters, isNarrowed, withFilter } from "@/data/jobFilters.js";
+import { clearFilters, isNarrowed } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
+import { rowsFor } from "@/features/jobs/customerRows.tsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
-import { DayHeading, TabRow, TeamJobCard, TechNote } from "./teamParts.jsx";
+import GroupedList from "./GroupedList.tsx";
+import { DayHeading, TabRow, TeamJobCard } from "./teamParts.jsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
 // The page title with the Export icon in its corner.
@@ -51,7 +54,7 @@ function LoadFailed({ error, onRetry }) {
   return (
     <div style={FAILED}>
       <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
-        {offline ? t("err.network") : t("err.notLoaded")}
+        {t(loadFailedKey(error))}
       </MErrorLine>
       <MButton variant="secondary" size="48" onClick={onRetry}>
         {t("action.retry")}
@@ -75,6 +78,12 @@ function Groups({ data, money, now }) {
         ))}
     </Fragment>
   ));
+}
+
+/** The jobs in the order the API grouped them (by day, newest first), for the customer rows to keep. */
+function orderOf(data) {
+  const byId = new Map(data.jobs.map((job) => [job.id, job]));
+  return data.groups.flatMap((group) => group.ids.map((id) => byId.get(id)).filter(Boolean));
 }
 
 /**
@@ -105,60 +114,26 @@ export default function MobileShopJobs() {
     return names;
   }, [everything.data]);
 
-  // A technician opens on their own work, as on the web. Replacing, so Back does not return to an empty list.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (opened.current || !technician) return;
-    opened.current = true;
-    if (!isNarrowed(filters)) {
-      set(withFilter(filters, { assignee: "me" }), { replace: true });
-    }
-  }, [technician, filters, set]);
-
-  const mineTab = technician && filters.assignee === "me" && !filters.tab;
-  const tabs = [
-    technician && {
-      id: "mine",
-      label: t("gap.jm.tab.mine"),
-      count: counts?.mine,
-      on: mineTab,
-      onClick: () => set(withFilter({ ...filters, tab: undefined }, { assignee: "me" })),
-    },
-    {
-      id: "all",
-      label: t("gap.jm.tab.all"),
-      count: counts?.all,
-      on: !filters.tab && !mineTab,
-      onClick: () =>
-        set(
-          withFilter(
-            { ...filters, tab: undefined },
-            technician && filters.assignee === "me" ? { assignee: null } : {},
-          ),
-        ),
-    },
-    !technician && {
-      id: "awaiting_ok",
-      label: t("w.board.awaitingOk"),
-      count: counts?.awaiting_ok,
-      on: filters.tab === "awaiting_ok",
-      onClick: () => set({ ...filters, tab: "awaiting_ok" }),
-    },
-    !technician && {
-      id: "pending",
-      label: t("gap.jm.tab.pending"),
-      count: counts?.pending,
-      on: filters.tab === "pending",
-      onClick: () => set({ ...filters, tab: "pending" }),
-    },
-    {
-      id: "this_week",
-      label: t("gap.jm.tab.week"),
-      count: counts?.this_week,
-      on: filters.tab === "this_week",
-      onClick: () => set({ ...filters, tab: "this_week" }),
-    },
-  ].filter(Boolean);
+  const tab = (id, label) => ({
+    id,
+    label,
+    count: counts?.[id],
+    on: filters.tab === id,
+    onClick: () => set({ ...filters, tab: id }),
+  });
+  // A technician sees Open, Finished and All; a manager All first, then the money and approval tabs.
+  const tabs = technician
+    ? [
+        tab("open", t("w.shop.tab.open")),
+        tab("finished", t("w.shop.tab.finished")),
+        { ...tab("all", t("gap.jm.tab.all")), on: !filters.tab },
+      ]
+    : [
+        { ...tab("all", t("gap.jm.tab.all")), on: !filters.tab },
+        tab("awaiting_ok", t("w.board.awaitingOk")),
+        tab("pending", t("gap.jm.tab.pending")),
+        tab("this_week", t("gap.jm.tab.week")),
+      ];
 
   const clearRows = () => set(clearFilters(filters));
   const clearAll = () => set({});
@@ -173,11 +148,14 @@ export default function MobileShopJobs() {
       <p style={EMPTY}>{t("m.shop.jobs.empty")}</p>
     );
   } else if (data) {
-    content = (
-      <>
-        <Groups data={data} money={!technician} now={new Date()} />
-        {technician ? <TechNote>{t("gap.jm.techNote")}</TechNote> : null}
-      </>
+    content = data.flat ? (
+      <Groups data={data} money={!technician} now={new Date()} />
+    ) : (
+      <GroupedList
+        rows={rowsFor(everything.data?.jobs ?? data.jobs, orderOf(data), false, true)}
+        money={!technician}
+        customerLinks={!technician}
+      />
     );
   } else if (query.isError) {
     content = <LoadFailed error={query.error} onRetry={() => query.refetch()} />;
@@ -199,7 +177,6 @@ export default function MobileShopJobs() {
       />
       <ChipRow
         filters={filters}
-        role={role}
         shown={shown}
         names={customers}
         onChange={(next) => set(next)}

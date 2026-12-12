@@ -13,24 +13,49 @@ import {
 } from "react";
 import { api } from "@/api";
 import { GONE_KEYS, refresh } from "@/data/mutations.js";
-import { phoneSurface } from "@/features/voice/surface.js";
+import "@/features/voice/HandsFreeModal.css";
+import HandsFreeModal from "@/features/voice/HandsFreeModal.tsx";
+import { handsStatusKey } from "@/features/voice/handsWords.js";
+import { holdMic, micHeld, onMicHold } from "@/features/voice/micHold.js";
+import { phoneSurface, surfaceKind } from "@/features/voice/surface.js";
+import { undoShortcut } from "@/features/voice/undoKey.ts";
 import { keyLang, lineLang, pickLine, translate, useLang } from "@/i18n/index.jsx";
 import { isDeskNow, isWebNow } from "@/layouts/useIsWide.js";
 import { newId } from "@/lib/ids.js";
 import { readStored, writeStored } from "@/lib/storage.js";
+import { clearUndo } from "@/lib/undoStack.ts";
 import { useSession } from "@/session/index.jsx";
-import { hasRecognition, micPermission, pickEngine } from "@/speech/capabilities.js";
+import {
+  hasRecognition,
+  micPermission,
+  pickEngine,
+  requestMicPermission,
+  watchMicPermission,
+} from "@/speech/capabilities.js";
+import { CUE_MS, playCue } from "@/speech/earcon.ts";
+import { liveTextAvailable, startLiveText } from "@/speech/liveText.js";
 import { start as startRecognition } from "@/speech/recognition.js";
 import { start as startRecorder } from "@/speech/recorder.js";
-import { isSpeaking, onSpeakingChange, primeSpeech, speak, stopSpeaking } from "@/speech/speak.js";
-import { useSpeechLang } from "@/speech/speechLang.js";
+import {
+  isAudible,
+  isSpeaking,
+  onAudibleChange,
+  onSpeakingChange,
+  prefetchSpeech,
+  primeSpeech,
+  speak,
+  stopSpeaking,
+  unlockAudio,
+} from "@/speech/speak.js";
+import { SPEECH_TAGS, useSpeechLang } from "@/speech/speechLang.js";
+import { isStopCommand } from "@/speech/stopCommand.js";
 import {
   changesData,
   initialVoiceState,
   inputModeOf,
   voiceReducer,
 } from "@/speech/voiceReducer.js";
-import { listen as listenForWake } from "@/speech/wake.js";
+import { listen as listenForWake, wakeStats } from "@/speech/wake.js";
 
 export {
   changesData,
@@ -45,10 +70,19 @@ export {
 const ASKED_KEY = "kk.micAsked";
 const HANDS_FREE_KEY = "kk.handsFree"; // off until the person switches it on; a saved `true` is that choice
 const WAKE_AFTER_SPEECH_MS = 400; // the device's own voice must be gone before the wake listener opens
+const WAKE_PROMPT_MAX_MS = 4500; // "Yes, go ahead" that has not ended by now is cut and the mic opens anyway
+const WAKE_PROMPT_SERVER_MS = 3000; // its audio from the server, else the device's voice says it
+// Chrome plays no sound (voice or tone) until the page has had a tap or key; a reload takes that away again.
+const soundLockedNow = () =>
+  typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive === false;
+const GESTURES = ["pointerup", "keydown", "click"]; // events that give a page the right to play sound
 const REPLY_CLEARS_MS = 10000; // an answered reply goes away by itself
 const NOTE_CLEARS_MS = 6000; // the phone's small note (a save, a short message) goes sooner
+const LISTENING_PHASES = ["idle", "reply", "held"]; // the wake listener may open only in these
 const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
-const HANDS_FREE_LANG = "hi-IN"; // what hands-free listens in, on every screen language (see the listener)
+// The mic listens in the screen's language. An English screen listens in en-IN, so spoken English is written in
+// English letters, not Devanagari. A Hinglish speaker picks the Hindi screen.
+const recognitionTag = (lang) => SPEECH_TAGS[lang] ?? SPEECH_TAGS.hi;
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
 // with a second call, so the wait is longer than any of those together.
 const SAY_TIMEOUT_MS = 30000;
@@ -59,9 +93,21 @@ const BUSY_TRIES = 10;
 const MAX_CLIP_BYTES = 800000;
 const HOLD_TICK_MS = 200;
 const SERVER_SWEEP_MS = 20000;
+const HOLD_VOICE_MAX_MS = 12000; // the countdown stands still for the read-back this long at most (the server sweeps at 20 s)
 const HOLD_TRIES = 4;
 const HOLD_RETRY_MS = 1500;
 const LEVEL_EVERY_MS = 70;
+const STOP_QUIET_MS = 600; // a live partial that stays a stop phrase this long is a stop
+const MIN_CLIP_MS = 400; // a recording shorter than this carried no sentence
+const STOPPED_NOTE_MS = 2500;
+const DISCLOSED_KEY = "kk.hfDisclosed"; // the first-use line about the browser's speech service was shown
+const DISCLOSURE_MS = 15000; // and stays this long
+const WAKE_START_MS = 6000; // a wake listener with no start event after this long is waiting for a permission, or stuck
+const WAKE_RETRIES = 3; // a listener that ends in a failure is started again this many times, then the error stays
+const WAKE_RETRY_MS = 1000;
+const WAKE_HEALTHY_MS = 30000; // a listener that lived this long before failing starts the count again
+const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser to end
+const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
 
 const LOCAL_LINES = {
   network: "reply.network",
@@ -103,18 +149,81 @@ const DEFAULT_ENGINES = {
   recorder: { start: startRecorder },
   wake: { listen: listenForWake },
 };
-const DEFAULT_CAPABILITIES = { pickEngine, micPermission, hasRecognition };
-const DEFAULT_SPEECH = { speak, stopSpeaking, isSpeaking, onSpeakingChange, primeSpeech };
+// The read-back's failure codes of speak() and the state each one shows.
+const READBACK_STATE = { "not-allowed": "blocked", timeout: "timed_out" };
+const READBACK_IDLE = { state: "idle", reason: null };
+const reviewOf = (response) => {
+  const review = response?.held?.review ?? response?.review ?? null;
+  return review?.required === true;
+};
+
+const DEFAULT_CAPABILITIES = {
+  pickEngine,
+  micPermission,
+  requestMicPermission,
+  watchMicPermission,
+  hasRecognition,
+};
+const DEFAULT_SPEECH = {
+  speak,
+  stopSpeaking,
+  isSpeaking,
+  onSpeakingChange,
+  isAudible,
+  onAudibleChange,
+  unlockAudio,
+  primeSpeech,
+  prefetch: prefetchSpeech,
+  cue: playCue,
+};
 
 /** The voice loop's context. Exported for the DEV previews and for tests that supply their own value. */
 export const VoiceContext = createContext(null);
 
 // DEV server only: ?voice=<name> draws a fixture state (./dev/PreviewVoice.jsx). Never in a build, never in the tests.
+const NOTE = {
+  position: "fixed",
+  left: "50%",
+  bottom: 24,
+  transform: "translateX(-50%)",
+  zIndex: 1000,
+  padding: "8px 14px",
+  borderRadius: 999,
+  background: "#1f2a26",
+  color: "#fff",
+  fontSize: 13,
+  pointerEvents: "none",
+};
 const PREVIEW = import.meta.env.DEV && import.meta.env.MODE !== "test";
 // Lazy, so a build holds neither the preview nor the fixtures it draws from.
 const PreviewVoice = PREVIEW ? lazy(() => import("./dev/PreviewVoice.jsx")) : null;
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Resolves when `promise` does (at once when it is none), never later than `ms`. */
+function settled(promise, ms) {
+  if (!promise?.then) return Promise.resolve();
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => {}),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// Said to a screen reader only: the hands-free state changes.
+const SR_ONLY = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
 
 /**
  * Reject with a network-coded error when the call takes too long.
@@ -174,6 +283,12 @@ export function VoiceProvider({
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(voiceReducer, initialVoiceState);
   const [speaking, setSpeaking] = useState(() => speech.isSpeaking?.() ?? false);
+  // Real sound is coming out (not just a line being fetched). A speech object without the audible signal falls back to `speaking`.
+  const [audible, setAudible] = useState(() =>
+    speech.isAudible ? speech.isAudible() : (speech.isSpeaking?.() ?? false),
+  );
+  // The read-back's own state, from the outcome of speak(): { state, reason }. `reason` is the failure code.
+  const [rb, setRb] = useState(READBACK_IDLE);
   const speechLang = useSpeechLang();
   // Hands-free: the wake phrase starts a sentence, a spoken "hata do" cancels a read-back. On for everyone who
   // is signed in, until the person switches it off (that choice stays on this device).
@@ -183,13 +298,44 @@ export function VoiceProvider({
   const [wakeLive, setWakeLive] = useState(false); // the wake listener is really listening
   const [wakeHeard, setWakeHeard] = useState(""); // the last words the wake listener heard, shown small so a mishearing is seen
   const [dockCount, setDockCount] = useState(0);
+  // The signed-in shells (web and phone) that are on screen: hands-free listens on every screen, with or without a dock.
+  const [shellCount, setShellCount] = useState(0);
+  // The Ask box (or another recorder of its own) holds the microphone: the wake listener stands aside.
+  const [micHeldNow, setMicHeldNow] = useState(micHeld);
+  // Before the wake listener may open: "checking" (a page load with hands-free on), "probing" (the switch's tap asked
+  // for the microphone), "needs" (the browser would still ask: a tap is needed), "ready".
+  const [permGate, setPermGate] = useState(() =>
+    readStored(HANDS_FREE_KEY) === true ? "checking" : "ready",
+  );
+  const [handsErrorDetail, setHandsErrorDetail] = useState(null); // the browser's error code behind a "failed"
+  const [firstStart, setFirstStart] = useState(() => readStored(HANDS_FREE_KEY) === true); // Esc may cancel the first start only
+  const [showDisclosure, setShowDisclosure] = useState(false); // the first-use line about the browser's speech service
+  const [wakeKick, setWakeKick] = useState(0); // grows when the wake listener ended by itself and must listen again
+  // A wake-word or tap turn is on: from "Hey KaamKosh", or from the mic really opening on a tap, until the turn ends. A held turn never sets it.
+  const [handsTurnOn, setHandsTurnOn] = useState(false);
+  const [turnVia, setTurnVia] = useState("tap"); // how the turn began: "tap" | "wake"
+  const heardSoFar = useRef(""); // the same words, for the turn's heard line
+  const [partial, setPartial] = useState(""); // the words of the sentence being heard, as they come
+  // Where the words on screen come from while a recording runs: "live" (the server, over the socket), "preview" (the
+  // browser's own recogniser, desktop only) or "off" (words appear after the server heard the clip).
+  const [liveWords, setLiveWords] = useState("off");
+  const [stopped, setStopped] = useState(false); // the short "Stopped. Nothing saved." note
+  // A typed sentence that was not accepted: { text, seq }. The docks put it back in their box. Null once one is accepted.
+  const [draft, setDraft] = useState(null);
+  const draftSeq = useRef(0);
+  const heldMemo = useRef(null); // the read-back last shown: { id, startedAt, review, response }, for a server that says it still waits
+  const turnSeen = useRef(false); // the turn has left idle at least once (idle also precedes the first listen)
   const [pageVisible, setPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState !== "hidden",
   );
 
   const mode = me?.mode ?? null;
   const signedIn = me !== null && me !== undefined;
-  const engineKind = useMemo(() => capabilities.pickEngine(mode), [capabilities, mode]);
+  const [recUnsupported, setRecUnsupported] = useState(false); // the browser has recognition but cannot run it
+  const engineKind = useMemo(() => {
+    const picked = capabilities.pickEngine(mode);
+    return recUnsupported && picked === "recognition" ? null : picked;
+  }, [capabilities, mode, recUnsupported]);
   const micAvailable = engineKind !== null;
 
   // The newest values, for callbacks that must stay the same between renders.
@@ -204,6 +350,7 @@ export function VoiceProvider({
     setMode,
     logout,
     queryClient,
+    speechLang: speechLang.speechLang,
     // hands-free is really on only where the browser can listen
     handsOn: handsOn && (capabilities.hasRecognition?.() ?? false),
   };
@@ -216,32 +363,145 @@ export function VoiceProvider({
   const dockTimer = useRef(null);
   const explainFor = useRef(null); // { onAllow, onType } of a caller that asked for the mic explainer
   const heldRef = useRef(null); // the read-back being waited on: { id, startedAt, busy }
-
-  useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
-
-  // Any tap stops the voice.
-  useEffect(() => {
-    if (!speaking) return;
-    const stop = () => live.current.speech.stopSpeaking();
-    document.addEventListener("pointerdown", stop, true);
-    return () => document.removeEventListener("pointerdown", stop, true);
-  }, [speaking]);
-
-  /** `spokenIn`: the language the text is really in, which is English when the screen's language had no text. */
-  const say = useCallback((line, spokenIn, always = false) => {
-    const { speech: voice, lang: now } = live.current;
-    // Phones and tablets speak. A desktop-class pointer is silent, in either design, except for the
-    // read-back of what is about to be saved: that is always spoken.
-    // Hands-free speaks on a desktop too: nobody is looking at the screen.
-    if (!line || (isDeskNow() && !always && !live.current.handsOn)) return;
-    voice.speak(line, spokenIn ?? now);
+  const shells = useRef(0);
+  const prompting = useRef(false); // "Yes, go ahead" is being said after a wake: the mic opens when it ends
+  const wakeAlive = useRef(false); // a wake listener is running (it is one-shot: any callback ends it)
+  const wakeStartedAt = useRef(0);
+  const wakeHandle = useRef(null); // the running wake listener, so a mic hold can stop it at once
+  const failCount = useRef(0); // wake listeners in a row that ended in a failure
+  const retryTimer = useRef(null);
+  const probeSeq = useRef(0);
+  // The wake listener is one-shot and arms again only when something asks: call this whenever one ended or a session closed.
+  const rearm = useCallback(() => {
+    if (!wakeAlive.current) setWakeKick((n) => n + 1);
   }, []);
 
-  /** Say a reply aloud in the language the speaker used (`reply_lang`), else the screen's. */
+  useEffect(() => speech.onSpeakingChange?.(setSpeaking), [speech]);
+  useEffect(() => {
+    setMicHeldNow(micHeld());
+    return onMicHold((held) => {
+      setMicHeldNow(held);
+      // The Ask box starts its recogniser in this same tick: the wake listener lets go first, not after the next render.
+      if (held) wakeHandle.current?.stop();
+    });
+  }, []);
+  useEffect(() => (speech.onAudibleChange ?? speech.onSpeakingChange)?.(setAudible), [speech]);
+
+  // Call inside a tap or key: lets the browser play the voice later (`prime`: the first tap of a mic or a switch).
+  const unlock = useCallback((prime = false) => {
+    const voice = live.current.speech;
+    try {
+      const out = prime && voice.primeSpeech ? voice.primeSpeech() : voice.unlockAudio?.();
+      out?.catch?.(() => {});
+    } catch {
+      // Nothing to unlock.
+    }
+  }, []);
+
+  // Any tap stops the voice, while sound is really coming out. A tap on a speech control (Play, Retry, Stop) acts by itself.
+  useEffect(() => {
+    if (!audible) return;
+    const stop = (event) => {
+      if (event.target?.closest?.("[data-speech-control]")) return;
+      live.current.speech.stopSpeaking();
+    };
+    document.addEventListener("pointerdown", stop, true);
+    return () => document.removeEventListener("pointerdown", stop, true);
+  }, [audible]);
+
+  /**
+   * Say a line aloud, once per turn: the same line of the same `turn` is never said twice (a card that draws again, a
+   * note and a reply with one text). `spokenIn`: the language the text is really in, English when the screen's had no text.
+   */
+  const spoken = useRef(new Set());
+  const discarded = useRef(new Set()); // runs thrown away by cancel / dismiss: a read-back that still arrives is cancelled
+  const readbackLine = useRef(null); // the args of the line the read-back state is about, for retry
+  const readbackRun = useRef(0); // grows with every line; an outcome of an older one is ignored
+  const blockedRun = useRef(-1); // the run whose line was refused: only that line is followed when sound turns on
+  /** The line was dropped (closed, cancelled, a new turn): its outcome is forgotten with it. */
+  const forgetReadback = useCallback(() => {
+    readbackRun.current += 1;
+    readbackLine.current = null;
+    setRb(READBACK_IDLE);
+  }, []);
+  /** Start the line and follow its outcome in the read-back state. */
+  const playLine = useCallback((args) => {
+    const voice = live.current.speech;
+    readbackLine.current = args;
+    readbackRun.current += 1;
+    const mine = readbackRun.current;
+    const handle = voice.speak(...args);
+    if (!handle?.done) {
+      setRb(READBACK_IDLE);
+      return;
+    }
+    setRb({ state: "preparing", reason: null });
+    Promise.resolve(handle.done).then(
+      (outcome) => {
+        if (mine !== readbackRun.current) return;
+        setRb(outcome?.status === "complete" ? { state: "complete", reason: null } : READBACK_IDLE);
+      },
+      (error) => {
+        if (mine !== readbackRun.current) return;
+        const code = error?.code ?? "error";
+        // Only the reason code is logged, never the line.
+        console.warn(`[readback] ${code}`);
+        const state = READBACK_STATE[code] ?? "failed";
+        if (state === "blocked") blockedRun.current = mine;
+        setRb({ state, reason: code });
+      },
+    );
+  }, []);
+  const say = useCallback(
+    (line, spokenIn, turn = run.current, alt) => {
+      const { lang: now } = live.current;
+      if (!line) return;
+      const key = `${turn}|${line}`;
+      if (spoken.current.has(key)) return;
+      if (spoken.current.size > 50) spoken.current.clear();
+      spoken.current.add(key);
+      // `alt`: the same reply in another language, for a device with no voice for the first.
+      playLine(alt ? [line, spokenIn ?? now, { alt }] : [line, spokenIn ?? now]);
+    },
+    [playLine],
+  );
+  /** The Play / Retry button: inside the tap, unlock the sound, then say the same line again (not held back by `spoken`). */
+  const retryReadback = useCallback(() => {
+    unlock();
+    const args = readbackLine.current;
+    if (args) playLine(args);
+  }, [unlock, playLine]);
+  // The module said a refused line at a later tap by itself: follow that sound instead of showing "Tap to hear".
+  const rbState = rb.state;
+  useEffect(() => {
+    if (!audible || rbState !== "blocked") return;
+    if (blockedRun.current !== readbackRun.current) return;
+    if (readbackLine.current) playLine(readbackLine.current);
+  }, [audible, rbState, playLine]);
+
+  /** A short tone ("wake" | "saved" | "error"): needs no voice. */
+  const cue = useCallback((kind) => {
+    live.current.speech.cue?.(kind);
+  }, []);
+
+  /**
+   * Say a reply aloud. A sentence the person SPOKE is answered in the language they spoke (`reply_lang`); a typed
+   * one, a tap or an undo is answered in the language of the screen. When the device has no voice for the first
+   * language, the other one is said instead.
+   */
+  const lastSource = useRef(null);
   const sayReply = useCallback(
-    (response, line, always = false) => {
-      const spoken = response?.reply_lang ?? live.current.lang;
-      say(pickLine(spoken, line), lineLang(spoken, line), always);
+    (response, line, turn) => {
+      const screen = live.current.lang;
+      const spoke = ["voice", "device_speech"].includes(lastSource.current);
+      const theirs = response?.reply_lang ?? null;
+      const first = spoke && theirs ? theirs : screen;
+      const other = first === screen ? theirs : screen;
+      const alt =
+        other && other !== first
+          ? { text: pickLine(other, line), lang: lineLang(other, line) }
+          : null;
+      say(pickLine(first, line), lineLang(first, line), turn, alt?.text ? alt : undefined);
     },
     [say],
   );
@@ -257,10 +517,37 @@ export function VoiceProvider({
         waitSeconds: words.seconds ?? null,
       });
       const { lang: now } = live.current;
+      cue("error");
       say(translate(now, words.key, words.vars), keyLang(now, words.key));
     },
-    [say],
+    [say, cue],
   );
+
+  /** Forget the words of the turn being heard (a cancel, a close, a stop, the start of the next turn). */
+  const clearWords = useCallback(() => {
+    heardSoFar.current = "";
+    setPartial("");
+    setLiveWords("off");
+  }, []);
+
+  /** Put the read-back that the server still holds back on screen, with the time it says is left. */
+  const restoreHeld = useCallback((memo, remainingMs) => {
+    const base = memo.response.held;
+    const total = Number.isFinite(remainingMs)
+      ? Math.max(0, remainingMs)
+      : (base.commit_after_ms ?? 5000);
+    heldRef.current = {
+      id: memo.id,
+      startedAt: memo.startedAt,
+      busy: false,
+      review: memo.review,
+    };
+    dispatch({
+      type: "hold",
+      response: { ...memo.response, held: { ...base, commit_after_ms: total } },
+      now: Date.now(),
+    });
+  }, []);
 
   /** What every response does, shown or not: the mode, fresh lists, and the voice. */
   const take = useCallback(
@@ -268,30 +555,70 @@ export function VoiceProvider({
       if (!response) return;
       const { setMode: applyMode, queryClient: client } = live.current;
       if (response.mode) applyMode(response.mode);
+      if (response.control === "stop_listening") {
+        // A stop that is no longer on show (another turn took its place) changes nothing.
+        if (!show) return;
+        // The mic that heard the stop is already closed; one that is still open is closed, never a newer turn's.
+        const open = session.current;
+        session.current = null;
+        open?.handle?.cancel();
+        setHandsTurnOn(false);
+        clearWords();
+        const memo = heldMemo.current;
+        if (response.held_cancelled === true) {
+          heldRef.current = null;
+          heldMemo.current = null;
+        }
+        if (response.held_cancelled !== true && memo && response.held_pending?.id === memo.id) {
+          // The server still waits for the answer to the read-back: its countdown goes on.
+          restoreHeld(memo, response.held_pending.remaining_ms);
+          return;
+        }
+        dispatch({ type: "cancel" });
+        setStopped(true);
+        return;
+      }
       if (changesData(response)) {
         refresh(client);
       }
       if (!show) return;
+      const pending = response.held_pending;
+      if (!response.held && pending && heldMemo.current?.id === pending.id) {
+        // Nothing was heard, or the words failed, while a read-back waits: the read-back and its clock stay.
+        restoreHeld(heldMemo.current, pending.remaining_ms);
+        return;
+      }
+      if (!response.held) heldMemo.current = null;
       // Read back, not saved yet: the countdown starts, and the line is spoken.
       if (response.held) {
-        heldRef.current = { id: response.held.id, startedAt: Date.now(), busy: false };
+        heldRef.current = {
+          id: response.held.id,
+          startedAt: Date.now(),
+          busy: false,
+          review: reviewOf(response),
+        };
+        heldMemo.current = { ...heldRef.current, response };
         dispatch({ type: "hold", response, now: Date.now() });
-        if (!quiet) sayReply(response, response.held.line ?? response.reply, true);
+        // the read-back is what was understood, said once per turn (its id)
+        if (!quiet)
+          sayReply(response, response.held.line ?? response.reply, `held:${response.held.id}`);
         return;
       }
       dispatch({ type: "reply", response });
-      // a tap's result is shown, never read aloud: only what was said out loud is answered out loud
-      if (!quiet) sayReply(response, response.reply);
+      // A save was read back before it was saved: the tone confirms it, the facts are not said again.
+      if (response.card?.kind === "saved") cue("saved");
+      else if (!quiet) sayReply(response, response.reply);
     },
-    [sayReply],
+    [sayReply, cue, clearWords, restoreHeld],
   );
 
   /** Save or cancel the read-back. Asks again on a failure that may pass; never waits for ever. */
   const runHeld = useCallback(
     async (which) => {
       const held = heldRef.current;
-      if (!held || held.busy) return;
+      if (!held || held.busy) return "none";
       held.busy = true;
+      if (which === "cancel") live.current.speech.stopSpeaking();
       dispatch({ type: "holdBusy", status: which === "commit" ? "saving" : "cancelling" });
       let result = null;
       for (let attempt = 0; attempt < HOLD_TRIES; attempt += 1) {
@@ -299,41 +626,43 @@ export function VoiceProvider({
           result = await (which === "commit" ? api.commitHeld(held.id) : api.cancelHeld(held.id));
           break;
         } catch (error) {
-          if (heldRef.current !== held) return;
+          if (heldRef.current !== held) return "failed";
           if (error?.code === "no_session") {
             heldRef.current = null;
             dispatch({ type: "cancel" });
             live.current.logout?.();
-            return;
+            return "failed";
           }
           if (isFinalFailure(error)) {
             heldRef.current = null;
             failWith("not_saved");
-            return;
+            return "failed";
           }
           if (attempt === HOLD_TRIES - 1) {
             // Kept for Retry: the same call is safe to send again.
             held.busy = false;
             lastAction.current = { kind: "held", which };
             failWith("network");
-            return;
+            return "failed";
           }
           await wait(HOLD_RETRY_MS);
         }
       }
-      if (heldRef.current !== held) return;
+      if (heldRef.current !== held) return "failed";
       heldRef.current = null;
+      heldMemo.current = null;
       const late = Date.now() - held.startedAt >= SERVER_SWEEP_MS;
       const outcome = result?.outcome;
       const response = result?.response ?? null;
       if (outcome === "saved" && response) {
         take(response, false);
+        cue("saved");
         dispatch({ type: "reply", response, ending: late ? "no_answer" : null });
       } else if (outcome === "drifted" && response) {
         // The server saved it by itself while the clock waited (the read-back was being spoken): fetch the lists again.
         take(response, false);
         dispatch({ type: "reply", response, ending: "drifted" });
-        sayReply(response, response.reply);
+        cue("saved");
       } else if (outcome === "cancelled") {
         dispatch({ type: "reply", response, ending: "cancelled" });
       } else {
@@ -341,8 +670,9 @@ export function VoiceProvider({
         refresh(live.current.queryClient);
         dispatch({ type: "reply", response: null, ending: "gave_up" });
       }
+      return outcome ?? "failed";
     },
-    [take, failWith, sayReply],
+    [take, failWith, cue],
   );
 
   /** The reader closed the card without answering: the sentence is kept, as after the countdown. */
@@ -350,7 +680,9 @@ export function VoiceProvider({
     const held = heldRef.current;
     if (!held) return;
     heldRef.current = null;
-    if (held.busy) return;
+    heldMemo.current = null;
+    // A sentence that asked for a check is never saved by closing the card.
+    if (held.busy || held.review) return;
     api.commitHeld(held.id).then(
       (result) => {
         if (result?.outcome === "saved") {
@@ -361,19 +693,51 @@ export function VoiceProvider({
     );
   }, []);
 
+  /** A typed sentence the server did not take: the docks put it back in their box. */
+  const keepDraft = useCallback((action) => {
+    draftSeq.current += 1;
+    setDraft({ text: String(action.payload?.text ?? ""), seq: draftSeq.current });
+  }, []);
+
+  /** Runs one action; resolves { ok, error? }: ok is true once the server took it. */
   const perform = useCallback(
     async (action) => {
       run.current += 1;
       const mine = run.current;
       lastAction.current = action;
+      forgetReadback();
+      // A read-back for a run the person threw away is cancelled, or the server's sweep would save it unconfirmed.
+      const dropIfDiscarded = (response) => {
+        if (mine !== run.current && response?.held && discarded.current.has(mine))
+          api.cancelHeld(response.held.id).catch(() => {});
+      };
       try {
         // Too late to show, but the server did save it: the lists must still be fetched again.
-        const response = await callAction(action, (late) => take(late, false));
+        const response = await callAction(action, (late) => {
+          dropIfDiscarded(late);
+          take(late, false);
+        });
+        dropIfDiscarded(response);
+        // An undo changes what a job page shows (its heard line, its totals): read them again, whatever the card says.
+        if (action.kind === "undo") refresh(live.current.queryClient);
         // The server asked for the same thing again (retry: true): keep it for the Retry button.
         const again = response?.card?.kind === "error" && response.card.retry === true;
+        const refused = response?.card?.kind === "error";
         if (mine === run.current && !again) lastAction.current = null;
-        take(response, mine === run.current);
+        // An undo or a tapped choice repeats nothing aloud: the person asked for neither.
+        take(
+          response,
+          mine === run.current,
+          action.kind === "undo" || action.payload?.source === "choice",
+        );
+        if (action.draft) {
+          // The typed sentence stays in the box until the request is accepted.
+          if (refused) keepDraft(action);
+          else setDraft(null);
+        }
+        return { ok: !refused };
       } catch (error) {
+        if (action.draft) keepDraft(action);
         // The session is gone: sign out here too, instead of calling it a network failure.
         if (error?.code === "no_session") {
           if (mine === run.current) {
@@ -381,9 +745,9 @@ export function VoiceProvider({
             dispatch({ type: "cancel" });
           }
           live.current.logout?.();
-          return;
+          return { ok: false, error: "no_session" };
         }
-        if (mine !== run.current) return;
+        if (mine !== run.current) return { ok: false, error: error?.code ?? "network" };
         // The server refused it for a reason of its own: say that, not "no network".
         if (error?.code === "too_large") {
           // Sending the same thing again would be refused again.
@@ -399,14 +763,18 @@ export function VoiceProvider({
           }
           failWith("not_saved");
         } else failWith("network");
+        return { ok: false, error: error?.code ?? "network" };
       }
     },
-    [take, failWith],
+    [take, failWith, keepDraft, forgetReadback],
   );
 
+  /** `options.draft`: a typed sentence from a text box, kept there until the request is accepted. */
   const send = useCallback(
-    (fields, heard) => {
-      const { context } = live.current.state;
+    (fields, heard, turnContext, options) => {
+      // A turn keeps the job it started in, even if the person moves on while it runs.
+      const context = turnContext ?? live.current.state.context;
+      lastSource.current = fields.source;
       live.current.speech.stopSpeaking();
       // A new sentence while a read-back waits: the server saves the waiting one first.
       const sweeping = heldRef.current !== null && !heldRef.current.busy;
@@ -416,18 +784,21 @@ export function VoiceProvider({
       const spoken =
         fields.source === "voice" || fields.source === "device_speech" || fields.source === "typed";
       // One client_id per action: Retry sends this same payload again.
-      perform({
+      return perform({
         kind: "say",
+        ...(options?.draft ? { draft: true } : {}),
         payload: {
           screen: context.screen,
           job_id: context.jobId,
           client_id: newId(),
+          // the language the sentence was said in (the screen's), kept with the text for the heard line
+          ...(fields.text !== undefined ? { lang: live.current.lang } : {}),
           ...(spoken ? { hold: true } : {}),
           ...fields,
         },
-      }).then(() => {
-        if (!sweeping) return;
-        refresh(live.current.queryClient);
+      }).then((outcome) => {
+        if (sweeping) refresh(live.current.queryClient);
+        return outcome;
       });
     },
     [perform],
@@ -436,11 +807,29 @@ export function VoiceProvider({
   const blockMic = useCallback(() => {
     session.current = null;
     dispatch({ type: "blocked" });
-  }, []);
+    rearm();
+  }, [rearm]);
+
+  /** A turn that was a stop command: nothing is kept or sent, a short note says so. */
+  const noteStopped = useCallback(() => {
+    // A read-back that waits is cancelled, as the server does for a stop it hears itself.
+    const waiting = heldRef.current;
+    heldRef.current = null;
+    heldMemo.current = null;
+    if (waiting && !waiting.busy) api.cancelHeld(waiting.id).catch(() => {});
+    setHandsTurnOn(false);
+    clearWords();
+    dispatch({ type: "cancel" });
+    setStopped(true);
+    rearm();
+  }, [clearWords, rearm]);
 
   /**
-   * `forceKind`: hands-free takes the next sentence with the browser's recognition, which ends on a pause.
+   * `forceKind`: normally uses the server-backed recorder when Sarvam speech is enabled. Hands-free must not
+   * force the browser recognizer: its text is only a visual peek and is not the authoritative STT result.
    * `options.lang`: the recognition language to use instead of the screen's.
+   * While a recording runs, the words on screen come from the live socket (one audio source owns the turn); when it is
+   * off, from the browser's recogniser on a desktop only; a phone shows "Recording" until the server has heard.
    */
   const open = useCallback(
     (forceKind, options) => {
@@ -450,18 +839,123 @@ export function VoiceProvider({
       voice.stopSpeaking();
       run.current += 1;
       const mine = run.current;
-      const current = { handle: null, kind, started: false };
+      const current = { handle: null, kind, started: false, context: live.current.state.context };
       session.current = current;
+      clearWords();
 
-      const handle = all[kind].start({
-        // The browser's own recognition needs a language: Hindi on every screen, because en-IN cuts Hinglish off after a word or two. A recording is
-        // sent without one and the server hears whichever language was spoken.
-        lang: options?.lang ?? HANDS_FREE_LANG,
+      const showPartial = (text) => {
+        if (session.current !== current) return;
+        heardSoFar.current = text;
+        setPartial(text);
+      };
+
+      // The live words (socket) and the preview (browser recogniser) beside a recording.
+      let liveHandle = null;
+      let liveEnded = false;
+      let peek = null;
+      let stopTimer = null;
+      const endLive = (how) => {
+        clearTimeout(stopTimer);
+        if (!liveHandle || liveEnded) return;
+        liveEnded = true;
+        try {
+          if (how === "stop") liveHandle.stop()?.catch?.(() => {});
+          else liveHandle.cancel();
+        } catch {
+          // Live words are only a view: nothing here may break the recording.
+        }
+      };
+      const endPeek = () => {
+        try {
+          peek?.cancel();
+        } catch {
+          // already closed
+        }
+      };
+      const startPeek = () => {
+        if (peek || kind !== "recorder" || !all.recognition) return;
+        if (!isDeskNow() || !live.current.capabilities.hasRecognition?.()) return;
+        try {
+          // Display only: it never ends by itself, and listens in a Hindi-capable tag (the spoken language).
+          peek = all.recognition.start({
+            lang: recognitionTag(live.current.speechLang),
+            display: true,
+            continuous: true,
+            onPartial: showPartial,
+          });
+          peek.result?.catch?.(() => {});
+          setLiveWords("preview");
+        } catch {
+          peek = null;
+        }
+      };
+      // A stop phrase said into the live words: the turn is thrown away, nothing is uploaded.
+      const discard = () => {
+        if (session.current !== current) return;
+        session.current = null;
+        run.current += 1;
+        lastAction.current = null;
+        current.handle?.cancel();
+        noteStopped();
+      };
+      const onLiveText = (text, info) => {
+        if (session.current !== current || liveEnded) return;
+        showPartial(text);
+        clearTimeout(stopTimer);
+        if (!isStopCommand(text)) return;
+        // One word ("bas", "ruko", "stop") also opens ordinary sentences: only a finished utterance counts for those.
+        if (info?.final) discard();
+        else if (text.trim().split(/\s+/).length >= 2)
+          stopTimer = setTimeout(discard, STOP_QUIET_MS);
+      };
+      const onLiveState = (next) => {
+        if (session.current !== current || liveEnded || !liveHandle) return;
+        if (next === "live") setLiveWords("live");
+        else if (next === "off") {
+          // The socket failed: the recording goes on; a desktop falls back to the preview.
+          liveEnded = true;
+          setLiveWords("off");
+          startPeek();
+        }
+      };
+      const startLive = (stream) => {
+        if (session.current !== current) return;
+        let started = null;
+        try {
+          started = startLiveText({
+            stream,
+            lang: live.current.speechLang ?? null,
+            onText: onLiveText,
+            onState: onLiveState,
+          });
+        } catch {
+          started = null;
+        }
+        if (started) liveHandle = started;
+        else startPeek();
+      };
+
+      const inner = all[kind].start({
+        // The browser's own recognition needs a language: the screen's. A recording is sent without one and the
+        // server hears whichever language was spoken.
+        lang: options?.lang ?? recognitionTag(live.current.lang),
         onStart: () => {
           if (session.current !== current) return;
           current.started = true;
+          // A tap turn is drawn by the HandsFreeModal like a wake turn, from the moment the mic is really open.
+          if (options?.tap) {
+            turnSeen.current = false;
+            setTurnVia(options.via ?? "tap");
+            setHandsTurnOn(true);
+          }
+          setPartial("");
+          heardSoFar.current = "";
           dispatch({ type: "listen" });
+          // The preview starts here, only when live words are not possible; else the stream decides (onStream).
+          if (kind === "recorder" && !liveTextAvailable()) startPeek();
         },
+        onStream: (stream) => startLive(stream),
+        onPartial: showPartial,
         onLevel: (value) => {
           if (session.current !== current) return;
           const at = Date.now();
@@ -470,13 +964,54 @@ export function VoiceProvider({
           dispatch({ type: "level", value });
         },
       });
+      // The engine's own handle is kept as it is; this one also closes the live words and the preview.
+      const handle = {
+        result: inner.result,
+        stop: () => {
+          const out = inner.stop();
+          // In parallel with the upload: never waited for.
+          endLive("stop");
+          return out;
+        },
+        cancel: () => {
+          endLive("cancel");
+          endPeek();
+          return inner.cancel();
+        },
+      };
       current.handle = handle;
+      const finish = (how) => {
+        endLive(how);
+        endPeek();
+        // Not the label of a newer turn that is already live.
+        if (session.current === null || session.current === current) setLiveWords("off");
+        rearm(); // the session is closed: a wake listener that ended meanwhile may start again
+      };
 
       handle.result.then(
         (result) => {
-          if (session.current !== current || mine !== run.current) return;
+          if (session.current !== current || mine !== run.current) {
+            // Another action took the turn's place: this one still lets go of its own session.
+            if (session.current === current) session.current = null;
+            finish("cancel");
+            return;
+          }
           session.current = null;
+          finish("stop");
           if (kind === "recorder") {
+            // A stop phrase heard live (or in the preview) is not a sentence: nothing is uploaded.
+            if (isStopCommand(heardSoFar.current)) {
+              noteStopped();
+              return;
+            }
+            // No speech in the clip: nothing to send.
+            if (
+              result.heard === false ||
+              (typeof result.durationMs === "number" && result.durationMs < MIN_CLIP_MS)
+            ) {
+              failWith("not_heard");
+              return;
+            }
             // A clip over the server's limit would only be refused: say so here.
             if (result.blob?.size > MAX_CLIP_BYTES) {
               failWith("too_large");
@@ -486,18 +1021,29 @@ export function VoiceProvider({
               typeof File === "function"
                 ? new File([result.blob], result.filename, { type: result.type })
                 : result.blob;
-            send({ source: "voice", audio }, null);
+            send({ source: "voice", audio }, heardSoFar.current || null, current.context);
             return;
           }
           const text = String(result?.text ?? "").trim();
-          if (text) send({ source: "device_speech", text }, text);
+          if (text && isStopCommand(text)) noteStopped();
+          else if (text) send({ source: "device_speech", text }, text, current.context);
           else failWith("not_heard");
         },
         (error) => {
-          if (session.current !== current || mine !== run.current) return;
+          if (session.current !== current || mine !== run.current) {
+            if (session.current === current) session.current = null;
+            finish("cancel");
+            return;
+          }
           session.current = null;
+          finish("cancel");
           const code = error?.code;
           if (code === "cancelled") dispatch({ type: "cancel" });
+          // No speech service here: the text box takes over, and the mic is not called blocked.
+          else if (code === "unsupported") {
+            setRecUnsupported(true);
+            dispatch({ type: "cancel" });
+          }
           // Only a real refusal blocks the mic; any other failure can be tried again.
           else if (code === "denied") blockMic();
           else if (code === "network") {
@@ -507,15 +1053,16 @@ export function VoiceProvider({
         },
       );
     },
-    [send, failWith, blockMic],
+    [send, failWith, blockMic, clearWords, noteStopped, rearm],
   );
 
   const startListening = useCallback(async () => {
     explainFor.current = null;
-    live.current.speech.primeSpeech?.(); // still inside the tap: unlocks the voice on iPhones
+    unlock(true); // still inside the tap: unlocks the voice (on iPhones too)
     const { state: now, engineKind: kind, capabilities: caps } = live.current;
     if (!kind || session.current) return;
     if (now.phase === "listening" || now.phase === "thinking") return;
+    setHandsTurnOn(false);
     const permission = await caps.micPermission();
     if (session.current) return;
     if (permission === "denied") {
@@ -527,8 +1074,8 @@ export function VoiceProvider({
       dispatch({ type: "permission" });
       return;
     }
-    open();
-  }, [open, blockMic]);
+    open(undefined, { tap: true });
+  }, [open, blockMic, unlock]);
 
   /**
    * The mic explainer for a caller that records by itself (Ask): shown on first use only. Allow
@@ -545,6 +1092,7 @@ export function VoiceProvider({
   }, []);
 
   const allowMic = useCallback(() => {
+    unlock();
     writeStored(ASKED_KEY, true);
     const caller = explainFor.current;
     explainFor.current = null;
@@ -553,8 +1101,8 @@ export function VoiceProvider({
       caller.onAllow?.();
       return;
     }
-    open();
-  }, [open]);
+    open(undefined, { tap: true });
+  }, [open, unlock]);
 
   // `openTyping: false` (the web dialog) leaves the phone's typing flag alone when no caller is pending.
   const typeInstead = useCallback((opts) => {
@@ -565,16 +1113,28 @@ export function VoiceProvider({
     else if (opts?.openTyping !== false) dispatch({ type: "typing", open: true });
   }, []);
 
+  /** The turn in flight is thrown away: its run number is remembered, then a new one begins. */
+  const discard = useCallback(() => {
+    if (discarded.current.size > 50) discarded.current.clear();
+    discarded.current.add(run.current);
+    run.current += 1;
+  }, []);
+
   const cancel = useCallback(() => {
     explainFor.current = null;
+    setHandsTurnOn(false);
     const current = session.current;
     session.current = null;
-    run.current += 1;
+    discard();
     lastAction.current = null;
     current?.handle?.cancel();
+    live.current.speech.stopSpeaking();
+    forgetReadback();
     flushHeld();
+    clearWords();
     dispatch({ type: "cancel" });
-  }, [flushHeld]);
+    rearm();
+  }, [flushHeld, clearWords, rearm, discard, forgetReadback]);
 
   const stopListening = useCallback(() => {
     const current = session.current;
@@ -588,22 +1148,37 @@ export function VoiceProvider({
     current.handle.stop();
   }, [cancel]);
 
+  /** Lets go of an open mic (the turn is thrown away) before an action that takes its place. */
+  const closeOpenMic = useCallback(() => {
+    const current = session.current;
+    if (!current) return;
+    session.current = null;
+    current.handle?.cancel();
+    clearWords();
+    rearm();
+  }, [clearWords, rearm]);
+
+  /** Resolves { ok, error? }: ok once the server took the sentence (a text box clears itself then, not before). */
   const submitText = useCallback(
     (raw) => {
       const text = String(raw ?? "").trim();
-      if (!text || live.current.state.phase === "thinking") return;
-      if (session.current) {
-        session.current.handle?.cancel();
-        session.current = null;
-      }
-      send({ source: "typed", text }, text);
+      if (!text || live.current.state.phase === "thinking")
+        return Promise.resolve({ ok: false, skipped: true });
+      unlock();
+      setHandsTurnOn(false);
+      closeOpenMic();
+      return send({ source: "typed", text }, text, undefined, { draft: true });
     },
-    [send],
+    [send, unlock, closeOpenMic],
   );
 
   const choose = useCallback(
     (choice) => {
       if (!choice || live.current.state.phase === "thinking") return;
+      unlock();
+      setHandsTurnOn(false);
+      // A choice while the mic is open ends that turn first, or the mic button and the wake listener stay dead.
+      closeOpenMic();
       send(
         {
           source: "choice",
@@ -614,17 +1189,20 @@ export function VoiceProvider({
         undefined,
       );
     },
-    [send],
+    [send, unlock, closeOpenMic],
   );
 
   const undo = useCallback(() => {
     if (live.current.state.phase === "thinking") return;
+    setHandsTurnOn(false);
+    closeOpenMic();
     live.current.speech.stopSpeaking();
     dispatch({ type: "think", heard: null });
     perform({ kind: "undo" });
-  }, [perform]);
+  }, [perform, closeOpenMic]);
 
   const retry = useCallback(() => {
+    unlock();
     const action = lastAction.current;
     if (action?.kind === "held") {
       lastAction.current = null;
@@ -641,7 +1219,7 @@ export function VoiceProvider({
     live.current.speech.stopSpeaking();
     dispatch({ type: "think" });
     perform(action);
-  }, [perform, startListening, runHeld]);
+  }, [perform, startListening, runHeld, unlock]);
 
   const present = useCallback(
     (response, { show = true, quiet = true } = {}) => {
@@ -657,23 +1235,29 @@ export function VoiceProvider({
       current?.handle?.cancel();
       run.current += 1;
       lastAction.current = null;
-      if (quiet) live.current.speech.stopSpeaking();
+      if (quiet) {
+        live.current.speech.stopSpeaking();
+        forgetReadback();
+      }
       take(response, true, quiet);
     },
-    [take],
+    [take, forgetReadback],
   );
 
   const dismiss = useCallback(() => {
     explainFor.current = null;
     const current = session.current;
     session.current = null;
-    run.current += 1;
+    discard();
     lastAction.current = null;
     current?.handle?.cancel();
     live.current.speech.stopSpeaking();
+    forgetReadback();
     flushHeld();
+    clearWords();
     dispatch({ type: "dismiss" });
-  }, [flushHeld]);
+    rearm();
+  }, [flushHeld, clearWords, rearm, discard, forgetReadback]);
 
   /**
    * A VoiceDock is on screen; call the returned function when it leaves. When the last one is
@@ -695,13 +1279,29 @@ export function VoiceProvider({
     };
   }, [dismiss]);
 
+  /**
+   * A signed-in shell is on screen; call the returned function when it leaves. Unlike a dock it does not end the loop
+   * when it goes: it only keeps hands-free listening on screens that have no dock.
+   */
+  const attachShell = useCallback(() => {
+    shells.current += 1;
+    setShellCount(shells.current);
+    return () => {
+      shells.current -= 1;
+      setShellCount(shells.current);
+    };
+  }, []);
+
   const setContext = useCallback((next) => {
     dispatch({ type: "context", screen: next?.screen, jobId: next?.jobId ?? null });
   }, []);
   const openTyping = useCallback(() => dispatch({ type: "typing", open: true }), []);
   const closeTyping = useCallback(() => dispatch({ type: "typing", open: false }), []);
   const openDetail = useCallback(() => dispatch({ type: "detail" }), []);
-  const stopVoice = useCallback(() => live.current.speech.stopSpeaking(), []);
+  const stopVoice = useCallback(() => {
+    live.current.speech.stopSpeaking();
+    forgetReadback();
+  }, [forgetReadback]);
 
   // The countdown: one tick a second, and a hard stop at 0.
   const listening = state.phase === "listening";
@@ -722,22 +1322,31 @@ export function VoiceProvider({
   const heldId = state.held?.id;
   const heldStatus = state.held?.status;
   const heldMsLeft = state.held?.msLeft;
+  // A sentence the server wants checked is never saved by the clock: the person taps Save (or says yes).
+  const reviewRequired = state.held?.review?.required === true;
+  const voiceHeldMs = useRef(0); // how long the clock has stood still for the voice
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new read-back starts its voice allowance again
   useEffect(() => {
-    if (!heldId || heldStatus !== "waiting") return;
-    const timer = setInterval(
-      () =>
-        dispatch({
-          type: "holdTick",
-          now: Date.now(),
-          paused: editingHeard.current || holdPaused.current,
-        }),
-      HOLD_TICK_MS,
-    );
+    voiceHeldMs.current = 0;
+  }, [heldId]);
+  useEffect(() => {
+    if (!heldId || heldStatus !== "waiting" || reviewRequired) return;
+    const timer = setInterval(() => {
+      // Stands still while the read-back is prepared or spoken, for 12 s at most.
+      const voicePause = holdPaused.current && voiceHeldMs.current < HOLD_VOICE_MAX_MS;
+      if (voicePause) voiceHeldMs.current += HOLD_TICK_MS;
+      dispatch({
+        type: "holdTick",
+        now: Date.now(),
+        paused: editingHeard.current || voicePause,
+      });
+    }, HOLD_TICK_MS);
     return () => clearInterval(timer);
-  }, [heldId, heldStatus]);
+  }, [heldId, heldStatus, reviewRequired]);
   useEffect(() => {
-    if (heldId && heldStatus === "waiting" && heldMsLeft === 0) runHeld("commit");
-  }, [heldId, heldStatus, heldMsLeft, runHeld]);
+    if (heldId && heldStatus === "waiting" && heldMsLeft === 0 && !reviewRequired)
+      runHeld("commit");
+  }, [heldId, heldStatus, heldMsLeft, reviewRequired, runHeld]);
   const saveHeld = useCallback(() => runHeld("commit"), [runHeld]);
   const cancelHeld = useCallback(() => runHeld("cancel"), [runHeld]);
   const setHeardEditing = useCallback((on) => {
@@ -748,29 +1357,36 @@ export function VoiceProvider({
     async (raw) => {
       const text = String(raw ?? "").trim();
       if (!text) return;
+      const turnContext = live.current.state.context;
       if (heldRef.current) {
         await runHeld("cancel");
         // Still there: the cancel did not go through, so the old sentence stays and nothing new is sent.
         if (heldRef.current) return;
       }
       editingHeard.current = false;
-      send({ source: "typed", text }, text);
+      send({ source: "typed", text }, text, turnContext);
     },
     [runHeld, send],
   );
 
   // ---- Hands-free ----
-  const handsAvailable = capabilities.hasRecognition?.() ?? false;
+  const handsAvailable = !recUnsupported && (capabilities.hasRecognition?.() ?? false);
+  const screens = dockCount + shellCount; // docks and signed-in shells: any of them lets hands-free listen
   const handsActive =
     handsOn &&
     handsAvailable &&
     signedIn &&
-    dockCount > 0 &&
+    screens > 0 &&
     pageVisible &&
     !state.micBlocked &&
-    handsError === null;
+    handsError === null &&
+    permGate === "ready" &&
+    !micHeldNow;
   const heldWaiting = state.phase === "held" && state.held?.status === "waiting";
-  holdPaused.current = handsActive && heldWaiting && speaking;
+  // The read-back being fetched or spoken holds the clock, in every mode (a tap turn too). So does one the browser
+  // refused to play ("Tap to hear"): the person gets the same bounded time to tap Play before the save.
+  const readbackBusy = rbState === "preparing" || audible;
+  holdPaused.current = heldWaiting && (readbackBusy || rbState === "blocked");
   // While a read-back waits the listener hears a spoken "hata do" or "haan"; at rest it hears the wake phrase.
   const handsMode = !handsActive
     ? null
@@ -780,101 +1396,430 @@ export function VoiceProvider({
         ? "wake"
         : null;
 
-  // Off is the default, so only on is stored. Switching on (or tapping to allow) tries again.
-  const setHandsFree = useCallback((on) => {
-    writeStored(HANDS_FREE_KEY, on ? true : null);
-    setHandsError(null);
-    setHandsOn(on);
+  // The one truthful state: "listening" only once the browser's listener has really started.
+  const handsState =
+    !handsOn || !handsAvailable
+      ? "off"
+      : handsError === "blocked" || state.micBlocked || handsError === "failed"
+        ? "error"
+        : handsError === "denied" || permGate === "needs"
+          ? "needs_permission"
+          : !pageVisible || !signedIn || screens === 0
+            ? "hidden"
+            : audible
+              ? "speaking"
+              : micHeldNow ||
+                  (handsTurnOn && !wakeLive) ||
+                  !LISTENING_PHASES.includes(state.phase) ||
+                  (state.phase === "held" && !heldWaiting)
+                ? "busy"
+                : wakeLive
+                  ? "listening"
+                  : "starting";
+
+  // No tap yet on this page load: nothing can sound, so a hands-free user is asked for one tap. Any tap or key unlocks it
+  // (speak.js then says the line that was refused, earcon.ts wakes its audio).
+  const [soundLocked, setSoundLocked] = useState(soundLockedNow);
+  const soundLockedRef = useRef(soundLocked);
+  soundLockedRef.current = soundLocked;
+  useEffect(() => {
+    if (!soundLocked) return;
+    // pointerup, not pointerdown: a touch counts as a tap for the browser only when it ends
+    const tapped = () => {
+      unlock();
+      setSoundLocked(false);
+    };
+    for (const name of GESTURES) document.addEventListener(name, tapped, true);
+    return () => {
+      for (const name of GESTURES) document.removeEventListener(name, tapped, true);
+    };
+  }, [soundLocked, unlock]);
+
+  /**
+   * Ask for the microphone from a tap (the browser shows its prompt only for a tap), and let the wake listener wait
+   * until the answer is in. Already granted answers at once; a dismissed prompt is a retryable "denied", not a block.
+   */
+  const probe = useCallback(() => {
+    const caps = live.current.capabilities;
+    probeSeq.current += 1;
+    const mine = probeSeq.current;
+    if (!caps.requestMicPermission) {
+      setPermGate("ready");
+      return;
+    }
+    setPermGate("probing");
+    let asked;
+    try {
+      asked = caps.requestMicPermission();
+    } catch {
+      asked = "unknown";
+    }
+    Promise.resolve(asked).then(
+      (permission) => {
+        if (mine !== probeSeq.current) return;
+        if (permission === "denied") setHandsError("blocked");
+        else if (permission === "dismissed") setHandsError("denied");
+        else if (permission === "granted") setHandsError(null);
+        setPermGate("ready");
+      },
+      () => {
+        if (mine === probeSeq.current) setPermGate("ready");
+      },
+    );
   }, []);
+
+  // Off is the default, so only on is stored. Switching on (or tapping to allow) tries again.
+  const setHandsFree = useCallback(
+    (on) => {
+      // Inside the switch's click: unlock the voice now, the replies come after the network.
+      if (on) unlock(true);
+      writeStored(HANDS_FREE_KEY, on ? true : null);
+      failCount.current = 0;
+      clearTimeout(retryTimer.current);
+      setHandsErrorDetail(null);
+      if (!on) {
+        setHandsTurnOn(false);
+        probeSeq.current += 1; // an answer still on its way is no longer wanted
+        setPermGate("ready");
+        setFirstStart(false);
+        setShowDisclosure(false);
+      }
+      // Switching off keeps "blocked", or the switch would be enabled again while the mic is still blocked.
+      setHandsError((was) => (!on && was === "blocked" ? was : null));
+      setHandsOn(on);
+      if (on) {
+        setFirstStart(true); // Esc may cancel this very first start, and only this one
+        if (readStored(DISCLOSED_KEY) !== true) {
+          writeStored(DISCLOSED_KEY, true);
+          setShowDisclosure(true);
+        }
+        // Request from the switch's click gesture. Starting SpeechRecognition later in an effect
+        // makes Chrome show its prompt out of band and leaves the UI stuck at “Starting…”.
+        probe();
+      }
+    },
+    [unlock, probe],
+  );
+
+  /** The Retry of an error, or the tap that allows the microphone: inside the tap, start over. */
+  const retryHandsFree = useCallback(() => {
+    unlock(true);
+    failCount.current = 0;
+    clearTimeout(retryTimer.current);
+    setHandsErrorDetail(null);
+    setHandsError(null);
+    setRecUnsupported(false);
+    if (state.micBlocked) dispatch({ type: "unblocked" });
+    probe();
+    setWakeKick((n) => n + 1);
+  }, [unlock, probe, state.micBlocked]);
+
+  // Esc cancels the very first start after switching on ("Starting..."). Never a reply being spoken, the wake prompt or
+  // the gap between two listeners: those are the app working, and Esc there only closes what is on screen.
+  const hfStarting =
+    handsOn && firstStart && handsMode === "wake" && !wakeLive && !audible && !prompting.current;
+  useEffect(() => {
+    if (!hfStarting) return;
+    const onKey = (e) => e.key === "Escape" && setHandsFree(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [hfStarting, setHandsFree]);
+
+  // The note about the browser's speech service goes away by itself.
+  useEffect(() => {
+    if (!showDisclosure) return;
+    const id = setTimeout(() => setShowDisclosure(false), DISCLOSURE_MS);
+    return () => clearTimeout(id);
+  }, [showDisclosure]);
 
   // Signed out (or not yet signed up): hands-free starts off for the next person to sign in on this device.
   useEffect(() => {
     if (me !== null) return;
     writeStored(HANDS_FREE_KEY, null);
     setHandsOn(false);
+    setPermGate("ready");
+    setFirstStart(false);
   }, [me]);
 
-  // The browser may want a tap before it lets the mic open: the first tap anywhere tries again.
+  // A page load with hands-free already on has had no tap: if the browser would still ask for the microphone, say so
+  // and wait for a tap instead of starting a listener that Chrome would prompt for out of sight.
+  useEffect(() => {
+    if (!handsOn || permGate !== "checking") return;
+    let current = true;
+    Promise.resolve(live.current.capabilities.micPermission?.() ?? "unknown").then(
+      (permission) => {
+        if (current) setPermGate(permission === "prompt" ? "needs" : "ready");
+      },
+      () => current && setPermGate("ready"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [handsOn, permGate]);
+
+  // The microphone permission changes outside the page (the prompt, the site settings): follow it, no reload needed.
+  useEffect(() => {
+    if (!handsOn) return;
+    return live.current.capabilities.watchMicPermission?.((permission) => {
+      if (permission === "denied") {
+        setHandsError("blocked");
+        return;
+      }
+      if (permission !== "granted" && permission !== "prompt") return;
+      // Granted or asked again: a latched error is stale. Start over.
+      failCount.current = 0;
+      clearTimeout(retryTimer.current);
+      setHandsError(null);
+      setHandsErrorDetail(null);
+      setRecUnsupported(false);
+      setPermGate(permission === "granted" ? "ready" : "needs");
+      if (live.current.state.micBlocked) dispatch({ type: "unblocked" });
+      setWakeKick((n) => n + 1);
+    });
+  }, [handsOn]);
+
+  // The browser may want a tap before it lets the mic open: the first tap anywhere asks again (inside that tap).
   useEffect(() => {
     if (!handsOn || handsError !== "denied") return;
-    const again = () => setHandsError(null);
-    document.addEventListener("pointerdown", again, { once: true, capture: true });
-    return () => document.removeEventListener("pointerdown", again, true);
-  }, [handsOn, handsError]);
+    const again = () => {
+      unlock();
+      setHandsError(null);
+      probe();
+    };
+    for (const name of GESTURES)
+      document.addEventListener(name, again, { once: true, capture: true });
+    return () => {
+      for (const name of GESTURES) document.removeEventListener(name, again, true);
+    };
+  }, [handsOn, handsError, unlock, probe]);
 
-  // The wake listener gives up ("failed") when the browser ends it again and again right after a mic session (after a
-  // save, or opening a job): try again by itself after a pause, so nobody has to switch hands-free off and on.
-  useEffect(() => {
-    if (handsError !== "failed") return;
-    const timer = setTimeout(() => setHandsError(null), 3000);
-    return () => clearTimeout(timer);
-  }, [handsError]);
+  useEffect(
+    () => () => {
+      clearTimeout(retryTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
-    const onVisible = () => setPageVisible(document.visibilityState !== "hidden");
+    const onVisible = () => {
+      const visible = document.visibilityState !== "hidden";
+      setPageVisible(visible);
+      if (visible) setRecUnsupported(false); // the browser may have changed (a setting, a permission): try again
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
   // The callbacks are read through a ref: the listener must not be torn down and restarted by a re-render
   // (each heard word re-renders), or the words after "Hey" are lost in the gap.
-  const handsFns = useRef({});
-  handsFns.current = { send, open, runHeld, say };
+  // Hands-free on: fetch the server's "Yes, go ahead" now, so it answers a wake word at once.
   useEffect(() => {
-    if (!handsMode || speaking) return;
+    if (!handsMode) return;
+    for (const key of ["voice.wakePrompt", "voice.wakePromptAgain", "voice.sayAgain"])
+      live.current.speech.prefetch?.(translate(lang, key), keyLang(lang, key));
+  }, [handsMode, lang]);
+  const handsFns = useRef({});
+  handsFns.current = { send, open, runHeld, say, stopped: noteStopped };
+
+  /** The wake listener ended by itself in a way that is not a wake: try again a few times, then say so for good. */
+  const wakeFailed = useCallback((detail) => {
+    const began = wakeStartedAt.current;
+    wakeStartedAt.current = 0;
+    // A listener that worked for a while before it failed starts the count again.
+    if (began && Date.now() - began > WAKE_HEALTHY_MS) failCount.current = 0;
+    failCount.current += 1;
+    if (failCount.current > WAKE_RETRIES) {
+      setHandsErrorDetail(detail ?? null);
+      setHandsError("failed");
+      return;
+    }
+    clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(() => setWakeKick((n) => n + 1), WAKE_RETRY_MS);
+  }, []);
+  handsFns.current.failed = wakeFailed;
+
+  /**
+   * The tone is already out. Say a short line ("Yes, go ahead"), wait until it ended and the wake listener's mic is
+   * released, then open the normal engine for the sentence. The mic never opens under the voice. The turn stays a wake turn.
+   */
+  const acknowledge = useCallback(
+    (lineKey, wakeHandle) => {
+      const turnRun = run.current;
+      const now = live.current.lang;
+      const voice = live.current.speech;
+      const began = Date.now();
+      prompting.current = true;
+      const done = soundLockedRef.current
+        ? null
+        : voice.speak?.(translate(now, lineKey), keyLang(now, lineKey), {
+            alt: { text: translate("en", lineKey), lang: "en" },
+            serverWaitMs: WAKE_PROMPT_SERVER_MS,
+          })?.done;
+      let ended = !done;
+      Promise.race([
+        Promise.resolve(done)
+          .catch(() => {})
+          .then(() => {
+            ended = true;
+          }),
+        wait(WAKE_PROMPT_MAX_MS),
+      ])
+        .then(() => {
+          // Cut short: late audio must not play into the open mic.
+          if (!ended) voice.stopSpeaking?.();
+        })
+        .then(() => wait(Math.max(0, CUE_MS - (Date.now() - began))))
+        .then(async () => {
+          // Sound really gone (the audible signal), then the wake recogniser really ended.
+          for (let waited = 0; voice.isAudible?.() && waited < AUDIBLE_WAIT_MS; waited += 50)
+            await wait(50);
+          await settled(wakeHandle?.stopped, WAKE_STOP_WAIT_MS);
+        })
+        .then(() => {
+          prompting.current = false;
+          // Cancelled, dismissed or switched off while the prompt was said: no mic.
+          if (run.current !== turnRun || !live.current.handsOn) {
+            rearm();
+            return;
+          }
+          handsFns.current.open(live.current.engineKind, { tap: true, via: "wake" });
+        });
+    },
+    [rearm],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `lang` restarts the listener in the new language
+  useEffect(() => {
+    if (!handsMode || audible) return;
     let handle = null;
-    const timer = setTimeout(() => {
-      // Always Hindi, whatever the screen says: Chrome's English-India model drops all but the first word of a
-      // Hinglish sentence, and the Hindi one hears English words as well.
+    let startTimer = null;
+    let started = false;
+    // The listener is one-shot: whichever way it ends, the next one must be asked for.
+    const ended = () => {
+      clearTimeout(startTimer);
+      wakeAlive.current = false;
+      setWakeLive(false);
+    };
+    let timer = setTimeout(function arm() {
+      if (
+        session.current ||
+        prompting.current ||
+        !LISTENING_PHASES.includes(live.current.state.phase)
+      ) {
+        // the command listener has the mic (or a sentence is being sent): never two at once; look again, nothing else re-runs this effect
+        timer = setTimeout(arm, WAKE_AFTER_SPEECH_MS);
+        return;
+      }
+      wakeStartedAt.current = 0;
       handle = live.current.engines.wake?.listen({
         mode: handsMode,
-        lang: HANDS_FREE_LANG,
-        onStart: () => setWakeLive(true),
+        lang: recognitionTag(live.current.lang),
+        onStart: () => {
+          clearTimeout(startTimer);
+          started = true;
+          // The first start of this listener only: the browser restarts it inside by itself and calls this each time.
+          if (!wakeStartedAt.current) wakeStartedAt.current = Date.now();
+          setFirstStart(false);
+          setWakeLive(true);
+        },
         onHeard: (text) => setWakeHeard(text.slice(-70)),
         // The sentence after the wake phrase: said in the same breath, or the next one up to a pause.
         onWake: (rest) => {
-          setWakeLive(false);
-          if (session.current) return;
-          live.current.speech.stopSpeaking();
-          setWakeHeard("");
-          // A short buzz on a phone: it has started listening, even in a noisy shop.
-          navigator.vibrate?.(80);
-          if (rest) {
-            handsFns.current.send({ source: "device_speech", text: rest }, rest);
+          ended();
+          failCount.current = 0;
+          if (session.current) {
+            rearm();
             return;
           }
-          // Said alone: answer out loud so the person knows to go on, then listen for the sentence once the
-          // answer has finished (the wake listener is already let go of, and the mic must not hear the answer).
-          const tongue = live.current.lang === "en" ? "en" : "hi";
-          handsFns.current.say(tongue === "en" ? "Yes, go ahead" : "जी, बोलिए", tongue, true);
-          const began = Date.now();
-          const next = () => {
-            if (live.current.speech.isSpeaking?.() && Date.now() - began < 3000) {
-              setTimeout(next, 150);
-              return;
-            }
-            handsFns.current.open("recognition", { lang: HANDS_FREE_LANG });
-          };
-          setTimeout(next, 350);
+          // A stop phrase after the wake phrase is not a sentence (the listener says so itself; this is the second guard).
+          if (rest && isStopCommand(rest)) {
+            handsFns.current.stopped();
+            rearm();
+            return;
+          }
+          turnSeen.current = false;
+          setTurnVia("wake");
+          setHandsTurnOn(true);
+          live.current.speech.stopSpeaking();
+          setWakeHeard("");
+          live.current.speech.cue?.("wake");
+          // A short buzz on a phone: it has started listening, even in a noisy shop.
+          navigator.vibrate?.(80);
+          // The browser's words are not the server's: with the recorder they are never sent as the sentence.
+          // Only a device with no recorder (recognition alone) sends them.
+          if (rest && live.current.engineKind === "recognition") {
+            handsFns.current.send({ source: "device_speech", text: rest }, rest);
+            rearm();
+            return;
+          }
+          // One path for the wake phrase alone and with words: the spoken prompt, then the normal engine. When words were
+          // said in the same breath the prompt asks for them again.
+          acknowledge(rest ? "voice.wakePromptAgain" : "voice.wakePrompt", handle);
         },
         onCancel: () => {
-          setWakeLive(false);
+          ended();
           handsFns.current.runHeld("cancel");
         },
+        // "stop listening": the read-back is cancelled (never saved), or nothing starts. Nothing goes to /api/say.
+        onStop: async () => {
+          ended();
+          if (live.current.state.phase === "held") {
+            await handsFns.current.runHeld("cancel");
+            // Cancelled: the same note as any stop. A cancel that failed keeps the read-back and listens again.
+            if (!heldRef.current) handsFns.current.stopped();
+          } else handsFns.current.stopped();
+          rearm();
+        },
         onConfirm: () => {
-          setWakeLive(false);
+          ended();
           handsFns.current.runHeld("commit");
         },
-        // "nahi, 1600" or "parts 300" while the read-back waits: it is saved, then the change is sent as said.
+        // "nahi, 1600" or "parts 300" while the read-back waits. With the recorder the browser's words are not trusted:
+        // the save is cancelled and the sentence is heard again by the server. Without it, the browser's text is sent.
         onEdit: async (text) => {
-          setWakeLive(false);
-          await handsFns.current.runHeld("commit");
-          handsFns.current.send({ source: "device_speech", text }, text);
+          ended();
+          // The stop check comes before send(): a stop phrase is never a change.
+          if (isStopCommand(text)) {
+            handsFns.current.runHeld("cancel");
+            return;
+          }
+          if (live.current.engineKind === "recorder") {
+            const result = await handsFns.current.runHeld("cancel");
+            if (result !== "cancelled") {
+              // The cancel did not go through: the read-back (or a save that may have happened) is not repeated.
+              rearm();
+              return;
+            }
+            turnSeen.current = false;
+            setTurnVia("wake");
+            setHandsTurnOn(true);
+            acknowledge("voice.sayAgain", handle);
+            return;
+          }
+          const turnContext = live.current.state.context;
+          // A sentence the server asked to be checked is never saved by a spoken change: cancel it, then send the change.
+          if (heldRef.current?.review) {
+            const result = await handsFns.current.runHeld("cancel");
+            if (result !== "cancelled") {
+              rearm();
+              return;
+            }
+          } else await handsFns.current.runHeld("commit");
+          handsFns.current.send({ source: "device_speech", text }, text, turnContext);
+          rearm();
         },
-        onError: async (code) => {
-          setWakeLive(false);
-          if (code !== "denied") {
-            setHandsError("failed");
+        onError: async (code, detail) => {
+          ended();
+          if (code === "unsupported") {
+            setRecUnsupported(true);
+            return;
+          }
+          if (code === "needs_permission") {
+            setPermGate("needs");
+            return;
+          }
+          if (code === "failed") {
+            handsFns.current.failed(detail);
             return;
           }
           // Not yet allowed (a tap may do it) or blocked for good in the browser's settings.
@@ -882,13 +1827,35 @@ export function VoiceProvider({
           setHandsError(permission === "denied" ? "blocked" : "denied");
         },
       });
+      wakeAlive.current = Boolean(handle);
+      wakeHandle.current = handle ?? null;
+      // No start event 6 s after it was asked: the browser is waiting for the person (permission) or it is stuck.
+      startTimer = setTimeout(async () => {
+        if (started || !wakeAlive.current) return;
+        const permission = await live.current.capabilities.micPermission?.();
+        if (started || !wakeAlive.current) return;
+        handle?.stop();
+        wakeAlive.current = false;
+        if (permission === "prompt") setPermGate("needs");
+        else handsFns.current.failed("no_start");
+      }, WAKE_START_MS);
     }, WAKE_AFTER_SPEECH_MS);
     return () => {
       clearTimeout(timer);
+      clearTimeout(startTimer);
+      wakeAlive.current = false;
+      wakeHandle.current = null;
       handle?.stop();
       setWakeLive(false);
     };
-  }, [handsMode, speaking]);
+  }, [handsMode, audible, lang, wakeKick]);
+
+  // The turn ends when the loop goes back to idle after having left it (not on the idle before the first listen).
+  useEffect(() => {
+    if (!handsTurnOn) return;
+    if (state.phase !== "idle") turnSeen.current = true;
+    else if (turnSeen.current) setHandsTurnOn(false);
+  }, [handsTurnOn, state.phase]);
 
   // Minimal tapping: a finished reply (saved, answered) clears itself some seconds after the voice stops, or at
   // once when the person goes to another screen; the dock goes back to its resting view. A question waits, and so
@@ -899,7 +1866,8 @@ export function VoiceProvider({
   const asNote = phoneSurface({ ...state, detailOpen }) === "note";
   // biome-ignore lint/correctness/useExhaustiveDependencies: a reply that takes another's place gets its own time
   useEffect(() => {
-    if (!replyOver || speaking) return;
+    // A read-back still being fetched, spoken or waiting for a tap keeps its card: closing it would stop the voice.
+    if (!replyOver || audible || rbState === "preparing" || rbState === "blocked") return;
     const path = window.location.pathname;
     // The web panel draws no note: its card keeps the longer time. The full sheet stays until it is closed.
     const ms = asNote && !isWebNow() ? NOTE_CLEARS_MS : REPLY_CLEARS_MS;
@@ -911,7 +1879,7 @@ export function VoiceProvider({
       clearTimeout(timer);
       clearInterval(watch);
     };
-  }, [replyOver, asNote, detailOpen, speaking, dismiss, state.response]);
+  }, [replyOver, asNote, detailOpen, audible, rbState, dismiss, state.response]);
 
   // The "Heard:" line is for a moment, not for good.
   useEffect(() => {
@@ -922,14 +1890,16 @@ export function VoiceProvider({
 
   // A blocked mic comes back once the browser allows it again (the user changed the setting).
   const micBlocked = state.micBlocked;
+  // Also while hands-free alone saw the block ("blocked" kept after switching off), or the switch stays disabled for good.
   useEffect(() => {
-    if (!micBlocked) return;
+    if (!micBlocked && handsError !== "blocked") return;
     let on = true;
     const check = async () => {
       if (document.visibilityState === "hidden") return;
       const permission = await live.current.capabilities.micPermission();
       if (on && (permission === "granted" || permission === "prompt")) {
-        dispatch({ type: "unblocked" });
+        setHandsError((was) => (was === "blocked" ? null : was));
+        if (micBlocked) dispatch({ type: "unblocked" });
       }
     };
     window.addEventListener("focus", check);
@@ -939,7 +1909,7 @@ export function VoiceProvider({
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [micBlocked]);
+  }, [micBlocked, handsError]);
 
   // Signed out: close the mic and forget the last reply.
   useEffect(() => {
@@ -949,7 +1919,13 @@ export function VoiceProvider({
     run.current += 1;
     lastAction.current = null;
     heldRef.current = null;
+    heldMemo.current = null;
+    heardSoFar.current = "";
+    setPartial("");
+    setLiveWords("off");
+    setDraft(null);
     live.current.speech.stopSpeaking();
+    setHandsTurnOn(false);
     dispatch({ type: "reset" });
   }, [signedIn]);
 
@@ -1001,6 +1977,17 @@ export function VoiceProvider({
       speechLangRows: speechLang.rows,
       speechLangVisible: speechLang.visible,
       speaking,
+      // Real sound is coming out now (false while a line is only being fetched).
+      audible,
+      // The read-back of the last spoken line: state "idle" | "preparing" | "playing" | "blocked" | "failed" |
+      // "timed_out" | "complete"; `reason` is the failure code of speak() ("not-allowed", "auth", ...) or null;
+      // `line` the text; `retry()` says the same line again (call it from a tap).
+      readback: {
+        state: rbState === "preparing" && audible ? "playing" : rbState,
+        reason: rb.reason,
+        line: readbackLine.current?.[0] ?? null,
+        retry: retryReadback,
+      },
       // True while Retry would send a recording again (the reply can then say "your recording is kept").
       keptRecording:
         lastAction.current?.kind === "say" && Boolean(lastAction.current.payload?.audio),
@@ -1008,6 +1995,19 @@ export function VoiceProvider({
       context: state.context,
       // Hands-free: `available` false says why in `reason` ("unsupported" browser, "blocked" mic); `mode` is
       // what it listens for now ("wake" | "cancel" | null); `listening` is true once the browser really listens.
+      // `handsTurn`: a turn (wake word or tap on the mic) the HandsFreeModal draws. False for a typed turn, and once the turn
+      // needs a surface of its own (permission, answer, message, question: the usual ones draw those).
+      handsTurn:
+        handsTurnOn &&
+        !["permission", "answer", "message", "question"].includes(surfaceKind(state) ?? ""),
+      handsVia: turnVia,
+      partial,
+      // Where the words of the turn come from: "live" (the server's live words), "preview" (the browser's recogniser,
+      // desktop) or "off" (words appear after the server has heard). `micEngine`: "recorder" | "recognition" | null.
+      liveWords: state.phase === "listening" ? liveWords : "off",
+      micEngine: engineKind,
+      // A typed sentence the server did not take: { text, seq }; the text boxes put it back. Null otherwise.
+      draft,
       handsFree: {
         available: handsAvailable && !state.micBlocked && handsError !== "blocked",
         reason: !handsAvailable
@@ -1020,9 +2020,21 @@ export function VoiceProvider({
         listening: wakeLive,
         heard: wakeHeard,
         error: handsError,
+        // The one truthful state: "off" | "needs_permission" | "starting" | "listening" | "speaking" | "busy" | "hidden" |
+        // "error". "listening" only after the wake listener's own start event. `errorDetail`: the browser's error code
+        // behind a "failed". `retry()` (call it inside a tap) starts over and asks for the microphone again.
+        state: handsState,
+        errorDetail: handsErrorDetail,
+        retry: retryHandsFree,
+        // A dock is on this screen (else the shell draws a compact switch). `disclosure`: the first-use line is due.
+        docked: dockCount > 0,
+        disclosure: showDisclosure && handsOn,
         set: setHandsFree,
       },
       attachDock,
+      attachShell,
+      // Hold the microphone for a recorder of the caller's own; the wake listener stands aside. Returns the release.
+      holdWake: holdMic,
       setContext,
       startListening,
       stopListening,
@@ -1044,12 +2056,28 @@ export function VoiceProvider({
       handsAvailable,
       handsOn,
       handsMode,
+      handsState,
+      handsErrorDetail,
+      retryHandsFree,
+      dockCount,
+      showDisclosure,
+      attachShell,
       wakeLive,
       handsError,
+      handsTurnOn,
+      turnVia,
+      partial,
+      liveWords,
+      engineKind,
+      draft,
       setHandsFree,
       state,
       micAvailable,
       speaking,
+      audible,
+      rb,
+      rbState,
+      retryReadback,
       attachDock,
       setContext,
       startListening,
@@ -1077,8 +2105,96 @@ export function VoiceProvider({
     ],
   );
 
+  // One live region says every change of the hands-free state to a screen reader.
+  const [announce, setAnnounce] = useState("");
+  const lastHandsState = useRef(handsState);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: said once per change of the state
+  useEffect(() => {
+    if (lastHandsState.current === handsState) return;
+    lastHandsState.current = handsState;
+    const words = handsStatusKey({
+      available: handsAvailable && !state.micBlocked && handsError !== "blocked",
+      reason: null,
+      on: handsOn,
+      state: handsState,
+      error: handsError,
+      mode: handsMode,
+    });
+    setAnnounce(translate(live.current.lang, words));
+  }, [handsState]);
+
+  // DEV only: what the hands-free loop is doing, for a look in the console and for a browser test.
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === "undefined") return;
+    window.__kkHands = {
+      state: handsState,
+      dockCount,
+      handsActive,
+      handsMode,
+      audible,
+      handsError,
+      wakeLive,
+      phase: state.phase,
+      sessionOpen: session.current !== null,
+      wakeStats,
+    };
+  });
+
+  useEffect(() => {
+    if (!stopped) return;
+    const id = setTimeout(() => setStopped(false), STOPPED_NOTE_MS);
+    return () => clearTimeout(id);
+  }, [stopped]);
+  // Ctrl+Z / Cmd+Z on any page: take back the last save of this session; a quiet note when there is none.
+  const [nothing, setNothing] = useState(false);
+  useEffect(() => {
+    if (!nothing) return;
+    const id = setTimeout(() => setNothing(false), 2500);
+    return () => clearTimeout(id);
+  }, [nothing]);
+  useEffect(() => {
+    if (!signedIn) {
+      clearUndo();
+      return;
+    }
+    const onKeyDown = (event) =>
+      undoShortcut(event, {
+        busy: live.current.state.phase === "thinking",
+        undo: () => live.current.undo(),
+        nothing: () => setNothing(true),
+      });
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [signedIn]);
+  live.current.undo = undo;
+
   return (
     <VoiceContext.Provider value={value}>
+      {signedIn ? <HandsFreeModal voice={value} /> : null}
+      {signedIn && handsOn && handsAvailable && soundLocked ? (
+        // The tap itself unlocks the sound (the document listener above); the button only gives it a target.
+        <button
+          type="button"
+          style={{ ...NOTE, bottom: 72, pointerEvents: "auto", border: 0, cursor: "pointer" }}
+        >
+          {translate(lang, "voice.soundLocked")}
+        </button>
+      ) : null}
+      {signedIn ? (
+        <div aria-live="polite" data-hands-announce="" style={SR_ONLY}>
+          {announce}
+        </div>
+      ) : null}
+      {stopped ? (
+        <div role="status" data-voice-stopped="" style={NOTE}>
+          {translate(live.current.lang, "voice.stopped")}
+        </div>
+      ) : null}
+      {nothing ? (
+        <div role="status" style={NOTE}>
+          {translate(live.current.lang, "voice.undo.nothing")}
+        </div>
+      ) : null}
       {PREVIEW ? (
         <Suspense fallback={null}>
           <PreviewVoice Context={VoiceContext} base={value}>

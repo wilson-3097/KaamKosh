@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import MobileShell, { useColumnHost } from "@/layouts/MobileShell.jsx";
 import { DESK_QUERY, isDeskNow, isWebNow, WEB_QUERY } from "@/layouts/useIsWide.js";
@@ -135,11 +136,40 @@ describe("MobileShell", () => {
     expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
   });
 
-  it("turns the pill into the current page's button on its own page", () => {
+  it("marks the open page's tab, each tab at least 44px tall", () => {
     show(phone(), { me: IMRAN, path: "/hisaab" });
-    const pill = screen.getByRole("button", { name: "Insights" });
-    expect(pill.getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
+    const tabs = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Home",
+      "Jobs",
+      "Insights",
+      "Ask",
+      "My work",
+    ]);
+    expect(
+      tabs
+        .filter((tab) => tab.getAttribute("aria-current") === "page")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Insights"]);
+    for (const tab of tabs) expect(tab.style.minHeight).toBe("44px");
+  });
+
+  it("lets a long tab name wrap to two lines instead of cutting it with an ellipsis", () => {
+    show(phone(), { me: IMRAN, path: "/hisaab" });
+    const tabs = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+    for (const tab of tabs) {
+      expect(tab.style.whiteSpace).not.toBe("nowrap");
+      expect(tab.style.textOverflow).toBe("");
+      expect(tab.style.lineHeight).toBe("15px"); // two lines (30px) fit in the 44px pill
+    }
+  });
+
+  it("gives a manager the Team tab and a technician no Team", () => {
+    show(phone(), { me: MEENA });
+    expect(screen.getByRole("link", { name: "Team" }).getAttribute("href")).toBe("/team");
+    cleanup();
+    show(phone(), { me: RAJU });
+    expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
   });
 
   it("opens the account menu from the avatar", () => {
@@ -148,6 +178,7 @@ describe("MobileShell", () => {
     expect(avatar.getAttribute("aria-haspopup")).toBe("dialog");
     expect(avatar.getAttribute("aria-expanded")).toBe("false");
     expect(avatar.textContent).toBe("I");
+    expect(avatar.style.width).toBe("44px");
     fireEvent.click(avatar);
     expect(screen.getByText("MobileAccountMenu open")).toBeTruthy();
     expect(avatar.getAttribute("aria-expanded")).toBe("true");
@@ -212,8 +243,16 @@ const web = () => (
 
 describe("WebShell", () => {
   it.each([
-    [IMRAN, ["Jobs", "Insights", "Ask", "My work"], ["/jobs", "/hisaab", "/ask", "/my-work"]],
-    [MEENA, ["Home", "Job cards", "Insights", "Ask"], ["/home", "/jobs", "/hisaab", "/ask"]],
+    [
+      IMRAN,
+      ["Home", "Jobs", "Insights", "Ask", "My work"],
+      ["/home", "/jobs", "/hisaab", "/ask", "/my-work"],
+    ],
+    [
+      MEENA,
+      ["Home", "Job cards", "Insights", "Ask", "Team"],
+      ["/home", "/jobs", "/hisaab", "/ask", "/team"],
+    ],
     [RAJU, ["Job cards", "My work"], ["/jobs", "/my-work"]],
   ])("names the nav links of %#", (me, labels, hrefs) => {
     show(web(), { me });
@@ -229,14 +268,14 @@ describe("WebShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["काम", "हिसाब", "पूछिए", "मेरा काम"]);
+    ).toEqual(["Home", "काम", "हिसाब", "पूछिए", "मेरा काम"]);
     cleanup();
     show(web(), { me: MEENA, lang: "hi" });
     expect(
       within(screen.getByRole("navigation", { name: "मुख्य" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Job card", "हिसाब", "पूछिए"]);
+    ).toEqual(["Home", "Job card", "हिसाब", "पूछिए", "टीम"]);
   });
 
   it.each([
@@ -252,10 +291,50 @@ describe("WebShell", () => {
     expect(marked.map((link) => link.textContent)).toEqual([current]);
   });
 
-  it("keeps the language out of the header; it lives in the account menu", () => {
+  it("opens the five languages from the globe and applies one on one tap", () => {
     show(web(), { me: IMRAN });
-    expect(screen.queryByRole("group", { name: "Language" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "हिं" })).toBeNull();
+    const globe = screen.getByRole("button", { name: "Language" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(globe);
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "हिंदी",
+      "English",
+      "ಕನ್ನಡ",
+      "বাংলা",
+      "தமிழ்",
+    ]);
+    expect(items[1].getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(items[0]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "मुख्य" })).toBeTruthy();
+  });
+
+  it("a keyboard pick hands focus back to the globe, a pointer pick does not", () => {
+    show(web(), { me: IMRAN });
+    const globe = screen.getByRole("button", { name: "Language" });
+    fireEvent.click(globe);
+    fireEvent.click(screen.getAllByRole("menuitemradio")[1]); // detail 0: Enter or Space
+    expect(document.activeElement).toBe(globe);
+    fireEvent.click(globe);
+    fireEvent.click(screen.getAllByRole("menuitemradio")[1], { detail: 1 });
+    expect(document.activeElement).not.toBe(globe);
+  });
+
+  it.each([
+    [{ on: true, listening: true }, true],
+    [{ on: true, listening: false }, false],
+    [{ on: false, listening: true }, false],
+  ])("shows the hotword pill only while hands-free is on and listening %j", (hands, shown) => {
+    show(<VoiceContext.Provider value={{ handsFree: hands }}>{web()}</VoiceContext.Provider>, {
+      me: MEENA,
+    });
+    expect(screen.queryByText("Listening for “Hey KaamKosh”") !== null).toBe(shown);
+  });
+
+  it("shows no hotword pill without a voice provider", () => {
+    show(web(), { me: MEENA });
+    expect(screen.queryByText("Listening for “Hey KaamKosh”")).toBeNull();
   });
 
   it("draws the account pill and toggles the menu", () => {
@@ -297,6 +376,57 @@ describe("WebShell", () => {
 function Mode() {
   return <span>{useLayoutMode()}</span>;
 }
+
+describe("the shells and hands-free", () => {
+  const voiceWith = (extra, children) => (
+    <VoiceContext.Provider value={extra}>{children}</VoiceContext.Provider>
+  );
+
+  it("the web shell and the signed-in phone shell attach to the voice loop while they are on screen", () => {
+    const detach = vi.fn();
+    const attachShell = vi.fn(() => detach);
+    const view = show(voiceWith({ attachShell }, web()), { me: MEENA });
+    expect(attachShell).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(detach).toHaveBeenCalledTimes(1);
+    attachShell.mockClear();
+    const phoneView = show(voiceWith({ attachShell }, phone()), { me: MEENA });
+    expect(attachShell).toHaveBeenCalledTimes(1);
+    phoneView.unmount();
+    // a start page (no app header) is not a signed-in screen
+    attachShell.mockClear();
+    show(voiceWith({ attachShell }, phone({ header: "brand" })), { me: MEENA });
+    expect(attachShell).not.toHaveBeenCalled();
+  });
+
+  it("draws a hands-free switch in the header of a screen with no dock, and none where a dock has it", () => {
+    const hands = {
+      available: true,
+      reason: null,
+      on: true,
+      mode: "wake",
+      listening: true,
+      state: "listening",
+      error: null,
+      docked: false,
+      set: vi.fn(),
+    };
+    show(voiceWith({ handsFree: hands, attachShell: () => () => {} }, web()), { me: MEENA });
+    expect(screen.getAllByRole("switch", { name: "Hands-free" })).toHaveLength(1);
+    cleanup();
+    show(voiceWith({ handsFree: { ...hands, docked: true } }, web()), { me: MEENA });
+    expect(screen.queryByRole("switch", { name: "Hands-free" })).toBeNull();
+    cleanup();
+    // the phone: the compact switch, and nothing where hands-free cannot work and is off
+    show(voiceWith({ handsFree: hands }, phone()), { me: MEENA });
+    expect(screen.getAllByRole("switch", { name: "Hands-free" })).toHaveLength(1);
+    cleanup();
+    show(voiceWith({ handsFree: { ...hands, on: false, available: false } }, phone()), {
+      me: MEENA,
+    });
+    expect(screen.queryByRole("switch", { name: "Hands-free" })).toBeNull();
+  });
+});
 
 describe("layout mode", () => {
   it("is mobile where matchMedia is missing", () => {

@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { StateChip } from "@/components/ts/r3/index.ts";
 import { WCard } from "@/components/ts/w/WCard.jsx";
 import { barPct } from "@/data/derive.js";
 import { KEYS } from "@/data/keys.js";
@@ -11,6 +12,7 @@ import { BarTable, TwinChart } from "@/features/hisaab/web/hisaabParts.jsx";
 import { pickLine, translate, useLang, useT } from "@/i18n/index.jsx";
 import { chartMonth, istDay, jobsCount, money, monthDay, rangeLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { isPending, keptColor, PENDING_TONE } from "../answerState.js";
 
 const BUBBLE = {
   alignSelf: "flex-end",
@@ -77,7 +79,7 @@ function Tiles({ tiles }) {
       {tiles.map((tile) => (
         <div key={tile.key} style={TILE}>
           <span style={TILE_LABEL}>{tile.label}</span>
-          <span style={TILE_VALUE}>{tile.value}</span>
+          <span style={{ ...TILE_VALUE, color: tile.color }}>{tile.value}</span>
         </div>
       ))}
     </div>
@@ -118,8 +120,12 @@ function Figures({ result }) {
   const t = useT();
   const tiles = result.figures.map((figure) => ({
     key: figure.measure,
-    label: t(MEASURE[figure.measure] ?? MEASURE.earned),
+    label:
+      figure.measure === "kept" && figure.value < 0
+        ? t("r3.ask.state.loss")
+        : t(MEASURE[figure.measure] ?? MEASURE.earned),
     value: figureText(figure.measure, figure.value),
+    color: keptColor(figure.measure, figure.value),
   }));
   return <Tiles tiles={tiles} />;
 }
@@ -222,6 +228,7 @@ function Period({ result }) {
  */
 export function AnswerCard({ message }) {
   const { lang } = useLang();
+  const t = useT();
   const result = message.result;
   const line = pickLine(lang, message.reply) || message.text;
   const drawn =
@@ -231,17 +238,33 @@ export function AnswerCard({ message }) {
       (result.kind === "table" && result.rows.length > 0) ||
       (result.kind === "series" && result.rows.length > 0));
   if (!drawn) {
+    // no result at all, or one with no rows: the question was not understood or has no data yet
     return (
-      <WCard narrow pad="16px" gap="14px" data-part="answer" data-result="line">
+      <WCard
+        narrow
+        pad="16px"
+        gap="6px"
+        data-part="answer"
+        data-result="line"
+        style={{ borderLeft: "4px solid var(--verm)" }}
+      >
         <div style={UNAVAILABLE_ROW}>
-          <Icon name="circle-help" size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
-          <span style={UNAVAILABLE_TEXT}>{line}</span>
+          <Icon name="circle-help" size={18} stroke="var(--verm)" strokeWidth={1.75} />
+          <span style={{ ...UNAVAILABLE_TEXT, fontWeight: "600", color: "var(--verm)" }}>
+            {t("r3.ask.notCaught")}
+          </span>
         </div>
+        {line ? <span style={{ ...UNAVAILABLE_TEXT, color: "var(--muted)" }}>{line}</span> : null}
       </WCard>
     );
   }
   return (
     <WCard narrow pad="18px" gap="12px" data-part="answer" data-result={result.kind}>
+      {isPending(result) ? (
+        <div>
+          <StateChip label={t("r3.ask.state.pending")} tone={PENDING_TONE} />
+        </div>
+      ) : null}
       <p style={LINE}>{line}</p>
       {result.kind === "figures" ? <Figures result={result} /> : null}
       {result.kind === "table" ? <Table result={result} /> : null}

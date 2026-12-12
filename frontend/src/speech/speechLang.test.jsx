@@ -1,5 +1,5 @@
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({ me: { mode: { speech: "stt" } } }));
 vi.mock("@/session/index.jsx", () => ({ useSession: () => session }));
@@ -12,6 +12,8 @@ import {
   useSpeechLang,
   writeSpeechLang,
 } from "@/speech/speechLang.js";
+
+afterEach(cleanup);
 
 describe("the speech language", () => {
   beforeEach(() => {

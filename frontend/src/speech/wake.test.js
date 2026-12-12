@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createWakeGate, isCancel, isConfirm, listen, matchWake, soundOf } from "./wake.js";
+import {
+  createWakeGate,
+  isCancel,
+  isConfirm,
+  listen,
+  matchWake,
+  resetWakeStats,
+  soundOf,
+  wakeStats,
+} from "./wake.js";
 
 describe("soundOf: a word as its consonants", () => {
   it("brings the spellings of the brand word together", () => {
@@ -11,6 +20,16 @@ describe("soundOf: a word as its consonants", () => {
     expect(soundOf("अंकुश")).toBe("NkS");
     expect(soundOf("एकम")).toBe("kN");
     expect(soundOf("है")).toBe("");
+  });
+});
+
+describe("matchWake: Kannada, Bengali and Tamil spellings", () => {
+  it("hears the phrase in the script of the language model", () => {
+    for (const text of ["ಹೇ ಕಾಮ್ ಕೋಶ್", "হে কাম কোশ", "ஹே காம் கோஷ்", "কামকোশ", "காம்கோஷ்"])
+      expect(matchWake(text), text).not.toBeNull();
+    expect(matchWake("হে কাম কোশ ফ্যান বদল").rest).toBe("ফ্যান বদল");
+    expect(isConfirm("ஆம்")).toBe(true);
+    expect(isCancel("ಬೇಡ")).toBe(true);
   });
 });
 
@@ -212,8 +231,15 @@ function fakeRecognition({ silentStart = false } = {}) {
 }
 
 describe("listen", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetWakeStats();
+    globalThis.__kkWake = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("listens in Hindi, a sentence at a time, and keeps the alternatives", () => {
     const { Fake, made } = fakeRecognition();
@@ -272,7 +298,7 @@ describe("listen", () => {
     expect(made).toHaveLength(2);
     made[1].say([["par main hazaar loonga", true]]);
     made[1].onend();
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1500);
     expect(onWake).not.toHaveBeenCalled();
     vi.advanceTimersByTime(700);
     expect(onWake).toHaveBeenCalledWith("pankha theek kiya 500 lage par main hazaar loonga");
@@ -329,7 +355,15 @@ describe("listen", () => {
       made.at(-1).onend();
       vi.advanceTimersByTime(60);
     }
-    expect(onError).toHaveBeenCalledWith("failed");
+    expect(onError).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledWith("failed", "quick_end");
+    expect(wakeStats().autoStopped).toBe(1);
+    expect(wakeStats().quickEnd).toBeGreaterThan(6);
+    const count = made.length;
+    made.at(-1).onend?.();
+    vi.advanceTimersByTime(5000);
+    expect(made).toHaveLength(count); // it stopped, it does not loop
+    expect(onError).toHaveBeenCalledOnce();
   });
 
   it("a noisy room is not a failure: sessions that heard something may end as often as they like", () => {
@@ -345,12 +379,12 @@ describe("listen", () => {
     expect(made).toHaveLength(13);
   });
 
-  it("begins again when a session never starts", () => {
+  it("begins again when a session never starts", async () => {
     const { Fake, made } = fakeRecognition({ silentStart: true });
     listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
-    vi.advanceTimersByTime(5100);
+    await vi.advanceTimersByTimeAsync(5100);
     expect(made[0].aborted).toBe(true);
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(made).toHaveLength(2);
   });
 
@@ -447,9 +481,355 @@ describe("listen", () => {
     expect(made).toHaveLength(1);
   });
 
+  it("service-not-allowed on an iOS third-party browser is unsupported, and it does not start again", () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone) CriOS/120 Mobile Safari" });
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    made[0].onerror({ error: "service-not-allowed" });
+    expect(onError).toHaveBeenCalledWith("unsupported");
+    made[0].onend?.();
+    vi.advanceTimersByTime(1000);
+    expect(made).toHaveLength(1);
+  });
+
+  it("service-not-allowed on any other browser is denied, so it can be tried again", () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537",
+    });
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    made[0].onerror({ error: "service-not-allowed" });
+    expect(onError).toHaveBeenCalledWith("denied");
+  });
+
+  it("an end before the start event counts as started: a late permission query does not abort the session", async () => {
+    const { Fake, made } = fakeRecognition({ silentStart: true });
+    let answer;
+    vi.stubGlobal("navigator", {
+      permissions: { query: () => new Promise((resolve) => (answer = resolve)) },
+    });
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    await vi.advanceTimersByTimeAsync(5100); // the stuck check is waiting on the query
+    made[0].onend?.();
+    answer({ state: "granted" });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(made[0].aborted).toBeUndefined();
+  });
+
+  it("a start that never comes begins again after 5 s", async () => {
+    const { Fake, made } = fakeRecognition({ silentStart: true });
+    listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+    await vi.advanceTimersByTimeAsync(5200);
+    expect(made).toHaveLength(2);
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state: "granted" }) } });
+    await vi.advanceTimersByTimeAsync(5200);
+    expect(made).toHaveLength(3);
+    expect(wakeStats().stuck).toBe(2);
+  });
+
+  it("an unanswered mic prompt is reported as needs_permission after 10 s, once", async () => {
+    const { Fake, made } = fakeRecognition({ silentStart: true });
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state: "prompt" }) } });
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(onError).not.toHaveBeenCalled(); // still waiting for the person
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(onError).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledWith("needs_permission", undefined);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(onError).toHaveBeenCalledOnce();
+    expect(made).toHaveLength(1);
+  });
+
+  it("a prompt answered in time is not an error", async () => {
+    const { Fake, made } = fakeRecognition({ silentStart: true });
+    vi.stubGlobal("navigator", { permissions: { query: async () => ({ state: "prompt" }) } });
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    await vi.advanceTimersByTimeAsync(6000);
+    made[0].onstart();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("service-not-allowed on an iPad that reports a Mac is unsupported", () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605 Safari/605",
+      maxTouchPoints: 5,
+    });
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    made[0].onerror({ error: "service-not-allowed" });
+    expect(onError).toHaveBeenCalledWith("unsupported");
+  });
+
+  it("service-not-allowed on a real Mac (no touch) is denied", () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605 Safari/605",
+      maxTouchPoints: 0,
+    });
+    const { Fake, made } = fakeRecognition();
+    const onError = vi.fn();
+    listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+    made[0].onerror({ error: "service-not-allowed" });
+    expect(onError).toHaveBeenCalledWith("denied");
+  });
+
   it("without recognition it reports failed", () => {
     const onError = vi.fn();
     listen({ mode: "wake", Recognition: null, onError, onWake: vi.fn() });
     expect(onError).toHaveBeenCalledWith("failed");
+  });
+
+  describe("stop phrases", () => {
+    it("cancel mode: a stop phrase calls onStop once, and onCancel only when there is no onStop", () => {
+      const { Fake, made } = fakeRecognition();
+      const onStop = vi.fn();
+      const onCancel = vi.fn();
+      listen({ mode: "cancel", Recognition: Fake, onStop, onCancel });
+      made[0].say([["stop listening", false]]);
+      expect(onStop).not.toHaveBeenCalled(); // waits for the final words
+      made[0].say([["stop listening", true]]);
+      made[0].say([["stop listening", true]]);
+      expect(onStop).toHaveBeenCalledOnce();
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(made[0].aborted).toBe(true);
+
+      const second = fakeRecognition();
+      const onCancel2 = vi.fn();
+      listen({ mode: "cancel", Recognition: second.Fake, onCancel: onCancel2 });
+      second.made[0].say([["बस करो", true]]);
+      expect(onCancel2).toHaveBeenCalledOnce();
+    });
+
+    it("cancel mode: a stop phrase inside a sentence is not a stop", () => {
+      const { Fake, made } = fakeRecognition();
+      const onStop = vi.fn();
+      const onEdit = vi.fn();
+      listen({ mode: "cancel", Recognition: Fake, onStop, onEdit });
+      made[0].say([["stop listening, save 500 for Raju", true]]);
+      expect(onStop).not.toHaveBeenCalled();
+      expect(onEdit).toHaveBeenCalledOnce();
+    });
+
+    it("wake mode: a stop right after the wake phrase goes to onStop, never to onWake", () => {
+      const { Fake, made } = fakeRecognition();
+      const onWake = vi.fn();
+      const onStop = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onWake, onStop });
+      made[0].say([["Hey KaamKosh stop listening", true]]);
+      expect(onStop).toHaveBeenCalledOnce();
+      vi.advanceTimersByTime(5000);
+      expect(onWake).not.toHaveBeenCalled();
+      expect(wakeStats().wakeOnly + wakeStats().withRest).toBe(0);
+    });
+
+    it("wake mode: a stop that only arrives with the quiet timer is a stop too", () => {
+      const { Fake, made } = fakeRecognition();
+      const onWake = vi.fn();
+      const onStop = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onWake, onStop });
+      made[0].say([["Hey KaamKosh bas karo", false]]);
+      vi.advanceTimersByTime(2100);
+      expect(onStop).toHaveBeenCalledOnce();
+      expect(onWake).not.toHaveBeenCalled();
+    });
+
+    it("wake mode: a stop phrase later in a sentence stays a sentence", () => {
+      const { Fake, made } = fakeRecognition();
+      const onWake = vi.fn();
+      const onStop = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onWake, onStop });
+      made[0].say([["Hey KaamKosh bas 500 diye", true]]);
+      vi.advanceTimersByTime(2100);
+      expect(onWake).toHaveBeenCalledWith("bas 500 diye");
+      expect(onStop).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("stopped", () => {
+    it("resolves when the recogniser ends after stop()", async () => {
+      const { Fake, made } = fakeRecognition();
+      const handle = listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      let resolved = false;
+      handle.stopped.then(() => {
+        resolved = true;
+      });
+      handle.stop();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(resolved).toBe(false);
+      made[0].onend();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(resolved).toBe(true);
+    });
+
+    it("resolves after 400 ms when the browser never says it ended", async () => {
+      const { Fake } = fakeRecognition();
+      const handle = listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      let resolved = false;
+      handle.stopped.then(() => {
+        resolved = true;
+      });
+      handle.stop();
+      await vi.advanceTimersByTimeAsync(390);
+      expect(resolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(resolved).toBe(true);
+    });
+
+    it("also resolves after the listener ended itself (a heard wake phrase)", async () => {
+      const { Fake, made } = fakeRecognition();
+      const handle = listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      made[0].say([["hey kaamkosh", true]]);
+      await vi.advanceTimersByTimeAsync(1300);
+      made[0].onend();
+      await expect(handle.stopped).resolves.toBeUndefined();
+    });
+
+    it("is already resolved without a speech service", async () => {
+      const handle = listen({ mode: "wake", Recognition: null, onError: vi.fn() });
+      await expect(handle.stopped).resolves.toBeUndefined();
+    });
+  });
+
+  describe("errors", () => {
+    it("repeated non-fatal errors report failed with the code once, then it stops", () => {
+      const { Fake, made } = fakeRecognition();
+      const onError = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+      for (let i = 0; i < 8; i += 1) {
+        const rec = made.at(-1);
+        rec.say([["kuch bola", true]]); // heard something, so not a quick end
+        rec.onerror?.({ error: "network" });
+        rec.onend?.();
+        vi.advanceTimersByTime(1100);
+      }
+      expect(onError).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledWith("failed", "network");
+      expect(wakeStats().errors.network).toBeGreaterThanOrEqual(5);
+      const count = made.length;
+      vi.advanceTimersByTime(20000);
+      expect(made).toHaveLength(count);
+    });
+
+    it("no-speech and aborted are normal and never give up", () => {
+      const { Fake, made } = fakeRecognition();
+      const onError = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onError, onWake: vi.fn() });
+      for (let i = 0; i < 12; i += 1) {
+        made.at(-1).onerror({ error: i % 2 ? "no-speech" : "aborted" });
+        made.at(-1).say([["bol raha", true]]);
+        made.at(-1).onend();
+        vi.advanceTimersByTime(60);
+      }
+      expect(onError).not.toHaveBeenCalled();
+      expect(wakeStats().errors["no-speech"]).toBe(6);
+    });
+  });
+
+  describe("quiet window", () => {
+    it("takes the sentence 2000 ms after the last words", () => {
+      const { Fake, made } = fakeRecognition();
+      const onWake = vi.fn();
+      listen({ mode: "wake", Recognition: Fake, onWake });
+      made[0].say([["hey kaamkosh Sharma ji ka pankha badla", true]]);
+      vi.advanceTimersByTime(1900);
+      expect(onWake).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(200);
+      expect(onWake).toHaveBeenCalledWith("Sharma ji ka pankha badla");
+    });
+  });
+
+  describe("wakeStats and the trace", () => {
+    it("counts starts, matches, wake alone and wake with words, and holds no text", () => {
+      const { Fake, made } = fakeRecognition();
+      listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      made[0].say([["hey kaamkosh", true]]);
+      vi.advanceTimersByTime(1300);
+      let stats = wakeStats();
+      expect(stats).toMatchObject({ started: 1, matched: 1, wakeOnly: 1, withRest: 0 });
+      expect(JSON.stringify(stats)).not.toMatch(/kaamkosh/i);
+
+      vi.advanceTimersByTime(3000); // out of the cooldown
+      const next = fakeRecognition();
+      listen({ mode: "wake", Recognition: next.Fake, onWake: vi.fn() });
+      next.made[0].say([["hey kaamkosh paanch sau", true]]);
+      vi.advanceTimersByTime(2100);
+      stats = wakeStats();
+      expect(stats).toMatchObject({ started: 2, matched: 2, wakeOnly: 1, withRest: 1 });
+      expect(Object.keys(stats).sort()).toEqual(
+        [
+          "autoStopped",
+          "errors",
+          "matched",
+          "quickEnd",
+          "started",
+          "stuck",
+          "wakeOnly",
+          "withRest",
+        ].sort(),
+      );
+    });
+
+    it("counts quick ends and stuck sessions", async () => {
+      const { Fake, made } = fakeRecognition();
+      listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      made[0].onend();
+      expect(wakeStats().quickEnd).toBe(1);
+      const silent = fakeRecognition({ silentStart: true });
+      listen({ mode: "wake", Recognition: silent.Fake, onWake: vi.fn() });
+      await vi.advanceTimersByTimeAsync(5100);
+      expect(wakeStats().stuck).toBe(1);
+    });
+
+    it("keeps heard text in the trace in development builds", () => {
+      const { Fake, made } = fakeRecognition();
+      listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+      made[0].say([["hey kaamkosh Raju ko paanch sau", true]]);
+      expect(JSON.stringify(globalThis.__kkWake)).toContain("Raju");
+    });
+
+    it("keeps event names and timings only in production builds", () => {
+      vi.stubEnv("DEV", false);
+      try {
+        const { Fake, made } = fakeRecognition();
+        listen({ mode: "wake", Recognition: Fake, onWake: vi.fn() });
+        made[0].say([["hey kaamkosh Raju ko paanch sau", true]]);
+        vi.advanceTimersByTime(2100);
+        made[0].onend();
+        const text = JSON.stringify(globalThis.__kkWake);
+        expect(text).not.toMatch(/raju|kaamkosh|paanch/i);
+        const names = globalThis.__kkWake.map((e) => e[1]);
+        expect(names).toEqual(expect.arrayContaining(["start", "heard", "wake"]));
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+
+  describe("cooldown", () => {
+    it("a new listener does not reset it: the same phrase twice inside the cooldown fires once", () => {
+      const first = fakeRecognition();
+      const onWake = vi.fn();
+      listen({ mode: "wake", Recognition: first.Fake, onWake });
+      first.made[0].say([["hey kaamkosh", true]]);
+      vi.advanceTimersByTime(1300);
+      expect(onWake).toHaveBeenCalledOnce();
+      const second = fakeRecognition();
+      listen({ mode: "wake", Recognition: second.Fake, onWake });
+      second.made[0].say([["hey kaamkosh", true]]);
+      vi.advanceTimersByTime(3000);
+      expect(onWake).toHaveBeenCalledOnce();
+      // after the cooldown a new listener hears it again
+      const third = fakeRecognition();
+      listen({ mode: "wake", Recognition: third.Fake, onWake });
+      third.made[0].say([["hey kaamkosh", true]]);
+      vi.advanceTimersByTime(1300);
+      expect(onWake).toHaveBeenCalledTimes(2);
+    });
   });
 });

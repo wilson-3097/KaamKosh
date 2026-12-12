@@ -44,12 +44,12 @@ function show(path, { lang = "en" } = {}) {
 }
 
 describe("MobileMyWork", () => {
-  it("shows the three counts, the ownership line and the rows with their stamps", async () => {
+  it("shows the three counts and the rows with their stamps", async () => {
     const work = await api.myWork();
     const { container } = show("/my-work");
-    expect(await screen.findByText("This record is yours, not the shop’s.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "My work" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeTruthy();
+    await screen.findByText("Completed");
     const statValue = (label) => screen.getByText(label).nextElementSibling.textContent;
     expect(statValue("Completed")).toBe(String(work.count));
     expect(statValue("Attested")).toBe(String(work.counts.employer));
@@ -66,8 +66,7 @@ describe("MobileMyWork", () => {
 
   it("speaks Hindi", async () => {
     show("/my-work", { lang: "hi" });
-    expect(await screen.findByText("ये रिकॉर्ड आपका है, दुकान का नहीं।")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "अपना काम page share करें" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "अपना काम page share करें" })).toBeTruthy();
   });
 
   it("Share copies the link and says so for two seconds", async () => {

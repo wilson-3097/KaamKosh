@@ -28,9 +28,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Only what ships in the image: a dev-only advisory in the build tools must not block a deploy.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The stage sentences against a fixed clock, Latin and Devanagari, with no keys.
+      - run: npm run demo:check -w backend
       - run: npm run build
 
   docker:

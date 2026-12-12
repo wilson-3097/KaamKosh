@@ -10,19 +10,16 @@ const INDIC =
 // Same text in every language: placeholders only, codes, symbols, and the Hinglish questions a speaker is
 // shown as examples to say or type (the parser reads those words). Language names are the lang.* keys.
 const NEUTRAL = new Set([
-  "w.hisaab.subtitle.shop",
   "w.hisaab.earned.hintNoAvg",
-  "w.hisaab.total.billed.hint",
   "w.hisaab.tech.sub",
   "w.shop.subtitle",
-  "w.solo.pending.count",
-  "m.start.otp",
-  "w.start.otp",
-  "w.start.otpDigit",
-  "m.start.teamCodePlaceholder",
   "w.start.teamCodePlaceholder",
   "w.start.hero.head3",
   "voice.kbd.slash",
+  "voice.kbd.space",
+  "voice.kbd.undo",
+  "voice.kbd.undoMac",
+  "r3.language.amt",
   ...Object.keys(STRINGS.en).filter((key) => /^ask\.ex\..*\.q$/.test(key) || /^lang\./.test(key)),
 ]);
 const NATIVE_DIGIT = /(?![0-9])\p{Nd}/u;
@@ -58,6 +55,15 @@ describe.each(Object.keys(OWN))("%s strings", (lang) => {
   it("writes numbers with the digits 0 to 9", () => {
     const native = entries.filter(([, text]) => NATIVE_DIGIT.test(text));
     expect(native.map(([key]) => key)).toEqual([]);
+  });
+});
+
+describe("hi strings", () => {
+  it("has every key the English files have", () => {
+    const missing = Object.keys(STRINGS.en).filter(
+      (key) => !NEUTRAL.has(key) && !(key in STRINGS.hi),
+    );
+    expect(missing).toEqual([]);
   });
 });
 

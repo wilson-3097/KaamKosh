@@ -1,11 +1,13 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { BrandHeader, BrandHero } from "@/components/ts/m/MBrand.jsx";
 import { FONT } from "@/components/ts/tokens.js";
 import MobileAccountMenu from "@/features/account/MobileAccountMenu.jsx";
+import { HotwordPill, LangGlobe } from "@/features/account/ScreenLangSelect.jsx";
+import ShellHandsFree, { useShellAttach } from "@/features/voice/ShellVoice.jsx";
 import { useT } from "@/i18n/index.jsx";
-import { initial } from "@/lib/format.js";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import MobileFrame from "./MobileFrame.jsx";
@@ -30,13 +32,12 @@ const COLUMN = {
   overflow: "clip",
 };
 // --pt is the drawn top padding; kk-safe-top adds the notch inset to it.
-// One slim row: name over the trade or shop line, then the Insights / My work pill and the
-// account button (the account menu is the drawer: language, profile, sign out).
 const HEADER = {
   padding: "8px 16px 10px",
   display: "flex",
   alignItems: "center",
   gap: "8px",
+  background: "var(--bar-bg)",
   color: "#ffffff",
   "--pt": "8px",
 };
@@ -49,26 +50,7 @@ const NAME = {
   overflow: "hidden",
   textOverflow: "ellipsis",
 };
-// The same string on a link (en-imran-jobs) and on a button (en-imran-hisaab).
-const PILL = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  flex: "none",
-  width: "44px",
-  height: "44px",
-  padding: "0",
-  boxSizing: "border-box",
-  borderRadius: "999px",
-  background: "var(--shell-overlay)",
-  border: "1px solid var(--shell-overlay)",
-  color: "#ffffff",
-  textDecoration: "none",
-  cursor: "pointer",
-};
-// On its own page the icon is lit, like a selected tab.
-const PILL_ON = { ...PILL, background: "var(--shell-high)", border: "1px solid #ffffff" };
-// en-raju-jobs: the avatar is a <button> as drawn there, so no kk-btn-reset.
+// One 44px round button as the top bar draws it: the avatar, wrapping the 40px round letter or photo.
 const AVATAR_BUTTON = {
   display: "inline-flex",
   alignItems: "center",
@@ -76,16 +58,47 @@ const AVATAR_BUTTON = {
   flex: "none",
   width: "44px",
   height: "44px",
+  padding: "0",
   borderRadius: "999px",
-  background: "var(--primary-soft)",
+  background: "transparent",
   color: "var(--ink)",
   border: "0",
   fontFamily: "inherit",
-  fontSize: "16px",
-  fontWeight: "600",
-  textDecoration: "none",
   cursor: "pointer",
 };
+// The bottom tab bar (home.mob): pill tabs, each at least 44px tall.
+const TABBAR = {
+  display: "flex",
+  gap: "4px",
+  padding: "5px",
+  margin: "8px 12px calc(8px + env(safe-area-inset-bottom))",
+  background: "var(--card)",
+  border: "1px solid var(--rule)",
+  borderRadius: "999px",
+  boxShadow: "var(--sh-1)",
+};
+const TAB = {
+  flex: "1",
+  minWidth: "0",
+  minHeight: "44px",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "0 4px",
+  boxSizing: "border-box",
+  borderRadius: "999px",
+  // Long Tamil, Kannada and Bengali names wrap to a second line (the pill is 44px tall, so two lines fit) instead of
+  // being cut with an ellipsis; the font shrinks a little on the narrowest phones.
+  fontSize: "clamp(11px, 3.3vw, 13px)",
+  lineHeight: "15px",
+  textAlign: "center",
+  overflowWrap: "break-word",
+  fontWeight: "600",
+  textDecoration: "none",
+  overflow: "hidden",
+  color: "var(--muted)",
+};
+const TAB_ON = { ...TAB, background: "var(--neem)", color: "var(--neem-ink)" };
 const SUB = {
   display: "flex",
   alignItems: "center",
@@ -122,21 +135,15 @@ function bodyStyle({ padding, gap }) {
 }
 
 /**
- * The signed-in header (en-imran-menu, en-raju-jobs, en-meena-home): name, the Hisaab or My work
- * pill, the account button, and the trade or shop line. Owns the phone account menu.
+ * The signed-in top bar (one pattern for every phone page): name over the trade or shop line, the
+ * hands-free pill (only while listening), the language globe and the avatar, which opens the
+ * account menu. Owns the phone account menu.
  */
 function AppHeader() {
-  const t = useT();
-  const { pathname } = useLocation();
-  const sections = useSections();
   const me = useIdentity();
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const avatarRef = useRef(null);
-  const pillKey = me.role === "technician" ? "mywork" : "hisaab";
-  const pill = sections.find((item) => item.key === pillKey) ?? null;
-  const onPillPage =
-    pill !== null &&
-    (sectionAt(pathname) === pill.key || (pill.key === "hisaab" && sectionAt(pathname) === "ask"));
 
   return (
     <>
@@ -148,28 +155,9 @@ function AppHeader() {
             <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{me.sub.text}</span>
           </div>
         </div>
-        {pill && onPillPage ? (
-          <button
-            type="button"
-            aria-current="page"
-            aria-label={t(pill.label)}
-            title={t(pill.label)}
-            style={PILL_ON}
-          >
-            <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
-          </button>
-        ) : null}
-        {pill && !onPillPage ? (
-          <Link
-            to={pill.to}
-            aria-label={t(pill.label)}
-            title={t(pill.label)}
-            className="kk-hover-dark"
-            style={PILL}
-          >
-            <Icon name={pill.icon} size={20} stroke="#ffffff" strokeWidth={1.75} />
-          </Link>
-        ) : null}
+        <ShellHandsFree compact />
+        <HotwordPill compact />
+        <LangGlobe />
         <button
           ref={avatarRef}
           type="button"
@@ -180,7 +168,7 @@ function AppHeader() {
           onClick={() => setMenuOpen(true)}
           style={AVATAR_BUTTON}
         >
-          {initial(me.name)}
+          <Avatar name={me.name} photo={me.photo} phone={me.phone} size={40} />
         </button>
       </header>
       <MobileAccountMenu
@@ -189,6 +177,32 @@ function AppHeader() {
         returnFocusRef={avatarRef}
       />
     </>
+  );
+}
+
+/** The bottom tab bar: the sections the web nav shows, as pill tabs. */
+function TabBar() {
+  const t = useT();
+  const { pathname } = useLocation();
+  const here = sectionAt(pathname);
+  const tabs = useSections().filter((item) => item.nav);
+  if (tabs.length < 2) return null;
+  return (
+    <nav aria-label={t("shell.main")} style={TABBAR}>
+      {tabs.map((item) => {
+        const current = item.key === here;
+        return (
+          <Link
+            key={item.key}
+            to={item.to}
+            aria-current={current ? "page" : undefined}
+            style={current ? TAB_ON : TAB}
+          >
+            {t(item.label)}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -208,6 +222,7 @@ export default function MobileShell({
   children,
 }) {
   const [column, setColumn] = useState(null);
+  useShellAttach(header === "app"); // the signed-in pages: hands-free listens here with or without a dock
   const Body = onSubmit ? "form" : "main";
   const formProps = onSubmit
     ? {
@@ -230,6 +245,7 @@ export default function MobileShell({
             </Body>
             {footer}
           </div>
+          {header === "app" ? <TabBar /> : null}
           {header === "app" ? (
             <Suspense fallback={null}>
               <VoiceOverlay />

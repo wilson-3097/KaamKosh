@@ -49,13 +49,13 @@ describe("the calls without a session", () => {
   it("login: POST /api/login with the number and the OTP, no token", async () => {
     const { result, path, init, json } = await sent(
       "login",
-      [{ mobile: "9000000003", otp: "3333" }],
+      [{ mobile: "9000000003", otp: "333333" }],
       answer(200, LOGIN_RAJU),
     );
     expect([init.method, path]).toEqual(["POST", "/api/login"]);
     expect(bearer(init)).toBeUndefined();
     expect(init.headers["Content-Type"]).toBe("application/json");
-    expect(json).toEqual({ mobile: "9000000003", otp: "3333" });
+    expect(json).toEqual({ mobile: "9000000003", otp: "333333" });
     expect(result.token).toBe(LOGIN_RAJU.token);
     expect(result.shop.team_code).toBeNull();
   });
@@ -206,6 +206,12 @@ describe("the calls that save", () => {
     expect(json).toEqual({ client_id: ID });
   });
 
+  it("removeJobs: POST /api/jobs/bulk-delete with client_id and job_ids", async () => {
+    const { path, init, json } = await sent("removeJobs", [[37, 38]], answer(200, SAVED));
+    expect([init.method, path]).toEqual(["POST", "/api/jobs/bulk-delete"]);
+    expect(json).toEqual({ client_id: ID, job_ids: [37, 38] });
+  });
+
   it("assignJob: POST /api/jobs/:id/assign with client_id and user_id, null to take it back", async () => {
     const one = await sent("assignJob", [37, 3], answer(200, SAVED));
     expect([one.init.method, one.path]).toEqual(["POST", "/api/jobs/37/assign"]);
@@ -238,6 +244,11 @@ describe("the calls that save", () => {
     expect(bearer(init)).toBe(`Bearer ${TOKEN}`);
     expect(json).toEqual({ client_id: ID });
     expect(result.card).toEqual({ kind: "done", can_undo: false });
+  });
+
+  it("undo: a target save goes as target_client_id", async () => {
+    const { json } = await sent("undo", ["save-1"], answer(200, SAVED));
+    expect(json).toEqual({ client_id: ID, target_client_id: "save-1" });
   });
 
   it("confirmAll: POST /api/jobs/confirm with client_id", async () => {
@@ -382,6 +393,25 @@ describe("say", () => {
       answer(200, SAVED),
     );
     expect(none.init.body.has("lang")).toBe(false);
+  });
+
+  it("typed text carries the language too", async () => {
+    const { init } = await sent(
+      "say",
+      [{ screen: "job", source: "typed", text: "chain badli", job_id: 3, lang: "hi" }],
+      answer(200, SAVED),
+    );
+    expect(init.body.get("lang")).toBe("hi");
+  });
+
+  it("addCost: POST /api/jobs/:id/costs with the client id, description and amount", async () => {
+    const { path, init, json } = await sent(
+      "addCost",
+      [7, { description: "Capacitor", amount: 150 }],
+      answer(200, SAVED),
+    );
+    expect([init.method, path]).toEqual(["POST", "/api/jobs/7/costs"]);
+    expect(json).toEqual({ client_id: ID, description: "Capacitor", amount: 150 });
   });
 
   it("words a new job's heading for a service centre only", async () => {
@@ -548,6 +578,24 @@ describe("failures", () => {
     stubFetch(answer(200, {}));
     const error = await liveAdapter("nope", { token: TOKEN }).catch((e) => e);
     expect(error).toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("tts", () => {
+  it("POST /api/tts with the Bearer token and the text and language, and gives the audio as a blob", async () => {
+    const now = await sent("tts", ["Kaam ho gaya", "hi"], answer(200, "sound"));
+    expect([now.init.method, now.path]).toEqual(["POST", "/api/tts"]);
+    expect(bearer(now.init)).toBe(`Bearer ${TOKEN}`);
+    expect(now.json).toEqual({ text: "Kaam ho gaya", lang: "hi" });
+    expect(now.init.headers.Accept).toBe("audio/*");
+    expect(now.result).toBeInstanceOf(Blob);
+  });
+
+  it("a refused session comes out as a no_session error", async () => {
+    stubFetch(answer(401, { error: "no_session" }));
+    await expect(
+      liveAdapter("tts", { token: TOKEN, args: ["hi", "en"], clientId: ID }),
+    ).rejects.toMatchObject({ code: "no_session" });
   });
 });
 

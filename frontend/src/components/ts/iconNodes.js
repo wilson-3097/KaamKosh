@@ -1,5 +1,27 @@
 // Generated from canvas/*.dc.html: the exact paths the artboards draw. Do not edit by hand.
 export const ICON_NODES = {
+  bell: [
+    ["path", { d: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" }],
+    ["path", { d: "M10.3 21a1.94 1.94 0 0 0 3.4 0" }],
+  ],
+  "check-check": [
+    ["path", { d: "M18 6 7 17l-5-5" }],
+    ["path", { d: "m22 10-7.5 7.5L13 16" }],
+  ],
+  "file-text": [
+    ["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" }],
+    ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" }],
+  ],
+  globe: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" }],
+  ],
+  minus: [["path", { d: "M5 12h14" }]],
+  play: [["polygon", { points: "6 3 20 12 6 21 6 3" }]],
+  "x-circle": [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "m15 9-6 6M9 9l6 6" }],
+  ],
   calendar: [
     ["rect", { width: "18", height: "18", x: "3", y: "4", rx: "2" }],
     ["path", { d: "M16 2v4M8 2v4M3 10h18" }],

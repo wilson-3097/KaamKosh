@@ -62,6 +62,11 @@ vi.mock("@/features/start/mobile/MobileSignupKind.jsx", () => ({
 }));
 vi.mock("@/features/start/web/WebLanguage.jsx", () => ({ default: () => "WebLanguage" }));
 vi.mock("@/features/start/web/WebLogin.jsx", () => ({ default: () => "WebLogin" }));
+vi.mock("@/features/home/solo/SoloHomePage.tsx", () => ({ default: () => "SoloHomePage" }));
+vi.mock("@/features/team/TeamPage.tsx", () => ({ default: () => "TeamPage" }));
+vi.mock("@/features/settings/LanguageSettingsPage.tsx", () => ({
+  default: () => "LanguageSettingsPage",
+}));
 vi.mock("@/features/jobs/mobile/MobileSoloJobs.jsx", () => ({ default: () => "MobileSoloJobs" }));
 vi.mock("@/features/jobs/mobile/MobileShopJobs.jsx", () => ({ default: () => "MobileShopJobs" }));
 vi.mock("@/features/jobs/web/WebSoloJobs.jsx", () => ({ default: () => "WebSoloJobs" }));
@@ -187,7 +192,7 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["solo", "/jobs"],
+    ["solo", "/home"],
     ["manager", "/home"],
     ["technician", "/jobs"],
   ])("lands a %s on %s from /", async (role, expected) => {
@@ -197,7 +202,7 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["solo", "/jobs"],
+    ["solo", "/home"],
     ["manager", "/home"],
   ])("sends a signed-in %s away from /login to %s", async (role, expected) => {
     open("/login", { me: person(role) });
@@ -206,10 +211,10 @@ describe("route guards", () => {
 
   it.each([
     ["/jobs/7", "/jobs/7"],
-    ["/hisaab", "/jobs"],
-    ["/profile", "/jobs"],
-    ["https://example.com", "/jobs"],
-    ["//evil.example", "/jobs"],
+    ["/hisaab", "/home"],
+    ["/profile", "/home"],
+    ["https://example.com", "/home"],
+    ["//evil.example", "/home"],
   ])("sends a new login to the asked address %s (ends at %s)", async (from, expected) => {
     open("/login", { me: person("solo"), state: { from } });
     await waitFor(() => expect(path()).toBe(expected));
@@ -251,8 +256,9 @@ describe("route guards", () => {
       expect(localStorage.getItem("kk.token")).toBe(JSON.stringify("kept"));
       // Retry reaches the server: the person is where they were going, still signed in.
       fireEvent.click(screen.getByRole("button", { name: translate(lang, "action.retry") }));
-      await waitFor(() => expect(screen.getByText("MobileSoloJobs")).toBeTruthy());
-      expect(path()).toBe("/jobs");
+      const landed = at === "/jobs" ? ["MobileSoloJobs", "/jobs"] : ["SoloHomePage", "/home"];
+      await waitFor(() => expect(screen.getByText(landed[0])).toBeTruthy());
+      expect(path()).toBe(landed[1]);
     },
   );
 
@@ -337,10 +343,40 @@ describe("addresses", () => {
   it.each([
     ["manager", false, "MobileHome"],
     ["manager", true, "WebHome"],
-    ["solo", false, "/jobs"],
+    ["solo", false, "SoloHomePage"],
+    ["solo", true, "SoloHomePage"],
     ["technician", false, "/jobs"],
   ])("/home of a %s (web %s) gives %s", async (role, wide, expected) => {
     await expectAt("/home", { me: person(role), wide }, expected);
+  });
+
+  it.each([
+    ["manager", "TeamPage"],
+    ["technician", "/jobs"],
+    ["solo", "/jobs"],
+  ])("/team of a %s gives %s", async (role, expected) => {
+    await expectAt("/team", { me: person(role) }, expected);
+  });
+
+  it("keeps /team closed to a manager without the manager feature", async () => {
+    await expectAt("/team", { me: person("manager", ["new_job"]) }, "/jobs");
+  });
+
+  it("keeps the manager's tiles away from a solo worker", async () => {
+    await expectAt("/home/late", { me: person("solo") }, "/jobs");
+  });
+
+  it("opens /settings/language for anyone signed in", async () => {
+    for (const role of ["solo", "manager", "technician"]) {
+      await expectAt("/settings/language", { me: person(role) }, "LanguageSettingsPage");
+      cleanup();
+    }
+  });
+
+  it("sends a signed-out /settings/language to /login", async () => {
+    open("/settings/language");
+    await waitFor(() => expect(path()).toBe("/login"));
+    expect(screen.getByTestId("from").textContent).toBe("/settings/language");
   });
 
   it("keeps /home closed to a manager without the manager feature", async () => {
@@ -395,9 +431,9 @@ describe("addresses", () => {
     await expectAt(at, { me: person(role), wide: true }, expected);
   });
 
-  it("opens the job a phone customer address names", async () => {
-    await expectAt("/customers/8?job=5", { me: person("solo") }, "MobileSoloJob");
-    expect(path()).toBe("/jobs/5");
+  it("keeps a phone customer address with ?job on the customer page, which opens that job", async () => {
+    await expectAt("/customers/8?job=5", { me: person("solo") }, "MobileCustomer");
+    expect(path()).toBe("/customers/8");
   });
 
   it("shows the customer page itself on the phone", async () => {
@@ -419,9 +455,9 @@ describe("addresses", () => {
 
   it.each([
     ["manager", ALL, "/home"],
-    ["solo", ALL, "/hisaab"],
+    ["solo", ALL, "/home"],
     ["technician", TECH, "/jobs"],
-    ["solo", ["new_job"], "/jobs"],
+    ["solo", ["new_job"], "/home"],
   ])("/summary of a %s goes to %s", async (role, features, expected) => {
     await expectAt("/summary", { me: person(role, features) }, expected);
   });
@@ -434,9 +470,9 @@ describe("addresses", () => {
     ["/signup", false, "MobileSignupName"],
     ["/signup", true, "WebSignup 1"],
     ["/signup/otp", false, "MobileSignupOtp"],
-    ["/signup/otp", true, "WebSignup 2"],
+    ["/signup/otp", true, "WebSignup 3"],
     ["/signup/team", false, "MobileSignupKind"],
-    ["/signup/team", true, "WebSignup 3"],
+    ["/signup/team", true, "WebSignup 2"],
     ["/language", true, "WebLanguage"],
   ])("%s signed out (web %s) shows %s", async (at, wide, expected) => {
     await expectAt(at, { wide }, expected);
@@ -457,6 +493,7 @@ describe("sections", () => {
 
   it("gives each person the sections they have", () => {
     expect(keys(person("solo"))).toEqual([
+      "home",
       "jobs",
       "hisaab",
       "ask",
@@ -469,13 +506,14 @@ describe("sections", () => {
       "jobs",
       "hisaab",
       "ask",
+      "team",
       "mywork",
       "pending",
       "customers",
     ]);
     expect(keys(person("technician"))).toEqual(["jobs", "mywork"]);
     expect(keys(null)).toEqual(["jobs"]);
-    expect(keys(person("solo", []))).toEqual(["jobs", "customers"]);
+    expect(keys(person("solo", []))).toEqual(["home", "jobs", "customers"]);
     expect(keys(person("manager", ["my_work"]))).toEqual(["jobs", "mywork"]);
   });
 
@@ -484,8 +522,8 @@ describe("sections", () => {
       sectionsFor(me)
         .filter((item) => item.nav)
         .map((item) => item.key);
-    expect(nav(person("solo"))).toEqual(["jobs", "hisaab", "ask", "mywork"]);
-    expect(nav(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask"]);
+    expect(nav(person("solo"))).toEqual(["home", "jobs", "hisaab", "ask", "mywork"]);
+    expect(nav(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask", "team"]);
     expect(nav(person("technician"))).toEqual(["jobs", "mywork"]);
   });
 
@@ -502,10 +540,10 @@ describe("sections", () => {
     }
   });
 
-  it("lands a manager on Home and everyone else on Jobs", () => {
+  it("lands a manager and a solo worker on Home and a technician on Jobs", () => {
     expect(landingFor(person("manager"))).toBe("/home");
     expect(landingFor(person("manager", ["new_job"]))).toBe("/home");
-    expect(landingFor(person("solo"))).toBe("/jobs");
+    expect(landingFor(person("solo"))).toBe("/home");
     expect(landingFor(person("technician"))).toBe("/jobs");
     expect(landingFor(null)).toBe("/jobs");
   });
@@ -516,6 +554,7 @@ describe("sections", () => {
     expect(sectionAt("/customers/8")).toBe("jobs");
     expect(sectionAt("/home/late")).toBe("home");
     expect(sectionAt("/my-work")).toBe("mywork");
+    expect(sectionAt("/team")).toBe("team");
     expect(sectionAt("/hisaab")).toBe("hisaab");
     expect(sectionAt("/jobsx")).toBeNull();
     expect(sectionAt("/p/abc")).toBeNull();

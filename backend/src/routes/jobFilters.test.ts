@@ -20,7 +20,7 @@ const list = async (kit: Kit, t: string, qs: string) => {
 
 test("job filters: each narrows the rows, they combine, counts stay the whole shop's", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const all = (await list(kit, t, "")).body as JobList;
   assert.ok(all.jobs.length > 3);
 
@@ -62,7 +62,7 @@ test("job filters: each narrows the rows, they combine, counts stay the whole sh
 
 test("job filters: dates, periods and sorts", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const all = (await list(kit, t, "")).body as JobList;
   const day = all.jobs[0]?.at.slice(0, 10) ?? "";
   const one = (await list(kit, t, `?from=${day}&to=${day}`)).body as JobList;
@@ -92,7 +92,7 @@ test("job filters: dates, periods and sorts", async () => {
 
 test("job filters: a bad value is 400", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   for (const qs of [
     "?status=nope",
     "?payment=maybe",
@@ -111,7 +111,7 @@ test("job filters: a bad value is 400", async () => {
 
 test("job filters: the CSV export takes the same filters", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const get = (qs: string) =>
     kit.app.inject({
       method: "GET",

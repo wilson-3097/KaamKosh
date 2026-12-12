@@ -1,32 +1,21 @@
 // The "Try a demo role" strip of the login screens: one tap logs in as a published demo person through
-// the normal session login, then goes where a normal login goes. `variant` "web" sits on the dark page
-// under the card (pills in a row), "mobile" on the white sheet (equal tiles).
+// the normal session login, then goes where a normal login goes. Three chips with the person's avatar,
+// on the light page under the card.
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Avatar } from "@/components/ts/Avatar.jsx";
 import { useT } from "@/i18n/index.jsx";
-import { initial } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { landingFor } from "@/session/sections.js";
 import { DEMO_ROLES } from "./demoRoles.js";
 import { afterLogin, errorWords } from "./logic.js";
 
-const WEB = {
-  ink: "var(--ink-dark)",
-  muted: "var(--ink-muted-dark)",
-  line: "var(--shell-line)",
-  chip: "var(--shell-raised)",
-  suffix: "-dark",
-};
-const MOBILE = {
-  ink: "var(--ink)",
-  muted: "var(--ink-muted)",
-  line: "var(--line)",
-  chip: "var(--surface-subtle)",
-  suffix: "",
-};
+// Thin ink-grey branches that draw in once; the global reduced-motion rule drops the animation, leaving them drawn.
+const TREE_CSS = `.kk-tree path{fill:none;stroke:var(--muted);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:1000;animation:kk-tree-draw .7s var(--ease, ease-out) .15s backwards}
+@keyframes kk-tree-draw{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}`;
 
-/** DemoRoles({ variant = "web" }) */
-export default function DemoRoles({ variant = "web" }) {
+/** DemoRoles(): the demo chips. */
+export default function DemoRoles() {
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -34,8 +23,6 @@ export default function DemoRoles({ variant = "web" }) {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const inFlight = useRef(false);
-  const web = variant === "web";
-  const c = web ? WEB : MOBILE;
 
   const enter = async (demo) => {
     if (inFlight.current) return;
@@ -56,19 +43,36 @@ export default function DemoRoles({ variant = "web" }) {
   return (
     <section
       aria-label={t("start.demo.title")}
-      style={{ display: "flex", flexDirection: "column", gap: "12px", color: c.ink }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        textAlign: "center",
+        color: "var(--ink)",
+      }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", color: c.muted }}>
-        <span style={{ flex: "1", borderTop: `1px solid ${c.line}` }} />
-        <span style={{ fontSize: "13px", fontWeight: "500" }}>{t("start.demo.title")}</span>
-        <span style={{ flex: "1", borderTop: `1px solid ${c.line}` }} />
-      </div>
+      <style>{TREE_CSS}</style>
+      <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--muted)" }}>
+        {t("start.demo.title")}
+      </span>
+      <svg
+        aria-hidden="true"
+        className="kk-tree"
+        viewBox="0 0 300 28"
+        preserveAspectRatio="none"
+        style={{ width: "100%", height: "28px", display: "block" }}
+      >
+        {/* trunk, the bar, then a drop onto the middle of each of the three columns */}
+        {["M150 0V14", "M50 14H250", "M50 14V28", "M150 14V28", "M250 14V28"].map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </svg>
       <div
         style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: web ? "10px" : "8px",
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: "8px",
+          width: "100%",
         }}
       >
         {DEMO_ROLES.map((demo) => {
@@ -86,45 +90,35 @@ export default function DemoRoles({ variant = "web" }) {
               onClick={() => enter(demo)}
               style={{
                 display: "flex",
+                flexDirection: "column",
                 alignItems: "center",
-                flexDirection: web ? "row" : "column",
-                textAlign: web ? "left" : "center",
-                gap: web ? "10px" : "6px",
-                padding: web ? "8px 16px 8px 8px" : "12px 6px",
-                flex: web ? "0 1 auto" : "1 1 0",
+                gap: "6px",
+                padding: "10px",
                 minWidth: "0",
+                minHeight: "44px",
                 boxSizing: "border-box",
-                background: c.chip,
-                border: `1px solid ${c.line}`,
-                borderRadius: web ? "999px" : "14px",
+                background: "var(--card)",
+                border: "1px solid var(--rule)",
+                borderRadius: "var(--r-m)",
                 opacity: busyId !== null && !busy ? 0.55 : 1,
                 cursor: busyId !== null ? "default" : "pointer",
               }}
             >
+              <Avatar name={name} phone={demo.mobile} size={36} />
               <span
-                aria-hidden="true"
                 style={{
-                  flex: "none",
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "999px",
-                  display: "inline-flex",
+                  display: "flex",
+                  flexDirection: "column",
+                  minWidth: "0",
                   alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "15px",
-                  fontWeight: "600",
-                  background: `var(--${demo.tone}-soft${c.suffix})`,
-                  border: `1px solid var(--${demo.tone}-line${c.suffix})`,
-                  color: `var(--${demo.tone}-text${c.suffix})`,
                 }}
               >
-                {busy ? "…" : initial(name)}
-              </span>
-              <span style={{ display: "flex", flexDirection: "column", minWidth: "0" }}>
-                <span style={{ fontSize: "15px", fontWeight: "500", lineHeight: "20px" }}>
-                  {name}
+                <span style={{ fontSize: "15px", fontWeight: "600", lineHeight: "20px" }}>
+                  {busy ? "…" : name}
                 </span>
-                <span style={{ fontSize: "12px", lineHeight: "16px", color: c.muted }}>{role}</span>
+                <span style={{ fontSize: "12px", lineHeight: "16px", color: "var(--muted)" }}>
+                  {demo.trade ? `${role} · ${t(`trade.${demo.trade}`)}` : role}
+                </span>
               </span>
             </button>
           );
@@ -133,14 +127,11 @@ export default function DemoRoles({ variant = "web" }) {
       {error ? (
         <div
           role="alert"
-          style={{ textAlign: "center", fontSize: "13px", color: `var(--danger-text${c.suffix})` }}
+          style={{ marginTop: "10px", fontSize: "13px", color: "var(--danger-text)" }}
         >
           {t(error.key, error.vars)}
         </div>
       ) : null}
-      <div style={{ textAlign: "center", fontSize: "13px", lineHeight: "18px", color: c.muted }}>
-        {t(web ? "start.demo.footWeb" : "start.demo.footMobile")}
-      </div>
     </section>
   );
 }

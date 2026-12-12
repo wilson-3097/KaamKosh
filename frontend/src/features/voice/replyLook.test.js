@@ -547,11 +547,12 @@ describe("surfaceKind", () => {
 });
 
 describe("closeSurface", () => {
-  const spies = () => ({ stopListening: vi.fn(), dismiss: vi.fn() });
-  it("stops and sends while listening", () => {
+  const spies = () => ({ stopListening: vi.fn(), dismiss: vi.fn(), cancel: vi.fn() });
+  it("throws the turn away while listening: it never sends", () => {
     const voice = { ...spies(), phase: "listening" };
     closeSurface(voice);
-    expect(voice.stopListening).toHaveBeenCalled();
+    expect(voice.cancel).toHaveBeenCalled();
+    expect(voice.stopListening).not.toHaveBeenCalled();
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
   it("waits while thinking", () => {

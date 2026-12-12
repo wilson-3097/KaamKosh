@@ -226,3 +226,23 @@ test("four or more amounts: the rules decide only when every number has a place 
   // money received above the bill does not add up
   assert.equal(rulesDecide(read([200, 300, 400], 3500), text), false);
 });
+
+test("rules that read only a part payment keep the payment, and the model's money is dropped", () => {
+  const model = reading("update_job", {
+    work_done: "MCB badli",
+    amount: 2500,
+    amount_kind: "charged",
+    payment: "received",
+    parts_cost: 300,
+  });
+  model.paid_now = 700;
+  model.items = [{ description: "MCB", amount: 2500 }];
+  const rules = reading("update_job", { payment: "received" });
+  rules.paid_now = 1500;
+  const out = withRulesFill(model, rules);
+  assert.equal(out?.paid_now, 1500, "the rules' payment");
+  assert.equal(out?.fields.amount, null, "the model's amount is gone");
+  assert.equal(out?.fields.parts_cost, null);
+  assert.equal(out?.items, undefined, "so are its items");
+  assert.equal(out?.fields.work_done, "MCB badli", "the words stay the model's");
+});

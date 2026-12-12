@@ -12,7 +12,6 @@ export {
   PANEL_GRADIENT,
   SCRIM,
   SCRIM_WEB,
-  SERIF,
   TONE,
   TONE_DARK,
 } from "./tokens.js";

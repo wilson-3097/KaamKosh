@@ -16,7 +16,7 @@ import { money } from "@/lib/format.js";
 import { sinceText, useOwed } from "../gapShared.js";
 import { EmptyLine, FailedLine, LoadFailed, LoadingBlock } from "./homeParts.jsx";
 
-const DUE = { fontWeight: "600", color: "#b45309" };
+const DUE = { fontWeight: "600", color: "var(--warn)" };
 
 /** Saves a CSV blob as a file through a temporary link. */
 function saveBlob({ filename, blob }) {
@@ -55,7 +55,6 @@ export default function OwedCard() {
     <WCard>
       <WCardHead
         title={title}
-        subtitle={t("gap.home.owed.sortLong")}
         action={
           owed.count > 0 ? (
             <WButton
@@ -71,7 +70,7 @@ export default function OwedCard() {
         }
       />
       {!owed.loaded && owed.failed ? (
-        <LoadFailed onRetry={owed.retry} busy={owed.fetching} />
+        <LoadFailed error={owed.error} onRetry={owed.retry} busy={owed.fetching} />
       ) : !owed.loaded ? (
         <LoadingBlock rows={3} />
       ) : owed.rows.length === 0 ? (

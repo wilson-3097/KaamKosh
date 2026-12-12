@@ -2,7 +2,6 @@
 // Prefix gap.jw. Server-composed text (job labels, the work line) is drawn as received, not here.
 export default {
   hi: {
-    "gap.jw.tab.mine": "मेरे",
     "gap.jw.tab.all": "सब",
     "gap.jw.tab.week": "इस हफ़्ते",
     "gap.jw.search": "नाम, plate के अंक, job नंबर",
@@ -23,7 +22,6 @@ export default {
     "gap.jw.chip.status": "Status",
     "gap.jw.chip.payment": "पेमेंट",
     "gap.jw.chip.assignee": "किसके पास",
-    "gap.jw.chip.mine": "सिर्फ़ मेरे",
     "gap.jw.chip.customer": "ग्राहक",
     "gap.jw.chip.when": "कब",
     "gap.jw.chip.amount": "रकम",
@@ -37,7 +35,6 @@ export default {
     "gap.jw.pay.due": "अभी बाक़ी",
     "gap.jw.assignee.any": "कोई भी",
     "gap.jw.assignee.none": "किसी को नहीं दिया",
-    "gap.jw.assignee.me": "मेरे",
     "gap.jw.when.today": "आज",
     "gap.jw.when.yesterday": "कल",
     "gap.jw.when.week": "इस हफ़्ते",
@@ -59,7 +56,6 @@ export default {
     "gap.jw.amount.mid": "₹500 से ₹2,000",
     "gap.jw.amount.over": "₹2,000 से ज़्यादा",
     "gap.jw.more.first": "नए ग्राहक",
-    "gap.jw.mineOnly": "सिर्फ़ मेरे",
     "gap.jw.techNote": "पैसे और ग्राहक के filter मैनेजर के हैं।",
     "gap.jw.clear": "सब साफ़ करें",
     "gap.jw.find": "खोजें",
@@ -78,7 +74,6 @@ export default {
     "gap.jw.empty.clear": "Filter हटाएँ",
   },
   en: {
-    "gap.jw.tab.mine": "Mine",
     "gap.jw.tab.all": "All",
     "gap.jw.tab.week": "This week",
     "gap.jw.search": "Name, plate digits, job no.",
@@ -99,7 +94,6 @@ export default {
     "gap.jw.chip.status": "Status",
     "gap.jw.chip.payment": "Payment",
     "gap.jw.chip.assignee": "With",
-    "gap.jw.chip.mine": "Mine only",
     "gap.jw.chip.customer": "Customer",
     "gap.jw.chip.when": "When",
     "gap.jw.chip.amount": "Amount",
@@ -113,7 +107,6 @@ export default {
     "gap.jw.pay.due": "Still owed",
     "gap.jw.assignee.any": "Anyone",
     "gap.jw.assignee.none": "Not given",
-    "gap.jw.assignee.me": "mine only",
     "gap.jw.when.today": "Today",
     "gap.jw.when.yesterday": "Yesterday",
     "gap.jw.when.week": "This week",
@@ -135,7 +128,6 @@ export default {
     "gap.jw.amount.mid": "₹500 to ₹2,000",
     "gap.jw.amount.over": "Over ₹2,000",
     "gap.jw.more.first": "First-time customers",
-    "gap.jw.mineOnly": "Mine only",
     "gap.jw.techNote": "Money and customer filters are the manager’s.",
     "gap.jw.clear": "Reset all",
     "gap.jw.find": "Search",

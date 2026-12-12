@@ -351,22 +351,6 @@ export default function FilterPopover({ filters, onChange, who, assignees = [], 
         flip: () => pick("sort", id),
       })),
     });
-  if (rows.includes("mine"))
-    cats.push({
-      id: "mine",
-      label: t("gap.jw.mineOnly"),
-      n: draft.assignee === "me" ? 1 : 0,
-      note: t("gap.jw.techNote"),
-      options: [
-        {
-          id: "me",
-          label: t("gap.jw.mineOnly"),
-          on: draft.assignee === "me",
-          flip: () => set({ assignee: draft.assignee === "me" ? null : "me" }),
-        },
-      ],
-    });
-
   const here = cats.find((c) => c.id === cat) ?? cats[0];
   const shownOptions = (here?.options ?? []).filter((o) =>
     o.label.toLowerCase().includes(find.trim().toLowerCase()),

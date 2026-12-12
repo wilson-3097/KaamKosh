@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  bestWorst,
   changedNote,
   comingUp,
   comingUpDay,
   lastContactChange,
   owedOf,
+  payState,
   remindJob,
 } from "./view.js";
 
@@ -75,7 +77,7 @@ describe("changedNote", () => {
 describe("remindJob and owedOf", () => {
   const jobs = [
     { id: 3, payment: "received", due_amount: 0, total: 300 },
-    { id: 2, payment: null, due_amount: 500, total: 500 },
+    { id: 2, payment: "pending", due_amount: 500, total: 500 },
     { id: 1, payment: "partial", due_amount: 100, total: 400 },
   ];
   it("reminds about the newest job that still owes money, else the newest", () => {
@@ -85,5 +87,34 @@ describe("remindJob and owedOf", () => {
   });
   it("counts what is owed by payment", () => {
     expect(owedOf(jobs)).toBe(600);
+  });
+  it("a part-paid job owes its balance, not its bill", () => {
+    expect(owedOf([{ id: 4, payment: "partial", total: 2000, due_amount: 1500 }])).toBe(1500);
+  });
+});
+
+describe("bestWorst", () => {
+  const job = (id, cost, profit) => ({ id, cost, profit });
+  it("needs two costed jobs", () => {
+    expect(bestWorst([job(1, 100, 50), job(2, 0, null)])).toEqual({ best: null, worst: null });
+  });
+  it("picks the best, and the worst only when it is a loss", () => {
+    const a = job(1, 100, 400);
+    const b = job(2, 100, 50);
+    expect(bestWorst([a, b])).toEqual({ best: a, worst: null });
+    const c = job(3, 900, -300);
+    expect(bestWorst([a, b, c])).toEqual({ best: a, worst: c });
+  });
+});
+
+describe("payState", () => {
+  it("has no state without a bill, and reads paid, part paid, pending and late", () => {
+    expect(payState({ total: 0 })).toBeNull();
+    expect(payState({ total: 500, payment: "received", due_amount: 0 }).key).toBe("pay.received");
+    expect(payState({ total: 500, payment: "partial", due_amount: 200 }).key).toBe("pay.partial");
+    expect(payState({ total: 500, payment: "pending", due_amount: 500 }).key).toBe("pay.pending");
+    expect(payState({ total: 500, payment: "pending", due_amount: 500, overdue: true }).key).toBe(
+      "status.late",
+    );
   });
 });

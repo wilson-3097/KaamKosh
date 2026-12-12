@@ -2,10 +2,12 @@
 // kinds of bubble, the answer card with its figures or bars, the suggestion chip and the composer.
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MRankBarRow } from "@/components/ts/m/MBars.jsx";
+import { IconButton, StateChip } from "@/components/ts/r3/index.ts";
 import { VisuallyHidden } from "@/components/ts/VisuallyHidden.jsx";
 import { barPct } from "@/data/derive.js";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { chartMonth, jobsCount, money, rangeLabel } from "@/lib/format.js";
+import { isPending, keptColor, PENDING_TONE } from "../answerState.js";
 
 const USER = {
   alignSelf: "flex-end",
@@ -27,15 +29,16 @@ export function UserBubble({ children }) {
 }
 
 const ANSWER = {
-  background: "var(--surface)",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
-  padding: "16px",
+  background: "var(--card, var(--surface))",
+  border: "1px solid var(--rule, var(--line))",
+  borderRadius: "4px 16px 16px 16px",
+  padding: "14px 16px 16px",
   display: "flex",
   flexDirection: "column",
   gap: "12px",
   maxWidth: "92%",
 };
+const ERROR = { ...ANSWER, borderLeft: "4px solid var(--verm)" };
 const ANSWER_LINE = { margin: "0", fontSize: "17px", lineHeight: "1.5" };
 const FIGURES = { display: "grid", gap: "8px" };
 const FIGURE = {
@@ -87,9 +90,15 @@ function Figures({ result }) {
       {shown.map((figure) => (
         <div key={figure.measure} style={FIGURE}>
           <span style={FIGURE_LABEL}>
-            {MEASURE[figure.measure] ? t(MEASURE[figure.measure]) : ""}
+            {figure.measure === "kept" && figure.value < 0
+              ? t("r3.ask.state.loss")
+              : MEASURE[figure.measure]
+                ? t(MEASURE[figure.measure])
+                : ""}
           </span>
-          <span style={FIGURE_VALUE}>{figureText(figure.measure, figure.value)}</span>
+          <span style={{ ...FIGURE_VALUE, color: keptColor(figure.measure, figure.value) }}>
+            {figureText(figure.measure, figure.value)}
+          </span>
         </div>
       ))}
     </div>
@@ -199,12 +208,30 @@ function PeriodLine({ result }) {
  */
 export function AnswerCard({ message }) {
   const { lang } = useLang();
+  const t = useT();
   const result = message.result;
+  const line = pickLine(lang, message.reply) || message.text;
   const drawn = result?.kind === "figures" || (result?.kind === "table" && result.rows.length > 0);
   const series = result?.kind === "series" && result.rows.length > 0;
+  if (!drawn && !series && result?.kind !== "compare") {
+    // no result, or one with no rows: not understood, or no data yet
+    return (
+      <div data-part="answer" data-result="line" style={ERROR}>
+        <p style={{ ...ANSWER_LINE, fontWeight: "600", color: "var(--verm)" }}>
+          {t("r3.ask.notCaught")}
+        </p>
+        {line ? <p style={{ ...ANSWER_LINE, color: "var(--muted)" }}>{line}</p> : null}
+      </div>
+    );
+  }
   return (
-    <div data-part="answer" data-result={result?.kind ?? "line"} style={ANSWER}>
-      <p style={ANSWER_LINE}>{pickLine(lang, message.reply) || message.text}</p>
+    <div data-part="answer" data-result={result.kind} style={ANSWER}>
+      {isPending(result) ? (
+        <div>
+          <StateChip label={t("r3.ask.state.pending")} tone={PENDING_TONE} />
+        </div>
+      ) : null}
+      <p style={ANSWER_LINE}>{line}</p>
       {drawn && result.kind === "figures" ? <Figures result={result} /> : null}
       {drawn && result.kind === "table" ? <Bars result={result} /> : null}
       {result?.kind === "compare" ? <Compare result={result} /> : null}
@@ -214,95 +241,37 @@ export function AnswerCard({ message }) {
   );
 }
 
-const CHIPS = { display: "flex", flexWrap: "wrap", gap: "8px" };
-const CHIP = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  height: "44px",
-  padding: "0 14px",
-  borderRadius: "999px",
-  border: "1px solid var(--line)",
-  background: "var(--surface)",
-  boxShadow: "var(--shadow-xs)",
-  fontFamily: "inherit",
-  fontSize: "16px",
-  color: "var(--ink)",
-  cursor: "pointer",
-};
-const CHIP_DOT = {
-  width: "8px",
-  height: "8px",
-  borderRadius: "999px",
-  background: "var(--data-coral)",
-};
-
-/** The two canned follow-up questions; a tap sends the words on the chip. */
-export function Chips({ chips, busy, onPick }) {
-  return (
-    <div style={CHIPS}>
-      {chips.map((chip) => (
-        <button
-          key={chip}
-          type="button"
-          className={busy ? "kk-disabled" : "kk-hover-surface"}
-          disabled={busy}
-          style={CHIP}
-          onClick={() => onPick(chip)}
-        >
-          <span style={CHIP_DOT} />
-          {chip}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const COMPOSER = {
-  flex: "none",
-  borderTop: "1px solid var(--line)",
-  padding: "8px 16px 12px",
   display: "flex",
   gap: "10px",
   alignItems: "center",
-  background: "var(--surface)",
+  background: "var(--card, var(--surface))",
+  border: "1px solid var(--rule, var(--line))",
+  borderRadius: "var(--r-pill, 999px)",
+  boxShadow: "var(--sh-1, none)",
+  padding: "5px 5px 5px 18px",
 };
 const FIELD = { flex: "1", minWidth: "0", display: "flex" };
 const INPUT = {
   flex: "1",
   minWidth: "0",
-  height: "48px",
-  boxSizing: "border-box",
-  padding: "0 16px",
-  border: "1px solid var(--line-strong)",
-  borderRadius: "999px",
-  fontFamily: "inherit",
-  fontSize: "17px",
-};
-const MIC = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "56px",
-  height: "56px",
-  flex: "none",
-  borderRadius: "999px",
+  height: "44px",
   border: "0",
-  background: "var(--primary)",
-  boxShadow: "var(--shadow-primary)",
-  cursor: "pointer",
+  background: "none",
+  fontFamily: "inherit",
+  fontSize: "16px",
 };
+const ROUND = { width: "44px", height: "44px", borderRadius: "50%", flex: "none" };
 
 /**
- * The pinned composer: a pill text box (Enter sends) and the 56px mic. `recording` turns the mic
- * into a stop button. The artboard draws no send button: Enter is the send key.
+ * The typing composer: a pill text box (Enter sends), the send icon and the mic icon. `recording`
+ * turns the mic into a stop button. It stands in for the voice bar until the box is left empty.
  */
-export function Composer({ value, onChange, onSend, onMic, recording, inputRef }) {
+export function Composer({ value, onChange, onSend, onMic, onBlur, recording, inputRef }) {
   const t = useT();
   return (
     <form
-      className="kk-safe-bottom"
-      style={{ ...COMPOSER, "--pb": "20px" }}
+      style={COMPOSER}
       onSubmit={(event) => {
         event.preventDefault();
         onSend();
@@ -315,33 +284,37 @@ export function Composer({ value, onChange, onSend, onMic, recording, inputRef }
           type="text"
           enterKeyHint="send"
           autoComplete="off"
+          // the box is only shown after the person chose to type
+          // biome-ignore lint/a11y/noAutofocus: they just tapped the keyboard button
+          autoFocus
           value={value}
           placeholder={recording ? t("w.ask.listening") : t("m.ask.placeholder")}
           style={INPUT}
+          onBlur={onBlur}
           onChange={(event) => onChange(event.target.value)}
         />
       </label>
-      {value.trim() && !recording ? (
-        // Words in the box (typed or said): the round button sends them.
-        <button
-          type="submit"
-          aria-label={t("voice.panel.send")}
-          className="kk-hover-primary"
-          style={MIC}
-        >
-          <Icon name="send" size={26} stroke="#ffffff" strokeWidth={2} />
-        </button>
-      ) : (
-        <button
-          type="button"
-          aria-label={recording ? t("m.ask.stop") : t("action.speak")}
-          className={recording ? "kk-pulse" : "kk-hover-primary"}
-          style={MIC}
-          onClick={onMic}
-        >
-          <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={2} />
-        </button>
-      )}
+      <IconButton
+        icon="send"
+        type="submit"
+        aria-label={t("voice.panel.send")}
+        disabled={!value.trim() || recording}
+        style={ROUND}
+      />
+      <IconButton
+        icon="mic"
+        pri
+        aria-label={recording ? t("m.ask.stop") : t("action.speak")}
+        className={recording ? "kk-pulse" : undefined}
+        style={{
+          ...ROUND,
+          background: "var(--field)",
+          borderColor: "var(--field)",
+          color: "var(--field-ink)",
+        }}
+        onClick={onMic}
+        onMouseDown={(event) => event.preventDefault()}
+      />
     </form>
   );
 }

@@ -311,6 +311,12 @@ const CALLS: Record<string, unknown[][]> = {
   ]),
   r32: [[]],
   r33: [[]],
+  noSuchFigure: [[500]],
+  receivedOverBill: [[800, 700]],
+  billToo: [[800]],
+  keptFigures: [[]],
+  whichFigure: [[500]],
+  otherJobOnPage: [[141]],
   hisaabNotYours: [[]],
   r34: counts.flatMap((t) => [
     [t, 0],
@@ -320,6 +326,11 @@ const CALLS: Record<string, unknown[][]> = {
   r36: [[3, 1, 2]],
   dayLine: [[2, 6, 1]],
   samePayment: [[2400]],
+  didYouMean: [
+    ["रेड्डी जी", "तिवारी जी"],
+    ["रेड्डी जी", null],
+  ],
+  whoFor: [[]],
   amountUnusual: [[50000, 1200]],
   r37: [[0], [1], [2]],
   r38: [[1], [2]],
@@ -330,6 +341,7 @@ const CALLS: Record<string, unknown[][]> = {
     [2, 3800],
   ],
   nothingPending: [[]],
+  noBill: [[]],
   dueNoted: [
     ["Tiwari ji", "तिवारी जी", 114, 1200],
     ["Tiwari ji", "Tiwari ji", 114, 1200],

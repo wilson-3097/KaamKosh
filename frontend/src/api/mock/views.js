@@ -64,9 +64,13 @@ export function summarize(db, job, today) {
       : null;
   const confirmed = Boolean(job.confirmed_at) && status === "completed";
   const total = totalOf(live);
-  const payment = newest.find((u) => u.payment)?.payment ?? null;
+  // `received` is a figure set by hand (the job page's Payment): it wins over the payment marks.
+  const set = job.received ?? null;
+  const said = newest.find((u) => u.payment)?.payment ?? null;
+  const payment =
+    set === null ? said : total > 0 && set >= total ? "received" : set > 0 ? "partial" : "pending";
   // As the backend's `deriveJob`: a received job is paid in full, nothing else is paid yet.
-  const paid = payment === "received" ? total : 0;
+  const paid = set !== null ? Math.min(set, total) : payment === "received" ? total : 0;
   // what the work cost the worker (cost rows), and what is left of the bill after it
   const cost = live
     .filter((u) => u.amount_kind === "cost")
@@ -81,6 +85,8 @@ export function summarize(db, job, today) {
     vehicle: vehicle?.label ?? null,
     vehicle_hi: vehicle ? (vehicle.label_hi ?? vehicle.label) : null,
     plate_last4: vehicle?.plate_last4 ?? null,
+    place: customer?.place ?? null,
+    place_hi: customer ? (customer.place_hi ?? customer.place ?? null) : null,
     status,
     total,
     cost,
@@ -100,6 +106,7 @@ export function summarize(db, job, today) {
     confirmed_by_hi: confirmed && confirmer ? (confirmer.name_hi ?? confirmer.name) : null,
     confirmed_at: confirmed ? job.confirmed_at : null,
     completed_at: completing ? completing.at : null,
+    created_at: job.created_at,
     work,
     at: newest[0]?.at ?? job.created_at,
   };
@@ -128,6 +135,8 @@ export function timelineItem(db, update) {
     needs: update.needs?.en ?? null,
     work: workLine(update),
     transcript_t: null,
+    lang: update.lang ?? null,
+    source: update.source ?? null,
     diagnosis_t: update.diagnosis ?? null,
     work_done_t: update.work_done ?? null,
     amount: update.amount,

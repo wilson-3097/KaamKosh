@@ -743,3 +743,24 @@ test("setField writes only listed columns, and only this shop's rows", async () 
   const rows = await w.kit.db.query("SELECT 1 FROM change_log");
   assert.equal(rows.length, 0);
 });
+
+test("a remaining payment that names a customer, with a job open, is refused here and inserts nothing", async () => {
+  const w = await world();
+  const id = await jobId(w.team, 141);
+  const before = await counts(w);
+  const u = said({});
+  u.paid_now = 500;
+  u.target.named = true;
+  const out = await applyUpdate(
+    u,
+    { kind: "customer", customer_id: null, new_name: "Verma ji" },
+    req(w, "Meena", "Verma ji ne bache 500 de diye"),
+    [],
+    w.team,
+    nowOf(w),
+    { asks: true, create: false, page: id },
+  );
+  assert.equal(out.card.kind, "error");
+  assert.match(out.reply.en, /named another job/);
+  assert.deepEqual(await counts(w), before);
+});

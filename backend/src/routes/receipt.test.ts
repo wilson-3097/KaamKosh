@@ -4,8 +4,8 @@ import { after, test } from "node:test";
 import { closeTestDb, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
-const IMRAN = ["9000000001", "1111"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 
 test("a saved sentence says what was saved, what changed, and what to do next", async () => {
   const kit = await makeKit();
@@ -53,7 +53,7 @@ test("a technician told 'only the manager' gets the reason and who to ask", asyn
 
 test("a question that needs a choice has ok null and the choices as next actions", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const r = await kit.say(t, { text: "Sharma ji ka kaam ho gaya" });
   if (r.card?.kind === "question") {
     assert.equal(r.receipt?.status, "needs_input");

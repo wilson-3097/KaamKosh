@@ -64,8 +64,8 @@ function sayForm(
   if (create === true) form.append("create", "true");
   if (in_cancel_window === true) form.append("in_cancel_window", "true");
   if (hold === true) form.append("hold", "true");
-  // The language of the audio only: typed text needs none (the API reads it as it is).
-  if (audio && typeof lang === "string" && lang) form.append("lang", lang);
+  // The language the speaker used: the API keeps it with the text too, for the heard line.
+  if (typeof lang === "string" && lang) form.append("lang", lang);
   return form;
 }
 
@@ -157,10 +157,39 @@ const CALLS = {
         json: { client_id: clientId, field: edit?.field, value: edit?.value },
       }),
     ),
+  addCost: async ({ token, clientId }, id, cost) =>
+    said(
+      await request("POST", `/api/jobs/${part(id)}/costs`, {
+        token,
+        json: { client_id: clientId, description: cost?.description, amount: cost?.amount },
+      }),
+    ),
+  editCost: async ({ token, clientId }, id, itemId, change) =>
+    said(
+      await request("PATCH", `/api/jobs/${part(id)}/costs/${part(itemId)}`, {
+        token,
+        json: { client_id: clientId, description: change?.description, amount: change?.amount },
+      }),
+    ),
+  removeCost: async ({ token, clientId }, id, itemId) =>
+    said(
+      await request("DELETE", `/api/jobs/${part(id)}/costs/${part(itemId)}`, {
+        token,
+        json: { client_id: clientId },
+      }),
+    ),
   // A soft delete; the client id travels in the body (a DELETE with a JSON body is allowed here).
   removeJob: async ({ token, clientId }, id) =>
     said(
       await request("DELETE", `/api/jobs/${part(id)}`, { token, json: { client_id: clientId } }),
+    ),
+  // Several jobs at once: all or none, one undo takes them all back.
+  removeJobs: async ({ token, clientId }, ids) =>
+    said(
+      await request("POST", "/api/jobs/bulk-delete", {
+        token,
+        json: { client_id: clientId, job_ids: ids },
+      }),
     ),
   assignJob: async ({ token, clientId }, id, userId) =>
     said(
@@ -191,8 +220,13 @@ const CALLS = {
     if (response?.card?.kind === "open_chat") return answerFromChat(response, token, clientId);
     return said(response);
   },
-  undo: async ({ token, clientId }) =>
-    said(await request("POST", "/api/undo", { token, json: { client_id: clientId } })),
+  undo: async ({ token, clientId }, target) =>
+    said(
+      await request("POST", "/api/undo", {
+        token,
+        json: { client_id: clientId, ...(target && { target_client_id: target }) },
+      }),
+    ),
   summary: async ({ token }) => normalizeSummary(await request("GET", "/api/summary", { token })),
   confirmAll: async ({ token, clientId }) =>
     said(await request("POST", "/api/jobs/confirm", { token, json: { client_id: clientId } })),
@@ -246,7 +280,7 @@ const CALLS = {
     const form = new FormData();
     form.append("audio", body.audio, clipName(body.audio));
     const out = await request("POST", "/api/transcribe", { token, form });
-    return { text: String(out?.text ?? "") };
+    return { text: String(out?.text ?? ""), limited: out?.error === "limited" };
   },
   clearChat: async ({ token }) => {
     // 204 with no body.
@@ -272,6 +306,15 @@ const CALLS = {
       blob: blob ?? new Blob([], { type: "application/pdf" }),
     };
   },
+  tts: async ({ token, timeoutMs }, text, lang) =>
+    (
+      await requestFile("POST", "/api/tts", {
+        token,
+        timeoutMs,
+        json: { text, lang },
+        accept: "audio/*",
+      })
+    ).blob,
   commitHeld: async ({ token }, heldId) =>
     normalizeHeld(await request("POST", `/api/held/${part(heldId)}/commit`, { token }), {
       team,
@@ -316,7 +359,7 @@ const CALLS = {
           mobile: body?.mobile,
           otp: body?.otp,
           kind: body?.kind,
-          ...given({ team_code: body?.team_code, trade: body?.trade }),
+          ...given({ team_code: body?.team_code, trade: body?.trade, shop_name: body?.shop_name }),
         },
       }),
     ),

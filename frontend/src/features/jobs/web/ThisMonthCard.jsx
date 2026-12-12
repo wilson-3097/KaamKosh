@@ -1,6 +1,4 @@
-// The "This month" card of the Jobs page (en-web-imran-jobs): what was earned and how many jobs, and
-// a link to Hisaab.
-import { WButton } from "@/components/ts/w/WButton.jsx";
+// The "This month" card of the Jobs page (en-web-imran-jobs): what was earned and how many jobs.
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { WMiniStat } from "@/components/ts/w/WStats.jsx";
 import { useHisaab } from "@/data/queries.js";
@@ -26,20 +24,13 @@ export default function ThisMonthCard() {
       </div>
     );
   } else if (summary.isError) {
-    body = <FailedLine onRetry={() => summary.refetch()} />;
+    body = <FailedLine error={summary.error} onRetry={() => summary.refetch()} />;
   } else {
     body = <LoadingBlock height={56} />;
   }
   return (
     <WCard pad="20px" gap="10px">
-      <WCardHead
-        title={t("w.solo.month.title")}
-        action={
-          <WButton variant="ghost" size={32} icon="chart-column" to="/hisaab">
-            {t("nav.hisaab")}
-          </WButton>
-        }
-      />
+      <WCardHead title={t("w.solo.month.title")} />
       {body}
     </WCard>
   );

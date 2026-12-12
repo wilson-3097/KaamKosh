@@ -31,12 +31,14 @@ import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
 import { type OpenQuestion, questionOf } from "./answer.ts";
 import {
+  applyAddCost,
   applyAssign,
   applyConfirm,
   applyCorrect,
   applyCount,
   applyDecision,
   applyEdit,
+  applyEditCostLine,
   applyHistory,
   applyMine,
   applyNewJob,
@@ -44,7 +46,9 @@ import {
   applyRemove,
   applyRemoveUpdate,
   applySchedule,
+  applySetBill,
   applySetCost,
+  applySetReceived,
   applySetText,
   applyStatus,
   applyUndo,
@@ -52,15 +56,20 @@ import {
   applyVoiceDecision,
   isLocked,
   jobOfFound,
+  type LangReq,
   type LastChange,
   learnSpelling,
+  type Spent,
 } from "./apply.ts";
 import { check } from "./checks.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { fastRule } from "./fastRules.ts";
+import { applyJobSpeech, namesAnother, otherJobOutcome } from "./jobVoiceApply.ts";
 import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
+import { askOutcome, COST_CHECK_ASK, costCheck } from "./moneyGuard.ts";
 import { moneyWords } from "./moneyWords.ts";
 import { tokenize } from "./numbers.ts";
+import { bindToOpenJob } from "./openJob.ts";
 import { parse } from "./parser.ts";
 import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
@@ -89,12 +98,16 @@ export type SayInput = {
   engine?: string;
   /** The language the speech engine heard, when it said (it decides the reply's language before the script does). */
   spokenLang?: SpeechLang;
+  /** The language a typed or browser-heard sentence was said in, as the app says. Stored only: it does not change the reply's language. */
+  lang?: SpeechLang;
   /** The claim's created_at, from `claim`: the token that lets this run store its response. */
   claimedAt: string;
   /** P1 item 7: heard in the 4 s after a reply. Only an undo or a correction counts; anything else is dropped. */
   inCancelWindow?: boolean;
   /** P1 item 7: the open question was answered "nahi". Reply 30, nothing saved. */
   declined?: Line;
+  /** The route repaired a number in what was heard (a slipped digit): a held save of it needs a person's yes. */
+  numbersRepaired?: boolean;
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -263,6 +276,18 @@ export async function readLastChange(db: Db, sessionId: string): Promise<LastCha
   return rows[0]?.last ?? null;
 }
 
+/** How many saves one session can take back, newest first (design 6.3 kept one). */
+export const UNDO_DEPTH = 5;
+
+/** The session's undo stack, newest first. A session saved before the stack existed has only its `last`. */
+export async function readUndoStack(db: Db, sessionId: string): Promise<LastChange[]> {
+  const rows = await db.query<{ stack: LastChange[] | null; last: LastChange | null }>(
+    "SELECT context -> 'undo_stack' AS stack, context -> 'last' AS last FROM session WHERE id = $1",
+    [sessionId],
+  );
+  return rows[0]?.stack ?? (rows[0]?.last ? [rows[0].last] : []);
+}
+
 /** Writes keys of the session's context in one statement: a null value removes its key. */
 async function setContext(
   db: Db,
@@ -320,6 +345,10 @@ type Done = {
   intent: string;
   outcome: Outcome | null;
   last: LastChange | null | undefined;
+  /** The undo stack index this answer took back (0 = newest): it leaves the stack, a new `last` is pushed after it. */
+  undone?: number;
+  /** What that undo touched: the older changes of the same job do not count it as "changed since". */
+  spent?: Spent;
   touched?: number;
   question?: OpenQuestion | null;
   /** The next choices a quiet "nahi, doosra wala" takes from; kept in the session until the next save. */
@@ -395,14 +424,39 @@ async function execute(
     // What an undo checks later (design 6.3): was the job changed or confirmed by anyone since.
     if (done.last && done.last.kind !== "confirm")
       Object.assign(done.last, await shop.undoMark(done.last.job_ids[0] as number));
+    const stacked = done.last !== undefined || done.undone !== undefined;
+    let stack: LastChange[] = [];
+    if (stacked) {
+      stack = await readUndoStack(q, auth.sessionId);
+      // null without an undo (a decision) is a clean break: nothing older may be reached through it
+      if (done.undone !== undefined) {
+        const gone = stack[done.undone];
+        stack = stack.filter((_, i) => i !== done.undone);
+        const spent = done.spent;
+        if (gone && spent)
+          stack = stack.map((c) =>
+            c.job_ids[0] === gone.job_ids[0]
+              ? {
+                  ...c,
+                  skip: {
+                    updates: [...(c.skip?.updates ?? []), ...spent.updates],
+                    logs: [...(c.skip?.logs ?? []), ...spent.logs],
+                  },
+                }
+              : c,
+          );
+      } else if (done.last === null) stack = [];
+      if (done.last) stack = [{ ...done.last, client_id: meta.clientId }, ...stack];
+      stack = stack.slice(0, UNDO_DEPTH);
+    }
     await setContext(q, auth.sessionId, {
-      ...(done.last !== undefined && { last: done.last }),
+      ...(stacked && { last: stack[0] ?? null, undo_stack: stack }),
       ...(done.touched !== undefined && {
         touched: { job_id: done.touched, at: deps.now().toISOString() },
       }),
       ...(done.question !== undefined && { question: done.question }),
       // A save closes the old bank; the one it made, if any, replaces it.
-      ...(done.last !== undefined && { bank: done.bank ?? null }),
+      ...(stacked && { bank: done.bank ?? null }),
     });
     const spent = Math.max(0, Math.round(performance.now() - started));
     const res: SayResponse = {
@@ -428,6 +482,25 @@ async function execute(
             code: "amount_unusual",
             text: reply.amountUnusual(t.total, t.usual),
           });
+      }
+    }
+    // A bill that looks implausible beside the parts cost (or a loss) is read back with a check line: flagged, never blocked.
+    if (
+      res.card?.kind === "saved" &&
+      receipt?.saved &&
+      receipt.changes.some((c) => c.field === "amount" || c.field === "parts_cost")
+    ) {
+      const text = costCheck(res.card.job.total, res.card.job.cost);
+      if (text) {
+        receipt.warnings.push({ code: "money_check", text });
+        // the read-back already says the bill and the cost once; only a short ask is added to it (the full text stays on screen)
+        if (res.reply)
+          res.reply = Object.fromEntries(
+            Object.entries(res.reply).map(([k, v]) => [
+              k,
+              `${v} ${COST_CHECK_ASK[k as keyof Line] ?? ""}`.trim(),
+            ]),
+          ) as typeof res.reply;
       }
     }
     const heard = heardOf(meta.transcript, res.card);
@@ -502,13 +575,14 @@ export async function runSentence(
   };
   const work: Work = async (shop, q, now) => {
     if (input.jobId !== null && (await shop.jobFacts(input.jobId)) === null) throw notFound();
-    const req: Req = {
+    const req: LangReq = {
       sessionId: auth.sessionId,
       userId: auth.userId,
       clientId: input.clientId,
       transcript: input.text,
       source: input.source,
       role: auth.role,
+      lang: input.spokenLang ?? input.lang,
     };
     const trace: Trace = { model: understood ?? null };
     const done = await decide(input, auth, req, shop, q, understood ?? null, now, trace);
@@ -581,6 +655,38 @@ function removeReadBack(reply: SayResponse["reply"]): SayResponse["reply"] {
   return out;
 }
 
+/**
+ * Does a held sentence need a person's yes? Codes only, never user text. Undo is never held (it is not read back), so
+ * "undo of saved money" is not a reason here.
+ */
+export function reviewOf(
+  res: SayResponse,
+  input: SayInput,
+  priorPaid: number | null = null,
+): { required: boolean; reasons: string[] } {
+  const reasons: string[] = [];
+  if (REMOVALS.includes(res.intent)) reasons.push("removal");
+  for (const w of res.receipt?.warnings ?? [])
+    if ((w.code === "amount_unusual" || w.code === "money_check") && !reasons.includes(w.code))
+      reasons.push(w.code);
+  if (res.card?.kind === "saved") {
+    const ch = res.card.changes;
+    const paying = ch.some((c) => c.field === "amount_kind" && c.value === "payment");
+    const said = ch.find((c) => c.field === "amount");
+    // what is paid never exceeds the total: a payment that pushes it past the total was cut back. The held work is
+    // rolled back, so priorPaid is what was received before this save.
+    if (paying && typeof said?.value === "number") {
+      const over =
+        priorPaid === null
+          ? said.value > res.card.job.paid
+          : priorPaid + said.value > res.card.job.total;
+      if (over) reasons.push("received_over_bill");
+    }
+  }
+  if (input.numbersRepaired) reasons.push("numbers_repaired");
+  return { required: reasons.length > 0, reasons };
+}
+
 async function hold_(
   deps: Deps,
   auth: Auth,
@@ -589,11 +695,22 @@ async function hold_(
   res: SayResponse,
 ): Promise<SayResponse> {
   const id = randomUUID();
+  const jobId = res.card?.kind === "saved" ? res.card.job.id : null;
+  const prior =
+    jobId === null
+      ? null
+      : (
+          await deps.db.query<{ paid: number | string }>(
+            `SELECT paid FROM job WHERE id = $1 AND shop_id = $2`,
+            [jobId, auth.shopId],
+          )
+        )[0];
   const held: SayResponse = {
     ...res,
     reply: REMOVALS.includes(res.intent) ? removeReadBack(res.reply) : readBack(res.reply),
     card: res.card && "can_undo" in res.card ? { ...res.card, can_undo: false } : res.card,
     held: { id, commit_after_ms: HELD_COMMIT_MS },
+    review: reviewOf(res, input, prior ? Number(prior.paid) : null),
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
   // The held row and the claim's response go in together, so a retry that takes the claim over never meets a
@@ -749,6 +866,7 @@ async function driftedAway(deps: Deps, row: HeldRow, claimed: string[]): Promise
   };
   delete res.held;
   delete res.receipt;
+  delete res.review;
   await deps.db.query(
     "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
     [...claimed, JSON.stringify(res)],
@@ -773,13 +891,55 @@ export async function cancelHeld(deps: Deps, id: string, sessionId: string): Pro
   return { status: "committed", response: JSON.parse(seen.result ?? seen.response) as SayResponse };
 }
 
-/** A session's held sentences, oldest first: committed before its next sentence, so the order is kept. */
+/** Whether a held row's stored response says it needs a person's yes. */
+function needsReview(response: string): boolean {
+  try {
+    return (JSON.parse(response) as SayResponse).review?.required === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A session's held sentences, oldest first: committed before its next sentence, so the order is kept. One that needs
+ * review (a removal, an unusual amount ...) is not saved by another sentence: it is cancelled, only a yes saves it.
+ */
 export async function commitPending(deps: Deps, sessionId: string): Promise<void> {
-  const rows = await deps.db.query<{ id: string }>(
-    "SELECT id FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at",
+  const rows = await deps.db.query<{ id: string; response: string }>(
+    "SELECT id, response FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at",
     [sessionId],
   );
-  for (const r of rows) await commitHeld(deps, r.id, sessionId).catch(() => {});
+  for (const r of rows) {
+    if (needsReview(r.response)) {
+      await cancelHeld(deps, r.id, sessionId).catch(() => {});
+      continue;
+    }
+    await commitHeld(deps, r.id, sessionId).catch(() => {});
+  }
+}
+
+/** A held sentence of the session still waiting, with what is left of its commit_after_ms; null when none. */
+export async function heldPending(
+  deps: Deps,
+  sessionId: string,
+): Promise<{ id: string; remaining_ms: number } | null> {
+  const rows = await deps.db.query<{ id: string; created_at: string | Date }>(
+    "SELECT id, created_at FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at DESC LIMIT 1",
+    [sessionId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  const age = deps.now().getTime() - new Date(r.created_at).getTime();
+  return { id: r.id, remaining_ms: Math.max(0, HELD_COMMIT_MS - age) };
+}
+
+/** Cancels every held sentence of the session (a stop must not save one). Returns how many it cancelled. */
+export async function cancelAllHeld(deps: Deps, sessionId: string): Promise<number> {
+  const rows = await deps.db.query(
+    "UPDATE held_save SET state = 'cancelled' WHERE session_id = $1 AND state = 'held' RETURNING 1",
+    [sessionId],
+  );
+  return rows.length;
 }
 
 export async function newestHeld(deps: Deps, sessionId: string): Promise<string | null> {
@@ -812,16 +972,26 @@ async function recoverStuck(deps: Deps): Promise<void> {
   }
 }
 
-/** The server's own sweep: saves every held sentence older than HELD_SWEEP_MS. Returns how many it saved. */
+/**
+ * The server's own sweep: saves every held sentence older than HELD_SWEEP_MS, except one that needs review (a removal,
+ * an unusual amount ...): that one is cancelled, never saved without a yes. Returns how many it saved.
+ */
 export async function sweepHeld(deps: Deps): Promise<number> {
   await recoverStuck(deps);
   const old = new Date(deps.now().getTime() - HELD_SWEEP_MS).toISOString();
-  const rows = await deps.db.query<{ id: string }>(
-    "SELECT id FROM held_save WHERE state = 'held' AND created_at <= $1 ORDER BY created_at LIMIT 50",
+  const rows = await deps.db.query<{ id: string; response: string }>(
+    "SELECT id, response FROM held_save WHERE state = 'held' AND created_at <= $1 ORDER BY created_at LIMIT 50",
     [old],
   );
   let n = 0;
   for (const r of rows) {
+    if (needsReview(r.response)) {
+      await deps.db.query(
+        "UPDATE held_save SET state = 'cancelled' WHERE id = $1 AND state = 'held'",
+        [r.id],
+      );
+      continue;
+    }
     const out = await commitHeld(deps, r.id, null).catch(() => null);
     if (out?.status === "committed") n += 1;
   }
@@ -834,6 +1004,7 @@ export function runUndo(
   token: string,
   auth: Auth,
   deps: Deps,
+  target?: string,
 ): Promise<SayResponse> {
   return execute(
     deps,
@@ -849,8 +1020,22 @@ export function runUndo(
         source: "tap",
         role: auth.role,
       };
-      const out = await applyUndo(await readLastChange(q, auth.sessionId), req, shop, now);
-      return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
+      const stack = await readUndoStack(q, auth.sessionId);
+      const at = target === undefined ? 0 : stack.findIndex((c) => c.client_id === target);
+      // A toast undoes its own save, but not under a newer change to the same job (reply 17).
+      const blocked =
+        at > 0 &&
+        stack.slice(0, at).some((c) => c.job_ids.some((j) => stack[at]?.job_ids.includes(j)));
+      const out = blocked
+        ? { ...errorOutcome(reply.r17(null, null)), cleared: false }
+        : await applyUndo(stack[at] ?? null, req, shop, now);
+      return {
+        intent: "undo",
+        outcome: out,
+        last: undefined,
+        undone: out.cleared ? at : undefined,
+        spent: out.spent,
+      };
     },
   );
 }
@@ -867,13 +1052,15 @@ export function runEdit(
       | "finding"
       | "work_done"
       | "parts_cost"
-      | "payment";
+      | "payment"
+      | "received";
     value: string;
   },
   clientId: string,
   token: string,
   auth: Auth,
   deps: Deps,
+  lang?: SpeechLang,
 ): Promise<SayResponse> {
   return execute(
     deps,
@@ -882,18 +1069,22 @@ export function runEdit(
     { stt: 0, nlu: 0 },
     async (shop, _q, now) => {
       if ((await shop.jobFacts(jobId)) === null) throw notFound();
-      const req: Req = {
+      const req: LangReq = {
         sessionId: auth.sessionId,
         userId: auth.userId,
         clientId,
         transcript: "",
         source: "typed",
         role: auth.role,
+        ...(lang && { lang }),
       };
-      // An amount typed is the correction of a sentence ("nahi, barah sau"): the same rules, the same undo.
       const { field, value } = edit;
       let out: Awaited<ReturnType<typeof applyEdit>>;
-      if (field === "amount") {
+      // An amount typed is the job's bill, whatever else it holds (an estimate, a payment note).
+      if (field === "amount" && req.role !== "technician")
+        out = await applySetBill(jobId, Number(value), req, shop, now);
+      else if (field === "amount") {
+        // a technician corrects only their own amount note
         const u = emptyUnderstood("correct");
         u.correct = { field: "amount", value };
         out = await applyCorrect(
@@ -914,6 +1105,8 @@ export function runEdit(
         );
       else if (field === "parts_cost")
         out = await applySetCost(jobId, Number(value), req, shop, now);
+      else if (field === "received")
+        out = await applySetReceived(jobId, Number(value), req, shop, now);
       else if (field === "payment") {
         // the money is the manager's or the owner's, as the मिले button is
         if (req.role === "technician") out = { ...errorOutcome(reply.r33()), change: null };
@@ -954,6 +1147,68 @@ export function runRemove(
       now,
     );
     return { intent: "remove_job", outcome: out, last: out.change ?? undefined };
+  });
+}
+
+/** POST /api/jobs/:id/costs: one more part the work cost. Undone like any update. */
+export function runAddCost(
+  jobId: number,
+  cost: { description: string; amount: number },
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+  lang?: SpeechLang,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "typed", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    const out = await applyAddCost(
+      jobId,
+      cost.description,
+      cost.amount,
+      { ...tapReq(auth, clientId), source: "typed", ...(lang && { lang }) } as LangReq,
+      shop,
+      now,
+    );
+    return {
+      intent: "update_job",
+      outcome: out,
+      last: out.change ?? undefined,
+      touched: out.change?.job_ids[0],
+    };
+  });
+}
+
+/** PATCH / DELETE /api/jobs/:id/costs/:itemId: change or remove one part's cost line (`edit` null removes it). */
+export function runCostLine(
+  jobId: number,
+  itemId: number,
+  edit: { description?: string; amount?: number } | null,
+  clientId: string,
+  token: string,
+  auth: Auth,
+  deps: Deps,
+  lang?: SpeechLang,
+): Promise<SayResponse> {
+  const meta = { clientId, token, source: "typed", transcript: null };
+  return execute(deps, auth, meta, { stt: 0, nlu: 0 }, async (shop, _q, now) => {
+    if ((await shop.jobFacts(jobId)) === null) throw notFound();
+    if (!(await shop.costLines(jobId)).some((l) => l.id === itemId)) throw notFound();
+    const out = await applyEditCostLine(
+      jobId,
+      itemId,
+      edit,
+      { ...tapReq(auth, clientId), source: "typed", ...(lang && { lang }) } as LangReq,
+      shop,
+      now,
+    );
+    return {
+      intent: "update_job",
+      outcome: out,
+      last: out.change ?? undefined,
+      touched: out.change?.job_ids[0],
+    };
   });
 }
 
@@ -1044,6 +1299,9 @@ export function runPayment(
     if ((await shop.jobFacts(jobId)) === null) throw notFound();
     if (!on("money"))
       return { intent: "update_job", outcome: errorOutcome(reply.r21()), last: undefined };
+    // the money is the manager's or the owner's, as the typed payment edit is
+    if (auth.role === "technician")
+      return { intent: "update_job", outcome: errorOutcome(reply.r33()), last: undefined };
     const out = await applyPayment(jobId, tapReq(auth, clientId), shop, now);
     return {
       intent: "update_job",
@@ -1073,7 +1331,13 @@ async function decide(
   const last = await readLastChange(q, auth.sessionId);
   const undo = async (): Promise<Done> => {
     const out = await applyUndo(last, req, shop, now);
-    return { intent: "undo", outcome: out, last: out.cleared ? null : undefined };
+    return {
+      intent: "undo",
+      outcome: out,
+      last: undefined,
+      undone: out.cleared ? 0 : undefined,
+      spent: out.spent,
+    };
   };
 
   // Step 5: fast rules. Only a whole-sentence match.
@@ -1085,10 +1349,15 @@ async function decide(
       ? undo()
       : { intent: "unknown", outcome: errorOutcome(reply.r19()), last: undefined };
   }
-  if (fast?.kind === "other_one") return otherOne(last, req, shop, q, auth.sessionId, now, trace);
+  // "doosra wala" moves a save to another job: never from an open job's page
+  if (fast?.kind === "other_one")
+    return pageJobId !== null
+      ? { intent: "unknown", outcome: await otherJobOutcome(pageJobId, shop), last: undefined }
+      : otherOne(last, req, shop, q, auth.sessionId, now, trace);
   const ctx = await buildCtx(shop, pageJobId !== null);
   const history = async (u: Understood): Promise<Done> => {
-    const found = await resolve(u, ctx, pageJobId, shop, { choice });
+    let found = await resolve(u, ctx, pageJobId, shop, { choice });
+    found = await technicianScope(found, auth, shop);
     return {
       intent: "ask_history",
       outcome: await applyHistory(u, found, shop),
@@ -1116,13 +1385,28 @@ async function decide(
     return { intent: "remove_update", outcome: out, last: out.change ?? undefined, touched: jobId };
   }
 
-  // "nahi, Verma ji" after a save: the same sentence, for that customer's job.
-  if (!window) {
+  // An open job: a corrected figure and one more part are read here and change that job only (jobVoice.ts).
+  // Payment sentences with a remaining/bache marker belong to the normal money parser. Do not let the open-job
+  // field-edit shortcut reject them before `paid_now` can be applied (for example: "Rathi ji ne bache 1500 bhi de diye").
+  const isRemainingPayment =
+    /(?:bache|bacha|baaki|baki|remaining|बचे|बचा|बाकी)/iu.test(input.text) &&
+    /(?:de\s+diye|de\s+diya|diye|दिए|दिया|paid|received)/iu.test(input.text);
+  if (pageJobId !== null && !input.create && !isRemainingPayment) {
+    const said = await applyJobSpeech(input.text, pageJobId, req, shop, now, window, choice);
+    if (said) return said;
+  }
+  // "nahi, Verma ji" after a save: the same sentence, for that customer's job. Not from an open job's page.
+  if (!window && pageJobId === null) {
     const moved = await otherName(input.text, last, req, shop, q, ctx, auth.sessionId, now, trace);
     if (moved) return moved;
   }
   // Step 6: understand.
   let u = given ?? parse(input.text, ctx);
+  // An open job: its own customer said any way, or nobody, is that job; never "Which job?" (openJob.ts)
+  if (pageJobId !== null && !input.create && !choice) {
+    const page = await shop.jobFacts(pageJobId);
+    if (page) u = bindToOpenJob(u, input.text, page, ctx);
+  }
   trace.read = u;
 
   // In the hands-free window only an undo or a correction counts (design 6.6, T9).
@@ -1159,8 +1443,15 @@ async function decide(
     return { intent: "ask_mine", outcome: await applyMine(shop, req, now), last: undefined };
   if (u.intent === "ask_count" || u.intent === "ask_today")
     return { intent: u.intent, outcome: await applyCount(u, shop, now, req), last: undefined };
+  // An open job's "sab theek hai" is that job's OK, never the whole shop's
   if (u.intent === "confirm_jobs") {
-    const out = await applyConfirm(u, null, req, shop, now);
+    if (pageJobId !== null && !choice && (await namesAnother(u, ctx, pageJobId, shop)))
+      return {
+        intent: u.intent,
+        outcome: await otherJobOutcome(pageJobId, shop),
+        last: undefined,
+      };
+    const out = await applyConfirm(u, pageJobId, req, shop, now);
     return { intent: "confirm_jobs", outcome: out, last: out.change ?? undefined };
   }
   // Voice-first plan, Phase 1a: removing a job and changing a place, phone or plate are not done by voice yet, and
@@ -1168,6 +1459,16 @@ async function decide(
   // "yeh job ...": with no name and no job page, the job this session just touched (2-minute rule).
   const justNow = () =>
     pageJobId === null && !u.target.named ? recentJob(q, shop, auth.sessionId, now) : null;
+  // An open job is the one job a spoken edit may change. Naming another existing job saves nothing (the speaker opens
+  // that job); a name nobody has is asked about. A tapped choice is the speaker's own pick.
+  if (pageJobId !== null && !choice && !input.create) {
+    if (STAYS_ON_PAGE.has(u.intent) && (await namesAnother(u, ctx, pageJobId, shop)))
+      return {
+        intent: u.intent,
+        outcome: await otherJobOutcome(pageJobId, shop),
+        last: undefined,
+      };
+  }
   if (u.intent === "remove_job") {
     // "Rao ji ka job galti se bana tha, hata do": the job of the customer or vehicle named. When that name fits
     // several jobs the speaker is asked, never a guess; "last" or "latest" says the newest.
@@ -1248,14 +1549,22 @@ async function decide(
   }
   if ("reject" in checked)
     return { intent: u.intent, outcome: errorOutcome(reply.r19()), last: undefined };
+  // The money fits more than one reading (moneyGuard.ts): nothing is saved, the speaker picks one or says it again.
+  if (checked.u.money_ask && checked.u.money_ask.length > 0 && on("money"))
+    return {
+      intent: "update_job",
+      outcome: askOutcome(checked.u.money_ask, input.text, pageJobId),
+      last: undefined,
+    };
 
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);
   if (checked.u.intent === "ask_status") {
-    const found = await resolve(checked.u, ctx, pageJobId, shop, {
-      choice,
-      recent: await justNow(),
-    });
+    const found = await technicianScope(
+      await resolve(checked.u, ctx, pageJobId, shop, { choice, recent: await justNow() }),
+      auth,
+      shop,
+    );
     return {
       intent: "ask_status",
       outcome: await applyStatus(found, shop, auth.role),
@@ -1353,10 +1662,30 @@ async function decide(
   return done;
 }
 
+/** The intents that save something: on an open job they save on that job or nothing. */
+const STAYS_ON_PAGE = new Set<Intent>([
+  "update_job",
+  "correct",
+  "schedule",
+  "decide",
+  "remove_job",
+  "edit_field",
+]);
+
 // "galti se bana": the job made by mistake is the one just made
 const LAST_JOB = /\b(?:last|latest|newest|pichla|pichhla|aakhri|galti se)\b|गलती से/i;
 
 /** A customer (solo) or an entry with no open job, named in a command about a job, is that customer's newest job. */
+/** A technician reads only jobs they are involved in; any other job answers as not found. */
+async function technicianScope(
+  found: Found,
+  auth: { role: string; userId: number },
+  shop: ShopDb,
+): Promise<Found> {
+  if (auth.role !== "technician" || found.kind !== "job") return found;
+  return (await shop.involvedJobIds(auth.userId)).has(found.job_id) ? found : { kind: "none_fit" };
+}
+
 async function newestOfNamed(found: Found, shop: ShopDb): Promise<Found> {
   const ref =
     found.kind === "customer" && found.customer_id !== null
@@ -1441,6 +1770,7 @@ async function moveSave(
     intent: "other_one",
     outcome: out,
     last: out.change ?? null,
+    undone: 0,
     touched: target.id,
     bank: { ...bank, jobs: from === undefined ? target.rest : [...target.rest, from] },
   };

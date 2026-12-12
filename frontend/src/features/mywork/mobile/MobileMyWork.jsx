@@ -1,5 +1,7 @@
 // /my-work on the phone: a person's finished work with its stamps, and the share link
 // (raju-mera-kaam).
+
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
@@ -28,7 +30,6 @@ const CELL_NEXT = {
 };
 const STAT_LABEL = { fontSize: "14px", color: "var(--ink-muted)" };
 const STAT_VALUE = { fontSize: "24px", fontWeight: "600", fontVariantNumeric: "tabular-nums" };
-const NOTE = { margin: "0", fontSize: "14px", lineHeight: "1.45", color: "var(--ink-muted)" };
 
 // One finished job. Later rows have the rule on top.
 const ROW = { display: "flex", flexDirection: "column", gap: "4px", padding: "10px 0" };
@@ -163,7 +164,7 @@ export default function MobileMyWork() {
     list = (
       <div style={FAILED}>
         <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
-          {offline ? t("err.network") : t("err.notLoaded")}
+          {t(loadFailedKey(query.error))}
         </MErrorLine>
         <MButton variant="secondary" size="48" onClick={() => query.refetch()}>
           {t("action.retry")}
@@ -199,7 +200,6 @@ export default function MobileMyWork() {
             <Stat label={t("m.shop.mywork.attested")} value={work.counts.employer} />
             <Stat label={t("m.shop.mywork.self")} value={work.counts.self} />
           </div>
-          <p style={NOTE}>{t("m.shop.mywork.yours")}</p>
         </MCard>
       ) : null}
       {list}

@@ -1,20 +1,22 @@
 // /jobs for a solo worker on a phone: imran-jobs (the list by day) and empty-jobs (nothing saved),
 // with the search box, the Filter button and sheet and the chips of the active filters (the
 // shop list's, in en-gap-jobs-filtered, with the rows a solo worker has).
-import { Fragment, useMemo, useState } from "react";
-import { MPendingBanner } from "@/components/ts/m/MPending.jsx";
+import { useMemo, useState } from "react";
 import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
-import { pendingOf, soloDays } from "@/data/derive.js";
+import { OfflineStrip } from "@/components/ts/r3/index.ts";
+import { pendingOf } from "@/data/derive.js";
 import { clearFilters, isNarrowed } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
+import { owedLine, RowsSkeleton, rowsFor, useOnline } from "@/features/jobs/customerRows.tsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import { dayHeader } from "@/lib/format.js";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
-import { DayCard, EmptyStatePanel, JobRow, LoadFailed, LoadingBlocks } from "./soloParts.jsx";
+import GroupedList from "./GroupedList.tsx";
+import { EmptyStatePanel, LoadFailed } from "./soloParts.jsx";
+import { TabRow } from "./teamParts.jsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
 // The page title with the Export icon in its corner.
@@ -27,12 +29,15 @@ const TITLE_ROW = {
   minHeight: "44px",
 };
 
-/** Jobs of a solo worker: pending money, then one card per day, newest first. */
+const OWED = { fontSize: "var(--t13, 13px)", color: "var(--ink-muted)" };
+
+/** Jobs of a solo worker: the owed line, then one card per day, newest first. */
 export default function MobileSoloJobs() {
   const t = useT();
-  const { lang } = useLang();
+  const online = useOnline();
   const { highlightJobId } = useVoice();
   const { filters, set, role } = useJobFilters();
+  const pendingOnly = filters.tab === "pending";
   const [sheet, setSheet] = useState(false);
   const narrowed = isNarrowed(filters);
   const query = useJobs(filters);
@@ -49,44 +54,37 @@ export default function MobileSoloJobs() {
     }
     return names;
   }, [everything.data]);
-  const now = new Date();
+
+  const counts = everything.data?.counts;
+  const tab = (id, label) => ({
+    id,
+    label,
+    count: counts?.[id],
+    on: id === "all" ? !filters.tab : filters.tab === id,
+    onClick: () => set({ ...filters, tab: id === "all" ? undefined : id }),
+  });
+  const tabs = [
+    tab("all", t("gap.jm.tab.all")),
+    tab("pending", t("gap.jm.tab.pending")),
+    tab("this_week", t("gap.jm.tab.week")),
+  ];
 
   let content;
   if (!jobs && query.isError) {
     content = <LoadFailed error={query.error} onRetry={() => query.refetch()} />;
-  } else if (!jobs) {
-    content = <LoadingBlocks />;
+  } else if (!jobs || !everything.data) {
+    content = <RowsSkeleton count={5} />;
   } else if (nothingAtAll) {
     content = <EmptyStatePanel />;
-  } else if (jobs.length === 0) {
-    content = <NoMatch onClear={() => set({})} />;
-  } else if (!narrowed) {
-    content = soloDays(jobs).map((day) => (
-      <DayCard key={day.day} label={dayHeader(lang, day.day, now)}>
-        {day.jobs.map((job, index) => (
-          <JobRow key={job.id} job={job} first={index === 0} saved={job.id === highlightJobId} />
-        ))}
-      </DayCard>
-    ));
   } else {
-    const byId = new Map(jobs.map((job) => [job.id, job]));
-    content = data.groups.map((group) => (
-      <Fragment key={group.day || "flat"}>
-        <DayCard label={data.flat ? null : pickLine(lang, group.label)}>
-          {group.ids
-            .map((id) => byId.get(id))
-            .filter(Boolean)
-            .map((job, index) => (
-              <JobRow
-                key={job.id}
-                job={job}
-                first={index === 0}
-                saved={job.id === highlightJobId}
-              />
-            ))}
-        </DayCard>
-      </Fragment>
-    ));
+    // Rows come from every job, so "N jobs", Bill and Left to pay do not change with a filter or a search.
+    const rows = rowsFor(everything.data.jobs, jobs, pendingOnly);
+    content =
+      rows.length === 0 ? (
+        <NoMatch onClear={() => set({})} />
+      ) : (
+        <GroupedList rows={rows} money highlightId={highlightJobId ?? null} />
+      );
   }
 
   return (
@@ -100,12 +98,14 @@ export default function MobileSoloJobs() {
         />
       }
     >
+      {online ? null : <OfflineStrip text={t("r3.jobs.offlineSaved")} />}
       <div style={TITLE_ROW}>
         <PageTitle22>{t("nav.jobs")}</PageTitle22>
         <ExportButton filters={filters} role={role} />
       </div>
       {nothingAtAll ? null : (
         <>
+          <TabRow tabs={tabs} />
           <SearchBar
             filters={filters}
             onOpen={() => setSheet(true)}
@@ -122,13 +122,8 @@ export default function MobileSoloJobs() {
           />
         </>
       )}
-      {!narrowed && pending.count > 0 && jobs && jobs.length > 0 ? (
-        <MPendingBanner
-          to="/pending"
-          label={t("m.solo.pendingMoney")}
-          amount={pending.total}
-          jobs={pending.count}
-        />
+      {pending.count > 0 && jobs && !nothingAtAll ? (
+        <div style={OWED}>{owedLine(t, pending)}</div>
       ) : null}
       {content}
       <FilterSheet

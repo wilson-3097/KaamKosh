@@ -30,7 +30,7 @@ const patch = (
 
 test("a typed fix of a name is remembered: the old spelling finds the customer, and the owner can delete it", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const made = await kit.say(t, {
     text: "naya job Raman ji ki Activa, brake kharab hai",
     create: "true",
@@ -73,8 +73,8 @@ test("a typed fix of a name is remembered: the old spelling finds the customer, 
 
 test("a different name is no spelling: Sharma ji renamed Gupta ji stores nothing; a technician may not list words", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
-  const raju = await kit.login("9000000003", "3333");
+  const t = await kit.login("9000000002", "222222");
+  const raju = await kit.login("9000000003", "333333");
   const jobs = JSON.parse(
     (
       await kit.app.inject({
@@ -96,4 +96,15 @@ test("a different name is no spelling: Sharma ji renamed Gupta ji stores nothing
     headers: { authorization: `Bearer ${raju}` },
   });
   assert.equal(asTech.statusCode, 403);
+});
+
+test("DELETE /api/words: an id too big for int4 is a 400, not a 500", async () => {
+  const kit = await makeKit();
+  const t = await kit.login("9000000001", "111111");
+  const del = await kit.app.inject({
+    method: "DELETE",
+    url: "/api/words?entity=customer&id=3000000000&alias=x",
+    headers: { authorization: `Bearer ${t}` },
+  });
+  assert.equal(del.statusCode, 400);
 });

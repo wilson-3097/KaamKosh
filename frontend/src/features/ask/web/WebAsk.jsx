@@ -87,6 +87,8 @@ export default function WebAsk() {
   const [shown, setShown] = useState(() => new Set());
   const [listening, setListening] = useState(false);
   const [micFailed, setMicFailed] = useState(null);
+  // chips whose question came back with no answer turn into "Needs data"
+  const [needs, setNeeds] = useState(() => new Set());
 
   const ask = useMutation({
     mutationFn: (input) => api.ask(input),
@@ -112,6 +114,8 @@ export default function WebAsk() {
           },
         ],
       }));
+      if (input.text !== undefined && !response.result)
+        setNeeds((old) => new Set(old).add(input.text));
       if (input.text !== undefined && input.text === draft.trim()) setDraft("");
       queryClient.invalidateQueries({ queryKey: KEYS.chat });
     },
@@ -253,7 +257,9 @@ export default function WebAsk() {
 
   let thread;
   if (chat.isError && !chat.data) {
-    thread = <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />;
+    thread = (
+      <LoadFailed error={chat.error} onRetry={() => chat.refetch()} busy={chat.isFetching} />
+    );
   } else if (chat.isPending) {
     thread = <StillBlocks heights={[44, 140, 44, 220]} label={t("w.ask.loading")} />;
   } else {
@@ -266,7 +272,6 @@ export default function WebAsk() {
               <Icon name="sparkle" size={22} stroke="var(--primary)" strokeWidth={1.75} />
             </span>
             <h2 style={HERO_TITLE}>{t("ask.hero")}</h2>
-            <Examples onPick={send} busy={ask.isPending} />
           </div>
         ) : null}
         {messages.map(showMessage)}
@@ -284,7 +289,7 @@ export default function WebAsk() {
 
   return (
     <WebShell>
-      <WPageHead title={t("nav.ask")} subtitle={t("w.ask.subtitle")} actions={clearButton} />
+      <WPageHead title={t("nav.ask")} actions={clearButton} />
       <WColumns>
         <WMain>
           <div style={PAGE}>
@@ -301,6 +306,12 @@ export default function WebAsk() {
                 {thread}
               </div>
             </div>
+            <Examples
+              onPick={send}
+              busy={ask.isPending || chat.isPending}
+              asked={ask.variables?.text ?? null}
+              needs={needs}
+            />
             <AskComposer
               inputRef={inputRef}
               value={draft}

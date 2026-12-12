@@ -4,9 +4,10 @@
 export default {
   hi: {
     "w.shop.subtitle": "{shop} · {date}",
-    "w.shop.boardNote": "{n} खुले · नया job बोलकर, कोई form नहीं",
+    "w.shop.boardNote": "{n} खुले",
     "w.shop.lateNote": "Late: तारीख़ निकल गई और job complete नहीं हुआ",
     "w.shop.tab.open": "खुले",
+    "w.shop.tab.finished": "पूरे हुए",
     "w.shop.tab.completed_today": "आज Complete",
     "w.shop.search": "नाम, plate या नंबर खोजें",
     "w.shop.col.no": "No.",
@@ -17,9 +18,7 @@ export default {
     "w.shop.empty": "इस सूची में कोई job card नहीं है।", // not drawn
     "w.shop.noMatch": "कोई job card नहीं मिला।", // not drawn
     "w.shop.withYou": "आपके पास",
-    "w.shop.withYou.note":
-      "Assign करना सिर्फ़ जानकारी है, ताला नहीं। दुकान में कोई भी किसी job में जोड़ सकता है।",
-    "w.shop.withYou.empty": "अभी आपके पास कोई job नहीं है।", // not drawn
+    "w.shop.withYou.empty": "अभी आपका कोई job नहीं है।", // not drawn
     "w.shop.earlier": "पहले की visits · {vehicle}",
     "w.shop.earlier.date": "तारीख़",
     "w.shop.earlier.work": "काम, जैसा बोला",
@@ -56,9 +55,10 @@ export default {
   },
   en: {
     "w.shop.subtitle": "{shop} · {date}",
-    "w.shop.boardNote": "{n} open · new job by voice, no form",
+    "w.shop.boardNote": "{n} open",
     "w.shop.lateNote": "Late: the due day is before today and the job is not completed",
     "w.shop.tab.open": "Open",
+    "w.shop.tab.finished": "Finished",
     "w.shop.tab.completed_today": "Completed today",
     "w.shop.search": "Search name, plate or number",
     "w.shop.col.no": "No.",
@@ -69,9 +69,7 @@ export default {
     "w.shop.empty": "There are no job cards in this list.", // not drawn
     "w.shop.noMatch": "No job card matches.", // not drawn
     "w.shop.withYou": "With you",
-    "w.shop.withYou.note":
-      "Assignment is information, not a lock. Anyone in the shop can add to any job.",
-    "w.shop.withYou.empty": "No job is with you right now.", // not drawn
+    "w.shop.withYou.empty": "None of your jobs are open right now.", // not drawn
     "w.shop.earlier": "Earlier visits · {vehicle}",
     "w.shop.earlier.date": "Date",
     "w.shop.earlier.work": "Work, as said",

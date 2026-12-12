@@ -205,28 +205,119 @@ const costPair = (n: number) => ({
   en: `Parts cost ${n.toLocaleString("en-IN")} rupees`,
 });
 
-// Parts costs on recent seeded jobs, by job number: Imran's (before renumbering) and the shop's.
-const IMRAN_RECENT_COSTS: [number, number][] = [
-  [1, 300], // Mehta ji, geyser element
-  [2, 350], // Yadav ji, switch board
-  [6, 180], // Rao ji, MCB
-  [4, 5200], // Bose ji, inverter battery: a bought-in battery cost more than was billed (October runs at a loss)
-  [7, 2900], // Mehta ji, kitchen wiring: billed 2,400, still unpaid, and a loss
-  [10, 500], // Bose ji, two fans
-  [11, 450], // Sharma ji, regulator billed 300: a small paid loss
-  [14, 5400], // Kapadia ji, an inverter and battery billed 7,800: a big job with a healthy profit
-  [18, 1600], // Joglekar ji, DB box and wiring billed 3,500, part paid
+// Parts costs on recent seeded jobs, by job number: Imran's (before renumbering) and the shop's. Each is the list of
+// parts bought, one line each; the cost update says their sum.
+type Lines = [string, number][];
+const IMRAN_RECENT_COSTS: [number, Lines][] = [
+  [1, [["Heating element", 300]]], // Mehta ji, geyser element
+  [
+    2,
+    [
+      ["Switch board", 200],
+      ["Modular plates", 150],
+    ],
+  ], // Yadav ji
+  [6, [["MCB", 180]]], // Rao ji
+  [4, [["Inverter battery", 5200]]], // Bose ji: a bought-in battery cost more than was billed (October runs at a loss)
+  [
+    7,
+    [
+      ["Copper wire", 1900],
+      ["Switches and sockets", 1000],
+    ],
+  ], // Mehta ji, kitchen wiring: billed 2,400, still unpaid, and a loss
+  [
+    10,
+    [
+      ["Regulators", 300],
+      ["Fan fittings", 200],
+    ],
+  ], // Bose ji, two fans
+  [11, [["Fan regulator", 450]]], // Sharma ji, regulator billed 300: a small paid loss
+  [
+    14,
+    [
+      ["Inverter", 2400],
+      ["Battery", 3000],
+    ],
+  ], // Kapadia ji, billed 7,800: a big job with a healthy profit
+  [
+    18,
+    [
+      ["DB box", 900],
+      ["MCBs", 700],
+    ],
+  ], // Joglekar ji, DB box and wiring billed 3,500, part paid
 ];
-const SHOP_RECENT_COSTS: [number, number][] = [
-  [118, 600],
-  [119, 9500], // an ECU bought for a 3,200 bill (October runs at a loss)
-  [123, 1500],
-  [125, 700],
-  [127, 120],
-  [130, 1400], // a 700 job with 1,400 of parts: a loss
-  [129, 300],
-  [131, 250],
+const SHOP_RECENT_COSTS: [number, Lines][] = [
+  [118, [["Brake pads", 600]]],
+  [
+    119,
+    [
+      ["Battery", 4200],
+      ["Wiring harness", 5300],
+    ],
+  ], // a 3,200 bill with 9,500 of parts (October runs at a loss)
+  [123, [["Tyres", 1500]]],
+  [125, [["AC gas", 700]]],
+  [127, [["Spark plugs", 120]]],
+  [130, [["Silencer", 1400]]], // a 700 job with 1,400 of parts: a loss
+  [129, [["Ignition coil", 300]]],
+  [131, [["Headlight bulb", 250]]],
 ];
+
+/** The parts of an older job's cost (about 60% on the main part, the rest on a second), so the lines sum to `cost`. */
+const PARTS: Record<string, [string, string]> = {
+  "ghar ki wiring badli": ["Copper wire", "Conduit pipe"],
+  "naya fitting lagaya": ["Light fitting", "Holder"],
+  "taar badla": ["Copper wire", "Insulation tape"],
+  "MCB badla": ["MCB", "Connectors"],
+  "fuse theek kiya": ["Fuse wire", "Fuse holder"],
+  "DB box lagaya": ["DB box", "MCBs"],
+  "pankha theek kiya": ["Fan capacitor", "Bearing"],
+  "fan ka regulator badla": ["Fan regulator", "Switch"],
+  "naya ceiling fan lagaya": ["Ceiling fan", "Down rod"],
+  "geyser theek kiya": ["Heating element", "Thermostat"],
+  "cooler ki motor badli": ["Cooler motor", "Pump"],
+  "mixer theek kiya": ["Mixer jar coupler", "Carbon brushes"],
+  "switch board badla": ["Switch board", "Modular plates"],
+  "naya socket lagaya": ["Socket", "Wire"],
+  "inverter lagaya": ["Inverter", "Cables"],
+  "inverter ki battery badli": ["Inverter battery", "Terminals"],
+  "tubelight lagayi": ["LED tubelight", "Holder"],
+  "LED bulb lagaye": ["LED bulbs", "Holders"],
+  "doorbell lagayi": ["Doorbell", "Wire"],
+  "meter ki shikayat dekhi": ["Meter seal", "Wire"],
+  "brake pad badle": ["Brake pads", "Brake oil"],
+  "disc brake theek kiya": ["Disc rotor", "Caliper kit"],
+  "clutch cable badli": ["Clutch cable", "Grease"],
+  "gear box theek kiya": ["Gear set", "Gearbox oil"],
+  "battery badli": ["Battery", "Terminals"],
+  "self motor theek kiya": ["Starter brushes", "Bendix"],
+  "headlight ki wiring theek ki": ["Headlight wiring", "Relay"],
+  "chain sprocket badla": ["Chain sprocket kit", "Chain lube"],
+  "tyre badla": ["Tyre", "Tube and valve"],
+  "puncture theek kiya": ["Puncture patch", "Valve"],
+  "engine oil badla": ["Engine oil", "Oil filter"],
+  "full service kiya": ["Engine oil", "Filters"],
+  "air filter badla": ["Air filter", "Gasket"],
+  "dent nikala aur paint kiya": ["Paint", "Putty"],
+  "side glass badla": ["Side glass", "Seal"],
+  "AC gas bhari": ["AC gas", "O-rings"],
+  "horn theek kiya": ["Horn", "Relay"],
+};
+export function partLines(work: string, cost: number): Lines {
+  const names = PARTS[work];
+  if (!names) throw new Error(`seed history: no parts for "${work}"`);
+  const main = Math.round((cost * 0.6) / 10) * 10;
+  return main > 0 && main < cost
+    ? [
+        [names[0], main],
+        [names[1], cost - main],
+      ]
+    : [[names[0], cost]];
+}
+const sumOf = (lines: Lines) => lines.reduce((n, [, amount]) => n + amount, 0);
 
 export type OldJob = {
   number: number;
@@ -328,10 +419,19 @@ const one = async <T>(q: Db, sql: string, params: unknown[]): Promise<T> => {
   return row;
 };
 
+/** Cost lines under the cost update `update` of `job`. */
+async function insertCostLines(q: Db, job: number, update: number, lines: Lines): Promise<void> {
+  await insertMany(
+    q,
+    "INSERT INTO job_item (job_id, update_id, description, amount, kind)",
+    lines.map(([description, amount]) => [job, update, description, amount, "cost"]),
+  );
+}
+
 /** A cost update on an existing job, half an hour before the update that completed it, by that update's author. */
-async function addRecentCosts(q: Db, shopId: number, costs: [number, number][]): Promise<void> {
-  const rows: unknown[][] = [];
-  for (const [num, cost] of costs) {
+async function addRecentCosts(q: Db, shopId: number, costs: [number, Lines][]): Promise<void> {
+  for (const [num, lines] of costs) {
+    const cost = sumOf(lines);
     const u = await one<{ job_id: number; user_id: number; created_at: string }>(
       q,
       `SELECT up.job_id, up.user_id, up.created_at FROM job_update up JOIN job j ON j.id = up.job_id
@@ -339,22 +439,24 @@ async function addRecentCosts(q: Db, shopId: number, costs: [number, number][]):
       [shopId, num],
     );
     const when = new Date(new Date(u.created_at).getTime() - 30 * 60_000);
-    rows.push([
-      u.job_id,
-      u.user_id,
-      `saamaan ${cost} ka aaya`,
-      cost,
-      "cost",
-      "seed",
-      iso(when),
-      JSON.stringify({ transcript: costPair(cost) }),
-    ]);
+    const [update] = await insertMany(
+      q,
+      "INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, source, created_at, translations)",
+      [
+        [
+          u.job_id,
+          u.user_id,
+          `saamaan ${cost} ka aaya`,
+          cost,
+          "cost",
+          "seed",
+          iso(when),
+          JSON.stringify({ transcript: costPair(cost) }),
+        ],
+      ],
+    );
+    await insertCostLines(q, u.job_id, update as number, lines);
   }
-  await insertMany(
-    q,
-    "INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, source, created_at, translations)",
-    rows,
-  );
 }
 
 /** Adds the older jobs and their updates (a cost first, then the priced, completed update). */
@@ -384,10 +486,11 @@ async function addOldJobs(
     }),
   );
   const ups: unknown[][] = [];
+  const costOf = new Map<unknown[], { job: number; lines: Lines }>();
   jobs.forEach((j, i) => {
-    const job = ids[i];
-    if (j.cost !== null)
-      ups.push([
+    const job = ids[i] as number;
+    if (j.cost !== null) {
+      const row: unknown[] = [
         job,
         userOf(j),
         `saamaan ${j.cost} ka aaya`,
@@ -398,7 +501,10 @@ async function addOldJobs(
         null,
         at(now, j.daysAgo, j.hour, 30),
         JSON.stringify({ transcript: costPair(j.cost) }),
-      ]);
+      ];
+      ups.push(row);
+      costOf.set(row, { job, lines: partLines(j.work, j.cost) });
+    }
     ups.push([
       job,
       userOf(j),
@@ -417,11 +523,15 @@ async function addOldJobs(
   });
   // Oldest first, so that update ids follow time within the history.
   ups.sort((a, b) => String(a[8]).localeCompare(String(b[8])));
-  await insertMany(
+  const updateIds = await insertMany(
     q,
     "INSERT INTO job_update (job_id, user_id, transcript, work_done, amount, amount_kind, payment, status, created_at, translations, source)",
     ups.map((u) => [...u.slice(0, 9), u[9], "seed"]),
   );
+  for (const [i, u] of ups.entries()) {
+    const cost = costOf.get(u);
+    if (cost) await insertCostLines(q, cost.job, updateIds[i] as number, cost.lines);
+  }
   for (const id of ids) await recomputeJob(q, id);
   return ids;
 }

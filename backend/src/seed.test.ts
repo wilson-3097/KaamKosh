@@ -281,6 +281,86 @@ const NOW = new Date(CLOCKS.IST_NOON);
 const COUNTS =
   'SELECT (SELECT count(*) FROM job) AS jobs, (SELECT count(*) FROM job_update) AS ups, (SELECT count(*) FROM customer) AS custs, (SELECT count(*) FROM "user") AS users';
 
+test("a solo worker's jobs use only the solo statuses, in every world", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const solos = await soloShops();
+  const bad = await db.query(
+    `SELECT j.number, j.status FROM job j WHERE j.shop_id = ANY($1::int[]) AND j.status NOT IN ('in_progress', 'completed')
+     UNION ALL SELECT j.number, u.status FROM job_update u JOIN job j ON j.id = u.job_id
+      WHERE j.shop_id = ANY($1::int[]) AND u.status NOT IN ('in_progress', 'completed')`,
+    [solos],
+  );
+  assert.deepEqual(bad, []);
+  // the team keeps its own board, waiting for parts included
+  assert.ok((await n("SELECT count(*) AS n FROM job WHERE status = 'waiting_parts'")) > 0);
+});
+
+test("every parts cost is listed line by line, adds up to what the cost update said, and no line is test residue", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const ups = await db.query<{ id: number; amount: number; lines: number; sum: number }>(
+    `SELECT u.id, u.amount, count(i.id)::int AS lines, coalesce(sum(i.amount), 0)::int AS sum
+       FROM job_update u LEFT JOIN job_item i ON i.update_id = u.id AND i.kind = 'cost'
+      WHERE u.amount_kind = 'cost' GROUP BY u.id`,
+  );
+  assert.ok(ups.length > 100);
+  for (const u of ups) {
+    assert.ok(u.lines > 0, `cost update ${u.id} has no lines`);
+    assert.equal(u.sum, u.amount, `cost update ${u.id}`);
+  }
+  const lines = await db.query<{ description: string; amount: number; job_id: number }>(
+    "SELECT description, amount, job_id FROM job_item WHERE kind = 'cost'",
+  );
+  for (const l of lines) {
+    assert.match(
+      l.description,
+      /^[A-Z][A-Za-z -]+$/,
+      `a cost line is a name, not "${l.description}"`,
+    );
+    assert.ok(l.amount >= 10);
+  }
+  // a job never lists one part twice
+  const dup = await db.query(
+    "SELECT job_id, lower(description) FROM job_item WHERE kind = 'cost' GROUP BY 1, 2 HAVING count(*) > 1",
+  );
+  assert.deepEqual(dup, []);
+});
+
+test("a heard line that names a rupee amount names the saved one, in Hindi and in English", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const ups = await db.query<{
+    transcript: string;
+    amount: number | null;
+    translations: { transcript: { hi: string; en: string } };
+  }>("SELECT transcript, amount, translations FROM job_update WHERE amount IS NOT NULL");
+  let checked = 0;
+  for (const u of ups) {
+    const said = /(\d+)/.exec(u.transcript)?.[1];
+    if (!said) continue; // the estimates and payments said in words ("saadhe paanch hazaar")
+    checked++;
+    assert.equal(Number(said), u.amount, u.transcript);
+    assert.ok(u.translations.transcript.hi.includes(said), u.translations.transcript.hi);
+    assert.ok(
+      u.translations.transcript.en.includes((u.amount as number).toLocaleString("en-IN")),
+      u.translations.transcript.en,
+    );
+  }
+  assert.ok(checked > 100);
+});
+
+test("every job is dated within the six months before the seed day, none in the future", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const rows = await db.query<{ created_at: string }>("SELECT created_at FROM job");
+  const lo = NOW.getTime() - 184 * 86_400_000;
+  for (const r of rows) {
+    const t = new Date(r.created_at).getTime();
+    assert.ok(t >= lo && t <= NOW.getTime(), String(r.created_at));
+  }
+});
+
 test("a second seed does nothing", async () => {
   await clearAll(db);
   await seedIfEmpty(db, NOW);

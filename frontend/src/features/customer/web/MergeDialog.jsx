@@ -95,7 +95,7 @@ export default function MergeDialog({ open, onClose, customer }) {
           <WSearchField value={q} onChange={setQ} label={t("w.customer.merge.search")} />
           {!jobs.data ? (
             jobs.isError ? (
-              <FailedLine onRetry={() => jobs.refetch()} />
+              <FailedLine error={jobs.error} onRetry={() => jobs.refetch()} />
             ) : (
               <LoadingBlock height={120} />
             )

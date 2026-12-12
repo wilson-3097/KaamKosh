@@ -64,7 +64,7 @@ describe("jobs and export carry every filter", () => {
     );
     expect(result.shown).toBe(2);
     expect(result.flat).toBe(true);
-    expect(result.counts).toMatchObject({ all: 81, pending: 3, late: 0, mine: 0 });
+    expect(result.counts).toMatchObject({ all: 81, pending: 3, late: 0 });
     // a group never names a job that is not in `jobs`
     expect(result.groups[0].ids).toEqual([1, 2]);
   });
@@ -76,7 +76,7 @@ describe("jobs and export carry every filter", () => {
 });
 
 describe("say: hold and lang", () => {
-  it("lang goes with audio only, hold only when true", async () => {
+  it("lang goes with audio and with text, hold only when true", async () => {
     const audio = new Blob(["x"], { type: "audio/webm" });
     const withAudio = await sent(
       "say",
@@ -89,7 +89,7 @@ describe("say: hold and lang", () => {
       [{ screen: "jobs", source: "typed", text: "x", lang: "kn" }],
       answer(200, SAVED),
     );
-    expect(fieldsOf(typed.init.body).lang).toBeUndefined();
+    expect(fieldsOf(typed.init.body).lang).toBe("kn");
   });
 });
 

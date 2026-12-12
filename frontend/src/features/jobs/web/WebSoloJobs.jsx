@@ -1,13 +1,14 @@
 // /jobs for a solo worker on the web (en-web-imran-jobs, en-web-empty): the jobs by day, the filters
-// with counts (?filter=), the search (?q=), Export, the voice panel, Pending money and This month.
+// with counts (?filter=), the search (?q=), Export, the voice panel and This month (the owed total is plain text in the head line).
 import { useMutation } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "@/api/index.js";
+import { OfflineStrip } from "@/components/ts/r3/index.ts";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WFilterPill, WPillRow, WSearchField, WToolbar } from "@/components/ts/w/WFilters.jsx";
 import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
-import { filterSolo, soloDays, soloFilters } from "@/data/derive.js";
+import { filterSolo, pendingOf, soloFilters } from "@/data/derive.js";
 import {
   activeChips,
   allowedFor,
@@ -16,17 +17,14 @@ import {
   paramsFromFilters,
 } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
+import { owedLine, RowsSkeleton, rowsFor, useOnline } from "@/features/jobs/customerRows.tsx";
 import EmptyHero from "@/features/jobs/web/EmptyHero.jsx";
 import FilterChips from "@/features/jobs/web/FilterChips.jsx";
 import FilterPopover from "@/features/jobs/web/FilterPopover.jsx";
-import {
-  FailedLine,
-  failedWords,
-  LoadingBlock,
-  SoloTable,
-} from "@/features/jobs/web/soloTable.jsx";
+import GroupedTable from "@/features/jobs/web/GroupedTable.tsx";
+import NoJobsMatch from "@/features/jobs/web/NoJobsMatch.jsx";
+import { FailedLine, failedWords } from "@/features/jobs/web/soloTable.jsx";
 import ThisMonthCard from "@/features/jobs/web/ThisMonthCard.jsx";
-import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
@@ -37,7 +35,6 @@ import { useSession } from "@/session/index.jsx";
 
 const FILTERS = ["all", "pending", "week"];
 const SEARCH_BOX = { display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" };
-const NO_MATCH = { fontSize: "14px", color: "var(--ink-muted)" };
 const ALERT = { fontSize: "14px", fontWeight: "500", color: "var(--danger-text)" };
 const FILTER_KEY = { all: "w.solo.filter.all", pending: "pay.pending", week: "w.solo.filter.week" };
 
@@ -50,6 +47,8 @@ export default function WebSoloJobs({ now }) {
   const { lang } = useLang();
   const { me } = useSession();
   const voice = useVoice();
+  const online = useOnline();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const jobs = useJobs();
   const today = useMemo(() => now ?? new Date(), [now]);
@@ -83,12 +82,7 @@ export default function WebSoloJobs({ now }) {
   const side = (
     <WSide>
       <VoicePanel screen="jobs" />
-      {list && list.length > 0 ? (
-        <>
-          <PendingMoneyCard />
-          <ThisMonthCard />
-        </>
-      ) : null}
+      {list && list.length > 0 ? <ThisMonthCard /> : null}
     </WSide>
   );
 
@@ -113,12 +107,13 @@ export default function WebSoloJobs({ now }) {
     return (
       <WebShell>
         <WPageHead title={t("nav.jobs")} />
+        {online ? null : <OfflineStrip text={t("r3.jobs.offlineSaved")} />}
         <WColumns>
           <WMain>
             {jobs.isError ? (
-              <FailedLine onRetry={() => jobs.refetch()} />
+              <FailedLine error={jobs.error} onRetry={() => jobs.refetch()} />
             ) : (
-              <LoadingBlock height={360} />
+              <RowsSkeleton />
             )}
           </WMain>
           {side}
@@ -135,13 +130,16 @@ export default function WebSoloJobs({ now }) {
   ]
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const filtered = filterSolo(list, filter, q, today);
-  const shown = soloDays(filtered);
-  const shownCount = filtered.length;
-  const subtitle = t(list.length === 1 ? "w.solo.subtitle.one" : "w.solo.subtitle", {
-    n: list.length,
-    date: weekdayDate(lang, today),
-  });
+  // Rows come from every job, so a row's job count, Bill and Left to pay do not change with a filter.
+  // Pending means money owed (part paid too), the same rule as the numeral.
+  const pending = pendingOf(everyone);
+  counts.pending = pendingOf(list).count;
+  const filtered = filterSolo(list, filter === "pending" ? "all" : filter, q, today);
+  const rows = rowsFor(everyone, filtered, filter === "pending");
+  const shownCount = rows.reduce((n, row) => n + row.shown.length, 0);
+  const subtitle = [weekdayDate(lang, today), pending.count > 0 ? owedLine(t, pending) : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <WebShell>
@@ -166,6 +164,7 @@ export default function WebSoloJobs({ now }) {
           </>
         }
       />
+      {online ? null : <OfflineStrip text={t("r3.jobs.offlineSaved")} />}
       <WColumns>
         <WMain>
           <WToolbar>
@@ -200,7 +199,7 @@ export default function WebSoloJobs({ now }) {
           </WToolbar>
           {narrowed ? (
             <FilterChips
-              chips={activeChips(panel, me?.user)}
+              chips={activeChips(panel)}
               shown={shownCount}
               names={Object.fromEntries(customers.map((c) => [c.id, c.name]))}
               onRemove={(next) =>
@@ -208,10 +207,20 @@ export default function WebSoloJobs({ now }) {
               }
             />
           ) : null}
-          {shown.length === 0 ? (
-            <span style={NO_MATCH}>{t("w.solo.noMatch")}</span>
+          {rows.length === 0 ? (
+            <NoJobsMatch
+              q={q}
+              filter={filter === "all" ? "" : t(FILTER_KEY[filter])}
+              onClear={() => change("q", "", true)}
+            />
           ) : (
-            <SoloTable days={shown} now={today} highlightId={voice.highlightJobId ?? null} />
+            <GroupedTable
+              rows={rows}
+              mode="money"
+              from={`${location.pathname}${location.search}`}
+              highlightId={voice.highlightJobId ?? null}
+              savedBadge
+            />
           )}
         </WMain>
         {side}

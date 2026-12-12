@@ -55,7 +55,7 @@ describe("MobileAsk mic", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Hold and say" }));
     await waitFor(() => expect(screen.getByDisplayValue("kitna kamaya")).toBeTruthy());
     expect(spy).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -79,7 +79,7 @@ describe("MobileAsk mic", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Hold and say" }));
     await waitFor(() => expect(explainMic).toHaveBeenCalledTimes(1));
     expect(spy).not.toHaveBeenCalled();
     // Allow: the voice loop sets kk.micAsked and calls back.
@@ -105,7 +105,7 @@ describe("MobileAsk mic", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Hold and say" }));
     await waitFor(() => expect(explainMic).toHaveBeenCalledTimes(1));
     act(() => explainMic.mock.calls[0][0].onType());
     expect(document.activeElement?.tagName).toBe("INPUT");

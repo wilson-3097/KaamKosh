@@ -27,7 +27,7 @@ The exact types are in [`shared/types.ts`](../../shared/types.ts) (import them: 
 | `GET /api/hisaab` | Hisaab: the six insights (solo and manager) | Ready (no v2 screen yet) |
 | `POST /api/ask` | The chat: a question, typed or spoken | Ready (no v2 screen yet) |
 | `GET /api/ask` | The chat history, last 50 messages | Ready (no v2 screen yet) |
-| `POST /api/signup` | Sign-up step 1: name and mobile in, `{ sent: true }` out. The OTP is **not** in the reply (see section 33) | Ready |
+| `POST /api/signup` | Sign-up step 1: name and mobile in, `{ otp }` out (the app shows it as the test OTP); `{ sent: true }` instead when the server runs with `SHOW_OTP=false` or `SIGNUP_OTP_IN_REPLY=false` (see section 33) | Ready |
 | `POST /api/signup/verify` | Sign-up step 2: OTP checked, account made, signed in | Ready |
 | `GET /api/me/work` | My work: your own finished jobs, and the link to your Work Passport | Ready |
 | `GET /api/passport/:token` | The public Work Passport page, no login | Ready |
@@ -271,7 +271,7 @@ Response (`LoginResponse`):
 - `features`: the optional sections that are switched on. Show a header tab (such as Summary) only when its feature is listed. Today: `new_job`, `correct`, `manager`, `refresh`, `money`, `cost_request`, `hands_free`, `my_work`, `signup`, `hisaab`, `chat`. Show the sign-up links on the login screen only when `signup` is listed. A **technician's** list never has `hisaab` or `chat`: the server leaves them out, so show a tab only when its feature is in `me.features`. The list is also in `GET /api/health` (`features`), so the login screen can know before anyone signs in.
 - `shop.team_code`: the code a new person types to join this team. It is set only for a **manager** (show it in the account sheet, so Meena can tell her people); for everyone else it is `null`.
 - Errors: `401 bad_login`, `429 slow_down`, `400 bad_request`.
-- Wrong OTPs are limited: 5 a minute per number and address, 20 an hour per number (from any address) and 30 an hour per address. A number that has had 20 wrong tries answers `429 slow_down` for up to an hour, even for the right OTP; `Retry-After` says how long. The sample and judge-kit numbers (their OTPs are published) have no per-number limit, only the per-address ones. Spaces around the OTP are ignored. Limits live in the server's memory: while testing, `docker compose restart api` clears them.
+- Wrong OTPs are limited: 5 a minute per number and address, and 30 an hour per address. The 20 an hour per number (from any address) applies only when the server runs with `SHOW_OTP=false`, and only for a number that has an account; with the OTP shown (the default) there is no per-number limit. A number that has had 20 wrong tries then answers `429 slow_down` for up to an hour, even for the right OTP; `Retry-After` says how long. The sample and judge-kit numbers (their OTPs are published) have no per-number limit, only the per-address ones. Spaces around the OTP are ignored. Limits live in the server's memory: while testing, `docker compose restart api` clears them.
 
 ## 5. `GET /api/me`
 
@@ -661,7 +661,7 @@ No SMS is sent. The app shows the test OTP itself (that is the pretend part of t
 - `name`: up to 40 characters, Hindi (Devanagari) or Latin. A name typed in Devanagari is also used when someone says it by voice. It is stored as typed: `user.name` (the "English" field) comes back in Devanagari for such a user, and `user.name_hi` is the same name.
 - `mobile`: cleaned like login (spaces, hyphens, `+91`, leading `0`), ten digits.
 
-Response: `{ "otp": "7085" }`, four digits like the seeded sample logins. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 7085", and let the person type it back. It is valid for 10 minutes and is kept in the database, so a restart of the server does not lose it. Asking again for the same number gives a new OTP and cancels the old one. A wrong OTP leaves it valid for another try.
+Response: `{ "otp": "708512" }`, six digits like the seeded sample logins. **Show this OTP on the next screen (J4)**, for example as "Your OTP is 708512", and let the person type it back. It is valid for 10 minutes and is kept in the database, so a restart of the server does not lose it. Asking again for the same number gives a new OTP and cancels the old one. A wrong OTP leaves it valid for another try.
 
 Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_taken` (this number already has an account: show the login), `429 slow_down`.
 
@@ -670,19 +670,19 @@ Errors: `400 bad_request` (empty or too long name, a bad number), `409 mobile_ta
 For a solo worker:
 
 ```json
-{ "mobile": "9111111111", "otp": "7085", "kind": "solo", "trade": "electrician" }
+{ "mobile": "9111111111", "otp": "708512", "kind": "solo", "trade": "electrician" }
 ```
 
 For someone joining a team (J5):
 
 ```json
-{ "mobile": "9111111111", "otp": "7085", "kind": "team", "team_code": "2ZGLRB" }
+{ "mobile": "9111111111", "otp": "708512", "kind": "team", "team_code": "2ZGLRB" }
 ```
 
 For someone starting a team (the same screen, no code typed):
 
 ```json
-{ "mobile": "9111111111", "otp": "7085", "kind": "team", "trade": "electrician" }
+{ "mobile": "9111111111", "otp": "708512", "kind": "team", "trade": "electrician" }
 ```
 
 - `kind`: `solo` makes a new one-person shop named after the person. `team` with a `team_code` makes the person a **technician** of the team whose code was typed. `team` with **no** `team_code` (absent, empty or blank) **starts a new team**: the person is its **manager**, the shop is named after them, and the answer's `shop.team_code` is the code their people type to join.
@@ -1046,11 +1046,11 @@ Code: `backend/src/routes/jobFilters.ts`; tests: `jobFilters.test.ts`. The desig
 
 ## 33. Sign-up OTP out of the reply (29 Nov)
 
-`POST /api/signup` now answers `{ "sent": true }`. The code is stored for the verify step and written to the server log (`sign-up OTP issued`, with the last four digits of the number); no SMS is wired yet, so the person running a test reads it from the log (on Cloud Run: Logs Explorer). A server started with `SIGNUP_OTP_IN_REPLY=true` still answers `{ otp }`: the automated tests and the local mock use that; the deployed link never sets it.
+`POST /api/signup` answers `{ "otp" }` (the pretend OTP) unless the server hides the code (`SHOW_OTP=false`, or `SHOW_OTP` unset with `NODE_ENV=production`) or runs with `SIGNUP_OTP_IN_REPLY=false`; then it answers `{ "sent": true }` and the code is not in the reply. The code is stored for the verify step; the server log (`sign-up OTP issued`) records only the last four digits of the number, not the code, and no SMS is wired yet, so SHOW_OTP=false needs an SMS sender first. The automated tests and the local mock set `SIGNUP_OTP_IN_REPLY=true`.
 
 Frontend: the sign-up OTP page shows the amber "test OTP" box only when the reply carried one, and otherwise passes the typed code on; the API checks it at `POST /api/signup/verify`. The design's "fake OTP" box belongs to demo servers only.
 
-**Still needed before strangers can sign up:** a real way to deliver the code (an SMS provider). Until then only people who can read the server log can create accounts.
+**Still needed before strangers can sign up:** a real way to deliver the code (an SMS provider). Until then the code cannot be delivered to anyone with SHOW_OTP=false.
 
 ---
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
-import type { Auth } from "../routes/auth.ts";
+import { type Auth, sessionIdOf } from "../routes/auth.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 import { claim, readLastChange, release, runSentence, runUndo, type SayInput } from "./pipeline.ts";
 
@@ -15,13 +15,18 @@ async function session(kit: Kit, mobile: string, otp: string): Promise<Session> 
   const row = (
     await kit.db.query<{ user_id: number; shop_id: number; role: Auth["role"] }>(
       `SELECT s.user_id, u.shop_id, u.role FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.id = $1`,
-      [token],
+      [sessionIdOf(token)],
     )
   )[0];
   if (!row) throw new Error("no session");
   return {
-    token,
-    auth: { sessionId: token, userId: row.user_id, shopId: row.shop_id, role: row.role },
+    token: sessionIdOf(token),
+    auth: {
+      sessionId: sessionIdOf(token),
+      userId: row.user_id,
+      shopId: row.shop_id,
+      role: row.role,
+    },
     deps: { db: kit.db, now: () => new Date(kit.clock.get()), env: {}, fetch },
   };
 }
@@ -44,9 +49,9 @@ async function say(s: Session, text: string, extra: Partial<SayInput> = {}): Pro
 }
 
 type Cred = readonly [string, string];
-const RAJU: Cred = ["9000000003", "3333"];
-const MEENA: Cred = ["9000000002", "2222"];
-const IMRAN: Cred = ["9000000001", "1111"];
+const RAJU: Cred = ["9000000003", "333333"];
+const MEENA: Cred = ["9000000002", "222222"];
+const IMRAN: Cred = ["9000000001", "111111"];
 const WORK = "Sharma ji ki Swift, naye brake pad laga diye, pandrah sau rupaye, gaadi de di.";
 const count = async (kit: Kit) =>
   (

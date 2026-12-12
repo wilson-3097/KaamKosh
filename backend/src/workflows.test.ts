@@ -20,9 +20,9 @@ after(closeTestDb);
 const hiEn = (l: { hi: string; en: string }) => ({ hi: l.hi, en: l.en });
 
 const S = (n: number) => SAMPLES[n - 1] as (typeof SAMPLES)[number];
-const IMRAN = ["9000000001", "1111"] as const;
-const RAJU = ["9000000003", "3333"] as const;
-const MEENA = ["9000000002", "2222"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const RAJU = ["9000000003", "333333"] as const;
+const MEENA = ["9000000002", "222222"] as const;
 const script = (s: (typeof SAMPLES)[number], deva: boolean) => (deva ? s.deva : s.latin);
 
 /** `boss`: read the shop's money as its manager does; a technician is never told it. */
@@ -40,7 +40,10 @@ async function pageOf(
   number: number,
   boss = false,
 ): Promise<{ id: number; detail: JobDetail }> {
-  const id = (await jobsOf(kit, token)).find((j) => j.number === number)?.id as number;
+  // a technician's list holds only their own jobs: a job not on it is looked up on the manager's
+  const own = (await jobsOf(kit, token)).find((j) => j.number === number);
+  const id = (own ?? (await jobsOf(kit, token, true)).find((j) => j.number === number))
+    ?.id as number;
   const r = await kit.app.inject({
     method: "GET",
     url: `/api/jobs/${id}`,
@@ -133,7 +136,8 @@ test("Money: an estimate, a charge that completes, then a payment", async () => 
 test("W3: one update lands on the right job each way", async () => {
   const kit = await makeKit();
   const t = await kit.login(...RAJU);
-  const list = await jobsOf(kit, t);
+  // the whole shop's list is the manager's: a technician's holds only the jobs they are involved in
+  const list = await jobsOf(kit, await kit.login(...MEENA));
   const id = (n: number) => list.find((j) => j.number === n)?.id as number;
   const latest = async (n: number) => (await pageOf(kit, t, n)).detail.timeline[0]?.transcript;
 
@@ -166,7 +170,6 @@ test("D1: reply 12 comes whole and in its two parts", async () => {
 test("Cards carry what the v2 screens draw: notes, old amounts, job rows, history marks, doubt", async () => {
   const kit = await makeKit();
   const raju = await kit.login(...RAJU);
-  const salim = await kit.login(...SALIM);
   const meena = await kit.login(...MEENA);
 
   // D1: the matching jobs, with the full job for their rows.
@@ -198,7 +201,7 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
 
   // C6: history rows carry when, who, and the update's marks.
   await kit.say(raju, { text: S(4).latin });
-  const c6 = await kit.say(salim, { text: S(3).latin });
+  const c6 = await kit.say(meena, { text: S(3).latin });
   assert.equal(c6.card?.kind, "answer");
   if (c6.card?.kind === "answer") {
     assert.equal(c6.card.about?.kind, "history");
@@ -211,15 +214,22 @@ test("Cards carry what the v2 screens draw: notes, old amounts, job rows, histor
   }
 
   // D5: replies 3 to 5 come apart from the box as well as in the reply.
-  const d5 = await kit.say(raju, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
-  assert.equal(d5.card?.kind === "saved" && d5.card.note?.en, "Two amounts heard.");
+  // two sums taken with nothing to tell them apart: the work saves, no amount is kept on a guess (money guard, 8 Dec)
+  const d5 = await kit.say(raju, {
+    text: "Sharma ji ki Swift, brake pad badla, 500 liye, 800 liye",
+  });
+  assert.equal(
+    d5.card?.kind === "saved" && d5.card.note?.en,
+    "Amount not understood. Say it again.",
+  );
   assert.equal(d5.card?.kind === "saved" && d5.card.old_amount, null);
   const plain = await kit.say(raju, { text: "Sharma ji ki Swift, kaam chalu hai" });
   assert.equal(plain.card?.kind === "saved" && plain.card.note, null);
 
   // G5: a corrected amount keeps the old one for the struck-through figure.
   const g5 = await kit.say(meena, { text: "Nahi, job 141 ka amount 1300 hai" });
-  assert.equal(g5.card?.kind === "saved" && g5.card.old_amount, 500);
+  // (job 141's amount from before: the D5 sentence above kept no amount)
+  assert.equal(g5.card?.kind === "saved" && g5.card.old_amount, 1500);
 
   // H2: the OK is a one-line done card with Undo; count and jobs are what got the OK.
   const h2 = await kit.say(meena, { text: S(10).latin });
@@ -249,12 +259,10 @@ test("W6: several fit, nothing fits, no open job, two amounts", async () => {
     before,
   );
   const two = await kit.say(t, { text: "Sharma ji ki Swift, 500 liye, 800 liye" });
-  assert.match(two.reply?.en ?? "", /Two amounts heard\.$/);
+  // two sums taken with nothing to tell them apart: the work saves, no amount is guessed (money guard, 8 Dec)
+  assert.equal(two.reply?.en, "Not understood. Nothing was saved.");
   const j = (await jobsOf(kit, t, true)).find((x) => x.number === 141);
-  assert.deepEqual(
-    [j?.total, j?.payment],
-    [0, "received"].map((x, i) => (i === 0 ? 500 : x)),
-  );
+  assert.equal(j?.total, 0);
 });
 
 // ---------------------------------------------------------------- W8: new job by voice (P1 item 1)
@@ -442,7 +450,7 @@ test("W8: a new job with nothing named asks for the name; undo removes a new job
 
 // ---------------------------------------------------------------- W9: correction (P1 item 2)
 
-const SALIM = ["9000000004", "4444"] as const;
+const SALIM = ["9000000004", "444444"] as const;
 const patch = (kit: Kit, token: string, id: number, body: Record<string, unknown>) =>
   kit.app.inject({
     method: "PATCH",
@@ -670,7 +678,7 @@ test("W9: a misheard name is fixed by typing, logged, and undone", async () => {
     { field: "vehicle", value: "x" },
   ])
     assert.equal((await patch(kit, t, id, bad)).statusCode, 400, JSON.stringify(bad));
-  const judge = await kit.login("9000020001", "7201");
+  const judge = await kit.login("9000020001", "720001");
   assert.equal((await patch(kit, judge, id, { ...body, client_id: "e3" })).statusCode, 404);
 });
 
@@ -878,14 +886,14 @@ test("two sessions of Imran: an undo in one leaves the other's save", async () =
 test("Isolation: a save in a judge kit changes nothing elsewhere, and a team job id is a 404 there", async () => {
   const kit = await makeKit({ seed: "all" });
   const team = await kit.login(...RAJU);
-  const judge = await kit.login("9000020001", "7201");
+  const judge = await kit.login("9000020001", "720001");
   const teamBefore = JSON.stringify(await jobsOf(kit, team));
   await kit.say(judge, { text: S(5).latin });
   assert.equal(JSON.stringify(await jobsOf(kit, team)), teamBefore);
   const teamJob = (await jobsOf(kit, team))[0]?.id;
   const r = await kit.sayRaw(judge, { text: "kaam chalu", screen: "job", job_id: String(teamJob) });
   assert.equal(r.status, 404);
-  const judge2 = await kit.login("9000020002", "7202");
+  const judge2 = await kit.login("9000020002", "720002");
   assert.equal((await jobsOf(kit, judge2)).find((j) => j.number === 141)?.status, "new");
 });
 
@@ -894,9 +902,9 @@ test("Midnight: a save at 23:59 is today's, and at 00:01 job 140 is overdue", as
   const t = await kit.login(...RAJU);
   const r = await kit.say(t, { text: S(5).latin });
   assert.equal(r.card?.kind === "saved" && r.card.job.overdue, false);
-  assert.equal((await jobsOf(kit, t)).find((j) => j.number === 140)?.overdue, false);
+  assert.equal((await jobsOf(kit, t, true)).find((j) => j.number === 140)?.overdue, false);
   kit.clock.set(IST_0001);
-  assert.equal((await jobsOf(kit, t)).find((j) => j.number === 140)?.overdue, true);
+  assert.equal((await jobsOf(kit, t, true)).find((j) => j.number === 140)?.overdue, true);
 });
 
 // ---------------------------------------------------------------- W10: manager (P1 item 3)
@@ -1241,18 +1249,19 @@ test("W12: a payment said for an old job, or tapped on a confirmed one, lands on
   const shop = await kit.say(raju, { text: "Verma ji ki Activa, 750 rupaye mile" });
   assert.equal(shop.reply?.en, "Saved on job 124 (Verma ji, Activa): payment note.");
 
-  // A technician may still note a payment on a confirmed job, by tap too.
+  // A technician may note a payment by voice, but not mark it received by tap: that is the manager's.
   await kit.say(raju, { text: "job 133, 1500 rupaye baaki" });
   await kit.say(meena, { text: S(10).latin });
   const id = (await jobsOf(kit, raju)).find((j) => j.number === 133)?.id as number;
   const tapped = await tapJob(kit, raju, `/api/jobs/${id}/payment`, "c1");
-  assert.equal(tapped.body?.card?.kind === "saved" && tapped.body.card.job.confirmed, true);
-  assert.equal((await jobsOf(kit, meena)).find((j) => j.number === 133)?.payment, "received");
+  assert.equal(tapped.body?.card?.kind, "error");
+  assert.equal(tapped.body?.reply?.en, "Only the manager can do this.");
+  assert.equal((await jobsOf(kit, meena)).find((j) => j.number === 133)?.payment, "pending");
 });
 
 // ---------------------------------------------------------------- W13: cost requests (P1 item 6)
 
-const DEEPAK = ["9000000005", "5555"] as const;
+const DEEPAK = ["9000000005", "555555"] as const;
 
 test("W13: a need with an estimate is a request; only the manager answers it, once, and work never waits", async () => {
   const kit = await makeKit();
@@ -1354,7 +1363,7 @@ test("W13: a need with an estimate is a request; only the manager answers it, on
 test("'All good' and the payment tap stay in their shop; a pending job with no amount is paid too", async () => {
   const kit = await makeKit({ seed: "all" });
   const meena = await kit.login(...MEENA);
-  const judge = await kit.login("9000030001", "7301"); // a judge kit's Meena: a shop of her own
+  const judge = await kit.login("9000030001", "730001"); // a judge kit's Meena: a shop of her own
   assert.equal(
     (await tapJob(kit, meena, "/api/jobs/confirm", "i1")).body?.reply?.en,
     "2 jobs confirmed.",
@@ -1592,7 +1601,7 @@ test("W14: in the cancel window only an undo or a correction counts; anything el
   const w = { in_cancel_window: "true" };
   await kit.say(t, { text: S(4).latin });
   const before = (await pageOf(kit, t, 141)).detail.timeline.length;
-  const on139 = (await pageOf(kit, t, 139)).detail.timeline.length;
+  const on139 = (await pageOf(kit, t, 139, true)).detail.timeline.length;
 
   const dropped = await kit.say(t, {
     ...w,
@@ -1602,7 +1611,7 @@ test("W14: in the cancel window only an undo or a correction counts; anything el
   assert.deepEqual([dropped.reply, dropped.card, dropped.intent], [null, null, "ignored"]);
   const again = await kit.say(t, { ...w, text: "something else", client_id: "cw1" });
   assert.deepEqual(again, dropped, "a replay returns the stored response");
-  assert.equal((await pageOf(kit, t, 139)).detail.timeline.length, on139, "nothing saved");
+  assert.equal((await pageOf(kit, t, 139, true)).detail.timeline.length, on139, "nothing saved");
 
   const fixed = await kit.say(t, {
     ...w,

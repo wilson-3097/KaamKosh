@@ -206,6 +206,11 @@ export const removed = (job) =>
     `जॉब ${job.number}${whoHiOf(job) ? ` (${whoHiOf(job)})` : ""} हटा दिया। वापस लाने के लिए undo बोलिए।`,
     `Job ${job.number}${whoOf(job) ? ` (${whoOf(job)})` : ""} removed. Say undo to bring it back.`,
   );
+export const removedMany = (n) =>
+  L(
+    `${n} जॉब हटा दिए। वापस लाने के लिए undo बोलिए।`,
+    `${n} jobs removed. Say undo to bring them back.`,
+  );
 export const jobBack = () => L("जॉब वापस आ गया।", "The job is back.");
 /** A job given to a technician, or (no name) taken back. */
 export const assigned = (job, name) =>

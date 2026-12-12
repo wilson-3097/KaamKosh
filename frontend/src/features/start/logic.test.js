@@ -67,7 +67,7 @@ describe("normaliseTeamCode", () => {
 });
 
 describe("verifySignup", () => {
-  const form = { mobile: "9000000001", otp: "1111", kind: "solo" };
+  const form = { mobile: "9000000001", otp: "111111", kind: "solo" };
   const apiWith = (verify, login) => ({ signupVerify: vi.fn(verify), login: vi.fn(login) });
 
   it("opens the account in one call", async () => {
@@ -96,7 +96,7 @@ describe("verifySignup", () => {
       async () => ({ token: "from-login" }),
     );
     expect(await verifySignup(api, form)).toEqual({ ok: true, response: { token: "from-login" } });
-    expect(api.login).toHaveBeenCalledWith({ mobile: "9000000001", otp: "1111" });
+    expect(api.login).toHaveBeenCalledWith({ mobile: "9000000001", otp: "111111" });
   });
 
   it("shows a passing failure of that login as itself", async () => {

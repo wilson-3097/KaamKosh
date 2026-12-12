@@ -835,9 +835,9 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
   );
   jobIds.set(n, dalalJob);
   const dalalCosts: [string, number][] = [
-    ["fan", 400],
-    ["geyser", 1800],
-    ["switch", 60],
+    ["Fan", 400],
+    ["Geyser", 1800],
+    ["Switch", 60],
   ];
   const dalalCost = dalalCosts.reduce((sum, [, c]) => sum + c, 0);
   const costUpdate = await insertId(
@@ -894,7 +894,8 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
       needs: "inverter",
       amount: 5500,
       kind: "estimate",
-      status: "waiting_parts",
+      // A solo worker has no team status board: an open job is "in progress" (waiting_parts is the team's word).
+      status: "in_progress",
     },
     {
       job: first + 2,

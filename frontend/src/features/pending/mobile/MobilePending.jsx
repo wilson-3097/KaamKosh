@@ -76,7 +76,7 @@ export default function MobilePending() {
               title={[job.customer || t("reply.noCustomer"), team ? job.vehicle : null]
                 .filter(Boolean)
                 .join(" · ")}
-              dateText={weekdayDate(lang, job.completed_at ?? job.at)}
+              dateText={weekdayDate(lang, job.completed_at ?? (job.created_at || job.at))}
               busy={paid.isPending && paid.variables === job.id}
               disabled={paid.isPending}
               onPaid={(id) => paid.mutate(id)}

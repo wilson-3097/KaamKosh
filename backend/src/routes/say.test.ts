@@ -5,6 +5,7 @@ import { MAX_AUDIO_BYTES, MODEL_COOL_MS } from "../config.ts";
 import { emptyUnderstood, type Understood } from "../say/types.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 import { addDays, istDay } from "../time.ts";
+import { sessionIdOf } from "./auth.ts";
 
 after(closeTestDb);
 
@@ -16,7 +17,7 @@ const body = (r: { body: unknown }) => r.body as SayResponse;
 
 test("Imran's work line is saved and answered", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const r = await kit.sayRaw(token, { text: IMRAN_LINE });
   assert.equal(r.status, 200);
   assert.equal(
@@ -29,7 +30,7 @@ test("Imran's work line is saved and answered", async () => {
 
 test("the same request again replays byte for byte and saves once", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const before = await jobCount(kit);
   const send = () => {
     const boundary = "xx";
@@ -59,8 +60,8 @@ test("the same request again replays byte for byte and saves once", async () => 
 
 test("the same client id from another session is a separate request", async () => {
   const kit = await makeKit();
-  const a = await kit.login("9000000001", "1111");
-  const b = await kit.login("9000000001", "1111");
+  const a = await kit.login("9000000001", "111111");
+  const b = await kit.login("9000000001", "111111");
   const before = await jobCount(kit);
   await kit.sayRaw(a, { client_id: "dup", text: IMRAN_LINE });
   await kit.sayRaw(b, { client_id: "dup", text: IMRAN_LINE });
@@ -75,15 +76,16 @@ test("the same client id from another session is a separate request", async () =
 
 test("a row with no response is 409 while young, and the request runs once it is old", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
+  const sid = sessionIdOf(token);
   const uid = (
-    await kit.db.query<{ user_id: number }>("SELECT user_id FROM session WHERE id = $1", [token])
+    await kit.db.query<{ user_id: number }>("SELECT user_id FROM session WHERE id = $1", [sid])
   )[0]?.user_id;
   const put = (secondsOld: number) =>
     kit.db.query(
       `INSERT INTO request_log (session_id, client_id, user_id, created_at) VALUES ($1, 'slow', $2, $3)
        ON CONFLICT (session_id, client_id) DO UPDATE SET created_at = EXCLUDED.created_at`,
-      [token, uid, new Date(new Date(kit.clock.get()).getTime() - secondsOld * 1000).toISOString()],
+      [sid, uid, new Date(new Date(kit.clock.get()).getTime() - secondsOld * 1000).toISOString()],
     );
   await put(5);
   const busy = await kit.sayRaw(token, { client_id: "slow", text: IMRAN_LINE });
@@ -94,7 +96,7 @@ test("a row with no response is 409 while young, and the request runs once it is
 
 test("a malformed request is a 400", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const audio = { bytes: new Uint8Array(2000), type: "audio/webm", name: "a.webm" };
   const cases: [string, Record<string, string>, typeof audio | undefined][] = [
     ["no client_id", { client_id: "" }, undefined],
@@ -121,7 +123,7 @@ test("a malformed request is a 400", async () => {
 
 test("every screen an app says things on is accepted: the Summary and My work mics too", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   for (const screen of ["jobs", "home", "summary", "mywork"]) {
     const r = await kit.sayRaw(token, { screen, text: "Sharma ji ke yahan pehle kya kiya tha?" });
     assert.equal(r.status, 200, screen);
@@ -130,7 +132,7 @@ test("every screen an app says things on is accepted: the Summary and My work mi
 
 test("text length: 300 Devanagari characters pass, 301 are too large", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   assert.equal((await kit.sayRaw(token, { text: "अ".repeat(300) })).status, 200);
   const big = await kit.sayRaw(token, { text: "अ".repeat(301) });
   assert.deepEqual([big.status, big.body], [413, { error: "too_large" }]);
@@ -138,7 +140,7 @@ test("text length: 300 Devanagari characters pass, 301 are too large", async () 
 
 test("a JSON body is a 400", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const res = await kit.app.inject({
     method: "POST",
     url: "/api/say",
@@ -150,7 +152,7 @@ test("a JSON body is a 400", async () => {
 
 test("audio with no speech key is reply 23, whatever the codec parameters", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const bytes = new Uint8Array(2000);
   for (const type of ["audio/webm", "audio/webm;codecs=opus", "audio/mp4", "audio/wav"]) {
     const r = await kit.sayRaw(token, {}, { bytes, type, name: "a.webm" });
@@ -183,7 +185,7 @@ test("no token is 401", async () => {
 
 test("the Undo button: once, and a second press has nothing to remove", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   await kit.sayRaw(token, { text: IMRAN_LINE });
   const undo = (client_id: string) =>
     kit.app.inject({
@@ -218,7 +220,7 @@ test("the Undo button: once, and a second press has nothing to remove", async ()
 
 test("a save, then logout: the log goes with the session, the job stays", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const before = await jobCount(kit);
   await kit.sayRaw(token, { text: IMRAN_LINE });
   const out = await kit.app.inject({
@@ -233,7 +235,7 @@ test("a save, then logout: the log goes with the session, the job stays", async 
 
 test("ten copies sent at once save once", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const before = await jobCount(kit);
   const all = await Promise.all(
     Array.from({ length: 10 }, () => kit.sayRaw(token, { client_id: "burst", text: IMRAN_LINE })),
@@ -247,7 +249,7 @@ test("ten copies sent at once save once", async () => {
 
 test("a failure before saving releases the claim, so Retry runs", async () => {
   const kit = await makeKit();
-  const token = await kit.login("9000000003", "3333");
+  const token = await kit.login("9000000003", "333333");
   const bad = await kit.sayRaw(token, {
     client_id: "r1",
     screen: "job",
@@ -309,7 +311,7 @@ async function imranRef(kit: Kit): Promise<string> {
 
 test("a spoken sentence is saved like a typed one, and the timings are recorded", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const ref = await imranRef(kit);
   kit.respond((url) =>
     isSpeech(url)
@@ -331,7 +333,7 @@ test("a spoken sentence is saved like a typed one, and the timings are recorded"
 
 test("D1: the model's pairs are stored with the update and shown in both scripts; a bad side falls back to the raw text", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const ref = await imranRef(kit);
   const pairs = (workHi: string) => ({
     transcript: {
@@ -384,7 +386,7 @@ test("D1: the model's pairs are stored with the update and shown in both scripts
 
 test("a failed speech call is reply 22 with Retry, and the same id runs again", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(() => json({}, 500));
   const a = await kit.sayRaw(token, { client_id: "same", source: "voice" }, AUDIO);
   assert.equal(body(a).reply?.en, "No network.");
@@ -398,7 +400,7 @@ test("a failed speech call is reply 22 with Retry, and the same id runs again", 
 
 test("nothing heard is reply 20, and replays", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(() => json({ transcript: "" }));
   const a = await kit.sayRaw(token, { client_id: "quiet", source: "voice" }, AUDIO);
   assert.equal(body(a).reply?.en, "Nothing heard. Hold the phone closer.");
@@ -409,7 +411,7 @@ test("nothing heard is reply 20, and replays", async () => {
 
 test("rubbish from the model: the rules parser saves it", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond((url) =>
     isSpeech(url)
       ? json({ transcript: IMRAN_LINE })
@@ -424,7 +426,7 @@ test("rubbish from the model: the rules parser saves it", async () => {
 
 test("an amount the model got wrong is replaced by the one amount the rules read (real Groq run, 29 Nov)", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const ref = await imranRef(kit);
   kit.respond((url) =>
     isSpeech(url)
@@ -438,7 +440,7 @@ test("an amount the model got wrong is replaced by the one amount the rules read
 
 test("only the speech key: no model call", async () => {
   const kit = await makeKit({ env: { SARVAM_API_KEY: "s" } });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(() => json({ transcript: IMRAN_LINE }));
   const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
   assert.equal(body(r).mode.nlu, "rules");
@@ -451,7 +453,7 @@ test("only the speech key: no model call", async () => {
 
 test("only the model key: audio is reply 23, typed text goes to the model", async () => {
   const kit = await makeKit({ env: { GEMINI_API_KEY: "l" } });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   assert.equal(
     body(await kit.sayRaw(token, {}, AUDIO)).reply?.en,
     "No microphone here. Type instead.",
@@ -468,7 +470,7 @@ test("only the model key: audio is reply 23, typed text goes to the model", asyn
 
 test("'hata do' by voice with both keys is one call: speech only", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   await kit.sayRaw(token, { text: IMRAN_LINE });
   kit.calls.length = 0;
   kit.respond(() => json({ transcript: "hata do" }));
@@ -477,9 +479,20 @@ test("'hata do' by voice with both keys is one call: speech only", async () => {
   assert.equal(kit.calls.length, 1);
 });
 
+test("stop listening by voice is a client control and never reaches the job parser", async () => {
+  const kit = await makeKit({ env: KEYS });
+  const token = await kit.login("9000000001", "111111");
+  const before = await jobCount(kit);
+  kit.respond(() => json({ transcript: "stop listening" }));
+  const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
+  assert.equal(body(r).control, "stop_listening");
+  assert.equal(body(r).intent, "control");
+  assert.equal((await jobCount(kit)) - before, 0);
+});
+
 test("a 402 from speech is reply 23 with no Retry, and the mic is gone for ten minutes", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(() => json({}, 402));
   const r = await kit.sayRaw(token, { source: "voice" }, AUDIO);
   assert.equal(body(r).reply?.en, "No microphone here. Type instead.");
@@ -505,8 +518,8 @@ test("a 402 from speech is reply 23 with no Retry, and the mic is gone for ten m
 
 test("data that changes during the speech call is what the answer reflects", async () => {
   const kit = await makeKit({ env: { SARVAM_API_KEY: "s" } });
-  const raju = await kit.login("9000000003", "3333");
-  const salim = await kit.login("9000000004", "4444");
+  const raju = await kit.login("9000000003", "333333");
+  const salim = await kit.login("9000000004", "444444");
   const id = (
     await kit.db.query<{ id: number }>(
       "SELECT id FROM job WHERE number = 141 AND shop_id = (SELECT id FROM shop WHERE kind = 'team' LIMIT 1)",
@@ -550,7 +563,7 @@ function reading(target: Record<string, unknown>, intent = "update_job") {
 
 test("finding 1: a job the model picked but nobody named is asked about, never saved to", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const splendor = await refOf(kit, "Splendor"); // Khan sahab's, job 139: nothing of it is said
   const activa = await refOf(kit, "Activa"); // Verma ji's: no open job
   const before = await updates(kit);
@@ -567,7 +580,7 @@ test("finding 1: a job the model picked but nobody named is asked about, never s
 
 test("finding 1: the manager's OK never goes to a job the model picked but nobody named", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const meena = await kit.login("9000000002", "2222");
+  const meena = await kit.login("9000000002", "222222");
   const dzire = await refOf(kit, "Dzire"); // Dubey ji's job 133 awaits the OK
   kit.respond(() => modelReads(reading({ named: true, ref: dzire }, "confirm_jobs")));
   // not "wala theek hai": the rules read that command themselves and the model is never asked
@@ -600,7 +613,7 @@ const me = async (kit: Kit, token: string) =>
 test("finding 6: a 402 or 401 from the model switches it off for ten minutes; a failed call is not counted", async () => {
   for (const status of [402, 401]) {
     const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-    const raju = await kit.login("9000000003", "3333");
+    const raju = await kit.login("9000000003", "333333");
     kit.respond(() => json({}, 500));
     await kit.say(raju, { text: LINE });
     assert.equal(await usage(kit), 0, "a 500 is not counted");
@@ -624,7 +637,7 @@ test("finding 6: a 402 or 401 from the model switches it off for ten minutes; a 
 
 test("finding 7: a voice retry at the cap returns the stored response, not reply 23", async () => {
   const kit = await makeKit({ env: { SARVAM_API_KEY: "s" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   kit.respond(() => json({ transcript: IMRAN_LINE }));
   const first = await kit.sayRaw(imran, { client_id: "v1", source: "voice" }, AUDIO);
   assert.equal(body(first).card?.kind, "saved");
@@ -643,7 +656,7 @@ test("finding 7: a voice retry at the cap returns the stored response, not reply
 
 test("finding 8: two customers fit on a solo account: reply 12 with the matches, nothing saved", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const refs = await kit.db.query<{ ref: string }>(
     "SELECT 'c' || id AS ref FROM customer WHERE name IN ('Sharma ji', 'Gupta ji') ORDER BY name",
   );
@@ -659,7 +672,7 @@ test("finding 8: two customers fit on a solo account: reply 12 with the matches,
 
 test("solo job page: the page's customer among what the model read is the customer saved under", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const refs = await kit.db.query<{ ref: string; job: number }>(
     `SELECT 'c' || c.id AS ref, max(j.id)::int AS job FROM customer c JOIN job j ON j.customer_id = c.id
       WHERE c.name IN ('Gupta ji', 'Sharma ji') GROUP BY c.id, c.name ORDER BY c.name`,
@@ -682,7 +695,7 @@ test("solo job page: the page's customer among what the model read is the custom
 // path start a second Gupta ji (docs/product/design-decisions.md, 28 Nov).
 test("Gupta ji's place reads dukaan / दुकान, and 'dukaan' said finds him, by rules and by the model", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const customers = async () =>
     (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM customer"))[0]?.n as number;
   const before = await customers();
@@ -713,7 +726,7 @@ test("Gupta ji's place reads dukaan / दुकान, and 'dukaan' said finds h
 
 test("P1 item 10, the model path: its parts_cost saves a cost row when the rules find it, and the rules' replaces a wrong one", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   const text = "Naya MCB lagaya, MCB 180 ka aaya, saadhe char sau liye";
   const reading = (parts_cost: number) =>
     modelSays(
@@ -749,7 +762,7 @@ test("P1 item 10, the model path: its parts_cost saves a cost row when the rules
 
 test("P1 item 7: silence in the cancel window says nothing, and the window's audio never reaches the model", async () => {
   const kit = await makeKit({ env: { ...KEYS } });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond((url) => (isSpeech(url) ? json({ transcript: "" }) : modelSays(understood())));
   const quiet = body(await kit.sayRaw(token, { source: "voice", in_cancel_window: "true" }, AUDIO));
   assert.deepEqual([quiet.reply, quiet.card, quiet.intent], [null, null, "ignored"]);
@@ -767,7 +780,7 @@ test("P1 item 7: silence in the cancel window says nothing, and the window's aud
 
 test("P1 item 7: a spoken answer sends the stored sentence to the model, not the answer", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "llm-test" } });
-  const token = await kit.login("9000000003", "3333");
+  const token = await kit.login("9000000003", "333333");
   kit.respond(() => modelSays({ not: "the shape" })); // refused: the rules read it
   const sentence = "Sharma ji ki gaadi, kaam chalu";
   assert.equal(body(await kit.sayRaw(token, { text: sentence })).reply?.en, "Which job?");
@@ -798,14 +811,14 @@ const change = (r: SayResponse, field: string) =>
 
 test("a Hisaab question with the model on is read by the rules: the chat opens, no model call, nothing counted", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l", GEMINI_API_KEY: "g" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   // both real models answered this with a count of open jobs
   const r = await kit.say(imran, { text: "Is mahine kitna kamaya?" });
   assert.equal(r.intent, "ask_hisaab");
   assert.deepEqual(r.card, { kind: "open_chat", text: "Is mahine kitna kamaya?" });
   assert.equal(kit.calls.length, 0);
   assert.equal(await usage(kit), 0);
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const t = await kit.say(raju, { text: "Is mahine kitna kamaya?" });
   assert.equal(t.card?.kind, "error", "a technician has no chat");
   assert.equal(kit.calls.length, 0);
@@ -813,8 +826,8 @@ test("a Hisaab question with the model on is read by the rules: the chat opens, 
 
 test("a count and the manager's 'sab theek hai' are read by the rules too: no model call", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
-  const meena = await kit.login("9000000002", "2222");
+  const raju = await kit.login("9000000003", "333333");
+  const meena = await kit.login("9000000002", "222222");
   const count = await kit.say(raju, { text: "Kitne job open hain?" });
   assert.equal(count.intent, "ask_count");
   const ok = await kit.say(meena, { text: "Sab theek hai" });
@@ -825,7 +838,7 @@ test("a count and the manager's 'sab theek hai' are read by the rules too: no mo
 
 test("a model that took no words from a new job gets the complaint from the rules (the real Groq left it out)", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const text = "Verma ji ki Activa, self start nahi ho raha, naya job";
   kit.respond(() => modelSays(fromModel("new_job", { named: true, customer_said: "Verma ji" })));
   const r = await kit.say(raju, { text });
@@ -837,7 +850,7 @@ test("a model that took no words from a new job gets the complaint from the rule
 
 test("a model that took the amount but not the finding or the need gets both from the rules (the real Groq, on Devanagari)", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const swift = await refOf(kit, "Swift");
   const text = "शर्मा जी की स्विफ्ट में अगले ब्रेक पैड घिस गए हैं, नए लगाने पड़ेंगे, पंद्रह सौ का खर्चा है।";
   kit.respond(() =>
@@ -860,7 +873,7 @@ test("a model that took the amount but not the finding or the need gets both fro
 
 test("a model that gave up on a sentence the rules can read leaves it to the rules", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   kit.respond(() => modelSays(fromModel("unknown", {})));
   const r = await kit.say(raju, { text: `Sharma ji ki Swift, ${LINE}` });
   assert.equal(r.card?.kind, "saved");
@@ -869,7 +882,7 @@ test("a model that gave up on a sentence the rules can read leaves it to the rul
 
 test("Groq rate-limited: Gemini reads the sentence, the next one goes straight to Gemini, and the mode stays model", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "groq-test", GEMINI_API_KEY: "gemini-test" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const swift = await refOf(kit, "Swift");
   const text = `Sharma ji ki Swift, ${LINE}`;
   kit.respond((url) =>
@@ -900,7 +913,7 @@ test("Groq rate-limited: Gemini reads the sentence, the next one goes straight t
 
 test("both providers refuse us: the rules save the sentence, and the mode says rules until one is back", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l", GEMINI_API_KEY: "g" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   kit.respond(() => json({}, 401));
   const r = await kit.say(raju, { text: `Sharma ji ki Swift, ${LINE}` });
   assert.equal(r.card?.kind, "saved", "the rules answered");
@@ -912,7 +925,7 @@ test("both providers refuse us: the rules save the sentence, and the mode says r
 
 test("a model that files the problem as the complaint of an update: it is saved as the finding, as the rules save it (real Groq and Gemini)", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const ref = await imranRef(kit);
   kit.respond(() =>
     modelSays(
@@ -976,7 +989,7 @@ async function priceThenPay(
 
 test("solo, rules: a payment line after a priced line settles that job, on its page or by the customer's name", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const base = await soloEarned(kit, imran);
   const a = await priceThenPay(
     kit,
@@ -999,7 +1012,7 @@ test("solo, rules: a payment line after a priced line settles that job, on its p
 
 test("solo, model: a customer the model names is found again by the payment line, paid or pending", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const base = await soloEarned(kit, imran);
   const read = (name: string, fields: Record<string, unknown>) =>
     modelReads({
@@ -1035,8 +1048,8 @@ test("solo, model: a customer the model names is found again by the payment line
 // R1 #1, #2 (28 Nov review), through the whole app: what a small model made of a work sentence by calling it a command.
 test("a model that reads a work sentence as a command changes no record it was not asked about", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const meena = await kit.login("9000000002", "2222");
-  const raju = await kit.login("9000000003", "3333");
+  const meena = await kit.login("9000000002", "222222");
+  const raju = await kit.login("9000000003", "333333");
   const waiting = async () =>
     (
       await kit.db.query<{ n: number }>(
@@ -1097,7 +1110,7 @@ test("a model that reads a work sentence as a command changes no record it was n
 // the two apart. The said place is saved with the new customer, and the next sentence finds him by it.
 test("solo: a new customer with a known name is saved with the place that was said, and found again by it", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const named = async (place: string) =>
     (
       await kit.db.query<{ id: number }>(
@@ -1153,7 +1166,7 @@ test("solo: a new customer with a known name is saved with the place that was sa
 // beside it, as a solo shop's does.
 test("team shop: a new customer is saved with the place that was said, with a vehicle and without", async () => {
   const kit = await makeKit({ env: { LLM_API_KEY: "l" } });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const placeOf = async (name: string) =>
     (
       await kit.db.query<{ place: string | null }>(
@@ -1185,8 +1198,8 @@ test("team shop: a new customer is saved with the place that was said, with a ve
 
 // ---------------------------------------------------------------- voice-first plan, Phase 1a: commands are not work
 
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 const jobIdOf = async (kit: Kit, number: number) =>
   (
     await kit.db.query<{ id: number }>(
@@ -1464,7 +1477,7 @@ test("review: an undo of a schedule works on a job whose newest update is a deci
 
 test("review: a solo worker's 'kal shaam tak deni hai' on a job page gives that job its due day", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const id = (
     await kit.db.query<{ id: number }>(
       `SELECT id FROM job WHERE shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000001') ORDER BY id DESC LIMIT 1`,
@@ -1496,7 +1509,7 @@ test("review: 'yeh job Raju ko dedo' gives the job to Raju", async () => {
 
 test("review: a solo worker's 'Gupta ji ka kaam kal tak dena hai' gives that customer's open job its due day", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   // the seed's solo jobs are all completed: reopen Gupta ji's newest one
   const gupta = (
     await kit.db.query<{ id: number }>(
@@ -1533,7 +1546,7 @@ test("an accounts question in plain English opens the chat like the Hinglish one
 
 test("a job said with priced tasks is stored as line items, with the total, and an undo removes them", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, {
     text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
   });
@@ -1579,7 +1592,7 @@ test("a job said with priced tasks is stored as line items, with the total, and 
 
 test("a visit time said with a new job is saved on it, with the day", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, { text: "naya job Michael, TV ki repair, kal subah 10 baje" });
   assert.equal(r.card?.kind, "saved");
   const id = r.card?.kind === "saved" ? r.card.job.id : 0;
@@ -1595,7 +1608,7 @@ test("a visit time said with a new job is saved on it, with the day", async () =
 
 test("correcting the amount of a priced job hides items that no longer add up; an undo brings them back", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, {
     text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
   });
@@ -1621,7 +1634,7 @@ test("correcting the amount of a priced job hides items that no longer add up; a
 
 test("'500 liye, 200 baaki' saves a bill of 700 with 500 paid and 200 due, and an undo takes both back", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, { text: "Sharma ji ka MCB badla, 500 liye, 200 baaki" });
   assert.equal(r.card?.kind, "saved");
   const id = r.card?.kind === "saved" ? r.card.job.id : 0;
@@ -1645,7 +1658,7 @@ test("'500 liye, 200 baaki' saves a bill of 700 with 500 paid and 200 due, and a
 
 test("the same bill said again at hand-over adds nothing, and a discount lowers the bill", async () => {
   const kit = await makeKit();
-  const meena = await kit.login("9000000002", "2222");
+  const meena = await kit.login("9000000002", "222222");
   const total = async () =>
     Number(
       (
@@ -1669,7 +1682,7 @@ test("the same bill said again at hand-over adds nothing, and a discount lowers 
 
 test("'Michael ke ghar ...' (a capitalised name, no ji) makes Michael the customer", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, {
     text: "Michael ke ghar TV ke 1000, fans ke 500, tube light ke 200 lagenge",
   });
@@ -1678,7 +1691,7 @@ test("'Michael ke ghar ...' (a capitalised name, no ji) makes Michael the custom
 
 test("'TV repair 1000, fan 500, advance 300' is a bill of 1500 with 300 received and 1200 due, in two tasks", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const r = await kit.say(imran, {
     text: "Michael ke ghar TV repair 1000, fan 500, advance 300",
   });
@@ -1708,7 +1721,7 @@ test("'TV repair 1000, fan 500, advance 300' is a bill of 1500 with 300 received
 
 test("a spoken sentence leaves its exact words and the engine that heard them in the trace; Whisper hears when Sarvam fails", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(() => json({ transcript: IMRAN_LINE }));
   await kit.sayRaw(token, { source: "voice" }, AUDIO);
   kit.respond((url) =>
@@ -1728,7 +1741,7 @@ test("a spoken sentence leaves its exact words and the engine that heard them in
 
 test("a solo discount lowers that customer's newest bill, and an advance with work is not a charge (29 Nov, real run)", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const say = (text: string) => kit.say(imran, { text });
   await say("Gupta ji ke yahan tubelight lagayi, 400 rupaye");
   const off = await say("Gupta ji ka 100 kam kiye");
@@ -1748,7 +1761,7 @@ test("a solo discount lowers that customer's newest bill, and an advance with wo
 
 test("a solo customer's bill after an advance lands on the advance's job, so the due is the bill less the advance (29 Nov, real run)", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   await kit.say(imran, { text: "Sethi ji ne 5000 advance diya" });
   const r = await kit.say(imran, { text: "Sethi ji ka kaam ho gaya, bill 7500" });
   assert.equal(r.card?.kind, "saved");
@@ -1762,7 +1775,7 @@ test("a solo customer's bill after an advance lands on the advance's job, so the
 
 test("a solo 'bill 3000 tha, galti se 2400 likha' edits that customer's job instead of making a new one (29 Nov)", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   await kit.say(imran, { text: "Verma ji ke yahan switchboard badla, 2400 rupaye" });
   const before = (await kit.db.query<{ n: number }>("SELECT count(*)::int AS n FROM job"))[0]?.n;
   const r = await kit.say(imran, {
@@ -1783,7 +1796,7 @@ test("a solo 'bill 3000 tha, galti se 2400 likha' edits that customer's job inst
 
 test("a solo 'hata do' and 'amount N kar do' reach the named customer's newest job, and bare filler makes no job (29 Nov)", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const jobs = async () =>
     (
       await kit.db.query<{ n: number }>(
@@ -1804,7 +1817,7 @@ test("a solo 'hata do' and 'amount N kar do' reach the named customer's newest j
 
 test("a solo lone 'baaki 1200' for a customer who owes is a note, not a second bill; for a new customer it is a debt entry (29 Nov)", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   await kit.say(imran, { text: "Tiwari ji ke yahan wiring ka kaam, 4200 total, 3000 mile" });
   const count = async (name: string) =>
     (

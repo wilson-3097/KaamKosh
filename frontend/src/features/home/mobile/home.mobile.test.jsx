@@ -25,6 +25,8 @@ vi.mock("@/features/bill/mobile/BillSheet.jsx", () => ({
 }));
 
 beforeEach(async () => {
+  // Reduced motion: the count-ups show their final figure at once.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   freshWorld();
   setMockDelay(0);
   const { token: _token, ...me } = await loginAs("meena");
@@ -70,14 +72,14 @@ describe("MobileHome", () => {
     const strip = document.querySelector("[data-part=today]");
     expect(
       [...strip.querySelectorAll("[data-cell]")].map((c) => c.getAttribute("data-cell")),
-    ).toEqual(["done", "earned", "pending"]);
+    ).toEqual(["done", "earned", "pending", "approve"]);
     expect(strip.textContent).toContain(money(brief.pending_total));
     expect(document.querySelector("[data-tile]")).toBeNull();
     expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
   });
 
-  it("the waiting card counts the jobs, shows each one's payment, and has no per-row OK", async () => {
+  it("the waiting card counts the jobs, shows each one's payment, and a check on each row", async () => {
     show("/home");
     const summary = await api.summary();
     const n = summary.to_confirm.length;
@@ -85,15 +87,29 @@ describe("MobileHome", () => {
       "[data-part=awaiting]",
     );
     expect(card.querySelectorAll("[data-job]")).toHaveLength(n);
-    expect(within(card).queryByRole("button", { name: "OK" })).toBeNull();
-    expect(within(card).getByRole("button", { name: `Confirm all (${n})` })).toBeTruthy();
+    expect(within(card).getAllByRole("button", { name: "Confirm" })).toHaveLength(n);
+    expect(within(card).getByRole("button", { name: `Confirm all ${n}` })).toBeTruthy();
+  });
+
+  it("the check on a row confirms that job only", async () => {
+    const present = vi.fn();
+    show("/home", { voice: { present } });
+    const one = vi.spyOn(api, "confirmJob");
+    const all = vi.spyOn(api, "confirmAll");
+    const row = (await screen.findAllByRole("button", { name: "Confirm" }))[0].closest(
+      "[data-job]",
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(present).toHaveBeenCalled());
+    expect(one).toHaveBeenCalledWith(Number(row.getAttribute("data-job")));
+    expect(all).not.toHaveBeenCalled();
   });
 
   it("Confirm all confirms everything and shows the answer", async () => {
     const present = vi.fn();
     show("/home", { voice: { present } });
     const spy = vi.spyOn(api, "confirmAll");
-    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \d+$/ }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -103,9 +119,9 @@ describe("MobileHome", () => {
     vi.spyOn(api, "confirmAll").mockRejectedValue(
       Object.assign(new Error("x"), { code: "network" }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \(/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Confirm all \d+$/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
-    expect(screen.getByRole("button", { name: /^Confirm all \(/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Confirm all \d+$/ })).toBeTruthy();
   });
 
   it("OK on a cost request approves it", async () => {
@@ -117,7 +133,7 @@ describe("MobileHome", () => {
       return found;
     });
     const spy = vi.spyOn(api, "decide");
-    fireEvent.click(within(card).getByRole("button", { name: "OK" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith(Number(card.getAttribute("data-update")), {
       decision: "yes",
@@ -131,7 +147,7 @@ describe("MobileHome", () => {
       expect(found).toBeTruthy();
       return found;
     });
-    fireEvent.click(within(card).getByRole("link", { name: "No" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Send back" }));
     const where = (await screen.findByTestId("where")).textContent;
     expect(where).toContain("/jobs/");
     expect(where).toContain(`"decide":${card.getAttribute("data-update")}`);
@@ -168,7 +184,6 @@ describe("MobileHome", () => {
     const brief = await api.brief();
     const list = await api.jobs({ payment: "due", sort: "due_high" });
     const card = (await screen.findByText("Pending money")).closest("[data-part=owed]");
-    expect(card.textContent).toContain("Most owed first");
     expect(card.textContent).toContain(money(brief.pending_total));
     expect(card.textContent).toContain(`${list.shown} job`);
     const rows = [...card.querySelectorAll("[data-owed]")];
@@ -206,7 +221,7 @@ describe("MobileHome", () => {
 
   it("speaks Hindi as the Hindi artboard words it", async () => {
     show("/home", { lang: "hi" });
-    expect(await screen.findByRole("button", { name: /^सब confirm करें \(/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^सभी \d+ confirm करें$/ })).toBeTruthy();
     expect(screen.getByText("सारे job card")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "याद दिलाएँ" }).length).toBeGreaterThan(0);
   });
@@ -220,7 +235,11 @@ describe("MobileTileList", () => {
     expect(await screen.findByRole("heading", { name: `Late · ${n}` })).toBeTruthy();
     expect(screen.getByText("Due day has passed and the job is not completed.")).toBeTruthy();
     expect(document.querySelectorAll("[data-job][data-late=true]")).toHaveLength(n);
-    expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/home");
+    expect(
+      within(document.querySelector("main"))
+        .getByRole("link", { name: "Home" })
+        .getAttribute("href"),
+    ).toBe("/home");
   });
 
   it("the parts list shows the jobs that wait for parts", async () => {

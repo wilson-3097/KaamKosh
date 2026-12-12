@@ -30,7 +30,7 @@ for (const [fix, held] of [
 ] as const) {
   test(`after a held save: "${fix}" (${held ? "held too" : "at once"}) makes 700 into 1,200`, async () => {
     const kit = await makeKit({ seed: "all" });
-    const t = await kit.login("9000000001", "1111");
+    const t = await kit.login("9000000001", "111111");
     const r = await kit.say(t, {
       text: "Iqbal ji ke ghar ceiling fan lagaya, 700 liye",
       hold: "true",

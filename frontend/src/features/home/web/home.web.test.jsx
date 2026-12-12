@@ -25,6 +25,8 @@ vi.mock("@/features/bill/web/BillDialog.jsx", () => ({
 }));
 
 beforeEach(async () => {
+  // Reduced motion: the count-ups show their final figure at once.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
   freshWorld();
   setMockDelay(0);
   const { token: _token, ...me } = await loginAs("meena");
@@ -64,13 +66,15 @@ describe("WebHome", () => {
   it("draws the title, the brief with the greeting, four figures and their links", async () => {
     show(<WebHome />);
     const brief = await api.brief();
-    expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Meena$/ }),
+    ).toBeTruthy();
     const strip = await waitFor(() => {
       const found = document.querySelector("[data-part=brief]");
       expect(found?.textContent).toContain(brief.line.en);
       return found;
     });
-    expect(strip.textContent).toMatch(/^Good (morning|afternoon|evening), Meena\. /);
+    expect(strip.textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+\. /);
     for (const label of ["Done today", "Billed today", "Pending", "To approve"]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
@@ -78,7 +82,7 @@ describe("WebHome", () => {
     const pending = screen.getByRole("link", { name: /^Pending/ });
     expect(pending.getAttribute("href")).toBe("/jobs?payment=due&sort=due_high");
     expect(pending.textContent).toContain(money(brief.pending_total));
-    expect(screen.getByRole("link", { name: "All job cards" }).getAttribute("href")).toBe("/jobs");
+    expect(screen.getByRole("button", { name: "All job cards" })).toBeTruthy();
     expect(screen.getByLabelText("Voice")).toBeTruthy();
   });
 
@@ -92,7 +96,7 @@ describe("WebHome", () => {
     for (const box of screen.getAllByRole("checkbox", { name: "Select" })) {
       expect(box.checked).toBe(true);
     }
-    expect(screen.getByRole("button", { name: `Confirm all (${rows.length})` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Confirm all ${rows.length}` })).toBeTruthy();
   });
 
   it("Confirm on a row confirms that job and shows the answer", async () => {
@@ -111,7 +115,7 @@ describe("WebHome", () => {
     show(<WebHome />, { voice: { present } });
     const rows = await awaitingRows();
     const all = vi.spyOn(api, "confirmAll");
-    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm all ${rows.length}` }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(all).toHaveBeenCalledTimes(1);
   });
@@ -123,7 +127,7 @@ describe("WebHome", () => {
     expect(rows.length).toBeGreaterThan(1);
     const [first, ...rest] = rows;
     fireEvent.click(within(first).getByRole("checkbox"));
-    const button = screen.getByRole("button", { name: `Confirm all (${rest.length})` });
+    const button = screen.getByRole("button", { name: `Confirm all ${rest.length}` });
     const all = vi.spyOn(api, "confirmAll");
     const one = vi.spyOn(api, "confirmJob");
     fireEvent.click(button);
@@ -138,7 +142,7 @@ describe("WebHome", () => {
     show(<WebHome />);
     const rows = await awaitingRows();
     for (const row of rows) fireEvent.click(within(row).getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Confirm all (0)" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Confirm all 0" }).disabled).toBe(true);
   });
 
   it("every button waits while a confirm is on its way, then a failure is said", async () => {
@@ -151,7 +155,7 @@ describe("WebHome", () => {
           fail = () => reject(net());
         }),
     );
-    fireEvent.click(screen.getByRole("button", { name: `Confirm all (${rows.length})` }));
+    fireEvent.click(screen.getByRole("button", { name: `Confirm all ${rows.length}` }));
     await waitFor(() =>
       expect(within(rows[0]).getByRole("button", { name: "Confirm" }).disabled).toBe(true),
     );
@@ -166,7 +170,7 @@ describe("WebHome", () => {
     show(<WebHome />, { voice: { present } });
     const [row] = await requestRows();
     const spy = vi.spyOn(api, "decide");
-    fireEvent.click(within(row).getByRole("button", { name: "OK" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith(Number(row.getAttribute("data-request")), {
       decision: "yes",
@@ -177,7 +181,7 @@ describe("WebHome", () => {
   it("No opens the reason menu on its first reason; Escape closes it and gives focus back", async () => {
     show(<WebHome />);
     const [row] = await requestRows();
-    const no = within(row).getByRole("button", { name: "No" });
+    const no = within(row).getByRole("button", { name: "Send back" });
     fireEvent.click(no);
     const menu = await screen.findByRole("menu", { name: "Why not?" });
     const items = within(menu).getAllByRole("menuitem");
@@ -200,7 +204,7 @@ describe("WebHome", () => {
   it("a press outside closes the reason menu, and No toggles it", async () => {
     show(<WebHome />);
     const [row] = await requestRows();
-    const no = within(row).getByRole("button", { name: "No" });
+    const no = within(row).getByRole("button", { name: "Send back" });
     fireEvent.click(no);
     await screen.findByRole("menu");
     fireEvent.pointerDown(document.body);
@@ -217,7 +221,7 @@ describe("WebHome", () => {
     const [row] = await requestRows();
     const id = Number(row.getAttribute("data-request"));
     const spy = vi.spyOn(api, "decide");
-    fireEvent.click(within(row).getByRole("button", { name: "No" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Send back" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Amount is wrong" }));
     await waitFor(() => expect(present).toHaveBeenCalled());
     expect(spy).toHaveBeenCalledWith(id, { decision: "no", reason: "wrong_amount" });
@@ -228,7 +232,7 @@ describe("WebHome", () => {
     show(<WebHome />);
     const [row] = await requestRows();
     vi.spyOn(api, "decide").mockRejectedValue(net());
-    fireEvent.click(within(row).getByRole("button", { name: "OK" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Approve" }));
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
   });
 
@@ -278,8 +282,8 @@ describe("WebHome", () => {
   it("speaks Hindi as the Hindi artboard words it", async () => {
     show(<WebHome />, { lang: "hi" });
     expect(await screen.findByText("मंज़ूरी के लिए पूरे हुए काम", { selector: "span" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^सब confirm करें \(/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "सारे job card" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^सभी \d+ confirm करें$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "सारे job card" })).toBeTruthy();
     expect(screen.getByText("आज की team")).toBeTruthy();
     expect((await screen.findAllByRole("button", { name: "याद दिलाएँ" })).length).toBeGreaterThan(0);
   });
@@ -300,11 +304,11 @@ describe("WebHome", () => {
     show(<WebHome />);
     const [row] = await requestRows();
     vi.spyOn(api, "decide").mockReturnValue(new Promise(() => {}));
-    fireEvent.click(within(row).getByRole("button", { name: "OK" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Approve" }));
     await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "No" }).disabled).toBe(true),
+      expect(within(row).getByRole("button", { name: "Send back" }).disabled).toBe(true),
     );
-    for (const button of screen.getAllByRole("button", { name: /^(No|OK)$/ })) {
+    for (const button of screen.getAllByRole("button", { name: /^(Send back|Approve)$/ })) {
       expect(button.disabled).toBe(true);
     }
     for (const box of screen.getAllByRole("checkbox")) expect(box.disabled).toBe(true);
@@ -313,10 +317,10 @@ describe("WebHome", () => {
   it("picking a reason does not drop the keyboard focus on the page", async () => {
     show(<WebHome />);
     const [row] = await requestRows();
-    fireEvent.click(within(row).getByRole("button", { name: "No" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Send back" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Not needed" }));
     await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "No" }).disabled).toBe(false),
+      expect(within(row).getByRole("button", { name: "Send back" }).disabled).toBe(false),
     );
     expect(document.activeElement).not.toBe(document.body);
   });
@@ -343,7 +347,7 @@ describe("WebHome", () => {
   it("words the reasons in Hindi", async () => {
     show(<WebHome />, { lang: "hi" });
     const [row] = await requestRows();
-    fireEvent.click(within(row).getByRole("button", { name: "नहीं" }));
+    fireEvent.click(within(row).getByRole("button", { name: "वापस भेजें" }));
     const menu = await screen.findByRole("menu");
     expect(
       within(menu)
@@ -356,7 +360,7 @@ describe("WebHome", () => {
     vi.spyOn(api, "summary").mockRejectedValue(net());
     show(<WebHome />);
     const alert = await screen.findAllByRole("alert");
-    expect(alert[0].textContent).toContain("Could not load this.");
+    expect(alert[0].textContent).toContain("Can't reach the server. Check your connection.");
     vi.restoreAllMocks();
     fireEvent.click(within(alert[0]).getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Finished jobs to approve")).toBeTruthy();

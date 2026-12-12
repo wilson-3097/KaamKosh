@@ -53,7 +53,14 @@ function show({ lang = "en", path = "/jobs?view=table" } = {}) {
 
 const where = () => screen.getByTestId("where").textContent;
 const rows = () => [...document.querySelectorAll("tr[data-job]")].map((r) => r.dataset.job);
-const loaded = () => waitFor(() => expect(rows().length).toBeGreaterThan(0));
+// Customers with several jobs come folded: open every one so the jobs are in the page.
+const loaded = async () => {
+  await waitFor(() =>
+    expect(document.querySelectorAll("tr[data-job], tr[data-row]").length).toBeGreaterThan(0),
+  );
+  for (const group of document.querySelectorAll('tr[aria-expanded="false"]'))
+    fireEvent.click(group);
+};
 const dialog = () => screen.getByRole("dialog", { name: "Filter" });
 const open = () => fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
 const category = (name) =>
@@ -193,36 +200,26 @@ describe("the manager's filters", () => {
 describe("the technician's filters", () => {
   beforeEach(() => loginAsPerson("raju"));
 
-  it("has Status, When and Mine only, no money rows, no Export, no Amount column", async () => {
+  it("has Status and When only: no money rows, no Export, no money columns", async () => {
     show({ path: "/jobs" });
     await loaded();
     open();
     expect(within(dialog()).getByText("Status")).toBeTruthy();
     expect(within(dialog()).getByText("When")).toBeTruthy();
-    category("Mine only");
-    expect(within(dialog()).getByRole("checkbox", { name: "Mine only" })).toBeTruthy();
-    expect(
-      within(dialog()).getByText("Money and customer filters are the manager’s."),
-    ).toBeTruthy();
     for (const label of ["Payment", "Given to", "Sort", "More"]) {
       expect(within(dialog()).queryByText(label)).toBeNull();
     }
     expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: /Total|Still due/ })).toBeNull();
-    expect(screen.getByRole("columnheader", { name: "Latest" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: /Bill|Left to pay|Profit/ })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Customer and work" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Place" })).toBeTruthy();
   });
 
-  it("ticks Mine only into ?assignee=me and counts it on the button", async () => {
-    show({ path: "/jobs?tab=all" });
+  it("drops an assignee filter written into the address", async () => {
+    show({ path: "/jobs?assignee=me" });
     await loaded();
-    open();
-    category("Mine only");
-    tick("Mine only");
-    apply();
-    expect(where()).toContain("assignee=me");
-    expect(where()).toContain("tab=all");
-    expect(screen.getByRole("button", { name: /^Filter · 1/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove Mine only" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 
   it("drops a money filter written into the address", async () => {

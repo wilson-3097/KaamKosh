@@ -1,8 +1,10 @@
 // The Hands-free switch of the voice area, on the phone dock (light) and the web panel (dark): on, the app
 // listens for "Hey KaamKosh" and takes the next sentence with no tap. Draws nothing where the voice context
 // has no hands-free (a screen without a voice loop).
+import { useEffect, useRef } from "react";
 import { HelpBulb } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { handsNeedsAction, handsStatusKey } from "@/features/voice/handsWords.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 
@@ -32,15 +34,64 @@ const KNOB = {
 };
 const DOT = { flex: "none", width: "8px", height: "8px", borderRadius: "999px" };
 
-/** The words under the switch: what it hears now, or why it is not available. */
-function statusKey(hf) {
-  if (!hf.available) return hf.reason === "blocked" ? "voice.hf.blocked" : "voice.hf.unsupported";
-  if (hf.error === "denied") return "voice.hf.denied";
-  if (hf.error) return "voice.hf.failed";
-  if (!hf.on) return "voice.hf.hint";
-  if (hf.mode === "cancel") return "voice.hf.cancel";
-  if (hf.mode === "wake") return hf.listening ? "voice.hf.listening" : "voice.hf.starting";
-  return "voice.hf.busy";
+const statusKey = handsStatusKey;
+// True while the browser really listens for the wake phrase.
+const isLive = (hf) =>
+  hf.on &&
+  hf.available &&
+  (hf.state ? hf.state === "listening" : hf.mode === "wake" && hf.listening);
+// The switch's tap: while it is on and needs something (the microphone, a retry) it tries again; it never switches off then.
+// A blocked mic or a dead listener cannot be fixed by a retry here: the tap then switches off.
+const tapSwitch = (hf) => {
+  const retryable =
+    hf.on && hf.retry && handsNeedsAction(hf) && (hf.state !== "error" || hf.available);
+  return retryable ? hf.retry() : hf.set(!hf.on);
+};
+const ACTION = {
+  fontSize: "14px",
+  color: "var(--primary)",
+  textAlign: "left",
+  padding: "0",
+  textDecoration: "underline",
+};
+
+/**
+ * What the person can do about an error: Retry (the focus goes there when it appears) and Turn off. The words of a
+ * blocked microphone say where to allow it. Draws nothing for any other state.
+ */
+function ErrorActions({ hf, t, style }) {
+  const retry = useRef(null);
+  const shown = hf.on && hf.state === "error";
+  const canRetry = Boolean(hf.available);
+  useEffect(() => {
+    if (shown && canRetry) retry.current?.focus();
+  }, [shown, canRetry]);
+  if (!shown) return null;
+  return (
+    <span style={{ display: "inline-flex", gap: "16px", ...style }}>
+      {canRetry ? (
+        <button
+          ref={retry}
+          type="button"
+          className="kk-btn-reset"
+          data-hands-retry=""
+          onClick={() => hf.retry?.()}
+          style={ACTION}
+        >
+          {t("voice.hf.retry")}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className="kk-btn-reset"
+        data-hands-off=""
+        onClick={() => hf.set(false)}
+        style={ACTION}
+      >
+        {t("voice.hf.turnOff")}
+      </button>
+    </span>
+  );
 }
 
 // The phone dock's compact switch: a 44px round icon toggle (an ear: it listens for "Hey KaamKosh").
@@ -63,8 +114,8 @@ const CORNER_DOT = { ...DOT, position: "absolute", top: "6px", right: "6px" };
  * listening dot. Its words go in the dock's hint line through HandsFreeStatus.
  */
 function CompactToggle({ hf, t }) {
-  const on = hf.on && hf.available;
-  const live = on && hf.mode === "wake" && hf.listening;
+  const on = hf.on;
+  const live = isLive(hf);
   return (
     <button
       type="button"
@@ -72,16 +123,17 @@ function CompactToggle({ hf, t }) {
       aria-checked={on}
       aria-label={t("voice.hf.label")}
       title={`${t("voice.hf.label")}: ${t(statusKey(hf))}`}
-      disabled={!hf.available}
-      onClick={() => hf.set(!hf.on)}
+      disabled={!hf.available && !hf.on}
+      onClick={() => tapSwitch(hf)}
       data-hands-free=""
+      data-hands-state={hf.state}
       className="kk-btn-reset"
       style={{
         ...ROUND,
         border: on ? "1px solid var(--primary-line)" : "1px solid var(--line)",
         background: on ? "var(--primary-soft)" : "var(--surface)",
-        opacity: hf.available ? 1 : 0.5,
-        cursor: hf.available ? "pointer" : "not-allowed",
+        opacity: hf.available || hf.on ? 1 : 0.5,
+        cursor: hf.available || hf.on ? "pointer" : "not-allowed",
       }}
     >
       <Icon
@@ -109,24 +161,34 @@ function CompactToggle({ hf, t }) {
 export function HandsFreeStatus({ style, fallback }) {
   const t = useT();
   const hf = useVoice().handsFree;
-  const quiet = !hf || (hf.available && !hf.on && !hf.error) || hf.reason === "unsupported";
+  // Off and fine: the page's hint shows. Not available in this browser: the reason shows, as visible text.
+  const quiet = !hf || (hf.available && !hf.on && !hf.error);
   if (quiet) return <div style={style}>{fallback}</div>;
-  if (hf.on && hf.error === "denied") {
+  if (hf.on && (hf.error === "denied" || hf.state === "needs_permission")) {
     // The browser needs a tap before it opens the microphone.
     return (
       <button
         type="button"
         className="kk-btn-reset"
-        onClick={() => hf.set(true)}
+        data-hands-retry=""
+        onClick={() => (hf.retry ? hf.retry() : hf.set(true))}
         style={{ ...style, color: "var(--primary)", padding: "0", width: "100%" }}
       >
         {t(statusKey(hf))}
       </button>
     );
   }
+  if (hf.on && hf.disclosure && hf.state !== "error") {
+    return (
+      <span role="status" data-hands-disclosure="" style={style}>
+        {t("voice.hf.disclosure")}
+      </span>
+    );
+  }
   return (
-    <span role="status" style={style}>
+    <span role="status" data-hands-state={hf.state} style={style}>
       {t(statusKey(hf))}
+      <ErrorActions hf={hf} t={t} style={{ marginLeft: "12px" }} />
     </span>
   );
 }
@@ -141,28 +203,29 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
       <>
         <HelpBulb text={t("help.handsfree")} />
         <CompactToggle hf={hf} t={t} />
+        {hf.docked === false ? <ErrorActions hf={hf} t={t} style={{ marginLeft: "8px" }} /> : null}
       </>
     );
   }
   const c = TONES[tone];
-  const live = hf.on && hf.available && hf.mode === "wake" && hf.listening;
+  const live = isLive(hf);
   return (
-    <div style={ROW} data-hands-free="">
+    <div style={ROW} data-hands-free="" data-hands-state={hf.state}>
       <button
         type="button"
         role="switch"
-        aria-checked={hf.on && hf.available}
+        aria-checked={hf.on}
         aria-label={t("voice.hf.label")}
-        disabled={!hf.available}
-        onClick={() => hf.set(!hf.on)}
+        disabled={!hf.available && !hf.on}
+        onClick={() => tapSwitch(hf)}
         style={{
           ...TRACK,
-          background: hf.on && hf.available ? "var(--primary)" : c.off,
-          opacity: hf.available ? 1 : 0.5,
-          cursor: hf.available ? "pointer" : "not-allowed",
+          background: hf.on ? "var(--primary)" : c.off,
+          opacity: hf.available || hf.on ? 1 : 0.5,
+          cursor: hf.available || hf.on ? "pointer" : "not-allowed",
         }}
       >
-        <span style={{ ...KNOB, left: hf.on && hf.available ? "19px" : "3px" }} />
+        <span style={{ ...KNOB, left: hf.on ? "19px" : "3px" }} />
       </button>
       <div style={{ display: "flex", flexDirection: "column", minWidth: "0", lineHeight: "1.25" }}>
         <span style={{ fontSize: "15px", fontWeight: "600", color: c.ink }}>
@@ -180,21 +243,32 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
             />
           ) : null}
         </span>
-        {hf.on && hf.error === "denied" ? (
+        {hf.on && (hf.error === "denied" || hf.state === "needs_permission") ? (
           // The browser needs a tap before it opens the microphone.
           <button
             type="button"
             className="kk-btn-reset"
-            onClick={() => hf.set(true)}
-            style={{ fontSize: "14px", color: "var(--primary)", textAlign: "left", padding: "0" }}
+            data-hands-retry=""
+            onClick={() => (hf.retry ? hf.retry() : hf.set(true))}
+            style={ACTION}
           >
             {t(statusKey(hf))}
           </button>
-        ) : (
+        ) : hf.available && !hf.on && !hf.error ? null : (
+          // Off and fine: the switch says it all.
           <span role="status" style={{ fontSize: "14px", color: c.muted }}>
             {t(statusKey(hf))}
           </span>
         )}
+        {hf.on && hf.reason === "blocked" ? (
+          <span style={{ fontSize: "13px", color: c.muted }}>{t("voice.hf.blockedHint")}</span>
+        ) : null}
+        <ErrorActions hf={hf} t={t} />
+        {hf.on && hf.disclosure ? (
+          <span data-hands-disclosure="" style={{ fontSize: "13px", color: c.muted }}>
+            {t("voice.hf.disclosure")}
+          </span>
+        ) : null}
       </div>
     </div>
   );

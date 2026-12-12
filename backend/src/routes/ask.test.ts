@@ -7,9 +7,9 @@ import { closeTestDb, IST_NOON, type Kit, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const;
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 const KEY = { LLM_API_KEY: "llm-test" };
 
 async function askRaw(kit: Kit, token: string, text: string, clientId: string = randomUUID()) {
@@ -453,6 +453,26 @@ test("/api/transcribe: the Ask box's mic gets the words back, and nothing is ask
   assert.equal((JSON.parse(res.body) as { text: string }).text, "is mahine kitna kamaya");
   const n = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM chat_message");
   assert.equal(n[0]?.n, 0);
+});
+
+test("/api/transcribe: with no speech (no key) it answers the limited mode and does not transcribe", async () => {
+  const kit = await makeKit();
+  const t = await kit.login(...IMRAN);
+  const res = await kit.app.inject({
+    method: "POST",
+    url: "/api/transcribe",
+    headers: { authorization: `Bearer ${t}`, "content-type": "multipart/form-data; boundary=b" },
+    payload: `--b\r\nContent-Disposition: form-data; name="audio"; filename="a.webm"\r\nContent-Type: audio/webm\r\n\r\nxx\r\n--b--\r\n`,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = JSON.parse(res.body) as {
+    text: string;
+    error: string;
+    mode: { speech: string };
+  };
+  assert.equal(body.text, "");
+  assert.equal(body.error, "limited");
+  assert.equal(body.mode.speech, "none");
 });
 
 test("the model's query is checked against the words: a month said overrules the model's guess, and measures said are added", async () => {

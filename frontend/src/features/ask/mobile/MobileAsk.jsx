@@ -6,6 +6,7 @@ import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
+import { VoiceBar } from "@/components/ts/r3/index.ts";
 import { KEYS } from "@/data/keys.js";
 import { useChat } from "@/data/queries.js";
 import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
@@ -20,9 +21,10 @@ import EarlierChats from "../EarlierChats.jsx";
 import Examples from "../Examples.jsx";
 import { ListeningLine, ThinkingAnswer, TranscribingLine } from "../Thinking.jsx";
 import { useVisitSplit } from "../visit.js";
-import { AnswerCard, Chips, Composer, UserBubble } from "./chatParts.jsx";
+import { AnswerCard, Composer, UserBubble } from "./chatParts.jsx";
 
-const BODY = { padding: "16px", gap: "14px" };
+// 176px under the last row: the pinned composer or voice bar never covers it
+const BODY = { padding: "16px 16px 176px", gap: "14px" };
 const HERO = {
   flex: "1",
   display: "flex",
@@ -42,6 +44,13 @@ const HERO_ICON = {
   background: "var(--primary-soft)",
 };
 const HERO_TITLE = { margin: "0", fontSize: "20px", fontWeight: "600", textAlign: "center" };
+
+const FOOTER = {
+  flex: "none",
+  borderTop: "1px solid var(--rule, var(--line))",
+  padding: "8px 16px 12px",
+  background: "var(--card, var(--surface))",
+};
 
 /** The words of a failed send: no network, or a plain "try again". */
 const failureKey = (error) => (error?.code === "network" ? "err.network" : "err.tryAgain");
@@ -68,6 +77,10 @@ export default function MobileAsk() {
   const [draft, setDraft] = useState("");
   const [listening, setListening] = useState(false);
   const [micFailed, setMicFailed] = useState(null);
+  // the voice bar is the way in; the keyboard button (or words said) swaps it for the text box
+  const [typing, setTyping] = useState(false);
+  // chips whose question came back with no answer turn into "Needs data"
+  const [needs, setNeeds] = useState(() => new Set());
 
   const ask = useMutation({
     mutationFn: (input) => api.ask(input),
@@ -93,6 +106,8 @@ export default function MobileAsk() {
           },
         ],
       }));
+      if (input.text !== undefined && !response.result)
+        setNeeds((old) => new Set(old).add(input.text));
       if (input.text !== undefined && input.text === draft.trim()) setDraft("");
       queryClient.invalidateQueries({ queryKey: KEYS.chat });
     },
@@ -132,7 +147,7 @@ export default function MobileAsk() {
     const kind = pickEngine(me?.mode);
     // No microphone path here: the mic hands the person the text box.
     if (!kind) {
-      inputRef.current?.focus();
+      setTyping(true);
       return;
     }
     if (recording.current) {
@@ -142,7 +157,7 @@ export default function MobileAsk() {
     if (ask.isPending) return;
     // First use on this device: the voice loop's own explainer comes before the browser asks.
     if (!readStored("kk.micAsked") && (await micPermission()) !== "granted") {
-      voice.explainMic({ onAllow: () => toggleMic(), onType: () => inputRef.current?.focus() });
+      voice.explainMic({ onAllow: () => toggleMic(), onType: () => setTyping(true) });
       return;
     }
     setMicFailed(null);
@@ -161,7 +176,7 @@ export default function MobileAsk() {
         recording.current = null;
         setListening(false);
         put(words);
-        inputRef.current?.focus();
+        setTyping(true);
       },
       (error) => {
         clearTimeout(hardStop.current);
@@ -178,20 +193,41 @@ export default function MobileAsk() {
       body={BODY}
       bodyRef={bodyRef}
       footer={
-        <Composer
-          inputRef={inputRef}
-          value={draft}
-          onChange={setDraft}
-          onSend={() => send(draft)}
-          onMic={toggleMic}
-          recording={listening}
-        />
+        <div className="kk-safe-bottom" style={{ ...FOOTER, "--pb": "20px" }}>
+          {typing || draft.trim() ? (
+            <Composer
+              inputRef={inputRef}
+              value={draft}
+              onChange={setDraft}
+              onSend={() => send(draft)}
+              onMic={toggleMic}
+              onBlur={() => !draft.trim() && !recording.current && setTyping(false)}
+              recording={listening}
+            />
+          ) : (
+            <VoiceBar
+              label={t("r3.ask.holdSay")}
+              keyboardLabel={t("r3.ask.typeInstead")}
+              onHoldStart={toggleMic}
+              onHoldEnd={() => recording.current?.stop()}
+              onKeyboard={() => setTyping(true)}
+              disabled={ask.isPending}
+            />
+          )}
+        </div>
       }
     >
       <MBackLink to="/hisaab">{t("nav.hisaab")}</MBackLink>
       <PageTitle24>{t("nav.ask")}</PageTitle24>
+      <Examples
+        scroll
+        onPick={send}
+        busy={ask.isPending || chat.isPending}
+        asked={ask.variables?.text ?? null}
+        needs={needs}
+      />
       {chat.isError && !chat.data ? (
-        <LoadFailed onRetry={() => chat.refetch()} busy={chat.isFetching} />
+        <LoadFailed error={chat.error} onRetry={() => chat.refetch()} busy={chat.isFetching} />
       ) : null}
       {chat.isPending ? <Loading /> : null}
       <EarlierChats messages={earlier} render={showMessage} />
@@ -201,7 +237,6 @@ export default function MobileAsk() {
             <Icon name="sparkle" size={22} stroke="var(--primary)" strokeWidth={1.75} />
           </span>
           <h2 style={HERO_TITLE}>{t("ask.hero")}</h2>
-          <Examples onPick={send} busy={ask.isPending} />
         </div>
       ) : null}
       {messages.map(showMessage)}
@@ -213,13 +248,6 @@ export default function MobileAsk() {
         </UserBubble>
       ) : null}
       {ask.isPending ? <ThinkingAnswer /> : null}
-      {empty ? null : (
-        <Chips
-          chips={[t("m.ask.chip.pending"), t("m.ask.chip.monthly")]}
-          busy={ask.isPending}
-          onPick={send}
-        />
-      )}
       {ask.isError ? <MErrorLine>{t(failureKey(ask.error))}</MErrorLine> : null}
       {micFailed ? <MErrorLine icon="mic-off">{t(micFailed)}</MErrorLine> : null}
     </MobileShell>

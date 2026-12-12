@@ -4,6 +4,7 @@
 
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
 import { NEGATIONS } from "./lexicon.ts";
+import { guardMoney } from "./moneyGuard.ts";
 import { forms, indicScript, nameKey, sameLoose, sameStrict, sound } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
 import { findAmounts, findCosts, jobNumberSaid, saidFacts } from "./parser.ts";
@@ -129,7 +130,21 @@ export function check(
     f.amount !== null &&
     out.paid_now <= f.amount &&
     was(out.paid_now);
-  if (out.paid_now !== undefined && !split && !advance && !coherent && !itemsPaid)
+  // "bache 1500 de diye" is an incremental payment on the active job; there is no new bill to use for the split
+  // arithmetic. Keep the amount as paid_now so the job-page context can apply it safely.
+  const remainingPayment =
+    out.paid_now !== undefined &&
+    f.amount === null &&
+    rules.payment === "received" &&
+    /(?:bache|bacha|baaki|baki|remaining|बचे|बचा|बाकी)/iu.test(text);
+  if (
+    out.paid_now !== undefined &&
+    !remainingPayment &&
+    !split &&
+    !advance &&
+    !coherent &&
+    !itemsPaid
+  )
     delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount) && !was(out.discount))
     delete out.discount;
@@ -170,6 +185,16 @@ export function check(
   f.payment = agree(f.payment, rules.payment);
   if (f.amount !== null) f.amount_kind = rules.amount_kind;
 
+  // This is a complete, bounded payment fact even though there is no bill amount in the sentence. Let it reach the
+  // active-job payment path; the job's existing total is the safety boundary for the final mutation.
+  if (
+    remainingPayment &&
+    out.paid_now !== undefined &&
+    out.paid_now > 0 &&
+    out.paid_now <= MAX_SPOKEN_AMOUNT
+  )
+    return { u: pairsFollow(negativePairs(out, text)), notes };
+
   // A parts cost (P1 item 10) is checked like the amount: a cost the rules find, else it is dropped.
   // Several costs said ("fan 500, light 300 cost me") are one cost of their sum.
   const costsSaid = findCosts(text, ctx);
@@ -181,6 +206,16 @@ export function check(
     f.parts_cost !== costTotal
   )
     f.parts_cost = null;
+
+  // The last word on money: an amount with no place, money above the bill, or amounts open to two readings are not
+  // saved on a guess (moneyGuard.ts).
+  const before = f.amount;
+  const guard = guardMoney(out, text, ctx);
+  if (guard.ask.length > 0) out.money_ask = guard.ask;
+  // "two amounts heard, the first kept" no longer holds once the guard read the money otherwise
+  if (f.amount !== before && notes.includes("two_amounts"))
+    notes.splice(notes.indexOf("two_amounts"), 1);
+  if (guard.dropped && !notes.includes("amount_dropped")) notes.push("amount_dropped");
 
   complaintToFinding(out);
 
@@ -211,6 +246,7 @@ export function check(
     [f.diagnosis, f.needs, f.amount, f.parts_cost, f.payment, f.status].every((v) => v === null) &&
     out.paid_now === undefined &&
     out.discount === undefined &&
+    out.money_ask === undefined &&
     tokenize(f.work_done).tokens.every((t) => FILLER.has(t.norm))
   )
     return { reject: 19 };
@@ -225,7 +261,9 @@ export function check(
     f.payment,
     f.status,
   ].some((v) => v !== null);
-  return something ? { u: pairsFollow(negativePairs(out, text)), notes } : { reject: 19 };
+  return something || out.money_ask
+    ? { u: pairsFollow(negativePairs(out, text)), notes }
+    : { reject: 19 };
 }
 
 const FILLER = new Set(

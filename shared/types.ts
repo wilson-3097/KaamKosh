@@ -74,6 +74,8 @@ export type SignupVerifyRequest = {
   kind: "solo" | "team";
   team_code?: string;
   trade?: Trade;
+  /** Team sign-up only: the shop's name (B2). */
+  shop_name?: string;
 };
 
 /** What a job row shows, made by the backend in both scripts: the frontend only displays it. */
@@ -106,6 +108,9 @@ export type JobSummary = {
   vehicle: string | null;
   vehicle_hi: string | null;
   plate_last4: string | null;
+  /** The customer's place (a locality or shop name), in both scripts; null when none was said. */
+  place: string | null;
+  place_hi: string | null;
   status: JobStatus;
   total: number;
   /** "partial": something was received, not all of the total. */
@@ -135,6 +140,8 @@ export type JobSummary = {
   confirmed_by_hi: string | null;
   confirmed_at: string | null;
   completed_at: string | null;
+  /** When the job was logged (its row's creation time, ISO); never moves with later updates. */
+  created_at: string;
   /** Latest activity: the newest live update, else the job's creation. For day groups. */
   at: string;
   /** The display strings of this row, ready to show (money, dates, status, payment). */
@@ -162,6 +169,10 @@ export type TimelineItem = {
   amount_kind: "charged" | "estimate" | "total" | "payment" | "cost" | null; // cost: a parts cost (P1 item 10)
   payment: "received" | "pending" | null;
   status: JobStatus | null;
+  /** The language it was said in (hi, en, kn, bn, ta), when known; null for typed edits and old rows. */
+  lang: "hi" | "en" | "kn" | "bn" | "ta" | null;
+  /** How it was entered (voice, typed, tap, ...); null on old rows. */
+  source: string | null;
   deleted_by: string | null;
   deleted_by_hi: string | null;
   deleted_at: string | null;
@@ -209,6 +220,8 @@ export type JobDetail = {
   /** The shop's jobs just before and after this one by number, for Previous and Next on the web job page. */
   neighbors: { prev_id: number | null; next_id: number | null };
   timeline: TimelineItem[];
+  /** The update the heard line quotes: the newest live (not undone) spoken one with words; null when none. */
+  heard_id: number | null;
   changes: ChangeItem[]; // P1 item 2, newest first
   /** The job's priced tasks ("TV repair", 1000): the line items of its bill. Their sum is the job's total when the
    * bill was said as items. Empty for a job priced with one amount. `minutes`: the time the task takes, when said. */
@@ -222,14 +235,34 @@ export type JobDetail = {
   earlier: { id: number; number: number; at: string; work: string | null; amount: number }[];
 };
 /**
- * PATCH /api/jobs/:id (P1 item 2): fix a field by typing, such as a misheard name or a wrong amount. Answers
- * SayResponse. An `amount` is whole rupees (1 to 999999999), as a number or as digits, and corrects the job's
- * amount like the sentence "nahi, barah sau" does: the speaker's own newest update, or a manager's.
+ * PATCH /api/jobs/:id (P1 item 2): fix one field by typing. Answers SayResponse, once only per client_id. `amount`
+ * (the bill) is whole rupees 1 to 999999999. `finding` and `work_done` are text (any role). The money fields are the
+ * owner's or the manager's: `parts_cost` is my whole cost (0 clears it); `payment` is "paid" (all that is due) or the
+ * rupees received now; `received` is the whole money received so far, 0 (pending) to the total (paid), lowered or
+ * raised. `lang`: the language the typed words are in (hi, en, kn, bn, ta), kept on the timeline entry.
  */
 export type JobEdit = {
   client_id: string;
-  field: "customer" | "vehicle" | "complaint" | "amount";
+  field:
+    | "customer"
+    | "vehicle"
+    | "complaint"
+    | "amount"
+    | "finding"
+    | "work_done"
+    | "parts_cost"
+    | "payment"
+    | "received";
   value: string | number;
+  lang?: "hi" | "en" | "kn" | "bn" | "ta";
+};
+/** PATCH /api/jobs/:id/costs/:itemId: change one part (a `cost_items` id). At least one of the two. Answers SayResponse;
+ * the line gets a new id, so read the job again. DELETE the same path (client_id in the body or the query) removes it. */
+export type CostLineEdit = {
+  client_id: string;
+  description?: string;
+  amount?: number;
+  lang?: "hi" | "en" | "kn" | "bn" | "ta";
 };
 
 export type Card =
@@ -354,6 +387,19 @@ export type SayScreen = "jobs" | "job" | "home" | "summary" | "mywork";
 export type SayResponse = {
   mode: Mode;
   transcript: string | null;
+  /** A voice-control result that must be handled by the client, never by the job parser. */
+  control?: "stop_listening";
+  /** With `control`: a held read-back of this session was cancelled by the stop (nothing was saved). */
+  held_cancelled?: boolean;
+  /** A held read-back is still waiting (the sentence said now was silence or could not be heard): keep its
+   * countdown. `remaining_ms` is what is left of its commit_after_ms, 0 when that has passed. */
+  held_pending?: { id: string; remaining_ms: number };
+  /** Held responses only. `required`: a person must say or tap yes; the server never saves it on its own (the
+   * sweep cancels it). `reasons`: short codes (removal, amount_unusual, money_check, received_over_bill,
+   * numbers_repaired), never user text. */
+  review?: { required: boolean; reasons: string[] };
+  /** Spoken sentences (audio) only: the speech engine that heard it and how long it took. */
+  stt?: { provider: "sarvam" | "elevenlabs" | "whisper"; ms: number };
   intent: string;
   reply: Line | null;
   /** Only for a reply drawn in two parts (reply 12: "2 जॉब मिले" then "जॉब खोलकर बोलिए।"); reply is still whole. */
@@ -475,6 +521,11 @@ export type DecisionRequest = {
  * SayResponse with a saved card (H6), undone by /api/undo. */
 export type PaymentRequest = { client_id: string };
 
+/** POST /api/jobs/:id/costs: one more part the work cost the shop. The owner's or the manager's (a technician gets
+ * 403 not_allowed). description 1 to 80 characters, amount whole rupees 1 to 999999999. Answers SayResponse with a
+ * saved card, undone by /api/undo; the same client_id answers once. */
+export type CostAddRequest = { client_id: string; description: string; amount: number };
+
 export type ApiError = {
   error:
     | "bad_request"
@@ -483,6 +534,7 @@ export type ApiError = {
     | "not_found"
     | "in_progress"
     | "too_large"
+    | "too_many" // 413, more jobs in one bulk delete than the cap
     | "slow_down"
     | "server_error"
     | "mobile_taken" // 409, sign-up with a number that has an account
@@ -775,6 +827,7 @@ export type JobList = {
   counts: Record<
     | "all"
     | "open"
+    | "finished"
     | "new"
     | "in_progress"
     | "waiting_parts"

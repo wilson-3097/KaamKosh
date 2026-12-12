@@ -9,9 +9,9 @@ after(closeTestDb);
 
 type Role = "solo" | "manager" | "technician";
 const LOGIN: Record<Role, [string, string]> = {
-  solo: ["9000000001", "1111"],
-  manager: ["9000000002", "2222"],
-  technician: ["9000000003", "3333"],
+  solo: ["9000000001", "111111"],
+  manager: ["9000000002", "222222"],
+  technician: ["9000000003", "333333"],
 };
 /** What a cell does: the receipt's status, and the reply when it must say something in particular. */
 type Want = { status: "saved" | "answered" | "done" | "failed"; reply?: RegExp };

@@ -10,9 +10,9 @@ import { addMonths, hisaab, metrics, monthDays } from "./metrics.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const;
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 const NOW = new Date(IST_NOON); // 28 Nov 2026, 12:00 India time
 
 const get = (kit: Kit, token: string | null, url = "/api/hisaab") =>
@@ -640,7 +640,7 @@ test("Hisaab: a technician gets 403 not_allowed, no token gets 401", async () =>
 test("Hisaab counts only the caller's shop: a judge kit's sale leaves the team's Imran unchanged", async () => {
   const kit = await makeKit({ seed: "all" });
   const team = JSON.parse((await get(kit, await kit.login(...IMRAN))).body) as Hisaab;
-  const judge = await kit.login("9000010001", "7101");
+  const judge = await kit.login("9000010001", "710001");
   await kit.say(judge, { text: "Mehta ji ka switch badla, 999 rupaye liye" });
   const judgeH = JSON.parse((await get(kit, judge)).body) as Hisaab;
   const again = JSON.parse((await get(kit, await kit.login(...IMRAN))).body) as Hisaab;

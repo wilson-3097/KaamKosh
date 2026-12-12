@@ -4,60 +4,37 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
-import { Tip } from "@/components/ts/HelpTip.jsx";
+import { loadFailedKey } from "@/api/errors.js";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
-import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
-import { PAY_TIP } from "@/features/jobs/payTip.js";
+import { jobContext } from "@/features/job/details/index.ts";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
-import { money, plateLabel } from "@/lib/format.js";
+import { money } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { changeRows } from "../changeLog.js";
 import { rememberDecide } from "../returnFocus.js";
 import AssignSheet from "./AssignSheet.jsx";
 import FieldEditSheet from "./FieldEditSheet.jsx";
-import { jobEditRows } from "./JobFields.jsx";
-import {
-  BillActions,
-  ChangesCard,
-  ConfirmButton,
-  completedWhen,
-  dueValue,
-  FieldCard,
-  RemoveButton,
-} from "./JobFormParts.jsx";
-import { CHIP, JobHead, JobRow, JobRows, RowCount, WorkAndBillRows } from "./JobRows.jsx";
+import { ChangesCard, ConfirmButton, dueValue, FieldCard } from "./JobFormParts.jsx";
+import { JobRow, JobRows, RowCount } from "./JobRows.jsx";
+import MobileJobDetails from "./MobileJobDetails.tsx";
 import ReasonSheet from "./ReasonSheet.jsx";
 import Timeline from "./Timeline.jsx";
 
 const BODY = { padding: "12px 16px 16px", gap: "12px" };
 const NO_MARGIN = { margin: "0" };
-const ICON = { margin: "0", flex: "none" };
+const _ICON = { margin: "0", flex: "none" };
 
 // Undrawn states (ARCHITECTURE 10.18).
 const BLOCK = { borderRadius: "8px", background: "var(--surface-subtle)" };
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
-
-// The status badge as drawn: tone and icon; the word is the strings key "status.<status>".
-const STATUS = {
-  new: { tone: "info", icon: "plus" },
-  in_progress: { tone: "primary", icon: "wrench" },
-  waiting_parts: { tone: "warning", icon: "package" },
-  completed: { tone: "success", icon: "check" },
-};
-// Paid is drawn on the Payment row; Pending and Part paid are not (the same badge, warning tone).
-const PAYMENT = {
-  received: { tone: "success", icon: "wallet", key: "pay.paid" },
-  pending: { tone: "warning", icon: "clock", key: "pay.pending" },
-  partial: { tone: "warning", icon: "wallet", key: "pay.partial" },
-};
 
 function Loading() {
   return (
@@ -79,7 +56,7 @@ function LoadFailed({ error, onRetry }) {
   return (
     <div style={FAILED}>
       <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
-        {offline ? t("err.network") : t("err.notLoaded")}
+        {t(loadFailedKey(error))}
       </MErrorLine>
       <MButton variant="secondary" size="48" onClick={onRetry}>
         {t("action.retry")}
@@ -106,21 +83,7 @@ function JobBody({
   const { lang } = useLang();
   const { openTyping } = useVoice();
   const { job } = detail;
-  const rest = [job.vehicle].filter(Boolean);
-  const title =
-    [job.customer, ...rest].filter(Boolean).join(" · ") ||
-    pickLine(lang, job.work) ||
-    t("m.shop.job.number", { n: job.number });
-  const plate = plateLabel(job.plate_last4);
-  const completed =
-    job.status === "completed" && job.completed_at
-      ? t("gap.pm.completed", { when: completedWhen(lang, job.completed_at) })
-      : null;
-  const subline = [plate, completed].filter(Boolean).join(" · ");
-  const status = STATUS[job.status];
   const complaint = pickLine(lang, job.complaint_t) || job.complaint;
-  const payment = PAYMENT[job.payment];
-  const showMoney = job.total > 0 || Boolean(job.payment);
   const change = (label) => t("gap.pm.changeField", { field: label });
 
   const rows = [];
@@ -188,120 +151,54 @@ function JobBody({
     job.due ? dueValue(lang, job.due) : null,
     complaint,
   ].filter(Boolean);
-  const chip = (tone, icon, word, tip) => {
-    const badge = (
-      <MBadge tone={tone} icon={icon} style={CHIP}>
-        {word}
-      </MBadge>
-    );
-    return tip ? <Tip text={t(tip)}>{badge}</Tip> : badge;
-  };
-
+  const viewer = { money: manager, solo: false };
   return (
-    <>
-      <JobHead
-        title={
-          job.customer ? (
-            <>
-              <button
-                type="button"
-                className="kk-btn-reset"
-                style={{ font: "inherit", color: "inherit" }}
-                onClick={() => onEdit("customer")}
+    <MobileJobDetails
+      detail={detail}
+      viewer={viewer}
+      onBill={onBill}
+      onRemoved={onRemoved}
+      extras={
+        <>
+          {manager ? <ConfirmButton job={job} /> : null}
+          <JobRows>
+            {rows.length > 0 ? (
+              <JobRow
+                name="details"
+                icon="user-check"
+                label={t("reply.fact.with")}
+                text={people.join(" · ")}
               >
-                {job.customer}
-              </button>
-              {rest.length > 0 ? ` · ${rest.join(" · ")}` : ""}
-            </>
-          ) : (
-            title
-          )
-        }
-        actions={
-          manager ? (
-            <>
-              {job.customer_id ? (
-                <Tip action text={t("help.customer")}>
-                  <MIconButton
-                    to={`/customers/${job.customer_id}`}
-                    icon="user"
-                    label={t("gap.customer.title")}
-                    style={ICON}
-                  />
-                </Tip>
-              ) : null}
-              <BillActions job={job} onOpen={onBill} />
-            </>
-          ) : null
-        }
-        meta={[t("m.shop.job.number", { n: job.number }), subline].filter(Boolean).join(" · ")}
-        chips={
-          <>
-            {status ? chip(status.tone, status.icon, t(`status.${job.status}`)) : null}
-            {job.confirm?.state === "awaiting"
-              ? chip("primary", "shield-check", t("gap.pm.awaiting"), "help.status.awaiting")
-              : null}
-            {/* a manager reads the payment as the icon on the Bill row */}
-            {payment && showMoney && !manager
-              ? chip(payment.tone, payment.icon, t(payment.key), PAY_TIP[job.payment])
-              : null}
-            {job.overdue
-              ? chip("danger", "triangle-alert", t("status.late"), "help.status.late")
-              : null}
-            {job.confirmed ? chip("success", "shield-check", t("status.confirmed")) : null}
-            {job.is_repeat
-              ? chip("neutral", "rotate-ccw", t("status.repeat"), "help.status.repeat")
-              : null}
-          </>
-        }
-      />
-      {manager ? <ConfirmButton job={job} /> : null}
-      <JobRows>
-        {rows.length > 0 ? (
-          <JobRow
-            name="details"
-            icon="user-check"
-            label={t("reply.fact.with")}
-            text={people.join(" · ")}
-          >
-            <FieldCard rows={rows} />
-          </JobRow>
-        ) : null}
-        {manager ? (
-          <WorkAndBillRows
-            detail={detail}
-            rows={jobEditRows({ t, line: (line) => pickLine(lang, line), job, timeline })}
-          />
-        ) : null}
-        <JobRow
-          name="updates"
-          icon="message-circle"
-          label={t("m.shop.updates")}
-          defaultOpen={!manager || waiting}
-        >
-          <Timeline
-            detail={detail}
-            canDecide={manager}
-            busyId={busyId}
-            error={error}
-            errorId={errorId}
-            onApprove={onApprove}
-            onSendBack={onSendBack}
-          />
-        </JobRow>
-        {changeRows(detail.log).length > 0 ? (
-          <JobRow
-            name="changes"
-            icon="history"
-            label={t("gap.pm.changes")}
-            side={<RowCount n={changeRows(detail.log).length} />}
-          >
-            <ChangesCard detail={detail} />
-          </JobRow>
-        ) : null}
-      </JobRows>
-      {manager ? <RemoveButton job={job} onRemoved={onRemoved} /> : null}
-    </>
+                <FieldCard rows={rows} />
+              </JobRow>
+            ) : null}
+            {manager && waiting ? (
+              <JobRow name="updates" icon="message-circle" label={t("m.shop.updates")} defaultOpen>
+                <Timeline
+                  detail={detail}
+                  canDecide={manager}
+                  busyId={busyId}
+                  error={error}
+                  errorId={errorId}
+                  onApprove={onApprove}
+                  onSendBack={onSendBack}
+                />
+              </JobRow>
+            ) : null}
+            {changeRows(detail.log).length > 0 ? (
+              <JobRow
+                name="changes"
+                icon="history"
+                label={t("gap.pm.changes")}
+                side={<RowCount n={changeRows(detail.log).length} />}
+              >
+                <ChangesCard detail={detail} />
+              </JobRow>
+            ) : null}
+          </JobRows>
+        </>
+      }
+    />
   );
 }
 
@@ -458,7 +355,13 @@ export default function MobileShopJob() {
   return (
     <MobileShell
       body={BODY}
-      footer={<VoiceDock screen="job" jobId={jobId} hint={t("voice.hint.job")} />}
+      footer={
+        <VoiceDock
+          screen="job"
+          jobId={jobId}
+          hint={detail ? jobContext(detail, t, lang) : t("voice.hint.job")}
+        />
+      }
       overlay={overlay}
     >
       <MBackLink to={fromHome ? "/home" : "/jobs"}>

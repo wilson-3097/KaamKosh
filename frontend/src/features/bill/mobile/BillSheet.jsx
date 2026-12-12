@@ -2,6 +2,7 @@
 // WhatsApp (opens the server's wa_url). Nothing is sent from here: the person taps WhatsApp.
 // BillSheet({ open, onClose, jobId, kind = "bill" }), kind "bill" | "remind".
 import { useEffect, useId, useState } from "react";
+import { loadFailedKey } from "@/api/errors.js";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
@@ -78,8 +79,8 @@ export default function BillSheet({ open, onClose, jobId, kind = "bill" }) {
       setCopied(false);
     }
   }, [open, kind]);
-  // The WhatsApp link carries the text in Hindi or English (the server's two).
-  const query = useBill(jobId, which, { lang: lang === "hi" ? "hi" : "en", enabled: open });
+  // The WhatsApp link carries the text of the screen's language.
+  const query = useBill(jobId, which, { lang, enabled: open });
   if (!open) return null;
 
   const bill = query.data;
@@ -122,7 +123,7 @@ export default function BillSheet({ open, onClose, jobId, kind = "bill" }) {
       </div>
       {query.isError ? (
         <MErrorLine icon={query.error?.code === "network" ? "wifi-off" : "triangle-alert"}>
-          {query.error?.code === "network" ? t("err.network") : t("err.notLoaded")}
+          {t(loadFailedKey(query.error))}
         </MErrorLine>
       ) : (
         <div

@@ -17,7 +17,7 @@ test("the seeded logins are 17 distinct ten-digit numbers", () => {
 test("the judge kits match design section 9", () => {
   const k1 = JUDGE_KITS[0];
   const k4 = JUDGE_KITS[3];
-  assert.deepEqual([k1?.imran.phone, k1?.imran.otp], ["9000010001", "7101"]);
-  assert.deepEqual([k1?.raju.phone, k1?.raju.otp], ["9000020001", "7201"]);
-  assert.deepEqual([k4?.meena.phone, k4?.meena.otp], ["9000030004", "7304"]);
+  assert.deepEqual([k1?.imran.phone, k1?.imran.otp], ["9000010001", "710001"]);
+  assert.deepEqual([k1?.raju.phone, k1?.raju.otp], ["9000020001", "720001"]);
+  assert.deepEqual([k4?.meena.phone, k4?.meena.otp], ["9000030004", "730004"]);
 });

@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // The phone's customer page on the mock world, with the customer page answer fed by hand.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
-import { istDay } from "@/lib/format.js";
 import MobileCustomer from "./MobileCustomer.jsx";
 
 const world = vi.hoisted(() => ({ me: null }));
@@ -29,7 +28,8 @@ afterEach(() => {
 });
 
 function Where() {
-  return <output data-testid="where">{useLocation().pathname}</output>;
+  const l = useLocation();
+  return <output data-testid="where">{l.pathname + l.search}</output>;
 }
 
 function show(path = "/customers/1", { lang = "en", voice } = {}) {
@@ -51,100 +51,99 @@ function show(path = "/customers/1", { lang = "en", voice } = {}) {
   );
 }
 
-/** The mock's customer page with a place, no phone, a change row and one visit still ahead. */
-async function feed(over = {}) {
-  const real = await api.customer(1);
-  const tomorrow = istDay(new Date(Date.now() + 86400000));
-  const [first, ...rest] = real.jobs;
-  const ahead = {
-    ...first,
-    status: "new",
-    due: tomorrow,
-    visit_time: "10:00",
-    labels: { ...first.labels, due: { en: "Tomorrow", hi: "कल" } },
-  };
-  const page = {
-    ...real,
-    customer: { ...real.customer, place: "Sector 14", place_hi: "सेक्टर 14", phone: null },
-    jobs: [ahead, ...rest],
-    latest: {
-      ...real.latest,
-      log: [
-        {
-          field: "customer",
-          before: "Sector 12",
-          after: "Sector 14",
-          by: "Imran",
-          at: new Date().toISOString(),
-        },
-      ],
-    },
-    ...over,
-  };
-  vi.spyOn(api, "customer").mockResolvedValue(page);
-  return page;
+const rows = () => [...document.querySelectorAll(".cj-mlist [data-job]")];
+
+async function soloCustomer() {
+  const { jobs } = await api.jobs();
+  for (const id of new Set(jobs.map((job) => job.customer_id).filter(Boolean))) {
+    const page = await api.customer(id);
+    if (page.jobs.length === 1) return page;
+  }
+  throw new Error("no customer with one job");
 }
 
 describe("MobileCustomer", () => {
-  it("draws the name, Place and Phone with pencils, the note, the stats and the dock hint", async () => {
-    await feed();
+  it("draws the header, the totals and one row per job; a tap opens the job and Back returns", async () => {
+    const page = await api.customer(1);
     show();
-    expect(await screen.findByRole("heading", { level: 1, name: "Sharma ji" })).toBeTruthy();
-    expect(screen.getByText("Sector 14")).toBeTruthy();
-    expect(screen.getByText("Not saved")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change Place" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change Phone" })).toBeTruthy();
-    expect(screen.getByText(/^Place changed: Sector 12 to Sector 14, by voice, /)).toBeTruthy();
-    for (const label of ["Jobs", "Billed", "Due"])
-      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
-    expect(screen.getByText("Speak about Sharma ji, no name needed")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Merge" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remind" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sharma ji" })).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${page.jobs.length} jobs$`))).toBeTruthy();
+    expect(rows()).toHaveLength(page.jobs.length);
+    expect(screen.queryByRole("button", { name: /merge|remind|call|edit/i })).toBeNull();
+    fireEvent.click(rows()[0]);
+    expect(screen.getByTestId("where").textContent).toBe(
+      `/customers/1?job=${rows()[0]?.dataset.job ?? page.jobs[0].id}`,
+    );
+    const back = await screen.findByRole("link", { name: "Back to Sharma ji" });
+    await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
+    fireEvent.click(back);
+    await waitFor(() => expect(rows()).toHaveLength(page.jobs.length));
   });
 
-  it("a job row opens that job's own page, and nothing is open beside the list", async () => {
-    await feed();
+  it("Select (icon) ticks rows, confirms, deletes and Undo restores", async () => {
+    const page = await api.customer(1);
     show();
-    await screen.findByRole("heading", { level: 1, name: "Sharma ji" });
-    const rows = [...document.querySelectorAll('a[href^="/jobs/"]')];
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((row) => /^\/jobs\/\d+$/.test(row.getAttribute("href")))).toBe(true);
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(document.querySelector('[data-part="breakdown"]')).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(rows()[0]);
+    const bar = screen.getByRole("region", { name: "Selection actions" });
+    expect(bar.textContent).toContain("1 selected");
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete job" }));
+    const toast = await screen.findByText("Deleted 1 job", {}, { timeout: 2000 });
+    // one job is left: the page is that job
+    await waitFor(() => expect(rows()).toHaveLength(0));
+    fireEvent.click(within(toast.closest("[role=status]")).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(rows()).toHaveLength(page.jobs.length));
   });
 
-  it("draws Coming up with the visit chip for a job due ahead", async () => {
-    await feed();
-    show();
-    await screen.findByText("Coming up");
-    expect(screen.getByText("Visit 10:00")).toBeTruthy();
-    expect(screen.getByText(/^Tomorrow, /)).toBeTruthy();
+  it("pressing and holding a job starts select mode with it ticked", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      show();
+      await screen.findByRole("heading", { name: "Sharma ji" });
+      fireEvent.pointerDown(rows()[0]);
+      act(() => {
+        vi.advanceTimersByTime(700);
+      });
+      fireEvent.pointerUp(rows()[0]);
+      fireEvent.click(rows()[0]);
+      const bar = await screen.findByRole("region", { name: "Selection actions" });
+      expect(bar.textContent).toContain("1 selected");
+      expect(rows()[0].getAttribute("aria-checked")).toBe("true");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("leaves Coming up and the note out when there is nothing to say", async () => {
-    const page = await feed();
-    vi.spyOn(api, "customer").mockResolvedValue({
-      ...page,
-      jobs: page.jobs.map((job) => ({ ...job, due: null, visit_time: null })),
-      latest: { ...page.latest, log: [] },
-    });
+  it("deleting every job says so, with Back to jobs", async () => {
     show();
-    await screen.findByText("Sector 14");
-    expect(screen.queryByText("Coming up")).toBeNull();
-    expect(screen.queryByText(/by voice/)).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Delete \d+ jobs$/ }));
+    expect(
+      await screen.findByText("No jobs left for Sharma ji", {}, { timeout: 2000 }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to jobs" }));
+    expect(await screen.findByText("the jobs list")).toBeTruthy();
   });
 
-  it("saves a new place through the sheet and hands the answer to the reply", async () => {
-    await feed();
-    const present = vi.fn();
-    const edit = vi.spyOn(api, "editContact");
-    show("/customers/1", { voice: { present } });
-    fireEvent.click(await screen.findByRole("button", { name: "Change Place" }));
-    const sheet = await screen.findByRole("dialog");
-    fireEvent.change(within(sheet).getByRole("textbox"), { target: { value: "Rohini" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(present).toHaveBeenCalledTimes(1));
-    expect(edit).toHaveBeenCalledWith(expect.any(Number), { field: "place", value: "Rohini" });
+  it("a customer with one job is the job page, no list, no Select", async () => {
+    const loner = await soloCustomer();
+    show(`/customers/${loner.customer.id}`);
+    await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
+    expect(rows()).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    expect(screen.getByText(/· 1 job$/)).toBeTruthy();
+  });
+
+  it("a technician never sees Select", async () => {
+    world.me = { ...world.me, user: { ...world.me.user, role: "technician" } };
+    show();
+    await screen.findByRole("heading", { name: "Sharma ji" });
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
   });
 
   it("sends a missing customer to the jobs list", async () => {
@@ -159,10 +158,7 @@ describe("MobileCustomer", () => {
   });
 
   it("draws the words in Hindi", async () => {
-    await feed();
     show("/customers/1", { lang: "hi" });
-    expect(await screen.findByText("जगह")).toBeTruthy();
-    expect(screen.getByText("सेव नहीं")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "जोड़ें" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "चुनें" })).toBeTruthy();
   });
 });

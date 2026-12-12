@@ -8,10 +8,10 @@ import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const;
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
-const SALIM = ["9000000004", "4444"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
+const SALIM = ["9000000004", "444444"] as const;
 
 const get = (kit: Kit, url: string, token?: string, remoteAddress = "10.0.0.1") =>
   kit.app.inject({
@@ -178,7 +178,7 @@ test("the passport needs no session and leaks nothing private", async () => {
   assert.ok(amounts.length > 10);
 
   // Every seeded worker's passport, not only Raju's.
-  for (const login of [IMRAN, MEENA, RAJU, SALIM, ["9000000005", "5555"] as const]) {
+  for (const login of [IMRAN, MEENA, RAJU, SALIM, ["9000000005", "555555"] as const]) {
     const w = await myWork(kit, await kit.login(login[0], login[1]));
     const body = (await get(kit, `/api/passport/${tokenOf(w)}`)).body;
     for (const { v } of secrets)

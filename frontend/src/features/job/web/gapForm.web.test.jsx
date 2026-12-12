@@ -133,28 +133,24 @@ describe("billModel", () => {
 });
 
 describe("BillCard", () => {
-  it("draws the breakdown, the Profit line, the rows of the money and the part paid badge", () => {
+  it("draws the receipt: lines, the rows of the money and no cost", () => {
     show(<BillCard detail={artboardJob()} />);
-    const card = screen
-      .getByText("Each task with what it was charged and what it cost")
-      .closest("[data-card]");
-    expect(within(card).getByText("Part paid")).toBeTruthy();
-    expect(card.textContent).toContain("Suspension bush set₹1,900–");
-    expect(card.textContent).toContain("Total₹2,800–");
-    expect(card.textContent).toContain("Profit ₹2,800");
-    expect(card.textContent).toContain("No cost said");
+    const card = document.querySelector('[data-part="bill"]');
+    expect(card.textContent).toContain("Suspension bush set₹1,900");
+    expect(card.textContent).toContain("Labour₹1,100");
     expect(card.textContent).toContain("Subtotal₹3,000");
     expect(card.textContent).toContain("Discount− ₹200");
+    expect(card.textContent).toContain("Total₹2,800");
     expect(card.textContent).toContain("Advance received− ₹500");
-    expect(card.textContent).toContain("Balance due₹2,300");
-    // one table of tasks, not two
-    expect(card.querySelectorAll('[data-part="breakdown"]')).toHaveLength(1);
+    expect(card.textContent).toContain("Left to pay₹2,300");
+    expect(card.textContent).not.toContain("Profit");
+    expect(card.querySelectorAll('[data-row="line"]')).toHaveLength(2);
   });
 
   it("speaks Hindi", () => {
     show(<BillCard detail={artboardJob()} />, { lang: "hi" });
-    expect(screen.getByText("हर काम का दाम और लागत")).toBeTruthy();
     expect(screen.getByText("छूट")).toBeTruthy();
+    expect(screen.getByText("Bill किसे")).toBeTruthy();
   });
 });
 
@@ -291,7 +287,7 @@ describe("BillDialog", () => {
     expect((await screen.findByText(/Total: ₹2,800/)).textContent).toBe(
       "Total: ₹2,800\nDue: ₹2,300",
     );
-    expect(bill).toHaveBeenCalledWith(134, "bill", { lang: undefined });
+    expect(bill).toHaveBeenCalledWith(134, "bill", { lang: "en" });
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     await waitFor(() => expect(write).toHaveBeenCalledWith("Total: ₹2,800\nDue: ₹2,300"));
     fireEvent.click(screen.getByRole("button", { name: "Open WhatsApp" }));

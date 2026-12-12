@@ -2,6 +2,7 @@
 // is, with Copy and Open WhatsApp. The server sends nothing; the app opens `wa_url` or copies the
 // text. Contract: BillDialog({ open, onClose, jobId, kind = "bill" }), kind "bill" | "remind".
 import { useEffect, useState } from "react";
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { Modal } from "@/components/ts/Modal.jsx";
 import { SCRIM_WEB } from "@/components/ts/tokens.js";
@@ -98,9 +99,9 @@ export default function BillDialog({ open, onClose, jobId, kind = "bill" }) {
       setCopied(false);
     }
   }, [open, kind]);
-  // The WhatsApp link carries the Hindi text only on a Hindi screen; the other four read English.
+  // The WhatsApp link carries the text of the screen's language.
   const bill = useBill(jobId, tab, {
-    lang: lang === "hi" ? "hi" : undefined,
+    lang,
     enabled: Boolean(open),
   });
   const job = useJob(open ? jobId : null).data?.job;
@@ -158,7 +159,7 @@ export default function BillDialog({ open, onClose, jobId, kind = "bill" }) {
         </div>
         {bill.isError ? (
           <span role="alert" style={{ ...NOTE, color: "var(--danger-text)" }}>
-            {t("err.notLoaded")}
+            {t(loadFailedKey(bill.error))}
           </span>
         ) : (
           <div style={TEXT} aria-busy={bill.isLoading ? "true" : undefined}>

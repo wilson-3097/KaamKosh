@@ -24,6 +24,45 @@ test("nahi alone: undo if recent (the pipeline decides)", () => {
   }
 });
 
+test("undo said short, in any script, and as the speech engine mis-hears it (voice test, Dec 2026)", () => {
+  for (const t of [
+    "Andu.",
+    "आंदू",
+    "આંદુ.",
+    "ਅੰਦੂ ਕਾਦੂ।",
+    "गलती हो गई, आंदू कांदू।",
+    "انڈو کر دو",
+    "galti ho gayi, undo kar do",
+    "ਗਲਤੀ ਹੋ ਗਈ, ਅੰਦੂ ਕਾਦੂ।",
+    "पिछला वाला वापस ले लो।",
+    "Pichhla wala wapas le lo",
+    "wapas karo",
+    "வாபஸ்",
+    "ফিরিয়ে নাও",
+    "ಅನ್ಡೂ",
+  ]) {
+    assert.deepEqual(fastRule(t), { kind: "undo" }, t);
+  }
+});
+
+test("a stop or a slip alone undoes only a change just made", () => {
+  for (const t of ["ruko", "रुको", "galti ho gayi", "stop", "ತಪ್ಪು", "ভুল", "தவறு"]) {
+    assert.deepEqual(fastRule(t), { kind: "undo_if_recent" }, t);
+  }
+});
+
+test("an undo word with a name, a number or more words is not a fast rule", () => {
+  for (const t of [
+    "Mohan ji ka undo kar do",
+    "undo 500",
+    "wapas 500 mile",
+    "ruko 3 din",
+    "galti ho gayi Sharma ji ka kaam",
+  ]) {
+    assert.equal(fastRule(t), null, t);
+  }
+});
+
 test("a sentence that carries a value, or more than the phrase, is not a fast rule", () => {
   assert.equal(fastRule("Nahi, amount barah sau hai"), null);
   assert.equal(fastRule("नहीं, amount बारह सौ है"), null);

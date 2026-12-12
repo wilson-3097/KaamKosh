@@ -1,25 +1,30 @@
-// /jobs/:id for a solo worker on the web: the job's full page (fields, Bill with its breakdown, changes, actions).
-// A customer with several jobs sends it to /customers/<id>?job=<job> (the pane); a lone job or no customer stays here.
-import { Navigate, useParams } from "react-router-dom";
-import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
+// /jobs/:id for a solo worker on the web: the job details in the middle, and on the right the voice panel for this job,
+// the quiet actions and the money card. A customer with several jobs sends it to /customers/<id>?job=<job> (the pane); a
+// lone job or no customer stays here.
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { WBackLink } from "@/components/ts/w/WBackLink.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
-import SelectedJobCard from "@/features/customer/web/SelectedJobCard.jsx";
-import ActionsCard from "@/features/job/web/ActionsCard.jsx";
-import BillCard from "@/features/job/web/BillCard.jsx";
+import { JobMain, JobRail, jobContext } from "@/features/job/details/index.ts";
 import ChangesCard from "@/features/job/web/ChangesCard.jsx";
 import { FailedLine, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
-import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
-import { pickField, useLang, useT } from "@/i18n/index.jsx";
+import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { dateTime } from "@/lib/format.js";
+
+const LAYOUT = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) 340px",
+  gap: "20px",
+  alignItems: "start",
+};
+const SOLO = { money: true, solo: true };
 
 /** The solo job address on the web. Props: none. */
 export default function WebSoloJob() {
   const t = useT();
   const { lang } = useLang();
   const { id } = useParams();
-  const voice = useVoice();
+  const navigate = useNavigate();
   const query = useJob(id);
   const customerId = query.data?.job.customer_id ?? null;
   const customer = useCustomer(customerId);
@@ -33,39 +38,43 @@ export default function WebSoloJob() {
     return <Navigate to={`/customers/${customerId}?job=${detail.job.id}`} replace />;
   }
   const waiting = customerId !== null && customer.isPending && !customer.isError;
-  const jobId = detail ? detail.job.id : null;
+  const back = <WBackLink to="/jobs">{t("nav.jobs")}</WBackLink>;
+  if (!detail || waiting) {
+    return (
+      <WebShell>
+        {back}
+        <div style={LAYOUT}>
+          <div>
+            {query.isError ? (
+              <FailedLine error={query.error} onRetry={() => query.refetch()} />
+            ) : (
+              <LoadingBlock height={240} />
+            )}
+          </div>
+          <div>
+            <VoicePanel screen="job" jobId={Number(id)} />
+          </div>
+        </div>
+      </WebShell>
+    );
+  }
   return (
     <WebShell>
-      <WPageHead
-        back={{ to: "/jobs", label: t("nav.jobs") }}
-        title={
-          detail
-            ? customer.data
-              ? pickField(lang, customer.data.customer, "name")
-              : t("reply.noCustomer")
-            : ""
-        }
-        subtitle={detail ? dateTime(lang, detail.job.at) : null}
-      />
-      <WColumns>
-        <WMain>
-          {detail && !waiting ? (
-            <>
-              <SelectedJobCard detail={detail} saved={voice.highlightJobId === detail.job.id} />
-              <BillCard detail={detail} />
-              <ChangesCard detail={detail} />
-            </>
-          ) : query.isError ? (
-            <FailedLine onRetry={() => query.refetch()} />
-          ) : (
-            <LoadingBlock height={240} />
-          )}
-        </WMain>
-        <WSide>
-          <VoicePanel screen={jobId ? "job" : "jobs"} jobId={jobId} />
-          {detail ? <ActionsCard detail={detail} /> : null}
-        </WSide>
-      </WColumns>
+      <div style={LAYOUT}>
+        <JobMain
+          detail={detail}
+          viewer={SOLO}
+          head={<div style={{ marginBottom: 16 }}>{back}</div>}
+          extras={<ChangesCard detail={detail} />}
+        />
+        <JobRail
+          detail={detail}
+          viewer={SOLO}
+          context={jobContext(detail, t, lang)}
+          work={pickLine(lang, detail.job.work)}
+          onDeleted={() => navigate("/jobs")}
+        />
+      </div>
     </WebShell>
   );
 }

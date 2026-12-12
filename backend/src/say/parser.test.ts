@@ -1553,6 +1553,17 @@ test("a part payment said with 'mila', or with 'baaki' before its number, is a s
   }
 });
 
+test("remaining payment on an open job is paid_now, not a new bill", () => {
+  for (const text of [
+    "Rathi ji ne bache 1500 bhi de diye MCB ke",
+    "राठी जी ने बचे 1500 भी दे दिए एमसीबी के",
+  ]) {
+    const u = p(text, onPage(TEAM_CTX));
+    assert.equal(u.intent, "update_job", text);
+    assert.deepEqual([u.fields.amount, u.paid_now, u.fields.payment], [null, 1500, null], text);
+  }
+});
+
 test("a hundreds word of Kannada, Bengali or Tamil joins the tens after it (29 Nov)", () => {
   for (const text of [
     "Sharma ji ki Swift, ಇನ್ನೂರು ಐವತ್ತು ರೂಪಾಯಿ",

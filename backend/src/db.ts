@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { SIGNUP_OTP_MS } from "./config.ts";
+import { SESSION_MAX_DAYS, SIGNUP_OTP_MS } from "./config.ts";
 
 export type Db = {
   query<T>(text: string, params?: unknown[]): Promise<T[]>;
@@ -206,7 +206,7 @@ export async function clearAll(db: Db): Promise<void> {
 export const REQUEST_LOG_DAYS = 7;
 export const SESSION_IDLE_DAYS = 30;
 
-/** Deletes request_log rows older than 7 days, sessions idle for over 30 days (their request_log rows go with
+/** Deletes request_log rows older than 7 days, sessions idle for over 30 days or older than SESSION_MAX_DAYS (their request_log rows go with
  * them) and sign-ups whose OTP has expired. The server runs it at start and hourly; a replay older than that is
  * never asked for. */
 export async function purgeOld(db: Db, now: Date): Promise<void> {
@@ -219,7 +219,10 @@ export async function purgeOld(db: Db, now: Date): Promise<void> {
     "DELETE FROM held_save WHERE state IN ('committed', 'cancelled') AND created_at < $1",
     [ago(1)],
   );
-  await db.query("DELETE FROM session WHERE last_seen_at < $1", [ago(SESSION_IDLE_DAYS)]);
+  await db.query("DELETE FROM session WHERE last_seen_at < $1 OR created_at < $2", [
+    ago(SESSION_IDLE_DAYS),
+    ago(SESSION_MAX_DAYS),
+  ]);
   await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
     new Date(now.getTime() - SIGNUP_OTP_MS).toISOString(),
   ]);

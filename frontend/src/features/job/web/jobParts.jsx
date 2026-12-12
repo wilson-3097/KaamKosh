@@ -1,13 +1,13 @@
 // The small parts of the team's web job page and job list (web-raju-job141, web-raju-jobs): the
 // status badges, the key-value row, the Confirmed card and the Earlier visits card of the job
 // page, and the loading block and failure line of both pages.
+
+import { loadFailedKey } from "@/api/errors.js";
 import { Avatar } from "@/components/ts/Avatar.jsx";
-import { Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { useLang, useT } from "@/i18n/index.jsx";
 import { clock24, istDay, money, monthDay } from "@/lib/format.js";
 
@@ -79,11 +79,9 @@ export function StatusBadge({ status }) {
 export function LateBadge() {
   const t = useT();
   return (
-    <Tip text={t("help.status.late")}>
-      <WBadge tone="danger" icon="triangle-alert">
-        {t("status.late")}
-      </WBadge>
-    </Tip>
+    <WBadge tone="danger" icon="triangle-alert">
+      {t("status.late")}
+    </WBadge>
   );
 }
 
@@ -93,11 +91,9 @@ export function PaymentBadge({ payment }) {
   const look = PAYMENT[payment];
   if (!look) return null;
   return (
-    <Tip text={t(PAY_TIP[payment])}>
-      <WBadge tone={look.tone} icon={look.icon}>
-        {t(look.key)}
-      </WBadge>
-    </Tip>
+    <WBadge tone={look.tone} icon={look.icon}>
+      {t(look.key)}
+    </WBadge>
   );
 }
 
@@ -106,13 +102,13 @@ export function LoadingBlock({ height = 120 }) {
   return <div role="status" aria-busy="true" style={{ ...BLOCK, height: `${height}px` }} />;
 }
 
-/** "Could not load this." and a Retry, when a read failed and there is nothing to show. */
-export function FailedLine({ onRetry }) {
+/** The "could not load" line for the failure (see loadFailedKey) and a Retry, when a read failed and there is nothing to show. */
+export function FailedLine({ error, onRetry }) {
   const t = useT();
   return (
     <div role="alert" style={FAILED}>
       <Icon name="triangle-alert" size={16} stroke="var(--danger-text)" strokeWidth={2} />
-      {t("err.notLoaded")}
+      {t(loadFailedKey(error))}
       <WButton variant="secondary" size={32} onClick={onRetry}>
         {t("action.retry")}
       </WButton>

@@ -1,4 +1,6 @@
 // The rules parser (design 4.4). The no-key path, the model's fallback, and the check on every amount.
+
+import { inNahiOrder } from "./jobVoice.ts";
 import {
   AND_WORDS,
   APPROVE,
@@ -83,7 +85,7 @@ import {
   WAITING_PARTS,
 } from "./lexicon.ts";
 import { readAmounts, readTasks } from "./multitask.ts";
-import { isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
+import { indicScript, isIndic, latinName, normDeva, sameLoose, sameStrict } from "./names.ts";
 import {
   findNumbers,
   MAX_AMOUNT,
@@ -168,6 +170,13 @@ function windowMatch(
   for (let len = 3; len >= 1; len--) {
     for (let i = 0; i + len <= tokens.length; i++) {
       if (tokens[i]?.clause !== tokens[i + len - 1]?.clause) continue;
+      // a Kannada, Bengali or Tamil word of the language itself ("পেয়েছি", received) is no name, though its sound may fit one
+      if (
+        len === 1 &&
+        indicScript(tokens[i]?.text ?? "") !== null &&
+        (matchAt(tokens, i, RECEIVED) > 0 || matchAt(tokens, i, PENDING) > 0)
+      )
+        continue;
       const said = tokens
         .slice(i, i + len)
         .map((t) => t.text)
@@ -386,6 +395,17 @@ function spokenName(
   for (let i = 0; i < tokens.length; i++) {
     const seen = newName(tokens, i);
     if (seen && i > 0) return seen;
+    // "Harish Menon's geyser repair": two capitalised new words and 's, at the start of a clause
+    if (
+      clauseStart(i) &&
+      unknown(i) &&
+      unknown(i + 1) &&
+      tokens[i + 2]?.norm === "s" &&
+      tokens[i]?.clause === tokens[i + 2]?.clause &&
+      /^\p{Lu}/u.test(tokens[i]?.text ?? "") &&
+      /^\p{Lu}/u.test(tokens[i + 1]?.text ?? "")
+    )
+      return span(i, i + 2, 1);
     if (!unknown(i)) continue;
     const clause = tokens[i]?.clause;
     const at = (k: number) => (tokens[k]?.clause === clause ? (tokens[k]?.norm ?? "") : "");
@@ -673,6 +693,8 @@ function findTarget(
   return { target: t, remove, labelEnds, known };
 }
 
+/** "no" in Kannada, Bengali and Tamil, said between a wrong number and the right one. */
+const INDIC_NO = ["ಇಲ್ಲ", "ಇಲ್ಲಾ", "ಅಲ್ಲ", "இல்லை", "இல்ல"];
 // Words that sit between a wrong number and the right one when a speaker changes their mind.
 const MIND_WORD = new Set([
   "nahi",
@@ -690,6 +712,7 @@ const MIND_WORD = new Set([
   "wait",
   "mean",
   "no",
+  ...INDIC_NO,
 ]);
 const DISCOUNT_NOUNS = new Set(["discount", "rebate", "डिस्काउंट"]);
 /** "advance 300 liya": the verb that says it was received. */
@@ -716,7 +739,7 @@ const TIME_UNITS = new Set(
     " ",
   ),
 );
-const NAHI_WORDS = new Set(["nahi", "nahin", "nhi", "नहीं", "नही"]);
+const NAHI_WORDS = new Set(["nahi", "nahin", "nhi", "नहीं", "नही", ...INDIC_NO]);
 const MIND_FILLER = new Set([
   ...MIND_WORD,
   "i",
@@ -2244,7 +2267,7 @@ export function normHeard(input: string): string {
 }
 
 export function parse(text: string, ctx: ParseCtx): Understood {
-  text = normHeard(text);
+  text = inNahiOrder(normHeard(text));
   const r = read(text, ctx);
   if (r.tokens.length === 0) return emptyUnderstood("unknown");
   if (REFUND.test(text) && /\d|[०-९]/.test(text)) return emptyUnderstood("unknown");
@@ -2286,6 +2309,33 @@ export function parse(text: string, ctx: ParseCtx): Understood {
     f.amount = first?.value ?? null;
     f.amount_kind = first ? r.kind : null;
     f.payment = r.pay?.payment ?? null;
+    // "bache 1500 de diye" / "remaining 1500 paid": the amount is the balance payment, not a new bill.
+    // This is especially important on an open job page: the existing bill supplies the context and only paid_now
+    // should be applied. Keep the item words after the payment (for example "MCB ke") out of the money meaning.
+    const dueBeforeAmount =
+      first !== undefined &&
+      r.tokens.some(
+        (_, i) =>
+          i < first.start &&
+          (matchAt(r.tokens, i, PENDING) > 0 ||
+            ["bache", "बचे", "remaining", "बाकी", "बचा"].includes(r.tokens[i]?.norm ?? "")),
+      );
+    const paymentAfterAmount =
+      first !== undefined &&
+      r.pay?.payment === "received" &&
+      (r.pay.at.start >= first.end || r.pay.at.end > first.start);
+    if (
+      first &&
+      r.amounts.length === 1 &&
+      dueBeforeAmount &&
+      paymentAfterAmount &&
+      (resolved === "update_job" || resolved === "decide")
+    ) {
+      u.paid_now = first.value;
+      f.amount = null;
+      f.amount_kind = null;
+      f.payment = null;
+    }
     // "it cost me 1500, I took 3000": what the work cost, and the one amount taken for it, is in hand
     if (
       f.payment === null &&
@@ -2304,6 +2354,14 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       else if (f.status) u.correct = { field: "status", value: f.status };
     } else {
       Object.assign(f, r.text, { due: r.due?.due ?? null, assignee_said: r.who?.name ?? null });
+      // In an open-job payment such as "bache 1500 de diye MCB ke", words after the payment can be a reference
+      // to the existing item, not new work. Keep this as a payment-only update so the bill is not raised.
+      if (u.paid_now !== undefined && f.amount === null && dueBeforeAmount && paymentAfterAmount) {
+        f.work_done = null;
+        f.diagnosis = null;
+        f.needs = null;
+        f.payment = null;
+      }
       if (resolved === "update_job" || resolved === "decide" || r.multi)
         f.parts_cost = r.costs.length > 0 ? r.costs.reduce((n, c) => n + c.num.value, 0) : null;
       // several tasks said, their amounts not to be told apart: nothing is totalled, the speaker is asked

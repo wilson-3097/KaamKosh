@@ -29,6 +29,7 @@ export const SECRETS = [
   { name: "SARVAM_API_KEY", from: "SARVAM_API_KEY", needed: false },
   { name: "LLM_API_KEY", from: "LLM_API_KEY", needed: false },
   { name: "GEMINI_API_KEY", from: "GEMINI_API_KEY", needed: false },
+  { name: "ELEVENLABS_API_KEY", from: "ELEVENLABS_API_KEY", needed: false },
 ];
 // Secret Manager names allow letters, digits, - and _ ; the prefix keeps them apart from other apps in the project
 const secretId = (name) => `kaamkosh-${name.toLowerCase().replaceAll("_", "-")}`;
@@ -63,11 +64,23 @@ export function settings(file = {}) {
     ["TRUST_PROXY", "true"], // Cloud Run is one proxy hop; the app trusts it only when this is exactly "true"
     ["LLM_ORDER", "groq,gemini"],
     ["LLM_MODEL", ""],
+    // Which speech provider is tried first. Empty: the app's own order (speech to text: Sarvam, then ElevenLabs;
+    // speaking: ElevenLabs, then Sarvam). "elevenlabs,sarvam" puts ElevenLabs first; the other stays as the backup.
+    ["STT_PROVIDER_ORDER", "sarvam,elevenlabs"],
+    ["TTS_PROVIDER_ORDER", "elevenlabs,sarvam"],
     ["GEMINI_MODEL", ""],
     ["CORS_ORIGINS", ""],
     ["LIVE_URL", ""],
+    // Daily ceilings, passed through only when set in deploy.env (the app has its own defaults).
+    ["TTS_DAILY_CEILING", ""],
+    ["TTS_PER_USER_DAY", ""],
+    ["SPEECH_DAILY_CEILING", ""],
+    ["MODEL_DAILY_CEILING", ""],
     ["RATE_LIMIT_FACTOR", ""], // 1 when empty; a private test deployment sets e.g. 10
-    ["LOGIN_LIMITS", "off"], // the public link never refuses a login or sign-up; the API limits guard the keys
+    // demo-only: must be removed before real customers
+    ["SHOW_OTP", "true"], // the demo link has no SMS: the app shows the code; unset, a production build would hide it
+    // demo-only: must be removed before real customers
+    ["LOGIN_LIMITS", "off"], // the public link never refuses a login or sign-up on a short window; the API limits guard the keys; the daily sign-up caps stay on; team-code guesses stay capped per address; the per-number wrong-OTP cap is taken only with SHOW_OTP=false, which this deploy does not set; one per-address ceiling of 120 a minute on login and sign-up is never lifted
   ])
     if (pick(k, d) !== "") app[k] = pick(k, d);
   return {
@@ -101,7 +114,11 @@ function realRun(cmd, args, opts = {}) {
     maxBuffer: 64 * 1024 * 1024,
   });
   if (r.error) return { status: 127, stdout: "", stderr: `${cmd}: ${r.error.message}` };
-  return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  return {
+    status: r.status ?? 1,
+    stdout: r.stdout ?? "",
+    stderr: r.stderr ?? "",
+  };
 }
 
 /** Everything a command needs; `run` and `log` are swapped in the tests. */
@@ -160,9 +177,25 @@ export function check(ctx) {
     );
     if (who.status === 0 && who.stdout.trim() !== "") ok("signed in to gcloud");
     else no("not signed in: gcloud auth login");
+    // A project's name is not its id. Caught here, not later as a refused call that reads like a missing permission.
+    if (ctx.s.project !== "") {
+      const p = ctx.sh("gcloud", [
+        "projects",
+        "describe",
+        ctx.s.project,
+        "--format=value(projectId)",
+      ]);
+      if (p.status === 0) ok(`project ${ctx.s.project} opens`);
+      else
+        no(
+          `cannot open project ${ctx.s.project}: GCP_PROJECT must be the project id, not its name (gcloud projects list shows both)`,
+        );
+    }
   }
 
-  const d = ctx.sh(ctx.docker, ["version", "--format", "{{.Server.Version}}"], { local: true });
+  const d = ctx.sh(ctx.docker, ["version", "--format", "{{.Server.Version}}"], {
+    local: true,
+  });
   if (d.status === 0) ok(`Docker answers (${ctx.docker})`);
   else no(`Docker does not answer (${ctx.docker}): start it, or set DOCKER`);
 

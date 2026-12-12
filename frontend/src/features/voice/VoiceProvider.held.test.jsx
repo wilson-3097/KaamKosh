@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMock = vi.hoisted(() => ({
@@ -19,6 +19,8 @@ vi.mock("@/session/index.jsx", () => ({
 
 import { useVoice, VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+
+afterEach(cleanup);
 
 const SAVED = {
   mode: { speech: "stt" },

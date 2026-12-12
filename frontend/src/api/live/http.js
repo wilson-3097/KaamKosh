@@ -46,8 +46,13 @@ async function errorOf(response) {
   const known = typeof said === "string" && said !== "network" && Object.hasOwn(STATUS_OF, said);
   // A recording over the size limit is refused by the web server itself, with its own body.
   const code = known ? said : response.status === 413 ? "too_large" : "server_error";
+  // A 5xx with no JSON body is the web server or dev proxy answering for an API that is not there (dead port,
+  // restarting): still a retryable server error, but the person's words are "can't reach the server".
+  const unreachable =
+    response.status >= 500 && !(body !== NOT_JSON && body !== null && typeof body === "object");
   return new ApiError(response.status, code, {
     retryAfter: retryAfterOf(response),
+    unreachable,
   });
 }
 
@@ -87,7 +92,7 @@ async function exchange(method, path, { token, json, form, timeoutMs, accept }) 
 }
 
 async function readBody(response, accept) {
-  if (accept === "application/pdf") {
+  if (accept === "application/pdf" || accept.startsWith("audio/")) {
     try {
       return await response.blob();
     } catch {
@@ -157,15 +162,19 @@ export async function requestText(method, path, { token = null, timeoutMs } = {}
 }
 
 /**
- * A file answer (the PDF export). Same headers, timeout and error mapping as `request`, with
- * `Accept: application/pdf`.
- * @param {"GET"} method
+ * A file answer (the PDF export, a spoken line's audio). Same headers, timeout and error mapping as `request`,
+ * with `Accept: application/pdf` unless `accept` says otherwise (an `audio/*` type).
+ * @param {"GET" | "POST"} method
  * @param {string} path starts with "/api/"
- * @param {{ token?: string | null, timeoutMs?: number }} [options]
+ * @param {{ token?: string | null, timeoutMs?: number, json?: unknown, accept?: string }} [options]
  * @returns {Promise<{ blob: Blob | null, filename: string | null }>}
  */
-export async function requestFile(method, path, { token = null, timeoutMs } = {}) {
-  const sent = await exchange(method, path, { token, timeoutMs, accept: "application/pdf" });
+export async function requestFile(
+  method,
+  path,
+  { token = null, timeoutMs, json, accept = "application/pdf" } = {},
+) {
+  const sent = await exchange(method, path, { token, json, timeoutMs, accept });
   if (sent === null) return { blob: null, filename: null };
   return { blob: sent.body, filename: filenameOf(sent.response) };
 }

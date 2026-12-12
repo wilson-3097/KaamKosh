@@ -5,6 +5,7 @@ import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MTextArea } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
+import { VoiceBar } from "@/components/ts/r3/index.ts";
 import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { KEYS } from "@/data/keys.js";
 import HandsFreeToggle, { HandsFreeStatus } from "@/features/voice/HandsFreeToggle.jsx";
@@ -36,40 +37,8 @@ const HINT = {
   overflow: "hidden",
   textOverflow: "ellipsis",
 };
-// One row: Type (and the speech language) | the mic | hands-free. The mic stays in the middle
-// unless a side needs more room.
-const GRID = {
-  display: "grid",
-  gridTemplateColumns: "1fr auto 1fr",
-  alignItems: "center",
-  gap: "8px",
-};
-const SIDE = { display: "flex", alignItems: "center", gap: "6px", minWidth: "0" };
-const TYPE = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  flex: "none",
-  width: "44px",
-  height: "44px",
-  borderRadius: "999px",
-  border: "1px solid var(--line)",
-  background: "var(--surface)",
-  boxShadow: "var(--shadow-xs)",
-  cursor: "pointer",
-};
-const SPEAK = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "56px",
-  height: "56px",
-  borderRadius: "999px",
-  border: "0",
-  background: "var(--primary)",
-  boxShadow: "var(--shadow-primary)",
-  cursor: "pointer",
-};
+const ROW_BAR = { display: "flex", alignItems: "center", gap: "8px" };
+const HOLD_MS = 350; // a press shorter than this is a tap
 const NOTICE = {
   display: "flex",
   alignItems: "center",
@@ -131,8 +100,9 @@ const MAX_HINTS = 3;
 const textFrom = (next) => (typeof next === "string" ? next : (next?.target?.value ?? ""));
 
 /** Hint, Type and Speak (raju-jobs). */
-function RestingDock({ screen, job, hint, onType, onSpeak, lang, underHints = false }) {
+function RestingDock({ screen, job, hint, onType, onSpeak, onStop, lang, underHints = false }) {
   const t = useT();
+  const pressedAt = useRef(0);
   return (
     <div
       className="kk-safe-bottom"
@@ -142,38 +112,30 @@ function RestingDock({ screen, job, hint, onType, onSpeak, lang, underHints = fa
       style={{ ...(underHints ? FOOTER_UNDER_HINTS : FOOTER), "--pb": "20px" }}
     >
       <HandsFreeStatus style={HINT} fallback={hint ?? t("voice.hint.jobs")} />
-      <div style={GRID}>
-        <div style={SIDE}>
-          <button
-            type="button"
-            className="kk-btn-reset kk-hover-surface"
-            style={TYPE}
-            aria-label={t("voice.dock.type")}
-            onClick={onType}
-          >
-            <Icon name="keyboard" size={22} stroke="var(--ink)" strokeWidth={1.75} />
-          </button>
-          {lang ? (
-            <LangChip
-              name={lang.name}
-              label={t("gap.vm.langAria", { name: lang.name })}
-              onClick={lang.onOpen}
-            />
-          ) : null}
+      <div style={ROW_BAR}>
+        <div data-dock-primary="" style={{ flex: "1", minWidth: "0" }}>
+          <VoiceBar
+            label={t("voice.dock.speak")}
+            keyboardLabel={t("voice.dock.type")}
+            onHoldStart={() => {
+              pressedAt.current = Date.now();
+              onSpeak();
+            }}
+            onHoldEnd={() => {
+              // A quick tap keeps listening (the sheet's Stop ends it); only a real hold sends on release.
+              if (Date.now() - pressedAt.current >= HOLD_MS) onStop?.();
+            }}
+            onKeyboard={onType}
+          />
         </div>
-        <button
-          type="button"
-          className="kk-btn-reset kk-hover-primary"
-          style={SPEAK}
-          aria-label={t("voice.dock.speak")}
-          data-dock-primary=""
-          onClick={onSpeak}
-        >
-          <Icon name="mic" size={26} stroke="#ffffff" strokeWidth={2} />
-        </button>
-        <div style={{ ...SIDE, justifyContent: "flex-end" }}>
-          <HandsFreeToggle compact />
-        </div>
+        {lang ? (
+          <LangChip
+            name={lang.name}
+            label={t("gap.vm.langAria", { name: lang.name })}
+            onClick={lang.onOpen}
+          />
+        ) : null}
+        <HandsFreeToggle compact />
       </div>
     </div>
   );
@@ -191,7 +153,7 @@ function HintsStrip({ hints, onSay }) {
             <li key={hint.key} style={HINT_ITEM}>
               <button type="button" style={HINT_BUTTON} onClick={() => onSay(hint.send)}>
                 <Icon name="mic" size={16} stroke="var(--primary-text)" strokeWidth={1.75} />
-                <span>{`“${hint.say}”`}</span>
+                <span>{`${hint.label ? `${hint.label} · ` : ""}“${hint.say}”`}</span>
               </button>
             </li>
           ))}
@@ -215,7 +177,7 @@ function HintedDock({ hintScreen, onSay, ...dock }) {
 }
 
 /** The text box in place of the dock (type-mode), and the only control where no mic works (no-mic). */
-function TypeDock({ screen, job, text, setText, noMic, busy, onSend, onSpeak, onLeave }) {
+function TypeDock({ screen, job, text, setText, noMic, busy, draft, onSend, onSpeak, onLeave }) {
   const t = useT();
   const box = useRef(null);
   const inset = useKeyboardInset();
@@ -225,6 +187,13 @@ function TypeDock({ screen, job, text, setText, noMic, busy, onSend, onSpeak, on
     if (!noMic) box.current?.focus();
   }, [noMic]);
 
+  // A sentence the server did not take comes back (VoiceDock put it in the box): the keyboard goes to it.
+  const draftSeq = draft?.seq;
+  useEffect(() => {
+    if (draftSeq !== undefined) box.current?.focus();
+  }, [draftSeq]);
+
+  // The sentence stays in the box until the request is accepted; only then is it cleared.
   function send() {
     const sentence = text.trim();
     if (!sentence) {
@@ -232,8 +201,10 @@ function TypeDock({ screen, job, text, setText, noMic, busy, onSend, onSpeak, on
       return;
     }
     if (busy) return;
-    setText("");
-    onSend(sentence);
+    Promise.resolve(onSend(sentence)).then((outcome) => {
+      if (outcome?.ok === false) return;
+      setText((now) => (now.trim() === sentence ? "" : now));
+    });
   }
 
   // Enter sends, Shift+Enter is a new line, and Enter while a Hindi keyboard is still composing a
@@ -316,6 +287,7 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
     openTyping,
     closeTyping,
     submitText,
+    draft,
     speechLangRows,
     speechLang,
     setSpeechLang,
@@ -326,10 +298,25 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
   const job = Number.isFinite(id) ? id : null;
   useEffect(() => {
     setContext({ screen, jobId: job });
+    // Leaving the page (or the job) clears it: nothing later is sent to a job that is no longer open.
+    return () => setContext({ screen: "jobs", jobId: null });
   }, [setContext, screen, job]);
 
   // The provider ends the loop when no dock is left on screen.
   useEffect(() => attachDock?.(), [attachDock]);
+
+  // A typed sentence the server did not take is back in the box; once one is taken (Retry too) the box is cleared.
+  const lastDraft = useRef(null);
+  useEffect(() => {
+    if (draft) {
+      setText(draft.text);
+      openTyping?.();
+    } else if (lastDraft.current !== null) {
+      const was = lastDraft.current;
+      setText((now) => (now.trim() === was.trim() ? "" : now));
+    }
+    lastDraft.current = draft?.text ?? null;
+  }, [draft, openTyping]);
 
   if (inputMode !== "text") {
     // Nothing in the jobs list yet: the shop's first-run examples.
@@ -349,6 +336,7 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
       hint,
       onType: openTyping,
       onSpeak: startListening,
+      onStop: voice.stopListening,
       lang,
     };
     return (
@@ -388,6 +376,14 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
     closeTyping();
   }
 
+  // Once the sentence is taken the box has done its job: the resting dock comes back (while it is not, the text stays).
+  function sendTyped(sentence) {
+    return Promise.resolve(submitText(sentence)).then((outcome) => {
+      if (outcome?.ok !== false && !noMic) closeTyping();
+      return outcome;
+    });
+  }
+
   function speak() {
     closeTyping();
     startListening();
@@ -405,7 +401,8 @@ export default function VoiceDock({ screen = "jobs", jobId = null, hint, hints }
         setText={setText}
         noMic={noMic}
         busy={phase === "thinking"}
-        onSend={submitText}
+        draft={draft}
+        onSend={sendTyped}
         onSpeak={speak}
         onLeave={leave}
       />

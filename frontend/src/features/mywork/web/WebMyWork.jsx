@@ -2,6 +2,7 @@
 // shares the public work page. No voice panel (the artboard has none).
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
@@ -70,6 +71,8 @@ export default function WebMyWork() {
     return (jobs.data?.jobs ?? []).find((job) => mine.has(job.id) && job.confirmed_by)
       ?.confirmed_by;
   }, [rows, jobs.data]);
+  // The vehicle column is drawn only when some row has one (a solo worker's rows do not).
+  const withVehicle = rows.some((row) => row.vehicle);
   const shown = tab === "all" ? rows : rows.filter((row) => row.stamp === tab);
   const team = me?.shop?.kind === "team";
 
@@ -81,7 +84,7 @@ export default function WebMyWork() {
       <div
         style={{ display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start" }}
       >
-        <ErrorLine>{t("err.notLoaded")}</ErrorLine>
+        <ErrorLine>{t(loadFailedKey(work.error))}</ErrorLine>
         <WButton onClick={() => work.refetch()}>{t("action.retry")}</WButton>
       </div>
     );
@@ -149,7 +152,7 @@ export default function WebMyWork() {
             <WTable minWidth={640} label={t("nav.mywork")}>
               <WTHead>
                 <WTh>{t("w.mywork.col.no")}</WTh>
-                <WTh>{t("w.mywork.col.vehicle")}</WTh>
+                {withVehicle ? <WTh>{t("w.mywork.col.vehicle")}</WTh> : null}
                 <WTh>{t("w.mywork.col.work")}</WTh>
                 <WTh>{t("w.mywork.col.date")}</WTh>
                 <WTh>{t("w.mywork.col.stamp")}</WTh>
@@ -158,7 +161,7 @@ export default function WebMyWork() {
                 {shown.map((row) => (
                   <tr key={`${row.job_id}-${row.at}`}>
                     <WTd>{numbers.get(row.job_id) ?? ""}</WTd>
-                    <WTd>{row.vehicle ?? ""}</WTd>
+                    {withVehicle ? <WTd>{row.vehicle ?? ""}</WTd> : null}
                     <WTd>{pick.line(row.work)}</WTd>
                     <WTd>{monthDay(lang, row.at, { short: true })}</WTd>
                     <WTd>
@@ -176,7 +179,7 @@ export default function WebMyWork() {
 
   return (
     <WebShell>
-      <WPageHead title={t("nav.mywork")} subtitle={t("w.mywork.subtitle")} />
+      <WPageHead title={t("nav.mywork")} />
       <WColumns>
         <WMain>{main}</WMain>
         <WSide label={t("w.mywork.link.title")}>
@@ -206,10 +209,6 @@ export default function WebMyWork() {
               </div>
             </WCard>
           ) : null}
-          <WCard>
-            <WCardHead title={t("w.mywork.yours.title")} />
-            <span style={HINT}>{t("w.mywork.yours.help")}</span>
-          </WCard>
         </WSide>
       </WColumns>
     </WebShell>

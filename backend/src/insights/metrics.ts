@@ -214,9 +214,10 @@ export async function hisaab(
   const m = metrics(db, shopId);
   const today = istDay(now);
   const month = asked ?? today.slice(0, 7);
-  // The running month follows the one money rule (days 1-7: the last 30 days); `range` names the real days.
+  // The default running month follows the one money rule (days 1-7: the last 30 days); `range` names the real
+  // days. An explicit ?month= is always the calendar month, so the headline equals that month's bar.
   const thisMonth: Days =
-    month === today.slice(0, 7)
+    asked === undefined && month === today.slice(0, 7)
       ? { from: moneyMonthFrom(today), to: today }
       : monthDays(month, today);
   // A month still running is set against the same days of the last one ("1-29 Nov" with "1-29 Oct"), not all of it.
@@ -334,7 +335,9 @@ export async function hisaab(
   for (let mm = totalSpan.from.slice(0, 7); mm <= totalSpan.to.slice(0, 7); mm = addMonths(mm, 1)) {
     const full = monthDays(mm, "9999-12-31");
     const days = {
+      // biome-ignore lint/complexity/useMathMinMax: ISO date strings; Math.max on them is NaN
       from: full.from < totalSpan.from ? totalSpan.from : full.from,
+      // biome-ignore lint/complexity/useMathMinMax: ISO date strings; Math.min on them is NaN
       to: full.to > totalSpan.to ? totalSpan.to : full.to,
     };
     if (first !== null && days.to < first) continue;

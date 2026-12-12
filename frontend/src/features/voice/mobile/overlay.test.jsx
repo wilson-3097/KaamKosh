@@ -168,20 +168,20 @@ describe("listening", () => {
     const { container } = show("listening18");
     expect(screen.getByText("0:18")).toBeTruthy();
     expect(screen.getByText("18 seconds left · stops by itself at 30")).toBeTruthy();
-    expect(screen.getByText("Tap anywhere to stop")).toBeTruthy();
+    expect(screen.getByText("Tap Done to send. Close to throw it away")).toBeTruthy();
     const fill = container.ownerDocument.querySelector(".kk-progress");
     expect(fill.style.width).toBe("60%");
   });
 
-  it("the stop button and a scrim tap both stop and send", async () => {
+  it("the stop button sends; a scrim tap throws the turn away and never sends", async () => {
     const voice = { stopListening: vi.fn(), dismiss: vi.fn(), cancel: vi.fn() };
     show("listening18", { value: voice });
     fireEvent.click(button("Stop recording"));
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
     await tapScrim();
-    expect(voice.stopListening).toHaveBeenCalledTimes(2);
+    expect(voice.stopListening).toHaveBeenCalledTimes(1);
+    expect(voice.cancel).toHaveBeenCalledTimes(1);
     expect(voice.dismiss).not.toHaveBeenCalled();
-    expect(voice.cancel).not.toHaveBeenCalled();
   });
 
   it("names the scrim Close in English and बंद करें in Hindi", () => {

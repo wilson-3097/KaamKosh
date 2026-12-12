@@ -7,6 +7,7 @@ export const TABS = [
   "all",
   "awaiting_ok",
   "open",
+  "finished",
   "new",
   "in_progress",
   "waiting_parts",
@@ -14,7 +15,6 @@ export const TABS = [
   "completed_today",
   "pending",
   "this_week",
-  "mine",
 ];
 export const STATUSES = ["new", "in_progress", "waiting_parts", "completed"];
 export const PAYMENTS = ["unpaid", "partial", "paid", "due"];
@@ -41,7 +41,7 @@ const MAX_Q = 100;
  * @property {string} [q] a name, vehicle, plate digits or job number
  * @property {string[]} [status] one or more of STATUSES
  * @property {"unpaid"|"partial"|"paid"|"due"} [payment]
- * @property {string} [assignee] a name, "me" or "none"
+ * @property {string} [assignee] a name or "none"
  * @property {number} [customer_id]
  * @property {"today"|"yesterday"|"week"|"month"} [period]
  * @property {string} [from] "YYYY-MM-DD", with `to`

@@ -1,6 +1,6 @@
 /**
  * An engine failure with a code the voice loop understands:
- * "denied" (the mic is blocked), "not_heard" (nothing was said), "network", "failed", "cancelled".
+ * "denied" (the mic is blocked), "unsupported" (no speech service here), "not_heard" (nothing was said), "network", "failed", "cancelled".
  */
 export class SpeechError extends Error {
   constructor(code) {
@@ -35,4 +35,16 @@ export function deferred() {
     },
     settled: () => done,
   };
+}
+
+/**
+ * What "service-not-allowed" means: on iOS third-party browsers (and iOS WebKit) it is permanent, so "unsupported";
+ * anywhere else (desktop Chrome, say) it is a refusal that a retry can fix, so "denied".
+ * @returns {"unsupported" | "denied"}
+ */
+export function serviceNotAllowedCode() {
+  const ua = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "");
+  // iPadOS Safari reports a Mac user agent; only a touch screen tells it from a real Mac.
+  const ipad = /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+  return ipad || /CriOS|FxiOS|EdgiOS|iPhone|iPad|iPod/.test(ua) ? "unsupported" : "denied";
 }

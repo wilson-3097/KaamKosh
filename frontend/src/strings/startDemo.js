@@ -2,9 +2,7 @@
 export default {
   hi: {
     "start.demo.title": "डेमो रोल आज़माएँ",
-    "start.demo.footWeb": "एक टैप में लॉग इन। कोई और नंबर सैंपल डेटा के साथ अकेले शुरू होता है।",
-    "start.demo.footMobile": "कोई और नंबर सैंपल डेटा के साथ अकेले शुरू होता है।",
-    "start.demo.owner": "मालिक",
+    "start.demo.solo": "अकेले",
     "start.demo.manager": "मैनेजर",
     "start.demo.technician": "टेक्नीशियन",
     "start.demo.imran": "इमरान",
@@ -14,9 +12,7 @@ export default {
   },
   en: {
     "start.demo.title": "Try a demo role",
-    "start.demo.footWeb": "One tap logs you in. Any other number starts solo with sample data.",
-    "start.demo.footMobile": "Any other number starts solo, with sample data.",
-    "start.demo.owner": "Owner",
+    "start.demo.solo": "Solo",
     "start.demo.manager": "Manager",
     "start.demo.technician": "Technician",
     "start.demo.imran": "Imran",

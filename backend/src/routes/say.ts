@@ -23,11 +23,14 @@ import { devaEnglish } from "../say/devaEnglish.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { understand } from "../say/model.ts";
 import { moneyWords } from "../say/moneyWords.ts";
+import { openJobFacts } from "../say/openJob.ts";
 import { normHeard, parse } from "../say/parser.ts";
 import {
+  cancelAllHeld,
   cancelHeld,
   commitHeld,
   commitPending,
+  heldPending,
   newestHeld,
   on,
   once,
@@ -42,9 +45,10 @@ import { receiptOf } from "../say/receipt.ts";
 import { rulesDecide, withRulesFill } from "../say/reconcile.ts";
 import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
+import { isStopListening, startsWithStop } from "../say/stopListening.ts";
 import type { Understood } from "../say/types.ts";
 import { type ShopDb, shopDb } from "../shopdb.ts";
-import { type Audio, transcribe } from "../stt.ts";
+import { type Audio, type Engine, transcribe } from "../stt.ts";
 import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
 import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
@@ -64,6 +68,22 @@ const verdictOf = (text: string): "yes" | "no" | null => {
     .trim();
   return YES.test(t) ? "yes" : NO.test(t) ? "no" : null;
 };
+
+// kept for older importers: the matcher now lives in say/stopListening.ts
+export { isStopListening };
+
+/** "Stop listening, save 500 for Raju": a stop and a job in one breath is neither; the speaker says the job again. */
+const REPLY_STOP_AND_MORE: Line = {
+  hi: "रुकने और सेव करने की बात एक साथ नहीं हो सकती। सेव करना हो तो रुकने वाले शब्द हटाकर दोबारा बोलिए।",
+  en: "Stop and a job in one sentence is not clear. Nothing was saved. Say the job again without the stop words.",
+  // kn, bn, ta: draft, needs native review
+  kn: "ನಿಲ್ಲಿಸು ಮತ್ತು ಕೆಲಸ ಒಂದೇ ವಾಕ್ಯದಲ್ಲಿ ಸ್ಪಷ್ಟವಲ್ಲ. ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ. ನಿಲ್ಲಿಸುವ ಪದಗಳಿಲ್ಲದೆ ಮತ್ತೆ ಹೇಳಿ.",
+  bn: "থামা আর কাজ একই বাক্যে স্পষ্ট নয়। কিছু সেভ হয়নি। থামার শব্দ ছাড়া আবার বলুন।",
+  ta: "நிறுத்தமும் வேலையும் ஒரே வாக்கியத்தில் தெளிவாக இல்லை. எதுவும் சேவ் ஆகவில்லை. நிறுத்தும் வார்த்தைகள் இல்லாமல் மீண்டும் சொல்லுங்கள்.",
+};
+
+/** The numbers and decimal points of a sentence: what normHeard may have repaired. */
+const numbersOf = (t: string): string => t.replace(/[^\d.]/gu, "");
 
 const SOURCES = ["typed", "choice", "voice", "device_speech"] as const;
 
@@ -167,8 +187,15 @@ export function stripWake(text: string): string {
 }
 
 export type Heard =
-  | { ok: true; text: string; raw: string; engine: "sarvam" | "whisper"; lang?: SpeechLang }
-  | { ok: false; mode: Mode; line: Line; retry: boolean };
+  | { ok: true; text: string; raw: string; engine: Engine; lang?: SpeechLang; ms: number }
+  | {
+      ok: false;
+      mode: Mode;
+      line: Line;
+      retry: boolean;
+      /** The engine that failed and why, for the log (no text). */
+      stt?: { provider: Engine; ms: number; why: string };
+    };
 
 /**
  * Speech for a claimed request (design 3, step 3). No speech: reply 23. A failed call: reply 22, retry; a refused
@@ -184,22 +211,28 @@ export async function hear(
   terms: () => Promise<string[]>,
   timing: { stt: number },
 ): Promise<Heard> {
-  const fail = async (m: Mode, line: Line, retry: boolean): Promise<Heard> => {
+  const fail = async (
+    m: Mode,
+    line: Line,
+    retry: boolean,
+    stt?: { provider: Engine; ms: number; why: string },
+  ): Promise<Heard> => {
     await release(deps.db, auth.sessionId, claimed.clientId, claimed.token);
-    return { ok: false, mode: m, line, retry };
+    return { ok: false, mode: m, line, retry, ...(stt && { stt }) };
   };
   if (mode.speech === "none") return fail(mode, REPLY_23, false);
   const stt = await transcribe(audio, await terms(), deps);
   timing.stt = stt.ms;
   if (!stt.ok) {
+    const seen = { provider: stt.engine, ms: stt.ms, why: stt.why };
     if (stt.why === "payment" || stt.why === "auth") {
       switchOff(deps, stt.engine);
-      return fail(await modeFor(deps, { id: auth.userId }), REPLY_23, false);
+      return fail(await modeFor(deps, { id: auth.userId }), REPLY_23, false, seen);
     }
-    return fail(mode, REPLY_22, true);
+    return fail(mode, REPLY_22, true, seen);
   }
   await countSpeech(deps.db, auth.userId, deps.now());
-  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine, lang: stt.lang };
+  return { ok: true, text: stt.text, raw: stt.raw, engine: stt.engine, lang: stt.lang, ms: stt.ms };
 }
 
 export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
@@ -247,7 +280,20 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         clientId,
         claimedAt: token,
         inCancelWindow: inWindow,
+        // typed or browser-heard text keeps the app's language for the record; audio gets the engine's below
+        ...(fields.lang !== undefined && { lang: fields.lang as SpeechLang }),
+        ...(fields.text !== undefined &&
+          numbersOf(stripWake(fields.text.trim())) !== numbersOf(text) && {
+            numbersRepaired: true,
+          }),
       };
+      const spoken = source === "voice" || source === "device_speech";
+      // a stop or a silence leaves a held read-back as it was: the client keeps its countdown
+      const withPending = async (r: SayResponse): Promise<SayResponse> => {
+        const p = await heldPending(deps, auth.sessionId);
+        return p ? { ...r, held_pending: p } : r;
+      };
+      let stt: SayResponse["stt"];
       const claimed = { sessionId: auth.sessionId, clientId, token };
       const mode = await modeFor(deps, { id: auth.userId });
       // The order is fixed: claim, speech, fast rule, model, then ONE transaction. No transaction is open
@@ -260,9 +306,23 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         // With no speech key, a cap or a switched-off provider: reply 23, and the app hides the mic. Not stored,
         // so the same id runs once the mic is back.
         const heard = await hear(deps, auth, claimed, mode, audio, () => keyTerms(shop), timing);
-        if (!heard.ok) return plain(heard.mode, heard.line, heard.retry, null, timing);
+        if (!heard.ok) {
+          if (heard.stt)
+            req.log.info(
+              { stt: { ...heard.stt, bytes: audio.bytes.length } },
+              "speech call failed",
+            );
+          return withPending(plain(heard.mode, heard.line, heard.retry, null, timing));
+        }
         counted = true;
+        stt = { provider: heard.engine, ms: heard.ms };
+        req.log.info(
+          { stt: { provider: heard.engine, ms: heard.ms, bytes: audio.bytes.length, why: "ok" } },
+          "speech heard",
+        );
         input.text = normHeard(stripWake(heard.text));
+        if (numbersOf(stripWake(heard.text)) !== numbersOf(input.text))
+          input.numbersRepaired = true;
         input.raw = heard.raw;
         input.engine = heard.engine;
         input.spokenLang = heard.lang;
@@ -276,6 +336,43 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                 card: null,
               }
             : plain(mode, r20(), false, "", timing);
+          const out = { ...(await withPending(res)), stt };
+          await storeResponse(deps.db, claimed, out, input.source);
+          return out;
+        }
+      }
+      // A stop phrase is a control for the microphone, from any source but a tapped choice. In the hands-free cancel
+      // window "ruko" and "stop" are the undo word, so they are left to the undo rules there. Every other stop phrase
+      // still stops the mic there. It writes nothing.
+      const undoWord =
+        inWindow && ["undo", "undo_if_recent"].includes(fastRule(input.text)?.kind ?? "");
+      if (source !== "choice" && !undoWord) {
+        const base = {
+          mode,
+          transcript: input.text,
+          ms: { ...timing, total: timing.stt + timing.nlu },
+          ...(stt && { stt }),
+        };
+        if (isStopListening(input.text)) {
+          // a stop must not commit a held action: it drops it
+          const cancelled = (await cancelAllHeld(deps, auth.sessionId)) > 0;
+          const res: SayResponse = {
+            ...base,
+            control: "stop_listening",
+            intent: "control",
+            reply: null,
+            card: null,
+            ...(cancelled && { held_cancelled: true }),
+          };
+          await storeResponse(deps.db, claimed, res, input.source);
+          return res;
+        }
+        if (startsWithStop(input.text)) {
+          const res = await withPending({
+            ...plain(mode, REPLY_STOP_AND_MORE, false, input.text, timing),
+            card: { kind: "error", retry: false, doubt: true },
+            ...(stt && { stt }),
+          });
           await storeResponse(deps.db, claimed, res, input.source);
           return res;
         }
@@ -381,6 +478,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                 role: auth.role,
                 today: istDay(deps.now()),
                 pageEntry: pageEntry(page),
+                openJob: input.jobId === null ? null : await openJobFacts(shop, input.jobId),
               },
               deps,
             );
@@ -392,7 +490,35 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           }
         }
       }
-      return runSentence(input, auth, deps, understood, timing, counted ? undefined : mode, hold);
+      const done = await runSentence(
+        input,
+        auth,
+        deps,
+        understood,
+        timing,
+        counted ? undefined : mode,
+        hold,
+      );
+      // a spoken change that was not read back first: allowed as before, but visible in the log
+      if (
+        spoken &&
+        !hold &&
+        !inWindow &&
+        !done.held &&
+        (done.card?.kind === "saved" ||
+          (done.card?.kind === "done" &&
+            (done.intent === "remove_job" || done.intent === "remove_update")))
+      )
+        req.log.info({ say: { no_hold: true, source } }, "spoken change without a read-back");
+      if (!stt) return done;
+      // the stored copy carries it too, so a replay of this id is the same bytes
+      const out = { ...done, stt };
+      if (!done.held)
+        await deps.db.query(
+          "UPDATE request_log SET response = $4 WHERE session_id = $1 AND client_id = $2 AND created_at = $3",
+          [auth.sessionId, clientId, token, JSON.stringify(out)],
+        );
+      return out;
     });
     return auth.role === "technician" ? hideMoney(said) : said;
   });
@@ -415,11 +541,14 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     );
 
   app.post("/api/undo", { onRequest: authHook }, async (req) => {
-    const body = req.body as { client_id?: unknown } | null;
+    const body = req.body as { client_id?: unknown; target_client_id?: unknown } | null;
     if (!body || !clientIdOk(body.client_id)) throw badRequest();
+    if (body.target_client_id !== undefined && !clientIdOk(body.target_client_id))
+      throw badRequest();
     const clientId = body.client_id;
+    const target = body.target_client_id;
     const done = await once(deps, req.auth, clientId, "undo", (token) =>
-      runUndo(clientId, token, req.auth, deps),
+      runUndo(clientId, token, req.auth, deps, target),
     );
     return req.auth.role === "technician" ? hideMoney(done) : done;
   });

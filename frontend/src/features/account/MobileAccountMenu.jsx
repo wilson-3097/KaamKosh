@@ -112,7 +112,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
           }}
         >
           <Link to="/profile" onClick={onClose} style={IDENTITY_LINK}>
-            <Avatar name={me.name} photo={me.photo} size={44} />
+            <Avatar name={me.name} photo={me.photo} phone={me.phone} size={44} />
             <div style={IDENTITY_TEXT}>
               <Dialog.Title asChild>
                 <span style={NAME}>{me.name}</span>

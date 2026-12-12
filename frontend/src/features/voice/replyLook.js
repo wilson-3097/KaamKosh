@@ -545,14 +545,17 @@ export function heldLook({ held, lang, speechLang = "hi" }) {
         ? t("gap.hold.cancelling")
         : t("gap.hold.title", { n: held.secondsLeft });
   const heard = held.response?.heard ?? null;
+  const review = held.review?.required === true;
   return {
     id: "held",
-    title,
+    // A check is asked for: no countdown, the person taps Save.
+    review,
+    title: review && !busy ? t("voice.review.check") : title,
     busy,
     secondsLeft: held.secondsLeft,
     fraction: held.fraction,
     ringLabel: t("gap.hold.title", { n: held.secondsLeft }),
-    hint: t("gap.hold.hint"),
+    hint: review ? "" : t("gap.hold.hint"),
     line: pickLine(lang, held.line),
     heardSpans: heard?.text ? heard : null,
     heardLabel: heardLabel({ speechLang, wrong: false, t }),

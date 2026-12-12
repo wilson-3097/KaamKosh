@@ -17,20 +17,20 @@ const EDGE = 8;
 const BUBBLE = {
   position: "fixed",
   zIndex: 60,
-  maxWidth: "200px",
+  maxWidth: "230px",
   width: "max-content",
-  padding: "4px 8px",
-  borderRadius: "6px",
-  background: "var(--ink-display, #1c1c1c)",
-  color: "var(--surface, #fff)",
-  fontSize: "12px",
-  lineHeight: "1.3",
-  fontWeight: "400",
+  padding: "9px 12px",
+  borderRadius: "10px",
+  background: "var(--ink, #101212)",
+  color: "var(--paper, #fff)",
+  fontSize: "var(--t13, 13px)",
+  lineHeight: "1.35",
+  fontWeight: "500",
   textAlign: "left",
   whiteSpace: "normal",
   pointerEvents: "none",
   border: "1px solid var(--line-strong, rgba(255,255,255,0.3))",
-  boxShadow: "var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.25))",
+  boxShadow: "var(--sh-raise, 0 2px 8px rgba(0,0,0,0.25))",
 };
 
 /**
@@ -159,7 +159,12 @@ export function Tip({ text, action = false, focusable = true, children, ...rest 
       {...handlers}
       {...(action || !focusable ? {} : { tabIndex: 0 })}
       aria-describedby={open && !action ? id : undefined}
-      style={{ position: "relative", display: "inline-flex", flex: "none", ...rest.style }}
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        flex: "none",
+        ...rest.style,
+      }}
     >
       {child}
       {bubbleNode}
@@ -173,7 +178,7 @@ const BULB = {
   justifyContent: "center",
   width: "44px",
   height: "44px",
-  margin: "-12px",
+  margin: "-9px",
   padding: "0",
   border: "0",
   background: "transparent",
@@ -182,12 +187,31 @@ const BULB = {
   borderRadius: "999px",
 };
 
-/** A small lightbulb button (20px glyph, 44px hit area) whose tap opens the help text. */
-export function HelpBulb({ text, style }) {
+/**
+ * A lightbulb button: 26px look in a 44px hit area; a tap opens the help text.
+ * `chip`: the button is a state chip (children = its label) with a small bulb, one per card.
+ */
+export function HelpBulb({ text, style = {}, chip = false, children = "" }) {
+  const look = chip
+    ? {
+        ...BULB,
+        width: "auto",
+        height: "auto",
+        margin: 0,
+        gap: "5px",
+        padding: "0 6px 0 0",
+        font: "inherit",
+      }
+    : BULB;
   return (
-    <Tip text={text} focusable={false} style={{ color: "var(--ink-muted)", ...style }}>
-      <button type="button" aria-label={text} style={BULB}>
-        <Icon name="lightbulb" size={20} strokeWidth={1.75} />
+    <Tip
+      text={text}
+      focusable={false}
+      style={{ color: "var(--muted, var(--ink-muted))", ...style }}
+    >
+      <button type="button" aria-label={chip ? undefined : text} style={look}>
+        {chip ? children : null}
+        <Icon name="lightbulb" size={chip ? 14 : 16} strokeWidth={1.75} />
       </button>
     </Tip>
   );

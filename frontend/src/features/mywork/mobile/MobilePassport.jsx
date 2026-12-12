@@ -1,13 +1,14 @@
 // /p/:token on the phone: the public work page of one person (raju-passport). No login, no shell,
 // no voice; never a customer, a plate or a price.
 import { useParams } from "react-router-dom";
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MRankBarRow } from "@/components/ts/m/MBars.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { CardHead } from "@/components/ts/m/MTitles.jsx";
-import { FONT, SERIF } from "@/components/ts/tokens.js";
+import { DISPLAY, FONT } from "@/components/ts/tokens.js";
 import { barPct, passportFacts } from "@/data/derive.js";
 import { usePassport } from "@/data/queries.js";
 import { StampBadge } from "@/features/mywork/StampBadge.jsx";
@@ -44,7 +45,7 @@ const EYEBROW = {
   color: "var(--ink-display)",
 };
 const NAME = {
-  fontFamily: SERIF,
+  fontFamily: DISPLAY,
   fontSize: "48px",
   lineHeight: "48px",
   letterSpacing: "-0.02em",
@@ -179,7 +180,7 @@ export default function MobilePassport() {
     content = (
       <div style={FAILED}>
         <MErrorLine icon={offline ? "wifi-off" : "triangle-alert"}>
-          {offline ? t("err.network") : t("err.notLoaded")}
+          {t(loadFailedKey(query.error))}
         </MErrorLine>
         <MButton variant="secondary" size="48" onClick={() => query.refetch()}>
           {t("action.retry")}

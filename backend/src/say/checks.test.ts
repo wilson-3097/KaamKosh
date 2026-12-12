@@ -54,33 +54,34 @@ test("a dropped amount with nothing else to save is rejected with reply 19", () 
   );
 });
 
-test("two different amounts: keep the first, take the payment from its clause", () => {
+test("two different amounts: the words beside each give its place, never the first one kept on a guess", () => {
+  // "500 liye, 200 baaki": 500 taken now and 200 still due make a bill of 700, whichever number a reader took
   const text = "Sharma ji ki Swift, 500 liye, 200 baaki";
-  const r = check(update({ work_done: null, amount: 500, amount_kind: "charged" }), text, TEAM_CTX);
-  assert.deepEqual(r, {
-    u: update({ amount: 500, amount_kind: "charged", payment: "received" }),
-    notes: ["two_amounts"],
-  });
-  // the model took the second one: the first is kept
-  const second = check(
-    update({ amount: 200, amount_kind: "charged", payment: "pending" }),
-    text,
-    TEAM_CTX,
-  );
-  assert.deepEqual(second, {
-    u: update({ amount: 500, amount_kind: "charged", payment: "received" }),
-    notes: ["two_amounts"],
-  });
-  // and a payment the model made up for a clause that has none is cleared
+  for (const amount of [500, 200]) {
+    const r = check(update({ work_done: null, amount, amount_kind: "charged" }), text, TEAM_CTX);
+    assert.ok("u" in r);
+    assert.deepEqual(
+      [r.u.fields.amount, r.u.paid_now, r.u.fields.payment],
+      [700, 500, null],
+      String(amount),
+    );
+  }
+  // "kul 2500, 1000 baaki": the bill, 1000 of it still due; a payment made up for it is not kept
   const total = check(
     update({ amount: 2500, amount_kind: "total", payment: "received" }),
     "kul 2500 rupaye, 1000 baaki",
     TEAM_CTX,
   );
-  assert.deepEqual(total, {
-    u: update({ amount: 2500, amount_kind: "total" }),
-    notes: ["two_amounts"],
-  });
+  assert.ok("u" in total);
+  assert.deepEqual([total.u.fields.amount, total.u.paid_now], [2500, 1500]);
+  // two sums taken with nothing to tell them apart ("500 liye, 800 liye"): no amount is saved, the speaker is told
+  const two = check(
+    update({ work_done: "kaam kiya", amount: 500, amount_kind: "charged", payment: "received" }),
+    "Sharma ji ki Swift, kaam kiya, 500 liye, 800 liye",
+    TEAM_CTX,
+  );
+  assert.ok("u" in two);
+  assert.deepEqual([two.u.fields.amount, two.notes], [null, ["amount_dropped"]]);
 });
 
 test("the same amount twice is one amount", () => {
@@ -416,10 +417,11 @@ test("P1 item 10: the model's parts_cost stays only when the rules find it as a 
   assert.ok("u" in ok);
   assert.deepEqual([ok.u.fields.amount, ok.u.fields.parts_cost, ok.notes], [450, 180, []]);
   // a cost never said, or the price read as the cost, is dropped and the price still saves
+  // (the money guard then reads the cost the words say: "MCB 180 ka aaya")
   for (const wrong of [250, 450]) {
     const r = check({ ...u, fields: { ...u.fields, parts_cost: wrong } }, text, SOLO_CTX);
     assert.ok("u" in r);
-    assert.deepEqual([r.u.fields.amount, r.u.fields.parts_cost], [450, null], String(wrong));
+    assert.deepEqual([r.u.fields.amount, r.u.fields.parts_cost], [450, 180], String(wrong));
   }
   // the cost read as the price is not an amount the rules find
   const swapped = check({ ...u, fields: { ...u.fields, amount: 180 } }, text, SOLO_CTX);
@@ -758,7 +760,16 @@ test("several amounts said: a model reading made of the numbers said, with the s
     ];
     return u;
   };
-  const kept = check(model(), text, TEAM_CTX);
+  // "brake 200 pad 300 tyre 400" has no cost or charge word: the 900 may be the costs or the bill's lines, so even a
+  // reading whose sums hold is asked about (owner's rule, 8 Dec), and nothing is saved on a guess
+  const asked = check(model(), text, TEAM_CTX);
+  assert.ok("u" in asked);
+  assert.equal(asked.u.fields.amount, null);
+  assert.ok((asked.u.money_ask?.length ?? 0) > 0);
+  assert.equal(asked.u.money_ask?.[0]?.bill, 3000);
+  // said with cost words, the same reading stands
+  const said = "Sharma ji ke brake 200 laga pad 300 laga tyre 400 laga total 3000 paid 2500";
+  const kept = check(model(), said, TEAM_CTX);
   assert.ok("u" in kept);
   assert.deepEqual(
     [kept.u.fields.amount, kept.u.paid_now, kept.u.fields.parts_cost, kept.notes],
@@ -767,7 +778,7 @@ test("several amounts said: a model reading made of the numbers said, with the s
   // a cost that was not said, or money received above the bill, is not kept
   const bad = model();
   bad.paid_now = 3500;
-  const r = check(bad, text, TEAM_CTX);
+  const r = check(bad, said, TEAM_CTX);
   assert.ok("u" in r);
   assert.notEqual(r.u.paid_now, 3500);
 });

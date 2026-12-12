@@ -232,12 +232,12 @@ export const IN_PROGRESS = phrases(
 
 // Parts cost (P1 item 10, Appendix B): these words after an amount, or COST_BEFORE straight before one.
 export const COST_AFTER = phrases(
-  "on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide",
-  "का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे",
+  "on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought",
+  "का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया",
 );
 export const COST_BEFORE = phrases(
-  "saamaan, samaan, saman, maal, parts, part",
-  "सामान, माल, पार्ट्स, पार्ट, पार्टस",
+  "saamaan, samaan, saman, maal, parts, part, kharida, kharide, kharidi, laya, laye, layi, mangaya, mangwaya, mangvaya, bought, purchased",
+  "सामान, माल, पार्ट्स, पार्ट, पार्टस, खरीदा, खरीदे, खरीदी, लाया, लाए, लाये, मंगाया, मंगवाया",
 );
 /** "parts cost 300", "parts ka kharcha 300": the job's parts cost is that figure (set, not added). */
 export const COST_SET = phrases(

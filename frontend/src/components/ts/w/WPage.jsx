@@ -46,7 +46,8 @@ const SIDE = {
  * row (the row is always drawn, empty when there are none, as on every artboard).
  */
 export function WPageHead({ title, number, subtitle, back, badges, actions, titleId }) {
-  const h1 = (
+  const hasTitle = Boolean(title) || (number !== undefined && number !== null);
+  const h1 = hasTitle ? (
     <h1 id={titleId} style={H1}>
       {number !== undefined && number !== null ? (
         <>
@@ -57,7 +58,7 @@ export function WPageHead({ title, number, subtitle, back, badges, actions, titl
         title
       )}
     </h1>
-  );
+  ) : null;
   const titled = badges ? (
     <div style={TITLE_ROW}>
       {h1}

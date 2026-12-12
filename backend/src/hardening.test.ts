@@ -3,14 +3,16 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { SAMPLES } from "@kaamkosh/shared/samples";
 import type { JobDetail, JobSummary, SayResponse } from "@kaamkosh/shared/types";
+import { SESSION_MAX_DAYS } from "./config.ts";
 import { purgeOld } from "./db.ts";
+import { sessionIdOf } from "./routes/auth.ts";
 import { closeTestDb, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
 
 const S = (n: number) => (SAMPLES[n - 1] as (typeof SAMPLES)[number]).latin;
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 const CLOSED = "This job is closed. Ask the manager.";
 const CHANGED = "That job changed since. Say a new update.";
 
@@ -23,10 +25,12 @@ const call = (
 ) => kit.app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, payload });
 const sayRes = (r: { body: string }) => JSON.parse(r.body) as SayResponse;
 async function jobOf(kit: Kit, token: string, number: number): Promise<JobSummary> {
-  const jobs = (
-    JSON.parse((await call(kit, token, "GET", "/api/jobs")).body) as { jobs: JobSummary[] }
-  ).jobs;
-  return jobs.find((j) => j.number === number) as JobSummary;
+  const list = async (t: string) =>
+    (JSON.parse((await call(kit, t, "GET", "/api/jobs")).body) as { jobs: JobSummary[] }).jobs;
+  // a technician's list holds only their own jobs: a job not on it is looked up on the manager's
+  const own = (await list(token)).find((j) => j.number === number);
+  return (own ??
+    (await list(await kit.login(...MEENA))).find((j) => j.number === number)) as JobSummary;
 }
 async function pageOf(kit: Kit, token: string, number: number): Promise<JobDetail> {
   const id = (await jobOf(kit, token, number)).id;
@@ -167,7 +171,13 @@ async function signedUp(kit: Awaited<ReturnType<typeof makeKit>>, mobile: string
     payload: { name: "Sonu", mobile },
     remoteAddress: "10.7.7.7",
   });
-  const { otp } = JSON.parse(res.body) as { otp: string };
+  assert.equal(res.statusCode, 200);
+  // With SHOW_OTP=false the reply has no code: it is read from the pending row.
+  const otp = (
+    await kit.db.query<{ otp: string }>(`SELECT otp FROM signup_pending WHERE mobile = $1`, [
+      mobile,
+    ])
+  )[0]?.otp as string;
   await kit.app.inject({
     method: "POST",
     url: "/api/signup/verify",
@@ -177,8 +187,8 @@ async function signedUp(kit: Awaited<ReturnType<typeof makeKit>>, mobile: string
   return otp;
 }
 
-test("5: wrong OTPs are limited per number whatever the address, and junk numbers do not reset the count", async () => {
-  const kit = await makeKit();
+test("5: with SHOW_OTP=false, wrong OTPs are limited per number whatever the address, and junk numbers do not reset the count", async () => {
+  const kit = await makeKit({ env: { SHOW_OTP: "false" } });
   const login = (otp: string, ip: string, mobile: string) =>
     kit.app.inject({
       method: "POST",
@@ -188,19 +198,19 @@ test("5: wrong OTPs are limited per number whatever the address, and junk number
     });
   const mine = "9876500101";
   const right = await signedUp(kit, mine);
-  const wrong = right === "0000" ? "0001" : "0000";
+  const wrong = right === "000000" ? "000001" : "000000";
   for (let i = 0; i < 20; i++)
     assert.equal((await login(wrong, `10.1.${i % 4}.1`, mine)).statusCode, 401, `try ${i}`);
   const locked = await login(right, "10.9.9.9", mine);
   assert.equal(locked.statusCode, 429);
   assert.ok(Number(locked.headers["retry-after"]) > 60);
   // Another number is not affected.
-  assert.equal((await login("3333", "10.9.9.9", "9000000003")).statusCode, 200);
+  assert.equal((await login("333333", "10.9.9.9", "9000000003")).statusCode, 200);
 
   // Five wrong tries from one address, then junk logins from it: the count holds.
-  for (let i = 0; i < 5; i++) await login("0000", "10.2.0.1", "9000000004");
-  for (let i = 0; i < 50; i++) await login("0000", "10.2.0.1", `junk${i}`);
-  assert.equal((await login("4444", "10.2.0.1", "9000000004")).statusCode, 429);
+  for (let i = 0; i < 5; i++) await login("000000", "10.2.0.1", "9000000004");
+  for (let i = 0; i < 50; i++) await login("000000", "10.2.0.1", `junk${i}`);
+  assert.equal((await login("444444", "10.2.0.1", "9000000004")).statusCode, 429);
 });
 
 // S1 (28 Nov review): the demo and judge numbers' OTPs are in the README, so a stranger's wrong tries on them
@@ -218,22 +228,23 @@ test("5: wrong tries from strangers do not lock a published login; an address th
   for (const mobile of published)
     for (let i = 0; i < 25; i++)
       assert.equal(
-        (await login("0000", `10.${20 + (i % 5)}.${published.indexOf(mobile)}.1`, mobile))
+        (await login("000000", `10.${20 + (i % 5)}.${published.indexOf(mobile)}.1`, mobile))
           .statusCode,
         401,
         `${mobile} try ${i}`,
       );
-  assert.equal((await login("1111", "10.99.0.1", "9000000001")).statusCode, 200);
-  assert.equal((await login("7101", "10.99.0.2", "9000010001")).statusCode, 200);
+  assert.equal((await login("111111", "10.99.0.1", "9000000001")).statusCode, 200);
+  assert.equal((await login("710001", "10.99.0.2", "9000010001")).statusCode, 200);
   // One address that only guesses is still stopped by the per-address limit.
   let stopped = false;
   for (let i = 0; i < 40 && !stopped; i++)
     stopped =
-      (await login("0000", "10.98.0.1", `9100000${String(i).padStart(3, "0")}`)).statusCode === 429;
+      (await login("000000", "10.98.0.1", `9100000${String(i).padStart(3, "0")}`)).statusCode ===
+      429;
   assert.equal(stopped, true);
 });
 
-test("5: a sign-up OTP has four digits, as the OTP boxes take, and logs in later", async () => {
+test("5: a sign-up OTP has six digits, as the OTP boxes take, and logs in later", async () => {
   const kit = await makeKit();
   const res = await kit.app.inject({
     method: "POST",
@@ -241,7 +252,7 @@ test("5: a sign-up OTP has four digits, as the OTP boxes take, and logs in later
     payload: { name: "Sonu", mobile: "9876500002" },
   });
   const { otp } = JSON.parse(res.body) as { otp: string };
-  assert.match(otp, /^\d{4}$/);
+  assert.match(otp, /^\d{6}$/);
   const v = await kit.app.inject({
     method: "POST",
     url: "/api/signup/verify",
@@ -321,31 +332,28 @@ test("7: an undo is refused once someone else typed an edit on the job", async (
   );
 });
 
-test("8: a technician undoes their own payment tap on a job confirmed before it, not after", async () => {
+test("8: a technician cannot mark a payment received by tap; the manager's tap is undone, not after a confirm", async () => {
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
   const raju = await kit.login(...RAJU);
   await kit.say(raju, { text: "job 133, 1500 rupaye baaki" });
   await kit.say(meena, { text: S(10) });
   const j = await jobOf(kit, raju, 133);
-  const tap = sayRes(
+  const refused = sayRes(
     await call(kit, raju, "POST", `/api/jobs/${j.id}/payment`, { client_id: "p1" }),
   );
-  assert.equal(tap.card?.kind, "saved");
-  const undo = sayRes(await call(kit, raju, "POST", "/api/undo", { client_id: "u1" }));
-  assert.equal(undo.card?.kind, "done");
+  assert.equal(refused.card?.kind, "error");
+  assert.equal(refused.reply?.en, "Only the manager can do this.");
   assert.equal((await jobOf(kit, meena, 133)).payment, "pending");
 
-  // Tapped first, confirmed after: refused.
-  await kit.say(raju, { text: S(5) });
-  await kit.say(raju, { text: "job 141, 1500 rupaye baaki" });
-  const j141 = await jobOf(kit, raju, 141);
-  await call(kit, raju, "POST", `/api/jobs/${j141.id}/payment`, { client_id: "p2" });
-  await kit.say(meena, { text: S(10) });
-  assert.equal(
-    sayRes(await call(kit, raju, "POST", "/api/undo", { client_id: "u2" })).reply?.en,
-    CLOSED,
+  // The manager's tap is saved and undone by the manager.
+  const tap = sayRes(
+    await call(kit, meena, "POST", `/api/jobs/${j.id}/payment`, { client_id: "p2" }),
   );
+  assert.equal(tap.card?.kind, "saved");
+  const undo = sayRes(await call(kit, meena, "POST", "/api/undo", { client_id: "u1" }));
+  assert.equal(undo.card?.kind, "done");
+  assert.equal((await jobOf(kit, meena, 133)).payment, "pending");
 });
 
 test("9: a client_id is once only per route: another route refuses it", async () => {
@@ -381,7 +389,7 @@ test("a cross-origin app can read Retry-After", async () => {
   const r = await kit.app.inject({
     method: "POST",
     url: "/api/login",
-    payload: { mobile: "9000000001", otp: "0000" },
+    payload: { mobile: "9000000001", otp: "000000" },
     headers: { origin: "https://app.test" },
   });
   assert.match(String(r.headers["access-control-expose-headers"]), /Retry-After/);
@@ -433,8 +441,14 @@ test("the purge deletes request_log rows over 7 days old and sessions idle over 
   await kit.db.query("UPDATE request_log SET created_at = $1 WHERE client_id = 'r-new'", [
     daysAgo(6),
   ]);
-  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [old, daysAgo(31)]);
-  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [fresh, daysAgo(29)]);
+  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [
+    sessionIdOf(old),
+    daysAgo(31),
+  ]);
+  await kit.db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [
+    sessionIdOf(fresh),
+    daysAgo(29),
+  ]);
   await purgeOld(kit.db, now);
   const logs = await kit.db.query<{ client_id: string }>(
     "SELECT client_id FROM request_log ORDER BY client_id",
@@ -445,6 +459,26 @@ test("the purge deletes request_log rows over 7 days old and sessions idle over 
   );
   assert.equal((await call(kit, old, "GET", "/api/me")).statusCode, 401);
   assert.equal((await call(kit, fresh, "GET", "/api/me")).statusCode, 200);
+});
+
+test("the purge also deletes sessions older than SESSION_MAX_DAYS, however lately they were used", async () => {
+  const kit = await makeKit();
+  const long = await kit.login(...RAJU);
+  const young = await kit.login(...MEENA);
+  const now = new Date(kit.clock.get());
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  await kit.db.query("UPDATE session SET created_at = $2 WHERE id = $1", [
+    sessionIdOf(long),
+    daysAgo(SESSION_MAX_DAYS + 1),
+  ]);
+  await kit.db.query("UPDATE session SET created_at = $2 WHERE id = $1", [
+    sessionIdOf(young),
+    daysAgo(SESSION_MAX_DAYS - 1),
+  ]);
+  await purgeOld(kit.db, now);
+  const left = await kit.db.query("SELECT 1 FROM session");
+  assert.equal(left.length, 1);
+  assert.equal((await call(kit, young, "GET", "/api/me")).statusCode, 200);
 });
 
 test("one Hisaab call has at most two queries in flight, so it cannot take the whole pool", async () => {
@@ -474,7 +508,7 @@ test("the purge also deletes sign-ups whose OTP has expired, and keeps the other
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   await kit.db.query(
     `INSERT INTO signup_pending (mobile, name, otp, created_at) VALUES
-       ('9876500001', 'Old', '1111', $1), ('9876500002', 'New', '2222', $2)`,
+       ('9876500001', 'Old', '111111', $1), ('9876500002', 'New', '222222', $2)`,
     [ago(10 * 60_000 + 1_000), ago(9 * 60_000)],
   );
   await purgeOld(kit.db, now);

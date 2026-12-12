@@ -48,7 +48,7 @@ export default {
     "reply.fact.need": "क्या चाहिए",
     "reply.fact.work": "काम",
     "reply.fact.estimate": "खर्चा",
-    "reply.fact.amount": "Amount",
+    "reply.fact.amount": "रकम",
     "reply.fact.payment": "पेमेंट",
     "reply.fact.status": "Status",
     "reply.fact.vehicle": "गाड़ी",

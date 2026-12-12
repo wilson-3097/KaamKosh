@@ -108,6 +108,9 @@ export default {
     "err.network": "Network नहीं है",
     "err.tryAgain": "फिर से कोशिश करें।",
     "err.notLoaded": "लोड नहीं हो पाया।",
+    "err.cantReach": "सर्वर तक नहीं पहुँच पाए। अपना कनेक्शन देखें।",
+    "err.serverSide": "हमारी तरफ़ कुछ गड़बड़ हो गई।",
+    "err.notFound": "नहीं मिला",
   },
   en: {
     "brand.name": "KaamKosh",
@@ -215,5 +218,8 @@ export default {
     "err.network": "No network",
     "err.tryAgain": "Please try again.",
     "err.notLoaded": "Could not load this.",
+    "err.cantReach": "Can't reach the server. Check your connection.",
+    "err.serverSide": "Something went wrong on our side.",
+    "err.notFound": "Not found",
   },
 };

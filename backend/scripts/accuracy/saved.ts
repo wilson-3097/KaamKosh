@@ -77,7 +77,7 @@ for (const r of rows) {
   const login = await app.inject({
     method: "POST",
     url: "/api/login",
-    payload: { mobile: "9000000001", otp: "1111" },
+    payload: { mobile: "9000000001", otp: "111111" },
   });
   const token = (JSON.parse(login.body) as { token: string }).token;
   const res = await say(token, r.text);

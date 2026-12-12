@@ -3,8 +3,11 @@
 //
 // What the browser does to the phrase, measured in Chrome with a spoken "Hey KaamKosh": the Hindi model
 // writes "है काम कास्ट", "एकम कोष" or "एक अंकुश"; the English-India model drops everything after the first
-// word of a Hinglish sentence. So listening is always Hindi, and the phrase is matched by its sounds.
+// word of a Hinglish sentence. So recognition uses the screen language (the caller passes it), and the phrase is
+// matched by its sounds, not by its spelling.
 import { recognitionCtor } from "@/speech/capabilities.js";
+import { serviceNotAllowedCode } from "@/speech/errors.js";
+import { isStopCommand } from "@/speech/stopCommand.js";
 
 // Each word becomes its consonants, in Devanagari and Latin alike: "काम कोश", "calm cash", "come cosh" and
 // "kaam kosh" all come to kNkS (N is any nasal, S is s or sh). Vowels, "h" and "y" are dropped.
@@ -12,18 +15,19 @@ const table = (sounds) =>
   Object.fromEntries(
     Object.entries(sounds).flatMap(([sound, letters]) => [...letters].map((l) => [l, sound])),
   );
+// Devanagari, then Bengali, Kannada and Tamil: the kn, bn and ta models write the phrase in their own script.
 const DEVANAGARI = table({
-  k: "कखगघ",
-  N: "ङञणनमंँ",
-  C: "चछ",
-  j: "जझ",
-  t: "टठडढतथदध",
-  p: "पफ",
-  b: "बभ",
-  r: "र",
-  l: "ल",
-  v: "व",
-  S: "शषस",
+  k: "कखगघকখগঘಕಖಗಘகক",
+  N: "ङञणनमंँঙঞণনমংঁಙಞಣನಮಂஙஞணநனம",
+  C: "चछছচಚಛ",
+  j: "जझজঝಜಝஜ",
+  t: "टठडढतथदधটঠডঢতথদধಟಠಡಢತಥದಧடத",
+  p: "पफপফಪಫப",
+  b: "बभবভಬಭ",
+  r: "रರரற",
+  l: "लলಲಳலளழ",
+  v: "वವவ",
+  S: "शषसশষসಶಷಸசஶஷஸ",
 });
 const LATIN = table({
   k: "cgkq",
@@ -74,18 +78,20 @@ const BRAND = /^k?Nt?kS$/;
 const BRAND_AFTER_HEY = /^k?Nt?kSl?$/;
 // The "hey" before it, in the spellings a recogniser gives it. Only needed to tell the brand from a name.
 const HEY =
-  /^(?:hey|hay|hi|hai|hello|hallo|he|eh|ey|ay|ae|a|e|ok|okay|oh|o|हे|हेय|है|हाय|हाई|ए|ऐ|अरे|ओके|ओ|ओह|हेलो|हैलो)$/iu;
+  /^(?:hey|hay|hi|hai|hello|hallo|he|eh|ey|ay|ae|a|e|ok|okay|oh|o|हे|हेय|है|हाय|हाई|ए|ऐ|अरे|ओके|ओ|ओह|हेलो|हैलो|ಹೇ|ಹಲೋ|হে|হ্যালো|হেই|ஹே|ஹலோ)$/iu;
 const WORD = /[^\s,.!?;:।"“”()\-–—]+/gu;
 const EDGE = /^[\s,.!?;:\-–—।]+/u;
 const MAX_LEAD = 2; // the phrase starts within the first words: "um hey kaamkosh"
 const CANCEL_WORDS = new Set(
-  "hata hatao hataiye undo gandu nahi nahin nai cancel ruko galat रद्द अनडू गंडू हटा हटाओ हटाइए नहीं नही रुको गलत".split(
+  "hata hatao hataiye undo gandu nahi nahin nai cancel ruko galat रद्द अनडू गंडू हटा हटाओ हटाइए नहीं नही रुको गलत ಬೇಡ ರದ್ದು ಇಲ್ಲ না বাতিল থামো ভুল இல்லை வேண்டாம் ரத்து".split(
     " ",
   ),
 );
 // "ओके" is how the Hindi recogniser writes "ok" (see HEY).
 const CONFIRM_WORDS = new Set(
-  "haan han haa ha yes save theek thik sahi ok okay हाँ हां हा सेव ठीक सही जी ओके".split(" "),
+  "haan han haa ha yes save theek thik sahi ok okay हाँ हां हा सेव ठीक सही जी ओके ಹೌದು ಸರಿ ಸೇವ್ হ্যাঁ হাঁ ঠিক সেভ ஆம் சரி சேவ்".split(
+    " ",
+  ),
 );
 
 // "save mat karo", "don't save", "not ok": never a yes. They are not a cancel either, the countdown just goes on.
@@ -196,7 +202,7 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
     rearm() {
       armed = true;
     },
-    /** A new listener starts clean: the loop itself keeps listeners apart. */
+    /** Back to the start, cooldown included (tests). A new listener only calls rearm(). */
     reset() {
       armed = true;
       last = Number.NEGATIVE_INFINITY;
@@ -205,7 +211,7 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 }
 
 const gate = createWakeGate();
-const QUIET_MS = 2500; // after the phrase and some words, this much silence ends the sentence (people pause mid-sentence)
+const QUIET_MS = 2000; // after the phrase and some words, this much silence ends the sentence (as the recorder)
 const WAKE_ONLY_MS = 1200; // after the phrase alone, a shorter wait before it answers
 const RESTART_MS = 40; // a session that ended on its own starts again at once
 const BACKOFF_MS = 1000; // after a network or microphone error the browser gets a moment
@@ -213,13 +219,43 @@ const START_TIMEOUT_MS = 5000; // no "start" event by then: the browser is stuck
 const QUICK_MS = 600; // a session that ends sooner, having heard nothing, did not really listen
 const MAX_QUICK = 6; // this many of them within QUICK_WINDOW_MS and hands-free gives up
 const QUICK_WINDOW_MS = 10000;
+const PERMISSION_WAIT_MS = 10000; // a mic prompt nobody answered by then is reported, not waited on
+const MAX_ERRORS = 5; // this many non-fatal errors (network, audio-capture...) within ERROR_WINDOW_MS: give up
+const ERROR_WINDOW_MS = 30000;
+const STOPPED_MS = 400; // `stopped` resolves by then even if the browser never says it ended
+const QUIET_ERRORS = new Set(["no-speech", "aborted"]); // normal in a quiet room, not failures
 const ALTERNATIVES = 5;
-const FATAL = { "not-allowed": "denied", "service-not-allowed": "denied" };
+const FATAL = { "not-allowed": () => "denied", "service-not-allowed": serviceNotAllowedCode };
+
+const newStats = () => ({
+  started: 0,
+  matched: 0,
+  wakeOnly: 0,
+  withRest: 0,
+  quickEnd: 0,
+  stuck: 0,
+  errors: {},
+  autoStopped: 0,
+});
+let stats = newStats();
+
+/** Counts only, no text: how often the wake listener started, matched, ended quickly, got stuck or gave up. */
+export function wakeStats() {
+  return { ...stats, errors: { ...stats.errors } };
+}
+
+/** Zero the counters and the wake cooldown (tests). */
+export function resetWakeStats() {
+  stats = newStats();
+  gate.reset();
+}
 
 // The last events, for finding out why it did not hear (read `window.__kkWake` in the console).
-function trace(event, detail = null) {
+// Heard text is kept in development builds only; a production build keeps event names and timings.
+function trace(event, detail = null, timing = false) {
   globalThis.__kkWake ??= [];
-  globalThis.__kkWake.push([Date.now(), event, detail]);
+  const keep = import.meta.env?.DEV || (timing && typeof detail === "object");
+  globalThis.__kkWake.push([Date.now(), event, keep ? detail : null]);
   if (globalThis.__kkWake.length > 200) globalThis.__kkWake.shift();
 }
 
@@ -228,16 +264,23 @@ function trace(event, detail = null) {
  * calls `onCancel()` for a spoken no or `onConfirm()` for a spoken yes, once. Either way it stops itself after the
  * call. The browser ends each sentence's session (and after a quiet stretch): the next one starts at once. Hindi
  * by default: it hears Hinglish whole, the English model does not.
+ * A spoken stop phrase ("stop listening", "band karo", "bas"...) calls `onStop` (`onCancel` when there is no
+ * `onStop`, in cancel mode), also right after the wake phrase; it is never reported as a sentence.
+ * `onError(code, detail)`: "denied", "unsupported", "needs_permission" (a prompt nobody answered in 10 s) or
+ * "failed" (detail: the browser's error code, or "quick_end"); reported once, then the listener has stopped.
+ * `stopped` resolves when the recogniser has fully ended after stop() (or after 400 ms at the latest).
  * @param {{ mode: "wake" | "cancel", lang?: string, onWake?: (rest: string) => void, onCancel?: () => void,
- *   onConfirm?: () => void, onError?: (code: "denied" | "failed") => void, onStart?: () => void,
- *   onHeard?: (text: string) => void, Recognition?: Function }} options
- * @returns {{ stop: () => void }}
+ *   onStop?: () => void, onConfirm?: () => void,
+ *   onError?: (code: "denied" | "unsupported" | "needs_permission" | "failed", detail?: string) => void,
+ *   onStart?: () => void, onHeard?: (text: string) => void, Recognition?: Function }} options
+ * @returns {{ stop: () => void, stopped: Promise<void> }}
  */
 export function listen({
   mode,
   lang = "hi-IN",
   onWake,
   onCancel,
+  onStop,
   onConfirm,
   onEdit,
   onError,
@@ -255,23 +298,55 @@ export function listen({
   let latest = "";
   let wakeSession = null;
   let wakeRest = "";
+  let reported = false;
   const quick = [];
-  if (mode === "wake") gate.reset();
+  const errorTimes = [];
+  let endedNow = () => {};
+  const stopped = new Promise((resolve) => {
+    endedNow = resolve;
+  });
+  let stoppedTimer = null;
+  const ended = () => {
+    clearTimeout(stoppedTimer);
+    endedNow();
+  };
+  if (mode === "wake") gate.rearm(); // the cooldown of the last wake phrase carries over to this listener
 
   const quit = () => {
+    const wasDone = done;
     done = true;
     clearTimeout(settle);
     clearTimeout(restart);
     clearTimeout(stuck);
+    if (!wasDone) {
+      if (rec) stoppedTimer = setTimeout(endedNow, STOPPED_MS);
+      else endedNow();
+    }
     try {
       rec?.abort();
     } catch {
       // Already stopped.
     }
   };
+  const giveUp = (code, detail) => {
+    if (done || reported) return;
+    reported = true;
+    stats.autoStopped += 1;
+    quit();
+    onError?.(code, detail);
+  };
+  const stopCall = () => (onStop ?? onCancel)?.();
   const fire = (rest) => {
     if (done) return;
+    if (isStopCommand(rest)) {
+      trace("stop", rest);
+      quit();
+      stopCall();
+      return;
+    }
     trace("wake", rest);
+    if (rest) stats.withRest += 1;
+    else stats.wakeOnly += 1;
     quit();
     onWake?.(rest);
   };
@@ -286,12 +361,15 @@ export function listen({
     mine.interimResults = true;
     mine.maxAlternatives = ALTERNATIVES;
     let heardSomething = false;
+    let started = false;
     let count = 0;
     let failure = null;
     const current = () => !done && rec === mine;
 
     mine.onstart = () => {
+      started = true;
       clearTimeout(stuck);
+      stats.started += 1;
       trace("start", lang);
       onStart?.();
     };
@@ -313,6 +391,12 @@ export function listen({
       onHeard?.(heard);
       if (isFinal) trace("heard", variants);
       if (mode === "cancel") {
+        // A spoken stop ends it at once, like a no: it waits for the final words too ("stop" may go on).
+        if (isFinal && variants.some(isStopCommand)) {
+          quit();
+          stopCall();
+          return;
+        }
         // A change ("nahi, 1600", "parts 300", "nahi barah sau") is a sentence of its own: it waits for the final
         // words and goes on as said. Otherwise a no in any of the recogniser's guesses wins over a yes, and both wait
         // for the final words, so "theek" cannot save before "nahi hai" is heard.
@@ -338,6 +422,7 @@ export function listen({
         const hit = gate.accept(variants);
         if (!hit) return;
         woke = true;
+        stats.matched += 1;
         wakeSession = mine;
         said = hit.rest;
       } else if (mine === wakeSession) {
@@ -347,6 +432,11 @@ export function listen({
       }
       if (mine === wakeSession) wakeRest = said;
       latest = [carry, said].filter(Boolean).join(" ");
+      // "Hey KaamKosh, stop listening": a final stop phrase needs no more waiting.
+      if (isFinal && isStopCommand(latest)) {
+        fire(latest);
+        return;
+      }
       // The browser ends a session at the first pause: keep listening, and take the sentence only after a quiet stretch.
       clearTimeout(settle);
       settle = setTimeout(() => fire(latest), latest ? QUIET_MS : WAKE_ONLY_MS);
@@ -355,15 +445,32 @@ export function listen({
       if (!current()) return;
       failure = event.error;
       trace("error", failure);
-      const fatal = FATAL[failure];
-      if (!fatal) return; // no-speech, aborted, network: the end event starts it again
+      stats.errors[failure] = (stats.errors[failure] ?? 0) + 1;
+      const fatal = FATAL[failure]?.();
+      if (!fatal) {
+        // no-speech and aborted are normal; the end event starts it again. Other errors are counted.
+        if (!QUIET_ERRORS.has(failure)) {
+          const at = Date.now();
+          errorTimes.push(at);
+          while (errorTimes.length && at - errorTimes[0] > ERROR_WINDOW_MS) errorTimes.shift();
+          if (errorTimes.length >= MAX_ERRORS) giveUp("failed", String(failure));
+        }
+        return;
+      }
+      reported = true;
+      stats.autoStopped += 1;
       quit();
       onError?.(fatal);
     };
     mine.onend = () => {
+      started = true; // an end before its start event still means the session ran
       clearTimeout(stuck);
+      if (done) {
+        if (rec === mine) ended(); // the recogniser let go after stop()
+        return;
+      }
       if (!current()) return;
-      trace("end", { ms: Date.now() - opened, results: count });
+      trace("end", { ms: Date.now() - opened, results: count }, true);
       if (woke) {
         carry = latest; // more words may follow the pause
         restart = setTimeout(begin, RESTART_MS);
@@ -371,11 +478,11 @@ export function listen({
       }
       const now = Date.now();
       if (now - opened < QUICK_MS && !heardSomething) {
+        stats.quickEnd += 1;
         quick.push(now);
         while (quick.length && now - quick[0] > QUICK_WINDOW_MS) quick.shift();
         if (quick.length > MAX_QUICK) {
-          quit();
-          onError?.("failed");
+          giveUp("failed", failure ?? "quick_end");
           return;
         }
       }
@@ -385,9 +492,27 @@ export function listen({
       );
     };
 
-    stuck = setTimeout(() => {
+    const checkStuck = async () => {
       if (!current()) return;
+      // While the mic prompt is open (permission not granted yet) the browser is waiting for the person, not stuck.
+      try {
+        const asked = await navigator.permissions?.query({ name: "microphone" });
+        if (!current() || started) return; // it began while the query was pending
+        if (asked && asked.state !== "granted") {
+          // The prompt is open: the browser waits for the person. Not for ever.
+          if (Date.now() - opened >= PERMISSION_WAIT_MS) {
+            giveUp(asked.state === "denied" ? "denied" : "needs_permission");
+            return;
+          }
+          stuck = setTimeout(checkStuck, START_TIMEOUT_MS);
+          return;
+        }
+      } catch {
+        // The query is not supported: keep the old behaviour.
+      }
+      if (!current() || started) return;
       trace("stuck");
+      stats.stuck += 1;
       mine.onend = null;
       try {
         mine.abort();
@@ -395,7 +520,8 @@ export function listen({
         // Already stopped.
       }
       restart = setTimeout(begin, RESTART_MS);
-    }, START_TIMEOUT_MS);
+    };
+    stuck = setTimeout(checkStuck, START_TIMEOUT_MS);
     try {
       mine.start();
     } catch {
@@ -405,8 +531,8 @@ export function listen({
 
   if (!Recognition) {
     onError?.("failed");
-    return { stop() {} };
+    return { stop() {}, stopped: Promise.resolve() };
   }
   begin();
-  return { stop: quit };
+  return { stop: quit, stopped };
 }

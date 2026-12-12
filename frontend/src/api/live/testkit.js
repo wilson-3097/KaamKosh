@@ -60,6 +60,8 @@ export const JOB = {
   vehicle: "Swift",
   vehicle_hi: "स्विफ्ट",
   plate_last4: "1234",
+  place: null,
+  place_hi: null,
   status: "new",
   total: 0,
   payment: null,

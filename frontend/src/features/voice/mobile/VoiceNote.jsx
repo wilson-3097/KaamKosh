@@ -6,7 +6,13 @@ import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { TONE } from "@/components/ts/tokens.js";
 import HeardEdit from "@/features/voice/HeardEdit.jsx";
 import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
-import { useHeldLook, useReplyActions, useReplyLook } from "@/features/voice/shared.js";
+import ReadbackStatus from "@/features/voice/ReadbackStatus.jsx";
+import {
+  useHeldLook,
+  useReadback,
+  useReplyActions,
+  useReplyLook,
+} from "@/features/voice/shared.js";
 import { phoneSurface } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
@@ -72,6 +78,7 @@ const CLOSE = { margin: "0 -8px 0 auto" };
 function HeldNote() {
   const voice = useVoice();
   const held = useHeldLook();
+  const readback = useReadback();
   const { onAction } = useReplyActions(null);
   if (!held) return null;
   // Only then does anything hear a spoken "haan" or "nahi"; and with it on, nobody is reading the heard words.
@@ -79,15 +86,25 @@ function HeldNote() {
   return (
     <section
       data-voice-note="held"
+      data-review={held.review ? "true" : undefined}
       aria-labelledby={TITLE_ID}
       className="kk-fade-in"
       style={NOTE_WAITING}
     >
       <div style={TOP}>
-        <span style={RING}>
-          <CountdownRing size={32} stroke={4} fraction={held.fraction} label={held.ringLabel} />
-          <span style={RING_NUMBER}>{held.secondsLeft}</span>
-        </span>
+        {held.review ? null : (
+          <span
+            style={RING}
+            role="progressbar"
+            aria-label={held.ringLabel}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round((held.fraction ?? 0) * 100)}
+          >
+            <CountdownRing size={32} stroke={4} fraction={held.fraction} label={held.ringLabel} />
+            <span style={RING_NUMBER}>{held.secondsLeft}</span>
+          </span>
+        )}
         <div style={TEXTS}>
           <div style={TITLE_ROW}>
             <span id={TITLE_ID} style={TITLE}>
@@ -96,7 +113,8 @@ function HeldNote() {
             <ReadbackBulb />
           </div>
           <p style={LINE}>{held.line}</p>
-          {handsFree ? (
+          <ReadbackStatus readback={readback} />
+          {handsFree && !held.review ? (
             <span style={SMALL}>{held.hint}</span>
           ) : held.heardSpans ? (
             <HeardEdit text={held.heardSpans.text}>
@@ -135,6 +153,7 @@ function HeldNote() {
 function ReplyNote() {
   const t = useT();
   const voice = useVoice();
+  const readback = useReadback();
   const look = useReplyLook("phone");
   const { onAction } = useReplyActions(look);
   if (!look) return null;
@@ -162,6 +181,7 @@ function ReplyNote() {
             ) : null}
           </div>
           {look.line ? <p style={LINE}>{look.line}</p> : null}
+          <ReadbackStatus readback={readback} />
           {look.heardSpans && !voice.handsFree?.on ? (
             <HeardEdit text={look.heardSpans.text}>
               <div data-part="heard" style={HEARD}>
@@ -210,6 +230,7 @@ function ReplyNote() {
  */
 export default function VoiceNote() {
   const voice = useVoice();
-  if (phoneSurface(voice) !== "note") return null;
+  // The hands-free card draws this wake-word turn.
+  if (voice.handsTurn || phoneSurface(voice) !== "note") return null;
   return voice.phase === "held" ? <HeldNote /> : <ReplyNote />;
 }

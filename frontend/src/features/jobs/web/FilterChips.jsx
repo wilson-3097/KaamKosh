@@ -25,7 +25,6 @@ const COUNT = { fontSize: "13px", color: "var(--ink-muted)" };
 export function chipText(t, chip, names) {
   const label = t(`gap.jw.chip.${chip.id}`);
   const values = [];
-  if (chip.id === "mine") return label;
   for (const key of chip.valueKeys) values.push(t(chipValueKey(key)).toLocaleLowerCase());
   if (chip.text) values.push(chip.text);
   if (chip.id === "customer")

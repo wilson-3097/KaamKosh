@@ -1,7 +1,7 @@
 # KaamKosh demo: the script
 
 Say each line exactly as written, in this order. Every spoken line is checked by `npm run demo:check`
-(28/28, typed and in Hindi script; a spoken line arrives without commas, and that reads the same), and the money on screen matches what is written under **Screen shows**.
+(33/33 in each of its two runs, typed and in Hindi script; a spoken line arrives without commas, and that reads the same), and the money on screen matches what is written under **Screen shows**.
 Details and fallbacks: [DEMO-VIDEO-PLAYBOOK.md](DEMO-VIDEO-PLAYBOOK.md).
 
 **Before you start**
@@ -23,7 +23,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 - Do not change a line to your own words for the video. The lines are the ones checked by `npm run demo:check`.
 - Chrome can mishear a number (1500 as 15000). If the read-back is wrong, tap the "Heard" text, fix it and tap Resend, or say "nahi" and say it again.
 
-## A. Imran, solo electrician, phone. Log in 9000000001, OTP 1111
+## A. Imran, solo electrician, phone. Log in 9000000001, OTP 111111
 
 | # | Say (exact words) | Screen shows | Voice-over (recorded later) |
 |---|---|---|---|
@@ -34,18 +34,21 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | 5 | **Remove by voice.** "Hey KaamKosh, yeh job galti se bana, hata do." | Read-back asks to remove it; after the 5 s countdown: "Job (Iqbal ji) removed. Say undo to bring it back." | "A job made by mistake? Remove it by voice." |
 | 6 | "Hey KaamKosh, undo." | "The job is back." | "And one word brings it back." |
 | 7 | Back to Jobs. "Hey KaamKosh, Rane ji ne 1500 aur de diye." | "Saved for Rane ji: payment note, ₹1,500 received. Job total ₹7,500." | "A part payment goes to the right old job." |
-| 8 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "4 jobs unpaid, ₹9,300 in all." Pending money list with Mark received. (After the complex lines at the end it reads 6 jobs, ₹13,300.) | "Who owes him money? He just asks." |
+| 8 | "Hey KaamKosh, kiska paisa baaki hai?" Then tap the **Pending money** strip. | "4 jobs unpaid, ₹9,300 in all." Pending money list with Mark received. (Asked again after the Rathi ji lines it still reads 4 jobs, ₹9,300, because Rathi ji has paid in full; after the Verma ji line it reads 5 jobs, ₹11,800.) | "Who owes him money? He just asks." |
 | 9 | Tap the **chart icon** (top right) for Insights. On **Ask**: "Pichhle mahine kitna kamaya?" Then: "Is mahine ka profit kitna hai?" | "October: billed ₹4,150 across 6 jobs. My cost ₹5,970, loss ₹1,820." Then "November: billed … profit …" (read the November figures from the screen). | "Profit by month, and the month he lost money on a battery he bought for a job. Counted by code from his own jobs." |
 | | **Now the complex sentences. Same app, same voice: it handles long updates too.** | | "Those were simple updates. It also handles the long, real ones." |
 | 10 | "Hey KaamKosh, Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." (English backup line: "Hey KaamKosh, Rathi ji. Fan swapped, parts 700. New MCB, parts 300. I charged 3,000, he paid 1,500.") Wait for the save. | Read-back "For Rathi ji: work done, ₹3,000 total, ₹1,000 parts cost. ₹1,500 received, ₹1,500 due…". | "One breath: the customer, two jobs and what each part cost, the bill, and what was paid." |
-| 10b | **Open and show (no talking).** Back to Jobs, tap **Rathi ji**, tap the **Bill** row. | Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. **Profit ₹2,000.** Advance received ₹1,500. **Balance due ₹1,500.** | "KaamKosh works out the profit and what is still due, from the parts he named." |
+| 10b | **Open and show.** Back to Jobs, tap **Rathi ji**, tap the **Bill** row. | Bill: fan ₹700 and MCB ₹300 in the Cost column; Total ₹3,000 / ₹1,000. **Profit ₹2,000.** Advance received ₹1,500. **Balance due ₹1,500.** | "KaamKosh works out the profit and what is still due, from the parts he named." |
+| 10c | **Stay inside Rathi ji's job page.** Say: "Rathi ji ne bache 1500 bhi de diye MCB ke." Do not say the wake phrase again; the open job supplies the context. | The same Rathi ji job changes to **Received ₹3,000 / Balance due ₹0** and becomes paid. The MCB cost remains ₹300; no second job is created. | "He opened the job, so he does not have to repeat the customer or explain the whole bill. He just says who paid the balance, and KaamKosh updates that job." |
 | 11 | Back to Jobs. "Hey KaamKosh, Verma ji ke yahan fan ke 400 lage, mixer ke 250 lage, switch ke 60 lage, geyser ke 900 lage, 2500 lunga." | "Saved for Verma ji: work done, ₹2,500 charged, ₹1,610 parts cost… Charged ₹2,500, profit ₹890." | "The same in Hinglish: four costs and the bill he will collect. Profit ₹890, and the full ₹2,500 goes on his pending list." |
 | 11b | **Open and show.** Tap **Verma ji**, tap the **Bill** row. | Four costs: fan ₹400, mixer ₹250, switch ₹60, geyser ₹900. Total cost ₹1,610 against ₹2,500. **Profit ₹890.** Balance due ₹2,500. | "Every part he bought is on the bill, so he sees what he really made." |
 | 12 | (nothing; open Verma ji, tap the **send icon**, show the Send bill sheet, then switch the language from the account menu: Hindi, then back to English) | WhatsApp bill text "Hello Verma ji, your bill from Imran Electricals. Total ₹2,500. Due ₹2,500." Screens in Hindi. | "One tap sends the bill or a reminder on WhatsApp. Five screen languages." |
 
 > **Say on camera, after row 11b:** "Simple or complex, he talks the way he normally does. One sentence can carry the customer, two jobs, every part cost, the bill and the payment."
 
-## B. Raju, technician, phone. Log out, log in 9000000003, OTP 3333
+> **Say on camera, after row 10c:** "And because I am inside Rathi ji's job, the context stays with me. I only say that the remaining ₹1,500 was paid; KaamKosh updates that same job."
+
+## B. Raju, technician, phone. Log out, log in 9000000003, OTP 333333
 
 | # | Say (exact words) | Screen shows | Voice-over |
 |---|---|---|---|
@@ -54,7 +57,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | 14b | **Open and show.** Tap the **Kohli ji** job. | Job 143: finding "steering rack kharab", the ₹3,500 request waiting for the manager. No money of the shop is shown. | "The job page keeps what he found and what he asked for." |
 | 15 | (nothing; tap the **shield icon** (My work), then the work page) | My work and the Work Passport page | "Every confirmed job builds his Work Passport for the next employer." |
 
-## C. Meena, manager, laptop. Log in 9000000002, OTP 2222 (replies show on screen, not spoken)
+## C. Meena, manager, laptop. Log in 9000000002, OTP 222222 (replies show on screen, not spoken)
 
 | # | Say (exact words) | Screen shows | Voice-over |
 |---|---|---|---|

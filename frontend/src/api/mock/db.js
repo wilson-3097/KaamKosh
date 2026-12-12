@@ -99,7 +99,7 @@ export function seed(nowDate = new Date()) {
     },
   ].map((u) => ({
     ...u,
-    otp: String(u.id).repeat(4),
+    otp: String(u.id).repeat(6),
     trade: u.shop_id === 1 ? TRADE.electrician : TRADE.mechanic,
     passport_token: `kk${u.id}${u.name.toLowerCase()}${(u.id * 7919).toString(36)}`,
   }));

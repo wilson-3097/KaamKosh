@@ -11,21 +11,36 @@ import type {
 } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
-import { dailyCaps, FEATURES, LIMITS, SIGNUP_OTP_DIGITS, SIGNUP_OTP_MS } from "../config.ts";
+import {
+  FEATURES,
+  LIMITS,
+  PUBLISHED_PHONES,
+  SIGNUP_OTP_DIGITS,
+  SIGNUP_OTP_MS,
+  showOtp,
+} from "../config.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
 import { newTeamCode } from "../teamCode.ts";
 import {
+  authCeiling,
+  type DayCaps,
   limiterOf,
   loginLimit,
   normaliseMobile,
   openSession,
+  sameCode,
   type Take,
   takeAll,
   triesLimiter,
 } from "./auth.ts";
 
 const MAX_NAME_CHARS = 40;
+const MAX_SHOP_CHARS = 60;
+const hasControl = (t: string) => [...t].some((c) => /\p{Cc}/u.test(c));
 const DEVANAGARI = /[ऀ-ॿ]/;
+
+const MAX_WRONG_PER_OTP = 10; // wrong tries on one sign-up OTP, then it is used up (a new /api/signup makes another)
+const MAX_TRACKED_OTPS = 10_000;
 
 const taken = () => new ApiException(409, "mobile_taken");
 
@@ -34,7 +49,11 @@ function normaliseTeamCode(raw: string): string {
   return raw.replace(/[\s-]/g, "").toUpperCase();
 }
 
-export function registerSignup(app: FastifyInstance, deps: Deps): void {
+export function registerSignup(
+  app: FastifyInstance,
+  deps: Deps,
+  { dayAddress, dayAll }: DayCaps,
+): void {
   const { db, now } = deps;
   // The sign-ups waiting for their verify step are rows of signup_pending, so a restart or a second instance
   // does not lose them. The limiters below are in memory (one instance, plan decision 21): a restart resets them.
@@ -44,13 +63,13 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
   const signupAddress = off(limiterOf(now, LIMITS.signupAddress));
   const signupAll = off(limiterOf(now, LIMITS.signupAll));
   const verifyAddress = off(limiterOf(now, LIMITS.addressWrong));
-  const codeAddress = off(limiterOf(now, LIMITS.teamCodeAddress));
+  // codeAddress is not lifted by LOGIN_LIMITS=off: a team code is a shop's key, so guesses stay capped per address
+  // on a public deploy. The global codeAll is lifted, or a few addresses could lock every technician out.
+  const codeAddress = limiterOf(now, LIMITS.teamCodeAddress);
   const codeAll = off(limiterOf(now, LIMITS.teamCodeAll));
-  // Daily ceilings that LOGIN_LIMITS=off does not lift: accounts and rows are not free, and a script would otherwise
-  // mint accounts (each with fresh quotas) without end. Generous for judges behind one shared address.
-  const caps = dailyCaps(deps.env);
-  const dayAddress = limiterOf(now, [caps.signupAddressDay, 86_400_000]);
-  const dayAll = limiterOf(now, [caps.signupAllDay, 86_400_000]);
+  // Wrong tries per number and OTP, in memory like the limiters. Not lifted by LOGIN_LIMITS=off: it caps the
+  // 10^6 guesses of one OTP from any number of addresses.
+  const wrongTries = new Map<string, { otp: string; count: number }>();
 
   const gate = async () => {
     if (!FEATURES.includes("signup")) throw notFound();
@@ -59,6 +78,7 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     (await db.query('SELECT 1 FROM "user" WHERE phone = $1', [mobile])).length > 0;
 
   app.post("/api/signup", { onRequest: gate }, async (req, reply) => {
+    authCeiling(deps)(req.ip, reply);
     const body = req.body as Partial<SignupRequest> | null;
     if (!body || typeof body.name !== "string" || typeof body.mobile !== "string")
       throw badRequest();
@@ -88,16 +108,15 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       [mobile, name, otp, at.toISOString()],
     );
     // No SMS is wired, so the code is in the reply and the app shows it ("pretend OTP"); the person types it on the
-    // next step, and it is the code they log in with later. SHOW_OTP=false sends it to the server log alone.
-    req.log.info({ signup_otp: otp, mobile_last4: mobile.slice(-4) }, "sign-up OTP issued");
+    // next step, and it is the code they log in with later. SHOW_OTP=false keeps it out of the reply (it is never logged).
+    req.log.info({ mobile_last4: mobile.slice(-4) }, "sign-up OTP issued");
     const res: SignupResponse =
-      deps.env.SHOW_OTP !== "false" && deps.env.SIGNUP_OTP_IN_REPLY !== "false"
-        ? { otp }
-        : { sent: true };
+      showOtp(deps.env) && deps.env.SIGNUP_OTP_IN_REPLY !== "false" ? { otp } : { sent: true };
     return res;
   });
 
   app.post("/api/signup/verify", { onRequest: gate }, async (req, reply) => {
+    authCeiling(deps)(req.ip, reply);
     const body = req.body as Partial<SignupVerifyRequest> | null;
     if (
       !body ||
@@ -105,6 +124,7 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
       typeof body.otp !== "string" ||
       (body.kind !== "solo" && body.kind !== "team") ||
       (body.team_code != null && typeof body.team_code !== "string") ||
+      (body.shop_name != null && typeof body.shop_name !== "string") ||
       (body.trade !== undefined && !TRADES.some((t) => t.id === body.trade))
     )
       throw badRequest();
@@ -114,6 +134,13 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
     const code = body.kind === "team" ? normaliseTeamCode(body.team_code ?? "") : "";
     const joins = code !== "";
     const startsTeam = body.kind === "team" && !joins;
+    // shop_name names a NEW shop only: ignored (not even checked) when joining. Role is never read from the body.
+    let shopName: string | null = null;
+    if (!joins && body.shop_name != null) {
+      shopName = body.shop_name.trim();
+      if (!shopName || [...shopName].length > MAX_SHOP_CHARS || hasControl(shopName))
+        throw badRequest();
+    }
     // A wrong team code keeps its try counted on every limiter, so codes cannot be guessed faster than OTPs,
     // nor across numbers from one address or many.
     const giveBack = takeAll(reply, [
@@ -134,13 +161,41 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
           )
         )[0]
       : undefined;
+    // At the cap every verify fails, right or wrong. Checked here, before any await, so verifies already past the
+    // SELECT cannot restart the count.
+    const capped =
+      mobile &&
+      wait &&
+      wrongTries.get(mobile)?.otp === wait.otp &&
+      (wrongTries.get(mobile)?.count ?? 0) >= MAX_WRONG_PER_OTP;
     if (
       !mobile ||
       !wait ||
+      capped ||
       now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS ||
-      wait.otp !== body.otp.trim()
-    )
+      !sameCode(wait.otp, body.otp.trim())
+    ) {
+      if (mobile && wait && !PUBLISHED_PHONES.has(mobile)) {
+        const seen = wrongTries.get(mobile);
+        const entry = seen?.otp === wait.otp ? seen : { otp: wait.otp, count: 0 };
+        entry.count++;
+        if (entry.count >= MAX_WRONG_PER_OTP) {
+          wrongTries.set(mobile, entry);
+          await db.query("DELETE FROM signup_pending WHERE mobile = $1 AND otp = $2", [
+            mobile,
+            wait.otp,
+          ]);
+        } else {
+          if (!seen && wrongTries.size >= MAX_TRACKED_OTPS) {
+            const first = wrongTries.keys().next().value;
+            if (first !== undefined) wrongTries.delete(first);
+          }
+          wrongTries.set(mobile, entry);
+        }
+      }
       throw new ApiException(401, "bad_login");
+    }
+    wrongTries.delete(mobile);
     let teamShop: number | null = null;
     if (joins) {
       const rows = await db.query<{ id: number }>(
@@ -171,7 +226,12 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
           shopId = (
             await q.query<{ id: number }>(
               "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, $2, $3, $4) RETURNING id",
-              [wait.name, startsTeam ? "team" : "solo", body.trade ?? "general", teamCode],
+              [
+                shopName ?? wait.name,
+                startsTeam ? "team" : "solo",
+                body.trade ?? "general",
+                teamCode,
+              ],
             )
           )[0]?.id as number;
         }
@@ -188,7 +248,12 @@ export function registerSignup(app: FastifyInstance, deps: Deps): void {
           ],
         );
         // The OTP is used up with the account, or not at all: a failed verify can be tried again.
-        await q.query("DELETE FROM signup_pending WHERE mobile = $1", [mobile]);
+        // No row back means another verify (or the cap) used it first.
+        const used = await q.query(
+          "DELETE FROM signup_pending WHERE mobile = $1 AND otp = $2 RETURNING 1",
+          [mobile, wait.otp],
+        );
+        if (!used.length) throw new ApiException(401, "bad_login");
         return rows[0]?.id as number;
       });
     } catch (err) {

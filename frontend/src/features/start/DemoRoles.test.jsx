@@ -41,9 +41,9 @@ function show(Page) {
 }
 
 const CASES = [
-  ["Imran", "Owner", "9000000001", "1111", "solo"],
-  ["Meena", "Manager", "9000000002", "2222", "manager"],
-  ["Raju", "Technician", "9000000003", "3333", "technician"],
+  ["Imran", "Solo", "9000000001", "111111", "solo"],
+  ["Meena", "Manager", "9000000002", "222222", "manager"],
+  ["Raju", "Technician", "9000000003", "333333", "technician"],
 ];
 
 describe.each([
@@ -72,17 +72,17 @@ describe.each([
   it("says why a failed tap failed and leaves the form alone", async () => {
     session.login.mockRejectedValue(Object.assign(new Error("x"), { code: "slow_down" }));
     show(Page);
-    fireEvent.click(screen.getByRole("button", { name: "Log in as Imran, Owner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log in as Imran, Solo" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/wait|minute|many/i);
     expect(screen.getByTestId("where").textContent).toBe("/login");
-    expect(screen.getByRole("button", { name: "Log in as Imran, Owner" }).disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Log in as Imran, Solo" }).disabled).toBe(false);
   });
 });
 
 describe("demo role strings", () => {
   it("exist in all five languages", () => {
     const keys = Object.keys(STRINGS.en).filter((key) => key.startsWith("start.demo."));
-    expect(keys.length).toBe(10);
+    expect(keys.length).toBe(8);
     for (const lang of ["hi", "en", "kn", "bn", "ta"]) {
       for (const key of keys) expect(STRINGS[lang][key], `${lang} ${key}`).toBeTruthy();
     }

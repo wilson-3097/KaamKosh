@@ -55,6 +55,17 @@ export function useEditContact() {
   });
 }
 
+/** `mutate({ jobId, description, amount })`: one more cost line on a job (parts, "Capacitor", 150). */
+export function useAddCost() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ jobId, description, amount }) => api.addCost(jobId, { description, amount }),
+    onSuccess: (response) => {
+      if (didChange(response)) refresh(client, SAVED_KEYS);
+    },
+  });
+}
+
 /** `mutate(jobId)`: the manager's OK on one job. */
 export function useConfirmJob() {
   const client = useQueryClient();

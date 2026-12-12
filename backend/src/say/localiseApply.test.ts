@@ -122,11 +122,11 @@ test("the hints: every reason line has kn, bn and ta; the sentence to say stays 
   const kit = await makeKit();
   const cases: [[string, string], string[]][] = [
     [
-      ["9000000002", "2222"],
+      ["9000000002", "222222"],
       ["first_run", "jobs", "job", "hisaab", "ask"],
     ],
     [
-      ["9000000003", "3333"],
+      ["9000000003", "333333"],
       ["first_run", "jobs", "job"],
     ],
   ];

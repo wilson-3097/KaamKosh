@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { Kbd } from "@/components/ts/w/dark/ReplyParts.jsx";
 import { LISTEN_SECONDS } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { countdown } from "@/lib/format.js";
@@ -18,24 +17,25 @@ const REC_DOT = {
   width: "10px",
   height: "10px",
   borderRadius: "999px",
-  background: "var(--data-coral)",
+  background: "var(--field-ink)",
 };
-const TITLE = { fontSize: "18px", fontWeight: "600" };
+const TITLE = { fontSize: "18px", fontWeight: "600", color: "var(--field-ink)" };
 const BARS = { display: "flex", alignItems: "center", gap: "3px", height: "40px" };
 const TIMER = {
   fontSize: "36px",
   lineHeight: "40px",
   fontWeight: "600",
   fontVariantNumeric: "tabular-nums",
+  color: "var(--field-ink)",
 };
 const TRACK = {
   width: "100%",
   height: "6px",
   borderRadius: "999px",
-  background: "var(--shell-overlay)",
+  background: "var(--field-chip)",
 };
 const CAP = { fontSize: "13px", color: "var(--on-shell-muted)" };
-// The 8px halo is the artboard's "var(--primary)33", which is not valid CSS: written as the hex.
+// Black stop button with a flat 8px halo.
 const STOP = {
   display: "inline-flex",
   alignItems: "center",
@@ -43,9 +43,9 @@ const STOP = {
   width: "72px",
   height: "72px",
   borderRadius: "999px",
-  background: "var(--primary)",
+  background: "var(--ink)",
   border: "0",
-  boxShadow: "0 0 0 8px #0f766e33",
+  boxShadow: "0 0 0 8px var(--field-rule)",
   textDecoration: "none",
   fontFamily: "inherit",
   cursor: "pointer",
@@ -57,6 +57,24 @@ const HINT = {
   fontSize: "13px",
   color: "var(--on-shell-muted)",
 };
+
+const KBD = {
+  display: "inline-flex",
+  alignItems: "center",
+  height: "22px",
+  padding: "0 6px",
+  borderRadius: "6px",
+  background: "var(--field-chip)",
+  border: "1px solid var(--field-rule)",
+  color: "var(--field-ink)",
+  fontFamily: "inherit",
+  fontSize: "12px",
+  fontWeight: "600",
+};
+/** The key cap on the field: ink text (the dark Kbd is white, which is never allowed on the field). */
+export function FieldKbd({ children }) {
+  return <kbd style={KBD}>{children}</kbd>;
+}
 
 const SHOWN = 28;
 // A bar is 6px at silence and 36px at full level; lit above this level.
@@ -125,36 +143,38 @@ export function ListeningBlock({ levels, secondsLeft, onStop }) {
               width: "4px",
               height: `${bar.height}px`,
               borderRadius: "999px",
-              background: bar.lit ? "var(--primary)" : "#3a3a3a",
+              background: bar.lit ? "var(--field-ink)" : "var(--field-rule)",
             }}
           />
         ))}
       </div>
       <span style={TIMER}>{countdown(left)}</span>
-      <div aria-hidden="true" style={TRACK}>
+      <div
+        role="progressbar"
+        aria-label={t("w.voice.listening")}
+        aria-valuemin={0}
+        aria-valuemax={LISTEN_SECONDS}
+        aria-valuenow={Math.ceil(left)}
+        aria-valuetext={t("w.voice.left", { n: Math.ceil(left) })}
+        style={TRACK}
+      >
         <div
           className="kk-progress"
           style={{
             width,
             height: "6px",
             borderRadius: "999px",
-            background: "var(--primary)",
+            background: "var(--field-ink)",
           }}
         />
       </div>
       <span style={CAP}>{t("w.voice.left", { n: Math.ceil(left) })}</span>
-      <button
-        type="button"
-        aria-label={t("w.voice.stop.label")}
-        className="kk-hover-primary"
-        style={STOP}
-        onClick={onStop}
-      >
-        <Icon name="square" size={28} stroke="#ffffff" strokeWidth={2} />
+      <button type="button" aria-label={t("w.voice.stop.label")} style={STOP} onClick={onStop}>
+        <Icon name="square" size={28} stroke="var(--field)" strokeWidth={2} />
       </button>
       <span style={HINT}>
         {t("w.voice.stop.before")}
-        <Kbd>{t("voice.kbd.space")}</Kbd>
+        <FieldKbd>{t("voice.kbd.space")}</FieldKbd>
         {t("w.voice.stop.after")}
       </span>
     </div>

@@ -144,8 +144,8 @@ test("seeded logins have no starter data", async () => {
   await newAccount(kit);
   assert.equal(await count(kit, "customer", "name LIKE 'Sample - %'"), 3);
   const before = await count(kit, "job");
-  const imran = await kit.login("9000000001", "1111");
-  await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
+  await kit.login("9000000001", "111111");
   assert.equal(await count(kit, "job"), before);
   const jobs = json<{ jobs: unknown[] }>(await get(kit, imran, "/api/jobs"));
   assert.ok(jobs.jobs.length > 4);

@@ -6,8 +6,8 @@ import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const MEENA = ["9000000002", "2222"] as const; // manager
-const RAJU = ["9000000003", "3333"] as const; // technician
+const MEENA = ["9000000002", "222222"] as const; // manager
+const RAJU = ["9000000003", "333333"] as const; // technician
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 
 type Rig = { kit: Kit; meena: string; raju: string; id: number; number: number };
@@ -220,7 +220,7 @@ test("assign by voice: a technician cannot give a job to someone else", async ()
 
 test("solo: a customer with several jobs is asked about, one job is removed, and Imran may delete", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   await kit.say(t, { text: "Verma ji ka fan theek kiya, 500 liye" });
   const one = await kit.say(t, { screen: "home", text: "Verma ji ka job delete karo" });
   assert.equal(one.intent, "remove_job", one.reply?.en);

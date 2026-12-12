@@ -20,7 +20,8 @@ export class ApiError extends Error {
   /**
    * @param {number} status HTTP status, or 0 when the request never reached a server
    * @param {import("./types.js").ErrorCode} code
-   * @param {{ retryAfter?: number | null }} [extra] seconds to wait, when the server said so
+   * @param {{ retryAfter?: number | null, unreachable?: boolean }} [extra] seconds to wait, when the server said so;
+   *   unreachable: a 5xx that no API of ours wrote (a proxy's page)
    */
   constructor(status, code, extra = {}) {
     super(code);
@@ -28,6 +29,7 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
     this.retryAfter = extra.retryAfter ?? null;
+    this.unreachable = extra.unreachable === true;
   }
 }
 
@@ -40,4 +42,15 @@ export function apiError(code, extra) {
 export function toApiError(error) {
   if (error instanceof ApiError) return error;
   return apiError("server_error");
+}
+
+/**
+ * The words key for a read that failed and has nothing to show: no network, a server fault, a missing page, else the
+ * general line. Shared by every "could not load" line so they all say the same thing for the same failure.
+ */
+export function loadFailedKey(error) {
+  if (error?.code === "network" || error?.unreachable === true) return "err.cantReach";
+  if (error?.code === "not_found" || error?.status === 404) return "err.notFound";
+  if (typeof error?.status === "number" && error.status >= 500) return "err.serverSide";
+  return "err.notLoaded";
 }

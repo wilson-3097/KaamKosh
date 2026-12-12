@@ -38,7 +38,7 @@ It also shows what each job earned and who still owes money. Team Shard Spartans
 
 | What                               | Where                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Live link** (optional bonus)     | **[https://kaamkosh-964655597470.asia-south1.run.app](https://kaamkosh-964655597470.asia-south1.run.app)**. Health check: [`/api/health`](https://kaamkosh-964655597470.asia-south1.run.app/api/health). Sign up with any 10-digit number; the pretend code shows on the next screen                                                                                                                                 |
+| **Live link** (optional bonus)     | **[https://kaamkosh-964655597470.asia-south1.run.app](https://kaamkosh-964655597470.asia-south1.run.app)**. Health check: [`/api/health`](https://kaamkosh-964655597470.asia-south1.run.app/api/health). Sign up with any 10-digit number; the pretend code shows on the next screen                                                                                                      |
 | **Pitch deck (PDF)**               | [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf), or on GitHub: [github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf](https://github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf). Its slides are labelled (a) problem and solution, (b) who it is for and how many, (c) what it depends on, (d) launch plan |
 | **Demo video (3 minutes or less)** | **[Watch on YouTube: youtu.be/kybiRj7Eo4A](https://youtu.be/kybiRj7Eo4A)**                                                                                                                                                                                                                                                                                                                |
 | **Code**                           | This repository, public. About 125,000 lines of our own code (tests included), see [By the numbers](#by-the-numbers)                                                                                                                                                                                                                                                                      |
@@ -58,9 +58,9 @@ You are done when `docker compose ps` shows `db`, `api` and `web` as `healthy`. 
 Check it from a terminal with `curl http://localhost:8080/api/health`: it answers `{"mode":{"speech":"none","nlu":"rules",...}}`, which says no keys are set and the rules parser is reading sentences.
 
 - **Demo logins** (a fresh start loads sample shops, so these exist with no setup): mobile number and OTP, no SMS is sent.
-  - **Imran**, works alone (solo): `9000000001` / `1111`. Own jobs, own money. The best one to start with.
-  - **Meena**, manager of a garage team: `9000000002` / `2222`. Team jobs, cost requests, pending money.
-  - **Raju**, technician: `9000000003` / `3333`. Own jobs only, no shop money.
+  - **Imran**, works alone (solo): `9000000001` / `111111`. Own jobs, own money. The best one to start with.
+  - **Meena**, manager of a garage team: `9000000002` / `222222`. Team jobs, cost requests, pending money.
+  - **Raju**, technician: `9000000003` / `333333`. Own jobs only, no shop money.
   - Or sign up with any 10-digit number: the sign-up screen shows the OTP on screen.
 - **Try a sentence**: type `Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila` in the box and press Enter. You get a read-back, then it saves itself after 5 seconds (**Save now** or "haan" saves at once, **Cancel** or "nahi" cancels).
 - **A port is taken?** Change it for one run: `WEB_PORT=8090 API_PORT=8091 DB_PORT=5543 docker compose up -d --build` and open `http://localhost:8090`.
@@ -315,7 +315,7 @@ Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for *
 
 Open the app and sign up with **any 10-digit mobile number** (or use the [demo logins](#run-it-in-one-command) on a local run). No SMS is sent: the sign-up screen **shows a pretend OTP** on the next step, and you type it back. That same code logs you in later, and the login screen shows it again for your number.
 
-This is the default build. To hide the codes (a real launch, once SMS is wired), start the server with `SHOW_OTP=false`: the code then goes only to the server log. `SIGNUP_OTP_IN_REPLY=false` hides it on the sign-up screen alone.
+Codes are 6 digits. Outside production the codes are shown by default. The live demo link and `docker compose` set `SHOW_OTP=true` explicitly. A production server with `SHOW_OTP` unset (or `false`) hides them: `/api/login/otp` answers 404 and sign-up answers `{ sent: true }`. The code is not logged anywhere, so a real launch needs an SMS sender first. `SIGNUP_OTP_IN_REPLY=false` hides it on the sign-up screen alone.
 
 A fresh account starts empty. Locally, `npm run seed:reset` wipes the database and loads the sample shops.
 
@@ -340,7 +340,7 @@ VITE_API=mock npm run dev:frontend   # the app alone, answered by an in-browser 
 | `LLM_ORDER`                                                 | Optional. Narrows or reorders the providers (the live link uses `groq,gemini`)                                                                               |
 | `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                                                   |
 | `LIVE_URL`                                                  | Base of the Work Passport link                                                                                                                               |
-| `SHOW_OTP`, `SIGNUP_OTP_IN_REPLY`                           | `false` hides the pretend OTP (see above). Default: shown                                                                                                    |
+| `SHOW_OTP`, `SIGNUP_OTP_IN_REPLY`                           | `true` shows the pretend OTP, `false` hides it. Unset: shown unless `NODE_ENV=production` (see above)                                                        |
 | `API_BIND`, `WEB_PORT`, `API_PORT`, `DB_PORT`               | Network exposure and the host ports (defaults 127.0.0.1, 8080, 8081, 5442)                                                                                   |
 
 Where to get each key and what it costs: [`docs/architecture/infra-setup.md`](docs/architecture/infra-setup.md).

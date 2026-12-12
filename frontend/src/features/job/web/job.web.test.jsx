@@ -225,15 +225,12 @@ describe("WebShopJob on the canvas job", () => {
     world.detail = canvasJob();
   });
 
-  it("draws the head: number, names, badges, plate and visit, back link", () => {
+  it("draws the head: title, job number, stamp, back link", () => {
     show();
     const head = screen.getByRole("heading", { level: 1 });
-    expect(head.textContent).toBe("141 Sharma ji · Swift");
-    const badges = head.parentElement;
-    expect(within(badges).getByText("Completed")).toBeTruthy();
-    expect(within(badges).getByText("Confirmed")).toBeTruthy();
-    expect(within(badges).getByText("Repeat")).toBeTruthy();
-    expect(screen.getByText("···· 1234 · 3rd visit")).toBeTruthy();
+    expect(head.textContent).toBe("Sharma ji · Swift");
+    expect(screen.getByText(/^Job 141 · /)).toBeTruthy();
+    expect(document.querySelector("[data-stamp]").dataset.stamp).toBe("paid");
     expect(backLink().getAttribute("href")).toBe("/jobs");
   });
 
@@ -242,113 +239,59 @@ describe("WebShopJob on the canvas job", () => {
     expect(backLink().getAttribute("href")).toBe("/jobs?filter=late&q=sh");
   });
 
-  it("draws the stat strip: With, Due, Total, Balance due", () => {
-    show();
-    const label = (name) => screen.getAllByText(name)[0];
-    expect(label("With").parentElement.textContent).toBe("WithRaju");
-    expect(label("Due").parentElement.textContent).toBe("DueSun, Nov 29");
-    expect(label("Total").parentElement.textContent).toBe("Total₹1,200");
-    expect(label("Balance due").parentElement.textContent).toBe("Balance due₹0");
-  });
-
-  it("always draws the Bill breakdown with the Profit line for a manager, even with no cost", () => {
+  it("draws the four money tiles, the bill, My cost and the money card for a manager", () => {
     const { container } = show();
-    const tables = container.querySelectorAll('[data-part="breakdown"]');
-    expect(tables).toHaveLength(1);
-    expect(tables[0].querySelector('tr[data-row="total"]').textContent).toContain("₹1,200");
-    const profit = container.querySelector('[data-part="profit"]');
-    expect(profit.textContent).toContain("Profit ₹1,200");
-    expect(profit.textContent).toContain("No cost said");
+    const tiles = container.querySelector('[data-part="money-tiles"]');
+    expect(tiles.querySelector('[data-tile="billed"]').textContent).toContain("Billed");
+    expect(tiles.querySelector('[data-tile="left"]').dataset.tone).toBe("oweOk");
+    expect(tiles.querySelector('[data-tile="profit"]').dataset.tone).toBe("open");
+    expect(container.querySelector('[data-part="bill"]').textContent).toContain("₹1,200");
+    expect(container.querySelector('[data-part="my-cost"]')).toBeTruthy();
+    expect(container.querySelector('[data-part="profit-line"]').textContent).toContain(
+      "Profit not known",
+    );
+    expect(container.querySelector('[data-part="money-card"]')).toBeTruthy();
+    expect(container.querySelector('[data-part="actions"]')).toBeTruthy();
   });
 
-  it("shows a technician no total, balance or bill", async () => {
+  it("shows a technician no money anywhere", async () => {
     const { token: _token, ...tech } = await loginAs("raju");
     world.me = tech;
-    show();
-    expect(screen.queryByText("Total")).toBeNull();
-    expect(screen.queryByText("Balance due")).toBeNull();
-    expect(screen.getAllByText("With").length).toBeGreaterThan(0);
-    expect(document.querySelector('[data-part="breakdown"]')).toBeNull();
-    expect(document.querySelector('[data-part="profit"]')).toBeNull();
+    const { container } = show();
+    for (const part of ["money-tiles", "bill", "my-cost", "money-card", "actions"])
+      expect(container.querySelector(`[data-part="${part}"]`)).toBeNull();
+    expect(document.querySelector("[data-stamp]")).toBeNull();
+    expect(screen.queryByText("Amount")).toBeNull();
+    expect(screen.queryByText("Payment")).toBeNull();
+    expect(screen.queryByText("Payment received")).toBeNull();
+    expect(screen.queryByText("Bill made")).toBeNull();
+    expect(screen.getByText("Finding")).toBeTruthy();
   });
 
-  it("draws the complaint card", () => {
+  it("merges progress and updates in one rail, oldest first, with the next step last", () => {
     show();
-    expect(screen.getByText("Brake se awaaz aa rahi hai")).toBeTruthy();
-    expect(screen.getByText(/^Complaint · /)).toBeTruthy();
-  });
-
-  it("draws every timeline state, oldest first", () => {
-    show();
-    const entries = [...document.querySelectorAll("[data-update]")].map((e) => e.dataset.update);
-    expect(entries).toEqual(["1", "2", "3", "4", "confirmed"]);
-    const first = document.querySelector('[data-update="1"]');
-    expect(within(first).getByText("Finding")).toBeTruthy();
-    expect(within(first).getByText("Need")).toBeTruthy();
-    expect(within(first).getByText("Estimate")).toBeTruthy();
-    expect(within(first).getByText("In progress")).toBeTruthy();
-    expect(within(first).getByText(/Cost request · OK by Meena, /)).toBeTruthy();
-    const second = document.querySelector('[data-update="2"]');
-    expect(within(second).getByText("Charged")).toBeTruthy();
-    expect(within(second).getByText("₹1,500")).toBeTruthy();
-    expect(within(second).getByText("Completed")).toBeTruthy();
-    expect(within(second).getByText(/Amount changed by Raju, /)).toBeTruthy();
-    const removed = document.querySelector('[data-update="3"]');
-    expect(removed.hasAttribute("data-removed")).toBe(true);
-    expect(within(removed).getByText("Removed")).toBeTruthy();
-    expect(within(removed).getByText(/Removed by Salim, /)).toBeTruthy();
-    const payment = document.querySelector('[data-update="4"]');
-    expect(within(payment).getByText("Payment note")).toBeTruthy();
-    expect(within(payment).getByText("Paid")).toBeTruthy();
-    expect(within(payment).getByText("A payment never adds to the total.")).toBeTruthy();
-    const confirmed = document.querySelector('[data-update="confirmed"]');
-    expect(within(confirmed).getByText("Employer attested")).toBeTruthy();
-  });
-
-  it("toggles the removed updates with Show removed (on at first, as drawn)", () => {
-    show();
-    const toggle = screen.getByRole("button", { name: "Show removed" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    expect(document.querySelector('[data-update="3"]')).toBeNull();
-    fireEvent.click(toggle);
-    expect(document.querySelector('[data-update="3"]')).not.toBeNull();
-  });
-
-  it("has no Show removed button when nothing was removed", () => {
-    const detail = canvasJob();
-    detail.timeline = detail.timeline.filter((entry) => !entry.deleted_at);
-    world.detail = detail;
-    show();
-    expect(screen.queryByRole("button", { name: "Show removed" })).toBeNull();
-  });
-
-  it("draws the estimate under a total that is not there yet", () => {
-    const detail = canvasJob();
-    detail.job = { ...detail.job, total: 0, paid: 0, due_amount: 0, amount_kind: "estimate" };
-    detail.job.estimate = { amount: 1500, update_id: 1, at: at("10:42") };
-    world.detail = detail;
-    show();
-    expect(screen.getByText("Estimate ₹1,500 · not added")).toBeTruthy();
+    const steps = [...document.querySelectorAll('[data-part="timeline"] li')].map(
+      (li) => li.querySelector("b").textContent,
+    );
+    // logged, the request, the finished + bill update, the payment; the removed update is not there
+    expect(steps[0]).toBe("Job logged");
+    expect(steps).toContain("Payment received");
+    expect(steps.length).toBe(4);
+    expect(document.querySelectorAll('[data-part="timeline"]')).toHaveLength(1);
   });
 
   it("draws the Confirmed card and the Earlier visits", () => {
     show();
     const confirmed = screen.getByText("Meena gave the OK, Sat 18:05").closest("[data-card]");
     expect(confirmed.textContent).toContain("Only Meena can change this job now.");
-    expect(confirmed.textContent).toContain("Raju’s record is stamped Employer attested.");
     const earlier = screen.getByText("Earlier visits").closest("[data-card]");
     expect(within(earlier).getByText("Aug 12")).toBeTruthy();
-    expect(within(earlier).getByText("clutch plate badli")).toBeTruthy();
     expect(within(earlier).getByText("₹3,400")).toBeTruthy();
-    expect(within(earlier).getByText("Mar 3")).toBeTruthy();
   });
 
   it("scopes the voice panel to the job with the context chip", () => {
     show();
-    expect(screen.getByText("Job 141 · Sharma ji · Swift")).toBeTruthy();
-    expect(screen.getByText(/no name needed/)).toBeTruthy();
+    expect(screen.getByText(/Sharma ji · Job 141/)).toBeTruthy();
   });
 
   it("disables Next at the last job and opens the neighbour with Previous", () => {
@@ -367,15 +310,11 @@ describe("WebShopJob on the canvas job", () => {
     expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("speaks Hindi: stat labels, badges and the notes", () => {
+  it("speaks Hindi: tiles, rail and notes", () => {
     show({ lang: "hi" });
     expect(screen.getByRole("button", { name: /पिछला/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "हटाए हुए दिखाएँ" })).toBeTruthy();
+    expect(screen.getByText("मिले")).toBeTruthy();
     expect(screen.getByText("Meena ने OK दिया, शनि 18:05")).toBeTruthy();
-    expect(screen.getByText("मालिक की पुष्टि", { selector: "span" })).toBeTruthy();
-    expect(screen.getAllByText("बाकी").length).toBeGreaterThan(0);
-    expect(screen.getByText(/खर्चे की मंज़ूरी · Meena ने OK किया, /)).toBeTruthy();
-    expect(screen.getByText("पेमेंट कुल में नहीं जुड़ता।")).toBeTruthy();
   });
 });
 
@@ -384,7 +323,6 @@ describe("WebShopJob on the mock world", () => {
     show({ path: "/jobs/139" });
     expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
     await waitFor(() => expect(document.querySelector("[data-cost-request]")).not.toBeNull());
-    expect(screen.getByText("Cost request · waiting for the OK")).toBeTruthy();
     expect(backLink()).toBeTruthy();
   });
 

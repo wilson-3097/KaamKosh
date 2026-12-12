@@ -575,6 +575,8 @@ export function findNumbers(tokens: Tok[]): Num[] {
       // the next part must be smaller than the unit before it: "teen hazaar ek sau aur 5350" is two amounts
       if (!s?.ok || s.unit >= last || s.value >= last || tokens[from]?.clause !== tokens[i]?.clause)
         break;
+      // "डेढ़ हज़ार और 950 का सामान": digits after an "aur" are an amount of their own, not the words' smaller part
+      if (from > end && /^\d/.test(tokens[from]?.norm ?? "")) break;
       total += s.value;
       last = s.unit;
       end = s.next;

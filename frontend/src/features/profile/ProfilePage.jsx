@@ -226,7 +226,6 @@ function ProfileForm({ wide }) {
               value={draft.mobile ? phoneLabel(draft.mobile) : ""}
               style={READONLY}
             />
-            <span style={HINT}>{t("profile.mobile.hint")}</span>
           </div>
         </aside>
         <div style={MAIN}>
@@ -286,7 +285,6 @@ function ProfileForm({ wide }) {
           value={draft.mobile ? phoneLabel(draft.mobile) : ""}
           style={READONLY}
         />
-        <span style={HINT}>{t("profile.mobile.hint")}</span>
       </div>
       <Button type="submit" variant="primary" busy={state === "saving"}>
         {t("profile.save")}
@@ -313,7 +311,7 @@ export default function ProfilePage() {
   if (wide) {
     return (
       <WebShell>
-        <WPageHead title={t("profile.title")} subtitle={t("profile.subtitle")} />
+        <WPageHead title={t("profile.title")} />
         <WMain>
           <ProfileForm wide />
         </WMain>

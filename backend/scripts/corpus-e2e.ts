@@ -64,7 +64,7 @@ for (const row of pool) {
   await seedIfEmpty(db, now(), 1);
   const app = buildApp({ db, now, env: process.env, fetch });
   await app.ready();
-  const [mobile, otp] = row.ctx === "team" ? ["9000000002", "2222"] : ["9000000001", "1111"];
+  const [mobile, otp] = row.ctx === "team" ? ["9000000002", "222222"] : ["9000000001", "111111"];
   const login = await app.inject({ method: "POST", url: "/api/login", payload: { mobile, otp } });
   const token = (JSON.parse(login.body) as { token: string }).token;
   const boundary = "xx";

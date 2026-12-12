@@ -186,9 +186,9 @@ describe("the listening block", () => {
     const voice = { stopListening: vi.fn() };
     show(<VoicePanel />, { name: "listening18", value: voice });
     expect(screen.getByText("0:18")).toBeTruthy();
-    expect(panel().getAttribute("style")).toMatch(/0px 0px 0px 4px/);
+    expect(panel().getAttribute("style")).toMatch(/0 0 0 4px/);
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText("speak / stop")).toBeNull();
+    expect(screen.queryByText("speak")).toBeNull();
     expect(within(panel()).queryByRole("button", { name: "Speak" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
@@ -209,7 +209,7 @@ describe("the heard card", () => {
     expect(screen.getByText("“Sharma ji ki Swift, 1500 liye”")).toBeTruthy();
     expect(screen.getByText("Saving…")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText("speak / stop")).toBeNull();
+    expect(screen.queryByText("speak")).toBeNull();
   });
 
   it("draws only the saving line for a recording", () => {
@@ -374,17 +374,17 @@ describe("the reply card", () => {
     expect(screen.getByText("Ctrl Z")).toBeTruthy();
   });
 
+  it("the round mic hero starts listening, same as Speak did", () => {
+    const voice = { startListening: vi.fn() };
+    show(<VoicePanel />, { value: voice });
+    fireEvent.click(within(panel()).getByRole("button", { name: "Speak" }));
+    expect(voice.startListening).toHaveBeenCalledTimes(1);
+  });
+
   it("Escape dismisses the reply", () => {
     const voice = { dismiss: vi.fn() };
     show(<VoicePanel />, { name: "saved-shop", value: voice });
     press(document.body, { key: "Escape" });
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("Ctrl Z undoes a save that offers it", () => {
-    const voice = { undo: vi.fn() };
-    show(<VoicePanel />, { name: "saved-shop", value: voice });
-    press(document.body, { key: "z", ctrlKey: true });
-    expect(voice.undo).toHaveBeenCalledTimes(1);
   });
 });

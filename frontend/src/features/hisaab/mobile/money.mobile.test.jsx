@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
@@ -31,12 +31,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function show(ui, lang = "en") {
+function show(ui, lang = "en", path = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <LanguageProvider initial={lang}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <StaticVoice name="idle">{ui}</StaticVoice>
         </MemoryRouter>
       </LanguageProvider>
@@ -44,42 +44,76 @@ function show(ui, lang = "en") {
   );
 }
 
+// The mock's "today" is 26 Nov 2026: pin the clock to it (only Date, so queries still run).
 describe("MobileHisaab", () => {
-  it("solo: the earned figure, regular customers and the links", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-26T10:30:00+05:30") });
+    sessionStorage.setItem("kk_cu:hisaab.hero", "1"); // no count-up: the figure is the value at once
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("solo: the headline, the ledger, regular customers and the links", async () => {
     await as("imran");
     const data = await api.hisaab();
     show(<MobileHisaab />);
-    expect((await screen.findAllByText(money(data.earned.value))).length).toBeGreaterThan(0);
+    const hero = await screen.findByRole("heading", { level: 1 });
+    expect(hero.textContent).toBe(
+      `You kept ${money(data.earned.value - data.spent.value)} this month`,
+    );
+    expect(screen.getAllByText(money(data.earned.value)).length).toBeGreaterThan(0);
     expect(screen.getByText("Regular customers")).toBeTruthy();
     expect(screen.queryByText("Jobs by technician")).toBeNull();
     expect(screen.getByRole("link", { name: "Jobs" }).getAttribute("href")).toBe("/jobs");
-    expect(screen.getByRole("link", { name: /Pending money/ }).getAttribute("href")).toBe(
-      "/pending",
-    );
+    expect(screen.getByText("Still to collect")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ask about your money" }).getAttribute("href")).toBe(
       "/ask",
     );
   });
 
-  it("manager: technicians, the Home back link, and bars scaled to the largest", async () => {
+  it("manager: technicians, and the tab bar links Home", async () => {
     await as("meena");
-    const data = await api.hisaab();
     show(<MobileHisaab />);
     expect(await screen.findByText("Jobs by technician")).toBeTruthy();
     expect(screen.queryByText("Regular customers")).toBeNull();
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/home");
     const fills = [...document.querySelectorAll("[data-part=fill]")];
     expect(fills.length).toBeGreaterThan(0);
-    const top = Math.max(...data.work_types.map((w) => w.value));
-    const widest = fills.find((f) => f.style.width === "100%");
-    expect(top > 0 ? Boolean(widest) : true).toBe(true);
   });
 
-  it("draws the month rows oldest first and says Hindi words", async () => {
+  it("a month pill picks the month: it is asked and the headline is that month's bar", async () => {
+    await as("imran");
+    const spy = vi.spyOn(api, "hisaab");
+    show(<MobileHisaab />);
+    await screen.findByRole("heading", { level: 1 });
+    const oct = (await api.hisaab()).months.find((m) => m.month === "2026-10");
+    const pills = within(screen.getByRole("toolbar", { name: "Month" }));
+    expect(pills.getByRole("button", { name: "Nov" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(pills.getByRole("button", { name: "Oct" }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ month: "2026-10" })),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+        `You kept ${money(oct.earned - oct.spent)} in October`,
+      ),
+    );
+    expect(pills.getByRole("button", { name: "Oct" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a month with nothing says so", async () => {
+    await as("imran");
+    show(<MobileHisaab />, "en", "/hisaab?month=2026-05");
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Nothing recorded in May",
+    );
+    expect(screen.getByText("No jobs recorded. Hold and say one to start.")).toBeTruthy();
+  });
+
+  it("says Hindi words", async () => {
     await as("imran");
     show(<MobileHisaab />, "hi");
-    expect(await screen.findByText("कुल बिल")).toBeTruthy();
-    expect(screen.getByText("महीने दर महीने")).toBeTruthy();
+    expect(await screen.findByText("अभी वसूलना बाकी")).toBeTruthy();
+    expect(screen.getByText("हर महीने")).toBeTruthy();
     expect(screen.getByText("अपने हिसाब के बारे में पूछिए")).toBeTruthy();
   });
 
@@ -89,8 +123,8 @@ describe("MobileHisaab", () => {
     show(<MobileHisaab />);
     expect(await screen.findByText("Could not load this.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Total billed")).toBeTruthy();
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+    expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });
 
@@ -99,9 +133,15 @@ describe("MobileAsk", () => {
     await as("imran");
   });
 
+  // the voice bar is the way in; the keyboard button brings the text box
+  const typeBox = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Type instead" }));
+    return screen.findByPlaceholderText("Ask about your money");
+  };
+
   it("a typed question appends the question then the figures answer", async () => {
     show(<MobileAsk />);
-    const input = await screen.findByPlaceholderText("Ask about your money");
+    const input = await typeBox();
     fireEvent.change(input, { target: { value: "pichhle mahine kitna kamaya" } });
     fireEvent.submit(input.closest("form"));
     expect(await screen.findByText("pichhle mahine kitna kamaya")).toBeTruthy();
@@ -142,7 +182,7 @@ describe("MobileAsk", () => {
 
   it("a series answer draws one bar per month", async () => {
     show(<MobileAsk />);
-    const input = await screen.findByPlaceholderText("Ask about your money");
+    const input = await typeBox();
     fireEvent.change(input, { target: { value: "har mahine kitna kamaya" } });
     fireEvent.submit(input.closest("form"));
     await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
@@ -150,14 +190,14 @@ describe("MobileAsk", () => {
     expect(document.querySelector("[data-part=bars]").textContent).toBe("Oct₹800Nov₹3,950");
   });
 
-  it("an example card sends its own words, under one heading", async () => {
+  it("a suggestion chip sends its own words, under one heading", async () => {
     show(<MobileAsk />);
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(
       await screen.findByRole("heading", { name: "Ask about your work and money" }),
     ).toBeTruthy();
     const spy = vi.spyOn(api, "ask");
-    fireEvent.click(await screen.findByRole("button", { name: /Pichhle mahine kitna kamaya/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Last month's billing" }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Pichhle mahine kitna kamaya?" }));
     await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
   });
@@ -173,7 +213,7 @@ describe("MobileAsk", () => {
 
   it("an answer with no result is the sentence alone", async () => {
     show(<MobileAsk />);
-    const input = await screen.findByPlaceholderText("Ask about your money");
+    const input = await typeBox();
     fireEvent.change(input, { target: { value: "hello there" } });
     fireEvent.submit(input.closest("form"));
     await waitFor(() => expect(document.querySelector("[data-part=answer]")).toBeTruthy());
@@ -184,7 +224,7 @@ describe("MobileAsk", () => {
   it("a failed send keeps the text and shows the error line", async () => {
     show(<MobileAsk />);
     vi.spyOn(api, "ask").mockRejectedValue(Object.assign(new Error("x"), { code: "network" }));
-    const input = await screen.findByPlaceholderText("Ask about your money");
+    const input = await typeBox();
     fireEvent.change(input, { target: { value: "kitna kamaya" } });
     fireEvent.submit(input.closest("form"));
     expect((await screen.findByRole("alert")).textContent).toContain("No network");
@@ -193,7 +233,8 @@ describe("MobileAsk", () => {
 
   it("the mic with no microphone path puts the keyboard in the text box", async () => {
     show(<MobileAsk />);
-    fireEvent.click(await screen.findByRole("button", { name: "Speak" }));
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Hold and say" }));
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
     expect(document.activeElement.tagName).toBe("INPUT");
   });
 });

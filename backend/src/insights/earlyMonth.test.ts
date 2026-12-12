@@ -9,8 +9,8 @@ import { moneyMonthFrom } from "../time.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const;
-const MEENA = ["9000000002", "2222"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
 const MON = [
   "",
   "Jan",

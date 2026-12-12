@@ -40,6 +40,7 @@ export function useOwed() {
     total: brief.data?.pending_total ?? null,
     loaded: Boolean(data),
     failed: list.isError && !data,
+    error: list.error,
     retry: () => {
       list.refetch();
       brief.refetch();
@@ -62,7 +63,7 @@ export function useDayFigures() {
 
 /** "Nov 25", or "today" when the job's day is today: the "Since" of an owed row. */
 export function sinceText(t, lang, job, now = new Date()) {
-  const stamp = job.completed_at ?? job.at;
+  const stamp = job.completed_at ?? (job.created_at || job.at);
   const when = dayDiff(stamp, now) === 0 ? t("gap.home.today") : monthDay(lang, stamp);
   return job.payment === "partial" ? `${when} · ${t("gap.home.partPaid")}` : when;
 }

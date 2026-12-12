@@ -50,12 +50,31 @@ describe("WebMyWork", () => {
     const work = await api.myWork();
     show("/my-work");
     expect(await screen.findByRole("heading", { level: 1, name: "My work" })).toBeTruthy();
-    expect(screen.getByText("Your completed jobs with their stamps")).toBeTruthy();
     await waitFor(() => expect(rowsOf().length).toBe(work.rows.length));
     expect(screen.getByText("Jobs completed")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^All/ })).toBeTruthy();
     for (const word of ["No.", "Vehicle", "Work, as said", "Date", "Stamp"])
       expect(screen.getByRole("columnheader", { name: word })).toBeTruthy();
+  });
+
+  it("leaves out the Vehicle column when no row has a vehicle", async () => {
+    vi.spyOn(api, "myWork").mockResolvedValue({
+      count: 1,
+      counts: { employer: 0, self: 1, since: "2026-06-02T05:30:00.000Z" },
+      rows: [
+        {
+          job_id: 1,
+          at: "2026-11-28T05:30:00.000Z",
+          work: { en: "Fitted pads", hi: "पैड लगाए" },
+          stamp: "self",
+        },
+      ],
+      passport_url: "/p/x",
+      passport_token: "x",
+    });
+    show("/my-work");
+    await waitFor(() => expect(rowsOf().length).toBe(1));
+    expect(screen.queryByRole("columnheader", { name: "Vehicle" })).toBeNull();
   });
 
   it("the tabs filter the rows by stamp and keep the choice in the address", async () => {
@@ -95,7 +114,7 @@ describe("WebMyWork", () => {
 
   it("speaks Hindi", async () => {
     show("/my-work", { lang: "hi" });
-    expect(await screen.findByText("आपके पूरे job, मुहर के साथ")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
   });
 
   it("Copy link copies the page address and says so for two seconds", async () => {

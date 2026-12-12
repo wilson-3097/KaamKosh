@@ -22,7 +22,7 @@ const ENDINGS = new Set(["cancelled", "no_answer", "gave_up", "drifted"]);
  * @property {null | "network" | "not_heard" | "slow_down" | "too_large" | "not_saved" | "mic_blocked"} localError
  * @property {number | null} waitMinutes with "slow_down": the minutes the server said to wait, when more than one
  * @property {number | null} waitSeconds with "slow_down": the seconds the server said to wait (up to a minute)
- * @property {null | { id: string, line: object, response: object, commitAfterMs: number, endsAt: number, msLeft: number, status: "waiting" | "saving" | "cancelling" }} held
+ * @property {null | { id: string, line: object, response: object, review?: { required: true, reasons: string[] }, commitAfterMs: number, endsAt: number, msLeft: number, status: "waiting" | "saving" | "cancelling" }} held
  *   the read-back on show (phase "held"): the sentence is NOT saved yet
  * @property {null | "cancelled" | "no_answer" | "gave_up" | "drifted"} ending how a read-back ended, with the reply
  * @property {boolean} detail Details was tapped on the phone's small note: the reply on show is drawn in its full sheet
@@ -68,6 +68,12 @@ function rest(state) {
   };
 }
 
+/** What the server heard, from a response: its transcript, not the preview the screen showed while listening. */
+function serverHeard(response, fallback) {
+  const text = response?.heard?.text ?? response?.transcript;
+  return text === undefined || text === null || text === "" ? fallback : text;
+}
+
 /** The id of the job a response saved, or null. */
 export function savedJobId(response) {
   const card = response?.card;
@@ -107,6 +113,13 @@ export function changesData(response) {
  */
 export function inputModeOf(state, micAvailable) {
   return !micAvailable || state.micBlocked || state.typing ? "text" : "voice";
+}
+
+/** `{ required: true, reasons }` when the held response asks for a check before any save, else null. */
+function reviewOf(response) {
+  const review = response?.held?.review ?? response?.review ?? null;
+  if (review?.required !== true) return null;
+  return { required: true, reasons: Array.isArray(review.reasons) ? review.reasons : [] };
 }
 
 /**
@@ -159,6 +172,7 @@ export function voiceReducer(state, action) {
       return {
         ...state,
         phase: "reply",
+        heard: serverHeard(action.response, state.heard),
         response: action.response ?? null,
         localError: null,
         waitMinutes: null,
@@ -177,6 +191,7 @@ export function voiceReducer(state, action) {
       return {
         ...state,
         phase: "held",
+        heard: serverHeard(action.response, state.heard),
         response: action.response,
         localError: null,
         waitMinutes: null,
@@ -188,6 +203,8 @@ export function voiceReducer(state, action) {
         held: {
           id: held.id,
           line: held.line,
+          // The server wants a person to look first: no automatic save (review: { required, reasons }).
+          ...(reviewOf(action.response) ? { review: reviewOf(action.response) } : {}),
           response: action.response,
           commitAfterMs: total,
           endsAt: action.now + total,

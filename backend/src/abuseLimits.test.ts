@@ -30,8 +30,8 @@ const put = (kit: Kit, provider: string, n: number) =>
 
 test("a tester's day (300 sentences, 60 recordings) trips no limit, judge or signed-up", async () => {
   const kit = await makeKit({ env: KEYS, seed: "all" });
-  const judge = await kit.login("9000010001", "7101");
-  const raju = await kit.login("9000000003", "3333");
+  const judge = await kit.login("9000010001", "710001");
+  const raju = await kit.login("9000000003", "333333");
   const now = new Date(kit.clock.get());
   const [j, r] = await Promise.all(
     ["9000010001", "9000000003"].map(
@@ -50,7 +50,7 @@ test("a tester's day (300 sentences, 60 recordings) trips no limit, judge or sig
 
 test("global ceiling: past it everyone, judges included, falls back to typing and rules with limited", async () => {
   const kit = await makeKit({ env: KEYS, seed: "all" });
-  const judge = await kit.login("9000010001", "7101");
+  const judge = await kit.login("9000010001", "710001");
   const c = dailyCaps({});
   await put(kit, "sarvam_all", c.speechAll);
   assert.deepEqual(await mode(kit, judge), { speech: "none", nlu: "model", limited: true });
@@ -75,7 +75,7 @@ test("the ceilings come from the environment", async () => {
 
 test("one judge-kit login cannot burn the global budget: its own day ends first", async () => {
   const kit = await makeKit({ env: KEYS, seed: "all" });
-  const judge = await kit.login("9000010001", "7101");
+  const judge = await kit.login("9000010001", "710001");
   const c = dailyCaps({});
   const id = (
     await kit.db.query<{ id: number }>("SELECT id FROM \"user\" WHERE phone = '9000010001'")
@@ -86,7 +86,7 @@ test("one judge-kit login cannot burn the global budget: its own day ends first"
     [c.exemptVoice, id],
   );
   assert.deepEqual(await mode(kit, judge), { speech: "none", nlu: "rules", limited: true });
-  const other = await kit.login("9000020001", "7201");
+  const other = await kit.login("9000020001", "720001");
   assert.equal((await mode(kit, other)).limited, false, "another judge is unaffected");
 });
 

@@ -3,10 +3,10 @@
 // team's day. The reason menu of a refused cost request is local state (web-meena-cost).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "@/api";
-import { WButton } from "@/components/ts/w/WButton.jsx";
-import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
-import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
+import { IconButton } from "@/components/ts/r3/index.ts";
+import { WColumns, WMain, WSide } from "@/components/ts/w/WPage.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useBrief, usePendingCostRequests, useSummary } from "@/data/queries.js";
 import TeamTodayCard from "@/features/team/web/TeamTodayCard.jsx";
@@ -19,7 +19,7 @@ import { useSession } from "@/session/index.jsx";
 import { greetKey, istHour, useDayFigures, useOwed } from "../gapShared.js";
 import AwaitingOkCard from "./AwaitingOkCard.jsx";
 import CostRequestsCard from "./CostRequestsCard.jsx";
-import { failedWords, LoadFailed, LoadingBlock } from "./homeParts.jsx";
+import { FigureStrip, failedWords, LoadFailed, LoadingBlock } from "./homeParts.jsx";
 import OwedCard from "./OwedCard.jsx";
 import TodayStrip from "./TodayStrip.jsx";
 
@@ -37,6 +37,7 @@ export default function WebHome() {
   const figures = useDayFigures();
   const owed = useOwed();
   const costCard = useRef(null);
+  const go = useNavigate();
 
   // Every box starts ticked; this holds the ones the person cleared.
   const [cleared, setCleared] = useState(() => new Set());
@@ -98,65 +99,51 @@ export default function WebHome() {
 
   return (
     <WebShell>
-      <WPageHead
-        title={t("nav.home")}
-        subtitle={`${me?.shop?.name ?? ""} · ${weekdayDate(lang, new Date())}`}
-        actions={
-          <WButton variant="secondary" size={40} icon="list" to="/jobs">
-            {t("w.home.allJobCards")}
-          </WButton>
-        }
-      />
       <WColumns>
         <WMain>
+          <TodayStrip
+            title={t(greetKey(istHour()), { name: pickField(lang, me?.user, "name") })}
+            line={[weekdayDate(lang, new Date()), pickLine(lang, brief.data?.line)]
+              .filter(Boolean)
+              .join(". ")}
+            actions={
+              <IconButton
+                icon="file-text"
+                aria-label={t("w.home.allJobCards")}
+                onClick={() => go("/jobs")}
+              />
+            }
+          />
           {summary.isError && !data ? (
-            <LoadFailed onRetry={() => summary.refetch()} busy={summary.isFetching} />
+            <LoadFailed
+              error={summary.error}
+              onRetry={() => summary.refetch()}
+              busy={summary.isFetching}
+            />
           ) : null}
           {!data && !summary.isError ? <LoadingBlock rows={4} /> : null}
           {data ? (
             <>
-              <TodayStrip
-                line={[
-                  t(greetKey(istHour()), { name: pickField(lang, me?.user, "name") }),
-                  pickLine(lang, brief.data?.line),
-                ]
-                  .filter(Boolean)
-                  .join(". ")}
+              <FigureStrip
+                cells={[
+                  { key: "done", label: t("gap.home.doneToday"), value: figures.done },
+                  {
+                    key: "earned",
+                    label: t("gap.home.earnedToday"),
+                    value: figures.earned,
+                    format: money,
+                  },
+                  {
+                    key: "pending",
+                    label: t("gap.home.pending"),
+                    value: owed.total,
+                    format: money,
+                    sub: t("gap.home.sub.pending", { jobs: jobsCount(lang, owed.count) }),
+                    to: "/jobs?payment=due&sort=due_high",
+                  },
+                  { key: "approve", label: t("gap.home.waitingOk"), value: counts.to_confirm },
+                ]}
               />
-              <WStatGroup>
-                <WStatTile
-                  label={t("gap.home.doneToday")}
-                  value={figures.done ?? "–"}
-                  sub={t("gap.home.sub.done")}
-                  icon="check"
-                  tone="success"
-                />
-                <WStatDivider />
-                <WStatTile
-                  label={t("gap.home.earnedToday")}
-                  value={figures.earned === null ? "–" : money(figures.earned)}
-                  sub={t("gap.home.sub.earned")}
-                  icon="indian-rupee"
-                  tone="primary"
-                />
-                <WStatDivider />
-                <WStatTile
-                  label={t("gap.home.pending")}
-                  value={owed.total === null ? "–" : money(owed.total)}
-                  sub={t("gap.home.sub.pending", { jobs: jobsCount(lang, owed.count) })}
-                  icon="clock"
-                  tone="warning"
-                  to="/jobs?payment=due&sort=due_high"
-                />
-                <WStatDivider />
-                <WStatTile
-                  label={t("gap.home.waitingOk")}
-                  value={counts.to_confirm}
-                  sub={t("gap.home.sub.waiting")}
-                  icon="shield-check"
-                  tone="primary"
-                />
-              </WStatGroup>
               <AwaitingOkCard
                 jobs={awaiting}
                 ticked={ticked}

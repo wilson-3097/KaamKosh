@@ -43,6 +43,8 @@ export function normalizeJob(job) {
     ...job,
     customer_hi: job.customer_hi ?? job.customer ?? null,
     vehicle_hi: job.vehicle_hi ?? job.vehicle ?? null,
+    place: job.place ?? null,
+    place_hi: job.place_hi ?? job.place ?? null,
     assignee_hi: job.assignee_hi ?? job.assignee ?? null,
     confirmed_by_hi: job.confirmed_by_hi ?? job.confirmed_by ?? null,
     work: job.work ?? null,
@@ -55,6 +57,7 @@ const jobsOf = (list) => listOf(list).map(normalizeJob);
 const COUNT_KEYS = [
   "all",
   "open",
+  "finished",
   "new",
   "in_progress",
   "waiting_parts",
@@ -62,7 +65,6 @@ const COUNT_KEYS = [
   "completed_today",
   "pending",
   "this_week",
-  "mine",
   "awaiting_ok",
 ];
 
@@ -144,6 +146,8 @@ export function normalizeTimelineItem(item) {
     said: item.amount_kind === "cost" ? saidCost(item, text) : null,
     work: item.work ?? null,
     transcript_t: item.transcript_t ?? null,
+    lang: item.lang ?? null,
+    source: item.source ?? null,
     diagnosis_t: item.diagnosis_t ?? null,
     work_done_t: item.work_done_t ?? null,
     author_hi: item.author_hi ?? item.author,

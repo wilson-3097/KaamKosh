@@ -3,6 +3,7 @@
 import { hasMeasure } from "../insights/askRules.ts";
 import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS, UNDO } from "./lexicon.ts";
+import { moneySaid } from "./moneyGuard.ts";
 import { sameLoose } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
 import type { Understood } from "./types.ts";
@@ -30,12 +31,15 @@ function toldWork(text: string): boolean {
  * misread, and the model, when there is one, gets the sentence.
  */
 export function placed(rules: Understood, text: string): boolean {
+  // Every amount said (a phone, a plate, a count, a time or a number taken back is none), from two on: with three
+  // amounts the rules once read "TV ke 200, pankhe ke 400, unse 1000 liye" as a bill of 200 paid in full, and that
+  // reading replaced a model's that placed all three (Job 43).
   const said = new Set(
-    findNumbers(tokenize(text).tokens)
-      .filter((n) => n.value >= 50)
-      .map((n) => n.value),
+    moneySaid(text)
+      .filter((s) => !s.retracted)
+      .map((s) => s.value),
   );
-  if (said.size < 4) return true;
+  if (said.size < 2) return true;
   const { amount, parts_cost: cost } = rules.fields;
   const paid = rules.paid_now;
   if (amount !== null && ((paid ?? 0) > amount || (cost ?? 0) > amount)) return false;
@@ -133,7 +137,7 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
     !placed(rules, text) &&
     placed(model, text) &&
     (model.fields.amount !== null || model.fields.parts_cost !== null);
-  if ((r.amount !== null || r.parts_cost !== null) && !modelMoney) {
+  if ((r.amount !== null || r.parts_cost !== null || rules.paid_now !== undefined) && !modelMoney) {
     const {
       items: _i,
       cost_items: _c,

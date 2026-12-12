@@ -7,7 +7,7 @@ import { useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MBottomSheet } from "@/components/ts/m/MSheet.jsx";
-import { SERIF } from "@/components/ts/tokens.js";
+import { DISPLAY } from "@/components/ts/tokens.js";
 import {
   activeChips,
   allowedFor,
@@ -128,7 +128,7 @@ const NONE_PANEL = {
   borderRadius: "16px",
   background: "var(--primary-mist)",
 };
-const NONE_TITLE = { fontFamily: SERIF, fontSize: "32px", color: "var(--ink-display)" };
+const NONE_TITLE = { fontFamily: DISPLAY, fontSize: "32px", color: "var(--ink-display)" };
 const NONE_LINE = { fontSize: "16px", color: "var(--ink-muted)" };
 
 // The sheet.
@@ -262,7 +262,6 @@ export function chipText(chip, t, lang, names = {}) {
       t(`status.${key.slice("filter.status.".length)}`).toLowerCase(),
     );
   }
-  if (chip.id === "mine") return value.join(", ");
   if (chip.id === "repeat" || chip.id === "confirmed") return value.join(", ");
   let text = value.join(", ");
   if (chip.text) text = chip.text;
@@ -330,10 +329,10 @@ export function SearchBar({ filters, onSearch, onOpen }) {
  * One chip per active filter, how many jobs are shown, and Clear. `shown` null while loading.
  * `names` maps a customer id to its name for the customer chip.
  */
-export function ChipRow({ filters, role, shown, onChange, onClear, names, showClear = true }) {
+export function ChipRow({ filters, shown, onChange, onClear, names, showClear = true }) {
   const t = useT();
   const { lang } = useLang();
-  const chips = activeChips(filters, { role });
+  const chips = activeChips(filters);
   if (chips.length === 0 && !filters.q) return null;
   return (
     <div style={CHIP_ROW} data-part="chips">
@@ -585,14 +584,6 @@ export function FilterSheet({ open, onClose, filters, onApply, role, people }) {
             onChange={(on) => pick({ confirmed: on ? false : null })}
           >
             {t("gap.jm.sheet.confirmed")}
-          </Toggle>
-        ) : null}
-        {has("mine") ? (
-          <Toggle
-            on={draft.assignee === "me"}
-            onChange={(on) => pick({ assignee: on ? "me" : null })}
-          >
-            {t("gap.jm.sheet.mine")}
           </Toggle>
         ) : null}
         {has("sort") ? (

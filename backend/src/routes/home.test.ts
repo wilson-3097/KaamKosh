@@ -9,8 +9,8 @@ after(closeTestDb);
 type Kit = Awaited<ReturnType<typeof makeKit>>;
 const get = (kit: Kit, token: string, url: string) =>
   kit.app.inject({ method: "GET", url, headers: { authorization: `Bearer ${token}` } });
-const MEENA = ["9000000002", "2222"] as const;
-const IMRAN = ["9000000001", "1111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
 
 test("jobs: tab counts are the whole shop's, a tab and a search narrow the rows, groups have headers", async () => {
   const kit = await makeKit();
@@ -68,7 +68,7 @@ test("hisaab: every figure has its label, bars are percentages, people have a Hi
 
 test("my work and the passport carry ready labels, counts and the job number", async () => {
   const kit = await makeKit();
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const w = JSON.parse(
     (await get(kit, raju, "/api/me/work")).body,
   ) as import("@kaamkosh/shared/types").MyWork;

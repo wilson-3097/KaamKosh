@@ -30,7 +30,6 @@ export default {
     "m.start.pretendTitle": "आपका नकली OTP",
     "m.start.pretend": "नकली",
     "m.start.noSms": "कोई SMS नहीं जाता। आगे बढ़ने के लिए यही डालें। अगली बार लॉग इन में भी यही OTP चलेगा।",
-    "m.start.otp": "OTP",
     "m.start.kindTitle": "आप कैसे काम करते हैं?",
     "m.start.kind.alone": "अकेले",
     "m.start.kind.aloneHint": "हर वाक्य एक पूरा job save करता है।",
@@ -38,7 +37,6 @@ export default {
     "m.start.kind.teamHint": "आप manager बनेंगे, आपको team code मिलेगा।",
     "m.start.kind.join": "Team में जुड़ें",
     "m.start.kind.joinHint": "Manager का दिया code डालें।",
-    "m.start.teamCodePlaceholder": "ABC-123",
     "m.start.start": "शुरू करें",
   },
   en: {
@@ -63,7 +61,6 @@ export default {
     "m.start.pretend": "Pretend",
     "m.start.noSms":
       "No SMS is sent. Type this to continue. It is also your OTP the next time you log in.",
-    "m.start.otp": "OTP",
     "m.start.kindTitle": "How do you work?",
     "m.start.kind.alone": "Alone",
     "m.start.kind.aloneHint": "Every sentence saves a finished job.",
@@ -71,7 +68,6 @@ export default {
     "m.start.kind.teamHint": "You become the manager and get a team code.",
     "m.start.kind.join": "Join a team",
     "m.start.kind.joinHint": "Type the code your manager gave you.",
-    "m.start.teamCodePlaceholder": "ABC-123",
     "m.start.start": "Start",
   },
 };

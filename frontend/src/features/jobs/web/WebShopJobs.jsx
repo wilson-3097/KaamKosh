@@ -28,12 +28,13 @@ import {
 import { useExportJobs } from "@/data/mutations.js";
 import { useJobs } from "@/data/queries.js";
 import { FailedLine, LoadingBlock } from "@/features/job/web/jobParts.jsx";
+import { rowsFor } from "@/features/jobs/customerRows.tsx";
 import EarlierVisitsCard from "@/features/jobs/web/EarlierVisitsCard.jsx";
 import FilterChips from "@/features/jobs/web/FilterChips.jsx";
 import FilterPopover from "@/features/jobs/web/FilterPopover.jsx";
-import { MoneyTable, TechTable } from "@/features/jobs/web/GapTables.jsx";
+import { MoneyTable } from "@/features/jobs/web/GapTables.jsx";
+import GroupedTable from "@/features/jobs/web/GroupedTable.tsx";
 import JobsBoard from "@/features/jobs/web/JobsBoard.jsx";
-import JobsTable from "@/features/jobs/web/JobsTable.jsx";
 import NoJobsMatch from "@/features/jobs/web/NoJobsMatch.jsx";
 import WithYouCard from "@/features/jobs/web/WithYouCard.jsx";
 import TeamTodayCard from "@/features/team/web/TeamTodayCard.jsx";
@@ -47,17 +48,26 @@ import { weekdayDate } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 
 // The tabs of the table: the API's own tab names, whose counts are the whole shop's.
-const MANAGER_TABS = ["open", "late", "awaiting_ok", "completed_today", "pending", "this_week"];
-const TECH_TABS = ["mine", "all", "this_week"];
+const MANAGER_TABS = [
+  "all",
+  "open",
+  "late",
+  "awaiting_ok",
+  "completed_today",
+  "pending",
+  "this_week",
+];
+// A technician's tabs: the server sends only the jobs they are involved in.
+const TECH_TABS = ["open", "finished", "all"];
 const TAB_KEY = {
+  all: "gap.jw.tab.all",
+  finished: "w.shop.tab.finished",
   open: "w.shop.tab.open",
   late: "status.late",
   awaiting_ok: "w.board.awaitingOk",
   completed_today: "w.shop.tab.completed_today",
   pending: "pay.pending",
   this_week: "gap.jw.tab.week",
-  mine: "gap.jw.tab.mine",
-  all: "gap.jw.tab.all",
 };
 const ERROR_LINE = { fontSize: "14px", fontWeight: "500", color: "var(--danger-text)" };
 const SEARCH_BOX = { display: "flex", gap: "8px", marginLeft: "auto" };
@@ -81,7 +91,7 @@ export default function WebShopJobs({ now }) {
   const manager = me?.user?.role === "manager";
   const board = manager && params.get("view") !== "table";
   const tabs = manager ? MANAGER_TABS : TECH_TABS;
-  const defaultTab = tabs[0];
+  const defaultTab = "all";
   const q = params.get("q") ?? "";
   const from = `${location.pathname}${location.search}`;
 
@@ -93,9 +103,7 @@ export default function WebShopJobs({ now }) {
     if (!read.tab && tabs.includes(legacy)) read.tab = legacy;
     return allowedFor(read, me?.user);
   }, [params, legacy, tabs, me?.user]);
-  // "all" is no tab to the API, so the filters drop it; the address keeps it (?tab=all).
-  const askedAll = params.get("tab") === "all" && tabs.includes("all");
-  const filter = askedAll ? "all" : tabs.includes(onScreen.tab) ? onScreen.tab : defaultTab;
+  const filter = tabs.includes(onScreen.tab) ? onScreen.tab : defaultTab;
   const sending = useMemo(() => ({ ...onScreen, tab: filter }), [onScreen, filter]);
   const listing = useJobs(board ? undefined : sending);
   const exporter = useExportJobs();
@@ -106,7 +114,6 @@ export default function WebShopJobs({ now }) {
     if (written.tab === defaultTab) delete written.tab;
     const out = paramsFromFilters(written, params);
     out.delete("filter");
-    if (next.tab === "all" && tabs.includes("all")) out.set("tab", "all");
     setParams(out, { replace });
   }
 
@@ -195,7 +202,7 @@ export default function WebShopJobs({ now }) {
   if (history && history.visits.length > 0) {
     side = <EarlierVisitsCard vehicle={aboutVehicle} visits={history.visits} />;
   } else if (!manager && list) {
-    side = <WithYouCard jobs={withYou(list, me)} from={from} />;
+    side = <WithYouCard jobs={withYou(list)} from={from} />;
   } else if (manager && !board) {
     side = <TeamTodayCard />;
   }
@@ -203,7 +210,7 @@ export default function WebShopJobs({ now }) {
   let main;
   if (!list) {
     main = jobs.isError ? (
-      <FailedLine onRetry={() => jobs.refetch()} />
+      <FailedLine error={jobs.error} onRetry={() => jobs.refetch()} />
     ) : (
       <LoadingBlock height={360} />
     );
@@ -217,7 +224,7 @@ export default function WebShopJobs({ now }) {
     const data = listing.data;
     const counts = data?.counts ?? {};
     const rows = data ? ordered(data) : [];
-    const chips = activeChips(sending, me?.user);
+    const chips = activeChips(sending);
     const names = Object.fromEntries(
       list.filter((job) => job.customer_id).map((job) => [job.customer_id, job.customer]),
     );
@@ -228,7 +235,7 @@ export default function WebShopJobs({ now }) {
     let body;
     if (!data) {
       body = listing.isError ? (
-        <FailedLine onRetry={() => listing.refetch()} />
+        <FailedLine error={listing.error} onRetry={() => listing.refetch()} />
       ) : (
         <LoadingBlock height={360} />
       );
@@ -244,12 +251,19 @@ export default function WebShopJobs({ now }) {
       body = (
         <span style={NO_MATCH}>{t(list.length === 0 ? "w.shop.empty" : "w.shop.noMatch")}</span>
       );
-    } else if (!manager) {
-      body = <TechTable jobs={rows} from={from} highlightId={historyJobId} />;
-    } else if (data.flat) {
+    } else if (manager && data.flat) {
       body = <MoneyTable jobs={rows} from={from} highlightId={historyJobId} />;
     } else {
-      body = <JobsTable jobs={rows} now={today} highlightId={historyJobId} from={from} />;
+      // The rows keep the server's order; a technician has no money columns and no customer pages.
+      body = (
+        <GroupedTable
+          rows={rowsFor(list, rows, false, true)}
+          mode={manager ? "money" : "tech"}
+          from={from}
+          highlightId={historyJobId}
+          customerLinks={manager}
+        />
+      );
     }
     main = (
       <>

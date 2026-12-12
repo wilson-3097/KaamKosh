@@ -163,6 +163,26 @@ export function toLatin(s: string): string {
 }
 
 const HONORIFICS = new Set(["ji", "sahab", "bhai"]);
+// Said after a name ("Suresh Babu", "Ravi anna", "Meena akka"): dropped from the end of a name that has another word.
+const TRAILING = new Set([
+  "babu",
+  "saab",
+  "saheb",
+  "sahib",
+  "anna",
+  "akka",
+  "amma",
+  "da",
+  "di",
+  "mama",
+  "bhaiya",
+  "didi",
+]);
+const withoutTrailing = (words: string[]): string[] => {
+  const out = [...words];
+  while (out.length > 1 && TRAILING.has(out[out.length - 1] ?? "")) out.pop();
+  return out;
+};
 // What a speaker of Kannada, Bengali or Tamil puts after or before a name, spoken as its own word (in script, Latin
 // after toLatin). Dropped only from a word written in that script, so a customer named Anna in Latin letters is safe.
 const SCRIPT_HONORIFICS = new Set([
@@ -277,9 +297,11 @@ export function forms(said: string): string[] {
 /** The Latin words of a name, honorifics gone. Text with no Kannada, Bengali or Tamil in it is read exactly as before. */
 function nameWords(s: string): string[] {
   if (indicScript(s) === null)
-    return toLatin(s)
-      .split(" ")
-      .filter((w) => !HONORIFICS.has(w));
+    return withoutTrailing(
+      toLatin(s)
+        .split(" ")
+        .filter((w) => !HONORIFICS.has(w)),
+    );
   const out: string[] = [];
   for (const token of s.split(/\s+/)) {
     const own = indicScript(token) !== null;
@@ -291,7 +313,7 @@ function nameWords(s: string): string[] {
       out.push(indicScript(token) === "bn" ? bare.replace(/oy(?=[aeiou])/g, "w") : bare);
     }
   }
-  return out;
+  return withoutTrailing(out);
 }
 
 /** toLatin, then w to v, ph to f, without the words ji, sahab and bhai, without spaces. */
@@ -493,4 +515,42 @@ export function aliasWorthKeeping(heard: string, meant: string): boolean {
   if (h.length < 4 || m.length < 4 || h === m) return false;
   if (/\d/.test(heard) || /\d/.test(meant)) return false;
   return sameLoose(heard, meant);
+}
+
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        (row[j] ?? 0) + 1,
+        (next[j - 1] ?? 0) + 1,
+        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/**
+ * The known names a said one nearly fits, nearest first and at most `max`: one letter off (two for a long name) or the
+ * same sound, in Latin or an Indian script. A name that fits exactly is not near: it is the name.
+ */
+export function nearNames(said: string, known: readonly string[], max = 2): string[] {
+  const key = nameKey(said);
+  if (key.length < 3) return [];
+  const heard = sound(said);
+  const scored: { name: string; d: number }[] = [];
+  for (const name of new Set(known)) {
+    const other = nameKey(name);
+    if (other === "" || other === key) continue;
+    const d = distance(key, other);
+    const limit = Math.min(key.length, other.length) >= 6 ? 2 : 1;
+    const alike = heard.length >= 2 && heard === sound(name);
+    if (d <= limit || alike) scored.push({ name, d });
+  }
+  return scored
+    .sort((x, y) => x.d - y.d)
+    .slice(0, max)
+    .map((x) => x.name);
 }

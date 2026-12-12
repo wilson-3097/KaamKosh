@@ -4,7 +4,9 @@ import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { LogoGlyph } from "@/components/ts/LogoGlyph.jsx";
 import { FONT } from "@/components/ts/tokens.js";
+import { HotwordPill, LangGlobe } from "@/features/account/ScreenLangSelect.jsx";
 import WebAccountMenu from "@/features/account/WebAccountMenu.jsx";
+import ShellHandsFree, { useShellAttach } from "@/features/voice/ShellVoice.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
@@ -31,6 +33,8 @@ const HEADER = {
   minHeight: "64px",
   padding: "8px 20px",
   boxSizing: "border-box",
+  background: "var(--bar-bg)",
+  color: "var(--bar-ink)",
 };
 const BRAND = { display: "flex", alignItems: "center", gap: "10px" };
 const MARK = {
@@ -52,9 +56,9 @@ const NAV_CURRENT = {
   padding: "0 16px",
   borderRadius: "999px",
   boxSizing: "border-box",
-  background: "var(--shell-raised)",
-  border: "1px solid var(--shell-line)",
-  color: "#ffffff",
+  background: "var(--bar-on)",
+  border: "1px solid var(--bar-on)",
+  color: "var(--bar-on-ink)",
   fontSize: "14px",
   fontWeight: "500",
   textDecoration: "none",
@@ -63,7 +67,7 @@ const NAV_OTHER = {
   ...NAV_CURRENT,
   background: "transparent",
   border: "1px solid transparent",
-  color: "var(--on-shell-muted)",
+  color: "var(--bar-muted)",
 };
 const RIGHT = { display: "flex", alignItems: "center", gap: "12px" };
 // The account pill: a <button> (border-box, 48px) for a team, as drawn by the manager and
@@ -123,6 +127,7 @@ export default function WebShell({ children, overlay = null }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pillRef = useRef(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useShellAttach(); // hands-free listens on every signed-in screen, with or without a dock
 
   return (
     <ColumnHostContext.Provider value={root}>
@@ -150,7 +155,7 @@ export default function WebShell({ children, overlay = null }) {
                     <Icon
                       name={item.icon}
                       size={18}
-                      stroke={current ? "#ffffff" : "var(--on-shell-muted)"}
+                      stroke={current ? "var(--bar-on-ink)" : "var(--bar-muted)"}
                       strokeWidth={1.75}
                     />
                     {t(item.label)}
@@ -159,6 +164,9 @@ export default function WebShell({ children, overlay = null }) {
               })}
           </nav>
           <div style={RIGHT}>
+            <ShellHandsFree tone="dark" />
+            <HotwordPill />
+            <LangGlobe />
             <button
               ref={pillRef}
               type="button"
@@ -169,7 +177,7 @@ export default function WebShell({ children, overlay = null }) {
               onClick={() => setMenuOpen((open) => !open)}
               style={me.solo ? ACCOUNT_SOLO : ACCOUNT}
             >
-              <Avatar name={me.name} photo={me.photo} size={36} />
+              <Avatar name={me.name} photo={me.photo} phone={me.phone} size={36} />
               <span style={ACCOUNT_TEXT}>
                 <span style={ACCOUNT_NAME}>{me.name}</span>
                 <span style={ACCOUNT_SUB}>

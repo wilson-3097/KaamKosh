@@ -48,7 +48,11 @@ export default function MobileTileList() {
         {summary.data ? `${t(look.title)} · ${jobs.length}` : t(look.title)}
       </PageTitle24>
       {summary.isError && !summary.data ? (
-        <LoadFailed onRetry={() => summary.refetch()} busy={summary.isFetching} />
+        <LoadFailed
+          error={summary.error}
+          onRetry={() => summary.refetch()}
+          busy={summary.isFetching}
+        />
       ) : null}
       {!summary.data && !summary.isError ? <Loading /> : null}
       {summary.data ? (

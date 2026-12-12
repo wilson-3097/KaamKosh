@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { MicButton52 } from "@/components/ts/w/dark/DarkButton.jsx";
 import { DarkComposer } from "@/components/ts/w/dark/DarkComposer.jsx";
-import { PanelHeader, PanelMark, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
-import { ContextChip, Kbd } from "@/components/ts/w/dark/ReplyParts.jsx";
+import { DARK_VARS, PanelHeader, PanelMark, PanelShell } from "@/components/ts/w/dark/Panel.jsx";
+import { ContextChip } from "@/components/ts/w/dark/ReplyParts.jsx";
 import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
 import { useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { closeSurface, surfaceKind } from "@/features/voice/surface.js";
+import { isMac } from "@/features/voice/undoKey.ts";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
@@ -14,6 +14,7 @@ import { storedSpeechLang } from "@/speech/speechLang.js";
 import { registerComposer } from "./composerFocus.js";
 import HintsBox from "./HintsBox.jsx";
 import { LangChip, LangPopover } from "./LangChip.jsx";
+import { FieldKbd } from "./ListeningBlock.jsx";
 import PanelBody from "./PanelBody.jsx";
 
 // web-voice-states S1: the row of the mic button and the text box.
@@ -29,22 +30,66 @@ const MIC_OFF = {
 // S1: the three keyboard hints.
 const HINTS = {
   display: "flex",
-  flexWrap: "wrap",
-  gap: "12px",
+  flexWrap: "nowrap",
+  whiteSpace: "nowrap",
+  gap: "10px",
   fontSize: "12px",
   color: "var(--on-shell-muted)",
 };
-const HINT_ITEM = { display: "inline-flex", alignItems: "center", gap: "6px" };
+// L2 "mic hero" in shade S0 "Ask match": the card is the dark Ask card, emerald buttons, light grey text.
+// The field tokens the listening block and the key caps read are re-pointed to it.
+// It is sticky so the panel (and the job's context chip) stays in view while the page scrolls under it.
+const ASK_MATCH = {
+  position: "sticky",
+  top: "16px",
+  zIndex: 5,
+  "--primary": "#1B6B4F",
+  "--primary-hover": "#155A41",
+  "--on-shell-muted": "#B4BBBA",
+  "--shell-line": "#3A4040",
+  "--field-ink": "#ffffff",
+  "--field-chip": "#101212",
+  "--field-rule": "#3A4040",
+  "--ink": "#1B6B4F",
+};
+// The one line that tells the person a spoken edit goes to the job on the chip above.
+const CONTEXT_NOTE = { marginTop: "-4px", fontSize: "12px", color: "var(--on-shell-muted)" };
+const HERO = { display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" };
+const ORB = {
+  position: "relative",
+  display: "grid",
+  placeItems: "center",
+  width: "84px",
+  height: "84px",
+  borderRadius: "999px",
+  border: "0",
+  background: "var(--primary)",
+  boxShadow: "0 8px 20px rgba(0,0,0,0.3)",
+  fontFamily: "inherit",
+  cursor: "pointer",
+};
+const RING = {
+  position: "absolute",
+  inset: "-8px",
+  borderRadius: "999px",
+  border: "2px solid #5EBE97",
+  opacity: 0.5,
+  pointerEvents: "none",
+};
+const CAP = { fontSize: "13px", fontWeight: "600", color: "#ffffff" };
+const HINT_ITEM = { display: "inline-flex", alignItems: "center", gap: "4px" };
 
 // en-gap-web-lang-popover: the header when the language chip stands where "Silent here" was.
 const TOP = { display: "flex", alignItems: "center", gap: "10px" };
 const TOP_TITLE = {
   flex: "1",
   fontSize: "16px",
-  fontWeight: "500",
+  fontWeight: "600",
   color: "#ffffff",
-  whiteSpace: "nowrap",
 };
+
+// The held block is plain white text: it sits on a black card on the field.
+const HELD = { ...DARK_VARS, padding: "16px", borderRadius: "12px", background: "var(--shell)" };
 
 // Where a key already means something of its own.
 const TEXT_FIELDS = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
@@ -94,6 +139,8 @@ export default function VoicePanel({
   const job = Number.isFinite(id) ? id : null;
   useEffect(() => {
     setContext({ screen, jobId: job });
+    // Leaving the page (or the job) clears it: nothing later is sent to a job that is no longer open.
+    return () => setContext({ screen: "jobs", jobId: null });
   }, [setContext, screen, job]);
 
   // The provider ends the loop when no dock or panel is left on screen.
@@ -101,8 +148,9 @@ export default function VoicePanel({
 
   const kind = surfaceKind(voice);
   // What PanelBody draws: listening, thinking, or a reply. Null at rest and under the mic dialog.
-  const body =
-    kind === "listening" || kind === "thinking" || kind === "held"
+  const body = voice.handsTurn
+    ? null // the hands-free card draws this wake-word or tap turn
+    : kind === "listening" || kind === "thinking" || kind === "held"
       ? kind
       : kind !== null && kind !== "permission"
         ? "reply"
@@ -156,7 +204,7 @@ export default function VoicePanel({
   useEffect(() => {
     if (!web) return;
     function onKeyDown(event) {
-      const { voice: loop, look: shown, body: now, micUsable: mic, phase: at } = live.current;
+      const { voice: loop, body: now, micUsable: mic, phase: at } = live.current;
       if (event.defaultPrevented || event.isComposing) return;
       // A dialog is open (the mic explainer, a merge, a field editor): keys belong to it.
       if (document.querySelector(DIALOGS)) return;
@@ -164,14 +212,6 @@ export default function VoicePanel({
       const typing = Boolean(target?.closest(TEXT_FIELDS));
       const key = event.key;
 
-      // Ctrl+Z, Cmd+Z: undo the save on show. In a text field it is the browser's own undo.
-      if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === "z") {
-        if (event.shiftKey || event.altKey || typing) return;
-        if (now !== "reply" || !shown?.actions.some((action) => action.id === "undo")) return;
-        event.preventDefault();
-        loop.undo();
-        return;
-      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       if (key === "Escape") {
@@ -203,18 +243,36 @@ export default function VoicePanel({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [web, focusComposer]);
 
+  // A sentence the server did not take is back in the box with the keyboard on it; one that was taken
+  // (Retry too) clears the box.
+  const { draft } = voice;
+  const lastDraft = useRef(null);
+  useEffect(() => {
+    if (draft) {
+      setText(draft.text);
+      focusComposer();
+    } else if (lastDraft.current !== null) {
+      const was = lastDraft.current;
+      setText((now) => (now.trim() === was.trim() ? "" : now));
+    }
+    lastDraft.current = draft?.text ?? null;
+  }, [draft, focusComposer]);
+
+  // The sentence stays in the box until the request is accepted; only then is it cleared.
   function send() {
     const sentence = text.trim();
     if (!sentence || phase === "thinking") return;
-    setText("");
-    submitText(sentence);
+    Promise.resolve(submitText(sentence)).then((outcome) => {
+      if (outcome?.ok === false) return;
+      setText((now) => (now.trim() === sentence ? "" : now));
+    });
   }
 
   const placeholder =
     screen === "home" ? t("voice.panel.placeholder.home") : t("voice.panel.placeholder");
 
   return (
-    <PanelShell ring={body === "listening"} label={t("voice.panel.aria")}>
+    <PanelShell ring={body === "listening"} label={t("voice.panel.aria")} style={ASK_MATCH}>
       {showChip ? (
         <div style={TOP}>
           <PanelMark />
@@ -240,23 +298,41 @@ export default function VoicePanel({
           </div>
         </div>
       ) : (
-        <PanelHeader
-          title={t("voice.panel.title")}
-          hintTitle={t("voice.panel.silentTitle")}
-          hint={t("voice.panel.silent")}
-        />
+        <PanelHeader title={t("voice.panel.title")} />
       )}
-      {context && !quiet ? <ContextChip label={context} note={t("voice.panel.noName")} /> : null}
-      {body ? (
-        <PanelBody
-          kind={body}
-          look={look}
-          onAction={onAction}
-          onRow={onRow}
-          onChip={onChip}
-          onChangeLang={openPicker}
-        />
+      {context && !quiet ? (
+        <>
+          <ContextChip label={context} />
+          <span style={CONTEXT_NOTE}>{t("voice.panel.jobOnly")}</span>
+        </>
       ) : null}
+      {body ? (
+        // Listening is drawn on the field; the dark reply parts keep their own dark tokens.
+        <div style={body === "listening" ? undefined : body === "held" ? HELD : DARK_VARS}>
+          <PanelBody
+            kind={body}
+            look={look}
+            onAction={onAction}
+            onRow={onRow}
+            onChip={onChip}
+            onChangeLang={openPicker}
+          />
+        </div>
+      ) : null}
+      {quiet || !micUsable ? null : (
+        <div style={HERO}>
+          <button
+            type="button"
+            aria-label={t("voice.panel.speak")}
+            onClick={startListening}
+            style={ORB}
+          >
+            <span className="kk-ring" style={RING} aria-hidden="true" />
+            <Icon name="mic" size={34} stroke="#ffffff" strokeWidth={2} />
+          </button>
+          <span style={CAP}>{t("voice.panel.speak")}</span>
+        </div>
+      )}
       {kind === null ? <HintsBox screen={screen} firstRun={firstRun} /> : null}
       {!quiet && !micUsable ? (
         <div style={MIC_OFF}>
@@ -264,29 +340,19 @@ export default function VoicePanel({
           {t("voice.panel.noMic")}
         </div>
       ) : null}
-      {quiet || !micUsable ? null : <HandsFreeToggle tone="dark" />}
-      {quiet ? null : (
+      {quiet || (!micUsable && !voice.handsFree?.on) ? null : <HandsFreeToggle tone="dark" />}
+      {quiet || (micUsable && !typed) ? null : (
         <div style={MIC_ROW}>
-          {micUsable ? (
-            <MicButton52 label={t("voice.panel.speak")} onClick={startListening} />
-          ) : null}
-          {micUsable && !typed ? (
-            <span style={{ color: "var(--on-shell-muted)", fontSize: "15px" }}>
-              {t("voice.panel.speak")}
-            </span>
-          ) : null}
-          {!micUsable || typed ? (
-            <DarkComposer
-              value={text}
-              onChange={(next) => setText(textFrom(next))}
-              onSubmit={send}
-              placeholder={placeholder}
-              label={t("voice.panel.sentence")}
-              sendLabel={t("voice.panel.send")}
-              inputRef={input}
-              busy={phase === "thinking"}
-            />
-          ) : null}
+          <DarkComposer
+            value={text}
+            onChange={(next) => setText(textFrom(next))}
+            onSubmit={send}
+            placeholder={placeholder}
+            label={t("voice.panel.sentence")}
+            sendLabel={t("voice.panel.send")}
+            inputRef={input}
+            busy={phase === "thinking"}
+          />
         </div>
       )}
       {!quiet && micUsable ? (
@@ -305,17 +371,16 @@ export default function VoicePanel({
                 color: "inherit",
               }}
             >
-              <Icon name="keyboard" size={14} stroke="var(--on-shell-muted)" strokeWidth={1.75} />
-              <Kbd>{t("voice.kbd.slash")}</Kbd>
+              <FieldKbd>{t("voice.kbd.slash")}</FieldKbd>
               {t("voice.kbd.type")}
             </button>
           )}
           <span style={HINT_ITEM}>
-            <Kbd>{t("voice.kbd.space")}</Kbd>
+            <FieldKbd>{t("voice.kbd.space")}</FieldKbd>
             {t("voice.kbd.speakStop")}
           </span>
-          <span style={HINT_ITEM}>
-            <Kbd>{t("voice.kbd.undo")}</Kbd>
+          <span style={HINT_ITEM} title={t("voice.kbd.undoTip")}>
+            <FieldKbd>{isMac() ? t("voice.kbd.undoMac") : t("voice.kbd.undo")}</FieldKbd>
             {t("voice.kbd.undoWord")}
           </span>
         </div>

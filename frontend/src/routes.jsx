@@ -11,6 +11,7 @@ import MyWorkPage from "@/features/mywork/MyWorkPage.jsx";
 import PassportPage from "@/features/mywork/PassportPage.jsx";
 import PendingPage from "@/features/pending/PendingPage.jsx";
 import ProfilePage from "@/features/profile/ProfilePage.jsx";
+import LanguageSettingsPage from "@/features/settings/LanguageSettingsPage.tsx";
 import LanguagePage from "@/features/start/LanguagePage.jsx";
 import LoginPage from "@/features/start/LoginPage.jsx";
 import { afterLogin } from "@/features/start/logic.js";
@@ -19,6 +20,7 @@ import SignupOtpPage from "@/features/start/SignupOtpPage.jsx";
 import SignupPage from "@/features/start/SignupPage.jsx";
 import SignupTeamPage from "@/features/start/SignupTeamPage.jsx";
 import SummaryPage from "@/features/summary/SummaryPage.jsx";
+import TeamPage from "@/features/team/TeamPage.tsx";
 import Quiet from "@/layouts/Quiet.jsx";
 import Unreachable from "@/layouts/Unreachable.jsx";
 import { useSession } from "@/session/index.jsx";
@@ -144,11 +146,21 @@ export default function AppRoutes({ wrap = Fragment }) {
           <Route
             path="/home/:tile"
             element={
-              <Section name="home">
+              // tiles are the manager's: a solo worker has the home section but no tiles
+              <Section name="team">
                 <TilePage />
               </Section>
             }
           />
+          <Route
+            path="/team"
+            element={
+              <Section name="team">
+                <TeamPage />
+              </Section>
+            }
+          />
+          <Route path="/settings/language" element={<LanguageSettingsPage />} />
           <Route
             path="/hisaab"
             element={

@@ -8,8 +8,8 @@ import { closeTestDb, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
 
-const MEENA = ["9000000002", "2222"] as const; // manager
-const RAJU = ["9000000003", "3333"] as const; // technician
+const MEENA = ["9000000002", "222222"] as const; // manager
+const RAJU = ["9000000003", "333333"] as const; // technician
 
 const WORDS = /₹|\brs\b|rupee|rupaye|रुपये|रुपए|profit|मुनाफ़ा/i;
 const MONEY_KEYS =
@@ -46,6 +46,11 @@ async function rig(): Promise<Rig> {
   const raju = await kit.login(...RAJU);
   const made = await kit.say(manager, { text: "naya job Gupta ji ki scooter, chain loose" });
   const jobId = made.card?.kind === "saved" ? made.card.job.id : 0;
+  // the technician reads only jobs they are involved in
+  await kit.db.query(
+    `UPDATE job SET assigned_to = (SELECT id FROM "user" WHERE phone = $1) WHERE id = $2`,
+    [RAJU[0], jobId],
+  );
   const page = { screen: "job", job_id: String(jobId) };
   await kit.say(manager, { ...page, text: "chain badli, 7771 liye" });
   await kit.say(manager, { ...page, text: "saaman 3331 ka aaya" });

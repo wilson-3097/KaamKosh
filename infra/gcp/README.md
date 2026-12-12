@@ -88,6 +88,11 @@ The build does not run the tests: GitHub Actions checks every push on its own, a
 Cut a release branch from a commit whose checks passed. A new revision takes the traffic only once it has started,
 so a build that breaks the start leaves the old revision serving.
 
+## The speech socket and the request timeout
+
+The live speech socket (`/api/stt/stream`) lasts one spoken turn, 35 seconds at most, because the server closes it at that
+ceiling. So the 60 second Cloud Run request timeout (`--timeout=60`) stays as it is.
+
 ## A domain (optional)
 
 The `.run.app` address is already HTTPS. For your own name:

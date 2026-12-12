@@ -122,6 +122,12 @@ describe("request", () => {
     });
   });
 
+  it("marks a 5xx with no JSON body unreachable, and one from our own API not", async () => {
+    stubFetch(answer(502, "<html>Bad Gateway</html>"), answer(500, { error: "server_error" }));
+    expect(await failure(request("GET", "/api/jobs"))).toMatchObject({ unreachable: true });
+    expect(await failure(request("GET", "/api/jobs"))).toMatchObject({ unreachable: false });
+  });
+
   it("reads an unknown code, or a body with none, as a server error with the same status", async () => {
     stubFetch(answer(418, { error: "teapot" }), answer(400, { message: "no" }), answer(500, "[]"));
     expect(await failure(request("GET", "/api/x"))).toMatchObject({

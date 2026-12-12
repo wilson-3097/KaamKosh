@@ -33,7 +33,7 @@ const userId = async (kit: Kit, name: string) =>
 
 test("the 100th spoken sentence is accepted and the 101st is reply 23 with limited", async () => {
   const kit = await makeKit({ env: KEYS });
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   kit.respond(ok);
   await kit.db.query(
     `UPDATE "user" SET voice_day = '2026-11-28', voice_count = $1 WHERE name = 'Imran'`,
@@ -57,8 +57,8 @@ test("the 100th spoken sentence is accepted and the 101st is reply 23 with limit
 
 test("another user keeps the mic, and the next India day gives it back", async () => {
   const kit = await makeKit({ env: KEYS });
-  const imran = await kit.login("9000000001", "1111");
-  const raju = await kit.login("9000000003", "3333");
+  const imran = await kit.login("9000000001", "111111");
+  const raju = await kit.login("9000000003", "333333");
   await kit.db.query(
     `UPDATE "user" SET voice_day = '2026-11-28', voice_count = $1 WHERE name = 'Imran'`,
     [VOICE_CAP_PER_USER],
@@ -71,7 +71,7 @@ test("another user keeps the mic, and the next India day gives it back", async (
 
 test("a judge-kit user has no tester cap (only the generous exempt and global ceilings)", async () => {
   const kit = await makeKit({ env: KEYS, seed: "all" });
-  const judge = await kit.login("9000010001", "7101");
+  const judge = await kit.login("9000010001", "710001");
   await kit.db.query(
     `UPDATE "user" SET voice_day = '2026-11-28', voice_count = 50 WHERE phone = '9000010001'`,
   );
@@ -91,7 +91,7 @@ test("a judge-kit user has no tester cap (only the generous exempt and global ce
 
 test("the provider caps hide the mic or send everyone to the rules parser", async () => {
   const kit = await makeKit({ env: KEYS });
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   await kit.db.query(
     "INSERT INTO usage (day, provider, count) VALUES ('2026-11-28', 'sarvam', $1)",
     [PROVIDER_DAILY_CAP.sarvam],
@@ -124,7 +124,7 @@ test("two spoken sentences at once add two, and a typed one adds none", async ()
       ?.c ?? 0,
     2,
   );
-  const token = await kit.login("9000000001", "1111");
+  const token = await kit.login("9000000001", "111111");
   await kit.sayRaw(token, { text: "Sharma ji ke yahan pehle kya kiya tha?" });
   assert.equal(
     (

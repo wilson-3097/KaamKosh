@@ -3,11 +3,11 @@ import { useCallback, useContext, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { KEYS } from "@/data/keys.js";
 import { useHints } from "@/data/queries.js";
-import { pickLine, useLang } from "@/i18n/index.jsx";
+import { lineLang, pickLine, useLang } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 import { heldLook, replyLook } from "./replyLook.js";
 import { runNextChip, runReplyAction, runReplyRow } from "./surface.js";
-import { useVoice } from "./VoiceProvider.jsx";
+import { useVoice, VoiceContext } from "./VoiceProvider.jsx";
 
 /** The id every reply puts on its title, so the sheet or dialog is named by it. */
 export const TITLE_ID = "voice-surface-title";
@@ -116,6 +116,11 @@ export function useReplyLook(platform) {
   ]);
 }
 
+/** The read-back state of the voice loop ({ state, reason, line, retry }), or null outside a VoiceProvider. */
+export function useReadback() {
+  return useContext(VoiceContext)?.readback ?? null;
+}
+
 /** The look of the read-back card while a sentence waits to be saved (voice.held), or null. */
 export function useHeldLook() {
   const { held, speechLang } = useVoice();
@@ -156,6 +161,9 @@ export function useVoiceHints(screen) {
         // What a tap sends: the Latin words as the server wrote them.
         send: typeof item.say === "string" ? item.say : (item.say?.en ?? item.say?.hi ?? ""),
         why: pickLine(lang, item.why),
+        // The sentence to say stays Hindi or English (the mic reads only those): on another screen language its
+        // reason, which the server does translate, goes before it so the chip is not all English.
+        label: lineLang(lang, item.say) === lang ? "" : pickLine(lang, item.why),
       })),
     [list, lang, wanted],
   );

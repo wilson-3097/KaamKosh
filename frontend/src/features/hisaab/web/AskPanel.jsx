@@ -9,14 +9,6 @@ import { PanelHeader, PanelMicRow, PanelShell } from "@/components/ts/w/dark/Pan
 import { SuggestionChip, SuggestionList } from "@/components/ts/w/dark/ReplyParts.jsx";
 import { useT } from "@/i18n/index.jsx";
 
-// en-web-imran-hisaab: the paragraph under the header.
-const INTRO = {
-  margin: "0",
-  fontSize: "14px",
-  lineHeight: "1.55",
-  color: "var(--on-shell-muted)",
-};
-
 // The three chips of each kind of shop, as drawn (the manager's first one asks about people).
 const CHIPS = {
   solo: ["w.hisaab.ask.earned", "w.hisaab.ask.types", "w.hisaab.ask.pending"],
@@ -34,7 +26,6 @@ export default function AskPanel({ solo }) {
   return (
     <PanelShell>
       <PanelHeader variant="ask" title={t("nav.ask")} />
-      <p style={INTRO}>{t("w.hisaab.ask.intro")}</p>
       <SuggestionList>
         {CHIPS[solo ? "solo" : "manager"].map((key) => (
           <SuggestionChip key={key} box={solo ? "content" : "border"} onClick={() => ask(t(key))}>

@@ -9,7 +9,7 @@ after(closeTestDb);
 
 test("'Sharma ji ki gaadi ka kya hua?' reads back the job's status, work, bill and due", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const r = await kit.say(t, { text: "Sharma ji ki Swift ka kya hua?" });
   assert.equal(r.intent, "ask_status");
   assert.match(r.reply?.en ?? "", /^Job \d+ \(Sharma ji\): .+\. /);
@@ -17,9 +17,29 @@ test("'Sharma ji ki gaadi ka kya hua?' reads back the job's status, work, bill a
   assert.equal(r.receipt?.status, "answered");
 });
 
+test("a technician asking the status of a job they are not in, by number, gets no job facts; the manager does", async () => {
+  const kit = await makeKit();
+  const raju = await kit.login("9000000003", "333333");
+  const meena = await kit.login("9000000002", "222222");
+  const [out] = await kit.db.query<{ number: number }>(
+    `SELECT j.number FROM job j WHERE j.shop_id = (SELECT shop_id FROM "user" WHERE phone = '9000000003')
+       AND j.deleted_at IS NULL AND j.assigned_to IS DISTINCT FROM (SELECT id FROM "user" WHERE phone = '9000000003')
+       AND j.created_by IS DISTINCT FROM (SELECT id FROM "user" WHERE phone = '9000000003')
+       AND NOT EXISTS (SELECT 1 FROM job_update u WHERE u.job_id = j.id AND u.deleted_at IS NULL
+                        AND u.user_id = (SELECT id FROM "user" WHERE phone = '9000000003'))
+     ORDER BY j.number LIMIT 1`,
+  );
+  const text = `job ${out?.number} ka status kya hai?`;
+  const m = await kit.say(meena, { text });
+  assert.match(m.reply?.en ?? "", new RegExp(`^Job ${out?.number}\\b`));
+  const t = await kit.say(raju, { text });
+  assert.doesNotMatch(t.reply?.en ?? "", new RegExp(`Job ${out?.number}\\b`));
+  assert.equal(t.card?.kind, "error");
+});
+
 test("a phone, a place and a plate said by voice are saved on the customer or vehicle, and undone", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const place = await kit.say(t, { text: "Sharma ji ki jagah Rohini hai" });
   assert.equal(place.receipt?.status, "saved", place.reply?.en);
   const phone = await kit.say(t, { text: "Sharma ji ka number 9876543210 hai" });
@@ -46,20 +66,20 @@ test("a phone, a place and a plate said by voice are saved on the customer or ve
 
 test("a Hisaab question on the main mic is answered in the same reply, with the chat's result", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const r = await kit.say(t, { text: "is mahine kitna kamaya?" });
   assert.equal(r.intent, "ask_hisaab");
   assert.ok(r.insight?.result, "the answer is in the reply");
   assert.equal(r.reply?.en, r.insight?.reply.en);
   // a technician never gets the shop's money
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const x = await kit.say(raju, { text: "is mahine kitna kamaya?" });
   assert.equal(x.insight, undefined);
 });
 
 test("'mera aaj ka kaam' answers a technician with their own open jobs, and 'mujhe do' takes a job", async () => {
   const kit = await makeKit();
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const mine = await kit.say(raju, { text: "mera aaj ka kaam" });
   assert.equal(mine.intent, "ask_mine");
   assert.equal(mine.card?.kind, "answer");
@@ -70,7 +90,7 @@ test("'mera aaj ka kaam' answers a technician with their own open jobs, and 'muj
 
 test("a job made by mistake is removed by voice and 'undo' brings it back; a technician cannot remove", async () => {
   const kit = await makeKit();
-  const imran = await kit.login("9000000001", "1111");
+  const imran = await kit.login("9000000001", "111111");
   const made = await kit.say(imran, { text: "naya job Gupta ji ki scooter, chain loose" });
   const id = made.card?.kind === "saved" ? made.card.job.id : 0;
   assert.ok(id > 0, made.reply?.en);
@@ -93,7 +113,7 @@ test("a job made by mistake is removed by voice and 'undo' brings it back; a tec
   const back = await kit.say(imran, { text: "undo" });
   assert.equal(back.reply?.en, "The job is back.");
   assert.equal(await count(), 1);
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const no = await kit.say(raju, { text: "Sharma ji ki Swift wala job galti se bana, hata do" });
   assert.notEqual(no.receipt?.status, "done");
 });
@@ -102,7 +122,7 @@ test("a job made by mistake is removed by voice and 'undo' brings it back; a tec
 
 test("'nahi, doosra wala' moves the last save to the customer's next open job; a trace is kept for each sentence", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   // A second open job for the same entry, so the first sentence has a choice to make.
   const made = await kit.say(t, {
     text: "naya job Sharma ji ki Swift, wheel alignment",
@@ -132,14 +152,14 @@ test("'nahi, doosra wala' moves the last save to the customer's next open job; a
   assert.notEqual(await total(second), 800);
   // A bare "doosra wala" is no correction, and with no save just before there is nothing to move.
   const fresh = await makeKit();
-  const u = await fresh.login("9000000002", "2222");
+  const u = await fresh.login("9000000002", "222222");
   const none = await fresh.say(u, { text: "nahi, doosra wala" });
   assert.match(none.reply?.en ?? "", /no other job/);
 });
 
 test("'nahi, Verma ji' moves the last save to Verma ji's open job; more words than a name are not taken for it", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const made = await kit.say(t, {
     text: "naya job Verma ji ki Activa, brake kharab hai",
     create: "true",
@@ -163,8 +183,8 @@ test("'nahi, Verma ji' moves the last save to Verma ji's open job; more words th
 
 test("a technician cannot change a customer's place; a manager still can", async () => {
   const kit = await makeKit();
-  const raju = await kit.login("9000000003", "3333");
-  const meena = await kit.login("9000000002", "2222");
+  const raju = await kit.login("9000000003", "333333");
+  const meena = await kit.login("9000000002", "222222");
   const jobs = JSON.parse(
     (
       await kit.app.inject({
@@ -190,7 +210,7 @@ test("a technician cannot change a customer's place; a manager still can", async
 
 test("a technician's money question is answered 'only the manager', not 'no answer for that yet'", async () => {
   const kit = await makeKit();
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const r = await kit.say(raju, { text: "is mahine kitna kamaya" });
   assert.equal(
     r.reply?.en,
@@ -202,7 +222,7 @@ test("a technician's money question is answered 'only the manager', not 'no answ
 
 test("the same payment said twice in two minutes is asked about; 'phir se' adds it again", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const first = await kit.say(t, { text: "Mehta ji, 2400 rupaye mile" });
   assert.equal(first.receipt?.status, "saved", first.reply?.en);
   const again = await kit.say(t, { text: "Mehta ji, 2400 rupaye mile" });
@@ -214,7 +234,7 @@ test("the same payment said twice in two minutes is asked about; 'phir se' adds 
 
 test("a payment for a customer with several unpaid jobs lands on the one it matches exactly, else asks which", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const swift = (
     await kit.db.query<{ id: number }>(
       "SELECT j.id FROM job j JOIN machine m ON m.id = j.machine_id WHERE m.label = 'Swift' AND j.deleted_at IS NULL ORDER BY j.id",
@@ -244,7 +264,7 @@ test("a payment for a customer with several unpaid jobs lands on the one it matc
 
 test("a bill far from the shop's usual for that work is saved and flagged on the receipt", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 800" });
   const job = first.card?.kind === "saved" ? first.card.job.id : null;
   assert.ok(job, first.reply?.en);
@@ -273,7 +293,7 @@ test("a bill far from the shop's usual for that work is saved and flagged on the
 
 test("a payment goes to the customer's one unpaid job, not to a newer job that is already paid", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const swift = (
     await kit.db.query<{ id: number }>(
       "SELECT j.id FROM job j JOIN machine m ON m.id = j.machine_id WHERE m.label = 'Swift' AND j.deleted_at IS NULL ORDER BY j.id",
@@ -295,7 +315,7 @@ test("a payment goes to the customer's one unpaid job, not to a newer job that i
 
 test("a technician cannot lower a bill, say 'manzoor' as a charge, or export the shop's money", async () => {
   const kit = await makeKit();
-  const raju = await kit.login("9000000003", "3333");
+  const raju = await kit.login("9000000003", "333333");
   const job = (
     await kit.db.query<{ id: number }>(
       `SELECT id FROM job WHERE deleted_at IS NULL AND confirmed_at IS NULL AND total > 0
@@ -332,7 +352,7 @@ test("a technician cannot lower a bill, say 'manzoor' as a charge, or export the
 
 test("'500 liye, 200 baaki' on a job that already has a bill is a payment on it, not a new charge", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500" });
   const job = first.card?.kind === "saved" ? first.card.job.id : null;
   assert.ok(job, first.reply?.en);
@@ -353,7 +373,7 @@ test("'500 liye, 200 baaki' on a job that already has a bill is a payment on it,
 
 test("more than 40 sentences a minute from one user answers 429 with a wait", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   let last = 200;
   for (let i = 0; i < 41; i++) last = (await kit.sayRaw(t, { text: "aaj kitna kamaya" })).status;
   assert.equal(last, 429);
@@ -361,7 +381,7 @@ test("more than 40 sentences a minute from one user answers 429 with a wait", as
 
 test("a replay of a stored answer at the cap is answered, and costs no slot", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const fields = { client_id: "same-sentence-1", text: "aaj kitna kamaya" };
   const first = await kit.sayRaw(t, fields);
   assert.equal(first.status, 200);
@@ -378,7 +398,7 @@ test("a replay of a stored answer at the cap is answered, and costs no slot", as
 
 test("a spoken language the server does not know is a 400; a known one is accepted, and Kannada text is read", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   assert.equal((await kit.sayRaw(t, { text: "hello", lang: "xx" })).status, 400);
   const r = await kit.say(t, { text: "ಶರ್ಮಾ ಜಿ ಸ್ವಿಫ್ಟ್ ಬ್ರೇಕ್ ಪ್ಯಾಡ್ ಬದಲಾಯಿಸಿದೆ ಐನೂರು ರೂಪಾಯಿ", lang: "kn" });
   assert.ok(r.reply_lang === undefined || r.reply_lang === "en" || r.reply_lang === "kn");
@@ -386,7 +406,7 @@ test("a spoken language the server does not know is a 400; a known one is accept
 
 test("a new customer whose name only sounds a little like an old one is a new job, and a similar name offers New job", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000001", "1111");
+  const t = await kit.login("9000000001", "111111");
   const r = await kit.say(t, {
     text: "Madhuri ke ghar gaya tha, ek TV theek kiya 500 lage, ek pankha theek kiya 300 lage, total 1000 liye",
   });

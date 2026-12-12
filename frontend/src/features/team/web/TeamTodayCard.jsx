@@ -39,7 +39,11 @@ export default function TeamTodayCard() {
           ))}
         </div>
       ) : summary.isError ? (
-        <LoadFailed onRetry={() => summary.refetch()} busy={summary.isFetching} />
+        <LoadFailed
+          error={summary.error}
+          onRetry={() => summary.refetch()}
+          busy={summary.isFetching}
+        />
       ) : (
         <LoadingBlock rows={3} />
       )}

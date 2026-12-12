@@ -1,35 +1,43 @@
-// /hisaab on the web (en-web-imran-hisaab, en-web-meena-hisaab): the month, four figures, the
-// month-by-month chart, two bar tables, and the Ask card (and, for a solo worker, Pending money)
-// in the side column. `?month=YYYY-MM` picks the month; none means this month.
-import { useSearchParams } from "react-router-dom";
+// /hisaab on the web (R3 insights.web): full-width bands so no column is left short. The headline and the
+// earned - spent = kept ledger beside the Ask card, the six bars (tap one to pick the month, `?month=YYYY-MM`),
+// Still to collect, then Work by type and the people table, each sized to its content. No ?month= is "this month"
+// (the last 30 days in its first week).
+import { useState } from "react";
+import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import { WColumns, WMain, WPageHead, WSide } from "@/components/ts/w/WPage.jsx";
-import { WStatDivider, WStatGroup, WStatTile } from "@/components/ts/w/WStats.jsx";
 import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.jsx";
 import { barPct } from "@/data/derive.js";
-import { useHisaab } from "@/data/queries.js";
-import PendingMoneyCard from "@/features/money/web/PendingMoneyCard.jsx";
+import { useSummary } from "@/data/queries.js";
+import BillDialog from "@/features/bill/web/BillDialog.jsx";
 import { translate, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
-import { jobsCount, money, rangeLabel } from "@/lib/format.js";
-import { isLoss, LOSS_COLOR, profitKey, profitMoney } from "@/lib/profit.js";
+import { jobsCount, money } from "@/lib/format.js";
+import { isLoss, LOSS_COLOR, profitMoney } from "@/lib/profit.js";
 import { useSession } from "@/session/index.jsx";
-import RangeFilter from "../RangeFilter.jsx";
-import { spanOf } from "../range.js";
+import { Book, Hero, Legend, MonthChart, StillToCollect, useRangeLine } from "../InsightsParts.tsx";
+import { useInsights } from "../insightsModel.ts";
 import AskPanel from "./AskPanel.jsx";
 import GlanceCard from "./GlanceCard.jsx";
-import {
-  BarTable,
-  chartLabel,
-  EmptyLine,
-  LoadFailed,
-  StillBlocks,
-  TwinChart,
-} from "./hisaabParts.jsx";
+import { BarTable, EmptyLine, LoadFailed, StillBlocks } from "./hisaabParts.jsx";
 
-// The two cards of the table pair: each a 360px-basis cell of a wrapping row.
-const PAIR = { display: "flex", flexWrap: "wrap", gap: "16px" };
-const CELL = { flex: "1 1 360px", minWidth: "0" };
+// Bands: the headline beside the Ask card, then the bars, Still to collect, and the tables pair.
+// Each row wraps by its own basis (no media query) and its cells size to their content.
+// The page is capped and centred so a 1920 screen has no gulf between the headline and Ask.
+const PAGE = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "16px",
+  minWidth: "0",
+  width: "100%",
+  maxWidth: "1360px",
+  margin: "0 auto",
+};
+const ROW = { display: "flex", flexWrap: "wrap", gap: "16px", alignItems: "start" };
+const STACK = { display: "flex", flexDirection: "column", gap: "16px", minWidth: "0" };
+const GROW = { flex: "1 1 auto" };
+const STRETCH = { display: "grid", flex: "1 1 340px", minWidth: "0" };
+// People shown before "Show all": as many rows as Work by type, between 3 and 6.
+const firstPeople = (types) => Math.min(6, Math.max(3, types));
 
 /** The label of a work type: `worktype.<id>`, else "Other work". */
 function typeLabel(lang, id) {
@@ -50,224 +58,182 @@ function barRows(lang, rows, labelOf) {
   }));
 }
 
-/** The Insights page for a solo worker and for a manager: totals over the days chosen. */
+/** The Insights page for a solo worker and for a manager. */
 export default function WebHisaab() {
   const t = useT();
   const { lang } = useLang();
   const { me } = useSession();
-  const [params] = useSearchParams();
   const solo = me?.shop?.kind === "solo";
+  const ins = useInsights();
+  const summary = useSummary();
+  const [remindFor, setRemindFor] = useState(null);
+  const [allPeople, setAllPeople] = useState(false);
+  const data = ins.view.data;
+  const chart = ins.chart.data;
+  const range = useRangeLine(data?.month, ins.thirty, ins.today);
 
-  const span = spanOf(params);
-  const query = useHisaab(undefined, span);
-  const data = query.data;
-  const totals = data?.totals;
-
-  // The tiles are lifetime; the page's other cards are this month's and the last six months'.
-  const range = rangeLabel(lang, totals?.from ?? span.from, totals?.to ?? span.to);
-  const subtitle = solo
-    ? t("w.hisaab.subtitle", { range })
-    : t("w.hisaab.subtitle.shop", { shop: me?.shop?.name ?? "", range });
-
-  const head = <WPageHead title={t("nav.hisaab")} subtitle={subtitle} />;
-  const side = (
-    <WSide>
+  const ask = (
+    <div style={STRETCH}>
       <AskPanel solo={solo} />
-      {solo ? <PendingMoneyCard /> : null}
-      {totals ? <GlanceCard totals={totals} /> : null}
-    </WSide>
+    </div>
+  );
+  const still = <StillToCollect wide onRemind={setRemindFor} />;
+  const dialog = (
+    <BillDialog
+      open={remindFor !== null}
+      onClose={() => setRemindFor(null)}
+      jobId={remindFor}
+      kind="remind"
+    />
   );
 
-  if (!data || !totals) {
+  if (!data || !chart) {
     return (
       <WebShell>
-        {head}
-        <WColumns>
-          <WMain>
-            {query.isError ? (
-              <LoadFailed onRetry={() => query.refetch()} busy={query.isFetching} />
-            ) : (
-              <StillBlocks heights={[96, 340, 220]} label={t("w.hisaab.loading")} />
-            )}
-          </WMain>
-          {side}
-        </WColumns>
+        {/* Same slots as the loaded page, so Still to collect and Ask keep their place when the data lands. */}
+        <div style={PAGE}>
+          <div style={ROW}>
+            <div style={{ flex: "3 1 520px", minWidth: "0" }}>
+              {ins.view.isError || ins.chart.isError ? (
+                <LoadFailed
+                  error={ins.view.error ?? ins.chart.error}
+                  onRetry={() => {
+                    ins.view.refetch();
+                    ins.chart.refetch();
+                  }}
+                  busy={ins.view.isFetching || ins.chart.isFetching}
+                />
+              ) : (
+                <StillBlocks heights={[96, 340]} label={t("w.hisaab.loading")} />
+              )}
+            </div>
+            {ask}
+          </div>
+          {null}
+          {/* Offline, the load-failure line above already says it: Still to collect would say it twice. */}
+          {(ins.view.isError || ins.chart.isError) && summary.isError ? null : still}
+          {null}
+        </div>
+        {dialog}
       </WebShell>
     );
   }
 
-  const months = totals.months.map((m) => ({
-    key: m.month,
-    label: chartLabel(lang, m.month),
-    earned: m.billed,
-    spent: m.cost,
-  }));
-  const legend = [
-    { label: t("w.hisaab.earned"), color: "primary" },
-    { label: t("w.hisaab.spent"), color: "orange" },
-  ];
   const customers = data.people.kind === "customers";
   const types = barRows(lang, data.work_types, (row) => typeLabel(lang, row.type));
   const people = barRows(lang, data.people.rows, (row) => row.name);
+  const first = firstPeople(types.length);
+  const peopleShown = allPeople ? data.people.rows : data.people.rows.slice(0, first);
   const when = t("w.hisaab.when.now");
+  const none = data.earned.value === 0 && data.spent.value === 0;
+  const peopleTitle = t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title");
 
   return (
     <WebShell>
-      {head}
-      <WColumns>
-        <WMain>
-          <div
-            aria-busy={query.isPlaceholderData ? "true" : undefined}
-            style={{ display: "contents" }}
-          >
-            <WStatGroup>
-              <WStatTile
-                label={t("w.hisaab.total.billed")}
-                value={money(totals.billed)}
-                sub={t("w.hisaab.total.billed.hint", { jobs: jobsCount(lang, totals.jobs) })}
-                icon="indian-rupee"
-                tone="primary"
+      <div aria-busy={ins.view.isPlaceholderData ? "true" : undefined} style={PAGE}>
+        <div style={ROW}>
+          <div style={{ flex: "3 1 520px", minWidth: "0" }}>
+            <p style={{ margin: 0, fontSize: "var(--t15)", color: "var(--ink-muted)" }}>{range}</p>
+            <Hero
+              h={{
+                earned: data.earned.value,
+                spent: data.spent.value,
+                month: data.month,
+                current: chart.month,
+                thirty: ins.thirty,
+              }}
+            />
+            <Book data={data} none={none} />
+            {chart.totals ? <GlanceCard strip totals={chart.totals} /> : null}
+          </div>
+          {ask}
+        </div>
+        <WCard pad="20px" gap="14px">
+          <WCardHead title={t("r3.insights.eachMonth")} subtitle={t("r3.insights.pickMonth")} />
+          <Legend />
+          <MonthChart months={chart.months} selected={ins.selected} onPick={ins.pick} />
+        </WCard>
+        {still}
+        <div style={ROW}>
+          <div style={{ ...STACK, flex: "1 1 340px" }}>
+            <WCard pad="20px" gap="14px" style={GROW}>
+              <WCardHead
+                title={t("w.hisaab.types.title")}
+                subtitle={t("w.hisaab.types.sub", { when })}
               />
-              <WStatDivider />
-              <WStatTile
-                label={t("w.hisaab.total.cost")}
-                value={money(totals.cost)}
-                sub={t("w.hisaab.spent.hint")}
-                icon="package"
-                tone="warning"
-              />
-              <WStatDivider />
-              <WStatTile
-                label={t(profitKey(totals.profit, "w.hisaab.total.profit", "w.hisaab.total.loss"))}
-                value={profitMoney(totals.profit)}
-                sub={t("w.hisaab.kept.hint")}
-                icon="wallet"
-                tone="success"
-              />
-              <WStatDivider />
-              <WStatTile
-                label={t("w.hisaab.pending")}
-                value={money(totals.pending)}
-                sub={t("w.hisaab.pending.hint", { jobs: jobsCount(lang, data.pending.jobs) })}
-                icon="clock"
-                tone="warning"
-                to={solo ? "/jobs?filter=pending" : "/home"}
-              />
-            </WStatGroup>
-            <WCard pad="20px" gap="14px">
-              <WCardHead title={t("w.hisaab.months.title")} subtitle={t("w.hisaab.months.sub")} />
-              <RangeFilter />
-              {months.length > 0 ? (
-                <>
-                  <TwinChart legend={legend} months={months} />
-                  <WTableFrame>
-                    <WTable minWidth={420} label={t("w.hisaab.months.title")}>
-                      <WTHead>
-                        <WTh>{t("w.hisaab.month")}</WTh>
-                        <WTh align="right">{t("w.hisaab.earned")}</WTh>
-                        <WTh align="right">{t("w.hisaab.spent")}</WTh>
-                        <WTh align="right">{t("w.hisaab.kept")}</WTh>
-                      </WTHead>
-                      <tbody>
-                        {totals.months.map((m) => (
-                          <tr key={m.month}>
-                            <WTd>{chartLabel(lang, m.month)}</WTd>
-                            <WTd align="right">{money(m.billed)}</WTd>
-                            <WTd align="right">{money(m.cost)}</WTd>
-                            <WTd align="right">
-                              <span style={isLoss(m.profit) ? { color: LOSS_COLOR } : undefined}>
-                                {isLoss(m.profit) ? `${t("job.loss")} ` : ""}
-                                {profitMoney(m.profit)}
-                              </span>
-                            </WTd>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </WTable>
-                  </WTableFrame>
-                </>
+              {types.length > 0 ? (
+                <BarTable
+                  minWidth={300}
+                  head={[t("w.hisaab.col.type"), t("w.hisaab.col.jobs"), t("w.hisaab.col.money")]}
+                  rows={types}
+                />
               ) : (
-                <EmptyLine>{t("w.hisaab.noMonths")}</EmptyLine>
+                <EmptyLine>{t("w.hisaab.noWork")}</EmptyLine>
               )}
             </WCard>
-            <div style={PAIR}>
-              <div style={CELL}>
-                <WCard pad="20px" gap="14px">
-                  <WCardHead
-                    title={t("w.hisaab.types.title")}
-                    subtitle={t("w.hisaab.types.sub", { when })}
-                  />
-                  {types.length > 0 ? (
-                    <BarTable
-                      head={[
-                        t("w.hisaab.col.type"),
-                        t("w.hisaab.col.jobs"),
-                        t("w.hisaab.col.money"),
-                      ]}
-                      rows={types}
-                    />
-                  ) : (
-                    <EmptyLine>{t("w.hisaab.noWork")}</EmptyLine>
-                  )}
-                </WCard>
-              </div>
-              <div style={CELL}>
-                <WCard pad="20px" gap="14px">
-                  <WCardHead
-                    title={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
-                    subtitle={
-                      customers ? t("w.hisaab.customers.sub") : t("w.hisaab.tech.sub", { when })
-                    }
-                  />
-                  {people.length > 0 ? (
-                    <WTableFrame>
-                      <WTable
-                        minWidth={560}
-                        label={t(customers ? "w.hisaab.customers.title" : "w.hisaab.tech.title")}
-                      >
-                        <WTHead>
-                          <WTh>
-                            {t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician")}
-                          </WTh>
-                          <WTh align="right">{t("w.hisaab.col.jobs")}</WTh>
-                          <WTh align="right">{t("w.hisaab.earned")}</WTh>
-                          <WTh align="right">{t("w.hisaab.spent")}</WTh>
-                          <WTh align="right">{t("w.hisaab.kept")}</WTh>
-                        </WTHead>
-                        <tbody>
-                          {data.people.rows.map((row) => (
-                            <tr key={row.id}>
-                              <WTd>{row.name}</WTd>
-                              <WTd align="right">{jobsCount(lang, row.jobs)}</WTd>
-                              <WTd align="right">{money(row.value)}</WTd>
-                              <WTd align="right">{row.cost > 0 ? money(row.cost) : "–"}</WTd>
-                              <WTd align="right">
-                                {row.cost > 0 ? (
-                                  <span
-                                    style={isLoss(row.profit) ? { color: LOSS_COLOR } : undefined}
-                                  >
-                                    {isLoss(row.profit) ? `${t("job.loss")} ` : ""}
-                                    {profitMoney(row.profit)}
-                                  </span>
-                                ) : (
-                                  "–"
-                                )}
-                              </WTd>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </WTable>
-                    </WTableFrame>
-                  ) : (
-                    <EmptyLine>{t("w.hisaab.noPeople")}</EmptyLine>
-                  )}
-                </WCard>
-              </div>
-            </div>
           </div>
-        </WMain>
-        {side}
-      </WColumns>
+          <div style={{ ...STACK, flex: "2 1 520px" }}>
+            <WCard pad="20px" gap="14px" style={GROW}>
+              <WCardHead
+                title={peopleTitle}
+                subtitle={
+                  customers ? t("w.hisaab.customers.sub") : t("w.hisaab.tech.sub", { when })
+                }
+              />
+              {people.length > 0 ? (
+                <WTableFrame>
+                  <WTable minWidth={480} label={peopleTitle}>
+                    <WTHead>
+                      <WTh>
+                        {t(customers ? "w.hisaab.col.customer" : "w.hisaab.col.technician")}
+                      </WTh>
+                      <WTh align="right">{t("w.hisaab.col.jobs")}</WTh>
+                      <WTh align="right">{t("w.hisaab.earned")}</WTh>
+                      <WTh align="right">{t("w.hisaab.spent")}</WTh>
+                      <WTh align="right">{t("w.hisaab.kept")}</WTh>
+                    </WTHead>
+                    <tbody>
+                      {peopleShown.map((row) => (
+                        <tr key={row.id}>
+                          <WTd>{row.name}</WTd>
+                          <WTd align="right">{jobsCount(lang, row.jobs)}</WTd>
+                          <WTd align="right">{money(row.value)}</WTd>
+                          <WTd align="right">{row.cost > 0 ? money(row.cost) : "–"}</WTd>
+                          <WTd align="right">
+                            {row.cost > 0 ? (
+                              <span
+                                style={{
+                                  whiteSpace: "nowrap",
+                                  ...(isLoss(row.profit) ? { color: LOSS_COLOR } : null),
+                                }}
+                              >
+                                {isLoss(row.profit) ? `${t("job.loss")} ` : ""}
+                                {profitMoney(row.profit)}
+                              </span>
+                            ) : (
+                              "–"
+                            )}
+                          </WTd>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </WTable>
+                </WTableFrame>
+              ) : (
+                <EmptyLine>{t("w.hisaab.noPeople")}</EmptyLine>
+              )}
+              {data.people.rows.length > first && !allPeople ? (
+                <div>
+                  <WButton variant="secondary" size={32} onClick={() => setAllPeople(true)}>
+                    {t("r3.jobs.showAll")}
+                  </WButton>
+                </div>
+              ) : null}
+            </WCard>
+          </div>
+        </div>
+      </div>
+      {dialog}
     </WebShell>
   );
 }

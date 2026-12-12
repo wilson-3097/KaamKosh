@@ -109,7 +109,14 @@ export function ReplyLine({ size = "19", children, ...rest }) {
  */
 export function SpeakingRow({ onStop, children, ...rest }) {
   return (
-    <button {...rest} type="button" className="kk-btn-reset" style={SPEAKING} onClick={onStop}>
+    <button
+      {...rest}
+      type="button"
+      data-speech-control
+      className="kk-btn-reset"
+      style={SPEAKING}
+      onClick={onStop}
+    >
       <Icon name="volume-2" size={20} stroke="var(--primary-text)" strokeWidth={1.75} />
       {children}
     </button>

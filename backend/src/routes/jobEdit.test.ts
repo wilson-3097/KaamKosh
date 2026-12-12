@@ -6,8 +6,8 @@ import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const MEENA = ["9000000002", "2222"] as const; // manager
-const RAJU = ["9000000003", "3333"] as const; // technician
+const MEENA = ["9000000002", "222222"] as const; // manager
+const RAJU = ["9000000003", "333333"] as const; // technician
 let n = 0;
 const cid = () => `je-${++n}`;
 

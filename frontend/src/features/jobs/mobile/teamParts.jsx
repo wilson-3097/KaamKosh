@@ -56,7 +56,6 @@ const AMOUNT = {
 };
 const META = { fontSize: "15px", color: "var(--ink-muted)" };
 const BADGES = { display: "flex", flexWrap: "wrap", gap: "6px" };
-const NOTE = { fontSize: "15px", lineHeight: "1.45", color: "var(--ink-muted)" };
 
 const STATUS = {
   new: { tone: "info", icon: "plus" },
@@ -93,11 +92,6 @@ export function DayHeading({ children }) {
   return <div style={DAY}>{children}</div>;
 }
 
-/** The note under a technician's list. */
-export function TechNote({ children }) {
-  return <span style={NOTE}>{children}</span>;
-}
-
 /**
  * One job. `money` shows the amount and the payment badge (manager); a technician's card draws the
  * due day and the work line and the status badges instead. `flat` (an amount sort) puts the job's
@@ -114,9 +108,9 @@ export function TeamJobCard({ job, money, flat = false, now }) {
   let meta;
   if (money) {
     const when = flat
-      ? dayDiff(job.at, now) === 0
+      ? dayDiff(job.created_at || job.at, now) === 0
         ? t("gap.jm.today")
-        : monthDay(lang, job.at)
+        : monthDay(lang, job.created_at || job.at)
       : pick.line(job.labels?.status).toLowerCase();
     meta = [job.assignee, when, !flat && job.confirmed ? t("gap.jm.confirmed") : ""];
   } else {

@@ -17,11 +17,11 @@ import { costAgain } from "./updateWords.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const; // solo
-const MEENA = ["9000000002", "2222"] as const; // manager
-const RAJU = ["9000000003", "3333"] as const;
-const SALIM = ["9000000004", "4444"] as const;
-const DEEPAK = ["9000000005", "5555"] as const;
+const IMRAN = ["9000000001", "111111"] as const; // solo
+const MEENA = ["9000000002", "222222"] as const; // manager
+const RAJU = ["9000000003", "333333"] as const;
+const SALIM = ["9000000004", "444444"] as const;
+const DEEPAK = ["9000000005", "555555"] as const;
 
 // As the speech engine wrote them, said by Deepak on the page of Sharma ji's WagonR (job 140).
 const S1 =

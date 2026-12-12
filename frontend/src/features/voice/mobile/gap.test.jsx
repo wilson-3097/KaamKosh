@@ -16,6 +16,12 @@ import { LanguageProvider } from "@/i18n/index.jsx";
 import Dock from "./VoiceDock.jsx";
 import VoiceOverlay from "./VoiceOverlay.jsx";
 
+// The dock's mic is the r3 VoiceBar: it listens on pointer events; a short press is a tap.
+const tap = (el) => {
+  fireEvent.pointerDown(el);
+  fireEvent.pointerUp(el);
+};
+
 afterEach(cleanup);
 
 // The phone's two voice surfaces as MobileShell draws them: the sheet, and the dock with the note above its mic.
@@ -88,7 +94,7 @@ describe("the read-back note", () => {
     expect(voice.saveHeld).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.querySelector('[data-part="scrim"]')).toBeNull();
-    fireEvent.click(button("Speak"));
+    tap(button("Speak"));
     expect(voice.startListening).toHaveBeenCalledTimes(1);
     expect(voice.dismiss).not.toHaveBeenCalled();
   });

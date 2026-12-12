@@ -3,8 +3,9 @@
 // count and the "since" month are derived from the rows. "Work by type" and the vehicle of a row
 // are drawn only when the API sends them (`work_types`, `vehicle`; it does not today).
 import { useParams } from "react-router-dom";
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { FONT, SERIF } from "@/components/ts/tokens.js";
+import { DISPLAY, FONT } from "@/components/ts/tokens.js";
 import { WBarCell } from "@/components/ts/w/WBars.jsx";
 import { WBrandMark } from "@/components/ts/w/WBrand.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -45,7 +46,7 @@ const HERO = {
 };
 const HERO_NAME = { flex: "1 1 360px", display: "flex", flexDirection: "column", gap: "10px" };
 const NAME = {
-  fontFamily: SERIF,
+  fontFamily: DISPLAY,
   fontSize: "72px",
   lineHeight: "68px",
   letterSpacing: "-0.02em",
@@ -143,7 +144,7 @@ export default function WebPassport() {
       <div
         style={{ display: "flex", flexDirection: "column", gap: "12px", alignItems: "flex-start" }}
       >
-        <ErrorLine>{t("err.notLoaded")}</ErrorLine>
+        <ErrorLine>{t(loadFailedKey(query.error))}</ErrorLine>
         <WButton onClick={() => query.refetch()}>{t("action.retry")}</WButton>
       </div>
     );

@@ -155,6 +155,8 @@ test("the web app: a missing script or manifest is a 404, never the page", async
     "/registerSW.js",
     "/workbox-x.js",
     "/manifest.webmanifest",
+    "/robots.txt",
+    "/sitemap.xml",
   ]) {
     const r = await get(env, url);
     assert.equal(r.status, 404, url);
@@ -288,5 +290,58 @@ test("every response carries the safe headers, the API's and the web app's", asy
     assert.equal(r.headers["x-content-type-options"], "nosniff", url);
     assert.equal(r.headers["referrer-policy"], "no-referrer", url);
     assert.equal(r.headers["x-frame-options"], "SAMEORIGIN", url);
+    assert.match(String(r.headers["strict-transport-security"]), /max-age=\d+/, url);
+    assert.match(
+      String(r.headers["content-security-policy"]),
+      /default-src 'self'.*object-src 'none'/,
+      url,
+    );
+    assert.equal(
+      r.headers["permissions-policy"],
+      "microphone=(self), camera=(), geolocation=()",
+      url,
+    );
+    const csp = String(r.headers["content-security-policy"]);
+    assert.match(csp, /frame-ancestors 'self'/, url);
+    assert.match(csp, /connect-src 'self'(;|$)/, url);
+    assert.match(csp, /media-src 'self' blob: data:/, url);
   }
+});
+
+test("API answers carry Cache-Control private, no-cache; a route's own rule and the web files keep theirs", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  const ok = await kit.app.inject({
+    method: "GET",
+    url: "/api/me",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.headers["cache-control"], "private, no-cache");
+  const no = await kit.app.inject({ method: "GET", url: "/api/me" });
+  assert.equal(no.statusCode, 401);
+  assert.equal(no.headers["cache-control"], "private, no-cache");
+  const root = mkdtempSync(join(tmpdir(), "kk-web-"));
+  writeFileSync(join(root, "index.html"), "<html>home</html>");
+  const page = await get({ WEB_DIR: root }, "/");
+  assert.equal(page.headers["cache-control"], "no-cache");
+});
+
+test("/api/tts keeps its own Cache-Control", async () => {
+  const kit = await makeKit({ env: { SARVAM_API_KEY: "k", TTS_PROVIDER_ORDER: "sarvam" } });
+  const token = await kit.login("9000000001", "111111");
+  kit.respond(
+    () =>
+      new Response(
+        JSON.stringify({ audios: [Buffer.from([0xff, 0xf3, 1, 2]).toString("base64")] }),
+      ),
+  );
+  const r = await kit.app.inject({
+    method: "POST",
+    url: "/api/tts",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { text: "haan", lang: "hi" },
+  });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.headers["cache-control"], "private, max-age=86400");
 });

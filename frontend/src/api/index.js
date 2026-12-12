@@ -5,6 +5,7 @@
 
 import { newId } from "@/lib/ids.js";
 import { pdfTable } from "@/lib/pdfTable.js";
+import { clearUndo, noteAnswer } from "@/lib/undoStack.ts";
 import { ApiError, toApiError } from "./errors.js";
 import { cleanFilters } from "./filters.js";
 import { liveAdapter } from "./live/index.js";
@@ -63,7 +64,11 @@ let adapter = defaultAdapter;
 let token = null;
 
 /** Tell the seam which session to use. Null logs it out. */
+/** The session token the HTTP client sends now, for a channel that cannot send a header (the live-words socket). */
+export const currentToken = () => token;
+
 export function setToken(next) {
+  if ((next || null) !== token) clearUndo();
   token = next || null;
 }
 
@@ -125,6 +130,7 @@ async function call(name, args, once = false, givenId = null, options = {}) {
     const result = await adapter(name, { token: sent, args, clientId, ...options });
     // An action went through: every failed one before it is over, a later one is new.
     if (once) pendingIds.clear();
+    noteAnswer(name, result, clientId, name === "undo" ? args[0] : undefined);
     return result;
   } catch (thrown) {
     const error = toApiError(thrown);
@@ -186,12 +192,53 @@ export const api = {
    */
   editJob: (id, { field, value }) => call("editJob", [id, { field, value }], true),
   /**
+   * Add one cost line to a job, "Capacitor", 150 (`POST /api/jobs/:id/costs`). Manager or solo only
+   * (a technician gets 403 `not_allowed`). description 1-80 characters, amount whole rupees above 0.
+   * Answers a saved card; undone by `api.undo()`. Read the job again: cost and profit follow.
+   * @param {number} id
+   * @param {{ description: string, amount: number }} cost
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  addCost: (id, { description, amount }) => call("addCost", [id, { description, amount }], true),
+  /**
+   * Change one part's name or cost (`PATCH /api/jobs/:id/costs/:itemId`, at least one of the two). Manager
+   * or solo only. The line gets a new id, so read the job again. Undone by `api.undo()`.
+   * @param {number} id
+   * @param {number} itemId a `cost_items` id
+   * @param {{ description?: string, amount?: number }} change
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  editCost: (id, itemId, { description, amount }) =>
+    call("editCost", [id, itemId, given({ description, amount })], true),
+  /**
+   * Remove one part's cost line (`DELETE /api/jobs/:id/costs/:itemId`). Undone by `api.undo()`.
+   * @param {number} id
+   * @param {number} itemId a `cost_items` id
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  removeCost: (id, itemId) => call("removeCost", [id, itemId], true),
+  /**
+   * Set the whole money received so far (`PATCH /api/jobs/:id`, field `received`): 0 is Pending, the
+   * total is Paid, between is Part paid. Manager or solo only. Undone by `api.undo()`.
+   * @param {number} id
+   * @param {number} amount whole rupees, 0 to the total
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  setReceived: (id, amount) => call("editJob", [id, { field: "received", value: amount }], true),
+  /**
    * Remove a job (`DELETE /api/jobs/:id`): a soft delete, taken back by `api.undo()`. Manager or
    * owner only: a technician's try comes back as a reply with `refused` set. The job then answers 404.
    * @param {number} id
    * @returns {Promise<import("./types.js").SayResponse>}
    */
   removeJob: (id) => call("removeJob", [id], true),
+  /**
+   * Remove several jobs in one go (`POST /api/jobs/bulk-delete`): all or none, a soft delete. One `api.undo()` (with the
+   * save's client id, `newestUndoId()`) brings every one back. Manager or owner only.
+   * @param {number[]} ids
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  removeJobs: (ids) => call("removeJobs", [ids], true),
   /**
    * Give a job that is not done to a technician, or take it back (`userId` null)
    * (`POST /api/jobs/:id/assign`). Manager only: anyone else gets 403 `not_allowed`. A completed
@@ -226,8 +273,12 @@ export const api = {
       true,
       client_id,
     ),
-  /** @returns {Promise<import("./types.js").SayResponse>} */
-  undo: () => call("undo", [], true),
+  /**
+   * Take back the newest save, or with `target` (the client_id of the save) that one, when nothing newer touched its job.
+   * @param {string} [target]
+   * @returns {Promise<import("./types.js").SayResponse>}
+   */
+  undo: (target) => call("undo", target ? [target] : [], true),
   /** @returns {Promise<import("./types.js").ManagerSummary | import("./types.js").SoloSummary>} */
   summary: () => call("summary", []),
   /** @returns {Promise<import("./types.js").SayResponse>} */
@@ -275,6 +326,14 @@ export const api = {
    * @param {import("./filters.js").JobFilters} [filters]
    * @returns {Promise<{ filename: string, blob: Blob }>}
    */
+  /**
+   * A spoken line as audio (POST /api/tts): the server's voice, for browsers whose own is silent.
+   * @param {string} text at most 400 characters
+   * @param {"en" | "hi" | "kn" | "bn" | "ta"} lang
+   * @param {{ timeoutMs?: number }} [options]
+   * @returns {Promise<Blob>}
+   */
+  tts: (text, lang, { timeoutMs } = {}) => call("tts", [text, lang], false, null, { timeoutMs }),
   exportJobs: async (filters) => {
     const file = await call("exportJobs", [cleanFilters(filters)]);
     return {
@@ -333,6 +392,6 @@ export const api = {
    * @param {import("./types.js").SignupVerifyRequest} request
    * @returns {Promise<import("./types.js").LoginResponse>}
    */
-  signupVerify: ({ mobile, otp, kind, team_code, trade }) =>
-    call("signupVerify", [given({ mobile, otp, kind, team_code, trade })]),
+  signupVerify: ({ mobile, otp, kind, team_code, trade, shop_name }) =>
+    call("signupVerify", [given({ mobile, otp, kind, team_code, trade, shop_name })]),
 };

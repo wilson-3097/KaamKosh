@@ -9,7 +9,8 @@ import {
   ReplyCardShell,
   ReplyIconChip,
 } from "@/components/ts/w/dark/ReplyParts.jsx";
-import { TITLE_ID } from "@/features/voice/shared.js";
+import ReadbackStatus from "@/features/voice/ReadbackStatus.jsx";
+import { TITLE_ID, useReadback } from "@/features/voice/shared.js";
 import { useT } from "@/i18n/index.jsx";
 import { focusComposer } from "./composerFocus.js";
 import HeardBox from "./HeardBox.jsx";
@@ -125,6 +126,7 @@ function beforeAfter(change, strike) {
  */
 export default function ReplyCard({ look, onAction, onRow, onChip, onChangeLang }) {
   const box = useRef(null);
+  const readback = useReadback();
   const key = `${look.id}|${look.title}|${look.line}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for "a new reply"; the look object changes more often than that.
   useEffect(() => {
@@ -170,6 +172,7 @@ export default function ReplyCard({ look, onAction, onRow, onChip, onChangeLang 
           </span>
         </div>
         <p style={LINE}>{look.line}</p>
+        <ReadbackStatus readback={readback} style={{ color: "#ffffff" }} />
         {bill ? (
           <FactRows>
             {itemRows.map((row) => (

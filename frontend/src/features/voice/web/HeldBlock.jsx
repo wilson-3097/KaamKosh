@@ -1,6 +1,8 @@
 import { CountdownRing } from "@/components/ts/index.js";
 import { DarkButton } from "@/components/ts/w/dark/DarkButton.jsx";
 import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
+import ReadbackStatus from "@/features/voice/ReadbackStatus.jsx";
+import { useReadback } from "@/features/voice/shared.js";
 import HeardBox from "./HeardBox.jsx";
 
 // en-gap-web-held: the read-back. Ring and number, "Saving in 4 s" with the spoken way out, what was
@@ -37,19 +39,29 @@ const BLOCK = { display: "flex", flexDirection: "column", gap: "14px" };
  * here closes the card: a tap beside it does nothing (closeSurface).
  */
 export default function HeldBlock({ look, onAction }) {
+  const readback = useReadback();
   return (
-    <div data-panel-body="held" style={BLOCK}>
+    <div data-panel-body="held" data-review={look.review ? "true" : undefined} style={BLOCK}>
       <div style={ROW}>
-        <span style={RING}>
-          <CountdownRing
-            size={56}
-            stroke={5}
-            fraction={look.fraction}
-            track="var(--shell-line)"
-            label={look.ringLabel}
-          />
-          <span style={NUMBER}>{look.secondsLeft}</span>
-        </span>
+        {look.review ? null : (
+          <span
+            style={RING}
+            role="progressbar"
+            aria-label={look.ringLabel}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round((look.fraction ?? 0) * 100)}
+          >
+            <CountdownRing
+              size={56}
+              stroke={5}
+              fraction={look.fraction}
+              track="var(--shell-line)"
+              label={look.ringLabel}
+            />
+            <span style={NUMBER}>{look.secondsLeft}</span>
+          </span>
+        )}
         <div style={TEXTS} role="status">
           <div style={TITLE_ROW}>
             <span style={TITLE}>{look.title}</span>
@@ -60,6 +72,7 @@ export default function HeldBlock({ look, onAction }) {
       </div>
       <HeardBox heard={look.heardSpans} label={look.heardLabel} />
       <p style={LINE}>{look.line}</p>
+      <ReadbackStatus readback={readback} style={{ color: "#ffffff" }} />
       <div style={ACTIONS}>
         {look.actions.map((action) => (
           <DarkButton

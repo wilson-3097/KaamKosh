@@ -6,12 +6,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api";
-import { HelpBulb, Tip } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
 import { refresh, useConfirmJob } from "@/data/mutations.js";
+import { payChip } from "@/features/job/payChip.ts";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
@@ -150,15 +150,9 @@ function ProfitLine({ model }) {
   const color = isLoss(model.profit) ? LOSS_COLOR : "#15803d";
   return (
     <div data-row="profit" style={{ ...PROFIT, color }}>
-      <span style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-        <span>
-          {t(profitKey(model.profit, "job.profit", "job.loss"))}
-          {model.cost === null ? <span style={PROFIT_NOTE}>{t("bm.noCost")}</span> : null}
-        </span>
-        <HelpBulb
-          text={t(model.cost === null ? "help.profit.nocost" : "help.profit")}
-          style={{ marginTop: "2px" }}
-        />
+      <span>
+        {t(profitKey(model.profit, "job.profit", "job.loss"))}
+        {model.cost === null ? <span style={PROFIT_NOTE}>{t("bm.noCost")}</span> : null}
       </span>
       <span style={AMOUNT}>{profitMoney(model.profit)}</span>
     </div>
@@ -178,7 +172,10 @@ export function BillCard({ detail }) {
   const estimateOnly = job.amount_kind === "estimate" && job.estimate;
   const received = Math.max(0, (job.paid ?? 0) - (job.advance ?? 0));
   return (
-    <div style={BILL} data-part="bill">
+    <div
+      style={{ ...BILL, borderLeft: `6px solid ${payChip(job, t).spine}`, paddingLeft: "10px" }}
+      data-part="bill"
+    >
       <BreakdownRows model={model} />
       <ProfitLine model={model} />
       {job.discount != null ? (
@@ -232,23 +229,19 @@ export function BillActions({ job, onOpen }) {
   if (!(job.total > 0)) return null;
   return (
     <>
-      <Tip action text={t("help.send")}>
-        <MIconButton
-          icon="send"
-          label={t("gap.pm.sendBill")}
-          style={ICON}
-          onClick={() => onOpen("bill")}
-        />
-      </Tip>
+      <MIconButton
+        icon="send"
+        label={t("gap.pm.sendBill")}
+        style={ICON}
+        onClick={() => onOpen("bill")}
+      />
       {job.due_amount > 0 ? (
-        <Tip action text={t("help.remind")}>
-          <MIconButton
-            icon="clock"
-            label={t("gap.pm.remind")}
-            style={ICON}
-            onClick={() => onOpen("remind")}
-          />
-        </Tip>
+        <MIconButton
+          icon="clock"
+          label={t("gap.pm.remind")}
+          style={ICON}
+          onClick={() => onOpen("remind")}
+        />
       ) : null}
     </>
   );

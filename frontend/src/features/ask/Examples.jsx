@@ -1,79 +1,110 @@
-// Example questions as cards, for the person's kind: a solo worker's own work and customers, a manager's team
-// and shop. A tap asks the question. (A technician has no Ask: the shop's money is the manager's.)
+// Suggestion chips for the person's kind (solo: own work and customers, team: shop). One tap asks the
+// question (a mic icon says it can be spoken too). A chip whose question came back with no answer
+// turns into a dashed "Needs data" chip. (A technician has no Ask: the shop's money is the manager's.)
 import { Icon } from "@/components/ts/Icon.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 
-// [id, icon]: the words are ask.ex.<kind>.<id>.title and .q
+// the words are ask.ex.<kind>.<id>.title and .q
 const SETS = {
-  solo: [
-    ["earned", "indian-rupee"],
-    ["owed", "clock"],
-    ["profit", "wallet"],
-    ["customers", "user"],
-  ],
-  team: [
-    ["earned", "indian-rupee"],
-    ["techs", "users"],
-    ["owed", "clock"],
-    ["profit", "wallet"],
-  ],
+  solo: ["earned", "owed", "profit", "customers"],
+  team: ["earned", "techs", "owed", "profit"],
 };
 
-const GRID = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-  gap: "12px",
-  width: "100%",
-  maxWidth: "680px",
+const ROW = { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" };
+// one 44px row that scrolls sideways on the phone; the page pads 16px, the row bleeds to the edge
+const ROW_SCROLL = {
+  ...ROW,
+  flexWrap: "nowrap",
+  overflowX: "auto",
+  scrollbarWidth: "none",
+  margin: "0 -16px",
+  padding: "0 16px",
+  flex: "none",
 };
-const CARD = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  gap: "6px",
-  padding: "16px",
-  textAlign: "left",
-  minHeight: "96px",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
-  background: "var(--surface)",
+const CHIP = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "8px",
+  flex: "none",
+  height: "44px",
+  padding: "0 14px",
+  borderRadius: "var(--r-pill, 999px)",
+  border: "1px solid var(--rule, var(--line))",
+  background: "var(--card, var(--surface))",
   color: "var(--ink)",
   fontFamily: "inherit",
+  fontSize: "14px",
+  fontWeight: "600",
+  whiteSpace: "nowrap",
+  boxShadow: "var(--sh-1, none)",
   cursor: "pointer",
 };
-const TITLE = { fontSize: "15px", fontWeight: "600" };
-const QUESTION = { fontSize: "14px", color: "var(--ink-muted)", lineHeight: "1.4" };
+const CHIP_ON = {
+  background: "var(--neem)",
+  color: "var(--neem-ink)",
+  borderColor: "var(--neem)",
+};
+const CHIP_NEEDS = {
+  ...CHIP,
+  borderStyle: "dashed",
+  boxShadow: "none",
+  background: "none",
+  color: "var(--muted, var(--ink-muted))",
+  cursor: "default",
+};
+const BADGE = {
+  padding: "2px 8px",
+  borderRadius: "var(--r-pill, 999px)",
+  fontSize: "12px",
+  fontWeight: "700",
+  background: "var(--warning-soft)",
+  color: "var(--warning-text)",
+};
 
-/** @param {{ onPick: (text: string) => void, busy?: boolean }} props */
-export default function Examples({ onPick, busy = false }) {
+/**
+ * @param {{ onPick: (text: string) => void, busy?: boolean, scroll?: boolean,
+ *   asked?: string|null, needs?: Set<string> }} props
+ * `asked`: the question last sent (its chip is lit); `needs`: questions that had no answer.
+ */
+export default function Examples({ onPick, busy = false, scroll = false, asked = null, needs }) {
   const t = useT();
   const { me } = useSession();
   const kind = me?.shop?.kind === "team" ? "team" : "solo";
   return (
-    <section
-      aria-label={t("ask.ex.title")}
-      style={{ display: "flex", justifyContent: "center", width: "100%" }}
-    >
-      <div style={GRID}>
-        {SETS[kind].map(([id, icon]) => {
-          const question = t(`ask.ex.${kind}.${id}.q`);
+    <section aria-label={t("r3.ask.chips")} style={scroll ? ROW_SCROLL : ROW}>
+      {SETS[kind].map((id) => {
+        const question = t(`ask.ex.${kind}.${id}.q`);
+        const title = t(`ask.ex.${kind}.${id}.title`);
+        if (needs?.has(question)) {
           return (
-            <button
-              key={id}
-              type="button"
-              disabled={busy}
-              onClick={() => onPick(question)}
-              className="kk-btn-reset kk-hover-surface"
-              style={CARD}
-            >
-              <Icon name={icon} size={18} stroke="var(--primary)" strokeWidth={1.75} />
-              <span style={TITLE}>{t(`ask.ex.${kind}.${id}.title`)}</span>
-              <span style={QUESTION}>{question}</span>
-            </button>
+            <span key={id} aria-disabled="true" title={question} style={CHIP_NEEDS}>
+              {title}
+              <span style={BADGE}>{t("r3.ask.needsData")}</span>
+            </span>
           );
-        })}
-      </div>
+        }
+        const on = asked === question;
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={busy}
+            aria-pressed={on}
+            title={question}
+            onClick={() => onPick(question)}
+            style={on ? { ...CHIP, ...CHIP_ON } : CHIP}
+          >
+            <Icon
+              name="mic"
+              size={17}
+              stroke={on ? "currentColor" : "var(--neem-text)"}
+              strokeWidth={1.8}
+            />
+            {title}
+          </button>
+        );
+      })}
     </section>
   );
 }

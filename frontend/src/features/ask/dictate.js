@@ -2,6 +2,7 @@
 // The browser's own recogniser streams the words as they come; without one, the recording is written out by the
 // server's speech service when the person stops.
 import { api } from "@/api";
+import { holdMic } from "@/features/voice/micHold.js";
 import { hasRecognition } from "@/speech/capabilities.js";
 import { SpeechError } from "@/speech/errors.js";
 import { start as startRecognition } from "@/speech/recognition.js";
@@ -17,21 +18,49 @@ import { start as startRecorder } from "@/speech/recorder.js";
  */
 export function dictate({ kind, lang = "hi", onPartial }) {
   if (kind === "recognition" || hasRecognition()) {
-    const handle = startRecognition({ lang: `${lang}-IN`, onPartial });
+    // The hands-free listener stands aside while this box has the microphone.
+    const release = holdMic();
+    let handle;
+    try {
+      handle = startRecognition({ lang: `${lang}-IN`, onPartial });
+    } catch (error) {
+      release();
+      throw error;
+    }
     return {
-      result: handle.result.then((r) => String(r?.text ?? "").trim()),
+      result: handle.result.then(
+        (r) => {
+          release();
+          return String(r?.text ?? "").trim();
+        },
+        (error) => {
+          release();
+          throw error;
+        },
+      ),
       stop: () => handle.stop().catch(() => {}),
-      cancel: () => handle.cancel(),
+      cancel: () => {
+        release();
+        return handle.cancel();
+      },
     };
   }
-  const handle = startRecorder({});
+  const release = holdMic();
+  let handle;
+  try {
+    handle = startRecorder({});
+  } catch (error) {
+    release();
+    throw error;
+  }
   return {
-    result: handle.result.then(async (clip) => {
+    result: handle.result.finally(release).then(async (clip) => {
       const audio =
         typeof File === "function"
           ? new File([clip.blob], clip.filename, { type: clip.type })
           : clip.blob;
-      const { text } = await api.transcribe({ audio });
+      const { text, limited } = await api.transcribe({ audio });
+      if (limited) throw new SpeechError("unsupported");
       if (!text.trim()) throw new SpeechError("not_heard");
       return text.trim();
     }),

@@ -16,6 +16,7 @@ const AT_REST = { top: "60px", right: "20px" };
 function menuStyle({ top, right }) {
   return {
     position: "absolute",
+    zIndex: 60, // above the sticky voice panel (5)
     top,
     right,
     width: "320px",
@@ -151,7 +152,7 @@ export default function WebAccountMenu({ open, onClose, anchorRef }) {
       style={menuStyle(place)}
     >
       <Link to="/profile" onClick={onClose} style={IDENTITY_LINK}>
-        <Avatar name={me.name} photo={me.photo} size={36} />
+        <Avatar name={me.name} photo={me.photo} phone={me.phone} size={36} />
         <div style={IDENTITY_TEXT}>
           <span style={NAME}>{me.name}</span>
           <span style={SUBLINE}>{subline}</span>

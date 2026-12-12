@@ -30,12 +30,12 @@ export function phoneSurface(voice) {
 }
 
 /**
- * Closing the open surface (scrim tap, Escape): while listening it stops AND sends, while the API
- * works it waits, anything else on show is dismissed.
+ * Closing the open surface (scrim tap, Escape, Back): while listening it throws the turn away (it never sends; the
+ * Done / Stop button does), while the API works it waits, anything else on show is dismissed.
  */
 export function closeSurface(voice) {
   const kind = surfaceKind(voice);
-  if (kind === "listening") voice.stopListening();
+  if (kind === "listening") voice.cancel();
   // A read-back is answered with its own buttons, not by a tap beside it.
   else if (kind !== null && kind !== "thinking" && kind !== "held") voice.dismiss();
 }

@@ -8,7 +8,7 @@ Owner: **W** Wilson, **B** Biswa, **C** Claude can do it on request.
 | # | Do | Why | Owner |
 |---|---|---|---|
 | 1 | Set `RATE_LIMIT_FACTOR` empty or `1` in `infra/gcp/deploy.env`, then `npm run deploy:gcp -- service` | The test link runs every limit 10 times higher (sign-ups 100 an hour, 400 sentences a minute per user). Public needs 10 sign-ups an hour per address, 40 sentences a minute | W |
-| 2 | **Done 29 Nov:** the OTP is no longer in the reply; it goes to the server log (`docs/architecture/api_completion.md` section 33). Testers use the seeded logins the team keeps privately; real OTP delivery (SMS) is left for later by decision | Anyone could create an account for any number | later |
+| 2 | **Done 29 Nov:** the OTP is no longer in the reply and never in the log (`docs/architecture/api_completion.md` section 33), so with `SHOW_OTP=false` nobody can read a sign-up code: new sign-ups need real OTP delivery (SMS), left for later by decision. Testers use the seeded logins the team keeps privately | Anyone could create an account for any number | later |
 | 3 | The seeded logins (kept privately, not in the repo) are the way in for testers and judges. Before a truly public launch, remove them or change their OTPs, and add real OTP delivery | Published OTPs let anyone in | W |
 | 4 | Confirm `TRUST_PROXY=true` is set on Cloud Run | Without it every visitor shares one sign-up and login limit | C |
 | 5 | Set `CORS_ORIGINS` only if the web app is ever served from another origin. One container serving both needs none | An open origin list lets other sites call the API from a browser | C |

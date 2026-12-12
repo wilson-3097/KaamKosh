@@ -3,47 +3,17 @@
 // the still blocks of a loading page. Styles are lifted from en-imran-jobs, en-empty-jobs,
 // en-imran-job and en-imran-pending.
 
-import { Link } from "react-router-dom";
-import { Tip } from "@/components/ts/HelpTip.jsx";
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MCard } from "@/components/ts/m/MCard.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { SERIF, TONE } from "@/components/ts/tokens.js";
+import { DISPLAY, TONE } from "@/components/ts/tokens.js";
 import { owedOf } from "@/data/derive.js";
-import { PAY_TIP } from "@/features/jobs/payTip.js";
 import { usePick, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
-import ProfitLine from "../ProfitLine.jsx";
 
-// en-imran-jobs: the day heading of a card.
-const DAY_HEAD = { fontSize: "16px", fontWeight: "600", color: "var(--ink-muted)" };
-// en-imran-jobs: the first row of a card, and the rows after it (the same with a top rule).
-const ROW = {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  padding: "12px 0",
-  textDecoration: "none",
-  color: "var(--ink)",
-};
-const ROW_NEXT = {
-  display: "flex",
-  alignItems: "center",
-  gap: "12px",
-  padding: "12px 0",
-  borderTop: "1px solid var(--line)",
-  textDecoration: "none",
-  color: "var(--ink)",
-};
-// Not drawn: the row of the job that was just saved, while its reply is open.
-const ROW_SAVED = {
-  background: "var(--primary-soft)",
-  margin: "0 -8px",
-  padding: "12px 8px",
-  borderRadius: "8px",
-};
 const ROW_TEXT = {
   flex: "1",
   minWidth: "0",
@@ -51,17 +21,6 @@ const ROW_TEXT = {
   flexDirection: "column",
   gap: "2px",
 };
-const ROW_TITLE = { fontSize: "16px", fontWeight: "600" };
-const ROW_WORK = {
-  fontSize: "16px",
-  color: "var(--ink-muted)",
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-};
-const ROW_SIDE = { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" };
-// The amount with its payment icon right beside it (owner, 30 Nov: icons, not word badges).
-const ROW_MONEY = { display: "inline-flex", alignItems: "center", gap: "6px" };
 const ROW_AMOUNT = {
   fontSize: "17px",
   fontWeight: "600",
@@ -93,7 +52,7 @@ const EMPTY_DISC = {
   border: "1px solid var(--line)",
 };
 const EMPTY_TITLE = {
-  fontFamily: SERIF,
+  fontFamily: DISPLAY,
   fontSize: "32px",
   lineHeight: "36px",
   color: "var(--ink-display)",
@@ -176,56 +135,18 @@ export function PayIcon({ payment, size = 16 }) {
       />
     );
   return (
-    <Tip text={t(PAY_TIP[payment])} role="img" aria-label={label} data-pay={payment}>
-      {glyph}
-    </Tip>
-  );
-}
-
-/** One day: its heading and the rows under it (en-imran-jobs). */
-export function DayCard({ label, children }) {
-  return (
-    <MCard pad="16" gap="4">
-      {label ? <div style={DAY_HEAD}>{label}</div> : null}
-      {children}
-    </MCard>
-  );
-}
-
-/** One job of the list: customer, the work line, the amount and its payment icon. Opens the job. */
-export function JobRow({ job, first = false, saved = false }) {
-  const t = useT();
-  const pick = usePick();
-  const work = pick.line(job.work);
-  const showAmount = job.total > 0 || job.payment;
-  const look = first ? ROW : ROW_NEXT;
-  return (
-    <Link
-      to={`/jobs/${job.id}`}
-      data-job={job.id}
-      data-saved={saved ? "true" : undefined}
-      style={saved ? { ...look, ...ROW_SAVED } : look}
+    <span
+      role="img"
+      aria-label={label}
+      data-pay={payment}
+      style={{ display: "inline-flex", flex: "none" }}
     >
-      <div style={ROW_TEXT}>
-        <span style={ROW_TITLE}>{job.customer || t("reply.noCustomer")}</span>
-        {work ? <span style={ROW_WORK}>{work}</span> : null}
-      </div>
-      <div style={ROW_SIDE}>
-        {showAmount ? (
-          <span style={ROW_MONEY}>
-            <span style={ROW_AMOUNT}>{money(job.total)}</span>
-            <PayIcon payment={payOf(job)} />
-          </span>
-        ) : (
-          <PayIcon payment={payOf(job)} />
-        )}
-        <ProfitLine job={job} />
-      </div>
-    </Link>
+      {glyph}
+    </span>
   );
 }
 
-/** Nothing saved yet (en-empty-jobs). */
+/** Nothing saved yet: the title and the example. The hold-to-speak bar is the page's dock. */
 export function EmptyStatePanel() {
   const t = useT();
   return (
@@ -233,8 +154,8 @@ export function EmptyStatePanel() {
       <span style={EMPTY_DISC}>
         <Icon name="mic" size={32} stroke="var(--primary-text)" strokeWidth={1.75} />
       </span>
-      <div style={EMPTY_TITLE}>{t("m.solo.emptyTitle")}</div>
-      <p style={EMPTY_LINE}>{t("m.solo.emptyLine")}</p>
+      <div style={EMPTY_TITLE}>{t("r3.jobs.emptyTitle")}</div>
+      <p style={EMPTY_LINE}>{t("r3.jobs.emptyHint")}</p>
     </div>
   );
 }
@@ -298,7 +219,7 @@ export function LoadFailed({ error, onRetry }) {
   return (
     <div style={FAILED}>
       <MErrorLine icon={network ? "wifi-off" : "triangle-alert"}>
-        {network ? t("err.network") : t("err.notLoaded")}
+        {t(loadFailedKey(error))}
       </MErrorLine>
       <MButton variant="secondary" size="56" onClick={onRetry}>
         {t("action.retry")}

@@ -2,6 +2,7 @@
 // answers also draw: the bar table, the legend and twin-bar chart, and the still blocks and the
 // failure line of the undrawn states. Pure helpers for the month arithmetic live here too.
 
+import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WBarCell, WLegend, WTwinBarChart } from "@/components/ts/w/WBars.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
@@ -46,17 +47,18 @@ export function monthKeys(current, oldest) {
 }
 
 const NAME = { fontWeight: "500" };
-const COUNT = { color: "var(--ink-muted)" };
+const COUNT = { color: "var(--ink-muted)", whiteSpace: "nowrap" };
 
 /**
  * The three-column table of Work by type, Regular customers, Jobs by technician and the table
  * answers of Ask. head: the three column words; rows: [{ key, label, count, value, pct }] with
- * count and value ready-made text and pct the share of the largest value (0 to 100).
+ * count and value ready-made text and pct the share of the largest value (0 to 100). minWidth: a
+ * WTable width (300 fits a narrow card).
  */
-export function BarTable({ label, head, rows }) {
+export function BarTable({ label, head, rows, minWidth = 420 }) {
   return (
     <WTableFrame>
-      <WTable minWidth={420} label={label}>
+      <WTable minWidth={minWidth} label={label}>
         <WTHead>
           <WTh>{head[0]}</WTh>
           <WTh>{head[1]}</WTh>
@@ -151,11 +153,11 @@ export function ErrorLine({ children }) {
 }
 
 /** "Could not load this." and a secondary Retry. */
-export function LoadFailed({ onRetry, busy }) {
+export function LoadFailed({ error, onRetry, busy }) {
   const t = useT();
   return (
     <div style={FAILED}>
-      <ErrorLine>{t("err.notLoaded")}</ErrorLine>
+      <ErrorLine>{t(loadFailedKey(error))}</ErrorLine>
       <WButton variant="secondary" size={32} busy={busy} onClick={onRetry}>
         {t("action.retry")}
       </WButton>

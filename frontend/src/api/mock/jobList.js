@@ -50,10 +50,12 @@ export function labelsOf(job, now) {
 const byNewest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.id - a.id);
 
 /** Whether a row belongs to a tab. */
-function inTab(job, tab, today, me) {
+function inTab(job, tab, today) {
   switch (tab) {
     case "open":
       return job.status !== "completed";
+    case "finished":
+      return job.status === "completed";
     case "new":
     case "in_progress":
     case "waiting_parts":
@@ -66,8 +68,6 @@ function inTab(job, tab, today, me) {
       return job.due_amount > 0 && (job.status === "completed" || job.payment === "pending");
     case "this_week":
       return dayDiff(job.at, new Date(`${today}T05:30:00Z`)) >= -6;
-    case "mine":
-      return job.status !== "completed" && job.assignee === me;
     default:
       return true;
   }
@@ -138,7 +138,7 @@ export function jobList(db, shop, at, filters) {
     labels: labelsOf(job, at.now),
   }));
   const counts = Object.fromEntries(
-    TABS.map((tab) => [tab, all.filter((job) => inTab(job, tab, at.today, at.userName)).length]),
+    TABS.map((tab) => [tab, all.filter((job) => inTab(job, tab, at.today)).length]),
   );
   const words = String(f.q ?? "")
     .toLowerCase()
@@ -151,7 +151,7 @@ export function jobList(db, shop, at, filters) {
       : [null, null];
 
   const rows = all.filter((job) => {
-    if (f.tab && !inTab(job, f.tab, at.today, at.userName)) return false;
+    if (f.tab && !inTab(job, f.tab, at.today)) return false;
     if (words.length > 0 && !words.every((word) => textOf(job).includes(word))) return false;
     if (f.status?.length > 0 && !f.status.includes(job.status)) return false;
     if (f.payment) {
@@ -162,10 +162,9 @@ export function jobList(db, shop, at, filters) {
       if (f.payment === "due" && !(job.due_amount > 0)) return false;
     }
     if (f.assignee) {
-      const name = f.assignee === "me" ? at.userName : f.assignee;
       if (f.assignee === "none") {
         if (job.assignee) return false;
-      } else if ((job.assignee ?? "").toLowerCase() !== String(name).toLowerCase()) {
+      } else if ((job.assignee ?? "").toLowerCase() !== String(f.assignee).toLowerCase()) {
         return false;
       }
     }

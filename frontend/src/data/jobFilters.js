@@ -31,7 +31,6 @@ export const ROWS = [
   "status",
   "payment",
   "assignee",
-  "mine",
   "customer",
   "when",
   "amount",
@@ -42,16 +41,17 @@ export const ROWS = [
 
 /**
  * The rows a person may use.
- * - A technician: Status, When, and "Mine only" (money and customer records are the manager's).
+ * - A technician: Status and When (money and customer records are the manager's; their list is
+ *   already only the jobs they are involved in, so there is no "Mine only").
  * - A solo worker: no Assigned to, no Waiting for my OK (they have nobody to give a job to and
  *   nobody to confirm).
- * - A manager: every row except "mine" (the manager has Assigned to).
+ * - A manager: every row.
  * @param {{ role?: string }} who `me.user.role`: "manager" | "technician" | "solo"
  * @returns {string[]}
  */
 export function rowsFor(who) {
   const role = who?.role;
-  if (role === "technician") return ["status", "when", "mine"];
+  if (role === "technician") return ["status", "when"];
   if (role === "solo") {
     return ["payment", "customer", "when", "amount", "repeat", "sort"];
   }
@@ -73,7 +73,6 @@ const KEYS_OF_ROW = {
   status: ["status"],
   payment: ["payment"],
   assignee: ["assignee"],
-  mine: ["assignee"],
   customer: ["customer_id"],
   when: ["period", "from", "to"],
   amount: ["min_amount", "max_amount"],
@@ -151,13 +150,17 @@ export function allowedFor(filters, who) {
   const keep = new Set(["tab", "q"]);
   for (const row of rows) for (const key of KEYS_OF_ROW[row]) keep.add(key);
   for (const key of Object.keys(out)) if (!keep.has(key)) delete out[key];
-  if (who?.role === "technician" && out.assignee !== "me") delete out.assignee;
+  if (who?.role === "technician") {
+    delete out.assignee;
+    // a technician's tabs are Open, Finished and All (no tab)
+    if (out.tab !== "open" && out.tab !== "finished") delete out.tab;
+  }
   return out;
 }
 
 /**
  * One chip per active row.
- * - `id`: the row ("status", "payment", "assignee", "mine", "customer", "when", "amount", "repeat",
+ * - `id`: the row ("status", "payment", "assignee", "customer", "when", "amount", "repeat",
  *   "confirmed", "sort").
  * - `labelKey`: the strings key of the row's name ("filter.payment" = "Payment").
  * - `valueKeys`: strings keys of the value words ("filter.payment.due" = "still owed"), to join
@@ -168,9 +171,8 @@ export function allowedFor(filters, who) {
  *
  * Sort is a chip too ("Sort: most owed") and counts as an active filter, as the design draws it.
  * @param {import("@/api/filters.js").JobFilters} filters
- * @param {{ role?: string }} [who] the role, to name "Mine only" for a technician
  */
-export function activeChips(filters, who) {
+export function activeChips(filters) {
   const f = cleanFilters(filters);
   const chips = [];
   const chip = (id, extra, drop) =>
@@ -191,11 +193,11 @@ export function activeChips(filters, who) {
     chip("payment", { valueKeys: [`filter.payment.${f.payment}`] }, ["payment"]);
   }
   if (f.assignee) {
-    const named = f.assignee !== "me" && f.assignee !== "none";
-    const id = who?.role === "technician" ? "mine" : "assignee";
-    chip(id, named ? { text: f.assignee } : { valueKeys: [`filter.assignee.${f.assignee}`] }, [
+    chip(
       "assignee",
-    ]);
+      f.assignee === "none" ? { valueKeys: ["filter.assignee.none"] } : { text: f.assignee },
+      ["assignee"],
+    );
   }
   if (f.customer_id !== undefined) {
     chip("customer", { args: { customer_id: f.customer_id } }, ["customer_id"]);

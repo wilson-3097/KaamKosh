@@ -1,6 +1,7 @@
 // What the customer page draws out of `api.customer(id)`, shared by the phone and the web page.
 // Nothing here is composed text: words come from strings, lines from the server.
 
+import { isOwed, owedOf as jobOwedOf } from "@/data/derive.js";
 import { pickLine } from "@/i18n/index.jsx";
 import { clock24, dayDiff, dayLabel, weekdayDate } from "@/lib/format.js";
 
@@ -73,9 +74,40 @@ export function remindJob(jobs) {
   );
 }
 
-/** The server's stats.pending counts a job marked received with nothing paid as owed; the app counts by payment. */
+/** What the jobs owe: the one rule of derive.owedOf, over the jobs that are owed. */
 export function owedOf(jobs) {
-  return (jobs ?? [])
-    .filter((job) => job.payment !== "received")
-    .reduce((sum, job) => sum + (job.due_amount ?? job.total ?? 0), 0);
+  return (jobs ?? []).filter(isOwed).reduce((sum, job) => sum + jobOwedOf(job), 0);
+}
+
+/**
+ * The best and worst job by profit, from the jobs that have a cost. Needs two such jobs to compare;
+ * `worst` is set only when it is a loss.
+ */
+export function bestWorst(jobs) {
+  const costed = (jobs ?? []).filter((job) => job.cost > 0 && typeof job.profit === "number");
+  if (costed.length < 2) return { best: null, worst: null };
+  const best = costed.reduce((a, b) => (b.profit > a.profit ? b : a));
+  const worst = costed.reduce((a, b) => (b.profit < a.profit ? b : a));
+  return { best, worst: worst.profit < 0 ? worst : null };
+}
+
+const WARN = { bg: "var(--warning-soft)", fg: "var(--warning-text)" };
+const GOOD = { bg: "var(--ok-soft)", fg: "var(--ok)" };
+const BAD = { bg: "var(--danger-soft)", fg: "var(--danger-text)" };
+
+/**
+ * The state word of a job's money: `{ key, tone }` (string keys, a colour pair), or null with no bill.
+ * Paid is green, owed amber, owed and late red. The colour always comes with the word.
+ */
+export function payState(job) {
+  if (!(job.total > 0)) return null;
+  if (job.payment === "received" || !(job.due_amount > 0)) {
+    return { key: "pay.received", tone: GOOD };
+  }
+  if (job.overdue) return { key: "status.late", tone: BAD };
+  const part = job.payment === "partial";
+  return {
+    key: part ? "pay.partial" : "pay.pending",
+    tone: WARN,
+  };
 }

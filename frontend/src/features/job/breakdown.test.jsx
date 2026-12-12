@@ -93,8 +93,6 @@ const BOTH = {
   ],
 };
 
-const cells = (row) => [...row.querySelectorAll("td")].map((c) => c.textContent);
-
 describe("breakdownModel", () => {
   it("shows when a cost is said by task, and draws the Charged column only when a task has a price", () => {
     expect(breakdownModel(COSTS)).toMatchObject({
@@ -120,57 +118,31 @@ describe("breakdownModel", () => {
   });
 });
 
-describe("web bill", () => {
-  const table = (container) => container.querySelector('[data-part="breakdown"]');
-  const heads = (container) =>
-    [...table(container).querySelectorAll("th")].map((h) => h.textContent);
-  const body = (container) => [...table(container).querySelectorAll("tbody tr")].map(cells);
-  const profit = (container) => container.querySelector('[data-part="profit"]').textContent;
+describe("web bill (the receipt)", () => {
+  const lines = (container) =>
+    [...container.querySelectorAll('[data-row="line"]')].map((r) => r.textContent);
+  const spine = (container) => container.querySelector('[data-part="spine"]').style.background;
 
-  it("always draws Task | Charged | Cost, the tasks, a Total row, and the Profit line", () => {
+  it("draws one line per task with its charge, and never a cost", () => {
     const { container } = show(<WebBill detail={COSTS} />);
-    expect(heads(container)).toEqual(["Task", "Charged", "Cost"]);
-    expect(body(container)).toEqual([
-      ["fan", "–", "₹500"],
-      ["TV", "–", "₹1,000"],
-      ["mixer", "–", "₹100"],
-      ["Total", "₹2,000", "₹1,600"],
-    ]);
-    expect(profit(container)).toBe("Profit ₹400Cost ₹1,600Charged ₹2,000");
+    expect(lines(container)).toEqual(["1fan–", "2TV–", "3mixer–"]);
+    expect(container.textContent).not.toContain("Cost");
+    expect(container.textContent).toContain("Total₹2,000");
+    expect(container.textContent).toContain("Left to pay₹2,000");
   });
 
-  it("draws the prices and costs of each task, with the bill in the Total row", () => {
+  it("draws the prices of each task and the money rows", () => {
     const { container } = show(<WebBill detail={BOTH} />);
-    expect(body(container)).toEqual([
-      ["fan", "₹800", "₹300"],
-      ["TV", "₹1,200", "₹400"],
-      ["Total", "₹2,000", "₹700"],
-    ]);
-    expect(profit(container)).toContain("Profit ₹1,300");
+    expect(lines(container)).toEqual(["1fan₹800", "2TV₹1,200"]);
+    expect(container.textContent).toContain("Total₹2,000");
   });
 
-  it("says Loss, not Profit, when the charge is below the cost", () => {
-    const { container } = show(
-      <WebBill detail={{ ...COSTS, job: { ...COSTS.job, total: 1500, profit: -100 } }} />,
-    );
-    expect(profit(container)).toContain("Loss ₹100");
-    expect(container.querySelector('[data-part="profit"] span').style.color).toContain("danger");
+  it("builds the rows from the items when no breakdown came", () => {
+    const { container } = show(<WebBill detail={{ ...BOTH, breakdown: [] }} />);
+    expect(lines(container)).toEqual(["1fan₹800", "2TV₹1,200"]);
   });
 
-  it("builds the rows from the items when no breakdown came, a lone cost on the Total row", () => {
-    const { container } = show(
-      <WebBill detail={{ ...BOTH, breakdown: [], job: { ...BOTH.job, cost: 0, profit: null } }} />,
-    );
-    expect(body(container)).toEqual([
-      ["fan", "₹800", "–"],
-      ["TV", "₹1,200", "–"],
-      ["Total", "₹2,000", "–"],
-    ]);
-    // no cost said: the profit is the whole charge, with a quiet note
-    expect(profit(container)).toBe("Profit ₹2,000Cost –Charged ₹2,000No cost said");
-  });
-
-  it("makes one row of the work and the total for a job with one amount and no cost", () => {
+  it("makes one line of the work and the total for a job with one amount", () => {
     const one = {
       job: {
         id: 9,
@@ -180,8 +152,6 @@ describe("web bill", () => {
         due_amount: 700,
         payment: "pending",
         work: { en: "Fan repair", hi: "पंखा" },
-        cost: 0,
-        profit: null,
       },
       items: [],
       breakdown: [],
@@ -189,23 +159,24 @@ describe("web bill", () => {
       timeline: [],
     };
     const { container } = show(<WebBill detail={one} />);
-    expect(body(container)).toEqual([
-      ["Fan repair", "₹700", "–"],
-      ["Total", "₹700", "–"],
-    ]);
-    expect(profit(container)).toContain("Profit ₹700");
-    expect(profit(container)).toContain("No cost said");
+    expect(lines(container)).toEqual(["1Fan repair₹700"]);
   });
 
-  it("puts a parts cost on the one row", () => {
-    const one = {
-      job: { id: 9, status: "completed", total: 700, work: "Fan repair", cost: 200, profit: 500 },
-      items: [],
-      breakdown: [],
-    };
-    const { container } = show(<WebBill detail={one} />);
-    expect(body(container)[0]).toEqual(["Fan repair", "₹700", "₹200"]);
-    expect(profit(container)).toBe("Profit ₹500Cost ₹200Charged ₹700");
+  it("colours the spine by the money state, never black", () => {
+    const pending = show(<WebBill detail={COSTS} />);
+    expect(spine(pending.container)).toBe("var(--warn)");
+    pending.unmount();
+    const paid = show(
+      <WebBill detail={{ ...COSTS, job: { ...COSTS.job, paid: 2000, due_amount: 0 } }} />,
+    );
+    expect(spine(paid.container)).toBe("var(--ok)");
+    expect(paid.container.textContent).toContain("Received in full");
+    paid.unmount();
+    const late = show(<WebBill detail={{ ...COSTS, job: { ...COSTS.job, overdue: true } }} />);
+    expect(spine(late.container)).toBe("var(--verm)");
+    late.unmount();
+    const none = show(<WebBill detail={{ ...COSTS, job: { ...COSTS.job, total: 0 } }} />);
+    expect(spine(none.container)).toBe("var(--paper-3)");
   });
 });
 
@@ -270,10 +241,10 @@ describe("mobile bill", () => {
 });
 
 describe("in Hindi", () => {
-  it("names the columns in Hindi", () => {
+  it("names the receipt columns and the bill-to line in Hindi", () => {
     const { container } = show(<WebBill detail={BOTH} />, "hi");
-    expect(
-      [...container.querySelectorAll('[data-part="breakdown"] th')].map((h) => h.textContent),
-    ).toEqual(["काम", "बिल", "लागत"]);
+    expect(container.textContent).toContain("काम");
+    expect(container.textContent).toContain("रकम");
+    expect(container.textContent).toContain("Bill किसे");
   });
 });

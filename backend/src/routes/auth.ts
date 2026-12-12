@@ -1,19 +1,22 @@
 // kn, bn, ta: draft, needs native review.
 // Login, me, logout, and the token hook every other route uses (design section 9).
 
-import { randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { Line } from "@kaamkosh/shared/strings";
 import { TRADES } from "@kaamkosh/shared/trades";
 import type { Feature, LoginRequest, LoginResponse, Me } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
 import {
+  dailyCaps,
   FEATURES,
   LIMITS,
   LOGIN_TRIES,
   LOGIN_WINDOW_MS,
   PUBLISHED_PHONES,
+  SESSION_MAX_DAYS,
   SIGNUP_OTP_DIGITS,
+  showOtp,
 } from "../config.ts";
 import { ApiException, badRequest, noSession, notFound } from "../errors.ts";
 import { modeFor } from "../mode.ts";
@@ -34,6 +37,15 @@ export function normaliseMobile(raw: string): string | null {
   if (s.startsWith("+91")) s = s.slice(3);
   else if (s.startsWith("0")) s = s.slice(1);
   return /^\d{10}$/.test(s) ? s : null;
+}
+
+/** sha256 of a session token, in hex: what a hashed session row holds as its id. */
+export const sessionIdOf = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Whether two codes are equal, compared in constant time over their SHA-256 digests (so the lengths need not match). */
+export function sameCode(a: string, b: string): boolean {
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(a), digest(b));
 }
 
 const LAST_SEEN_EVERY_MS = 60_000;
@@ -128,10 +140,10 @@ export async function openSession(deps: Deps, userId: number): Promise<LoginResp
   if (!user) throw noSession();
   const token = randomBytes(32).toString("base64url");
   const at = deps.now().toISOString();
-  // shortcut: the token is stored as it is, as design 9 says; hash it before real customer data.
+  // Only the hash is stored (hashed = true); the raw token goes to the client alone.
   await deps.db.query(
-    "INSERT INTO session (id, user_id, created_at, last_seen_at) VALUES ($1, $2, $3, $3)",
-    [token, user.id, at],
+    "INSERT INTO session (id, user_id, created_at, last_seen_at, hashed) VALUES ($1, $2, $3, $3, true)",
+    [sessionIdOf(token), user.id, at],
   );
   return { ...(await meOf(deps, user)), token };
 }
@@ -189,7 +201,7 @@ export function takeAll(reply: FastifyReply, takes: [Take, string][]): () => voi
   };
 }
 
-/** LOGIN_LIMITS=off (the public link): login and sign-up never refuse; the API limits guard the keys instead. */
+/** LOGIN_LIMITS=off (the public link): login and sign-up never refuse; the API limits guard the keys instead; team-code guesses stay capped per address. */
 export const loginLimit = (env: Deps["env"], take: Take): Take =>
   env.LOGIN_LIMITS === "off" ? () => () => {} : take;
 
@@ -197,19 +209,47 @@ export const loginLimit = (env: Deps["env"], take: Take): Take =>
 export const limiterOf = (now: () => Date, [tries, windowMs]: readonly [number, number]) =>
   triesLimiter(now, tries, windowMs);
 
-export type AuthHook = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+const authCeilings = new WeakMap<Deps, Take>();
+/** One generous per-address ceiling for /api/login, /api/login/otp and /api/signup*, shared by auth and sign-up.
+ * LOGIN_LIMITS=off does not lift it: with the short-window limits off it is the only limit those paths have. */
+export function authCeiling(deps: Deps): Take {
+  let take = authCeilings.get(deps);
+  if (!take) {
+    take = limiterOf(deps.now, LIMITS.authAddress);
+    authCeilings.set(deps, take);
+  }
+  return take;
+}
 
-export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: AuthHook } {
+export type AuthHook = (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+export type AuthOf = (token: string) => Promise<Auth | null>;
+
+export type DayCaps = { dayAddress: Take; dayAll: Take };
+
+export function registerAuth(
+  app: FastifyInstance,
+  deps: Deps,
+): { authHook: AuthHook; authOf: AuthOf; daySignup: DayCaps } {
   const { db, now } = deps;
   app.decorateRequest("auth", null as never); // set by the token hook
   const take = loginLimit(deps.env, triesLimiter(now));
-  const takeNumber = loginLimit(deps.env, limiterOf(now, LIMITS.numberWrong));
+  // Taken only when the OTP hint is hidden (SHOW_OTP hidden): the 6-digit OTP must not be guessable without end then.
+  // Not lifted by LOGIN_LIMITS=off (its short-window limits are off; this cap and the daily sign-up caps stay on).
+  // With the OTP shown to anyone, the cap stops no guessing and only lets an attacker lock a real account, so it is off.
+  // Published demo numbers are exempt in all cases where it is taken (/api/login).
+  const takeNumber = limiterOf(now, LIMITS.numberWrong);
+  // Daily sign-up ceilings that LOGIN_LIMITS=off does not lift: accounts and rows are not free, and a script would
+  // otherwise mint accounts (each with fresh quotas) without end. Generous for judges behind one shared address.
+  // Shared by /api/signup and by the account made from the login screen.
+  const caps = dailyCaps(deps.env);
+  const daySignup: DayCaps = {
+    dayAddress: limiterOf(now, [caps.signupAddressDay, 86_400_000]),
+    dayAll: limiterOf(now, [caps.signupAllDay, 86_400_000]),
+  };
   const takeAddress = loginLimit(deps.env, limiterOf(now, LIMITS.addressWrong));
 
-  const authHook: AuthHook = async (req) => {
-    const header = req.headers.authorization;
-    const match = typeof header === "string" ? /^Bearer (\S+)$/.exec(header) : null;
-    if (!match) throw noSession();
+  /** The signed-in user behind a session token, or null. Also used where no Authorization header can be sent (a WebSocket). */
+  const authOf = async (token: string): Promise<Auth | null> => {
     const rows = await db.query<{
       id: string;
       user_id: number;
@@ -217,21 +257,29 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       role: Role;
       name: string;
       last_seen_at: string;
+      created_at: string;
     }>(
-      `SELECT s.id, s.user_id, s.last_seen_at, u.shop_id, u.role, u.name
-         FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.id = $1`,
-      [match[1]],
+      // Two separate branches, never "id IN (hash, token)": a stolen hash presented as the token must not match a
+      // hashed row. A row without the flag is an old one (or one the old revision made) whose id is the raw token.
+      `SELECT s.id, s.user_id, s.last_seen_at, s.created_at, u.shop_id, u.role, u.name
+         FROM session s JOIN "user" u ON u.id = s.user_id
+        WHERE (s.id = $1 AND s.hashed) OR (s.id = $2 AND NOT s.hashed)`,
+      [sessionIdOf(token), token],
     );
     const row = rows[0];
-    if (!row) throw noSession();
+    if (!row) return null;
     const at = now();
+    if (at.getTime() - new Date(row.created_at).getTime() > SESSION_MAX_DAYS * 86_400_000) {
+      await db.query("DELETE FROM session WHERE id = $1", [row.id]);
+      return null;
+    }
     if (at.getTime() - new Date(row.last_seen_at).getTime() > LAST_SEEN_EVERY_MS) {
       await db.query("UPDATE session SET last_seen_at = $2 WHERE id = $1", [
         row.id,
         at.toISOString(),
       ]);
     }
-    req.auth = {
+    return {
       sessionId: row.id,
       userId: row.user_id,
       shopId: row.shop_id,
@@ -240,17 +288,26 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     };
   };
 
+  const authHook: AuthHook = async (req) => {
+    const header = req.headers.authorization;
+    const match = typeof header === "string" ? /^Bearer (\S+)$/.exec(header) : null;
+    const auth = match?.[1] ? await authOf(match[1]) : null;
+    if (!auth) throw noSession();
+    req.auth = auth;
+  };
+
   // No SMS exists, so the OTP is shown on the login screen: the person types the code they are shown. It is the
   // account's own code (a signed-up person's, or a seeded one), so what is typed is still checked by /api/login.
   // SHOW_OTP=false switches the hint off.
-  const takeHint = loginLimit(deps.env, triesLimiter(now, 120, 60 * 60_000));
+  const takeHint = loginLimit(deps.env, triesLimiter(now, 600, 60 * 60_000));
   app.post("/api/login/otp", async (req, reply) => {
+    authCeiling(deps)(req.ip, reply);
     const body = req.body as { mobile?: unknown } | null;
     if (typeof body?.mobile !== "string") throw badRequest();
     const mobile = normaliseMobile(body.mobile);
     if (!mobile) throw badRequest();
     takeHint(req.ip, reply);
-    if (deps.env.SHOW_OTP === "false") throw notFound();
+    if (!showOtp(deps.env)) throw notFound();
     const user = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
     if (user && user.otp !== null) {
       // An account made from this screen that nobody has logged in to yet (the first look was lost on the way) is
@@ -267,6 +324,11 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
       };
     }
     if (user || !FEATURES.includes("signup")) throw notFound();
+    // Same daily ceilings as /api/signup, whatever LOGIN_LIMITS says (over: 429 slow_down, as sign-up answers).
+    takeAll(reply, [
+      [daySignup.dayAll, "all"],
+      [daySignup.dayAddress, req.ip],
+    ]);
     // A new number typed on the login screen: a solo shop of one, with a pretend OTP kept on the account, so the
     // next login finds the same code. The name is a placeholder the person can change on their profile.
     const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
@@ -299,24 +361,39 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
   });
 
   app.post("/api/login", async (req, reply) => {
+    authCeiling(deps)(req.ip, reply);
     const body = req.body as Partial<LoginRequest> | null;
     if (!body || typeof body.mobile !== "string" || typeof body.otp !== "string")
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
     // Wrong tries count per (number, address), per address and per number whatever the address. A number that is
-    // no number is one key per address, so junk cannot fill the counters.
+    // no number is one key per address, so junk cannot fill the counters; the per-number count is taken only for a
+    // number that has an account, so junk numbers cannot fill its table either.
     const giveBack = takeAll(reply, [
       [takeAddress, req.ip],
       [take, `${mobile ?? "?"}|${req.ip}`],
-      ...(mobile && !PUBLISHED_PHONES.has(mobile) ? [[takeNumber, mobile] as [Take, string]] : []),
     ]);
     const user = mobile
       ? (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]
       : undefined;
-    if (!user || user.otp === null || user.otp !== body.otp.trim())
+    let giveBackAll = giveBack;
+    if (user && mobile && !showOtp(deps.env) && !PUBLISHED_PHONES.has(mobile)) {
+      let backNumber: () => void;
+      try {
+        backNumber = takeNumber(mobile, reply);
+      } catch (err) {
+        giveBack();
+        throw err;
+      }
+      giveBackAll = () => {
+        giveBack();
+        backNumber();
+      };
+    }
+    if (!user || user.otp === null || !sameCode(user.otp, body.otp.trim()))
       throw new ApiException(401, "bad_login");
-    // A right try gives its slot back: only wrong tries count (plan decision 4).
-    giveBack();
+    // A right try gives its slots back: only wrong tries count (plan decision 4).
+    giveBackAll();
     return openSession(deps, user.id);
   });
 
@@ -331,5 +408,5 @@ export function registerAuth(app: FastifyInstance, deps: Deps): { authHook: Auth
     return reply.code(204).send();
   });
 
-  return { authHook };
+  return { authHook, authOf, daySignup };
 }

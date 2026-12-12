@@ -16,7 +16,7 @@ import ThinkingSheet from "./ThinkingSheet.jsx";
  * stays open from the mic explainer through listening and saving; only its inside changes. A
  * question and an answer open in it too. The read-back and a short reply do not: they are VoiceNote's,
  * above the mic row, and come here only as the full view that Details asks for (see phoneSurface).
- * A scrim tap stops AND sends while listening, closes a reply, and does nothing while the mic is
+ * A scrim tap throws a listening turn away (the Stop button sends), closes a reply, and does nothing while the mic is
  * being asked for or the answer is on its way.
  */
 export default function VoiceOverlay() {
@@ -30,7 +30,8 @@ export default function VoiceOverlay() {
   const column = useColumnHost();
   const kind = surfaceKind(voice);
   const inLoop = kind === "permission" || kind === "listening" || kind === "thinking";
-  if (phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return null;
+  // The hands-free card draws this wake-word turn.
+  if (voice.handsTurn || phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return null;
 
   const team = voice._team ?? sessionTeam;
   const fixed = kind === "permission" || kind === "thinking";
@@ -75,7 +76,11 @@ export default function VoiceOverlay() {
       scrimTap={fixed ? "none" : "close"}
       gap={pickerOpen ? "14px" : sheetGap(look, team)}
       labelledBy={pickerOpen ? "speech-lang-title" : TITLE_ID}
-      fallbackFocus={() => (column ?? document).querySelector("[data-dock-primary]")}
+      fallbackFocus={() =>
+        (column ?? document).querySelector(
+          "button[data-dock-primary], textarea[data-dock-primary], [data-dock-primary] button",
+        )
+      }
       scrimLabel={kind === "listening" ? t("shell.close") : undefined}
     >
       {inside}

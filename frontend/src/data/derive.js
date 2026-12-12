@@ -38,9 +38,8 @@ function matches(q, fields) {
 
 // ---- Money ------------------------------------------------------------------------------------
 
-/** What a not-fully-paid job still owes: the whole bill when nothing came, the balance when part did. */
-export const owedOf = (job) =>
-  job.payment === "partial" ? (job.due_amount ?? 0) : (job.total ?? 0);
+/** What a job still owes: the server's balance (due_amount), else the whole bill. */
+export const owedOf = (job) => job.due_amount ?? job.total ?? 0;
 
 /** Money is owed on this job: the server's one rule (`owed`); a job from an older reply falls back to its mark. */
 export const isOwed = (job) => job.owed ?? (job.payment === "pending" || job.payment === "partial");
@@ -53,6 +52,39 @@ export const isOwed = (job) => job.owed ?? (job.payment === "pending" || job.pay
 export function pendingOf(jobs) {
   const owing = (jobs ?? []).filter(isOwed).sort(newestFirst);
   return { jobs: owing, total: sum(owing, owedOf), count: owing.length };
+}
+
+/**
+ * The jobs cut into one row per customer (a job with no customer is a row of its own), newest
+ * row first. `bill` is the sum of the totals, `left` what is still owed, `oldestOwedDay` the
+ * India day of the oldest owing job (null when nothing is owed).
+ * @param {import("@/api/types.js").JobSummary[]} jobs
+ * @returns {{ key: string, customer_id: number | null, latest: import("@/api/types.js").JobSummary, jobs: import("@/api/types.js").JobSummary[], count: number, bill: number, left: number, oldestOwedDay: string | null }[]}
+ */
+export function groupByCustomer(jobs) {
+  const groups = new Map();
+  for (const job of jobs ?? []) {
+    const key = job.customer_id == null ? `job-${job.id}` : `customer-${job.customer_id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(job);
+  }
+  return [...groups]
+    .map(([key, list]) => {
+      const sorted = [...list].sort(newestFirst);
+      const owing = sorted.filter(isOwed);
+      const oldest = owing.at(-1);
+      return {
+        key,
+        customer_id: sorted[0].customer_id ?? null,
+        latest: sorted[0],
+        jobs: sorted,
+        count: sorted.length,
+        bill: sum(sorted, (job) => job.total ?? 0),
+        left: sum(owing, owedOf),
+        oldestOwedDay: oldest ? istDay(oldest.at) : null,
+      };
+    })
+    .sort((a, b) => newestFirst(a.latest, b.latest));
 }
 
 // ---- A solo worker's jobs ---------------------------------------------------------------------
@@ -162,11 +194,9 @@ export function boardColumns(jobs, now = new Date()) {
   }));
 }
 
-/** The open jobs that are with this person (assignment is information, not a lock). */
-export function withYou(jobs, me) {
-  const name = me?.user?.name ?? me?.name ?? null;
-  if (!name) return [];
-  return (jobs ?? []).filter((job) => isOpen(job) && job.assignee === name);
+/** The open jobs of a technician's list. The server sends a technician only the jobs they are involved in. */
+export function withYou(jobs) {
+  return (jobs ?? []).filter(isOpen);
 }
 
 // ---- One job ----------------------------------------------------------------------------------

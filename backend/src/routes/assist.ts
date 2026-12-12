@@ -155,7 +155,12 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
   app.get("/api/brief", { onRequest: authHook }, async (req): Promise<Brief> => {
     const { role, shopId } = req.auth;
     const today = istDay(deps.now());
-    const jobs = (await scoped(shopId).listJobs()).filter((j) => j.status !== "completed");
+    // a technician's brief covers only the jobs they are involved in
+    const mine =
+      role === "technician" ? await scoped(shopId).involvedJobIds(req.auth.userId) : null;
+    const jobs = (await scoped(shopId).listJobs()).filter(
+      (j) => j.status !== "completed" && (!mine || mine.has(j.id)),
+    );
     const dueToday = jobs.filter((j) => j.due === today).length;
     const late = jobs.filter((j) => j.overdue).length;
     const money = role !== "technician";
@@ -226,18 +231,21 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const monthStart = istDayStartUtc(
       Number(today.slice(8)) <= 7 ? addDays(today, -29) : `${today.slice(0, 7)}-01`,
     );
+    // a technician counts only the jobs they are involved in, never the whole shop
+    const mine = role === "technician" ? [...(await scoped(shopId).involvedJobIds(userId))] : null;
     const count = async (from: Date) => {
       const r = (
         await db.query<{ sentences: string; jobs: string; money: string | null }>(
           `SELECT (SELECT count(*) FROM job_update u JOIN job j ON j.id = u.job_id
                     WHERE j.shop_id = $1 AND u.created_at >= $2 AND u.deleted_at IS NULL
                       AND u.amount_kind IS DISTINCT FROM 'cost'
-                      AND ($3::boolean OR u.user_id = $4)) AS sentences,
-                  (SELECT count(*) FROM job WHERE shop_id = $1 AND created_at >= $2 AND deleted_at IS NULL) AS jobs,
+                      AND ($3::boolean OR u.user_id = $4) AND ($5::int[] IS NULL OR j.id = ANY($5))) AS sentences,
+                  (SELECT count(*) FROM job WHERE shop_id = $1 AND created_at >= $2 AND deleted_at IS NULL
+                      AND ($5::int[] IS NULL OR id = ANY($5))) AS jobs,
                   (SELECT sum(u.amount) FROM job_update u JOIN job j ON j.id = u.job_id
                     WHERE j.shop_id = $1 AND u.created_at >= $2 AND u.deleted_at IS NULL
-                      AND u.amount_kind = 'payment') AS money`,
-          [shopId, from, role !== "technician", userId],
+                      AND u.amount_kind = 'payment' AND u.payment = 'received' AND j.deleted_at IS NULL) AS money`,
+          [shopId, from, role !== "technician", userId, mine],
         )
       )[0];
       return {
@@ -271,7 +279,8 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     if (!Number.isInteger(id) || id < 1 || id > 2_000_000_000) throw notFound();
     const q = req.query as { kind?: string; lang?: string };
     const kind = q.kind === "remind" ? "remind" : "bill";
-    const lang = q.lang === "hi" ? "hi" : "en";
+    const lang =
+      q.lang === "hi" || q.lang === "kn" || q.lang === "bn" || q.lang === "ta" ? q.lang : "en";
     const shop = scoped(req.auth.shopId);
     const d = await shop.getJob(id);
     if (!d) throw notFound();
@@ -298,6 +307,47 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
       ...(j.paid > 0 ? [`मिले: ${inr(j.paid)}`] : []),
       `बाकी: ${inr(j.due_amount)}`,
     ].join("\n");
+    const L3 = {
+      kn: {
+        hello: "ನಮಸ್ಕಾರ",
+        remind: "ಕಡೆಯಿಂದ ಒಂದು ನೆನಪೋಲೆ.",
+        bill: "ನಿಂದ ನಿಮ್ಮ ಬಿಲ್.",
+        total: "ಒಟ್ಟು",
+        paid: "ಬಂದಿದೆ",
+        due: "ಬಾಕಿ",
+      },
+      bn: {
+        hello: "নমস্কার",
+        remind: "-এর পক্ষ থেকে একটি মনে করিয়ে দেওয়া।",
+        bill: "-এর বিল।",
+        total: "মোট",
+        paid: "পাওয়া গেছে",
+        due: "বাকি",
+      },
+      ta: {
+        hello: "வணக்கம்",
+        remind: " சார்பாக ஒரு நினைவூட்டல்.",
+        bill: " இலிருந்து உங்கள் பில்.",
+        total: "மொத்தம்",
+        paid: "வந்தது",
+        due: "பாக்கி",
+      },
+    } as const;
+    const three = Object.fromEntries(
+      (["kn", "bn", "ta"] as const).map((l) => {
+        const w = L3[l];
+        return [
+          l,
+          [
+            `${w.hello}${name ? ` ${name}` : ""}, ${info.name}${kind === "remind" ? w.remind : w.bill}`,
+            ...lines,
+            `${w.total}: ${inr(j.total)}`,
+            ...(j.paid > 0 ? [`${w.paid}: ${inr(j.paid)}`] : []),
+            `${w.due}: ${inr(j.due_amount)}`,
+          ].join("\n"),
+        ];
+      }),
+    ) as { kn: string; bn: string; ta: string };
     const all = (cust?.phone ?? "").replace(/\D/g, "");
     // an Indian mobile: ten digits starting 6 to 9, with an optional 91 or 0 in front; anything else is no phone
     const m = /^(?:91|0)?([6-9]\d{9})$/.exec(all);
@@ -306,11 +356,11 @@ export function registerAssist(app: FastifyInstance, deps: Deps, authHook: AuthH
     const upiOk = /^[\w.-]{2,}@[A-Za-z][\w.-]{1,}$/.test(upi) && j.due_amount > 0;
     return {
       kind,
-      text: { hi, en },
+      text: { hi, en, ...three },
       phone,
       wa_url:
         phone && !(kind === "remind" && j.due_amount === 0)
-          ? `https://wa.me/91${phone}?text=${encodeURIComponent(lang === "hi" ? hi : en)}`
+          ? `https://wa.me/91${phone}?text=${encodeURIComponent(lang === "en" ? en : lang === "hi" ? hi : three[lang])}`
           : null,
       upi_url: upiOk
         ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(info.name)}&am=${j.due_amount}&cu=INR&tn=${encodeURIComponent(`Job ${j.number}`)}`

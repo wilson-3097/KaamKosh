@@ -12,8 +12,8 @@ import { VisuallyHidden } from "./VisuallyHidden.jsx";
 afterEach(cleanup);
 
 describe("Icon", () => {
-  it("has the 42 icons the artboards draw, plus download, ear, filter and lightbulb", () => {
-    expect(Object.keys(ICON_NODES)).toHaveLength(46);
+  it("has the artboard icons plus the R3 additions", () => {
+    expect(Object.keys(ICON_NODES)).toHaveLength(53);
   });
 
   it("draws an icon with the size, stroke and stroke width it is given", () => {

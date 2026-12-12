@@ -5,20 +5,18 @@ import type { Deps } from "./app.ts";
 import { dailyCaps, PROVIDER_DAILY_CAP, VOICE_CAP_PER_USER } from "./config.ts";
 import type { Db } from "./db.ts";
 import { backends } from "./llm.ts";
-import { whisperKey } from "./stt.ts";
+import { sttKeyed } from "./stt.ts";
 import { isOff } from "./switches.ts";
 import { istDay } from "./time.ts";
 
 /** What the daily counters count: speech sentences, and sentences read by a model (whichever provider answered). */
 export type Provider = "sarvam" | "model";
 
-const set = (v: string | undefined): boolean => typeof v === "string" && v.trim() !== "";
-
 export async function modeFor(deps: Deps, user: { id: number } | null): Promise<Mode> {
-  // Speech is on while Sarvam, or Groq's Whisper as its backup, has a key and is not switched off.
-  let speech =
-    (set(deps.env.SARVAM_API_KEY) && !isOff(deps, "sarvam")) ||
-    (whisperKey(deps.env) !== "" && !isOff(deps, "whisper"));
+  // Speech is on while Sarvam, ElevenLabs or Groq's Whisper (the last backup) has a key and is not switched off.
+  let speech = (["sarvam", "elevenlabs", "whisper"] as const).some(
+    (e) => sttKeyed(deps.env, e) && !isOff(deps, e),
+  );
   // On while some provider with a key is not switched off (a refusal, a rate limit or a failure skips it for a
   // while). The base URL and the model have defaults (plan decision 11): a key is all a provider needs.
   let model = backends(deps.env).some((b) => !isOff(deps, b.slot));
@@ -97,4 +95,31 @@ export async function countModel(db: Db, userId: number, now: Date): Promise<voi
     [userId],
   );
   if (u) await countProvider(db, u.no_voice_cap ? `model:u${userId}` : "model", now);
+}
+
+// ---------------------------------------------------------------- text to speech, metered in the same usage table
+
+const posInt = (v: string | undefined, d: number) =>
+  Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d;
+/** Provider calls for spoken lines a day: over all users (TTS_DAILY_CEILING) and per user (TTS_PER_USER_DAY). */
+export const ttsCaps = (env: Record<string, string | undefined>) => ({
+  all: posInt(env.TTS_DAILY_CEILING, 6000),
+  perUser: posInt(env.TTS_PER_USER_DAY, 1500),
+});
+
+/** Whether today's text-to-speech calls have reached a ceiling, for everyone or for this user. */
+export async function ttsOver(deps: Deps, userId: number): Promise<boolean> {
+  const caps = ttsCaps(deps.env);
+  const rows = await deps.db.query<{ provider: string; count: number }>(
+    "SELECT provider, count FROM usage WHERE day = $1 AND provider IN ('tts_all', $2)",
+    [istDay(deps.now()), `tts:u${userId}`],
+  );
+  const used = (p: string) => rows.find((r) => r.provider === p)?.count ?? 0;
+  return used("tts_all") >= caps.all || used(`tts:u${userId}`) >= caps.perUser;
+}
+
+/** Counts one text-to-speech provider call: the all-users day and the user's day. */
+export async function countTts(db: Db, userId: number, now: Date): Promise<void> {
+  await countProvider(db, "tts_all", now);
+  await countProvider(db, `tts:u${userId}`, now);
 }

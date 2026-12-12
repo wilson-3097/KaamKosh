@@ -1,191 +1,121 @@
-// The frame of every web auth page: the dark page, the hero panel (en-web-login, en-web-signup) and
-// the pane that centres the card. Every style is copied from the artboards' generated JSX.
+// The login frame of the web and the phone (LoginFrame). Every style is copied from the artboards' generated JSX.
+import { Link, useLocation } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { FONT, SERIF } from "@/components/ts/tokens.js";
+import { FONT } from "@/components/ts/tokens.js";
 import { WBrandMark } from "@/components/ts/w/WBrand.jsx";
-import { useT } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
+import BrowserNote from "../BrowserNote.jsx";
+import { LoginStory, Underlined } from "../LoginStory.tsx";
 
-const PAGE = {
-  minHeight: "100vh",
-  boxSizing: "border-box",
-  background: "var(--shell)",
-  fontFamily: FONT,
+// ---------------------------------------------------------------- LoginFrame (the R3 login, web and phone)
+
+const L_PAGE = {
+  minHeight: "100dvh",
+  background: "var(--paper)",
   color: "var(--ink)",
-  display: "flex",
-  flexWrap: "wrap",
-};
-const HERO = {
-  flex: "1 1 520px",
-  minWidth: "0",
-  margin: "12px",
-  padding: "48px",
-  borderRadius: "24px",
-  background: "var(--primary-tint)",
+  fontFamily: FONT,
   display: "flex",
   flexDirection: "column",
-  gap: "28px",
-  boxSizing: "border-box",
 };
-const HERO_COPY = { display: "flex", flexDirection: "column", gap: "14px" };
-const HERO_HEAD = {
-  fontFamily: SERIF,
-  fontSize: "64px",
-  lineHeight: "62px",
-  letterSpacing: "-0.02em",
-  color: "var(--ink-display)",
-};
-const HERO_LEDE = {
-  fontSize: "17px",
-  lineHeight: "1.5",
-  color: "var(--ink-display)",
-  maxWidth: "520px",
-};
-const STEPS = {
-  margin: "0",
-  padding: "0",
-  listStyle: "none",
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-};
-const STEP_ROW = {
+const L_BAR = {
   display: "flex",
   alignItems: "center",
-  gap: "12px",
-  fontSize: "16px",
-  color: "var(--ink-display)",
-};
-const STEP_DOT = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "28px",
-  height: "28px",
-  borderRadius: "999px",
-  background: "var(--primary)",
-  color: "#ffffff",
-  fontSize: "13px",
-  fontWeight: "600",
-};
-const SAMPLE = {
-  marginTop: "auto",
-  padding: "18px",
-  borderRadius: "16px",
-  background: "linear-gradient(180deg, var(--shell-raised), var(--shell-high))",
-  color: "#ffffff",
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-  boxShadow: "var(--shadow-md)",
-  maxWidth: "440px",
-};
-const SAMPLE_HEAD = { display: "flex", alignItems: "center", gap: "10px" };
-const SAMPLE_CHIP = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: "32px",
-  height: "32px",
+  justifyContent: "space-between",
   flex: "none",
-  borderRadius: "999px",
-  background: "var(--success-soft-dark)",
-  border: "1px solid var(--success-line-dark)",
 };
-const SAMPLE_TITLE = { fontSize: "15px", fontWeight: "600" };
-const SAMPLE_TEXT = { fontSize: "15px", lineHeight: "1.5" };
-const PANE = {
-  minWidth: "0",
-  display: "flex",
+const L_GLOBE = {
+  display: "inline-flex",
   alignItems: "center",
-  justifyContent: "center",
-  padding: "48px 24px",
-  boxSizing: "border-box",
+  gap: "6px",
+  minHeight: "44px",
+  padding: "0 10px",
+  borderRadius: "12px",
+  color: "var(--ink)",
+  fontSize: "14px",
+  fontWeight: "600",
+  textDecoration: "none",
 };
-const COLUMN = {
-  width: "100%",
-  maxWidth: "480px",
-  display: "flex",
-  flexDirection: "column",
-  gap: "20px",
+const L_PANEL = { background: "var(--paper-2)", display: "flex", flexDirection: "column" };
+const L_HEAD = {
+  margin: "0",
+  fontFamily: "var(--font-display)",
+  fontWeight: "700",
+  letterSpacing: "-0.02em",
+  lineHeight: "1.05",
 };
-const CARD = {
-  width: "100%",
-  background: "var(--surface)",
-  borderRadius: "16px",
-  padding: "32px",
-  boxSizing: "border-box",
-  display: "flex",
-  flexDirection: "column",
-  gap: "20px",
-};
-
-/** The left panel of every auth page: the brand, the headline, the five steps, a sample reply. */
-function Hero() {
-  const t = useT();
-  return (
-    <section style={HERO}>
-      <WBrandMark size={36} label={t("brand.name")} />
-      <div style={HERO_COPY}>
-        <span style={HERO_HEAD}>
-          {t("w.start.hero.head1")}
-          <i>{t("w.start.hero.head2")}</i>
-          {t("w.start.hero.head3")}
-        </span>
-        <span style={HERO_LEDE}>{t("w.start.hero.lede")}</span>
-      </div>
-      <ol style={STEPS}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <li key={n} style={STEP_ROW}>
-            <span style={STEP_DOT}>{n}</span>
-            {t(`w.start.hero.step${n}`)}
-          </li>
-        ))}
-      </ol>
-      <div style={SAMPLE}>
-        <div style={SAMPLE_HEAD}>
-          <span style={SAMPLE_CHIP}>
-            <Icon name="check" size={16} stroke="var(--success-text-dark)" strokeWidth={2} />
-          </span>
-          <span style={SAMPLE_TITLE}>{t("reply.title.saved")}</span>
-        </div>
-        <span style={SAMPLE_TEXT}>{t("w.start.hero.sample")}</span>
-      </div>
-    </section>
-  );
-}
 
 /**
- * AuthPage({ wide = false, onSubmit, label, footer, children }): the dark page, the hero and the form pane that centres its
- * card. `wide` is the sign-up card (pane basis 560, card 640) against the login card (440, 480).
- * `children` are the card's content; `onSubmit` makes the card a form (Enter submits); `label` is the form's accessible name (aria-label).
- * `footer` sits under the card, on the dark page.
+ * LoginFrame({ variant, children }): the R3 login page. "web" is the grey left panel (the story, the three steps, the
+ * Chrome note) and the right pane that holds the 440px card (`children`); "mobile" a compact grey band over the card.
  */
-export function AuthPage({ wide = false, onSubmit, label, footer, children }) {
-  const pane = { ...PANE, flex: wide ? "1 1 560px" : "1 1 440px" };
-  const card = { ...CARD, maxWidth: wide ? "640px" : "480px" };
+export function LoginFrame({ variant, children }) {
+  const t = useT();
+  const { lang } = useLang();
+  const { state } = useLocation();
+  const web = variant === "web";
+  const brand = <WBrandMark size={36} label={t("brand.name")} />;
+  const globe = (
+    <Link
+      to="/language"
+      state={state}
+      style={L_GLOBE}
+      aria-label={`${t("r3.login.language")}: ${lang.toUpperCase()}`}
+    >
+      <Icon name="globe" size={18} stroke="currentColor" strokeWidth={1.8} />
+      {lang.toUpperCase()}
+    </Link>
+  );
+  const title = (size) => (
+    <h1 style={{ ...L_HEAD, fontSize: size }}>
+      {t("r3.login.hero1")}
+      <br />
+      <Underlined>{t("r3.login.hero2")}</Underlined>
+    </h1>
+  );
+  if (!web)
+    return (
+      <div style={L_PAGE}>
+        <header style={{ ...L_BAR, padding: "6px 12px 6px 20px" }}>
+          {brand}
+          {globe}
+        </header>
+        <section style={{ ...L_PANEL, padding: "20px 20px 18px" }}>
+          {title("34px")}
+          <LoginStory variant="mobile" />
+        </section>
+        <main style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "14px" }}>
+          {children}
+          <BrowserNote />
+        </main>
+      </div>
+    );
   return (
-    <main style={PAGE}>
-      <Hero />
-      <section style={pane}>
-        <div style={footer ? COLUMN : { display: "contents" }}>
-          {onSubmit ? (
-            <form
-              noValidate
-              aria-label={label}
-              style={card}
-              onSubmit={(event) => {
-                event.preventDefault();
-                onSubmit();
-              }}
-            >
-              {children}
-            </form>
-          ) : (
-            <div style={card}>{children}</div>
-          )}
-          {footer}
-        </div>
-      </section>
-    </main>
+    <div style={L_PAGE}>
+      <header style={{ ...L_BAR, height: "64px", padding: "0 32px" }}>
+        {brand}
+        {globe}
+      </header>
+      <div style={{ flex: "1", display: "grid", gridTemplateColumns: "420px 1fr", minHeight: "0" }}>
+        <section style={{ ...L_PANEL, padding: "36px 44px 28px", gap: "16px" }}>
+          <div>{title("50px")}</div>
+          <LoginStory variant="web" />
+          <div style={{ marginTop: "auto", maxWidth: "340px" }}>
+            <BrowserNote variant="web" />
+          </div>
+        </section>
+        <main
+          style={{
+            padding: "36px 40px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <div style={{ width: "440px", display: "flex", flexDirection: "column", gap: "18px" }}>
+            {children}
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }

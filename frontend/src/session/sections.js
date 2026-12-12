@@ -8,6 +8,7 @@ const PREFIXES = [
   ["/ask", "ask"],
   ["/my-work", "mywork"],
   ["/pending", "pending"],
+  ["/team", "team"],
 ];
 
 /**
@@ -22,7 +23,7 @@ export function sectionsFor(me) {
   const owner = role === "solo" || role === "manager";
   const has = (feature) => (me.features ?? []).includes(feature);
   const list = [];
-  if (role === "manager" && has("manager")) {
+  if ((role === "manager" && has("manager")) || role === "solo") {
     list.push({ key: "home", to: "/home", label: "nav.home", icon: "store", nav: true });
   }
   list.push(solo ? jobs : { ...jobs, label: "nav.jobCards" });
@@ -37,6 +38,9 @@ export function sectionsFor(me) {
   }
   if (owner && has("chat")) {
     list.push({ key: "ask", to: "/ask", label: "nav.ask", icon: "message-circle", nav: true });
+  }
+  if (role === "manager" && has("manager")) {
+    list.push({ key: "team", to: "/team", label: "r3.team.title", icon: "users", nav: true });
   }
   if (has("my_work")) {
     // A manager reaches My work from the account menu only (web-meena-* draw four nav items).
@@ -56,9 +60,10 @@ export function sectionsFor(me) {
   return list;
 }
 
-/** Where a signed-in person lands: Home for a team's manager, the Jobs page for everyone else. */
+/** Where a signed-in person lands: Home for a manager and a solo worker, Jobs for a technician. */
 export function landingFor(me) {
-  return me?.user?.role === "manager" ? "/home" : "/jobs";
+  const role = me?.user?.role;
+  return role === "manager" || role === "solo" ? "/home" : "/jobs";
 }
 
 /** The section an address belongs to (the customer page belongs to Jobs), or null. */

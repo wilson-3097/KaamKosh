@@ -5,7 +5,6 @@
 export default {
   hi: {
     "w.hisaab.subtitle": "{range} · save किए job से गिना",
-    "w.hisaab.subtitle.shop": "{shop} · {range}",
     "w.hisaab.month": "महीना",
     "w.hisaab.earned.month": "इस महीने की कमाई",
     // Not drawn: the tile of a month that is over, and the hint of a month with no average.
@@ -16,7 +15,6 @@ export default {
     "w.hisaab.spent.hint": "सामान और माल की लागत",
     "w.hisaab.kept": "मुनाफ़ा",
     "w.hisaab.glance.title": "एक नज़र में",
-    "w.hisaab.glance.sub": "अब तक के आँकड़ों से",
     "w.hisaab.glance.margin": "मुनाफ़े का हिस्सा",
     "w.hisaab.glance.avg": "हर काम का औसत बिल",
     "w.hisaab.glance.best": "सबसे अच्छा महीना ({month})",
@@ -24,7 +22,6 @@ export default {
     "w.hisaab.kept.hint": "ग्राहक से लिया घटा लागत",
     "w.hisaab.pending": "पैसा बाक़ी",
     "w.hisaab.total.billed": "कुल बिल",
-    "w.hisaab.total.billed.hint": "{jobs}",
     "w.hisaab.total.cost": "कुल लागत",
     "w.hisaab.total.profit": "कुल मुनाफ़ा",
     "w.hisaab.total.loss": "कुल नुकसान",
@@ -49,8 +46,6 @@ export default {
     "w.hisaab.col.money": "पैसा",
     "w.hisaab.col.customer": "ग्राहक",
     "w.hisaab.col.technician": "Technician",
-    "w.hisaab.ask.intro":
-      "अपने काम और पैसे के बारे में कुछ भी पूछिए। मैं save किए job से गिनता हूँ, समय बताता हूँ, और कुछ नहीं बदलता।",
     "w.hisaab.ask.earned": "पिछले महीने कितना कमाया?",
     "w.hisaab.ask.types": "किस काम से सबसे ज़्यादा कमाई हुई?",
     "w.hisaab.ask.pending": "किसका पैसा बाक़ी है?",
@@ -62,7 +57,6 @@ export default {
     "w.hisaab.noPeople": "अभी कोई job नहीं।",
     "w.hisaab.noMonths": "अभी दिखाने को कुछ नहीं।",
 
-    "w.ask.subtitle": "अपने काम और पैसे के सवाल · पिछले 50 रखे जाते हैं",
     "ask.ex.title": "ये पूछकर देखिए",
     "ask.hero": "अपने काम और पैसे के बारे में पूछिए",
     "ask.ex.solo.earned.title": "पिछले महीने की कमाई",
@@ -102,10 +96,6 @@ export default {
     "w.ask.cannot.1": "सलाह और अंदाज़ा",
     "w.ask.cannot.2": "बाज़ार के दाम",
     "w.ask.cannot.3": "किसी और का data",
-    "w.ask.same.title": "हिसाब जैसे ही आंकड़े",
-    "w.ask.same.body":
-      "हर आंकड़ा आपके save किए job से code गिनता है; AI सिर्फ़ सवाल समझता है। हर जवाब समय बताता है।",
-    "w.ask.open.hisaab": "हिसाब खोलें",
     // Not drawn: the other measures a figures answer can carry, the stop button, loading, empty
     // thread, the line while an answer is on its way.
     "w.ask.measure.pending": "बाक़ी",
@@ -124,7 +114,6 @@ export default {
   },
   en: {
     "w.hisaab.subtitle": "{range} · counted from saved jobs",
-    "w.hisaab.subtitle.shop": "{shop} · {range}",
     "w.hisaab.month": "Month",
     "w.hisaab.earned.month": "Billed this month",
     "w.hisaab.earned.in": "Billed in {month}",
@@ -134,7 +123,6 @@ export default {
     "w.hisaab.spent.hint": "cost of parts and materials",
     "w.hisaab.kept": "Profit",
     "w.hisaab.glance.title": "At a glance",
-    "w.hisaab.glance.sub": "From the figures so far",
     "w.hisaab.glance.margin": "Profit as share of billed",
     "w.hisaab.glance.avg": "Average bill per job",
     "w.hisaab.glance.best": "Best month ({month})",
@@ -142,7 +130,6 @@ export default {
     "w.hisaab.kept.hint": "billed minus my cost",
     "w.hisaab.pending": "Pending money",
     "w.hisaab.total.billed": "Total billed",
-    "w.hisaab.total.billed.hint": "{jobs}",
     "w.hisaab.total.cost": "Total cost",
     "w.hisaab.total.profit": "Total profit",
     "w.hisaab.total.loss": "Total loss",
@@ -167,8 +154,6 @@ export default {
     "w.hisaab.col.money": "Money",
     "w.hisaab.col.customer": "Customer",
     "w.hisaab.col.technician": "Technician",
-    "w.hisaab.ask.intro":
-      "Ask anything about your own work and money. I count from saved jobs, name the period, and never change anything.",
     "w.hisaab.ask.earned": "Pichhle mahine kitna kamaya?",
     "w.hisaab.ask.types": "Kis kaam se sabse zyada kamaai hui?",
     "w.hisaab.ask.pending": "Kiska paisa baaki hai?",
@@ -179,7 +164,6 @@ export default {
     "w.hisaab.noPeople": "No jobs yet.",
     "w.hisaab.noMonths": "Nothing to show yet.",
 
-    "w.ask.subtitle": "Questions about your own work and money · last 50 kept",
     "ask.ex.title": "Try asking",
     "ask.hero": "Ask about your work and money",
     "ask.ex.solo.earned.title": "Last month's billing",
@@ -219,10 +203,6 @@ export default {
     "w.ask.cannot.1": "Advice and forecasts",
     "w.ask.cannot.2": "Market prices",
     "w.ask.cannot.3": "Anyone else’s data",
-    "w.ask.same.title": "Same numbers as Insights",
-    "w.ask.same.body":
-      "Code counts every number from your saved jobs; the AI only reads the question. Each answer names its period.",
-    "w.ask.open.hisaab": "Open Insights",
     "w.ask.measure.pending": "Pending",
     "w.ask.measure.jobs": "Jobs",
     "w.ask.measure.average": "Average",

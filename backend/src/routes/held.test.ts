@@ -9,7 +9,7 @@ import { closeTestDb, makeKit } from "../testkit.ts";
 
 after(closeTestDb);
 
-const IMRAN = ["9000000001", "1111"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
 const SAID = "Sharma ji ka MCB badla, 450 liye";
 type Kit = Awaited<ReturnType<typeof makeKit>>;
 const count = async (kit: Kit) =>
@@ -103,7 +103,7 @@ test("the server saves a held sentence nobody answered, after 20 seconds", async
 test("another user cannot commit or cancel a held sentence", async () => {
   const kit = await makeKit();
   const t = await kit.login(...IMRAN);
-  const other = await kit.login("9000000002", "2222");
+  const other = await kit.login("9000000002", "222222");
   const r = await kit.say(t, { text: SAID, hold: "true" });
   const res = await kit.app.inject({
     method: "POST",
@@ -129,7 +129,7 @@ test("the read-back never says 'saved' in either script, and 'nahi nahi' or 'gal
 
 test("a held sentence is not saved if the job's money moved before the commit; the speaker is told", async () => {
   const kit = await makeKit();
-  const t = await kit.login("9000000002", "2222");
+  const t = await kit.login("9000000002", "222222");
   const first = await kit.say(t, { text: "Sharma ji ki Swift ka brake pad laga 1500" });
   const job = first.card?.kind === "saved" ? first.card.job.id : null;
   assert.ok(job);

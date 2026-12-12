@@ -60,12 +60,10 @@ function factsOf(detail, lang) {
     }
     return "";
   };
-  const cost = live.find((item) => isPartsCost(item) && item.amount !== null);
   return {
     transcript: first("transcript"),
     diagnosis: first("diagnosis"),
     workDone: first("work_done"),
-    partsCost: cost ? cost.amount : null,
   };
 }
 
@@ -80,14 +78,14 @@ export default function SelectedJobCard({ detail, saved = false }) {
   const { job } = detail;
   const facts = factsOf(detail, lang);
   const [tone, icon] = STATUS[job.status] ?? STATUS.completed;
-  const notSaid = <span style={NOT_SAID}>{t("w.customer.notSaid")}</span>;
+  const notSaid = <span style={NOT_SAID}>–</span>;
   const save = (field) => (value) => write(() => api.editJob(job.id, { field, value }));
-  const parts = facts.partsCost ?? (job.cost > 0 ? job.cost : null);
+  const parts = job.cost > 0 ? job.cost : null;
 
   return (
     <WCard pad="20px" gap="14px" data-selected-job={job.id}>
       <WCardHead
-        title={dateTime(lang, job.at)}
+        title={dateTime(lang, job.created_at || job.at)}
         subtitle={t("w.customer.selected")}
         action={
           <div style={BADGES}>

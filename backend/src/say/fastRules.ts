@@ -21,6 +21,7 @@ import {
 import { moneyWords } from "./moneyWords.ts";
 import { type Tok, tokenize } from "./numbers.ts";
 import type { Fast } from "./types.ts";
+import { undoCommand } from "./undoWords.ts";
 
 // A history question "names nothing" when it is made only of these words
 const NAMES_NOTHING = [
@@ -133,6 +134,9 @@ export function fastRule(text: string): Fast {
   // the route reads the words as said and the pipeline reads them normalised: both must answer the same
   const remove = removeUpdate(tokenize(moneyWords(plain)).tokens);
   if (remove) return { kind: "remove_update", words: remove };
+  // "undo", "wapas le lo", "ruko", "galti ho gayi, undo kar do", and the slips the speech engine makes of them
+  const command = undoCommand(t);
+  if (command) return { kind: command };
   // the cue is the same as the parser's history row, so "kya hua?" alone is not history
   const cue =
     findPhrase(t, HISTORY) ?? (findPhrase(t, PAST_WORDS) && findPhrase(t, QUESTION_WORDS));

@@ -1,43 +1,39 @@
 import { QueryClientContext } from "@tanstack/react-query";
 import { useContext, useSyncExternalStore } from "react";
-import { Icon } from "@/components/ts/Icon.jsx";
 import { KEYS } from "@/data/keys.js";
 import { useVoiceHints } from "@/features/voice/shared.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 
-// en-gap-web-hints: the server's example sentences in the empty panel.
-const BOX = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-  padding: "14px",
-  borderRadius: "12px",
-  background: "var(--shell)",
-  border: "1px solid var(--shell-line)",
+// en-gap-web-hints: the server's example sentences in the empty panel, as tappable pills (voice box L2).
+const BOX = { display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" };
+const TITLE = {
+  fontSize: "12px",
+  fontWeight: "600",
+  letterSpacing: "0.06em",
+  textTransform: "uppercase",
+  color: "var(--on-shell-muted)",
 };
-const TITLE = { fontSize: "13px", fontWeight: "600", color: "var(--on-shell-muted)" };
 const LIST = {
   margin: "0",
   padding: "0",
   listStyle: "none",
   display: "flex",
-  flexDirection: "column",
+  flexWrap: "wrap",
+  justifyContent: "center",
   gap: "8px",
 };
-// The line is a button (a tap says it), drawn as the plain line of the artboard.
 const ITEM = {
-  display: "flex",
-  gap: "8px",
-  width: "100%",
-  padding: "0",
-  border: "0",
-  background: "none",
-  color: "inherit",
+  maxWidth: "100%",
+  padding: "5px 12px",
+  border: "1px solid var(--shell-line)",
+  borderRadius: "999px",
+  background: "var(--shell)",
+  color: "var(--on-shell-muted)",
   fontFamily: "inherit",
-  fontSize: "14px",
-  lineHeight: "1.45",
-  textAlign: "left",
+  fontSize: "12px",
+  lineHeight: "1.4",
+  textAlign: "center",
   cursor: "pointer",
 };
 
@@ -68,10 +64,9 @@ function Hints({ screen, firstRun }) {
       <span style={TITLE}>{t("gap.hints.try")}</span>
       <ul style={LIST}>
         {hints.map((hint) => (
-          <li key={hint.key} style={{ display: "flex" }}>
+          <li key={hint.key} style={{ display: "flex", maxWidth: "100%" }}>
             <button type="button" style={ITEM} onClick={() => voice.submitText(hint.send)}>
-              <Icon name="mic" size={14} stroke="var(--primary-dark-text)" strokeWidth={1.75} />
-              <span>{`“${hint.say}”`}</span>
+              {`${hint.label ? `${hint.label} · ` : ""}“${hint.say}”`}
             </button>
           </li>
         ))}

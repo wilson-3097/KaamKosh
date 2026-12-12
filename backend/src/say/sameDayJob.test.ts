@@ -3,6 +3,7 @@ import { after, test } from "node:test";
 import type { SayResponse } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
 import type { Auth } from "../routes/auth.ts";
+import { sessionIdOf } from "../routes/auth.ts";
 import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 import { claim, runSentence, type SayInput } from "./pipeline.ts";
 
@@ -10,7 +11,7 @@ after(closeTestDb);
 
 type Session = { token: string; auth: Auth; deps: Deps };
 async function session(kit: Kit, mobile: string, otp: string): Promise<Session> {
-  const token = await kit.login(mobile, otp);
+  const token = sessionIdOf(await kit.login(mobile, otp)); // the session row id: tokens are stored hashed
   const row = (
     await kit.db.query<{ user_id: number; shop_id: number; role: Auth["role"] }>(
       `SELECT s.user_id, u.shop_id, u.role FROM session s JOIN "user" u ON u.id = s.user_id WHERE s.id = $1`,
@@ -40,8 +41,8 @@ async function say(s: Session, text: string, extra: Partial<SayInput> = {}): Pro
   assert.equal(c.state, "run");
   return runSentence({ ...input, claimedAt: c.token }, s.auth, s.deps);
 }
-const IMRAN = ["9000000001", "1111"] as const;
-const MEENA = ["9000000002", "2222"] as const;
+const IMRAN = ["9000000001", "111111"] as const;
+const MEENA = ["9000000002", "222222"] as const;
 const FAN = "Verma ji ke yahan fan ke 400 lage, 1000 liye";
 const TV = "Verma ji ka TV bhi theek kiya, 300 lage, 500 liye";
 const DAY_MS = 24 * 3600_000;

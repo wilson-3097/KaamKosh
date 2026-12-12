@@ -1,6 +1,7 @@
 // The manager's Home on the phone (meena-home). U5.
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { useBrief, usePendingCostRequests, useSummary } from "@/data/queries.js";
@@ -49,6 +50,7 @@ export default function MobileHome() {
   const owed = useOwed();
   const figures = useDayFigures();
   const [remindFor, setRemindFor] = useState(null);
+  const go = useNavigate();
 
   // Back from the reasons sheet: the keyboard returns to the "No" it came from.
   const cardsShown = requests.length > 0;
@@ -56,7 +58,7 @@ export default function MobileHome() {
     if (!cardsShown) return;
     const updateId = takeDecide();
     if (updateId === null) return;
-    document.querySelector(`[data-update="${updateId}"] a`)?.focus({ preventScroll: true });
+    document.querySelector(`[data-update="${updateId}"] button`)?.focus({ preventScroll: true });
   }, [cardsShown]);
 
   // present() shows the answer with Undo and reads the lists again.
@@ -64,11 +66,15 @@ export default function MobileHome() {
     mutationFn: () => api.confirmAll(),
     onSuccess: (response) => voice.present(response),
   });
+  const confirmOne = useMutation({
+    mutationFn: (jobId) => api.confirmJob(jobId),
+    onSuccess: (response) => voice.present(response),
+  });
   const decide = useMutation({
     mutationFn: (updateId) => api.decide(updateId, { decision: "yes" }),
     onSuccess: (response) => voice.present(response),
   });
-  const anySaving = confirm.isPending || decide.isPending;
+  const anySaving = confirm.isPending || confirmOne.isPending || decide.isPending;
 
   const toConfirm = data?.to_confirm ?? [];
   const waiting = toConfirm.map((job) => ({
@@ -100,7 +106,11 @@ export default function MobileHome() {
         line={pickLine(lang, brief.data?.line)}
       />
       {summary.isError && !data ? (
-        <LoadFailed onRetry={() => summary.refetch()} busy={summary.isFetching} />
+        <LoadFailed
+          error={summary.error}
+          onRetry={() => summary.refetch()}
+          busy={summary.isFetching}
+        />
       ) : null}
       {!data && !summary.isError ? <Loading /> : null}
       {data ? (
@@ -111,13 +121,16 @@ export default function MobileHome() {
               {
                 key: "earned",
                 label: t("gap.home.earnedToday"),
-                value: figures.earned === null ? null : money(figures.earned),
+                value: figures.earned,
+                format: money,
               },
               {
                 key: "pending",
                 label: t("gap.home.pending"),
-                value: owed.total === null ? null : money(owed.total),
+                value: owed.total,
+                format: money,
               },
+              { key: "approve", label: t("gap.home.waitingOk"), value: data.counts.to_confirm },
             ]}
           />
           {waiting.length > 0 ? (
@@ -125,8 +138,15 @@ export default function MobileHome() {
               rows={waiting}
               count={waiting.length}
               busy={anySaving}
-              failed={confirm.isError ? failure(confirm.error) : null}
+              failed={
+                confirm.isError
+                  ? failure(confirm.error)
+                  : confirmOne.isError
+                    ? failure(confirmOne.error)
+                    : null
+              }
               onConfirmAll={() => confirm.mutate()}
+              onConfirm={(jobId) => confirmOne.mutate(jobId)}
             />
           ) : null}
           {requests.map((request) => (
@@ -152,6 +172,9 @@ export default function MobileHome() {
                   : null
               }
               onApprove={() => decide.mutate(request.updateId)}
+              onSendBack={() =>
+                go(`/jobs/${request.job.id}`, { state: { decide: request.updateId, from: "home" } })
+              }
             />
           ))}
           {owed.count > 0 && owed.total !== null ? (

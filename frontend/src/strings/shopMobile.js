@@ -31,7 +31,6 @@ export default {
     "m.shop.reason.sub": "{who} · खर्चा {amount}। काम नहीं रुकता।",
     "m.shop.mywork.attested": "पुष्टि",
     "m.shop.mywork.self": "खुद",
-    "m.shop.mywork.yours": "ये रिकॉर्ड आपका है, दुकान का नहीं।",
     "m.shop.mywork.share": "अपना काम page share करें",
     "m.shop.mywork.copied": "लिंक कॉपी हो गया", // not drawn
     "m.shop.mywork.empty": "अभी कोई पूरा काम नहीं है", // not drawn
@@ -72,7 +71,6 @@ export default {
     "m.shop.reason.sub": "{who} · estimate {amount}. The work does not stop.",
     "m.shop.mywork.attested": "Attested",
     "m.shop.mywork.self": "Self",
-    "m.shop.mywork.yours": "This record is yours, not the shop’s.",
     "m.shop.mywork.share": "Share my work page",
     "m.shop.mywork.copied": "Link copied", // not drawn
     "m.shop.mywork.empty": "No finished work yet", // not drawn

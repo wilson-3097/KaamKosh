@@ -39,8 +39,8 @@ function show(path, { lang = "en", state } = {}) {
             <Route path="/login" element={<WebLogin />} />
             <Route path="/language" element={<WebLanguage />} />
             <Route path="/signup" element={<WebSignup step={1} />} />
-            <Route path="/signup/otp" element={<WebSignup step={2} />} />
-            <Route path="/signup/team" element={<WebSignup step={3} />} />
+            <Route path="/signup/team" element={<WebSignup step={2} />} />
+            <Route path="/signup/otp" element={<WebSignup step={3} />} />
             <Route path="*" element={null} />
           </Routes>
           <Where />
@@ -55,58 +55,155 @@ const type = (label, value) =>
   fireEvent.change(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } });
 const fail = (code) => Object.assign(new Error(code), { code });
 
+// The server hides the code (404): nothing fills the boxes and the person types.
+const hidden = () => vi.spyOn(api, "loginOtp").mockRejectedValue(fail("not_found"));
+const digit = (n) => screen.getByLabelText(`Code digit ${n}`);
+const toCode = (mobile = "9000000003") => {
+  type("Mobile number", mobile);
+  fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+};
+const typeCode = (code) => fireEvent.change(digit(1), { target: { value: code } });
+
 describe("WebLogin", () => {
-  it("opens the OTP boxes under the number and logs in with the four digits", async () => {
+  it("swaps the number for the code in place, fills it from the server's reply and signs in", async () => {
     show("/login", { state: { from: "/jobs/7" } });
-    expect(screen.queryByText("OTP")).toBeNull();
-    const button = screen.getByRole("button", { name: "Get OTP" });
+    const button = screen.getByRole("button", { name: "Get code" });
     expect(button.disabled).toBe(true);
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    expect(screen.getByRole("button", { name: "Change" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Log in" }).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "3333" } });
-    await waitFor(() => expect(session.login).toHaveBeenCalledWith("9000000003", "3333"));
+    expect(screen.queryByLabelText("Code digit 1")).toBeNull();
+    toCode();
+    await waitFor(() => expect(digit(1).value).toBe("3"));
+    expect(
+      screen
+        .getAllByLabelText(/^Code digit/)
+        .map((box) => box.value)
+        .join(""),
+    ).toBe("333333");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(session.login).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(session.login).toHaveBeenCalledWith("9000000003", "333333"));
+    expect(await screen.findByText("Signed in")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/jobs/7"));
   });
 
-  it("Change opens the number again and clears the OTP", () => {
+  it("fills nothing when the server hides the code, and the person types it", async () => {
+    hidden();
     show("/login");
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "33" } });
-    expect(screen.getByLabelText("OTP 2").value).toBe("3");
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.queryByLabelText("OTP 1")).toBeNull();
-    expect(screen.getByRole("button", { name: "Get OTP" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    expect(screen.getByLabelText("OTP 1").value).toBe("");
+    toCode();
+    expect(await screen.findByText("Type your 6 digit code.")).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Code digit/)).toHaveLength(6);
+    expect(digit(1).value).toBe("");
+    expect(digit(1).getAttribute("autocomplete")).toBe("one-time-code");
+    expect(screen.getByRole("button", { name: "Sign in" }).disabled).toBe(true);
+    typeCode("333333");
+    await waitFor(() => expect(session.login).toHaveBeenCalledWith("9000000003", "333333"));
   });
 
-  it("says the OTP was wrong and keeps the digits", async () => {
+  it("logs a number the server just gave an account in with its code", async () => {
+    vi.spyOn(api, "loginOtp").mockResolvedValue({ otp: "482915", created: true });
+    show("/login");
+    toCode("9123456789");
+    await waitFor(() => expect(session.login).toHaveBeenCalledWith("9123456789", "482915"));
+  });
+
+  it("shows the error only after a wrong entry, and the next digit starts a new entry", async () => {
+    hidden();
     session.login = vi.fn().mockRejectedValue(fail("bad_login"));
     show("/login");
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "1121" } });
-    expect((await screen.findByRole("alert")).textContent).toBe("Wrong OTP. Please try again.");
-    expect(screen.getByLabelText("OTP 4").value).toBe("1");
-    expect(screen.getByLabelText("OTP 1").getAttribute("aria-invalid")).toBe("true");
+    toCode();
+    await screen.findByText("Type your 6 digit code.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(digit(1).getAttribute("aria-invalid")).toBeNull();
+    typeCode("112345");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Wrong code. Check it and try again.",
+    );
+    expect(digit(6).value).toBe("5");
+    expect(digit(1).getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(digit(1), { target: { value: "7" } });
+    expect(digit(1).value).toBe("7");
+    expect(digit(2).value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the pencil opens the number again and clears the code", async () => {
+    hidden();
+    show("/login");
+    toCode();
+    await screen.findByText("Type your 6 digit code.");
+    fireEvent.change(digit(1), { target: { value: "33" } });
+    expect(digit(2).value).toBe("3");
+    fireEvent.click(screen.getByRole("button", { name: "Change number" }));
+    expect(screen.queryByLabelText("Code digit 1")).toBeNull();
+    expect(screen.getByLabelText(/^Mobile number/).value).toBe("90000 00003");
+    fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+    await screen.findByText("Type your 6 digit code.");
+    expect(digit(1).value).toBe("");
+  });
+
+  it("counts down to a resend and asks the server for the code again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const ask = hidden();
+      show("/login");
+      toCode();
+      await screen.findByText("Type your 6 digit code.");
+      const resend = () => screen.getByRole("button", { name: /^Resend/ });
+      expect(resend().textContent).toBe("Resend in 0:30");
+      expect(resend().disabled).toBe(true);
+      // one tick per second: each tick re-arms the next
+      for (let i = 0; i < 30; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(resend().textContent).toBe("Resend code");
+      expect(resend().disabled).toBe(false);
+      fireEvent.click(resend());
+      await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+      expect(resend().textContent).toBe("Resend in 0:30");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens at the code step for the address /login/otp", async () => {
+    show("/login", { state: { mobile: "9000000003" } });
+    expect(screen.queryByLabelText("Code digit 1")).toBeNull();
+    cleanup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial="en">
+          <MemoryRouter
+            initialEntries={[{ pathname: "/login/otp", state: { mobile: "9000000003" } }]}
+          >
+            <WebLogin atCode />
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(digit(6).value).toBe("3"));
+  });
+
+  it("has the language globe, the Chrome note and the demo chips", () => {
+    show("/login");
+    expect(screen.getByRole("link", { name: "Language: EN" }).getAttribute("href")).toBe(
+      "/language",
+    );
+    expect(screen.getByText(/Google Chrome/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Log in as Imran, Solo" })).toBeTruthy();
   });
 
   it("shows a network failure as itself", async () => {
+    hidden();
     session.login = vi.fn().mockRejectedValue(fail("network"));
     show("/login");
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "3333" } });
+    toCode();
+    await screen.findByText("Type your 6 digit code.");
+    typeCode("333333");
     expect((await screen.findByRole("alert")).textContent).toBe("No network.");
   });
 
   it("speaks Hindi and links to sign up", async () => {
     show("/login", { lang: "hi" });
-    expect(screen.getByRole("heading", { level: 1, name: "Login करें" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "OTP लें" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "कोड पाएँ" })).toBeTruthy();
     expect((await screen.findByRole("link", { name: "Sign up करें" })).getAttribute("href")).toBe(
       "/signup",
     );
@@ -129,11 +226,12 @@ describe("WebLogin", () => {
   });
 
   const enterWrong = async (failure) => {
+    hidden();
     session.login = vi.fn().mockRejectedValue(failure);
     show("/login");
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "3333" } });
+    toCode();
+    await screen.findByText("Type your 6 digit code.");
+    typeCode("333333");
     return (await screen.findByRole("alert")).textContent;
   };
 
@@ -151,198 +249,191 @@ describe("WebLogin", () => {
   it("says the number will not work on bad_request", async () => {
     expect(await enterWrong(fail("bad_request"))).toBe("This number will not work. Use another.");
   });
-
-  it("a digit typed after a wrong OTP starts a new entry", async () => {
-    session.login = vi.fn().mockRejectedValue(fail("bad_login"));
-    show("/login");
-    type("Mobile number", "9000000003");
-    fireEvent.click(screen.getByRole("button", { name: "Get OTP" }));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "1121" } });
-    await screen.findByRole("alert");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("OTP 1")));
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "5" } });
-    expect(screen.getByLabelText("OTP 1").value).toBe("5");
-    expect(screen.getByLabelText("OTP 2").value).toBe("");
-  });
 });
 
 describe("WebLanguage", () => {
-  it("picks a language and goes to login", () => {
+  it("a tap applies the language, moves 'In use now' and stays on the page", () => {
     show("/language");
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
-    expect(screen.getByTestId("where").textContent).toBe("/login");
+    const hindi = screen.getByRole("radio", { name: /हिंदी/ });
+    expect(hindi.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(hindi);
+    expect(hindi.getAttribute("aria-checked")).toBe("true");
+    expect(hindi.textContent).toContain("अभी इस्तेमाल में");
+    expect(screen.getByRole("radio", { name: /English/ }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(screen.getByTestId("where").textContent).toBe("/language");
   });
 
-  it("has a title in both scripts and keeps the address that asked for the login", () => {
+  it("has a title and a Continue link that goes to the login", () => {
     show("/language", { state: { from: "/jobs/37" } });
-    expect(screen.getByText("भाषा चुनिए / Choose language")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(screen.getByText("Choose your language")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Continue to log in" }));
     expect(screen.getByTestId("where").textContent).toBe("/login");
   });
 });
 
 describe("WebSignup", () => {
-  it("step 1 asks the API for the pretend OTP and moves to step 2", async () => {
-    const signup = vi.spyOn(api, "signup").mockResolvedValue({ otp: "4827" });
+  const base = { name: "Ravi", shop: "Ravi Electricals", card: "solo", code: "", mobile: "" };
+  const ok = { token: "t", features: [], shop: null };
+  const send = async (state, { reply = { otp: "482731" }, code } = {}) => {
+    vi.spyOn(api, "signup").mockResolvedValue(reply);
+    show("/signup/otp", { state });
+    type("Mobile number", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    if (code) await screen.findByLabelText("Code digit 1");
+  };
+
+  it("step 1 needs a name, takes a shop name and goes to the role step", () => {
     show("/signup");
-    const next = screen.getByRole("button", { name: "Next" });
+    const next = screen.getByRole("button", { name: "Continue" });
     expect(next.disabled).toBe(true);
     type("Your name", "Ravi");
-    type("Mobile number", "9123456789");
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/signup/otp"));
-    expect(signup).toHaveBeenCalledWith({ mobile: "9123456789", name: "Ravi" });
-    expect(screen.getByText("4827")).toBeTruthy();
-    expect(screen.getByText("Ravi · 91234 56789")).toBeTruthy();
-  });
-
-  it("step 1 says a taken number has an account and offers login", async () => {
-    vi.spyOn(api, "signup").mockRejectedValue(fail("mobile_taken"));
-    show("/signup");
-    type("Your name", "Ravi");
-    type("Mobile number", "9000000001");
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "This number already has an account. Log in.",
-    );
-    expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login");
-  });
-
-  it("step 2 refuses a wrong OTP and goes on with the right one", () => {
-    const state = { name: "Ravi", mobile: "9123456789", otp: "4827" };
-    show("/signup/otp", { state });
-    expect(screen.getAllByText(/^Sign up$/).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "1111" } });
-    expect(screen.getByRole("alert").textContent).toBe("Wrong OTP. Please try again.");
-    expect(screen.getByTestId("where").textContent).toBe("/signup/otp");
-    fireEvent.change(screen.getByLabelText("OTP 1"), { target: { value: "4827" } });
+    type("Shop name", "Ravi Electricals");
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
     expect(screen.getByTestId("where").textContent).toBe("/signup/team");
   });
 
-  it("steps 2 and 3 without the step before send the person back to step 1", () => {
+  it("the preview shows the typed name, shop and the role's face", () => {
+    show("/signup/team", { state: { ...base, card: "" } });
+    const preview = screen.getByRole("img", { name: "Preview of your job book" });
+    expect(preview.textContent).toContain("Ravi");
+    expect(preview.textContent).toContain("Ravi Electricals");
+    fireEvent.click(screen.getByRole("radio", { name: /Manager/ }));
+    expect(preview.querySelector("img")).toBeTruthy();
+    expect(preview.textContent).toContain("Manager");
+  });
+
+  it("steps 2 and 3 without the step before send the person back", () => {
     show("/signup/team");
     expect(screen.getByTestId("where").textContent).toBe("/signup");
   });
 
-  it("step 3 draws the stepper and the three choices as a radio group", () => {
-    show("/signup/team", { state: { name: "Ravi", mobile: "9123456789", otp: "4827" } });
-    const group = screen.getByRole("radiogroup", { name: "How do you work?" });
-    expect(group).toBeTruthy();
-    const radios = screen.getAllByRole("radio");
-    expect(radios.map((r) => r.checked)).toEqual([true, false, false]);
-    expect(screen.getByText("4827 · no SMS sent")).toBeTruthy();
-    expect(screen.getByText("Ravi · 91234 56789")).toBeTruthy();
+  it("step 2 asks for the role as radios and a technician must give the team code", () => {
+    show("/signup/team", { state: { ...base, card: "" } });
+    expect(screen.getAllByRole("radio").length).toBe(3);
+    const next = screen.getByRole("button", { name: "Continue" });
+    expect(next.disabled).toBe(true);
     expect(screen.queryByLabelText("Team code")).toBeNull();
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/signup/otp");
-  });
-
-  it("starts alone: verifies, adopts the session and goes home", async () => {
-    const verify = vi
-      .spyOn(api, "signupVerify")
-      .mockResolvedValue({ token: "t", features: [], shop: null });
-    show("/signup/team", { state: { name: "Ravi", mobile: "9123456789", otp: "4827" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(session.adopt).toHaveBeenCalled());
-    expect(verify).toHaveBeenCalledWith({
-      mobile: "9123456789",
-      otp: "4827",
-      kind: "solo",
-      team_code: undefined,
-    });
-    expect(screen.getByTestId("where").textContent).toBe("/");
-  });
-
-  it("join needs a team code, sends it cleaned, and names a wrong code", async () => {
-    const verify = vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_team_code"));
-    show("/signup/team", { state: { name: "Ravi", mobile: "9123456789", otp: "4827" } });
-    fireEvent.click(screen.getByRole("radio", { name: /Join a team/ }));
-    expect(screen.getByRole("button", { name: "Start" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Technician/ }));
+    expect(next.disabled).toBe(true);
+    type("Team code", "- -");
+    expect(next.disabled).toBe(true);
     type("Team code", "msc-482");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+    expect(screen.getByTestId("where").textContent).toBe("/signup/otp");
+  });
+
+  it("the solo card signs up solo, with the shop name and no role", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    const signup = vi.spyOn(api, "signup").mockResolvedValue({ otp: "482731" });
+    show("/signup/otp", { state: base });
+    type("Mobile number", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await screen.findByLabelText("Code digit 6");
+    expect(signup).toHaveBeenCalledWith({ mobile: "9123456789", name: "Ravi" });
+    expect(screen.getByLabelText("Code digit 1").value).toBe("4");
+    expect(screen.getByText(/Code filled in/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() => expect(session.adopt).toHaveBeenCalled());
+    expect(verify.mock.calls[0][0]).toEqual({
+      mobile: "9123456789",
+      otp: "482731",
+      kind: "solo",
+      shop_name: "Ravi Electricals",
     });
-    expect(verify).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "team", team_code: "MSC482" }),
-    );
+    expect(screen.getByTestId("where").textContent).toBe("/jobs");
+  });
+
+  it("the manager card starts a team with no code", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    await send({ ...base, card: "manager", code: "STALE1" }, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() => expect(verify).toHaveBeenCalled());
+    const body = verify.mock.calls[0][0];
+    expect(body).toMatchObject({ kind: "team", shop_name: "Ravi Electricals" });
+    expect(body).not.toHaveProperty("team_code");
+    expect(body).not.toHaveProperty("role");
+  });
+
+  it("the technician card joins with the cleaned code and sends no role or shop name", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    await send({ ...base, card: "technician", code: "msc-482" }, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() => expect(verify).toHaveBeenCalled());
+    expect(verify.mock.calls[0][0]).toEqual({
+      mobile: "9123456789",
+      otp: "482731",
+      kind: "team",
+      team_code: "MSC482",
+    });
+  });
+
+  it("a blank shop name is left out", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    await send({ ...base, shop: "   " }, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() => expect(verify).toHaveBeenCalled());
+    expect(verify.mock.calls[0][0]).not.toHaveProperty("shop_name");
+  });
+
+  it("types the code when the server hides it", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    await send(base, { reply: { sent: true }, code: true });
+    expect(screen.getByLabelText("Code digit 1").value).toBe("");
+    fireEvent.change(screen.getByLabelText("Code digit 1"), { target: { value: "123456" } });
+    expect(screen.queryByText(/Code filled in/)).toBeNull();
+    await waitFor(() => expect(verify).toHaveBeenCalled());
+    expect(verify.mock.calls[0][0].otp).toBe("123456");
+  });
+
+  it("shows the wrong-code line and calls no verify when the typed code differs from the given one", async () => {
+    const verify = vi.spyOn(api, "signupVerify").mockResolvedValue(ok);
+    await send(base, { code: true });
+    fireEvent.change(screen.getByLabelText("Code digit 1"), { target: { value: "982731" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Wrong OTP. Please try again.");
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("names a wrong team code and keeps the session closed", async () => {
+    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_team_code"));
+    await send({ ...base, card: "technician", code: "NOPE" }, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "No team has this code. Check it again.",
     );
     expect(session.adopt).not.toHaveBeenCalled();
   });
 
-  it("marks the current step and leaves the upcoming ones unmarked", () => {
-    const { unmount } = show("/signup");
-    let items = screen
-      .getAllByRole("listitem")
-      .filter((li) => li.closest("ol")?.style.gap === "16px 24px");
-    expect(items.map((li) => li.getAttribute("aria-current"))).toEqual(["step", null, null]);
-    unmount();
-    show("/signup/otp", { state: { name: "Ravi", mobile: "9123456789", otp: "4827" } });
-    items = screen
-      .getAllByRole("listitem")
-      .filter((li) => li.closest("ol")?.style.gap === "16px 24px");
-    expect(items.map((li) => li.getAttribute("aria-current"))).toEqual([null, "step", null]);
-  });
-
-  it("Back goes to login from step 1 and to step 1 from step 2", () => {
-    const { unmount } = show("/signup");
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/login");
-    unmount();
-    show("/signup/otp", { state: { name: "Ravi", mobile: "9123456789", otp: "4827" } });
-    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/signup");
-  });
-
-  const team = { name: "Ravi", mobile: "9123456789", otp: "4827" };
-
-  it("start a team sends the team body", async () => {
-    const verify = vi
-      .spyOn(api, "signupVerify")
-      .mockResolvedValue({ token: "t", features: [], shop: null });
-    show("/signup/team", { state: team });
-    fireEvent.click(screen.getByRole("radio", { name: /Start a team/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(session.adopt).toHaveBeenCalled());
-    expect(verify).toHaveBeenCalledWith({
-      mobile: "9123456789",
-      otp: "4827",
-      kind: "team",
-      team_code: undefined,
-    });
-  });
-
-  it("recovers a lost answer: the account is open, a login adopts the session", async () => {
-    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_login"));
-    const login = vi.spyOn(api, "login").mockResolvedValue({ token: "t", features: [] });
-    show("/signup/team", { state: team });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(session.adopt).toHaveBeenCalled());
-    expect(login).toHaveBeenCalledWith({ mobile: "9123456789", otp: "4827" });
-    expect(screen.getByTestId("where").textContent).toBe("/");
-  });
-
-  it("an expired OTP offers to start again", async () => {
-    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_login"));
-    vi.spyOn(api, "login").mockRejectedValue(fail("bad_login"));
-    show("/signup/team", { state: team });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "This OTP has expired. Start again.",
-    );
-    expect(screen.getByRole("link", { name: "Start again" }).getAttribute("href")).toBe("/signup");
-  });
-
-  it("step 3 says a taken number has an account and offers login", async () => {
-    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("mobile_taken"));
-    show("/signup/team", { state: team });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  it("says a taken number has an account and offers login", async () => {
+    vi.spyOn(api, "signup").mockRejectedValue(fail("mobile_taken"));
+    show("/signup/otp", { state: base });
+    type("Mobile number", "9000000001");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "This number already has an account. Log in.",
     );
     expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login");
   });
 
+  it("recovers a lost answer with a login, and offers to start again on an expired code", async () => {
+    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_login"));
+    const login = vi.spyOn(api, "login").mockResolvedValue(ok);
+    await send(base, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() => expect(session.adopt).toHaveBeenCalled());
+    expect(login).toHaveBeenCalledWith({ mobile: "9123456789", otp: "482731" });
+    cleanup();
+    login.mockRejectedValue(fail("bad_login"));
+    await send(base, { code: true });
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    expect(await screen.findByRole("link", { name: "Start again" })).toBeTruthy();
+  });
+
   it("speaks Hindi", () => {
     show("/signup", { lang: "hi" });
-    expect(screen.getByRole("heading", { level: 1, name: "Sign up करें" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("अपनी job book शुरू कीजिए।");
   });
 });

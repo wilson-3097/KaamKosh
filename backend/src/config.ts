@@ -32,6 +32,7 @@ const FACTOR = Number.isInteger(factor) && factor >= 1 && factor <= 1000 ? facto
 
 export const LOGIN_TRIES = 5 * FACTOR;
 export const LOGIN_WINDOW_MS = 60_000;
+export const SESSION_MAX_DAYS = 90; // a session is refused after this many days, however lately it was used
 // Tries limits beside the per-(number, address) one above, each as [tries, window]. Proposals.
 const HOUR = 3_600_000;
 export const LIMITS = {
@@ -43,26 +44,34 @@ export const LIMITS = {
   teamCodeAll: [50 * FACTOR, HOUR], // wrong team codes in all
   sayPerUser: [40 * FACTOR, 60_000], // sentences (/api/say) per user per minute: a loop cannot drain the speech or model balance
   askPerUser: [20 * FACTOR, 60_000], // questions and Ask-mic clips per user per minute, for the same reason
+  ttsPerUser: [120 * FACTOR, 60_000], // spoken lines (/api/tts) per user per minute: each reply and wake prompt is one
+  authAddress: [120 * FACTOR, 60_000], // login, login hint and sign-up calls per address per minute; never lifted by LOGIN_LIMITS=off
   apiAddress: [600 * FACTOR, 60_000], // API calls per address per minute (login, sign-up and health not counted)
 } as const satisfies Record<string, readonly [number, number]>;
+/** Whether the test OTP may be handed to the client: SHOW_OTP=true shows it, SHOW_OTP=false hides it; unset, it shows
+ * everywhere but production. A real launch (no SMS yet means no code anywhere) must set neither or SHOW_OTP=false. */
+export const showOtp = (env: Record<string, string | undefined>) =>
+  env.SHOW_OTP === "true" || (env.SHOW_OTP === undefined && env.NODE_ENV !== "production");
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
-export const SIGNUP_OTP_DIGITS = 4; // as a seeded login: the app's OTP boxes take four, and logs in with it later
+export const SIGNUP_OTP_DIGITS = 6; // as a seeded login: the app's OTP boxes take six, and logs in with it later
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
 // Daily calls by capped users (judge kits are never counted), so a public login cannot use up the keys the judges
 // need. model: one free Groq key is about 100 calls a day and one free Gemini key 500, so 300 leaves the rest of
 // even one key each for the judges.
 export const PROVIDER_DAILY_CAP = { sarvam: 600, model: 1000 };
-// Abuse ceilings, each overridable by env (a bad or missing value keeps the default). The judge kits and team logins
-// have published OTPs, so "no cap" for them still stops at a generous per-user day and at a ceiling over EVERYONE:
+// Abuse ceilings, each overridable by env (a bad or missing value keeps the default). Only the judge kits
+// (no_voice_cap) are exempt from the 100 recordings a day and the provider caps; they stop at the generous per-user
+// day below. The team logins (Imran, Meena, Raju, Salim, Deepak) are ordinary capped users: 100 recordings a day each
+// and the shared provider caps. Everyone also stops at a ceiling over EVERYONE:
 // past it speech goes to the typed box, the model to the keyless rules, `limited` is set, nothing errors.
 const num = (v: string | undefined, d: number) =>
   Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d;
 export const dailyCaps = (env: Record<string, string | undefined>) => ({
   speechAll: num(env.SPEECH_DAILY_CEILING, 2000), // recordings a day, all users
   modelAll: num(env.MODEL_DAILY_CEILING, 4000), // model-read sentences and questions a day, all users
-  exemptVoice: num(env.EXEMPT_VOICE_PER_DAY, 400), // recordings a day by one judge-kit or team user
-  exemptModel: num(env.EXEMPT_MODEL_PER_DAY, 1500), // model calls a day by one judge-kit or team user
+  exemptVoice: num(env.EXEMPT_VOICE_PER_DAY, 400), // recordings a day by one judge-kit user (team logins are capped, not exempt)
+  exemptModel: num(env.EXEMPT_MODEL_PER_DAY, 1500), // model calls a day by one judge-kit user (team logins are capped, not exempt)
   signupAddressDay: num(env.SIGNUP_PER_IP_DAY, 40), // sign-up OTPs asked per address per day, even with LOGIN_LIMITS=off
   signupAllDay: num(env.SIGNUP_PER_DAY, 600), // sign-up OTPs asked per day in all, even with LOGIN_LIMITS=off
 });
@@ -92,6 +101,26 @@ export const SPEECH_LANGS = {
   ta: "ta-IN",
 } as const;
 export type SpeechLang = keyof typeof SPEECH_LANGS;
+
+/**
+ * Speech providers in the order to try them: the env list first (TTS_PROVIDER_ORDER, STT_PROVIDER_ORDER, such as
+ * "elevenlabs,sarvam"), then any it left out, so each service always has its backup. Unknown names are ignored.
+ */
+export function providerOrder<T extends string>(raw: string | undefined, all: readonly T[]): T[] {
+  const asked = (raw ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s): s is T => (all as readonly string[]).includes(s));
+  return [...new Set([...asked, ...all])];
+}
+// The default orders: the first of each is the primary (Wilson's choice, 8 Dec 2026). Speech to text: Sarvam, then ElevenLabs
+// (the benchmark: Sarvam got every amount right). Text to speech: ElevenLabs, then Sarvam, which alone speaks Kannada and Bengali.
+export const STT_ORDER = ["sarvam", "elevenlabs"] as const;
+export const TTS_ORDER = ["elevenlabs", "sarvam"] as const;
+// ElevenLabs speech to text (Scribe), the backup or the primary by STT_PROVIDER_ORDER. Checked against
+// elevenlabs.io/docs (speech-to-text convert) on 8 Dec 2026. ELEVENLABS_STT_MODEL changes the model.
+export const ELEVEN_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
+export const ELEVEN_STT_MODEL = "scribe_v2";
 export const STT_MAX_KEYTERMS = 50;
 // Phase 6: Groq's Whisper hears the audio when Sarvam fails, times out or is rate limited. The model name is
 // unconfirmed until it is run with a real key; set WHISPER_MODEL to change it without a code change.
@@ -129,11 +158,11 @@ export type Login = {
 
 // Design section 9. The numbers are a proposal; Wilson may change them.
 export const TEAM_LOGINS: Login[] = [
-  { name: "Imran", phone: "9000000001", otp: "1111", role: "solo" },
-  { name: "Meena", phone: "9000000002", otp: "2222", role: "manager" },
-  { name: "Raju", phone: "9000000003", otp: "3333", role: "technician" },
-  { name: "Salim", phone: "9000000004", otp: "4444", role: "technician" },
-  { name: "Deepak", phone: "9000000005", otp: "5555", role: "technician" },
+  { name: "Imran", phone: "9000000001", otp: "111111", role: "solo" },
+  { name: "Meena", phone: "9000000002", otp: "222222", role: "manager" },
+  { name: "Raju", phone: "9000000003", otp: "333333", role: "technician" },
+  { name: "Salim", phone: "9000000004", otp: "444444", role: "technician" },
+  { name: "Deepak", phone: "9000000005", otp: "555555", role: "technician" },
 ];
 
 export type JudgeKit = { imran: Login; raju: Login; meena: Login };
@@ -141,19 +170,19 @@ export const JUDGE_KITS: JudgeKit[] = [1, 2, 3, 4].map((k) => ({
   imran: {
     name: "Imran",
     phone: `9000010${String(k).padStart(3, "0")}`,
-    otp: `710${k}`,
+    otp: `71000${k}`,
     role: "solo",
   },
   raju: {
     name: "Raju",
     phone: `9000020${String(k).padStart(3, "0")}`,
-    otp: `720${k}`,
+    otp: `72000${k}`,
     role: "technician",
   },
   meena: {
     name: "Meena",
     phone: `9000030${String(k).padStart(3, "0")}`,
-    otp: `730${k}`,
+    otp: `73000${k}`,
     role: "manager",
   },
 }));

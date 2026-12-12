@@ -38,6 +38,17 @@ export type Fast =
 
 export type Note = "amount_dropped" | "two_amounts";
 
+/** One way to read a sentence's money, offered when the words do not settle it. `text` is the same as a sentence the
+ * rules read exactly; `title` is what the choice shows. */
+export type MoneyReading = {
+  lines: { description: string; amount: number }[];
+  costs: { description: string; amount: number }[];
+  bill: number | null;
+  received: number | null;
+  text: string;
+  title: Line;
+};
+
 export type Found =
   | { kind: "job"; job_id: number; chosen_by: "named" | "page" | "recent" | "choice" }
   | { kind: "customer"; customer_id: number | null; new_name: string | null }
@@ -108,6 +119,9 @@ export type Understood = {
   cost_items?: { description: string; amount: number }[];
   /** Several tasks with amounts that cannot be told apart (cost or price): no total is saved, the speaker is asked. */
   amount_unclear?: boolean;
+  /** The money guard (moneyGuard.ts) found the amounts open to more than one reading: nothing is saved, the speaker
+   * picks one of these. */
+  money_ask?: MoneyReading[];
   /** "loss of 500": the cost is the bill plus this, worked out where the bill is known (apply). */
   loss?: number;
   /** When the visit is ("kal subah 10 baje"): "HH:MM" on a 24 hour clock. Read by the rules only. */

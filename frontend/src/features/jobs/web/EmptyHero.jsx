@@ -1,83 +1,48 @@
-// The Jobs page of a worker with no jobs yet (en-web-empty): the hero with the three hint tiles and
-// the dashed "Finished jobs" card. No filters, no table, no Export, no side cards.
-
-import { SERIF } from "@/components/ts/tokens.js";
-import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
+// The Jobs page of a worker with no jobs yet: "Say your first job", one example line and the hold-to-speak bar.
+// No filters, no table, no Export, no side cards.
+import { useRef } from "react";
+import { VoiceBar } from "@/components/ts/r3/index.ts";
+import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 
+const HOLD_MS = 350; // a press shorter than this is a tap: listening goes on until Stop
 const HERO = {
   display: "flex",
   flexDirection: "column",
-  alignItems: "flex-start",
-  gap: "20px",
-  padding: "48px",
+  alignItems: "center",
+  gap: "12px",
+  padding: "64px 24px",
   borderRadius: "24px",
   background: "var(--primary-mist)",
-};
-const HEADLINE = {
-  fontFamily: SERIF,
-  fontSize: "48px",
-  lineHeight: "48px",
-  letterSpacing: "-0.02em",
-  color: "var(--ink-display)",
-};
-const LEDE = {
-  fontSize: "16px",
-  lineHeight: "1.5",
-  color: "var(--ink-muted)",
-  maxWidth: "560px",
-};
-const TILES = { display: "flex", flexWrap: "wrap", gap: "10px", width: "100%" };
-const TILE = {
-  flex: "1 1 160px",
-  display: "flex",
-  flexDirection: "column",
-  gap: "6px",
-  padding: "16px",
-  borderRadius: "12px",
-  background: "var(--surface)",
-  border: "1px solid var(--line)",
-};
-const TILE_NUMBER = { fontSize: "13px", color: "var(--ink-muted)" };
-const TILE_TITLE = { fontSize: "16px", fontWeight: "600" };
-const TILE_HINT = { fontSize: "13px", color: "var(--ink-muted)" };
-const DASHED = {
-  padding: "32px",
   textAlign: "center",
-  fontSize: "14px",
-  color: "var(--ink-muted)",
-  border: "1px dashed var(--line)",
-  borderRadius: "8px",
 };
+const HEADLINE = { fontSize: "var(--t26, 26px)", fontWeight: "600", color: "var(--ink-display)" };
+const LEDE = { fontSize: "16px", lineHeight: "1.5", color: "var(--ink-muted)", maxWidth: "420px" };
+const BAR = { width: "100%", maxWidth: "360px", marginTop: "12px" };
 
-const STEPS = [
-  ["1", "w.solo.empty.who", "w.solo.empty.who.hint"],
-  ["2", "w.solo.empty.what", "w.solo.empty.what.hint"],
-  ["3", "w.solo.empty.much", "w.solo.empty.much.hint"],
-];
-
-/** The hero and the empty "Finished jobs" card: the content of the main column. Props: none. */
+/** The empty state: the content of the main column. Props: none. */
 export default function EmptyHero() {
   const t = useT();
+  const voice = useVoice();
+  const pressedAt = useRef(0);
   return (
-    <>
-      <div style={HERO}>
-        <span style={HEADLINE}>{t("w.solo.empty.title")}</span>
-        <span style={LEDE}>{t("w.solo.empty.lede")}</span>
-        <div style={TILES}>
-          {STEPS.map(([number, title, hint]) => (
-            <div key={number} style={TILE}>
-              <span style={TILE_NUMBER}>{number}</span>
-              <span style={TILE_TITLE}>{t(title)}</span>
-              <span style={TILE_HINT}>{t(hint)}</span>
-            </div>
-          ))}
-        </div>
+    <div style={HERO}>
+      <span style={HEADLINE}>{t("r3.jobs.emptyTitle")}</span>
+      <span style={LEDE}>{t("r3.jobs.emptyHint")}</span>
+      <div style={BAR}>
+        <VoiceBar
+          label={t("r3.jobs.holdSay")}
+          keyboardLabel={t("voice.dock.type")}
+          onHoldStart={() => {
+            pressedAt.current = Date.now();
+            voice.startListening?.();
+          }}
+          onHoldEnd={() => {
+            if (Date.now() - pressedAt.current >= HOLD_MS) voice.stopListening?.();
+          }}
+          onKeyboard={() => document.querySelector("textarea")?.focus()}
+        />
       </div>
-      <WCard pad="20px" gap="14px">
-        <WCardHead title={t("w.solo.empty.card")} />
-        <div style={DASHED}>{t("w.solo.empty.line")}</div>
-      </WCard>
-    </>
+    </div>
   );
 }

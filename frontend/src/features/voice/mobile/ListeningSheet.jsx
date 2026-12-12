@@ -62,7 +62,15 @@ export default function ListeningSheet({ secondsLeft, onStop }) {
       </div>
       <span style={TIMER}>{countdown(left)}</span>
       <div style={TRACK_BOX}>
-        <div style={TRACK}>
+        <div
+          style={TRACK}
+          role="progressbar"
+          aria-label={t("m.voice.listening")}
+          aria-valuemin={0}
+          aria-valuemax={30}
+          aria-valuenow={Math.ceil(left)}
+          aria-valuetext={t("m.voice.listening.left", { n: Math.ceil(left) })}
+        >
           <div
             className="kk-progress"
             style={{

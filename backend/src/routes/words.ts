@@ -24,7 +24,12 @@ export function registerWords(app: FastifyInstance, deps: Deps, authHook: AuthHo
     if (req.auth.role === "technician") throw notAllowed();
     const q = req.query as { entity?: unknown; id?: unknown; alias?: unknown };
     const id = Number(q.id);
-    if ((q.entity !== "customer" && q.entity !== "vehicle") || !Number.isInteger(id) || id < 1)
+    if (
+      (q.entity !== "customer" && q.entity !== "vehicle") ||
+      !Number.isInteger(id) ||
+      id < 1 ||
+      id > 2_147_483_647
+    )
       throw badRequest();
     if (typeof q.alias !== "string" || q.alias === "") throw badRequest();
     await scoped(req.auth.shopId).removeAlias(

@@ -5,7 +5,8 @@
 //  - "जिसके 400 हुए": what it cost, as "जिसके 400 लगे".
 import { findNumbers, NUMBER_WORDS, tokenize } from "./numbers.ts";
 
-const NUM = String.raw`(\d[\d,]*)`;
+// a number ends in a digit: "charged 2,250" is 2250, never "2," (that misread a price list as costs)
+const NUM = String.raw`(\d(?:[\d,]*\d)?)`;
 // "took 1200, no, 1500 from him": a change of mind inside the phrase; the second number is the one meant
 const FIX = String.raw`(?:\s*,?\s*(?:rs\.?|rupees|rupaye)?\s*,?\s*(?:no|sorry|nahi|matlab)\s*,?\s*(?:₹\s*)?(\d[\d,]*))?`;
 const RS = String.raw`(?:\s*(?:rs\.?|rupees|rupaye|rupaiye|₹))?`;
@@ -39,6 +40,30 @@ const CHARGED_FOR = new RegExp(
 const HUE = /(जिसके|जिसमें|जिसमे|जिसका)\s+(\d[\d,]*)\s+(?:हुए|हुआ|हुई)/g;
 const MUJHE_LAGE =
   /(?:जिसके|जिसमें|इसके|इसमें|उसके|उसमें)\s+(?:मुझे\s+)(\d[\d,]*)(?![\d,])(?:\s*(?:रुपया|रुपये|रुपए|rupees|rs))?(?:\s+(?:लगे|लगा|लगी|हुए|हुआ)|(?!\s*(?:मिले|मिला|दिए|दिये|दिया|लिए|लिया|लिये|बाकी|बाक़ी)))/g;
+const ONES = "one|two|three|four|five|six|seven|eight|nine";
+const TENS =
+  "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen";
+const TWO_HUNDREDS = new RegExp(
+  String.raw`\b((?:${ONES})\s+hundred(?:\s+(?:and\s+)?(?:${TENS})(?:\s+(?:${ONES}))?|\s+(?:and\s+)?(?:${ONES}))?)\s+(?=(?:${ONES})\s+hundred\b)`,
+  "gi",
+);
+const splitHundreds = (t: string) => t.replace(TWO_HUNDREDS, "$1, ");
+const HALF_OF: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ek: 1,
+  do: 2,
+  teen: 3,
+  char: 4,
+  paanch: 5,
+};
 const value = (s: string) => Number(s.replace(/,/g, ""));
 
 /** `text` with these ways of saying money put into the forms the reader takes. */
@@ -84,7 +109,26 @@ const slips = (text: string) =>
   );
 
 export function moneyWords(text: string): string {
-  let out = wordsToDigits(slips(text))
+  let out = wordsToDigits(
+    // "he paid eight hundred fifty four hundred is pending": two amounts, each with its own hundred
+    splitHundreds(
+      slips(text)
+        // "one and a half thousand", "dedh hazaar" said the English way
+        .replace(
+          /\b(one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch)\s+and\s+a\s+half\s+(thousand|lakh|hundred)\b/gi,
+          (_, n: string, u: string) =>
+            String(
+              (HALF_OF[n.toLowerCase()] ?? 1) *
+                ({ thousand: 1000, lakh: 100000, hundred: 100 }[u.toLowerCase()] ?? 1) +
+                ({ thousand: 500, lakh: 50000, hundred: 50 }[u.toLowerCase()] ?? 0),
+            ),
+        ),
+    ),
+  )
+    // a recogniser's split hundreds: "2 00", "2,00" (no Indian grouping ends in two digits) are 200
+    .replace(/(?<![\d,.])([1-9])(?:\s|,)(00|000)(?![\d,])/g, "$1$2")
+    // "1k taken", "250 rupees taken": money taken
+    .replace(/(\d[\d,]*k?)(\s*(?:rs|rupees|rupaye)?)\s+taken\b/gi, "$1$2 liye")
     // the dot of "Rs. 300" is an abbreviation's, not the end of a sentence
     .replace(/\b(rs)\.\s*(?=\d)/gi, "$1 ")
     // "received 5500, no, 6100": the number taken back goes, so the words before it say the one that stands

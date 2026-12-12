@@ -8,6 +8,7 @@ import {
   costRequestsOf,
   filterShop,
   filterSolo,
+  groupByCustomer,
   moneyRows,
   passportFacts,
   pendingOf,
@@ -76,7 +77,7 @@ describe("a solo worker's jobs (Imran)", () => {
     expect(numbers(pendingOf(flagged).jobs)).toEqual([8]);
   });
 
-  it("pendingOf ignores due_amount: a pending job with a stale zero due is still pending", () => {
+  it("pendingOf lists by payment, not by due_amount: a pending job with a zero due is still listed", () => {
     const stale = jobs.map((j) => ({ ...j, due_amount: j.payment === "received" ? j.total : 0 }));
     expect(numbers(pendingOf(stale).jobs)).toEqual([8, 6]);
     expect(pendingOf([]).total).toBe(0);
@@ -126,6 +127,56 @@ describe("a solo worker's jobs (Imran)", () => {
   });
 });
 
+describe("groupByCustomer", () => {
+  const job = (id, customer_id, total, payment, at, due_amount = 0) => ({
+    id,
+    number: id,
+    customer_id,
+    total,
+    payment,
+    due_amount,
+    at,
+  });
+
+  it("one row per customer: count, bill, left, oldest owed day, newest row first", () => {
+    const rows = groupByCustomer([
+      job(1, 7, 3000, "pending", "2026-11-01T06:00:00Z", 3000),
+      job(2, 7, 2000, "received", "2026-11-20T06:00:00Z"),
+      job(3, 7, 1800, "partial", "2026-11-10T06:00:00Z", 800),
+      job(4, 8, 5000, "pending", "2026-11-25T06:00:00Z", 5000),
+    ]);
+    expect(rows.map((r) => r.customer_id)).toEqual([8, 7]);
+    const rane = rows[1];
+    expect([rane.count, rane.bill, rane.left, rane.oldestOwedDay]).toEqual([
+      3,
+      6800,
+      3800,
+      "2026-11-01",
+    ]);
+    expect(rane.latest.id).toBe(2);
+    expect(rane.jobs.map((j) => j.id)).toEqual([2, 3, 1]);
+    expect(rows.reduce((n, r) => n + r.left, 0)).toBe(8800);
+  });
+
+  it("a job with no customer stays a row of its own; nothing owed gives no day", () => {
+    const rows = groupByCustomer([
+      job(1, null, 100, "received", "2026-11-01T06:00:00Z"),
+      job(2, null, 200, "received", "2026-11-02T06:00:00Z"),
+    ]);
+    expect(rows.map((r) => r.count)).toEqual([1, 1]);
+    expect(rows[0].oldestOwedDay).toBeNull();
+    expect(groupByCustomer(undefined)).toEqual([]);
+  });
+
+  it("Imran's mock jobs: the pending money of the rows equals pendingOf", async () => {
+    await loginAs("imran");
+    const { jobs } = await api.jobs();
+    const rows = groupByCustomer(jobs);
+    expect(rows.reduce((n, r) => n + r.left, 0)).toBe(pendingOf(jobs).total);
+    expect(rows.reduce((n, r) => n + r.count, 0)).toBe(jobs.length);
+  });
+});
+
 describe("a shop's jobs (Meena's shop)", () => {
   let jobs;
   beforeEach(async () => {
@@ -169,11 +220,10 @@ describe("a shop's jobs (Meena's shop)", () => {
     expect(numbers(columns[2].jobs)).toEqual([139, 138, 137]);
   });
 
-  it("withYou: the open jobs assigned to the person", () => {
-    const raju = { user: { name: "Raju" } };
-    expect(numbers(withYou(jobs, raju))).toEqual([141, 138, 135]);
-    expect(withYou(jobs, { user: { name: "Nobody" } })).toEqual([]);
-    expect(withYou(jobs, null)).toEqual([]);
+  it("withYou: the open jobs of the list, which is already the person's own", () => {
+    expect(withYou(jobs).every((job) => job.status !== "completed")).toBe(true);
+    expect(numbers(withYou(jobs))).toEqual(expect.arrayContaining([141, 138, 135]));
+    expect(withYou(null)).toEqual([]);
   });
 });
 

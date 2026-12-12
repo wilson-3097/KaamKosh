@@ -18,7 +18,7 @@ async function start(kit: Kit, name: string, mobile: string): Promise<string> {
   const res = await post(kit, "/api/signup", { name, mobile });
   assert.equal(res.statusCode, 200, res.body);
   const { otp } = json<{ otp: string }>(res);
-  assert.match(otp, /^\d{4}$/);
+  assert.match(otp, /^\d{6}$/);
   return otp;
 }
 async function meOf(kit: Kit, phone: string, otp: string): Promise<Me> {
@@ -93,13 +93,13 @@ test("a team's manager sees the team code; nobody else does", async () => {
     codes.add(me.shop.team_code as string);
   }
   assert.equal(codes.size, 5);
-  assert.equal((await meOf(kit, "9000000003", "3333")).shop.team_code, null); // Raju
-  assert.equal((await meOf(kit, "9000000001", "1111")).shop.team_code, null); // Imran
+  assert.equal((await meOf(kit, "9000000003", "333333")).shop.team_code, null); // Raju
+  assert.equal((await meOf(kit, "9000000001", "111111")).shop.team_code, null); // Imran
 });
 
-test("joining by team code makes a technician of that shop, who sees its jobs", async () => {
+test("joining by team code makes a technician of that shop, who sees only the jobs they are involved in", async () => {
   const kit = await makeKit({ seed: "all" });
-  const meena = await meOf(kit, "9000000002", "2222");
+  const meena = await meOf(kit, "9000000002", "222222");
   const code = meena.shop.team_code as string;
   const otp = await start(kit, "Sonu", "9876500001");
   const typed = ` ${code.slice(0, 3).toLowerCase()} ${code.slice(3)} `;
@@ -117,7 +117,8 @@ test("joining by team code makes a technician of that shop, who sees its jobs", 
     { id: meena.shop.id, kind: "team", code: null },
   );
   const jobs = json<{ jobs: JobSummary[] }>(await get(kit, "/api/jobs", body.token)).jobs;
-  assert.ok(jobs.some((j) => j.number === 141));
+  // a new technician is involved in nothing yet, so the shop's jobs are not theirs to list
+  assert.equal(jobs.length, 0);
   // The team code joins nothing else: a technician here is not a manager anywhere.
   const shops = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM shop");
   assert.equal(shops[0]?.n, 10);
@@ -201,7 +202,7 @@ test("a team code of the wrong kind is a 400, and a wrong code is still 404", as
 test("a wrong OTP is 401 bad_login and the right one still works after it", async () => {
   const kit = await makeKit();
   const otp = await start(kit, "Javed", "9876543210");
-  const wrong = otp === "0000" ? "0001" : "0000";
+  const wrong = otp === "000000" ? "000001" : "000000";
   const bad = await post(kit, "/api/signup/verify", {
     mobile: "9876543210",
     otp: wrong,
@@ -214,6 +215,53 @@ test("a wrong OTP is 401 bad_login and the right one still works after it", asyn
     const r = await post(kit, "/api/signup/verify", { mobile, otp, kind: "solo" });
     assert.equal(r.statusCode, 401, mobile);
   }
+  const ok = await post(kit, "/api/signup/verify", { mobile: "9876543210", otp, kind: "solo" });
+  assert.equal(ok.statusCode, 200);
+});
+
+test("ten wrong tries use up a sign-up OTP, even the right one then fails; a new sign-up gives another", async () => {
+  const kit = await makeKit({ env: { LOGIN_LIMITS: "off" } });
+  const otp = await start(kit, "Javed", "9876543210");
+  const wrong = otp === "000000" ? "000001" : "000000";
+  const verify = (code: string) =>
+    post(kit, "/api/signup/verify", { mobile: "9876543210", otp: code, kind: "solo" });
+  for (let i = 0; i < 10; i++) assert.equal((await verify(wrong)).statusCode, 401);
+  assert.equal((await verify(otp)).statusCode, 401, "the OTP is gone");
+  const again = await start(kit, "Javed", "9876543210");
+  assert.equal((await verify(again)).statusCode, 200);
+});
+
+test("a burst of verifies cannot slip the right OTP past the cap", async () => {
+  const kit = await makeKit({ env: { LOGIN_LIMITS: "off" } });
+  const otp = await start(kit, "Javed", "9876543210");
+  const wrong = otp === "000000" ? "000001" : "000000";
+  const verify = (code: string) =>
+    post(kit, "/api/signup/verify", { mobile: "9876543210", otp: code, kind: "solo" });
+  const codes = [...Array(10).fill(wrong), ...Array(20).fill(otp)];
+  // In-process Postgres answers at once; a real one does not. 1 ms a query lets the verifies overlap.
+  const query = kit.db.query;
+  kit.db.query = async (text, params) => {
+    const rows = await query(text, params);
+    await new Promise((r) => setTimeout(r, 1));
+    return rows as never;
+  };
+  const res = await Promise.all(codes.map(verify)).finally(() => {
+    kit.db.query = query;
+  });
+  // The right ones arrive after the tenth wrong try, so none may pass.
+  assert.equal(res.filter((r) => r.statusCode === 200).length, 0);
+});
+
+test("nine wrong tries leave the OTP good", async () => {
+  const kit = await makeKit({ env: { LOGIN_LIMITS: "off" } });
+  const otp = await start(kit, "Javed", "9876543210");
+  const wrong = otp === "000000" ? "000001" : "000000";
+  for (let i = 0; i < 9; i++)
+    assert.equal(
+      (await post(kit, "/api/signup/verify", { mobile: "9876543210", otp: wrong, kind: "solo" }))
+        .statusCode,
+      401,
+    );
   const ok = await post(kit, "/api/signup/verify", { mobile: "9876543210", otp, kind: "solo" });
   assert.equal(ok.statusCode, 200);
 });
@@ -262,7 +310,7 @@ test("a second sign-up for a number replaces the first OTP", async () => {
 test("five wrong verifies in a minute from one address: the sixth is 429, another address is still checked", async () => {
   const kit = await makeKit();
   const otp = await start(kit, "Javed", "9876543210");
-  const wrong = otp === "0000" ? "0001" : "0000";
+  const wrong = otp === "000000" ? "000001" : "000000";
   for (let i = 0; i < 5; i++) {
     const r = await post(kit, "/api/signup/verify", {
       mobile: "9876543210",
@@ -347,7 +395,7 @@ test("a team code no team has is 404 bad_team_code; the right code works after i
     assert.equal(r.statusCode, 404, team_code);
     assert.deepEqual(json(r), { error: "bad_team_code" });
   }
-  const code = (await meOf(kit, "9000000002", "2222")).shop.team_code;
+  const code = (await meOf(kit, "9000000002", "222222")).shop.team_code;
   const ok = await post(kit, "/api/signup/verify", {
     mobile: "9876500001",
     otp,
@@ -355,6 +403,22 @@ test("a team code no team has is 404 bad_team_code; the right code works after i
     team_code: code,
   });
   assert.equal(ok.statusCode, 200);
+});
+
+test("LOGIN_LIMITS=off does not lift the team-code guess cap: guesses end in 429", async () => {
+  const kit = await makeKit({ env: { LOGIN_LIMITS: "off" } });
+  const otp = await start(kit, "Sonu", "9876500001");
+  const codes: number[] = [];
+  for (let i = 0; i < 80; i++) {
+    const r = await post(kit, "/api/signup/verify", {
+      mobile: "9876500001",
+      otp,
+      kind: "team",
+      team_code: `AAAA${String(i).padStart(2, "0")}`,
+    });
+    codes.push(r.statusCode);
+  }
+  assert.ok(codes.includes(429), "a guessing loop is cut off");
 });
 
 test("malformed requests are 400", async () => {
@@ -489,5 +553,42 @@ test("sign-up: the OTP is not in the reply unless the server is told to put it t
     "SELECT otp FROM signup_pending WHERE mobile = $1",
     ["9876543210"],
   );
-  assert.match(rows[0]?.otp ?? "", /^\d{4}$/);
+  assert.match(rows[0]?.otp ?? "", /^\d{6}$/);
+});
+
+test("shop_name names a new shop, is ignored on a join, and a role field is ignored", async () => {
+  const kit = await makeKit();
+  const verify = async (mobile: string, extra: object) => {
+    const otp = await start(kit, "Asha", mobile);
+    return post(kit, "/api/signup/verify", { mobile, otp, ...extra });
+  };
+  const solo = json<LoginResponse>(
+    await verify("9876500001", { kind: "solo", shop_name: "  Asha Works ", role: "manager" }),
+  );
+  assert.equal(solo.shop.name, "Asha Works");
+  assert.equal(solo.user.role, "solo");
+  const team = json<LoginResponse>(
+    await verify("9876500002", { kind: "team", shop_name: "Big Shop", role: "technician" }),
+  );
+  assert.equal(team.shop.name, "Big Shop");
+  assert.equal(team.user.role, "manager");
+  const join = json<LoginResponse>(
+    await verify("9876500003", {
+      kind: "team",
+      team_code: team.shop.team_code,
+      shop_name: "x".repeat(99), // not even checked on a join
+      role: "manager",
+    }),
+  );
+  assert.equal(join.shop.id, team.shop.id);
+  assert.equal(join.shop.name, "Big Shop");
+  assert.equal(join.user.role, "technician");
+  assert.equal(
+    (await verify("9876500004", { kind: "team", team_code: "NOSUCH", shop_name: "Y" })).statusCode,
+    404,
+  );
+  for (const [i, shop_name] of ["   ", "x".repeat(61), "a\u0007b", "a\nb", 5].entries()) {
+    const r = await verify(`98765001${i}0`, { kind: "solo", shop_name });
+    assert.equal(r.statusCode, 400, String(shop_name));
+  }
 });

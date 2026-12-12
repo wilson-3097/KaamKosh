@@ -6,8 +6,8 @@ import { closeTestDb, type Kit, makeKit } from "./testkit.ts";
 
 after(closeTestDb);
 
-const MEENA = ["9000000002", "2222"] as const;
-const RAJU = ["9000000003", "3333"] as const;
+const MEENA = ["9000000002", "222222"] as const;
+const RAJU = ["9000000003", "333333"] as const;
 const BILLS = /7342|7344|7346|8643|2917|5821/;
 
 async function get(kit: Kit, token: string, url: string): Promise<unknown> {
@@ -26,6 +26,11 @@ async function rig() {
   const raju = await kit.login(...RAJU);
   const made = await kit.say(manager, { text: "naya job Gupta ji ki scooter, chain loose" });
   const jobId = made.card?.kind === "saved" ? made.card.job.id : 0;
+  // the technician reads only jobs they are involved in
+  await kit.db.query(
+    `UPDATE job SET assigned_to = (SELECT id FROM "user" WHERE phone = $1) WHERE id = $2`,
+    [RAJU[0], jobId],
+  );
   await kit.say(manager, {
     screen: "job",
     job_id: String(jobId),

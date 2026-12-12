@@ -1,0 +1,38 @@
+// U2 language screen: the live preview (headline, slip, read-back), the language names and the pre-login link.
+// kn, bn and ta come from S9 (needs native review).
+export default {
+  hi: {
+    "r3.language.nm.hi": "हिन्दी",
+    "r3.language.nm.en": "अंग्रेज़ी",
+    "r3.language.nm.kn": "कन्नड़",
+    "r3.language.nm.bn": "बांग्ला",
+    "r3.language.nm.ta": "तमिल",
+    "r3.language.tag1": "काम बोलिए।",
+    "r3.language.tag2": "हो गया सेव।",
+    "r3.language.who": "मेहता जी",
+    "r3.language.what": "गीज़र लगाया",
+    "r3.language.meta": "आज, 18:42",
+    "r3.language.amt": "₹1,200",
+    "r3.language.got": "मिल गए",
+    "r3.language.stamp": "सेव",
+    "r3.language.read": "मेहता जी, गीज़र लगाया, ₹1,200 मिल गए।",
+    "r3.language.continue": "लॉग इन पर जाइए",
+  },
+  en: {
+    "r3.language.nm.hi": "Hindi",
+    "r3.language.nm.en": "English",
+    "r3.language.nm.kn": "Kannada",
+    "r3.language.nm.bn": "Bengali",
+    "r3.language.nm.ta": "Tamil",
+    "r3.language.tag1": "Say the work.",
+    "r3.language.tag2": "It is saved.",
+    "r3.language.who": "Mehta ji",
+    "r3.language.what": "Geyser installed",
+    "r3.language.meta": "Today, 18:42",
+    "r3.language.amt": "₹1,200",
+    "r3.language.got": "received",
+    "r3.language.stamp": "Saved",
+    "r3.language.read": "Mehta ji, geyser installed, ₹1,200 received.",
+    "r3.language.continue": "Continue to log in",
+  },
+};

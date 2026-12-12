@@ -475,6 +475,25 @@ export const r27 = (f: Named): Line => ({
   bn: `${whose3(f).bn}: job আগে থেকেই খোলা আছে। ওটাতেই যোগ করব?`,
   ta: `${whose3(f).ta}: ஏற்கனவே ஒரு job திறந்துள்ளது. அதிலேயே சேர்க்கவா?`,
 });
+/** A name said that nearly fits one or two customers the shop has: asked, never saved under either. */
+export const didYouMean = (a: string, b: string | null): Line => {
+  const pair = (or: string) => (b ? `${a} ${or} ${b}` : a);
+  return {
+    hi: `क्या आपका मतलब ${pair("या")} से है?`,
+    en: `Did you mean ${pair("or")}?`,
+    kn: `ನೀವು ${pair("ಅಥವಾ")} ಅಂತ ಹೇಳಿದ್ದೀರಾ?`,
+    bn: `আপনি কি ${pair("বা")} বলতে চেয়েছেন?`,
+    ta: `${pair("அல்லது")} என்று சொன்னீர்களா?`,
+  };
+};
+/** A job with no customer named, or a name that was not heard: nothing is saved until the name is said. */
+export const whoFor = (): Line => ({
+  hi: "यह जॉब किसका है? नाम बोलिए।",
+  en: "Who is this job for? Say the name.",
+  kn: "ಈ job ಯಾರದು? ಹೆಸರು ಹೇಳಿ.",
+  bn: "এই job কার? নাম বলুন।",
+  ta: "இந்த job யாருடையது? பெயரைச் சொல்லுங்கள்.",
+});
 export const r28 = (): Line => ({
   hi: "कौन सा जॉब?",
   en: "Which job?",
@@ -495,6 +514,7 @@ export const r30 = (transcript: string): Line => ({
 const FIELD_HI: Record<string, string> = {
   amount: "रकम",
   parts_cost: "सामान का खर्च",
+  received: "मिले पैसे",
   status: "हालत",
   work_done: "काम",
   diagnosis: "खराबी",
@@ -506,6 +526,7 @@ const FIELD_HI: Record<string, string> = {
   plate: "नंबर प्लेट",
 };
 const FIELD_EN: Record<string, string> = {
+  received: "received",
   parts_cost: "parts cost",
   work_done: "work done",
   diagnosis: "finding",
@@ -516,6 +537,7 @@ const FIELD_EN: Record<string, string> = {
 const FIELD_3: Record<string, Tri> = {
   amount: rec("ಮೊತ್ತ", "অঙ্ক", "தொகை"),
   parts_cost: rec("ಸಾಮಾನು ಖರ್ಚು", "সামানের খরচ", "சாமான் செலவு"),
+  received: rec("ಬಂದ ಹಣ", "পাওয়া টাকা", "வந்த பணம்"),
   status: rec("ಸ್ಥಿತಿ", "অবস্থা", "நிலை"),
   work_done: FIELDS_3.work,
   diagnosis: FIELDS_3.finding,
@@ -529,7 +551,9 @@ const FIELD_3: Record<string, Tri> = {
 const shown = (field: string, v: string | null, en: boolean): string => {
   if (v === null || v === "") return "-";
   if (field === "status" && v in STATUS_EN) return (en ? STATUS_EN : STATUS_HI)[v as JobStatus];
-  return (field === "amount" || field === "parts_cost") && en ? `₹${grouped(Number(v))}` : v;
+  return (field === "amount" || field === "parts_cost" || field === "received") && en
+    ? `₹${grouped(Number(v))}`
+    : v;
 };
 
 /** Reply 31: a field changed, by voice or by typing. Reply 31's template is the amount's; other fields read alike. */
@@ -546,7 +570,7 @@ export function r31(
     spokenOr(f.vehicle, f.vehicleSpoken),
   ]);
   const whoEn = join([f.customer, f.vehicle]);
-  if ((field === "amount" || field === "parts_cost") && !money)
+  if ((field === "amount" || field === "parts_cost" || field === "received") && !money)
     return {
       hi: `${whoHi ? `${whoHi}: ` : ""}रकम बदल दी गई।`,
       en: `Job ${f.jobNumber}${whoEn ? ` (${whoEn})` : ""}: amount changed.`,
@@ -574,6 +598,54 @@ export const r32 = (): Line => ({
   kn: "ಬದಲಾಯಿಸಲು ಏನೂ ಇಲ್ಲ.",
   bn: "বদলানোর মতো কিছু নেই।",
   ta: "மாற்ற எதுவும் இல்லை.",
+});
+/** A figure said as wrong that is none of the job's figures: nothing is changed. */
+export const noSuchFigure = (n: number): Line => ({
+  hi: `₹${grouped(n)} इस जॉब में कहीं नहीं है, इसलिए कुछ नहीं बदला। जॉब पेज पर सही लाइन बदलिए।`,
+  en: `₹${grouped(n)} is not a figure of this job, so nothing was changed. Edit the right line on the job page.`,
+  kn: `₹${grouped(n)} ಈ job ನ ಮೊತ್ತಗಳಲ್ಲಿ ಇಲ್ಲ, ಹಾಗಾಗಿ ಏನೂ ಬದಲಾಗಿಲ್ಲ. job ಪುಟದಲ್ಲಿ ಸರಿಯಾದ ಸಾಲನ್ನು ಬದಲಿಸಿ.`,
+  bn: `₹${grouped(n)} এই job-এর কোনো অঙ্ক নয়, তাই কিছু বদলায়নি। job পেজে ঠিক লাইনটা বদলান।`,
+  ta: `₹${grouped(n)} இந்த job-இன் தொகைகளில் இல்லை, அதனால் எதுவும் மாறவில்லை. job பக்கத்தில் சரியான வரியை மாற்றுங்கள்.`,
+});
+/** Money received on a job with no bill, or more than its bill and the speaker said yes: the bill is that too. */
+export const billToo = (bill: number): Line => ({
+  hi: `बिल भी ₹${grouped(bill)} हुआ।`,
+  en: `Bill set to ₹${grouped(bill)} too.`,
+  kn: `ಬಿಲ್ ಕೂಡ ₹${grouped(bill)} ಆಯಿತು.`,
+  bn: `বিলও ₹${grouped(bill)} হল।`,
+  ta: `பில்லும் ₹${grouped(bill)} ஆனது.`,
+});
+/** The money received would be more than the bill: raise the bill too? Nothing is saved until a tap. */
+export const receivedOverBill = (paid: number, bill: number): Line => ({
+  hi: `मिले पैसे ₹${grouped(paid)} बिल ₹${grouped(bill)} से ज़्यादा हैं। बिल भी ₹${grouped(paid)} कर दें?`,
+  en: `Received ₹${grouped(paid)} is more than the bill ₹${grouped(bill)}. Raise the bill to ₹${grouped(paid)} too?`,
+  kn: `ಬಂದ ಹಣ ₹${grouped(paid)} ಬಿಲ್ ₹${grouped(bill)} ಗಿಂತ ಹೆಚ್ಚು. ಬಿಲ್ ಕೂಡ ₹${grouped(paid)} ಮಾಡಲೇ?`,
+  bn: `পাওয়া টাকা ₹${grouped(paid)} বিল ₹${grouped(bill)}-এর বেশি। বিলও ₹${grouped(paid)} করব?`,
+  ta: `வந்த பணம் ₹${grouped(paid)} பில் ₹${grouped(bill)}-ஐ விட அதிகம். பில்லையும் ₹${grouped(paid)} ஆக்கவா?`,
+});
+/** "No" to raising the bill: nothing is saved. */
+export const keptFigures = (): Line => ({
+  hi: "ठीक है, कुछ नहीं बदला।",
+  en: "OK, nothing was changed.",
+  kn: "ಸರಿ, ಏನೂ ಬದಲಾಗಿಲ್ಲ.",
+  bn: "ঠিক আছে, কিছু বদলায়নি।",
+  ta: "சரி, எதுவும் மாறவில்லை.",
+});
+/** Speech on an open job that names another job: nothing is saved, the speaker opens that job. */
+export const otherJobOnPage = (jobNumber: number): Line => ({
+  hi: `आप जॉब ${jobNumber} पर हैं। आपने दूसरे जॉब का नाम लिया, इसलिए कुछ सेव नहीं हुआ। उस जॉब को खोलकर बोलिए।`,
+  en: `You are on job ${jobNumber}. You named another job, so nothing was saved. Open that job and say it there.`,
+  kn: `ನೀವು job ${jobNumber} ನಲ್ಲಿದ್ದೀರಿ. ನೀವು ಬೇರೆ job ಹೆಸರು ಹೇಳಿದ್ದೀರಿ, ಹಾಗಾಗಿ ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ. ಆ job ತೆರೆದು ಅಲ್ಲಿ ಹೇಳಿ.`,
+  bn: `আপনি job ${jobNumber}-এ আছেন। আপনি অন্য job-এর নাম বলেছেন, তাই কিছু সেভ হয়নি। সেই job খুলে সেখানে বলুন।`,
+  ta: `நீங்கள் job ${jobNumber}-இல் இருக்கிறீர்கள். வேறு job பெயரைச் சொன்னீர்கள், அதனால் எதுவும் சேவ் ஆகவில்லை. அந்த job-ஐத் திறந்து அங்கே சொல்லுங்கள்.`,
+});
+/** The bill, the money received or the parts cost: which one the figure said as wrong belongs to. */
+export const whichFigure = (n: number): Line => ({
+  hi: `₹${grouped(n)} कौन सा है: बिल, मिले पैसे या सामान का खर्च? चुनिए, कुछ सेव नहीं हुआ।`,
+  en: `Is ₹${grouped(n)} the bill, the money received or the parts cost? Pick one, nothing is saved yet.`,
+  kn: `₹${grouped(n)} ಯಾವುದು: ಬಿಲ್, ಬಂದ ಹಣ ಅಥವಾ ಸಾಮಾನು ಖರ್ಚು? ಒಂದನ್ನು ಆರಿಸಿ, ಇನ್ನೂ ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.`,
+  bn: `₹${grouped(n)} কোনটা: বিল, পাওয়া টাকা না সামানের খরচ? একটা বেছে নিন, এখনও কিছু সেভ হয়নি।`,
+  ta: `₹${grouped(n)} எது: பில், வந்த பணம் அல்லது சாமான் செலவு? ஒன்றைத் தேர்ந்தெடுங்கள், இன்னும் எதுவும் சேவ் ஆகவில்லை.`,
 });
 export const r33 = (): Line => ({
   hi: "यह सिर्फ़ मैनेजर कर सकते हैं।",
@@ -700,6 +772,15 @@ export const nothingPending = (): Line => ({
   kn: "ಈ job ನಲ್ಲಿ ಬಾಕಿ ಹಣ ಇಲ್ಲ.",
   bn: "এই job-এ কোনো টাকা বাকি নেই।",
   ta: "இந்த job-இல் பாக்கி பணம் இல்லை.",
+});
+
+/** A payment on a job that has no bill yet (the bill is set first). */
+export const noBill = (): Line => ({
+  hi: "इस जॉब का अभी बिल नहीं है। पहले बिल लिखिए।",
+  en: "This job has no bill yet. Set the bill first.",
+  kn: "ಈ job ಗೆ ಇನ್ನೂ ಬಿಲ್ ಇಲ್ಲ. ಮೊದಲು ಬಿಲ್ ಹಾಕಿ.",
+  bn: "এই job-এর এখনও বিল নেই। আগে বিল দিন।",
+  ta: "இந்த job-க்கு இன்னும் பில் இல்லை. முதலில் பில் போடுங்கள்.",
 });
 
 // ---------------------------------------------------------------- P1 item 6: cost requests (no design number)

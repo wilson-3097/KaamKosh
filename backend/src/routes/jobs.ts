@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { CustomerPage, JobList, JobSummary, SayResponse } from "@kaamkosh/shared/types";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../app.ts";
-import { MAX_ID, MAX_TEXT_CHARS } from "../config.ts";
+import { MAX_ID, MAX_TEXT_CHARS, SPEECH_LANGS, type SpeechLang } from "../config.ts";
 import { dayHeader, dayKey } from "../display.ts";
 import { ApiException, badRequest, notAllowed, notFound } from "../errors.ts";
 import { hideJobMoney, hideMoney, hideSummaryMoney, noMoney } from "../noMoney.ts";
@@ -10,8 +10,10 @@ import { pdfTable } from "../pdfTable.ts";
 import { summaryOf } from "../say/apply.ts";
 import {
   once as onceOn,
+  runAddCost,
   runAssign,
   runConfirm,
+  runCostLine,
   runDecision,
   runEdit,
   runPayment,
@@ -20,6 +22,7 @@ import {
 import { shopDb } from "../shopdb.ts";
 import { addDays, istDay } from "../time.ts";
 import type { AuthHook } from "./auth.ts";
+import { jobIdsOf, runBulkRemove } from "./bulkDelete.ts";
 import { applyFilter, type JobFilter, readFilter } from "./jobFilters.ts";
 import { clientIdOk } from "./say.ts";
 
@@ -27,6 +30,7 @@ const TABS = [
   "all",
   "awaiting_ok",
   "open",
+  "finished",
   "new",
   "in_progress",
   "waiting_parts",
@@ -46,6 +50,7 @@ const EDIT_FIELDS = [
   "work_done",
   "parts_cost",
   "payment",
+  "received",
 ] as const;
 const DECISIONS = ["approved", "sent_back"] as const;
 const REASONS = ["customer_refused", "wrong_amount", "not_needed"] as const;
@@ -79,6 +84,21 @@ function clientIdOf(req: { body: unknown }): string {
   return clientId;
 }
 
+/** The body's optional lang (hi, en, kn, bn, ta): the language the typed words are in, kept on the update. */
+function langOf(req: { body: unknown }): SpeechLang | undefined {
+  const lang = (req.body as { lang?: unknown } | null)?.lang;
+  if (lang === undefined) return undefined;
+  if (typeof lang !== "string" || !Object.hasOwn(SPEECH_LANGS, lang)) throw badRequest();
+  return lang as SpeechLang;
+}
+
+/** A cost line's amount: whole rupees, 1 to 999999999. */
+const costAmountOk = (n: unknown): n is number =>
+  typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 999_999_999;
+/** A cost line's name: 1 to 80 characters once trimmed. */
+const costNameOk = (d: unknown): d is string =>
+  typeof d === "string" && d.trim() !== "" && Array.from(d.trim()).length <= 80;
+
 export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const scoped = (shopId: number) => shopDb(deps.db, shopId, deps.now);
   /** A tap route's once-only rule, keyed on its route. */
@@ -91,7 +111,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       req.auth.role === "technician" ? hideMoney(r) : r,
     );
 
-  // The jobs, newest first. Optional: ?tab=all|open|new|in_progress|waiting_parts|late|completed_today|pending|
+  // The jobs, newest first. Optional: ?tab=all|open|finished|new|in_progress|waiting_parts|late|completed_today|pending|
   // this_week|mine, and ?q= (a name, vehicle, plate or number). `counts` are always the whole shop's, so the tabs
   // keep their numbers whatever is shown; `groups` are the India-day groups of the rows shown, headers made here.
   app.get("/api/jobs", { onRequest: authHook, onSend: etag }, async (req): Promise<JobList> => {
@@ -106,12 +126,16 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       filter.sort = "newest";
       filter.minAmount = filter.maxAmount = filter.payment = null;
     }
-    const all = await scoped(req.auth.shopId).listJobs();
+    const shop = scoped(req.auth.shopId);
+    // a technician's list, counts and search all cover only the jobs they are involved in
+    const mineIds = tech ? await shop.involvedJobIds(req.auth.userId) : null;
+    const all = (await shop.listJobs()).filter((j) => !mineIds || mineIds.has(j.id));
     const me = req.auth.name;
     const weekFrom = addDays(today, -6);
     const is: Record<Tab, (j: JobSummary) => boolean> = {
       all: () => true,
       open: (j) => j.status !== "completed",
+      finished: (j) => j.status === "completed",
       new: (j) => j.status === "new",
       in_progress: (j) => j.status === "in_progress",
       waiting_parts: (j) => j.status === "waiting_parts",
@@ -154,7 +178,11 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     // a money or oldest-first order is not in day order, so it is one group of its own, not day headers
     if (filter.sort !== "newest" && filter.sort !== "oldest") {
       if (jobs.length)
-        groups.push({ day: "", label: { hi: "", en: "" }, ids: jobs.map((j) => j.id) });
+        groups.push({
+          day: "",
+          label: { hi: "", en: "", kn: "", bn: "", ta: "" },
+          ids: jobs.map((j) => j.id),
+        });
       return { jobs, counts, groups };
     }
     for (const j of jobs) {
@@ -246,8 +274,15 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
   });
 
   app.get("/api/jobs/:id", { onRequest: authHook, onSend: etag }, async (req) => {
-    const job = await scoped(req.auth.shopId).getJob(pathId(req));
-    if (!job) throw notFound();
+    const shop = scoped(req.auth.shopId);
+    const job = await shop.getJob(pathId(req));
+    // a job a technician is not involved in is, to them, no job
+    if (
+      !job ||
+      (req.auth.role === "technician" &&
+        !(await shop.involvedJobIds(req.auth.userId)).has(job.job.id))
+    )
+      throw notFound();
     return req.auth.role === "technician" ? hideJobMoney(job) : job;
   });
 
@@ -295,7 +330,10 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
 
   // P1 item 3: the manager's tiles and today's line.
   app.get("/api/summary", { onRequest: authHook, onSend: etag }, async (req) => {
-    const out = await summaryOf(scoped(req.auth.shopId), deps.now());
+    const shop = scoped(req.auth.shopId);
+    const only =
+      req.auth.role === "technician" ? await shop.involvedJobIds(req.auth.userId) : undefined;
+    const out = await summaryOf(shop, deps.now(), only);
     // the shop's money is not a technician's: the tiles and the OK list stay, the pending money goes
     return req.auth.role === "technician" ? hideSummaryMoney(out) : out;
   });
@@ -341,7 +379,8 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     const body = req.body as Partial<Record<string, unknown>> | null;
     const field = EDIT_FIELDS.find((f) => f === body?.field);
     // Money is whole rupees, typed as digits or sent as a number; the others are text.
-    const money = field === "amount" || field === "parts_cost" || field === "payment";
+    const money =
+      field === "amount" || field === "parts_cost" || field === "payment" || field === "received";
     const raw = body?.value;
     const value =
       typeof raw === "string"
@@ -350,15 +389,76 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
           ? String(raw)
           : "";
     const clientId = clientIdOf(req);
+    const lang = langOf(req);
     if (!field || value === "") throw badRequest();
     if (field === "amount" && !/^[1-9]\d{0,8}$/.test(value)) throw badRequest();
-    // my cost may be cleared with 0; a payment is "paid" or the rupees received now
-    if (field === "parts_cost" && !/^(0|[1-9]\d{0,8})$/.test(value)) throw badRequest();
+    // my cost may be cleared with 0; a payment is "paid" or the rupees received now; `received` is the whole
+    // amount received so far (0 puts the job back to pending)
+    if ((field === "parts_cost" || field === "received") && !/^(0|[1-9]\d{0,8})$/.test(value))
+      throw badRequest();
     if (field === "payment" && value !== "paid" && !/^[1-9]\d{0,8}$/.test(value))
       throw badRequest();
     if (Array.from(value).length > MAX_TEXT_CHARS) throw new ApiException(413, "too_large");
     return once(req, clientId, (token) =>
-      runEdit(id, { field, value }, clientId, token, req.auth, deps),
+      runEdit(id, { field, value }, clientId, token, req.auth, deps, lang),
+    );
+  });
+
+  // One more part the work cost: CostAddRequest in, SayResponse out, once only per client_id. The owner's or the manager's.
+  app.post("/api/jobs/:id/costs", { onRequest: authHook }, async (req) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const id = pathId(req);
+    const body = (req.body ?? {}) as Partial<Record<string, unknown>>;
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const amount = body.amount;
+    if (
+      description === "" ||
+      Array.from(description).length > 80 ||
+      typeof amount !== "number" ||
+      !Number.isInteger(amount) ||
+      amount < 1 ||
+      amount > 999_999_999
+    )
+      throw badRequest();
+    const clientId = clientIdOf(req);
+    const lang = langOf(req);
+    return once(req, clientId, (token) =>
+      runAddCost(id, { description, amount }, clientId, token, req.auth, deps, lang),
+    );
+  });
+
+  // Change one part's name or cost: {client_id, description?, amount?}. The line's id changes (the cost is rewritten
+  // as a new row), so the page reads the job again. The owner's or the manager's; another job's line is a 404.
+  app.patch("/api/jobs/:id/costs/:itemId", { onRequest: authHook }, async (req) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const id = pathId(req);
+    const itemId = pathId({ params: { id: (req.params as { itemId: string }).itemId } });
+    const body = (req.body ?? {}) as Partial<Record<string, unknown>>;
+    if (body.description === undefined && body.amount === undefined) throw badRequest();
+    if (body.description !== undefined && !costNameOk(body.description)) throw badRequest();
+    if (body.amount !== undefined && !costAmountOk(body.amount)) throw badRequest();
+    const clientId = clientIdOf(req);
+    const lang = langOf(req);
+    const edit = {
+      ...(typeof body.description === "string" && { description: body.description.trim() }),
+      ...(typeof body.amount === "number" && { amount: body.amount }),
+    };
+    return once(req, clientId, (token) =>
+      runCostLine(id, itemId, edit, clientId, token, req.auth, deps, lang),
+    );
+  });
+
+  // Remove one part's cost line. client_id in the body or the query (a DELETE may carry none).
+  app.delete("/api/jobs/:id/costs/:itemId", { onRequest: authHook }, async (req) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const id = pathId(req);
+    const itemId = pathId({ params: { id: (req.params as { itemId: string }).itemId } });
+    const q = req.query as { client_id?: unknown };
+    const clientId = clientIdOf({
+      body: { client_id: (req.body as { client_id?: unknown } | null)?.client_id ?? q.client_id },
+    });
+    return once(req, clientId, (token) =>
+      runCostLine(id, itemId, null, clientId, token, req.auth, deps),
     );
   });
 
@@ -370,6 +470,14 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
       body: { client_id: (req.body as { client_id?: unknown } | null)?.client_id ?? q.client_id },
     });
     return once(req, clientId, (token) => runRemove(id, clientId, token, req.auth, deps));
+  });
+
+  // Remove several jobs at once (the customer page's Select): all or none, one /api/undo takes them all back.
+  app.post("/api/jobs/bulk-delete", { onRequest: authHook }, async (req) => {
+    if (req.auth.role === "technician") throw notAllowed();
+    const clientId = clientIdOf(req);
+    const ids = jobIdsOf(req.body);
+    return once(req, clientId, (token) => runBulkRemove(ids, clientId, token, req.auth, deps));
   });
 
   // Give a job that is not done to a technician, or take it back (user_id null). The manager's.

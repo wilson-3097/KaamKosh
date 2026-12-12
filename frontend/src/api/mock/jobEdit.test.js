@@ -117,6 +117,23 @@ describe("removeJob", () => {
   });
 });
 
+describe("removeJobs", () => {
+  it("removes several at once for the manager, one undo brings them all back, a technician cannot", async () => {
+    await loginAs("raju");
+    const { jobs: seen } = await api.jobs();
+    expect((await failure(api.removeJobs([seen[0].id]))).code).toBe("not_allowed");
+    await loginAs("meena");
+    const before = (await api.jobs()).jobs.length;
+    const ids = seen.slice(0, 2).map((j) => j.id);
+    const out = await api.removeJobs(ids);
+    expect(out.card).toEqual({ kind: "done", can_undo: true });
+    expect((await api.jobs()).jobs.length).toBe(before - 2);
+    expect((await failure(api.removeJobs([ids[0], 999999]))).code).toBe("not_found");
+    await api.undo();
+    expect((await api.jobs()).jobs.length).toBe(before);
+  });
+});
+
 describe("assignJob and teamTechnicians", () => {
   it("lists the technicians for the manager only", async () => {
     await loginAs("meena");

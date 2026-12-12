@@ -34,4 +34,6 @@ backend/scripts/accuracy/report.quick.md
 .claude/settings.local.json
 .claude/worktrees/
 infra/gcp/deploy.env
+# a stray copy of the deploy settings in the repo root (the real one is infra/gcp/deploy.env)
+/deploy.env
 docs/local/

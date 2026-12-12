@@ -31,7 +31,7 @@ fi
 echo "ok  /api/me with no token is 401"
 
 # 3. Imran logs in and sees Sharma ji.
-login=$(curl -s -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"1111"}' "$base/api/login")
+login=$(curl -s -X POST -H 'content-type: application/json' -d '{"mobile":"9000000001","otp":"111111"}' "$base/api/login")
 token=$(printf '%s' "$login" | grep -oE '"token":"[^"]+"' | cut -d'"' -f4)
 [ -n "$token" ] || fail "login as Imran gave no token: $login"
 curl -s -H "authorization: Bearer $token" "$base/api/jobs" | grep -q 'Sharma' || fail "Imran's jobs do not mention Sharma"
@@ -53,13 +53,13 @@ expect() { # answer line -> fails unless the answer holds the English line
 }
 login_as() { curl -s -X POST -H 'content-type: application/json' -d "{\"mobile\":\"$1\",\"otp\":\"$2\"}" "$base/api/login" | grep -oE '"token":"[^"]+"' | cut -d'"' -f4; }
 
-imran=$(login_as 9000000001 1111)
+imran=$(login_as 9000000001 111111)
 expect "$(say "$imran" 'Sharma ji ke yahan pehle kya kiya tha?')" "2 earlier jobs. The last one is read out."
 expect "$(say "$imran" 'Sharma ji ke ghar MCB baar baar trip ho raha tha, naya MCB lagaya, saadhe char sau rupaye liye.')" "Saved for Sharma ji: finding, work done, ₹450 charged, received."
 expect "$(say "$imran" 'Hata do.')" "Removed the last change on Sharma ji."
 echo "ok  Imran's three lines"
 
-raju=$(login_as 9000000003 3333)
+raju=$(login_as 9000000003 333333)
 expect "$(say "$raju" 'Sharma ji ki Swift mein pehle kya hua tha?')" "2 earlier visits. The last one is read out."
 expect "$(say "$raju" 'Sharma ji ki Swift, aage ke brake pad ghis gaye hain, naye lagane padenge, pandrah sau ka kharcha hai.')" "Saved on job 141 (Sharma ji, Swift): finding, need."
 expect "$(say "$raju" 'Hata do.')" "Removed the last change on Sharma ji."
@@ -70,7 +70,7 @@ echo "ok  Raju's lines"
 # 3d. The P1 routes, read-only or undone straight away: the manager's summary, a solo worker's money and Hisaab,
 # a chat question, and the tap that marks a payment received.
 getp() { curl -s -w '\n%{http_code}' -H "authorization: Bearer $1" "$base$2"; } # token path -> body, then the status
-meena=$(login_as 9000000002 2222)
+meena=$(login_as 9000000002 222222)
 out=$(getp "$meena" /api/summary)
 printf '%s' "$out" | tail -n 1 | grep -q '^200$' || fail "the manager's summary is not 200"
 printf '%s' "$out" | grep -q '"kind":"manager"' || fail "the manager's summary is not kind manager"

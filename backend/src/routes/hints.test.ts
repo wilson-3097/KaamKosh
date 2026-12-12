@@ -10,9 +10,9 @@ import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 after(closeTestDb);
 
 const LOGIN = {
-  solo: ["9000000001", "1111"],
-  manager: ["9000000002", "2222"],
-  technician: ["9000000003", "3333"],
+  solo: ["9000000001", "111111"],
+  manager: ["9000000002", "222222"],
+  technician: ["9000000003", "333333"],
 } as const;
 type Role = keyof typeof LOGIN;
 // the reason label names the hint: the intents it may be read as, whether it creates a job, whether it moves money

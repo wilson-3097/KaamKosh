@@ -28,6 +28,30 @@ test("settings: Mumbai, one instance's defaults, Groq then Gemini, the proxy tru
   assert.equal(s.region, "asia-south1");
   assert.equal(s.app.TRUST_PROXY, "true");
   assert.equal(s.app.LLM_ORDER, "groq,gemini");
+  assert.equal(s.app.SHOW_OTP, "true"); // the demo link shows the code; production hides it when unset
+});
+
+test("settings: the daily ceilings are passed through only when set in deploy.env", () => {
+  const keys = [
+    "TTS_DAILY_CEILING",
+    "TTS_PER_USER_DAY",
+    "SPEECH_DAILY_CEILING",
+    "MODEL_DAILY_CEILING",
+  ];
+  const none = settings({ GCP_PROJECT: "p" }).app;
+  for (const k of keys) assert.equal(k in none, false, k);
+  const set = settings({
+    GCP_PROJECT: "p",
+    TTS_DAILY_CEILING: "3000",
+    TTS_PER_USER_DAY: "150",
+    SPEECH_DAILY_CEILING: "2500",
+    MODEL_DAILY_CEILING: "5000",
+  }).app;
+  assert.equal(set.TTS_DAILY_CEILING, "3000");
+  assert.equal(set.TTS_PER_USER_DAY, "150");
+  assert.equal(set.SPEECH_DAILY_CEILING, "2500");
+  assert.equal(set.MODEL_DAILY_CEILING, "5000");
+  assert.equal(set.LOGIN_LIMITS, "off"); // demo-only default, kept on purpose
 });
 
 test("flags: a comma inside a value survives, and secrets map to latest versions", () => {

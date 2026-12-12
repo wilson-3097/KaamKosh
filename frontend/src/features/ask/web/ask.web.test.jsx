@@ -178,7 +178,10 @@ describe("WebAsk", () => {
       MESSAGES.map((m) => (m.role === "user" ? "question" : "answer")),
     );
     expect(parts().map((n) => n.textContent.slice(0, 8))).toEqual(
-      MESSAGES.map((m) => (m.role === "user" ? m.text : m.reply.en).slice(0, 8)),
+      // an answer with no result is the "Did not catch that" card, with the reply under it
+      MESSAGES.map((m) =>
+        (m.role === "user" ? m.text : m.result ? m.reply.en : "Did not catch that").slice(0, 8),
+      ),
     );
   });
 
@@ -359,13 +362,39 @@ describe("WebAsk", () => {
     expect(card.getAttribute("data-result")).toBe("line");
   });
 
+  it("error state: a null result says Did not catch that, and the chip of that question becomes Needs data", async () => {
+    // the server keeps the pair, so the read that follows the send returns it
+    const kept = [];
+    vi.spyOn(api, "chat").mockImplementation(async () => ({ messages: kept }));
+    vi.spyOn(api, "ask").mockImplementation(async ({ text }) => {
+      const reply = { hi: "", en: "No data for that yet." };
+      kept.push(
+        { id: 1, role: "user", text, reply: null, result: null, at: "x" },
+        { id: 2, role: "app", text: reply.en, reply, result: null, at: "x" },
+      );
+      return {
+        mode: "text",
+        transcript: null,
+        reply,
+        result: null,
+        ms: { stt: 0, nlu: 0, total: 0 },
+      };
+    });
+    show();
+    await screen.findByText("Ask about your work and money"); // the thread has loaded
+    fireEvent.click(screen.getByRole("button", { name: /My best customers/ }));
+    expect(await screen.findByText("Did not catch that")).toBeTruthy();
+    expect(screen.getByText("No data for that yet.")).toBeTruthy();
+    expect(screen.getByText("Needs data")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /My best customers/ })).toBeNull();
+  });
+
   it("says Hindi: replies by language, period line and the page words", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
     show({ lang: "hi" });
     await openEarlier();
     expect(await screen.findByText("अक्टूबर में ₹16,900 की कमाई।")).toBeTruthy();
     expect(screen.getByText("1 – 31 अक्टूबर · 26 complete job")).toBeTruthy();
-    expect(screen.getByText("अपने काम और पैसे के सवाल · पिछले 50 रखे जाते हैं")).toBeTruthy();
     expect(screen.getByRole("button", { name: "पूछें" })).toBeTruthy();
     expect(screen.getByText("मैं क्या बता सकता हूँ")).toBeTruthy();
   });
@@ -510,15 +539,12 @@ describe("WebAsk", () => {
     await waitFor(() => expect(document.querySelector("[data-result=table]")).toBeTruthy());
   });
 
-  it("the side cards list what can and cannot be answered, and link to Hisaab", async () => {
+  it("the side card lists what can and cannot be answered", async () => {
     show();
     await box();
     const can = screen.getByText("What I can answer").closest("[data-card]");
     expect(within(can).getAllByRole("listitem")).toHaveLength(8);
     expect(within(can).getByText("Advice and forecasts")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Insights" }).getAttribute("href")).toBe(
-      "/hisaab",
-    );
   });
 
   it("while the thread loads: still blocks with a status, the composer already there", async () => {

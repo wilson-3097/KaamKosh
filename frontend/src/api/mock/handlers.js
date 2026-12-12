@@ -62,6 +62,7 @@ const EDIT_FIELDS = new Set([
   "work_done",
   "parts_cost",
   "payment",
+  "received",
 ]);
 const SPEECH_LANGS = new Set(["hi", "en", "kn", "bn", "ta"]);
 const HINT_SCREENS = new Set(["first_run", "jobs", "job", "hisaab", "ask"]);
@@ -83,7 +84,10 @@ const ONCE = new Set([
   "ask",
   "editContact",
   "removeJob",
+  "removeJobs",
   "assignJob",
+  "editCost",
+  "removeCost",
 ]);
 
 // ---- Small helpers -----------------------------------------------------------------------------
@@ -416,7 +420,7 @@ function login(ctx, body) {
 // A new number typed on the login screen: a solo shop of one with a pretend OTP kept on the account.
 function signupAccount(ctx, mobile) {
   const { db } = ctx;
-  const otp = String(1000 + Math.floor(Math.random() * 9000));
+  const otp = String(100000 + Math.floor(Math.random() * 900000));
   db.seq.shop += 1;
   db.shops.push({
     id: db.seq.shop,
@@ -461,7 +465,7 @@ function signup(ctx, body) {
   if (!mobile || !name || [...name].length > 40) throw apiError("bad_request");
   // The real API's own codes for these two refusals: a taken number, an unknown team code.
   if (ctx.db.users.some((u) => u.mobile === mobile)) throw apiError("mobile_taken");
-  const otp = String(1000 + Math.floor(Math.random() * 9000));
+  const otp = String(100000 + Math.floor(Math.random() * 900000));
   ctx.db.signups[mobile] = { name, otp };
   return { otp };
 }
@@ -495,7 +499,10 @@ function signupVerify(ctx, body) {
     db.seq.shop += 1;
     shop = {
       id: db.seq.shop,
-      name: pending.name,
+      name:
+        typeof body.shop_name === "string" && body.shop_name.trim()
+          ? body.shop_name.trim().slice(0, 60)
+          : pending.name,
       kind: body.kind,
       team_code: body.kind === "team" ? teamCode(db) : null,
       next_number: 1,
@@ -548,7 +555,9 @@ function job(ctx, id) {
       .sort((a, b) => b.id - a.id)
       .map(({ job_id: _job, ...rest }) => rest),
     items: [],
-    cost_items: [],
+    cost_items: updatesOf(ctx.db, row.id)
+      .filter((u) => isLive(u) && u.cost_desc)
+      .map((u) => ({ id: u.id, description: u.cost_desc, amount: u.amount })),
     breakdown: [],
     earlier: earlierOf(ctx.db, ctx.shop, row, ctx.today),
   };
@@ -1294,10 +1303,11 @@ function undo(ctx, transcript = null) {
   }
 
   if (last.type === "remove") {
-    const gone = db.jobs.find((j) => j.id === last.job_id && j.deleted);
+    const ids = last.job_ids ?? [last.job_id];
+    const gone = db.jobs.filter((j) => ids.includes(j.id) && j.deleted);
     session.last = null;
-    if (!gone) return fail("undo", transcript, R.nothingToUndo(), true);
-    gone.deleted = false;
+    if (gone.length === 0) return fail("undo", transcript, R.nothingToUndo(), true);
+    for (const row of gone) row.deleted = false;
     return respond("undo", transcript, R.jobBack(), { kind: "done", can_undo: false });
   }
 
@@ -1358,6 +1368,14 @@ function undo(ctx, transcript = null) {
     });
   }
 
+  if (last.type === "received") {
+    row.received = last.old;
+    session.last = null;
+    return respond("undo", transcript, R.undoDone(before, "change"), {
+      kind: "done",
+      can_undo: false,
+    });
+  }
   if (last.type === "cost") {
     // the cost rows set aside come back, the one made for the new figure goes
     for (const u of db.updates)
@@ -1420,6 +1438,10 @@ function editJob(ctx, id, body) {
   if (field === "payment") {
     if (value !== "paid" && !/^[1-9]\d{0,8}$/.test(value)) throw apiError("bad_request");
     return setPayment(ctx, row, value);
+  }
+  if (field === "received") {
+    if (!/^(0|[1-9]\d{0,8})$/.test(value)) throw apiError("bad_request");
+    return setReceived(ctx, row, Number(value));
   }
   if (field === "finding" || field === "work_done")
     return setText(ctx, row, field === "finding" ? "diagnosis" : "work_done", value);
@@ -1516,6 +1538,118 @@ function setPartsCost(ctx, row, value) {
   );
 }
 
+/** `POST /api/jobs/:id/costs`: one more cost line (description + whole rupees); the cost rows add up, profit follows. */
+function addCost(ctx, id, body) {
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+  const row = liveJob(ctx, jobId(id));
+  const description = typeof body?.description === "string" ? body.description.trim() : "";
+  const amount = body?.amount;
+  if (
+    !description ||
+    [...description].length > 80 ||
+    !Number.isInteger(amount) ||
+    amount < 1 ||
+    amount > 999_999_999
+  )
+    throw apiError("bad_request");
+  const before = view(ctx, row);
+  if ((before.cost ?? 0) + amount > 999_999_999) throw apiError("bad_request");
+  const made = makeUpdate(
+    ctx,
+    row,
+    {
+      text: null,
+      diagnosis: null,
+      work_done: null,
+      needs: null,
+      amount,
+      amountKind: "cost",
+      payment: null,
+      status: null,
+    },
+    "",
+    { cost_desc: description },
+  );
+  remember(ctx, { type: "cost", job_id: row.id, removed: [], made: made.id }, row);
+  return respond(
+    "add_cost",
+    null,
+    R.changed(before, "parts_cost", before.cost ?? null, (before.cost ?? 0) + amount),
+    savedCard(ctx, row, { line: before.work, changes: [{ field: "parts_cost", value: amount }] }),
+  );
+}
+
+/** `received`: the whole money received so far (0 pending, the total paid, between part paid). */
+function setReceived(ctx, row, value) {
+  if (ctx.user.role === "technician") return fail("mark_paid", null, R.managerOnly(), true);
+  const before = view(ctx, row);
+  if (value > before.total) throw apiError("bad_request");
+  if (value === before.paid) return fail("correct", null, R.nothingToChange(), true);
+  const old = row.received ?? null;
+  row.received = value;
+  remember(ctx, { type: "received", job_id: row.id, old }, row);
+  return respond(
+    "mark_paid",
+    null,
+    R.changed(before, "payment", before.paid, value),
+    savedCard(ctx, row, { line: before.work, changes: [{ field: "received", value }] }),
+  );
+}
+
+/** `PATCH|DELETE /api/jobs/:id/costs/:itemId`: change or remove one part; the line is rewritten as a new row (a new id). */
+function editCost(ctx, id, itemId, body) {
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+  const row = liveJob(ctx, jobId(id));
+  const line = updatesOf(ctx.db, row.id).find(
+    (u) => isLive(u) && u.cost_desc && u.id === Number(itemId),
+  );
+  if (!line) throw apiError("not_found");
+  const remove = body === null;
+  const description =
+    typeof body?.description === "string" ? body.description.trim() : line.cost_desc;
+  const amount = body?.amount ?? line.amount;
+  if (!remove) {
+    if (!description || [...description].length > 80) throw apiError("bad_request");
+    if (!Number.isInteger(amount) || amount < 1 || amount > 999_999_999)
+      throw apiError("bad_request");
+    if (body?.description === undefined && body?.amount === undefined)
+      throw apiError("bad_request");
+  }
+  const before = view(ctx, row);
+  Object.assign(line, { deleted_by: ctx.user.id, deleted_at: ctx.nowIso });
+  const made = remove
+    ? null
+    : makeUpdate(
+        ctx,
+        row,
+        {
+          text: null,
+          diagnosis: null,
+          work_done: null,
+          needs: null,
+          amount,
+          amountKind: "cost",
+          payment: null,
+          status: null,
+        },
+        "",
+        { cost_desc: description },
+      );
+  remember(ctx, { type: "cost", job_id: row.id, removed: [line.id], made: made?.id ?? 0 }, row);
+  return respond(
+    "correct",
+    null,
+    R.changed(
+      before,
+      "parts_cost",
+      before.cost ?? null,
+      (before.cost ?? 0) - line.amount + (remove ? 0 : amount),
+    ),
+    savedCard(ctx, row, { line: before.work, changes: [{ field: "parts_cost", value: amount }] }),
+  );
+}
+const removeCost = (ctx, id, itemId) => editCost(ctx, id, itemId, null);
+
 /** `payment`: "paid" is the मिले button; the mock has no part payments, so a figure is only taken when it is all that is due. */
 function setPayment(ctx, row, value) {
   if (ctx.user.role === "technician") return fail("mark_paid", null, R.managerOnly(), true);
@@ -1588,6 +1722,24 @@ function removeJob(ctx, id) {
   row.deleted = true;
   remember(ctx, { type: "remove", job_id: row.id }, null);
   return respond("remove_job", null, R.removed(before), { kind: "done", can_undo: true });
+}
+
+/** POST /api/jobs/bulk-delete: several jobs removed at once, all or none; one undo takes them all back. */
+function removeJobs(ctx, ids) {
+  if (
+    !Array.isArray(ids) ||
+    ids.length === 0 ||
+    ids.some((id) => !Number.isInteger(id) || id < 1)
+  ) {
+    throw apiError("bad_request");
+  }
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+  const rows = [...new Set(ids)].map((id) => liveJob(ctx, jobId(id)));
+  if (rows.some((row) => view(ctx, row).confirmed && !isManager(ctx)))
+    throw apiError("not_allowed");
+  for (const row of rows) row.deleted = true;
+  remember(ctx, { type: "remove", job_ids: rows.map((row) => row.id) }, null);
+  return respond("remove_job", null, R.removedMany(rows.length), { kind: "done", can_undo: true });
 }
 
 /** POST /api/jobs/:id/assign: the manager gives a job that is not done to a technician, or takes it back (null). */
@@ -2031,12 +2183,24 @@ function bill(ctx, id, kind, options) {
   const nameHi = summary.customer_hi ?? name;
   const total = `${money(summary.total)}`;
   const dueAmount = `${money(summary.due_amount)}`;
+  const L3 = {
+    kn: ["ನಮಸ್ಕಾರ", "ಕಡೆಯಿಂದ ಒಂದು ನೆನಪೋಲೆ.", "ನಿಂದ ನಿಮ್ಮ ಬಿಲ್.", "ಒಟ್ಟು", "ಬಾಕಿ"],
+    bn: ["নমস্কার", "-এর পক্ষ থেকে একটি মনে করিয়ে দেওয়া।", "-এর বিল।", "মোট", "বাকি"],
+    ta: ["வணக்கம்", " சார்பாக ஒரு நினைவூட்டல்.", " இலிருந்து உங்கள் பில்.", "மொத்தம்", "பாக்கி"],
+  };
+  const three = Object.fromEntries(
+    Object.entries(L3).map(([l, [hello, rem, bil, tot, due]]) => [
+      l,
+      `${hello}${name ? ` ${name}` : ""}, ${ctx.shop.name}${remind ? rem : bil}\n${tot}: ${total}\n${due}: ${dueAmount}`,
+    ]),
+  );
   const text = LINE(
     `नमस्ते ${nameHi}, ${ctx.shop.name} ${remind ? "की ओर से एक याद दिलाना" : "का बिल"}।\nकुल: ${total}\nबाकी: ${dueAmount}`,
     `Hello ${name}, ${remind ? "a gentle reminder from" : "your bill from"} ${ctx.shop.name}.\nTotal: ${total}\nDue: ${dueAmount}`,
   );
+  Object.assign(text, three);
   const phone = customer?.phone ?? null;
-  const send = options?.lang === "hi" ? text.hi : text.en;
+  const send = text[options?.lang] ?? text.en;
   return {
     kind: remind ? "remind" : "bill",
     text,
@@ -2101,7 +2265,11 @@ const HANDLERS = {
   jobs,
   job,
   editJob,
+  addCost,
+  editCost,
+  removeCost,
   removeJob,
+  removeJobs,
   assignJob,
   teamTechnicians,
   say,

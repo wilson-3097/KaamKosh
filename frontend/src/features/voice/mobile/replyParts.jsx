@@ -14,6 +14,8 @@ import {
 } from "@/components/ts/m/MReply.jsx";
 import { MFieldRow, MRowList, MVisitRow } from "@/components/ts/m/MRowList.jsx";
 import { TONE } from "@/components/ts/tokens.js";
+import ReadbackStatus from "@/features/voice/ReadbackStatus.jsx";
+import { useReadback } from "@/features/voice/shared.js";
 import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { LangChip } from "./LangPicker.jsx";
@@ -317,6 +319,7 @@ export function ReplyBody({
   titleId,
 }) {
   const t = useT();
+  const readback = useReadback();
   const billRows = look.itemRows.length > 0;
   // A chip that only repeats a button of the card is not drawn twice.
   const nextChips = look.nextChips.filter(
@@ -344,6 +347,7 @@ export function ReplyBody({
         </span>
       ) : null}
       {speaking ? <SpeakingRow onStop={onStopSpeaking}>{t("m.voice.speaking")}</SpeakingRow> : null}
+      <ReadbackStatus readback={readback} />
       {look.chips.length > 0 ? (
         <div style={CHIPS}>
           {look.chips.map((chip) => (

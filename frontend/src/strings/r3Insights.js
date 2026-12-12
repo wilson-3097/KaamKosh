@@ -1,0 +1,31 @@
+// U9 Insights copy that r3.js does not have. kn, bn and ta come from S9 (list in the U9 report).
+export default {
+  hi: {
+    "r3.insights.last30": "पिछले 30 दिन, {from} से {to} तक",
+    "r3.insights.whenLast30": "पिछले 30 दिनों में",
+    "r3.insights.shortBy": "कम पड़ा",
+    "r3.insights.emptyHint": "कोई जॉब दर्ज नहीं। एक बोलकर शुरू कीजिए।",
+    "r3.insights.emptyHintMob": "कोई जॉब दर्ज नहीं। दबाकर बोलिए और शुरू कीजिए।",
+    "r3.insights.jobsLast": "{jobs}, पिछले महीने {amount}",
+    "r3.insights.stillSub2": "{jobs}। सबसे ज़्यादा बाकी: {who}।",
+    "r3.insights.stillNone": "कुछ बाकी नहीं। सारा पैसा मिल गया।",
+    "r3.insights.chipNotPaid": "पैसा नहीं मिला",
+    "r3.insights.jobMeta": "जॉब {n}, {date}",
+    "r3.insights.moreJobs": "Jobs में सभी {n} देखिए",
+    "r3.insights.months": "महीना",
+  },
+  en: {
+    "r3.insights.last30": "Last 30 days, {from} to {to}",
+    "r3.insights.whenLast30": "in the last 30 days",
+    "r3.insights.shortBy": "Short by",
+    "r3.insights.emptyHint": "No jobs recorded. Say one to start.",
+    "r3.insights.emptyHintMob": "No jobs recorded. Hold and say one to start.",
+    "r3.insights.jobsLast": "{jobs}, last month {amount}",
+    "r3.insights.stillSub2": "{jobs}. {who} owes the most.",
+    "r3.insights.stillNone": "Nothing waiting. Everything is paid.",
+    "r3.insights.chipNotPaid": "Not paid",
+    "r3.insights.jobMeta": "Job {n}, {date}",
+    "r3.insights.moreJobs": "See all {n} in Jobs",
+    "r3.insights.months": "Month",
+  },
+};

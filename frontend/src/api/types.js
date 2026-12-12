@@ -65,6 +65,8 @@
  * @property {string | null} vehicle
  * @property {string | null} vehicle_hi
  * @property {string | null} plate_last4
+ * @property {string | null} place the customer's place, when one was said
+ * @property {string | null} place_hi same as `place` when there is no Devanagari form
  * @property {JobStatus} status
  * @property {number} total whole rupees; estimates never count
  * @property {"received" | "pending" | "partial" | null} payment the mark to draw: read this, never
@@ -83,6 +85,7 @@
  * @property {string | null} confirmed_by_hi
  * @property {string | null} confirmed_at ISO time
  * @property {string | null} completed_at ISO time
+ * @property {string} created_at ISO time the job was logged
  * @property {Line | null} work the job's latest "what was done" line
  * @property {string} at ISO time of the latest activity (for day groups)
  * @property {JobLabels} labels
@@ -104,6 +107,8 @@
  * @property {string | null} work_done
  * @property {string | null} needs
  * @property {Line | null} transcript_t both scripts; null when the API has no pair
+ * @property {"hi" | "en" | "kn" | "bn" | "ta" | null} lang the language it was said in; null when unknown
+ * @property {string | null} source "voice", "typed", ...; null when unknown
  * @property {Line | null} diagnosis_t both scripts; null when the API has no pair
  * @property {Line | null} work_done_t both scripts; null when the API has no pair
  * @property {Line | null} work the short line: work done or finding, then the need
@@ -333,7 +338,7 @@
 /**
  * @typedef {object} JobList
  * @property {JobSummary[]} jobs the rows shown
- * @property {Record<"all" | "open" | "new" | "in_progress" | "waiting_parts" | "late" | "completed_today" | "pending" | "this_week" | "mine", number>} counts the whole shop's, whatever the filters
+ * @property {Record<"all" | "open" | "finished" | "new" | "in_progress" | "waiting_parts" | "late" | "completed_today" | "pending" | "this_week", number>} counts the whole shop's, whatever the filters
  * @property {{ day: string, label: Line, ids: number[] }[]} groups by India day; with an amount sort one group with an empty label
  * @property {number} shown jobs.length
  * @property {boolean} flat one group with an empty label: draw a plain list, no day headers

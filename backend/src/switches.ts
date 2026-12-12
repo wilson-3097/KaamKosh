@@ -8,6 +8,7 @@ import { PROVIDER_OFF_MS } from "./config.ts";
 export type Switch =
   | "sarvam"
   | "whisper"
+  | "elevenlabs"
   | "claude"
   | "groq"
   | "gemini"

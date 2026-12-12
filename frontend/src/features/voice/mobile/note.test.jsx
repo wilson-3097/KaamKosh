@@ -149,21 +149,20 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     return mics;
   }
 
-  /** Tap Speak, say a sentence, stop. The Saving sheet is up; the returned function is the server's answer. */
-  async function say(mics) {
+  /** Type a sentence and send it (a tap on the mic is drawn by the HandsFreeModal now). The returned function is the server's answer. */
+  async function say(_mics) {
     let answer;
     apiMock.say.mockReturnValueOnce(
       new Promise((resolve) => {
         answer = resolve;
       }),
     );
-    fireEvent.click(button("Speak"));
-    await ahead(0);
-    const mic = mics.at(-1);
-    act(() => mic.opts.onStart());
-    fireEvent.click(button("Stop recording"));
+    fireEvent.click(button("Type"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Type one sentence" }), {
+      target: { value: "sharma ji ka fan badla paanch sau liye" },
+    });
     await act(async () => {
-      mic.resolve({ text: "sharma ji ka fan badla paanch sau liye" });
+      fireEvent.click(button("Send"));
     });
     return async (response) => {
       await act(async () => {

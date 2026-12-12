@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMock = vi.hoisted(() => ({ say: vi.fn(), undo: vi.fn() }));
 const setMode = vi.hoisted(() => vi.fn());
@@ -18,6 +18,8 @@ import {
   VoiceProvider,
 } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+
+afterEach(cleanup);
 
 function fakeEngine() {
   const calls = [];
@@ -49,6 +51,8 @@ const saved = {
   reply: { hi: "हो गया", en: "Saved" },
   card: { kind: "saved", job: { id: 7 } },
 };
+
+const answer = { ...saved, intent: "ask", card: { kind: "answer" } };
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -85,20 +89,22 @@ describe("VoiceProvider", () => {
     localStorage.clear();
   });
 
-  // The server reads Hinglish and Devanagari, not Kannada, Bengali or Tamil script: a Kannada sentence is not saved.
-  it.each(["kn", "bn", "ta"])("listens in Hindi on a %s screen", async (lang) => {
-    const { hook, engine } = setup("granted", { lang });
-    await act(async () => {
-      await hook.result.current.startListening();
-    });
-    expect(engine.calls[0].opts.lang).toBe("hi-IN");
-  });
+  it.each(["kn", "bn", "ta"])(
+    "listens in the screen's own language on a %s screen",
+    async (lang) => {
+      const { hook, engine } = setup("granted", { lang });
+      await act(async () => {
+        await hook.result.current.startListening();
+      });
+      expect(engine.calls[0].opts.lang).toBe(`${lang}-IN`);
+    },
+  );
 
   it.each([
-    ["a reply with no Kannada line is read in English", saved, "Saved", "en"],
+    ["a reply with no Kannada line is read in English", answer, "Saved", "en"],
     [
       "a reply with a Kannada line is read in Kannada",
-      { ...saved, reply: { ...saved.reply, kn: "ಆಯಿತು" } },
+      { ...answer, reply: { ...answer.reply, kn: "ಆಯಿತು" } },
       "ಆಯಿತು",
       "kn",
     ],
@@ -118,14 +124,54 @@ describe("VoiceProvider", () => {
     expect(speech.speak).toHaveBeenCalledWith(text, spokenIn);
   });
 
-  it("speaks a sentence end to end", async () => {
+  it("a typed sentence is answered in the screen's language, with the language they used as the fallback", async () => {
+    const { hook, speech } = setup("granted", { lang: "en" });
+    apiMock.say.mockResolvedValue({ ...answer, reply_lang: "hi" });
+    await act(async () => {
+      hook.result.current.submitText("kitna baaki hai");
+    });
+    await act(async () => {});
+    expect(speech.speak).toHaveBeenCalledWith("Saved", "en", {
+      alt: { text: "हो गया", lang: "hi" },
+    });
+  });
+
+  it("a spoken sentence is answered in the language it was spoken in (reply_lang)", async () => {
+    const { hook, engine, speech } = setup("granted", { lang: "en" });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => engine.calls[0].opts.onStart());
+    apiMock.say.mockResolvedValue({ ...answer, reply_lang: "hi" });
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      engine.calls[0].resolve({ text: "kitna baaki hai" });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(speech.speak).toHaveBeenCalledWith("हो गया", "hi", {
+      alt: { text: "Saved", lang: "en" },
+    });
+  });
+
+  it("an undo reads the job pages again", async () => {
+    const { hook, invalidate } = setup();
+    apiMock.undo.mockResolvedValue({ ...answer, intent: "undo" });
+    await act(async () => {
+      hook.result.current.undo();
+    });
+    await act(async () => {});
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["job"] });
+  });
+
+  it("takes a sentence end to end", async () => {
     const { hook, engine, speech, invalidate } = setup();
     act(() => hook.result.current.setContext({ screen: "job", jobId: 3 }));
     await act(async () => {
       await hook.result.current.startListening();
     });
     expect(engine.calls).toHaveLength(1);
-    expect(engine.calls[0].opts.lang).toBe("hi-IN");
+    expect(engine.calls[0].opts.lang).toBe("en-IN");
     act(() => engine.calls[0].opts.onStart());
     expect(hook.result.current.phase).toBe("listening");
     apiMock.say.mockResolvedValue(saved);
@@ -148,7 +194,8 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.highlightJobId).toBe(7);
     expect(setMode).toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalledTimes(8);
-    expect(speech.speak).toHaveBeenCalledWith("Saved", "en");
+    // a save was read back before it was saved: its facts are not said again
+    expect(speech.speak).not.toHaveBeenCalled();
     act(() => hook.result.current.dismiss());
     expect(hook.result.current.phase).toBe("idle");
   });
@@ -523,7 +570,7 @@ describe("VoiceProvider", () => {
     }
   });
 
-  it("is silent on a desktop-class pointer", async () => {
+  it("speaks on a desktop-class pointer too: reading aloud is always on", async () => {
     window.matchMedia = (query) => ({
       matches: query === "(hover: hover) and (pointer: fine)",
       addEventListener() {},
@@ -531,13 +578,57 @@ describe("VoiceProvider", () => {
     });
     try {
       const { hook, speech } = setup();
-      apiMock.say.mockResolvedValue(saved);
+      apiMock.say.mockResolvedValue(answer);
       await act(async () => {
         hook.result.current.submitText("hello");
       });
       await act(async () => {});
-      expect(hook.result.current.phase).toBe("reply");
-      expect(speech.speak).not.toHaveBeenCalled();
+      expect(speech.speak).toHaveBeenCalledTimes(1);
+    } finally {
+      delete window.matchMedia;
+    }
+  });
+
+  it("a tap with the recorder on a desktop still shows the words, from the browser's recognition", async () => {
+    window.matchMedia = (query) => ({
+      matches: query === "(hover: hover) and (pointer: fine)",
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    try {
+      const recorder = fakeEngine();
+      const recognition = fakeEngine();
+      const speech = {
+        speak: vi.fn(),
+        stopSpeaking: vi.fn(),
+        isSpeaking: () => false,
+        onSpeakingChange: () => () => {},
+      };
+      const caps = {
+        pickEngine: () => "recorder",
+        micPermission: async () => "granted",
+        hasRecognition: () => true,
+      };
+      const wrapper = ({ children }) => (
+        <QueryClientProvider client={new QueryClient()}>
+          <LanguageProvider initial="en">
+            <VoiceProvider engines={{ recorder, recognition }} capabilities={caps} speech={speech}>
+              {children}
+            </VoiceProvider>
+          </LanguageProvider>
+        </QueryClientProvider>
+      );
+      const hook = renderHook(() => useVoice(), { wrapper });
+      await act(async () => {
+        await hook.result.current.startListening();
+      });
+      act(() => recorder.calls[0].opts.onStart());
+      expect(recognition.calls).toHaveLength(1);
+      act(() => recognition.calls[0].opts.onPartial("sharma ji ka fan"));
+      expect(hook.result.current.partial).toBe("sharma ji ka fan");
+      expect(hook.result.current.handsTurn).toBe(true);
+      act(() => hook.result.current.cancel());
+      expect(recognition.calls[0].cancel).toHaveBeenCalled();
     } finally {
       delete window.matchMedia;
     }

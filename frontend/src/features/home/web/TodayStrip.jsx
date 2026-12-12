@@ -1,25 +1,33 @@
-// The brief strip above the day's figures (en-gap-web-home): the greeting and the server's
-// morning line, with the sparkle icon, on the mist background.
-import { Icon } from "@/components/ts/Icon.jsx";
-
-const STRIP = {
+// The greeting block above the day's figures: the greeting as the page title and, under it, the date and
+// the server's morning line. `actions` sit at the right (icon buttons).
+const HEAD = {
   display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: "12px",
-  padding: "14px 18px",
-  borderRadius: "12px",
-  background: "var(--primary-mist)",
-  border: "1px solid var(--line)",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  gap: "16px",
 };
-const LINE = { fontSize: "16px", fontWeight: "500" };
+const TITLE = {
+  margin: "0",
+  fontFamily: "var(--font-display)",
+  fontWeight: "800",
+  fontSize: "var(--t34)",
+  letterSpacing: "-0.045em",
+  lineHeight: "1",
+};
+const SUB = { margin: "8px 0 0", fontSize: "var(--t15)", color: "var(--muted)" };
+const ACTIONS = { display: "flex", gap: "8px", flex: "none" };
 
-/** TodayStrip({ line }): `line` is the greeting and the brief sentence in the screen language. */
-export default function TodayStrip({ line }) {
+/** TodayStrip({ title, line, actions }): `title` is the greeting, `line` the date and the brief in the screen language. */
+export default function TodayStrip({ title, line, actions }) {
   return (
-    <div data-part="brief" style={STRIP}>
-      <Icon name="sparkle" size={18} stroke="var(--primary-text)" strokeWidth={1.75} />
-      <span style={LINE}>{line}</span>
+    <div style={HEAD}>
+      <div style={{ minWidth: "0" }}>
+        <h1 style={TITLE}>{title}</h1>
+        <p data-part="brief" style={SUB}>
+          {line}
+        </p>
+      </div>
+      <div style={ACTIONS}>{actions}</div>
     </div>
   );
 }

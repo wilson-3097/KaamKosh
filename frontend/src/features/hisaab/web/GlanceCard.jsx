@@ -10,9 +10,20 @@ import { chartLabel } from "./hisaabParts.jsx";
 
 const ROW = { display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "14px" };
 const MUTED = { color: "var(--muted)" };
+const STRIP = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gap: "8px 20px",
+  maxWidth: "720px",
+  marginTop: "20px",
+  padding: "12px 0",
+  borderTop: "1px solid var(--rule)",
+  borderBottom: "1px solid var(--rule)",
+};
+const TILE = { display: "flex", flexDirection: "column", gap: "2px", fontSize: "14px" };
 
-/** Props: `totals` (Hisaab.totals), `mobile` (the phone's card and heading). */
-export default function GlanceCard({ totals, mobile = false }) {
+/** Props: `totals` (Hisaab.totals), `mobile` (the phone's card and heading), `strip` (web: one row of figures under the headline, no card). */
+export default function GlanceCard({ totals, mobile = false, strip = false }) {
   const t = useT();
   const { lang } = useLang();
   const margin = totals.billed > 0 ? Math.round((totals.profit / totals.billed) * 100) : null;
@@ -39,11 +50,23 @@ export default function GlanceCard({ totals, mobile = false }) {
       : null,
   ].filter(Boolean);
   if (rows.length === 0) return null;
+  if (strip) {
+    return (
+      <section aria-label={t("w.hisaab.glance.title")} style={STRIP}>
+        {rows.map(([label, value, loss]) => (
+          <div key={label} style={TILE}>
+            <span style={MUTED}>{label}</span>
+            <b style={loss ? { color: LOSS_COLOR } : undefined}>{value}</b>
+          </div>
+        ))}
+      </section>
+    );
+  }
   const Card = mobile ? MCard : WCard;
   const Head = mobile ? CardHead : WCardHead;
   return (
     <Card pad={mobile ? "20" : "20px"} gap={mobile ? "8" : "10px"}>
-      <Head title={t("w.hisaab.glance.title")} subtitle={t("w.hisaab.glance.sub")} />
+      <Head title={t("w.hisaab.glance.title")} />
       {rows.map(([label, value, loss]) => (
         <div key={label} style={ROW}>
           <span style={MUTED}>{label}</span>

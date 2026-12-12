@@ -109,6 +109,8 @@ CREATE TABLE IF NOT EXISTS session (
   created_at timestamptz NOT NULL DEFAULT now(),
   last_seen_at timestamptz NOT NULL DEFAULT now()
 );
+-- hashed: id is sha256(token) in hex. Old rows (and old code, which inserts without it) keep id = the raw token.
+ALTER TABLE session ADD COLUMN IF NOT EXISTS hashed boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS request_log (
   session_id text NOT NULL REFERENCES session (id) ON DELETE CASCADE,
@@ -156,6 +158,8 @@ ALTER TABLE "user" ADD COLUMN IF NOT EXISTS photo text;
 ALTER TABLE customer ADD COLUMN IF NOT EXISTS place_spoken text;
 ALTER TABLE job_update ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE job ADD COLUMN IF NOT EXISTS complaint_t jsonb;
+-- The language the sentence was said in (hi, en, kn, bn, ta), when the app or the speech engine said; null otherwise.
+ALTER TABLE job_update ADD COLUMN IF NOT EXISTS lang text;
 -- The route a client_id was claimed on: the same id on another route is refused, never replayed.
 ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route text;
 -- passport_token: the public passport's link (P1 item 8), made by code on the first GET /api/me/work, never seeded.

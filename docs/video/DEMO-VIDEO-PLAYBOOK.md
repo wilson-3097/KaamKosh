@@ -60,13 +60,13 @@ Things that are **not** rules, so do not treat them as such:
 | New customer, single amount, no cost | LIVE | phone, Imran | 3 (0:31) |
 | Edit (correct an amount) | LIVE | phone, Imran | 4 (0:38) |
 | Delete, then undo | LIVE | phone, Imran | 5 (0:42) |
-| Part payment, money still due | LIVE (Rane ji) + pre-done (Joglekar ji) | phone, Imran | 6 (0:50), 9 |
+| Part payment, money still due | LIVE (Rane ji) + Rathi ji context beat + pre-done (Joglekar ji) | phone, Imran | 6 (0:50), 10c, 9 |
 | Who owes me | LIVE question | phone, Imran | 7 (0:56) |
 | Insights and Ask (profit, last month's loss) | pre-done screen + LIVE questions | phone, Imran | 8 (1:03) |
 | Repeat customer (history read out) | LIVE, reserve beat | phone, Imran | section 6, I-10 (cut-first) |
 | Multi-task with a loss | pre-done (Dalal ji) | phone, Imran | 9 (1:13) |
 | No cost said | pre-done (Iqbal ji, Gupta ji) and live Iqbal | phone | 3, 9 |
-| Waiting for parts, estimate waiting | pre-done (Patil ji) and Hira ji (live, reserve) | phone | 9, I-11 |
+| Estimate waiting (a solo job stays in progress; waiting for parts is a team status) | pre-done (Patil ji) and Hira ji (live, reserve) | phone | 9, I-11 |
 | Languages (hi, en, kn, bn, ta) | pre-done flip, one typed line | phone | 9 (1:13) |
 | Hands-free ("Hey KaamKosh") | LIVE, used in every phone beat | phone | 1 to 9 |
 | Technician: My work, no money, cost request | LIVE | phone, Raju | 10 (1:21) |
@@ -107,7 +107,7 @@ if the team wants them, they replace beat 13 (10 s) and nothing else moves.
 4. Check the numbers once after the reseed (section 9, "Numbers to expect"). They move with the seed day; caption from
    the screen.
 4a. Check every line still reads right on today's code: `cd ~/hackathon/KaamKosh/backend && npm run demo:check` (one
-   minute, in-memory database, touches nothing). It must end "28/28 passed (rules)" and "28/28 passed (rules) (Devanagari)".
+   minute, in-memory database, touches nothing). It must end "33/33 passed (rules)" and "33/33 passed (rules) (Devanagari)".
    `npm run demo:check:model` does the same with the real model (about 8 minutes: it pauses between lines as filming does).
 
 **Servers and keys**
@@ -120,10 +120,10 @@ if the team wants them, they replace beat 13 (10 s) and nothing else moves.
 
 | Who | Mobile | OTP | Device | Role |
 |---|---|---|---|---|
-| Imran | 9000000001 | 1111 | phone | solo |
-| Raju | 9000000003 | 3333 | phone | technician |
-| Meena | 9000000002 | 2222 | web (laptop) | manager |
-| Salim / Deepak (not needed on camera) | 9000000004 / 9000000005 | 4444 / 5555 | | technicians |
+| Imran | 9000000001 | 111111 | phone | solo |
+| Raju | 9000000003 | 333333 | phone | technician |
+| Meena | 9000000002 | 222222 | web (laptop) | manager |
+| Salim / Deepak (not needed on camera) | 9000000004 / 9000000005 | 444444 / 555555 | | technicians |
 
 **Phone setup**
 7. Use **Chrome**. Hands-free needs Chrome (desktop or Android); iPhone Safari shows "Not available here. Use the mic."
@@ -196,7 +196,7 @@ the cut; **Fallback** is what to do if the speech is misheard (every step also h
 "Capture" is real time to record; "On screen" is the length in the master cut. The reply wording is exactly what the
 backend returned.
 
-### 6.1 Imran on the phone (log in once: 9000000001 / 1111, hands-free ON)
+### 6.1 Imran on the phone (log in once: 9000000001 / 111111, hands-free ON)
 
 Imran's shop before filming: 41 jobs, **Pending money ₹10,800 on 4 jobs** (Rane ji ₹5,500, Mehta ji ₹2,400, Joglekar ji
 ₹1,500, Bose ji ₹1,400). Customers who do **not** exist (so they are new on camera): Verma ji, Iqbal ji, Hira ji, Pawar ji,
@@ -244,6 +244,13 @@ Kamat ji, Nikam ji, Sen ji, Mani ji. Keep it that way.
   Same-day repeat of the same amount is refused ("₹1,500 was just saved. To add it again, say "phir se"."), so do not say it twice.
 - **Fallback:** the "Received" button on the job.
 
+**I-0b. Context payment inside Rathi ji (beat 10c, capture ~15 s)**
+- **Precondition:** open the Rathi ji Job page. The bill is ₹3,000, parts are ₹1,000, and ₹1,500 has already been received.
+- **Say exactly:** "Rathi ji ne bache 1500 bhi de diye MCB ke." Do not repeat "Hey KaamKosh" while the job page's voice turn is open.
+- **Expected:** the existing Rathi ji job receives another ₹1,500, becomes fully paid at ₹3,000, and shows zero balance. MCB remains a ₹300 cost item. No new job or customer is created.
+- **Narration:** "Inside the job, the page carries the context. He only says that the remaining money was paid, and KaamKosh updates the same job."
+- **Fallback:** cancel before save, edit the Heard line, or use the Received button. Do not continue if the customer, amount or payment type is wrong.
+
 **I-7. Who owes me (beat 7, capture ~6 s, on screen 7 s)**
 - **Say:** "Hey KaamKosh, kiska paisa baaki hai?" on the Jobs mic (phone writes "किसका पैसा बाकी है"; verified).
 - **Screen:** "5 jobs unpaid, ₹11,800 in all." and the Pending money list with Verma ji ₹2,500 on it.
@@ -270,7 +277,7 @@ job and a fan regulator). Mehta ji also: "Mehta ji ka pehle kya hua tha?" -> "2 
 **I-11 (reserve). Waiting for parts.** Say "Hey KaamKosh, Hira ji ke yahan parts ka wait hai." (phone: "हीरा जी के यहां पार्ट्स का वेट है") -> "Saved for Hira ji." and the job lands in
 **Waiting for parts**. This is the only wording that gave waiting-for-parts for a new solo customer; judge it by the row, not the reply.
 
-### 6.2 Raju on the phone (log out of Imran, log in 9000000003 / 3333)
+### 6.2 Raju on the phone (log out of Imran, log in 9000000003 / 333333)
 
 Raju's shop is Meena's. His job cards: **Mine 3** (141 Sharma ji Swift, 143 Kohli ji XUV700, 138 Iyer ji i20) and All 47.
 There is no money anywhere on his screens: "Totals and pending money are hidden for technicians." Ask him a money question
@@ -292,7 +299,7 @@ and the app answers "Only the manager can do this."
 ji, Swift): work done, received, completed." Adds a third item under **To approve** at Meena's, and "Sab theek hai" then confirms 3.
 Without R-3 it confirms 2. Pick one before recording so the caption matches.
 
-### 6.3 Meena on the web (log in 9000000002 / 2222 on the laptop)
+### 6.3 Meena on the web (log in 9000000002 / 222222 on the laptop)
 
 Her Home before the beats: Done today 2, Billed today ₹0, **Pending ₹2,800 (3 jobs: Dubey ji ₹1,500, Naik ji ₹700, Thomas ji
 ₹600)**; **To approve 2** (134 Thomas ji ₹600 by Deepak, 133 Dubey ji ₹1,500 by Salim) with "Confirm all (2)" and a Confirm
@@ -356,7 +363,7 @@ The web design says "Silent here": replies are shown, not spoken.
 | Multi-task job with per-task costs and a **loss** | Imran, **Dalal ji**, job 35 | Did the fan, geyser and switch: billed ₹1,750, costs fan ₹400 + geyser ₹1,800 + switch ₹60 = ₹2,260, **Loss ₹510**, paid. Open the job page and tap the **Bill** row: it opens in place and lists each task with its cost |
 | Loss job, small | Imran, Sharma ji (fan regulator, ₹300, cost ₹450) and Mehta ji (kitchen wiring ₹2,400, cost ₹2,900, unpaid) | **Loss ₹150**, **Loss ₹500** tags in the Jobs list |
 | The loss month | Imran, October | billed ₹4,150, cost ₹5,970, **loss ₹1,820** (a battery bought for a job, Bose ji, ₹600 bill, ₹5,200 cost) |
-| Estimate waiting | Imran, Patil ji | waiting for parts, ₹5,500 estimate, not billed |
+| Estimate waiting | Imran, Patil ji | in progress, ₹5,500 estimate, not billed |
 | Open job | Imran, Deshmukh ji | in progress, no bill |
 | Advance and part payment | Imran, Rane ji (₹7,500 bill, ₹2,000 paid), Joglekar ji (₹3,500, ₹2,000 paid, ₹1,500 due) | half-filled amber icon (part paid) |
 | Big job, thin margin | Imran, Kapadia ji | ₹7,800 billed, ₹5,400 cost, profit ₹2,400 |
@@ -527,8 +534,8 @@ the same data in their own shops.
 
 - **Imran (solo, 41 jobs):** history Jun to Oct (jobs 1 to about 25: the October loss), then the staged recent jobs: Mehta ji
   (kitchen wiring, loss, unpaid), Bose ji (two fans, unpaid), Sharma ji (fan regulator, loss), Kapadia ji (inverter and
-  battery), Joglekar ji (part paid), **Dalal ji (three tasks, loss)**, Rane ji (advance, ₹5,500 due), Patil ji (estimate, waiting for
-  parts), Deshmukh ji (in progress), Mehra ji, Nair ji, Gupta ji, Yadav ji, Rao ji.
+  battery), Joglekar ji (part paid), **Dalal ji (three tasks, loss)**, Rane ji (advance, ₹5,500 due), Patil ji (estimate, in
+  progress), Deshmukh ji (in progress), Mehra ji, Nair ji, Gupta ji, Yadav ji, Rao ji.
 - **Meena's shop (47 jobs, 97 to 143):** history jobs 97 to 116 (Jun to Sep), jobs 117 to 132 confirmed and paid, **133, 134 to
   approve**, **135 Singh ji Bolero (in progress, unassigned)**, 136 Patel ji (late), **137 Joshi ji (waiting parts, unassigned)**,
   **138 Iyer ji and 139 Khan sahab (cost requests)**, 140 Sharma ji WagonR (Salim), 141 Sharma ji Swift (Raju, new, repeat),

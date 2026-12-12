@@ -57,11 +57,15 @@ async function show(who, path = "/jobs") {
   );
 }
 
-const cards = () => [...document.querySelectorAll("a[data-job]")];
+const cards = () => [...document.querySelectorAll("[data-row][data-job], [data-row] [data-job]")];
+const groups = () =>
+  [...document.querySelectorAll("[data-row]")].filter((row) =>
+    row.querySelector("[aria-expanded]"),
+  );
 const chips = () => document.querySelector('[data-part="chips"]');
 
 describe("Job cards (manager)", () => {
-  it("draws the tabs with the shop's counts, the jobs by day and the amounts", async () => {
+  it("draws the tabs with the shop's counts, the customer rows and the amounts", async () => {
     await show("meena");
     expect(await screen.findByRole("heading", { name: "Job cards" })).toBeTruthy();
     const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
@@ -73,7 +77,8 @@ describe("Job cards (manager)", () => {
     ]);
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     expect(document.body.textContent).toMatch(/₹[\d,]+/);
-    expect(screen.getAllByText(/^(Today|Yesterday) · /).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Mine/)).toBeNull();
+    expect(screen.queryByText(/^(Today|Yesterday) · /)).toBeNull(); // no day headings: one row per customer
   });
 
   it("opens nothing by default and a card goes straight to the full job page", async () => {
@@ -82,9 +87,10 @@ describe("Job cards (manager)", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     const first = cards()[0];
-    expect(first.getAttribute("href")).toMatch(/^\/jobs\/\d+$/);
+    const href = first.querySelector("a").getAttribute("href");
+    expect(href).toMatch(/^\/jobs\/\d+$/);
     fireEvent.click(first);
-    await waitFor(() => expect(here.path).toBe(first.getAttribute("href")));
+    await waitFor(() => expect(here.path).toBe(href));
   });
 
   it("keeps the To approve tab in the URL", async () => {
@@ -122,9 +128,25 @@ describe("Job cards (manager)", () => {
     await waitFor(() => expect(here.search).toBe(""));
   });
 
+  it("folds a customer with several jobs into one row that opens in place", async () => {
+    await show("meena");
+    await waitFor(() => expect(groups().length).toBeGreaterThan(0));
+    const group = groups()[0];
+    const head = group.querySelector("[aria-expanded]");
+    const count = Number(within(group).getByRole("img", { name: /jobs$/ }).textContent);
+    expect(within(group).getByRole("img", { name: `${count} jobs` })).toBeTruthy();
+    expect(group.querySelectorAll("[data-kid]")).toHaveLength(0);
+    fireEvent.click(head);
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(group.querySelectorAll("[data-kid]").length).toBeGreaterThan(0);
+    expect(within(group).getByRole("link", { name: /^Open .*, all \d+ jobs$/ })).toBeTruthy();
+    fireEvent.click(group.querySelector("[data-kid]"));
+    await waitFor(() => expect(here.path).toMatch(/^\/jobs\/\d+$/));
+  });
+
   it("an amount sort is one flat list with no day headings", async () => {
     await show("meena", "/jobs?sort=due_high");
-    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
+    await waitFor(() => expect(document.querySelector("a[data-job]")).toBeTruthy());
     expect(screen.queryByText(/^(Today|Yesterday) · /)).toBeNull();
     expect(screen.getByRole("button", { name: "Remove filter Sort: most owed" })).toBeTruthy();
   });
@@ -147,38 +169,36 @@ describe("Job cards (manager)", () => {
 });
 
 describe("Job cards (technician)", () => {
-  it("shows Mine, All and This week, and no money", async () => {
+  it("has Open, Finished and All tabs, a whole-card link to each job, and no money", async () => {
     await show("raju");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.dataset.tab)).toEqual(["mine", "all", "this_week"]);
+    expect(tabs.map((tab) => tab.dataset.tab)).toEqual(["open", "finished", "all"]);
+    expect(tabs[2].getAttribute("aria-selected")).toBe("true");
+    expect(here.search).toBe("");
+    expect(cards()[0].querySelector("a").getAttribute("href")).toMatch(/^\/jobs\/\d+$/);
     expect(document.body.textContent).not.toMatch(/₹\d/);
-    expect(screen.getByText("Totals and pending money are hidden for technicians.")).toBeTruthy();
   });
 
-  it("opens on Mine, and All still clears it", async () => {
+  it("groups by customer with no customer page link and lists every job of an open group", async () => {
     await show("raju");
-    await waitFor(() => expect(here.search).toBe("?assignee=me"));
-    fireEvent.click(screen.getByRole("tab", { name: /^All/ }));
-    await waitFor(() => expect(here.search).toBe(""));
+    await waitFor(() => expect(groups().length).toBeGreaterThan(0));
+    const group = groups()[0];
+    const count = Number(within(group).getByRole("img", { name: /jobs$/ }).textContent);
+    expect(group.querySelector("a")).toBeNull(); // a technician has no customer pages
+    fireEvent.click(group.querySelector("[aria-expanded]"));
+    expect(group.querySelectorAll("[data-kid]")).toHaveLength(count);
+    expect(within(group).queryByRole("link", { name: /^Open .*, all/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/₹\d/);
   });
 
-  it("Mine turns on Mine only", async () => {
-    await show("raju");
-    await waitFor(() => expect(cards().length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole("tab", { name: /Mine/ }));
-    await waitFor(() => expect(here.search).toBe("?assignee=me"));
-    expect(screen.getByRole("button", { name: "Remove filter Mine only" })).toBeTruthy();
-  });
-
-  it("offers only Status, When and Mine only in the sheet", async () => {
+  it("offers only Status and When in the sheet", async () => {
     await show("raju");
     await waitFor(() => expect(cards().length).toBeGreaterThan(0));
     fireEvent.click(document.querySelector('[data-part="filter-button"]'));
     const sheet = await screen.findByRole("dialog");
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);
     expect(legends).toEqual(["Status", "When"]);
-    expect(within(sheet).getByText("Mine only")).toBeTruthy();
     expect(within(sheet).queryByText("Payment")).toBeNull();
     expect(within(sheet).getByText("Money and customer filters are the manager’s.")).toBeTruthy();
   });
@@ -201,7 +221,7 @@ describe("Jobs (solo)", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(document.querySelector("a[data-job]")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-row]")).toBeTruthy());
     fireEvent.click(document.querySelector('[data-part="filter-button"]'));
     const sheet = await screen.findByRole("dialog");
     const legends = [...sheet.querySelectorAll("legend")].map((l) => l.textContent);

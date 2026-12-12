@@ -1,10 +1,12 @@
 // Values shared by more than one kit file. Colours are token variables (src/index.css).
 
-export const FONT =
-  "Inter, 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Bengali', 'Noto Sans Tamil', system-ui, sans-serif";
-export const SERIF = "'Instrument Serif', 'Iowan Old Style', Georgia, serif";
-export const SCRIM = "rgba(16,16,16,0.5)";
-export const SCRIM_WEB = "rgba(16,16,16,0.55)";
+const INDIC = "'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Bengali', 'Noto Sans Tamil'";
+export const FONT = `'Hanken Grotesk Variable', ${INDIC}, system-ui, sans-serif`;
+export const DISPLAY = `'Bricolage Grotesque Variable', ${INDIC}, system-ui, sans-serif`;
+// Job number and date only. Money and counts use FONT 600 with tabular-nums.
+export const MONO = "'DM Mono', ui-monospace, monospace";
+export const SCRIM = "rgba(16,18,18,0.5)";
+export const SCRIM_WEB = "rgba(16,18,18,0.55)";
 export const PANEL_GRADIENT = "linear-gradient(180deg, var(--shell-raised), var(--shell-high))";
 
 /** Light tones: phone badges, reply heads, web badges, stat icon chips. */

@@ -2,14 +2,21 @@
 // with the server's morning line, the three-cell day strip, the Waiting-for-OK card with
 // "Confirm all", and the Pending-money card with a Remind button per row.
 import { Icon } from "@/components/ts/Icon.jsx";
-import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
+import { IconButton } from "@/components/ts/r3/index.ts";
 import { useT } from "@/i18n/index.jsx";
+import { Count } from "../Count.tsx";
 
 const TITLE_BLOCK = { display: "flex", flexDirection: "column", gap: "4px" };
-const H1 = { margin: "0", fontSize: "22px", fontWeight: "600" };
-const BRIEF = { fontSize: "16px", lineHeight: "1.45", color: "var(--ink-muted)" };
+const H1 = {
+  margin: "0",
+  fontFamily: "var(--font-display)",
+  fontSize: "var(--t26)",
+  fontWeight: "800",
+  letterSpacing: "-0.03em",
+};
+const BRIEF = { fontSize: "16px", lineHeight: "1.45", color: "var(--muted)" };
 
 /** The greeting and, under it, the server's morning line (drawn only when there is one). */
 export function Greeting({ greeting, line }) {
@@ -23,23 +30,44 @@ export function Greeting({ greeting, line }) {
 
 const STRIP = {
   display: "grid",
-  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  background: "var(--card)",
+  border: "1px solid var(--rule)",
+  borderRadius: "var(--r-m)",
+  boxShadow: "var(--sh-2)",
 };
-const CELL = { display: "flex", flexDirection: "column", gap: "2px", padding: "12px" };
-const CELL_NEXT = { ...CELL, borderLeft: "1px dashed var(--line)" };
-const CELL_LABEL = { fontSize: "14px", color: "var(--ink-muted)" };
-const CELL_VALUE = { fontSize: "20px", fontWeight: "600", fontVariantNumeric: "tabular-nums" };
+const CELL = { display: "flex", flexDirection: "column", gap: "2px", padding: "12px 14px" };
+const CELL_LABEL = { fontSize: "var(--t13)", color: "var(--muted)" };
+const CELL_VALUE = {
+  fontFamily: "var(--font-display)",
+  fontSize: "var(--t26)",
+  fontWeight: "700",
+  letterSpacing: "-0.03em",
+  fontVariantNumeric: "tabular-nums",
+};
 
-/** DayStrip({ cells }): `cells` are `{ key, label, value }`; a missing value draws a dash. */
+/** DayStrip({ cells }): `cells` are `{ key, label, value, format }`; a missing value draws a dash. */
 export function DayStrip({ cells }) {
   return (
     <div data-part="today" style={STRIP}>
       {cells.map((cell, i) => (
-        <div key={cell.key} data-cell={cell.key} style={i === 0 ? CELL : CELL_NEXT}>
+        <div
+          key={cell.key}
+          data-cell={cell.key}
+          style={{
+            ...CELL,
+            borderLeft: i % 2 ? "1px solid var(--rule)" : "0",
+            borderTop: i > 1 ? "1px solid var(--rule)" : "0",
+          }}
+        >
           <span style={CELL_LABEL}>{cell.label}</span>
-          <span style={CELL_VALUE}>{cell.value ?? "–"}</span>
+          <span style={CELL_VALUE}>
+            {cell.value === null ? (
+              "–"
+            ) : (
+              <Count value={cell.value} id={`home:${cell.key}`} format={cell.format} />
+            )}
+          </span>
         </div>
       ))}
     </div>
@@ -47,9 +75,9 @@ export function DayStrip({ cells }) {
 }
 
 const CARD = {
-  background: "var(--surface)",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
+  background: "var(--card)",
+  border: "1px solid var(--rule)",
+  borderRadius: "var(--r-m)",
   padding: "14px",
   display: "flex",
   flexDirection: "column",
@@ -60,10 +88,10 @@ const JOB = {
   flexDirection: "column",
   gap: "6px",
   padding: "12px 14px",
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
+  border: "1px solid var(--rule)",
+  borderRadius: "var(--r-s)",
 };
-const JOB_TOP = { display: "flex", alignItems: "baseline", gap: "8px" };
+const JOB_TOP = { display: "flex", alignItems: "center", gap: "8px" };
 const JOB_NUMBER = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
 const JOB_TITLE = { flex: "1", fontSize: "17px", fontWeight: "600" };
 const JOB_SUB = { fontSize: "15px", color: "var(--ink-muted)" };
@@ -102,18 +130,34 @@ function PaymentChip({ tone, label }) {
  * WaitingCard({ rows, busy, failed, onConfirmAll }): the finished jobs that wait for the manager's
  * OK. `rows` are `{ id, number, title, sub, payment: { key, label } | null }`.
  */
-export function WaitingCard({ rows, count, busy, failed, onConfirmAll }) {
+export function WaitingCard({ rows, count, busy, failed, onConfirmAll, onConfirm }) {
   const t = useT();
   return (
     <div data-part="awaiting" style={{ ...CARD, gap: "10px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={CARD_TITLE}>{t("gap.home.awaiting.phone", { n: count })}</span>
+        <IconButton
+          pri
+          icon="check-check"
+          aria-label={t("r3.team.confirmAll", { n: count })}
+          aria-busy={busy}
+          disabled={busy}
+          onClick={onConfirmAll}
+        />
       </div>
       {rows.map((row) => (
         <div key={row.id} data-job={row.id} style={JOB}>
           <div style={JOB_TOP}>
             <span style={JOB_NUMBER}>{row.number}</span>
             <span style={JOB_TITLE}>{row.title}</span>
+            <IconButton
+              pri
+              sm
+              icon="check"
+              aria-label={t("gap.home.confirm")}
+              disabled={busy}
+              onClick={() => onConfirm(row.id)}
+            />
           </div>
           <span style={JOB_SUB}>{row.sub}</span>
           {row.payment ? (
@@ -126,9 +170,6 @@ export function WaitingCard({ rows, count, busy, failed, onConfirmAll }) {
           ) : null}
         </div>
       ))}
-      <MButton variant="primary" size="56" icon="shield-check" busy={busy} onClick={onConfirmAll}>
-        {t("gap.home.confirmAll", { n: count })}
-      </MButton>
       {failed ? (
         <MErrorLine>{t(failed === "network" ? "err.network" : "err.tryAgain")}</MErrorLine>
       ) : null}
@@ -173,12 +214,7 @@ export function OwedCard({ total, jobs, rows, onRemind }) {
   const t = useT();
   return (
     <div data-part="owed" style={{ ...CARD, gap: "8px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={CARD_TITLE}>{t("gap.home.owed.title")}</span>
-        <span style={{ fontSize: "14px", color: "var(--ink-muted)" }}>
-          {t("gap.home.owed.sort")}
-        </span>
-      </div>
+      <span style={CARD_TITLE}>{t("gap.home.owed.title")}</span>
       <span style={OWED_BIG}>
         {total}
         <span style={OWED_BIG_SUFFIX}>{` · ${jobs}`}</span>

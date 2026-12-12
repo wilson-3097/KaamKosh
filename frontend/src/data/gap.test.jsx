@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
 import { KEYS } from "./keys.js";
@@ -13,6 +13,8 @@ import {
   useExportJobs,
 } from "./mutations.js";
 import { useBill, useBrief, useHints, useJobs, useToday, useWords } from "./queries.js";
+
+afterEach(cleanup);
 
 vi.mock("@/session/index.jsx", () => ({ useSession: () => ({ me: { features: [] } }) }));
 

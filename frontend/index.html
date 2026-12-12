@@ -3,8 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#101010" />
-    <meta name="description" content="KaamKosh: speak, and the work is written down." />
+    <meta name="theme-color" content="#101212" />
+    <title>KaamKosh: speak, and the work is written down</title>
+    <meta
+      name="description"
+      content="KaamKosh is a voice-first job book for small shops and workshops. Say the job, and it is written down in Hindi, English, Kannada, Bengali or Tamil."
+    />
+    <link rel="canonical" href="%SITE_URL%/login" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KaamKosh" />
+    <meta property="og:title" content="KaamKosh: speak, and the work is written down" />
+    <meta
+      property="og:description"
+      content="A voice-first job book for small shops and workshops, in five Indian languages."
+    />
+    <meta property="og:image" content="%SITE_URL%/icon-512.png" />
+    <meta property="og:image:alt" content="KaamKosh logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="KaamKosh: speak, and the work is written down" />
+    <meta
+      name="twitter:description"
+      content="A voice-first job book for small shops and workshops, in five Indian languages."
+    />
+    <meta name="twitter:image" content="%SITE_URL%/icon-512.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <!-- iPhone and iPad, opened from the Home Screen: no browser bars, and a black status bar above the dark shell. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,10 +34,34 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>KaamKosh</title>
+    <!-- Public pages only: no rating, review or price. -->
+    <script id="seo-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "KaamKosh",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "A voice-first job book for small shops and workshops. Say the job, and it is written down in Hindi, English, Kannada, Bengali or Tamil."
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts; React replaces it. Dark, like the app shell, so nothing flashes. -->
+      <main style="background:#101212;color:#f2f4f4;min-height:100vh;margin:0;padding:24px;font-family:system-ui,sans-serif">
+        <h1 style="margin:0 0 8px;font-size:28px">KaamKosh</h1>
+        <p style="margin:0;font-size:16px;line-height:1.5">
+          Speak, and the work is written down. A voice-first job book for small shops and
+          workshops, in Hindi, English, Kannada, Bengali and Tamil.
+        </p>
+      </main>
+    </div>
+    <noscript>
+      <p style="padding:24px">
+        KaamKosh needs JavaScript. Please turn it on, then reload this page.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

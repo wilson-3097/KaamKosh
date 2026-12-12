@@ -1,16 +1,14 @@
-// The two job tables of the filter screens, styles lifted from the artboards:
+// The flat job table of the filter screens, styles lifted from the artboards:
 // - MoneyTable (en-gap-web-filter): the flat list a sort by amount gives, one list with no day
 //   headers: number, customer, done by, total, still due, payment. Money is drawn as the server's
 //   labels.
-// - TechTable (en-gap-web-tech): the technician's list, no money: number, customer, latest, due,
-//   status.
 
 import { Link } from "react-router-dom";
 import { WBadge } from "@/components/ts/w/WBadge.jsx";
 import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
-import { LateBadge, StatusBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import ProfitLine from "../ProfitLine.jsx";
+import { useRowOpen } from "./useRowOpen.ts";
 
 const FRAME = {
   overflowX: "auto",
@@ -43,7 +41,6 @@ const NAME = { fontWeight: "500" };
 const NAME_LINK = { color: "var(--ink)", textDecoration: "none" };
 const MONEY = { fontWeight: "600" };
 const OWED = { fontWeight: "600", color: "#b45309" };
-const BADGES = { display: "flex", gap: "4px" };
 
 const PAYMENT_TONE = {
   received: ["success", "wallet"],
@@ -73,6 +70,7 @@ function Names({ job, from, number }) {
 /** MoneyTable({ jobs, from, highlightId }): `highlightId` tints one row. */
 export function MoneyTable({ jobs, from, highlightId = null }) {
   const t = useT();
+  const open = useRowOpen(from);
   const { lang } = useLang();
   return (
     <div style={FRAME}>
@@ -105,7 +103,13 @@ export function MoneyTable({ jobs, from, highlightId = null }) {
             const words = pickLine(lang, job.labels?.payment);
             const hit = job.id === highlightId;
             return (
-              <tr key={job.id} data-job={job.id} data-highlight={hit ? "" : undefined}>
+              <tr
+                key={job.id}
+                data-job={job.id}
+                data-highlight={hit ? "" : undefined}
+                className="kk-row-link"
+                onClick={open(job.id)}
+              >
                 <td style={cell(TD, hit)}>
                   <b>{job.number}</b>
                 </td>
@@ -130,62 +134,6 @@ export function MoneyTable({ jobs, from, highlightId = null }) {
                       {words}
                     </WBadge>
                   ) : null}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** TechTable({ jobs, from, highlightId }) */
-export function TechTable({ jobs, from, highlightId = null }) {
-  const t = useT();
-  const { lang } = useLang();
-  return (
-    <div style={FRAME}>
-      <table aria-label={t("nav.jobCards")} style={{ ...TABLE, minWidth: "720px" }}>
-        <thead style={THEAD}>
-          <tr>
-            <th scope="col" style={TH}>
-              {t("w.shop.col.no")}
-            </th>
-            <th scope="col" style={TH}>
-              {t("w.shop.col.customer")}
-            </th>
-            <th scope="col" style={TH}>
-              {t("gap.jw.col.latest")}
-            </th>
-            <th scope="col" style={TH}>
-              {t("gap.jw.col.dueDay")}
-            </th>
-            <th scope="col" style={TH}>
-              {t("gap.jw.col.status")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map((job) => {
-            const hit = job.id === highlightId;
-            return (
-              <tr key={job.id} data-job={job.id} data-highlight={hit ? "" : undefined}>
-                <td style={cell(TD, hit)}>
-                  <b style={{ color: "var(--ink-muted)" }}>{job.number}</b>
-                </td>
-                <td style={cell(TD, hit)}>
-                  <span style={NAME}>
-                    <Names job={job} from={from} />
-                  </span>
-                </td>
-                <td style={cell(TD, hit)}>{pickLine(lang, job.work)}</td>
-                <td style={cell(TD, hit)}>{pickLine(lang, job.labels?.due)}</td>
-                <td style={cell(TD, hit)}>
-                  <div style={BADGES}>
-                    <StatusBadge status={job.status} />
-                    {job.overdue ? <LateBadge /> : null}
-                  </div>
                 </td>
               </tr>
             );

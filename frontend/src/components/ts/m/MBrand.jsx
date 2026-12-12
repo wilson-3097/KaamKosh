@@ -1,6 +1,6 @@
 // The brand mark and the dark header of the signed-out pages. Lifted from en-login.
 import { LogoGlyph } from "@/components/ts/LogoGlyph.jsx";
-import { SERIF } from "@/components/ts/tokens.js";
+import { DISPLAY } from "@/components/ts/tokens.js";
 import { useT } from "@/i18n/index.jsx";
 
 const MARK = {
@@ -63,7 +63,7 @@ const HERO = {
 };
 const HEADLINE = {
   margin: "0",
-  fontFamily: SERIF,
+  fontFamily: DISPLAY,
   fontSize: "34px",
   lineHeight: "1.12",
   fontWeight: "400",

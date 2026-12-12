@@ -1,37 +1,53 @@
-// The Bill card of the web job page (en-gap-web-job): the breakdown table with its Profit or Loss line (always drawn),
-// then the Subtotal, Discount, Total, Advance and Balance due rows. A price is changed in the job's Amount field.
-import { Tip } from "@/components/ts/HelpTip.jsx";
-import { WBadge } from "@/components/ts/w/WBadge.jsx";
-import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
-import BreakdownTable from "@/features/job/web/BreakdownTable.jsx";
+// The bill of the web job page as a paper receipt: a spine in the money's status colour (as on the slips), who it is
+// from and to, the work lines and amounts, then Total, Received and Left to pay. It carries no cost: that is My cost.
+
+import { payChip } from "@/features/job/payChip.ts";
 import { billModel } from "@/features/job/web/billModel.js";
-import { PAY_TIP } from "@/features/jobs/payTip.js";
-import { useT } from "@/i18n/index.jsx";
+import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { billTable } from "@/lib/breakdown.js";
 import { money } from "@/lib/format.js";
+import { useSession } from "@/session/index.jsx";
 
-const AMBER = "#b45309";
-const TOTALS = { maxWidth: "360px", marginLeft: "auto", width: "100%" };
-const TOTAL_ROW = {
+const PAPER = {
+  position: "relative",
+  background: "var(--card, #fff)",
+  borderRadius: "4px 4px var(--r-m, 16px) var(--r-m, 16px)",
+  boxShadow: "var(--sh-2)",
+  padding: "28px 36px 22px 44px",
   display: "flex",
-  justifyContent: "space-between",
-  padding: "8px 0",
-  borderTop: "1px solid var(--line)",
-  fontSize: "14px",
+  flexDirection: "column",
+  gap: "18px",
+  overflow: "hidden",
 };
+const SPINE = { position: "absolute", left: 0, top: 0, bottom: 0, width: "8px" };
+const DASH = { borderTop: "1.5px dashed var(--rule, var(--line))" };
+const ROW = { display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "15px" };
+const NUM = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 const MUTED = { color: "var(--ink-muted)" };
-const BIG = { fontWeight: "600", fontSize: "18px" };
-
-// How the payment of the job is badged: Part paid and Paid carry the wallet, as drawn.
-const PAY_BADGE = {
-  partial: { tone: "warning", icon: "wallet", key: "pay.partial" },
-  paid: { tone: "success", icon: "wallet", key: "pay.paid" },
+const LINE = {
+  display: "grid",
+  gridTemplateColumns: "28px minmax(0, 1fr) auto",
+  gap: "12px",
+  padding: "10px 0",
+  borderBottom: "1px solid var(--rule, var(--line))",
+  alignItems: "baseline",
+};
+const STAMP = {
+  alignSelf: "flex-start",
+  padding: "6px 12px",
+  border: "2px solid var(--ok)",
+  borderRadius: "6px",
+  color: "var(--ok)",
+  fontWeight: 700,
+  fontSize: "14px",
+  transform: "rotate(-3deg)",
 };
 
-function Row({ label, value, style }) {
+function Sum({ label, value, style }) {
   return (
-    <div style={{ ...TOTAL_ROW, ...style }}>
+    <div style={{ ...ROW, ...style }}>
       <span>{label}</span>
-      <span>{value}</span>
+      <span style={NUM}>{value}</span>
     </div>
   );
 }
@@ -39,50 +55,95 @@ function Row({ label, value, style }) {
 /** BillCard({ detail }): `detail` is the JobDetail of the page. */
 export default function BillCard({ detail }) {
   const t = useT();
+  const { lang } = useLang();
+  const { me } = useSession();
+  const { job } = detail;
   const model = billModel(detail);
-  const badge = PAY_BADGE[model.state];
+  const rows = billTable(detail, pickLine(lang, job.work)).rows;
+  const chip = payChip(job, t);
+  const settled = model.hasTotal && model.due <= 0;
+  const from = me?.user?.name ?? "";
   return (
-    <WCard data-part="bill">
-      <WCardHead
-        title={t("gap.pw.bill")}
-        subtitle={t("bw.billSub")}
-        action={
-          badge ? (
-            <Tip text={t(PAY_TIP[model.state])}>
-              <WBadge tone={badge.tone} icon={badge.icon}>
-                {t(badge.key)}
-              </WBadge>
-            </Tip>
-          ) : null
-        }
-      />
-      <BreakdownTable detail={detail} />
+    <article data-part="bill" style={PAPER}>
+      <i aria-hidden="true" data-part="spine" style={{ ...SPINE, background: chip.spine }} />
+      <header style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
+        <b style={{ fontSize: "17px" }}>{t("r3.job.billFrom", { name: from })}</b>
+        <span style={{ textAlign: "right" }}>
+          <b style={{ fontSize: "22px" }}>{t("gap.pw.bill")}</b>
+          {job.number ? (
+            <div style={{ ...MUTED, fontSize: "13px" }}>{t("r3.job.no", { n: job.number })}</div>
+          ) : null}
+        </span>
+      </header>
+      <div style={DASH} />
+      <div>
+        <div style={{ ...MUTED, fontSize: "13px" }}>{t("r3.job.billTo")}</div>
+        <div style={{ fontSize: "34px", fontWeight: 700, lineHeight: 1.15 }}>
+          {pickField(lang, job, "customer") || t("reply.noCustomer")}
+        </div>
+      </div>
+      <div style={{ borderTop: "1.5px solid var(--ink)" }}>
+        <div style={{ ...LINE, ...MUTED, fontSize: "13px", fontWeight: 600 }}>
+          <span />
+          <span>{t("r3.job.col.work")}</span>
+          <span>{t("r3.job.col.amount")}</span>
+        </div>
+        {rows.map((row, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows are static text, task names may repeat
+          <div key={i} data-row="line" style={LINE}>
+            <span style={{ ...MUTED, fontSize: "13px" }}>{i + 1}</span>
+            <span>{row.task}</span>
+            <span style={NUM}>{row.charged === null ? "–" : money(row.charged)}</span>
+          </div>
+        ))}
+      </div>
       {model.hasTotal ? (
-        <div style={TOTALS}>
+        <div style={{ marginLeft: "auto", width: "min(300px, 100%)" }}>
           {model.discount !== null ? (
             <>
-              <Row label={t("gap.pw.subtotal")} value={money(model.subtotal)} style={MUTED} />
-              <Row
+              <Sum label={t("gap.pw.subtotal")} value={money(model.subtotal)} style={MUTED} />
+              <Sum
                 label={t("gap.pw.discount")}
                 value={`− ${money(model.discount)}`}
-                style={{ color: "var(--trend-up)" }}
+                style={{ color: "var(--ok)" }}
               />
             </>
           ) : null}
-          <Row label={t("w.job.total")} value={money(model.total)} style={BIG} />
+          <Sum label={t("w.job.total")} value={money(model.total)} />
           {model.advance > 0 ? (
-            <Row label={t("gap.pw.advance")} value={`− ${money(model.advance)}`} style={MUTED} />
+            <Sum label={t("gap.pw.advance")} value={`− ${money(model.advance)}`} style={MUTED} />
           ) : null}
           {model.received > 0 ? (
-            <Row label={t("gap.pw.received")} value={`− ${money(model.received)}`} style={MUTED} />
+            <Sum label={t("gap.pw.received")} value={`− ${money(model.received)}`} style={MUTED} />
           ) : null}
-          <Row
-            label={t("gap.pw.balanceDue")}
+          <Sum
+            label={t("r3.jobs.left")}
             value={money(model.due)}
-            style={model.due > 0 ? { ...BIG, color: AMBER } : BIG}
+            style={{
+              borderTop: "1.5px solid var(--ink)",
+              marginTop: "6px",
+              paddingTop: "10px",
+              fontSize: "20px",
+              fontWeight: 700,
+            }}
           />
         </div>
       ) : null}
-    </WCard>
+      {settled ? <span style={STAMP}>{t("r3.job.received")}</span> : null}
+      <footer
+        style={{
+          ...DASH,
+          ...MUTED,
+          paddingTop: "12px",
+          display: "flex",
+          justifyContent: "space-between",
+          gap: "12px",
+          fontSize: "13px",
+        }}
+      >
+        <span>{t("r3.job.payNote", { name: from })}</span>
+        <span>{t("r3.job.madeWith")}</span>
+      </footer>
+    </article>
   );
 }
