@@ -18,25 +18,47 @@ import { money, monthDay } from "@/lib/format.js";
 import { riseStyle } from "@/lib/motion.ts";
 import type { JobsView } from "./jobsView.tsx";
 
+// Cards: every customer or job is its own card with a gap between. List: one box of divided rows.
+const CARDS = { display: "flex", flexDirection: "column", gap: "10px" } as const;
 const LIST = {
   display: "flex",
   flexDirection: "column",
   background: "var(--card)",
-  borderRadius: "var(--r-m, 16px)",
-  border: "1px solid var(--rule)",
-  boxShadow: "var(--sh-1)",
+  borderRadius: "20px",
+  border: "1px solid oklch(0.25 0.01 180 / 0.11)",
   overflow: "hidden",
 } as const;
+const CARD = {
+  background: "var(--card)",
+  borderRadius: "20px",
+  border: "1px solid oklch(0.25 0.01 180 / 0.11)",
+  overflow: "hidden",
+} as const;
+// Press feel for a card (the mock's .jcard:active); none under reduced motion.
+// The mockup's status chips: coin on warning for owed, clock for open, check for paid, document for no bill.
+const TONE_WARN = { background: "var(--warn-soft)", color: "var(--warn)" };
+const TONE_NEEM = { background: "var(--neem-soft)", color: "var(--neem)" };
+const TONE_OK = { background: "var(--ok-soft)", color: "var(--ok)" };
+const CHIP: Record<string, { icon: string; tone: typeof TONE_WARN }> = {
+  owed: { icon: "coin", tone: TONE_WARN },
+  open: { icon: "clock", tone: TONE_NEEM },
+  paid: { icon: "check", tone: TONE_OK },
+  nobill: { icon: "file-text", tone: TONE_NEEM },
+};
+const PRESS_CSS =
+  ".kk-jcard{transition:transform .15s var(--ease,cubic-bezier(.22,1,.36,1))}.kk-jcard:active{transform:scale(.985)}@media (prefers-reduced-motion:reduce){.kk-jcard{transition:none}.kk-jcard:active{transform:none}}";
 const ROW = {
   display: "grid",
   gridTemplateColumns: "44px minmax(0,1fr) auto",
   gap: "10px",
   alignItems: "center",
+  boxSizing: "border-box",
   minHeight: "64px",
   padding: "10px 12px",
-  borderBottom: "1px solid var(--rule)",
   cursor: "pointer",
 } as const;
+const CARD_ROW = { gap: "4px 12px", padding: "14px", minHeight: 0 } as const;
+const DIVIDED = { borderTop: "1px solid oklch(0.25 0.01 180 / 0.1)" } as const;
 const KID = {
   ...ROW,
   gridTemplateColumns: "36px minmax(0,1fr) auto",
@@ -45,7 +67,7 @@ const KID = {
   padding: "8px 12px 8px 14px",
   background: "var(--paper-2)",
   borderLeft: "2px solid var(--primary-line)",
-  borderBottomStyle: "dashed",
+  borderTop: "1px dashed oklch(0.25 0.01 180 / 0.14)",
 } as const;
 const TINT = { background: "var(--primary-soft)" } as const;
 const TEXT = { minWidth: 0, display: "flex", flexDirection: "column", gap: "1px" } as const;
@@ -54,7 +76,7 @@ const NAME = {
   color: "var(--ink)",
   fontFamily: "var(--fd, inherit)",
   fontSize: "16px",
-  fontWeight: 600,
+  fontWeight: 700,
   textDecoration: "none",
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -62,7 +84,7 @@ const NAME = {
 } as const;
 const SMALL = {
   fontSize: "13px",
-  color: "var(--ink-muted)",
+  color: "var(--muted)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -71,24 +93,29 @@ const SIDE = {
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-end",
-  gap: "3px",
+  gap: "2px",
 } as const;
-const COMPACT = { minHeight: "48px", padding: "6px 12px" } as const;
+const COMPACT = {
+  gridTemplateColumns: "36px minmax(0,1fr) auto",
+  minHeight: "56px",
+  padding: "10px 14px",
+} as const;
 const METER = {
-  width: "64px",
-  height: "4px",
-  borderRadius: "2px",
-  background: "var(--line-a)",
+  gridColumn: "1 / -1",
+  marginTop: "6px",
+  height: "6px",
+  borderRadius: "3px",
+  background: "oklch(0.25 0.01 180 / 0.09)",
   overflow: "hidden",
 } as const;
-const LINE = { fontSize: "12px", fontWeight: 600, whiteSpace: "nowrap" } as const;
-const AMOUNT = { fontSize: "16px", fontWeight: 600, fontVariantNumeric: "tabular-nums" } as const;
+const LINE = { fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap" } as const;
+const AMOUNT = { fontSize: "15px", fontWeight: 800, fontVariantNumeric: "tabular-nums" } as const;
 const FOOT = {
   ...KID,
   gridTemplateColumns: "minmax(0,1fr)",
   minHeight: "44px",
   cursor: "default",
-  borderBottomStyle: "solid",
+  borderTop: "1px solid oklch(0.25 0.01 180 / 0.1)",
 } as const;
 const FOOT_LINK = {
   color: "var(--primary-text)",
@@ -126,52 +153,73 @@ export default function GroupedList({
     if ((event.target as HTMLElement).closest("a, button")) return;
     navigate(`/jobs/${id}`);
   };
-  // The amount, and in Cards one short coloured line and the paid-of-bill meter. A technician gets none of it.
+  // Right column: the amount (a dash with no bill) and one short coloured line, in Cards and List. A technician gets none of it.
   const side = (bill: number, left: number, kind: string) => {
     if (!showMoney) return <div style={SIDE} />;
-    if (kind === "nobill")
-      return (
-        <div style={SIDE}>
-          <span style={{ ...LINE, color: "var(--muted)" }}>{t("rd.jobs.nobill")}</span>
-        </div>
-      );
     const line =
       kind === "owed"
-        ? { text: t("rd.jobs.due", { amount: money(left) }), color: "var(--warning-text)" }
+        ? { text: t("rd.jobs.due", { amount: money(left) }), color: "var(--warn)" }
         : kind === "paid"
-          ? { text: t("pay.paid"), color: "var(--success-text)" }
-          : null;
-    const share = kind === "paid" ? 1 : kind === "owed" ? 1 - left / bill : 0;
+          ? { text: t("pay.paid"), color: "var(--ok)" }
+          : kind === "nobill"
+            ? { text: t("rd.home.kind.nobill"), color: "var(--neem)" }
+            : { text: t("rd.home.openJob"), color: "var(--neem)" };
     return (
       <div style={SIDE}>
-        <b style={AMOUNT}>{money(bill)}</b>
-        {view === "cards" && line ? (
-          <span style={{ ...LINE, color: line.color }}>{line.text}</span>
-        ) : null}
-        {view === "cards" && share > 0 ? (
-          <span aria-hidden="true" data-meter="" style={METER}>
-            <i
-              style={{
-                display: "block",
-                height: "100%",
-                background: "var(--success-text)",
-                transformOrigin: "left center",
-                transform: `scaleX(${Math.min(1, share)})`,
-              }}
-            />
-          </span>
-        ) : null}
+        <b style={AMOUNT}>{kind === "nobill" ? "\u2014" : money(bill)}</b>
+        <span style={{ ...LINE, color: line.color }}>{line.text}</span>
       </div>
+    );
+  };
+  // Cards only: the thin paid-of-bill meter along the card's bottom (an empty track with no payment yet).
+  const meter = (bill: number, left: number, kind: string) => {
+    const share = kind === "paid" ? 1 : kind === "owed" && bill > 0 ? 1 - left / bill : 0;
+    if (!cards || !showMoney) return null;
+    return (
+      <span aria-hidden="true" data-meter="" style={METER}>
+        <i
+          style={{
+            display: "block",
+            height: "100%",
+            background: "var(--neem-fill)",
+            borderRadius: "3px",
+            transformOrigin: "left center",
+            transform: `scaleX(${Math.min(1, Math.max(0, share))})`,
+          }}
+        />
+      </span>
     );
   };
   const leftOf = (job: Job) => (isOwed(job) ? (job.due_amount ?? job.total ?? 0) : 0);
   const kindOf = (jobs: Job[], bill: number) => statusOf(jobs, !showMoney, bill).kind;
   const icon = (jobs: Job[], bill: number, size: 36 | 44) => {
     const { kind, key } = statusOf(jobs, !showMoney, bill);
-    return <StatusIcon kind={kind} size={size} label={t(key)} />;
+    const look = CHIP[kind as string];
+    if (!look) return <StatusIcon kind={kind} size={size} label={t(key)} />;
+    return (
+      <span
+        role="img"
+        aria-label={t(key)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: "var(--r-card-inner, 10px)",
+          display: "grid",
+          placeItems: "center",
+          flex: "none",
+          ...look.tone,
+        }}
+      >
+        <Icon name={look.icon} size={size === 36 ? 18 : 20} strokeWidth={2} style={undefined} />
+      </span>
+    );
   };
-  const rowStyle = view === "list" ? COMPACT : null;
+  const cards = view === "cards";
+  const rowStyle = (i: number) => (cards ? CARD_ROW : { ...COMPACT, ...(i > 0 ? DIVIDED : null) });
+  const jobMeter = (job: Job) => meter(job.total ?? 0, leftOf(job), kindOf([job], job.total ?? 0));
   const jobSide = (job: Job) => side(job.total ?? 0, leftOf(job), kindOf([job], job.total ?? 0));
+
+  const listName = cards ? NAME : { ...NAME, fontSize: "15px" };
 
   function single(row: GroupRow, index: number) {
     const job = row.shown[0];
@@ -184,11 +232,18 @@ export default function GroupedList({
         data-job={job.id}
         data-highlight={hit ? "" : undefined}
         onClick={goJob(job.id)}
-        style={{ ...ROW, ...rowStyle, ...riseStyle(index), ...(hit ? TINT : null) }}
+        className={cards ? "kk-jcard" : undefined}
+        style={{
+          ...ROW,
+          ...rowStyle(index),
+          ...(cards ? CARD : null),
+          ...riseStyle(index),
+          ...(hit ? TINT : null),
+        }}
       >
-        {icon([job], job.total ?? 0, 44)}
+        {icon([job], job.total ?? 0, cards ? 44 : 36)}
         <div style={TEXT}>
-          <Link to={`/jobs/${job.id}`} style={NAME}>
+          <Link to={`/jobs/${job.id}`} style={listName}>
             {job.customer || t("reply.noCustomer")}
           </Link>
           <span style={SMALL}>
@@ -198,12 +253,14 @@ export default function GroupedList({
           </span>
         </div>
         {jobSide(job)}
+        {jobMeter(job)}
       </div>
     );
   }
 
   return (
-    <div style={LIST}>
+    <div style={cards ? CARDS : LIST}>
+      {cards ? <style>{PRESS_CSS}</style> : null}
       {rows.map((row, i) => {
         if (row.count === 1) return single(row, i);
         const expanded = isOpen(row);
@@ -212,21 +269,31 @@ export default function GroupedList({
         const link = customerLinks && row.customer_id ? rowPath(row) : null;
         const kids = link ? row.shown.slice(0, KIDS_SHOWN.phone) : row.shown;
         return (
-          <div key={row.key} data-row={row.key}>
+          <div
+            key={row.key}
+            data-row={row.key}
+            className={cards ? "kk-jcard" : undefined}
+            style={cards ? { ...CARD, ...riseStyle(i) } : undefined}
+          >
             <div
               {...openerProps(expanded, () => toggle(row.key))}
               data-highlight={hit ? "" : undefined}
-              style={{ ...ROW, ...rowStyle, ...riseStyle(i), ...(hit ? TINT : null) }}
+              style={{
+                ...ROW,
+                ...rowStyle(i),
+                ...(cards ? null : riseStyle(i)),
+                ...(hit ? TINT : null),
+              }}
             >
-              {icon(row.jobs, row.bill, 44)}
+              {icon(row.jobs, row.bill, cards ? 44 : 36)}
               <div style={TEXT}>
                 <span style={NAME_LINE}>
                   {link ? (
-                    <Link to={link} style={NAME}>
+                    <Link to={link} style={listName}>
                       {name}
                     </Link>
                   ) : (
-                    <span style={NAME}>{name || t("reply.noCustomer")}</span>
+                    <span style={listName}>{name || t("reply.noCustomer")}</span>
                   )}
                   <CountChip count={row.count} />
                   <span
@@ -258,6 +325,7 @@ export default function GroupedList({
                 </span>
               </div>
               {side(row.bill, row.left, kindOf(row.jobs, row.bill))}
+              {meter(row.bill, row.left, kindOf(row.jobs, row.bill))}
             </div>
             {expanded
               ? kids.map((job) => (

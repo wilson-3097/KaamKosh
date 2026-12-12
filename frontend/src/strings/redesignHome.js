@@ -48,7 +48,7 @@ export default {
     "rd.home.loss": "loss {amount}",
     "rd.home.kind.owed": "Money owed",
     "rd.home.kind.open": "Open job",
-    "rd.home.kind.nobill": "No bill yet",
+    "rd.home.kind.nobill": "No bill",
     "rd.home.kind.loss": "Loss",
     "rd.home.speakNeeds": "Needs you: {n}. {list}.",
     "rd.home.speakToday": "{n} open today: {list}.",

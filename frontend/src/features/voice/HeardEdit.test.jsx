@@ -51,7 +51,12 @@ describe("the heard line is tappable", () => {
     fireEvent.change(field, { target: { value: "sharma ji pandrah sau liye" } });
     fireEvent.click(screen.getByRole("button", { name: "Resend" }));
     expect(voice.resendHeard).toHaveBeenCalledWith("sharma ji pandrah sau liye");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    // The modal has its own Close (first); the editor's is the one inside the editor.
+    const closes = screen.getAllByRole("button", { name: "Close" });
+    fireEvent.click(
+      closes.find((button) => button.closest("form, [data-part='heard-editor']")) ??
+        closes[closes.length - 1],
+    );
     expect(voice.setHeardEditing).toHaveBeenLastCalledWith(false);
     expect(screen.queryByRole("textbox", { name: "Corrected sentence" })).toBeNull();
   });

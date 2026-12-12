@@ -130,13 +130,28 @@ export function RemindDialog({
   };
   return (
     <Shell onClose={onClose} id={id}>
-      {done ? (
+      {done && bill.isError ? (
+        <>
+          <div className="wa-badge">
+            <Icon name="triangle-alert" size={30} strokeWidth={2} style={undefined} />
+          </div>
+          <h2 id={id}>{t("jd.err.save")}</h2>
+          <div className="wa-btns">
+            <button type="button" className="wa-btn ghost" onClick={onClose}>
+              {t("jd.close")}
+            </button>
+            <button type="button" className="wa-btn" onClick={() => void bill.refetch()}>
+              {t("action.retry")}
+            </button>
+          </div>
+        </>
+      ) : done ? (
         <>
           <div className="wa-badge">
             <Tick />
           </div>
-          <h2 id={id}>{bill.isError ? t("jd.err.save") : t("wa.remind.done")}</h2>
-          {bill.isError ? null : <p>{t("wa.remind.sub", { amount: money(amount) })}</p>}
+          <h2 id={id}>{t("wa.remind.done")}</h2>
+          <p>{t("wa.remind.sub", { amount: money(amount) })}</p>
           {text ? <div className="wa-msg">{text}</div> : null}
           {bill.data && !waUrl ? <p style={{ marginTop: 8 }}>{t("gap.pw.dlg.noPhone")}</p> : null}
           <div className="wa-btns">
@@ -172,7 +187,7 @@ export function RemindDialog({
 export function PayDialog({
   onClose,
   jobId,
-  m,
+  m: live,
   name,
   run,
 }: {
@@ -183,6 +198,8 @@ export function PayDialog({
   run: (e: Edit) => Promise<boolean>;
 }) {
   const t = useT() as T;
+  // `live` is patched ahead of the save, so the figures are frozen on open
+  const [m] = useState(live);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(String(m.left));

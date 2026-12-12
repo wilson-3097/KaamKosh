@@ -29,12 +29,13 @@ const SEARCH_BOX = {
   display: "flex",
   alignItems: "center",
   gap: "8px",
-  height: "44px",
-  padding: "0 12px",
+  height: "48px",
+  padding: "0 14px",
   boxSizing: "border-box",
-  border: "1px solid var(--line)",
+  border: "1px solid oklch(0.25 0.01 180 / 0.2)",
   borderRadius: "999px",
-  background: "var(--surface-subtle)",
+  background: "var(--card)",
+  color: "var(--muted)",
 };
 const HIDDEN = {
   position: "absolute",
@@ -48,8 +49,9 @@ const SEARCH_INPUT = {
   minWidth: "0",
   border: "0",
   fontFamily: "inherit",
-  fontSize: "16px",
+  fontSize: "15px",
   background: "transparent",
+  color: "var(--ink)",
 };
 // An icon: the count of active filters rides on its corner.
 const FILTER_BUTTON = {
@@ -58,14 +60,13 @@ const FILTER_BUTTON = {
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  width: "44px",
-  height: "44px",
+  width: "48px",
+  height: "48px",
   padding: "0",
   boxSizing: "border-box",
   borderRadius: "999px",
-  border: "1px solid var(--line)",
-  background: "var(--surface)",
-  boxShadow: "var(--shadow-xs)",
+  border: "1px solid oklch(0.25 0.01 180 / 0.2)",
+  background: "var(--card)",
   color: "var(--ink)",
   fontFamily: "inherit",
   textDecoration: "none",
@@ -296,7 +297,7 @@ export function SearchBar({ filters, onSearch, onOpen }) {
   return (
     <div style={SEARCH_ROW}>
       <label style={SEARCH_BOX}>
-        <Icon name="search" size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
+        <Icon name="search" size={20} stroke="var(--muted)" strokeWidth={2} />
         <span style={HIDDEN}>{t("gap.jm.search")}</span>
         <input
           type="search"
@@ -314,7 +315,7 @@ export function SearchBar({ filters, onSearch, onOpen }) {
         onClick={onOpen}
         style={FILTER_BUTTON}
       >
-        <Icon name="filter" size={20} stroke="var(--ink)" strokeWidth={1.75} />
+        <Icon name="sliders" size={20} stroke="var(--ink)" strokeWidth={2} />
         {count > 0 ? (
           <span aria-hidden="true" style={FILTER_COUNT}>
             {count}

@@ -81,6 +81,22 @@ describe("WebCustomer left pane", () => {
     expect(rows().filter((r) => r.getAttribute("aria-current") === "true")).toHaveLength(1);
   });
 
+  it("has no hero or month chart band: the owed header is in the left pane, the grid starts at the top", async () => {
+    show("/customers/1");
+    await screen.findByRole("complementary", { name: /^Jobs of / });
+    expect(screen.queryByText("Billed by month")).toBeNull();
+    expect(screen.queryByRole("img", { name: /collected/ })).toBeNull();
+    expect(within(pane()).getByRole("button", { name: "Read out" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector(".wa-main")).toBeTruthy());
+  });
+
+  it("a technician's left pane has no owed amount, Remind or read-out", async () => {
+    world.me = { ...world.me, user: { ...world.me.user, role: "technician" } };
+    show("/customers/1");
+    await screen.findByRole("complementary", { name: /^Jobs of / });
+    expect(within(pane()).queryByRole("button", { name: /Remind|Read out/ })).toBeNull();
+  });
+
   it("a row loads that job in the middle with ?job= and no navigation away", async () => {
     const page = await api.customer(1);
     show("/customers/1");
@@ -296,5 +312,10 @@ describe("WebSoloJob", () => {
     show(`/jobs/${loner.jobs[0].id}`);
     expect(await screen.findByText("Work and parts")).toBeTruthy();
     expect(screen.getByTestId("where").textContent).toBe(`/jobs/${loner.jobs[0].id}`);
+    // the redesign's cards and the kept editable Details, no old rail
+    expect(screen.getByRole("region", { name: "Money" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Details" })).toBeTruthy();
+    expect(document.querySelector(".jd-rail")).toBeNull();
+    expect(document.querySelector(".wa-side [data-part=changes]")).toBeTruthy();
   });
 });

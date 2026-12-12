@@ -63,7 +63,6 @@ describe("solo Home", () => {
     expect(stats.textContent).not.toContain("NaN");
     expect(stats.querySelector("a[href='/hisaab']")).toBeTruthy();
     expect(stats.querySelector("a[href^='/jobs?payment=due']")).toBeTruthy();
-    expect(within(stats).getByRole("button", { name: "This month" })).toBeTruthy();
     const needs = document.querySelector("[data-part=needs]");
     expect(within(needs).getByRole("heading", { name: "Needs you" })).toBeTruthy();
     const cards = needs.querySelectorAll("[data-need]");
@@ -76,7 +75,7 @@ describe("solo Home", () => {
     const slips = document.querySelectorAll("[data-part=today] a[data-job]");
     expect(slips.length).toBeGreaterThan(0);
     expect(slips[0].getAttribute("href")).toMatch(/^\/jobs\/\d+$/);
-    expect(screen.getByRole("button", { name: "See all jobs" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New job" })).toBeTruthy();
     expect(document.querySelector("[data-dock=voice]")).toBeTruthy();
   });
 

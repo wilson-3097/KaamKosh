@@ -156,6 +156,13 @@ export const ICON_NODES = {
     ],
   ],
   square: [["rect", { width: "14", height: "14", x: "5", y: "5", rx: "2" }]],
+  grid: [
+    ["rect", { x: "4", y: "4", width: "6.5", height: "6.5", rx: "1.5" }],
+    ["rect", { x: "13.5", y: "4", width: "6.5", height: "6.5", rx: "1.5" }],
+    ["rect", { x: "4", y: "13.5", width: "6.5", height: "6.5", rx: "1.5" }],
+    ["rect", { x: "13.5", y: "13.5", width: "6.5", height: "6.5", rx: "1.5" }],
+  ],
+  sliders: [["path", { d: "M4 7h9M17 7h3M4 17h3M11 17h9M13 5v4M7 15v4" }]],
   store: [
     ["path", { d: "M3 9 4.5 4h15L21 9" }],
     ["path", { d: "M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z" }],

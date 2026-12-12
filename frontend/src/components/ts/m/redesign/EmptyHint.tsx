@@ -48,7 +48,7 @@ export function EmptyHint({
           {sayPhrase ? (
             <>
               {t("rd.say", undefined)}{" "}
-              <q style={{ fontStyle: "normal", fontWeight: 700, color: "var(--primary)" }}>
+              <q style={{ fontStyle: "normal", fontWeight: 700, color: "var(--primary-text)" }}>
                 {sayPhrase}
               </q>
             </>

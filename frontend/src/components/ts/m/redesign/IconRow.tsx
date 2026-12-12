@@ -9,6 +9,7 @@ export function IconRow({
   valueSub,
   onClick,
   href,
+  last = false,
 }: {
   icon: ReactNode;
   title: string;
@@ -17,16 +18,18 @@ export function IconRow({
   valueSub?: string;
   onClick?: () => void;
   href?: string;
+  /** The last row of a card: no divider under it. */
+  last?: boolean;
 }) {
   const style = {
     display: "grid",
     gridTemplateColumns: "auto 1fr auto",
     gap: 12,
     alignItems: "center",
-    minHeight: 52,
+    minHeight: 56,
     width: "100%",
     padding: "10px var(--pad-card)",
-    borderBottom: "1px solid var(--line-a)",
+    borderBottom: last ? 0 : "1px solid var(--line-a)",
     background: "transparent",
     color: "inherit",
     textAlign: "left" as const,
@@ -80,7 +83,7 @@ export function IconRow({
       <button
         type="button"
         onClick={onClick}
-        style={{ ...style, border: 0, borderBottom: style.borderBottom }}
+        style={{ ...style, border: 0, borderBottom: last ? 0 : "1px solid var(--line-a)" }}
       >
         {body}
       </button>

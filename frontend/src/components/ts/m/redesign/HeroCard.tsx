@@ -42,7 +42,7 @@ export function HeroCard({
           inset: 0,
           pointerEvents: "none",
           background:
-            "radial-gradient(90% 70% at 100% 0%, rgb(29 201 140 / 0.28), transparent 65%)",
+            "radial-gradient(90% 70% at 100% 0%, oklch(0.42 0.1 165 / 0.45), transparent 65%)",
         }}
       />
       <div style={{ position: "relative" }}>
@@ -73,7 +73,7 @@ export function HeroCard({
             <div
               style={{
                 margin: "18px 0 2px",
-                fontSize: 38,
+                fontSize: muted ? 30 : 38,
                 fontWeight: 800,
                 letterSpacing: "-0.03em",
                 lineHeight: 1,

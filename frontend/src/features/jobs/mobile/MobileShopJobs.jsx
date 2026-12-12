@@ -7,7 +7,6 @@ import { loadFailedKey } from "@/api/errors.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
-import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
 import { EmptyHint } from "@/components/ts/m/redesign/index.ts";
 import { clearFilters, isNarrowed } from "@/data/jobFilters.js";
 import { useJobs } from "@/data/queries.js";
@@ -18,10 +17,10 @@ import MobileShell from "@/layouts/MobileShell.jsx";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import GroupedList from "./GroupedList.tsx";
-import { JobsViewSwitch, useJobsView } from "./jobsView.tsx";
+import { JobsTitle, JobsToolbar, useJobsView } from "./jobsView.tsx";
 import { DayHeading, TabRow, TeamJobCard } from "./teamParts.jsx";
 
-const BODY = { padding: "12px 16px 16px", gap: "12px" };
+const BODY = { padding: "10px 18px 16px", gap: "10px" };
 // The page title with the Export icon in its corner.
 const TITLE_ROW = {
   display: "flex",
@@ -29,7 +28,8 @@ const TITLE_ROW = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: "8px",
-  minHeight: "44px",
+  minHeight: "48px",
+  margin: "0 -10px 0 0", // the 48px buttons end 8px from the edge, as in the mockup
 };
 
 // Undrawn states (ARCHITECTURE 10.18): still blocks, a failure line with Retry, one muted line.
@@ -173,16 +173,17 @@ export default function MobileShopJobs() {
   return (
     <MobileShell body={BODY} footer={<VoiceDock screen="jobs" />}>
       <div style={TITLE_ROW}>
-        <PageTitle22>{t("nav.jobCards")}</PageTitle22>
-        <ExportButton filters={filters} role={role} />
+        <JobsTitle>{t("nav.jobCards")}</JobsTitle>
+        <JobsToolbar view={view} onChange={setView} showView={Boolean(data && !data.flat)}>
+          <ExportButton filters={filters} role={role} />
+        </JobsToolbar>
       </div>
-      {data && !data.flat ? <JobsViewSwitch view={view} onChange={setView} /> : null}
-      <TabRow tabs={tabs} />
       <SearchBar
         filters={filters}
         onOpen={() => setSheet(true)}
         onSearch={(q) => set({ ...filters, q }, { replace: true })}
       />
+      <TabRow tabs={tabs} />
       <ChipRow
         filters={filters}
         shown={shown}

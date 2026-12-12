@@ -7,24 +7,20 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 import { WPageHead } from "@/components/ts/w/WPage.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
-import { jobContext } from "@/features/job/details/index.ts";
 import { FailedLine, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
-import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { BulkConfirm } from "../BulkConfirm.tsx";
 import { CustomerHead, NoJobsLeft, subLine } from "../list/CustomerHead.tsx";
 import { LeftPane, ListPill } from "../list/LeftPane.tsx";
+import { OwedBar } from "../list/OwedBar.tsx";
 import { UndoToast } from "../list/UndoToast.tsx";
 import { useBulkDelete } from "../list/useBulkDelete.ts";
 import { useCollapsed } from "../list/useCollapsed.ts";
-import { CustomerHero, MonthChart } from "../mobile/CustomerSections.tsx";
 import { remindJob } from "../view.js";
 import "../list/styles.js";
-import ChangesTimeline from "./ChangesTimeline.tsx";
-import JobCards from "./JobCards.tsx";
-import "./cardsCss.js";
+import JobPane from "./JobPane.tsx";
 
 function positive(value) {
   const number = Number(value);
@@ -96,17 +92,6 @@ export default function WebCustomer() {
         </>
       ) : (
         <>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 20 }}>
-            <CustomerHero
-              name={name}
-              phone={customer.phone}
-              sub={sub}
-              jobs={jobs}
-              owner={owner}
-              onRemind={() => setBill(true)}
-            />
-            {owner ? <MonthChart jobs={jobs} name={name} /> : null}
-          </div>
           <div className={`cj-grid${many ? "" : " two"}${hidden ? " lc" : ""}`}>
             {many ? (
               <LeftPane
@@ -120,6 +105,7 @@ export default function WebCustomer() {
                 onOpen={pick}
                 onCollapse={() => setCollapsed(true)}
                 inert={hidden}
+                onRemind={owner ? () => setBill(true) : undefined}
               />
             ) : null}
             <SelectedJob
@@ -134,6 +120,9 @@ export default function WebCustomer() {
                 many ? null : (
                   <div style={{ marginBottom: 12 }}>
                     <CustomerHead name={name} phone={customer.phone} sub={sub} size={36} />
+                    {owner ? (
+                      <OwedBar name={name} jobs={jobs} onRemind={() => setBill(true)} />
+                    ) : null}
                   </div>
                 )
               }
@@ -156,52 +145,22 @@ export default function WebCustomer() {
 
 /** The selected job: its cards in the middle cell (the pill above them when the list is hidden); on the right the voice panel with Changes under it. */
 function SelectedJob({ jobId, owner, phone, pill, head, onDeleted }) {
-  const t = useT();
-  const { lang } = useLang();
   const query = useJob(jobId);
-  const detail = query.data;
-  // a plain wrapper: the panel is sticky inside its parent, and this parent is exactly as tall as it
-  const panel = (context) => (
-    <div>
-      <VoicePanel screen="job" jobId={jobId} context={context} />
-    </div>
-  );
-  if (!detail) {
-    return (
-      <>
-        <div className="cj-mid">
-          {pill}
-          {query.isError ? (
-            <FailedLine error={query.error} onRetry={() => query.refetch()} />
-          ) : (
-            <LoadingBlock height={360} />
-          )}
-        </div>
-        <aside className="wa-side">{panel(null)}</aside>
-      </>
-    );
-  }
-  const viewer = { money: owner, solo: true };
   return (
-    <>
-      <div className="cj-mid">
-        <JobCards
-          detail={detail}
-          viewer={viewer}
-          phone={phone}
-          head={
-            <>
-              {pill}
-              {head}
-            </>
-          }
-          onDeleted={onDeleted}
-        />
-      </div>
-      <aside className="wa-side" aria-label={t("jd.rail.aside")}>
-        {panel(jobContext(detail, t, lang))}
-        <ChangesTimeline detail={detail} />
-      </aside>
-    </>
+    <JobPane
+      jobId={jobId}
+      detail={query.data}
+      error={query.isError ? query.error : null}
+      onRetry={() => query.refetch()}
+      viewer={{ money: owner, solo: true }}
+      phone={phone}
+      head={
+        <>
+          {pill}
+          {head}
+        </>
+      }
+      onDeleted={onDeleted}
+    />
   );
 }

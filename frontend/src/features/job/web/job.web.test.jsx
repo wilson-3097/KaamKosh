@@ -225,12 +225,11 @@ describe("WebShopJob on the canvas job", () => {
     world.detail = canvasJob();
   });
 
-  it("draws the head: title, job number, hero, back link", () => {
+  it("draws the head: title, job number, status, back link", () => {
     show();
-    const head = screen.getByRole("heading", { level: 1 });
-    expect(head.textContent).toBe("Sharma ji · Swift");
-    expect(screen.getByText(/^Job 141 · /)).toBeTruthy();
-    expect(screen.getByText("Paid in full")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Job 141");
+    expect(screen.getAllByText(/^Sharma ji · /).length).toBeGreaterThan(0);
+    expect(screen.getByRole("region", { name: "Status" }).textContent).toContain("Paid");
     expect(backLink().getAttribute("href")).toBe("/jobs");
   });
 
@@ -239,42 +238,33 @@ describe("WebShopJob on the canvas job", () => {
     expect(backLink().getAttribute("href")).toBe("/jobs?filter=late&q=sh");
   });
 
-  it("draws the hero, where the money goes, the bill, work and parts and the money card for a manager", () => {
+  it("draws the new cards, Details and Changes under the voice panel for a manager, and no old rail", () => {
     const { container } = show();
-    expect(screen.getByText("Paid in full")).toBeTruthy();
-    expect(container.querySelector('[data-part="split"]').textContent).toContain(
-      "Not enough to show",
-    );
-    expect(container.querySelector('[data-part="bill"]').textContent).toContain("₹1,200");
-    expect(container.querySelector('[data-part="my-cost"]')).toBeTruthy();
-    expect(container.querySelector('[data-part="money-card"]')).toBeTruthy();
-    expect(container.querySelector('[data-part="actions"]')).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Money" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Work and parts" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Where the money goes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bill PDF" })).toBeTruthy();
+    // Finding, Work done, Amount and Payment stay editable
+    const details = screen.getByRole("region", { name: "Details" });
+    for (const label of ["Finding", "Work done", "Amount", "Payment"])
+      expect(within(details).getByText(label)).toBeTruthy();
+    expect(container.querySelector(".jd-rail")).toBeNull();
+    expect(container.querySelector(".wa-side [data-part=changes]")).toBeTruthy();
   });
 
-  it("shows a technician no money anywhere", async () => {
+  it("shows a technician no money anywhere, but still Finding and Work done", async () => {
     const { token: _token, ...tech } = await loginAs("raju");
     world.me = tech;
     const { container } = show();
-    for (const part of ["money-tiles", "bill", "my-cost", "money-card", "actions"])
-      expect(container.querySelector(`[data-part="${part}"]`)).toBeNull();
-    expect(document.querySelector("[data-stamp]")).toBeNull();
-    expect(screen.queryByText("Amount")).toBeNull();
-    expect(screen.queryByText("Payment")).toBeNull();
-    expect(screen.queryByText("Payment received")).toBeNull();
-    expect(screen.queryByText("Bill made")).toBeNull();
-    expect(screen.getByText("Finding")).toBeTruthy();
-  });
-
-  it("merges progress and updates in one rail, oldest first, with the next step last", () => {
-    show();
-    const steps = [...document.querySelectorAll('[data-part="timeline"] li')].map(
-      (li) => li.querySelector("b").textContent,
-    );
-    // logged, the request, the finished + bill update, the payment; the removed update is not there
-    expect(steps[0]).toBe("Job logged");
-    expect(steps).toContain("Payment received");
-    expect(steps.length).toBe(4);
-    expect(document.querySelectorAll('[data-part="timeline"]')).toHaveLength(1);
+    for (const name of ["Money", "Where the money goes"])
+      expect(screen.queryByRole("region", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bill PDF" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Got payment" })).toBeNull();
+    expect(container.querySelector(".wa-main").textContent).not.toMatch(/Profit|Loss|₹/);
+    const details = screen.getByRole("region", { name: "Details" });
+    expect(within(details).getByText("Finding")).toBeTruthy();
+    expect(within(details).queryByText("Amount")).toBeNull();
+    expect(within(details).queryByText("Payment")).toBeNull();
   });
 
   it("draws the Confirmed card and the Earlier visits", () => {
@@ -310,7 +300,7 @@ describe("WebShopJob on the canvas job", () => {
   it("speaks Hindi: tiles, rail and notes", () => {
     show({ lang: "hi" });
     expect(screen.getByRole("button", { name: /पिछला/ })).toBeTruthy();
-    expect(screen.getByText("मिले")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "पैसा" })).toBeTruthy();
     expect(screen.getByText("Meena ने OK दिया, शनि 18:05")).toBeTruthy();
   });
 });
@@ -318,7 +308,7 @@ describe("WebShopJob on the canvas job", () => {
 describe("WebShopJob on the mock world", () => {
   it("shows a job of the shop and the waiting cost request", async () => {
     show({ path: "/jobs/139" });
-    expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Work and parts" })).toBeTruthy();
     await waitFor(() => expect(document.querySelector("[data-cost-request]")).not.toBeNull());
     expect(backLink()).toBeTruthy();
   });

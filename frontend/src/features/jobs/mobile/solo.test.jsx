@@ -20,6 +20,11 @@ vi.mock("@/session/index.jsx", () => ({
   useSession: () => ({ status: "in", me: world.me, logout: vi.fn(), setMode: vi.fn() }),
 }));
 vi.mock("@/features/voice/mobile/VoiceOverlay.jsx", () => ({ default: () => null }));
+const spoken = vi.hoisted(() => ({ toggle: vi.fn(), save: vi.fn(), export: vi.fn() }));
+vi.mock("@/features/voice/useSpeak.ts", () => ({
+  useSpeak: () => ({ speaking: false, toggle: spoken.toggle, stop: vi.fn() }),
+}));
+vi.mock("@/lib/download.js", () => ({ saveBlob: spoken.save }));
 
 beforeEach(async () => {
   // Only the clock of the page is pinned: timers and promises stay real.
@@ -213,23 +218,36 @@ describe("Jobs", () => {
     expect(screen.getByRole("img", { name: "Part paid" })).toBeTruthy();
   });
 
-  it("shows the owed total and count as plain text, not a button", async () => {
+  it("shows the amounts on the cards and no separate owed line", async () => {
     show();
     await ready();
-    const owed = document.querySelector('[data-part="owed"]');
-    expect(owed.textContent).toContain("₹650");
-    expect(screen.getByRole("button", { name: "Read out what is owed" })).toBeTruthy();
+    expect(document.querySelector('[data-part="owed"]')).toBeNull();
     expect(screen.queryByRole("button", { name: /Pending money|Show pending/ })).toBeNull();
     expect(within(card(8)).getByText("₹400")).toBeTruthy();
     expect(within(card(6)).getByText("₹250")).toBeTruthy();
   });
 
-  it("leaves the owed line out when nothing is pending", async () => {
-    await api.markPaid(6);
-    await api.markPaid(8);
+  it("top-right icons all respond: read-out, Cards / List (remembered), Export", async () => {
+    localStorage.clear();
+    adapt({
+      exportJobs: async (...a) => {
+        spoken.export(...a);
+        return { filename: "jobs.pdf", blob: new Blob(["x"]) };
+      },
+    });
     show();
     await ready();
-    expect(document.querySelector('[data-part="owed"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Read out what is owed" }));
+    expect(spoken.toggle).toHaveBeenCalledWith(expect.stringContaining("₹650"));
+    expect(screen.getByRole("radio", { name: "Cards" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(screen.getByRole("radio", { name: "List" }).getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem("kk.jobsView")).toBe("list");
+    expect(document.querySelector("[data-meter]")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Cards" }));
+    expect(localStorage.getItem("kk.jobsView")).toBe("cards");
+    fireEvent.click(screen.getByRole("button", { name: /Export/ }));
+    await waitFor(() => expect(spoken.save).toHaveBeenCalled());
   });
 
   it("tints the row of the job just saved while its reply is open", async () => {

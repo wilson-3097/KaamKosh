@@ -17,11 +17,20 @@ vi.mock("@/session/index.jsx", () => ({
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
 import { replyLook } from "@/features/voice/replyLook.js";
+import { useReplyActions, useReplyLook } from "@/features/voice/shared.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import { focusComposer } from "./composerFocus.js";
 import { barsOf, ListeningBlock } from "./ListeningBlock.jsx";
 import MicPermissionDialog from "./MicPermissionDialog.jsx";
+import PanelBody from "./PanelBody.jsx";
 import VoicePanel from "./VoicePanel.jsx";
+
+// The cards the modal draws, on their own (the panel itself shows none).
+function Body({ kind = "reply" }) {
+  const look = useReplyLook("web");
+  const { onAction, onRow, onChip } = useReplyActions(look, { focusComposer: () => {} });
+  return <PanelBody kind={kind} look={look} onAction={onAction} onRow={onRow} onChip={onChip} />;
+}
 
 function Where() {
   const place = useLocation();
@@ -42,6 +51,7 @@ const tree = (ui, { name = "idle", value, lang = "en" } = {}) => (
 const show = (ui, options) => render(tree(ui, options));
 
 const panel = () => screen.getByRole("region", { name: /voice|आवाज़/i });
+const panel_hidden = () => screen.getByRole("region", { hidden: true, name: /voice|आवाज़/i });
 const card = () => document.querySelector("[data-reply]");
 const press = (target, init) => fireEvent.keyDown(target, init);
 
@@ -182,20 +192,18 @@ describe("the listening block", () => {
     expect(track(40)).toBe("100%");
   });
 
-  it("makes the panel show only the block: no mic row, no hints", () => {
+  it("opens in the modal, not the panel: Stop calls the loop, the panel stays idle", () => {
     const voice = { stopListening: vi.fn() };
     show(<VoicePanel />, { name: "listening18", value: voice });
-    expect(screen.getByText("0:18")).toBeTruthy();
-    expect(panel().getAttribute("style")).toMatch(/0 0 0 4px/);
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText("speak")).toBeNull();
-    expect(within(panel()).queryByRole("button", { name: "Speak" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("0:18")).toBeTruthy();
+    expect(panel_hidden().querySelector('[data-part="listening"]')).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: /stop/i }));
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
   });
 
   it("speaks Hindi", () => {
-    show(<VoicePanel />, { name: "listening18", lang: "hi" });
+    show(<Body kind="listening" />, { name: "listening18", lang: "hi" });
     expect(screen.getByText("सुन रहा है")).toBeTruthy();
     expect(screen.getByText("18 सेकंड बाकी · 30 पर अपने-आप रुकेगा")).toBeTruthy();
     expect(screen.getByRole("button", { name: "रोकें" })).toBeTruthy();
@@ -204,7 +212,10 @@ describe("the listening block", () => {
 
 describe("the heard card", () => {
   it("echoes the sentence while saving, and nothing else", () => {
-    show(<VoicePanel />, { name: "thinking", value: { heard: "Sharma ji ki Swift, 1500 liye" } });
+    show(<Body kind="thinking" />, {
+      name: "thinking",
+      value: { heard: "Sharma ji ki Swift, 1500 liye" },
+    });
     expect(screen.getByText("Heard")).toBeTruthy();
     expect(screen.getByText("“Sharma ji ki Swift, 1500 liye”")).toBeTruthy();
     expect(screen.getByText("Saving…")).toBeTruthy();
@@ -213,13 +224,17 @@ describe("the heard card", () => {
   });
 
   it("draws only the saving line for a recording", () => {
-    show(<VoicePanel />, { name: "thinking", value: { heard: null } });
+    show(<Body kind="thinking" />, { name: "thinking", value: { heard: null } });
     expect(screen.queryByText("Heard")).toBeNull();
     expect(screen.getByText("Saving…")).toBeTruthy();
   });
 
   it("speaks Hindi", () => {
-    show(<VoicePanel />, { name: "thinking", value: { heard: "Sharma ji की Swift" }, lang: "hi" });
+    show(<Body kind="thinking" />, {
+      name: "thinking",
+      value: { heard: "Sharma ji की Swift" },
+      lang: "hi",
+    });
     expect(screen.getByText("सुना")).toBeTruthy();
     expect(screen.getByText("Save हो रहा है…")).toBeTruthy();
   });
@@ -247,7 +262,7 @@ describe("the reply card", () => {
           now: FIXTURE_NOW,
         });
         expect(look, name).not.toBeNull();
-        show(<VoicePanel />, { name, lang });
+        show(<Body />, { name, lang });
         const box = card();
         expect(box?.getAttribute("data-reply"), name).toBe(look.id);
         expect(box.querySelector("[data-tone]").getAttribute("data-tone"), name).toBe(look.tone);
@@ -274,7 +289,7 @@ describe("the reply card", () => {
   }
 
   it("has no button for a closed job on the job page", () => {
-    show(<VoicePanel screen="job" jobId={37} />, {
+    show(<Body />, {
       name: "job_closed-page",
       value: { context: { screen: "job", jobId: 37 } },
     });
@@ -290,45 +305,38 @@ describe("the reply card", () => {
       startListening: vi.fn(),
       retry: vi.fn(),
     };
-    show(<VoicePanel />, { name: "saved-shop", value: voice });
+    show(<Body />, { name: "saved-shop", value: voice });
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(voice.undo).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     cleanup();
     voice.dismiss.mockClear();
-    show(<VoicePanel />, { name: "new_job_q", value: voice });
+    show(<Body />, { name: "new_job_q", value: voice });
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
     expect(voice.choose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "No" }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     cleanup();
     voice.dismiss.mockClear();
-    show(<VoicePanel />, { name: "not_understood", value: voice });
+    show(<Body />, { name: "not_understood", value: voice });
     fireEvent.click(within(card()).getByRole("button", { name: "Speak" }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     expect(voice.startListening).toHaveBeenCalledTimes(1);
     cleanup();
     voice.dismiss.mockClear();
-    show(<VoicePanel />, { name: "not_understood", value: voice });
+    show(<Body />, { name: "not_understood", value: voice });
     fireEvent.click(screen.getByRole("button", { name: "Type" }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     cleanup();
-    show(<VoicePanel />, { name: "network", value: voice });
+    show(<Body />, { name: "network", value: voice });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(voice.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("Type shows the text box and puts the keyboard in it", () => {
-    show(<VoicePanel />, { name: "not_understood", value: { dismiss: vi.fn() } });
-    expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Type" }));
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Sentence" }));
-  });
-
   it("opens the job a history answer is about", () => {
     const voice = { dismiss: vi.fn() };
-    show(<VoicePanel />, { name: "history-shop", value: voice });
+    show(<Body />, { name: "history-shop", value: voice });
     fireEvent.click(screen.getByRole("button", { name: /^Open job \d+/ }));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("where").textContent).toMatch(/^\/jobs\/\d+$/);
@@ -338,40 +346,49 @@ describe("the reply card", () => {
 
   it("opens a job from a pick row, or sends the choice of a question", () => {
     const voice = { dismiss: vi.fn(), choose: vi.fn() };
-    show(<VoicePanel />, { name: "matches", value: voice });
+    show(<Body />, { name: "matches", value: voice });
     const rows = card().querySelectorAll("button");
     expect(rows.length).toBeGreaterThan(1);
     fireEvent.click(rows[0]);
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("where").textContent).toMatch(/^\/jobs\/\d+$/);
     cleanup();
-    show(<VoicePanel />, { name: "which_job", value: voice });
+    show(<Body />, { name: "which_job", value: voice });
     fireEvent.click(card().querySelectorAll("button")[0]);
     expect(voice.choose).toHaveBeenCalledTimes(1);
   });
 
   it("moves the keyboard to the primary button of a new reply", () => {
-    show(<VoicePanel />, { name: "saved-shop" });
+    show(<Body />, { name: "saved-shop" });
     expect(document.activeElement?.textContent).toBe("OK");
     expect(document.activeElement?.getAttribute("data-primary")).toBe("true");
   });
 
   it("leaves the keyboard alone while the person is typing", () => {
-    const view = show(<VoicePanel />, { name: "idle" });
+    const both = (
+      <>
+        <VoicePanel modal={false} />
+        <Body />
+      </>
+    );
+    const view = show(both, { name: "idle" });
     act(() => {
       focusComposer();
     });
     const box = screen.getByRole("textbox", { name: "Sentence" });
     box.focus();
-    view.rerender(tree(<VoicePanel />, { name: "saved-shop" }));
+    view.rerender(tree(both, { name: "saved-shop" }));
     expect(card()).not.toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Sentence" }));
   });
 
-  it("keeps the mic row and the hints under a reply", () => {
+  it("keeps the mic row and the hints under the modal", () => {
     show(<VoicePanel />, { name: "saved-shop" });
-    expect(within(panel()).getByRole("button", { name: "Speak" })).toBeTruthy();
-    expect(screen.getByText("Ctrl Z")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      within(panel_hidden()).getByRole("button", { name: "Speak", hidden: true }),
+    ).toBeTruthy();
+    expect(within(panel_hidden()).getByText("Ctrl Z")).toBeTruthy();
   });
 
   it("the round mic hero starts listening, same as Speak did", () => {

@@ -13,29 +13,32 @@ export function ProfitView({ bill, cost }: { bill: number; cost: number }) {
   const t = useT() as T;
   if (!hasProfit(bill, cost)) return null;
   const profit = bill - cost;
-  if (profit > 0)
+  if (profit === 0)
     return (
+      <p
+        role="status"
+        data-part="profit-line"
+        style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "var(--muted)" }}
+      >
+        {t("rd.b.breakEven")}
+      </p>
+    );
+  const loss = profit < 0;
+  const gain = Math.abs(profit);
+  return (
+    <div role={loss ? "status" : undefined} data-part={loss ? "profit-line" : undefined}>
       <SplitBar
         parts={cost}
-        profit={profit}
+        profit={gain}
+        soft
+        spread
+        loss={loss}
+        amounts={{ parts: money(cost), profit: money(gain) }}
         labels={{
           parts: t("rd.job.parts", { amount: money(cost) }),
-          profit: t("rd.job.profit", { amount: money(profit) }),
+          profit: t(loss ? "rd.b.loss" : "rd.job.profit", { amount: money(gain) }),
         }}
       />
-    );
-  return (
-    <p
-      role="status"
-      data-part="profit-line"
-      style={{
-        margin: 0,
-        fontSize: 14,
-        fontWeight: 600,
-        color: profit < 0 ? "var(--danger-text)" : "var(--muted)",
-      }}
-    >
-      {profit < 0 ? t("rd.b.loss", { amount: money(-profit) }) : t("rd.b.breakEven")}
-    </p>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { SectionHead } from "@/components/ts/m/redesign/index.ts";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import { changeLabel, changeRows } from "../changeLog.js";
 import type { Detail, T } from "../details/types.ts";
-import { ChangesCard } from "./JobFormParts.jsx";
+import { ChangeList } from "./ChangeList.tsx";
 
 const LATEST = 3;
 
@@ -25,10 +25,15 @@ export function ChangesSection({ detail }: { detail: Detail }) {
     <section
       aria-label={title}
       data-part="changes-section"
-      style={{ display: "flex", flexDirection: "column", gap: 10 }}
+      style={{ display: "flex", flexDirection: "column" }}
     >
-      <SectionHead title={title} speakText={read} speakLabel={t("rd.job.listen", { title })} />
-      <ChangesCard detail={detail} limit={all ? 1e9 : LATEST} />
+      <SectionHead
+        title={title}
+        speakText={read}
+        speakLabel={t("rd.job.listen", { title })}
+        quiet
+      />
+      <ChangeList detail={detail} limit={all ? 1e9 : LATEST} />
       {rows.length > LATEST ? (
         <button
           type="button"
@@ -38,7 +43,7 @@ export function ChangesSection({ detail }: { detail: Detail }) {
             minHeight: 48,
             border: 0,
             background: "transparent",
-            color: "var(--primary)",
+            color: "var(--primary-text)",
             font: "inherit",
             fontWeight: 600,
             fontSize: 14,

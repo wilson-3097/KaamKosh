@@ -61,11 +61,11 @@ test("OTP_PROVIDER=twilio is wired: send then verify logs in", async () => {
   assert.equal(json<LoginResponse>(res).user.name, "Old user");
 });
 
-test("a new number has no account after the send, and one solo shop with starter data after the verify", async () => {
+test("a new number has no account after the send, and one empty solo shop after the verify", async () => {
   const { kit } = await kitWith();
   assert.equal((await post(kit, "/api/login/otp", { mobile: NEW })).statusCode, 200);
   assert.equal(await users(kit, NEW), 0);
-  assert.equal(await count(kit, "SELECT count(*) AS n FROM shop WHERE name = 'Rohit Yadav'"), 0);
+  assert.equal(await count(kit, "SELECT count(*) AS n FROM shop WHERE name = 'My shop'"), 0);
   const res = await post(kit, "/api/login", { mobile: NEW, otp: "123456" });
   assert.equal(res.statusCode, 200, res.body);
   const body = json<LoginResponse>(res);
@@ -77,9 +77,13 @@ test("a new number has no account after the send, and one solo shop with starter
     [NEW],
   );
   assert.equal(u?.otp, null);
-  assert.ok(
-    (await count(kit, "SELECT count(*) AS n FROM job WHERE shop_id = $1", [u?.shop_id])) > 0,
-  );
+  assert.equal(body.user.name, "New user");
+  assert.equal(body.shop.name, "My shop");
+  for (const t of ["job", "customer"])
+    assert.equal(
+      await count(kit, `SELECT count(*) AS n FROM ${t} WHERE shop_id = $1`, [u?.shop_id]),
+      0,
+    );
   // A second login of the same number is a plain one.
   kit.clock.advance(61_000);
   await post(kit, "/api/login/otp", { mobile: NEW });
@@ -98,7 +102,7 @@ test("two verifies at once make one account", async () => {
   const codes = [a.statusCode, b.statusCode].sort();
   assert.deepEqual(codes, [200, 401], `${a.body} ${b.body}`);
   assert.equal(await users(kit, NEW), 1);
-  assert.equal(await count(kit, "SELECT count(*) AS n FROM shop WHERE name = 'Rohit Yadav'"), 1);
+  assert.equal(await count(kit, "SELECT count(*) AS n FROM shop WHERE name = 'My shop'"), 1);
 });
 
 test("a wrong code is bad_login and counts a try; the sixth try is otp_expired", async () => {

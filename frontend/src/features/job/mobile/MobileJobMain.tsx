@@ -1,15 +1,15 @@
 // The phone's job page body in the redesign: the hero (still due, paid bar, actions), where the money goes, work and
 // parts, then the fields that edit the job. The web page keeps JobMain; this reuses its pieces (edit hook, fields, patches).
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useContext, useMemo, useState } from "react";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import {
   EmptyHint,
   HeroCard,
-  IconRow,
   PayBar,
   SectionHead,
   SpeakButton,
+  StatusIcon,
 } from "@/components/ts/m/redesign/index.ts";
 import { EditField } from "@/features/job/details/EditField.tsx";
 import { factsOf } from "@/features/job/details/jobFacts.ts";
@@ -30,11 +30,13 @@ import { ToastView } from "@/features/job/details/ToastView.tsx";
 import type { Detail, T, Viewer } from "@/features/job/details/types.ts";
 import { useJobEdit } from "@/features/job/details/useJobEdit.ts";
 import { HeardLine, newestSpoken } from "@/features/job/parts/index.ts";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
-import { dateTime, money } from "@/lib/format.js";
+import { money, shortDate } from "@/lib/format.js";
 import { ProfitView } from "./ProfitView.tsx";
 import { useGotPayment } from "./useGotPayment.ts";
+import { type WorkLine, WorkRows } from "./WorkParts.tsx";
 import "@/features/job/details/styles.js";
 
 const CARD: CSSProperties = {
@@ -43,18 +45,16 @@ const CARD: CSSProperties = {
   borderRadius: "var(--r-card)",
   overflow: "hidden",
 };
-const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 10 };
 const BTN: CSSProperties = {
   flex: 1,
-  minHeight: 48,
+  minHeight: 52,
   padding: "0 12px",
-  borderRadius: "var(--r-card-inner)",
+  borderRadius: 26,
   border: "1px solid var(--line-a-dark)",
   background: "var(--shell-overlay)",
   color: "inherit",
   font: "inherit",
-  fontWeight: 600,
-  fontSize: 14,
+  fontWeight: 700,
   cursor: "pointer",
 };
 const BTN_PRIMARY: CSSProperties = {
@@ -62,34 +62,32 @@ const BTN_PRIMARY: CSSProperties = {
   background: "var(--primary-dark-text, #1dc98c)",
   borderColor: "transparent",
   color: "#04140d",
+  fontWeight: 800,
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  justifyContent: "center",
 };
-const CHIP: CSSProperties = {
-  width: 36,
-  height: 36,
-  borderRadius: "var(--r-card-inner)",
+const SQUARE: CSSProperties = {
+  ...BTN,
+  flex: "none",
+  width: 52,
+  padding: 0,
   display: "grid",
   placeItems: "center",
-  background: "var(--paper)",
-  color: "var(--muted)",
 };
 const GHOST: CSSProperties = {
   minHeight: 48,
   padding: "0 var(--pad-card)",
   border: 0,
   background: "transparent",
-  color: "var(--primary)",
+  color: "var(--primary-text)",
   font: "inherit",
   fontWeight: 600,
   fontSize: 14,
   textAlign: "left",
   cursor: "pointer",
 };
-
-const glyph = (name: string) => (
-  <span style={CHIP}>
-    <Icon name={name} size={18} strokeWidth={2} style={undefined} />
-  </span>
-);
 
 export interface MobileJobMainProps {
   detail: Detail;
@@ -98,9 +96,11 @@ export interface MobileJobMainProps {
   head?: ReactNode;
   /** Under the fields: what only a team has, and the changes. */
   extras?: ReactNode;
-  /** Share and Bill PDF; offered only when there is a bill. */
+  /** Share and Remind (the two round buttons of the hero); offered only when there is a bill. */
   onShare?: () => void;
-  onPdf?: () => void;
+  onRemind?: () => void;
+  /** Right after Work and parts (the Changes). */
+  changes?: ReactNode;
   now?: Date;
 }
 
@@ -109,14 +109,17 @@ export default function MobileJobMain({
   viewer,
   head,
   extras,
+  changes,
   onShare,
-  onPdf,
+  onRemind,
   now,
 }: MobileJobMainProps) {
   const t = useT() as T;
   const { lang } = useLang();
   const { job } = detail;
   const { run, toast } = useJobEdit(job.id);
+  const voiceCtx = useContext(VoiceContext) as { startListening?: () => void } | null;
+  const startListening = () => voiceCtx?.startListening?.();
   const [modal, setModal] = useState<{
     edit: { id: number; description: string; amount: number } | null;
   } | null>(null);
@@ -127,11 +130,7 @@ export default function MobileJobMain({
   const who = pickField(lang, job, "customer") || t("reply.noCustomer");
   const work = pickLine(lang, job.work);
   const title = work || pickField(lang, job, "vehicle") || who;
-  const subtitle = [
-    who,
-    t("voice.context.job", { n: job.number }),
-    dateTime(lang, job.created_at || job.at),
-  ].join(" · ");
+  const subtitle = [who, shortDate(lang, job.created_at || job.at)].join(" · ");
   const said = [
     { label: t("r3.job.heard.customer"), value: who },
     { label: t("r3.job.heard.work"), value: work },
@@ -210,10 +209,30 @@ export default function MobileJobMain({
   const listen = (title_: string) => t("rd.job.listen", { title: title_ });
 
   // ---- hero
+  const owing = viewer.money && m.billed && m.left > 0;
+  const kind = !viewer.money
+    ? job.status === "completed"
+      ? "paid"
+      : "open"
+    : !m.billed
+      ? "nobill"
+      : m.left <= 0
+        ? "paid"
+        : m.paid > 0
+          ? "owed"
+          : "open";
+  const icon = (label: string) => (
+    <Icon name={label} size={20} strokeWidth={2.25} style={undefined} />
+  );
   const actions =
-    viewer.money && m.billed ? (
+    viewer.money && !m.billed ? (
+      <button type="button" style={BTN_PRIMARY} onClick={() => startListening()}>
+        {icon("mic")}
+        {t("rd.job.sayBillTitle")}
+      </button>
+    ) : viewer.money ? (
       <>
-        {m.left > 0 && pay ? (
+        {owing && pay ? (
           <div
             data-part="pay-ask"
             style={{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 100%" }}
@@ -246,19 +265,27 @@ export default function MobileJobMain({
               </button>
             </div>
           </div>
-        ) : m.left > 0 ? (
-          <button type="button" style={BTN_PRIMARY} onClick={gotPayment}>
-            {t("rd.job.gotPayment")}
-          </button>
-        ) : null}
-        {onShare ? (
-          <button type="button" style={BTN} onClick={onShare}>
+        ) : owing ? (
+          <>
+            <button type="button" style={BTN_PRIMARY} onClick={gotPayment}>
+              {icon("coin")}
+              {t("rd.job.gotPayment")}
+            </button>
+            {onRemind ? (
+              <button type="button" style={SQUARE} aria-label={t("rd.b.remind")} onClick={onRemind}>
+                {icon("bell")}
+              </button>
+            ) : null}
+            {onShare ? (
+              <button type="button" style={SQUARE} aria-label={t("jd.share")} onClick={onShare}>
+                {icon("share")}
+              </button>
+            ) : null}
+          </>
+        ) : onShare ? (
+          <button type="button" style={BTN_PRIMARY} onClick={onShare}>
+            {icon("share")}
             {t("jd.share")}
-          </button>
-        ) : null}
-        {onPdf ? (
-          <button type="button" style={BTN} onClick={onPdf}>
-            {t("jd.billPdf")}
           </button>
         ) : null}
       </>
@@ -274,7 +301,7 @@ export default function MobileJobMain({
   const bigLabel = !heroMoney
     ? undefined
     : !m.billed
-      ? undefined
+      ? t("rd.m.nothing")
       : m.left > 0
         ? t("rd.job.still")
         : t("rd.job.paidFullLabel");
@@ -283,39 +310,73 @@ export default function MobileJobMain({
     <HeroCard
       title={title}
       subtitle={subtitle}
-      trailing={<SpeakButton text={heroRead} label={listen(title)} dark />}
+      leading={<StatusIcon kind={kind} size={48} label={title} />}
+      trailing={<SpeakButton text={heroRead} label={listen(title)} dark size={48} quiet />}
       big={big}
       bigLabel={bigLabel}
       muted={heroMoney && !m.billed}
       actions={actions}
     >
-      {heroMoney && m.billed && m.paid > 0 ? (
+      {heroMoney && m.billed ? (
         <PayBar
           paid={m.paid}
           bill={m.total}
           labels={{
-            paid: t("rd.job.paidOf", { amount: money(m.paid) }),
-            bill: t("rd.job.billOf", { amount: money(m.total) }),
+            paid: `${t("rd.b.tilePaid")} ${money(m.paid)}`,
+            bill: `${t("rd.b.tileBill")} ${money(m.total)}`,
           }}
         />
-      ) : null}
-      {heroMoney && !m.billed ? (
-        <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--on-shell-muted)" }}>
-          <b>{t("rd.job.sayBillTitle")}</b> {t("rd.job.sayBillHint")}{" "}
-          <q style={{ fontStyle: "normal", fontWeight: 700 }}>{t("rd.job.sayBill")}</q>
-        </p>
       ) : null}
     </HeroCard>
   );
 
+  const tile = (label: string, value: string, color?: string) => (
+    <div
+      style={{
+        background: "var(--card)",
+        border: "1px solid var(--line-a)",
+        borderRadius: "var(--r-card-inner)",
+        padding: "10px 12px",
+        minWidth: 0,
+      }}
+    >
+      <small style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{label}</small>
+      <b
+        style={{
+          fontSize: 17,
+          letterSpacing: "-0.02em",
+          fontVariantNumeric: "tabular-nums",
+          color,
+        }}
+      >
+        {value}
+      </b>
+    </div>
+  );
+  const tiles = viewer.money ? (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+        gap: 8,
+        marginTop: 12,
+      }}
+    >
+      {tile(t("rd.b.tileBill"), m.billed ? money(m.total) : "—")}
+      {tile(t("rd.b.tilePaid"), money(m.paid), "var(--ok)")}
+      {tile(t("rd.b.tileDue"), money(m.left), m.left > 0 ? "var(--warn)" : "var(--muted)")}
+    </div>
+  ) : null;
+
   // ---- where the money goes
   const splitTitle = t("rd.job.splitTitle");
   const split = viewer.money ? (
-    <section style={SECTION} aria-label={splitTitle} data-part="split">
+    <section aria-label={splitTitle} data-part="split">
       <SectionHead
         title={splitTitle}
         speakText={m.billed && cost > 0 ? splitRead : t("rd.job.splitEmpty")}
         speakLabel={listen(splitTitle)}
+        quiet
       />
       {m.billed && cost > 0 ? (
         <div style={{ ...CARD, padding: "var(--pad-card)" }}>
@@ -323,9 +384,8 @@ export default function MobileJobMain({
         </div>
       ) : (
         <EmptyHint
-          icon={<Icon name="package" size={20} style={undefined} />}
+          icon={<Icon name="coin" size={20} style={undefined} />}
           title={t("rd.job.splitEmpty")}
-          hint={t("rd.job.splitEmptyHint")}
           sayPhrase={t("rd.job.sayBillParts")}
         />
       )}
@@ -334,68 +394,31 @@ export default function MobileJobMain({
 
   // ---- work and parts
   const workTitle = t("rd.job.workTitle");
+  const labour: WorkLine[] = m.billed
+    ? lines.map((r, i) => ({ key: `l${i}`, title: r.task, amount: r.charged ?? 0 }))
+    : [];
+  const partLines: WorkLine[] = parts.map((r) => ({
+    key: `p${r.id}`,
+    title: r.description,
+    sub: t("rd.m.parts"),
+    amount: r.amount,
+    onOpen: r.id < 0 ? undefined : () => setModal({ edit: r }),
+    onRemove:
+      r.id < 0
+        ? undefined
+        : () =>
+            void run({
+              patch: (d) => applyRemovePart(d, r.id),
+              call: () => api.removeCost(job.id, r.id),
+              saved: t("jd.saved.partRemoved"),
+            }),
+    removeLabel: t("jd.part.removeAria", { name: r.description }),
+  }));
   const partsView = viewer.money ? (
-    <section style={SECTION} aria-label={workTitle} data-part="parts">
-      <SectionHead title={workTitle} speakText={partsRead} speakLabel={listen(workTitle)} />
-      {lines.length > 0 || parts.length > 0 ? (
-        <div style={CARD}>
-          {m.billed
-            ? lines.map((r, i) => (
-                <IconRow
-                  // biome-ignore lint/suspicious/noArrayIndexKey: static lines, task names may repeat
-                  key={`l${i}`}
-                  icon={glyph("file-text")}
-                  title={r.task}
-                  value={money(r.charged ?? 0)}
-                />
-              ))
-            : null}
-          {parts.map((r) => (
-            <div key={r.id} data-part="part-row" style={{ display: "flex", alignItems: "center" }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <IconRow
-                  icon={glyph("package")}
-                  title={r.description}
-                  value={money(r.amount)}
-                  onClick={r.id < 0 ? undefined : () => setModal({ edit: r })}
-                />
-              </div>
-              {r.id < 0 ? null : (
-                <button
-                  type="button"
-                  aria-label={t("jd.part.removeAria", { name: r.description })}
-                  style={{
-                    width: 48,
-                    height: 48,
-                    border: 0,
-                    background: "transparent",
-                    color: "var(--muted)",
-                    cursor: "pointer",
-                  }}
-                  onClick={() =>
-                    void run({
-                      patch: (d) => applyRemovePart(d, r.id),
-                      call: () => api.removeCost(job.id, r.id),
-                      saved: t("jd.saved.partRemoved"),
-                    })
-                  }
-                >
-                  <Icon name="x" size={18} style={undefined} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {parts.length === 0 ? (
-        <EmptyHint
-          icon={<Icon name="package" size={20} style={undefined} />}
-          title={t("rd.job.partsEmpty")}
-          hint={t("rd.job.partsEmptyHint")}
-          sayPhrase={t("rd.job.sayParts")}
-        />
-      ) : null}
-      <div style={CARD}>
+    <section aria-label={workTitle} data-part="parts">
+      <SectionHead title={workTitle} speakText={partsRead} speakLabel={listen(workTitle)} quiet />
+      <WorkRows t={t} labour={labour} parts={partLines} hints />
+      <div style={{ ...CARD, marginTop: 8 }}>
         <button type="button" style={GHOST} onClick={() => setModal({ edit: null })}>
           {t("r3.myCost.add")}
         </button>
@@ -414,49 +437,57 @@ export default function MobileJobMain({
       className="jd-main m"
       data-variant="phone"
       data-selected-job={job.id}
-      style={{ display: "flex", flexDirection: "column", gap: 16 }}
+      style={{ display: "flex", flexDirection: "column" }}
     >
       {head}
-      {hero}
+      <div style={{ marginTop: 6 }}>{hero}</div>
+      {tiles}
       {split}
       {partsView}
-      <TimelineCard steps={steps} now={clock} />
-      <div className="jd-work">
-        {newestSpoken(detail.timeline ?? [], detail.heard_id) ? (
-          <div className="jd-heard" data-part="heard">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <HeardLine timeline={detail.timeline ?? []} heardId={detail.heard_id} fields={said} />
+      {changes}
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+        <TimelineCard steps={steps} now={clock} />
+        <div className="jd-work">
+          {newestSpoken(detail.timeline ?? [], detail.heard_id) ? (
+            <div className="jd-heard" data-part="heard">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <HeardLine
+                  timeline={detail.timeline ?? []}
+                  heardId={detail.heard_id}
+                  fields={said}
+                />
+              </div>
             </div>
-          </div>
-        ) : null}
-        <div className="jd-fields one">
-          <EditField
-            label={t("jd.field.finding")}
-            display={facts.finding}
-            initial={facts.finding}
-            onSave={saveText("finding", "diagnosis", t("jd.saved.finding"))}
-          />
-          <EditField
-            label={t("jd.field.work")}
-            display={facts.workDone}
-            initial={facts.workDone}
-            onSave={saveText("work_done", "work_done", t("jd.saved.work"))}
-          />
-          {viewer.money ? (
-            <>
-              <EditField
-                label={t("jd.field.amount")}
-                display={m.billed ? money(m.total) : ""}
-                initial={m.billed ? String(m.total) : ""}
-                inputMode="numeric"
-                validate={(x) => (parseRupees(x) === null ? t("jd.err.amount") : null)}
-                onSave={saveAmount}
-              />
-              <PaymentField jobId={job.id} m={m} run={run} />
-            </>
           ) : null}
+          <div className="jd-fields one">
+            <EditField
+              label={t("jd.field.finding")}
+              display={facts.finding}
+              initial={facts.finding}
+              onSave={saveText("finding", "diagnosis", t("jd.saved.finding"))}
+            />
+            <EditField
+              label={t("jd.field.work")}
+              display={facts.workDone}
+              initial={facts.workDone}
+              onSave={saveText("work_done", "work_done", t("jd.saved.work"))}
+            />
+            {viewer.money ? (
+              <>
+                <EditField
+                  label={t("jd.field.amount")}
+                  display={m.billed ? money(m.total) : ""}
+                  initial={m.billed ? String(m.total) : ""}
+                  inputMode="numeric"
+                  validate={(x) => (parseRupees(x) === null ? t("jd.err.amount") : null)}
+                  onSave={saveAmount}
+                />
+                <PaymentField jobId={job.id} m={m} run={run} />
+              </>
+            ) : null}
+          </div>
+          {extras}
         </div>
-        {extras}
       </div>
       <ToastView toast={toast} />
     </div>

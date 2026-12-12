@@ -2,6 +2,7 @@
 // question (a mic icon says it can be spoken too). A chip whose question came back with no answer
 // turns into a dashed "Needs data" chip. (A technician has no Ask: the shop's money is the manager's.)
 import { Icon } from "@/components/ts/Icon.jsx";
+import { ScrollRow } from "@/components/ts/ScrollRow.tsx";
 import { useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 
@@ -12,16 +13,8 @@ const SETS = {
 };
 
 const ROW = { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" };
-// one 44px row that scrolls sideways on the phone; the page pads 16px, the row bleeds to the edge
-const ROW_SCROLL = {
-  ...ROW,
-  flexWrap: "nowrap",
-  overflowX: "auto",
-  scrollbarWidth: "none",
-  margin: "0 -16px",
-  padding: "0 16px",
-  flex: "none",
-};
+// one 44px row that scrolls sideways on the phone (ScrollRow bleeds 16px to the edge)
+const ROW_SCROLL = { alignItems: "center", flex: "none" };
 const CHIP = {
   display: "inline-flex",
   alignItems: "center",
@@ -71,8 +64,8 @@ export default function Examples({ onPick, busy = false, scroll = false, asked =
   const t = useT();
   const { me } = useSession();
   const kind = me?.shop?.kind === "team" ? "team" : "solo";
-  return (
-    <section aria-label={t("r3.ask.chips")} style={scroll ? ROW_SCROLL : ROW}>
+  const chips = (
+    <>
       {SETS[kind].map((id) => {
         const question = t(`ask.ex.${kind}.${id}.q`);
         const title = t(`ask.ex.${kind}.${id}.title`);
@@ -105,6 +98,15 @@ export default function Examples({ onPick, busy = false, scroll = false, asked =
           </button>
         );
       })}
+    </>
+  );
+  return scroll ? (
+    <ScrollRow label={t("r3.ask.chips")} gap={8} style={ROW_SCROLL}>
+      {chips}
+    </ScrollRow>
+  ) : (
+    <section aria-label={t("r3.ask.chips")} style={ROW}>
+      {chips}
     </section>
   );
 }

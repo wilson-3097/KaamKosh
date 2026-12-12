@@ -202,7 +202,7 @@
 }
 .jd-lnk {
   all: unset;
-  color: var(--primary);
+  color: var(--primary-text);
   font-weight: 600;
   cursor: pointer;
 }
@@ -513,7 +513,7 @@
   overflow-wrap: anywhere;
 }
 .jd-tl li.up b {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 .jd-tl .s,
 .jd-tl time {

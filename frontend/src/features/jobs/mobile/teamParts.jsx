@@ -4,35 +4,36 @@
 
 import { Link } from "react-router-dom";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
+import { ScrollRow } from "@/components/ts/ScrollRow.tsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dayDiff, dueText, monthDay } from "@/lib/format.js";
 import { PayIcon, payOf } from "./soloParts.jsx";
 
 // Four tabs with their counts are wider than a phone: the row scrolls sideways (no bar drawn), never cut off.
-const TABS = { display: "flex", gap: "4px", overflowX: "auto", scrollbarWidth: "none" };
 const TAB = {
+  flex: "none",
   display: "inline-flex",
   alignItems: "center",
   gap: "6px",
   height: "40px",
-  padding: "0 12px",
+  padding: "0 16px",
   borderRadius: "999px",
   fontFamily: "inherit",
-  fontSize: "15px",
-  fontWeight: "500",
+  fontSize: "13px",
+  fontWeight: "600",
   cursor: "pointer",
   whiteSpace: "nowrap",
-  border: "1px solid transparent",
-  background: "transparent",
-  color: "var(--ink-muted)",
+  border: "1px solid oklch(0.25 0.01 180 / 0.11)",
+  background: "var(--card)",
+  color: "var(--ink)",
 };
 const TAB_ON = {
   ...TAB,
-  border: "1px solid var(--primary-line)",
-  background: "var(--primary-soft)",
-  color: "var(--primary-text)",
+  border: "1px solid transparent",
+  background: "var(--neem)",
+  color: "#fff",
 };
-const TAB_COUNT = { fontSize: "13px", fontWeight: "600" };
+const TAB_COUNT = { fontSize: "13px", fontWeight: "600", opacity: 0.8 };
 const DAY = { fontSize: "15px", fontWeight: "600", color: "var(--ink-muted)" };
 const CARD = {
   display: "flex",
@@ -65,7 +66,11 @@ const STATUS = {
 /** The tabs: `tabs` is [{ id, label, count, on, onClick }]. The counts are the whole shop's. */
 export function TabRow({ tabs }) {
   return (
-    <div style={TABS} role="tablist">
+    <ScrollRow
+      role="tablist"
+      gap={8}
+      style={{ margin: "0 -18px", padding: "0 18px", cursor: "auto", scrollPaddingInline: 18 }}
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -82,7 +87,7 @@ export function TabRow({ tabs }) {
           )}
         </button>
       ))}
-    </div>
+    </ScrollRow>
   );
 }
 

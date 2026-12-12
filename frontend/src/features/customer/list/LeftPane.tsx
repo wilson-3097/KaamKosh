@@ -2,6 +2,7 @@ import { Ico } from "@/features/job/details/Ico.tsx";
 import { useT } from "@/i18n/index.jsx";
 import { CustomerHead } from "./CustomerHead.tsx";
 import { JobList, type JobListProps } from "./JobList.tsx";
+import { OwedBar } from "./OwedBar.tsx";
 import { SelectBar } from "./SelectBar.tsx";
 import type { BulkDelete } from "./useBulkDelete.ts";
 import "./styles.js";
@@ -20,6 +21,8 @@ export interface LeftPaneProps {
   onCollapse: () => void;
   /** Collapsed: nothing in the pane can take focus. */
   inert?: boolean;
+  /** Owner only: the owed amount, Remind and the read-out under the name. */
+  onRemind?: () => void;
 }
 
 /** The web left pane: the customer (avatar, name, place and job count), Select, the collapse button, all the jobs by month. */
@@ -34,6 +37,7 @@ export function LeftPane(p: LeftPaneProps) {
     >
       <div className="cj-hd">
         <CustomerHead name={p.name} phone={p.phone} sub={p.sub} />
+        {p.onRemind ? <OwedBar name={p.name} jobs={p.jobs as never} onRemind={p.onRemind} /> : null}
         <div className="cj-acts">
           {bulk.allowed ? (
             <button

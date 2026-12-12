@@ -5,16 +5,17 @@ import { Icon } from "@/components/ts/Icon.jsx";
 import {
   EmptyHint,
   HeroCard,
+  Meter,
   SectionHead,
   SpeakButton,
   StatusIcon,
 } from "@/components/ts/m/redesign/index.ts";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
-import { chartMonth, dueText, istDay, money, monthDay, monthYearLocal } from "@/lib/format.js";
+import { chartMonth, istDay, money, monthLabel, monthYearLocal, shortDate } from "@/lib/format.js";
 import { prefersReducedMotion, riseStyle } from "@/lib/motion.ts";
 import { customerProfit } from "@/lib/profit.js";
 import { payState } from "../view.js";
-import { heroMoney, jobKind, monthBars, type PageJob } from "./heroData.ts";
+import { heroMoney, monthBars, type PageJob, stateText, timelineKind } from "./heroData.ts";
 
 type T = (key: string, vars?: Record<string, unknown>) => string;
 const CARD = {
@@ -118,143 +119,175 @@ function Stat({
   );
 }
 
-/** Compact header: avatar, name, "N jobs · since Aug", the owed pill (TO COLLECT) and Remind when something is owed. */
+/** Compact header: avatar, name, "N jobs since Aug" and the owed pill ("₹2,000 due" or "All paid"). */
 export function CustomerHeader({
   name,
   phone,
   sub,
   jobs,
   owner,
-  onRemind,
 }: {
   name: string;
   phone: string | null | undefined;
   sub: string;
   jobs: PageJob[];
   owner: boolean;
-  onRemind: () => void;
 }) {
   const t = useT() as T;
   const { lang } = useLang();
   const m = heroMoney(jobs);
   const since = jobs.map((j) => j.created_at || j.at).sort()[0];
   const subtitle = since
-    ? `${sub} · ${t("rd.customer.since", { month: monthYearLocal(lang, since, { short: true }) })}`
+    ? `${sub} ${t("rd.customer.since", { month: chartMonth(lang, istDay(new Date(since)).slice(0, 7), "short") })}`
     : sub;
   const owed = owner && m.billed > 0 && m.owed > 0;
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <Avatar
-          name={name}
-          photo={null}
-          phone={phone}
-          size={44}
-          style={{ width: 44, height: 44 }}
-        />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <b
-            style={{
-              display: "block",
-              fontSize: 20,
-              letterSpacing: "-0.01em",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {name}
-          </b>
-          <small style={{ color: "var(--muted)", fontSize: 13 }}>{subtitle}</small>
-        </div>
-        {owner && m.billed > 0 ? (
-          <span
-            style={{
-              flex: "none",
-              minHeight: 36,
-              padding: "0 14px",
-              borderRadius: 999,
-              display: "inline-flex",
-              alignItems: "center",
-              background: owed ? "var(--shell)" : "var(--success-soft)",
-              color: owed ? "var(--on-shell, #fff)" : "var(--success-text, var(--success))",
-              fontWeight: 800,
-              fontSize: 14,
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {owed ? money(m.owed) : t("rd.customer.allPaid")}
-          </span>
-        ) : null}
+    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 18px 8px" }}>
+      <Avatar name={name} photo={null} phone={phone} size={44} style={{ width: 44, height: 44 }} />
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <b
+          style={{
+            display: "block",
+            fontSize: 20,
+            letterSpacing: "-0.01em",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {name}
+        </b>
+        <small style={{ color: "var(--muted)", fontSize: 13 }}>{subtitle}</small>
       </div>
-      {owner && m.billed <= 0 ? (
-        <small style={{ color: "var(--muted)", fontSize: 13 }}>{t("rd.customer.noBill")}</small>
+      {owner && m.billed > 0 ? (
+        <span
+          style={{
+            flex: "none",
+            height: 36,
+            padding: "0 14px",
+            borderRadius: 18,
+            display: "inline-flex",
+            alignItems: "center",
+            background: owed ? "var(--shell)" : "var(--ok-soft)",
+            color: owed ? "var(--on-shell, #fff)" : "var(--ok)",
+            fontWeight: 800,
+            fontSize: 14,
+            fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {owed ? t("rd.customer.say.due", { amount: money(m.owed) }) : t("rd.customer.allPaid")}
+        </span>
       ) : null}
-      {owed ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <small style={{ color: "var(--muted)", fontSize: 13, flex: 1 }}>
-            {t("rd.customer.toCollect")}
-          </small>
-          <button
-            type="button"
-            onClick={onRemind}
-            style={{ ...BTN, background: "var(--neem)", color: "var(--neem-ink)" }}
-          >
-            <Icon name="bell" size={18} strokeWidth={2.5} style={undefined} />
-            {t("rd.customer.remind", { name })}
-          </button>
-        </div>
-      ) : null}
-    </section>
+    </div>
   );
 }
 
-/** The collapsed-by-default summary card: collected ring, Billed and Paid (no profit: that is shown only on an open job). */
-export function CustomerSummary({ name, jobs }: { name: string; jobs: PageJob[] }) {
+const PILL = {
+  flex: 1,
+  height: 48,
+  borderRadius: 24,
+  border: 0,
+  background: "var(--paper)",
+  color: "inherit",
+  font: "inherit",
+  fontSize: 14,
+  fontWeight: 700,
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+} as const;
+
+/**
+ * The collapsed-by-default card: "Collected X of Y" over a meter. Opens to Billed / Paid / Due (no profit: that shows only on an
+ * open job) and the customer's actions: Got payment, Remind, Share, read-out, Select.
+ */
+export function CustomerSummary({
+  name,
+  jobs,
+  owner,
+  busy,
+  onPay,
+  onRemind,
+  onShare,
+  select,
+}: {
+  name: string;
+  jobs: PageJob[];
+  owner: boolean;
+  busy?: boolean;
+  onPay: () => void;
+  onRemind: () => void;
+  onShare: () => void;
+  select?: { pressed: boolean; onToggle: () => void } | null;
+}) {
   const t = useT() as T;
   const [open, setOpen] = useState(false);
   const m = heroMoney(jobs);
-  return (
-    <section
+  const owing = m.owed > 0;
+  const triple = (label: string, value: string, color?: string) => (
+    <div
       style={{
-        background: "var(--shell)",
-        color: "var(--on-shell, #fff)",
-        borderRadius: "var(--r-card)",
-        border: "1px solid var(--line-a-dark)",
-        boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.08)",
-        padding: "0 var(--pad-card)",
+        background: "var(--paper)",
+        borderRadius: "var(--r-card-inner)",
+        padding: "10px 12px",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
+      <small style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{label}</small>
+      <b style={{ fontSize: 17, letterSpacing: "-0.02em", color }}>{value}</b>
+    </div>
+  );
+  return (
+    <section style={{ ...CARD, margin: "2px 18px 4px", flex: "none" }} data-part="summary">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        style={{
+          width: "100%",
+          minHeight: 52,
+          padding: "8px var(--pad-card)",
+          display: "grid",
+          gridTemplateColumns: "1fr 20px",
+          gap: "4px 8px",
+          alignItems: "center",
+          border: 0,
+          background: "transparent",
+          color: "inherit",
+          font: "inherit",
+          textAlign: "left",
+          cursor: "pointer",
+        }}
+      >
+        <span style={{ fontSize: 14, fontWeight: 700 }}>
+          {m.billed > 0 ? (
+            <>
+              {t("rd.m.collected", { paid: money(m.paid) })}{" "}
+              <small style={{ color: "var(--muted)", fontWeight: 500, fontSize: 14 }}>
+                {t("rd.job.billOf", { amount: money(m.billed) })}
+              </small>
+            </>
+          ) : (
+            t("rd.customer.noBill")
+          )}
+        </span>
+        <span
+          aria-hidden="true"
           style={{
-            flex: 1,
-            minHeight: 48,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            border: 0,
-            background: "transparent",
-            color: "inherit",
-            font: "inherit",
-            fontWeight: 700,
-            cursor: "pointer",
-            textAlign: "left",
+            display: "inline-flex",
+            color: "var(--muted)",
+            transform: open ? "rotate(180deg)" : undefined,
+            transition: prefersReducedMotion() ? "none" : "transform 0.25s var(--ease)",
           }}
         >
-          {t("rd.b.summary")}
-          <span
-            aria-hidden="true"
-            style={{ display: "inline-flex", transform: open ? "rotate(180deg)" : undefined }}
-          >
-            <Icon name="chevron-down" size={18} strokeWidth={2} style={undefined} />
-          </span>
-        </button>
-        <SpeakButton text={heroSay(t, name, jobs)} label={t("rd.customer.read")} dark />
-      </div>
+          <Icon name="chevron-down" size={20} strokeWidth={2} style={undefined} />
+        </span>
+        <span style={{ gridColumn: "1 / -1" }}>
+          <Meter pct={m.pct ?? 0} />
+        </span>
+      </button>
       <div
         style={{
           display: "grid",
@@ -266,20 +299,70 @@ export function CustomerSummary({ name, jobs }: { name: string; jobs: PageJob[] 
         }}
       >
         <div style={{ overflow: "hidden" }} inert={!open}>
-          <div style={{ padding: "4px 0 var(--pad-card)" }}>
-            {m.billed > 0 ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                {m.pct !== null ? (
-                  <Ring pct={m.pct} label={t("rd.customer.collected", { pct: m.pct })} />
-                ) : null}
-                <Stat icon="wallet" label={t("rd.customer.billed")} value={money(m.billed)} />
-                <Stat icon="coin" label={t("rd.customer.paid")} value={money(m.paid)} />
+          <div style={{ padding: "0 var(--pad-card) var(--pad-card)", display: "grid", gap: 10 }}>
+            {owner && m.billed > 0 ? (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: 8,
+                }}
+              >
+                {triple(t("rd.customer.billed"), money(m.billed))}
+                {triple(t("rd.customer.paid"), money(m.paid), "var(--ok)")}
+                {triple(t("rd.b.tileDue"), money(m.owed), owing ? "var(--warn)" : "var(--muted)")}
               </div>
-            ) : (
-              <p style={{ margin: 0, color: "var(--on-shell-muted)", fontSize: 14 }}>
-                {t("rd.customer.noBill")}
-              </p>
-            )}
+            ) : null}
+            {owner && owing ? (
+              <button
+                type="button"
+                onClick={onPay}
+                disabled={busy}
+                style={{
+                  ...PILL,
+                  flex: "none",
+                  height: 52,
+                  borderRadius: 26,
+                  background: "var(--neem)",
+                  color: "var(--neem-ink)",
+                }}
+              >
+                <Icon name="coin" size={20} strokeWidth={2.25} style={undefined} />
+                {t("rd.customer.tilePay")}
+              </button>
+            ) : null}
+            <div style={{ display: "flex", gap: 8 }}>
+              {owner && owing ? (
+                <button type="button" style={PILL} onClick={onRemind}>
+                  <Icon name="bell" size={20} strokeWidth={2} style={undefined} />
+                  {t("rd.b.remind")}
+                </button>
+              ) : null}
+              {owner && m.billed > 0 ? (
+                <button type="button" style={PILL} onClick={onShare}>
+                  <Icon name="share" size={20} strokeWidth={2} style={undefined} />
+                  {t("jd.share")}
+                </button>
+              ) : null}
+              {select ? (
+                <button
+                  type="button"
+                  style={{ ...PILL, flex: "none", width: 48, padding: 0 }}
+                  aria-label={t("cp.select")}
+                  title={t("cp.select")}
+                  aria-pressed={select.pressed}
+                  onClick={select.onToggle}
+                >
+                  <Icon name="check-check" size={20} strokeWidth={2} style={undefined} />
+                </button>
+              ) : null}
+              <SpeakButton
+                text={heroSay(t, name, jobs)}
+                label={t("rd.customer.read")}
+                size={48}
+                quiet
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -393,108 +476,6 @@ export function heroSay(t: T, name: string, jobs: PageJob[]): string {
   return t(m.owed > 0 ? "rd.customer.say.owed" : "rd.customer.say.allPaid", vars);
 }
 
-function Tile({
-  icon,
-  tone,
-  label,
-  onClick,
-  disabled,
-}: {
-  icon: string;
-  tone: string;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      style={{
-        ...CARD,
-        minHeight: 76,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        padding: 8,
-        font: "inherit",
-        fontSize: 13,
-        fontWeight: 600,
-        color: "inherit",
-        cursor: "pointer",
-      }}
-    >
-      <span
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          display: "grid",
-          placeItems: "center",
-          background: `var(--${tone}-soft)`,
-          color: `var(--${tone}-text, var(--${tone}))`,
-        }}
-      >
-        <Icon name={icon} size={18} strokeWidth={2} style={undefined} />
-      </span>
-      {label}
-    </button>
-  );
-}
-
-/** Three tiles: New job (a say-it hint), Got payment (owed only), Bill (the bill sheet). Owner only. */
-export function ActionTiles({
-  name,
-  owed,
-  busy,
-  onPay,
-  onBill,
-}: {
-  name: string;
-  owed: boolean;
-  busy?: boolean;
-  onPay: () => void;
-  onBill: () => void;
-}) {
-  const t = useT() as T;
-  const [hint, setHint] = useState(false);
-  return (
-    <>
-      <div
-        style={{ display: "grid", gridTemplateColumns: `repeat(${owed ? 3 : 2}, 1fr)`, gap: 10 }}
-      >
-        <Tile
-          icon="plus"
-          tone="primary"
-          label={t("rd.customer.tileNew")}
-          onClick={() => setHint(!hint)}
-        />
-        {owed ? (
-          <Tile
-            icon="coin"
-            tone="success"
-            label={t("rd.customer.tilePay")}
-            onClick={onPay}
-            disabled={busy}
-          />
-        ) : null}
-        <Tile icon="send" tone="warning" label={t("rd.customer.tileBill")} onClick={onBill} />
-      </div>
-      {hint ? (
-        <EmptyHint
-          icon={<Icon name="mic" size={22} strokeWidth={2} style={undefined} />}
-          title={t("rd.customer.newTitle", { name })}
-          hint={t("rd.customer.newHint")}
-          sayPhrase={t("rd.customer.newSay", { name })}
-        />
-      ) : null}
-    </>
-  );
-}
-
 const HOLD_MS = 550;
 
 function monthKey(job: PageJob) {
@@ -523,16 +504,18 @@ export function JobTimeline({
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  const groups: { key: string; jobs: PageJob[] }[] = [];
+  const groups: { key: string; at: string; jobs: PageJob[] }[] = [];
   for (const job of jobs) {
     const key = monthKey(job);
     const last = groups[groups.length - 1];
     if (last?.key === key) last.jobs.push(job);
-    else groups.push({ key, jobs: [job] });
+    else groups.push({ key, at: job.created_at || job.at, jobs: [job] });
   }
+  const thisYear = (istDay() as string).slice(0, 4);
   let n = 0;
   return (
-    <section aria-label={label} data-part="timeline">
+    // isolation: the sticky labels and dots must never paint over a sheet opened above the list
+    <section aria-label={label} data-part="timeline" style={{ isolation: "isolate" }}>
       {groups.map((group) => (
         <div key={group.key} data-month={group.key}>
           <div
@@ -540,23 +523,20 @@ export function JobTimeline({
               position: "sticky",
               top: 0,
               zIndex: 2,
-              padding: "10px 0 6px",
-              background: "linear-gradient(var(--surface) 70%, transparent)",
+              padding: "14px 0 6px",
+              background: "linear-gradient(var(--paper) 70%, transparent)",
               fontSize: 12,
               fontWeight: 800,
               color: "var(--muted)",
-              letterSpacing: "0.02em",
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
             }}
           >
-            {chartMonth(lang, group.key)} {group.key.slice(0, 4)}
+            {monthLabel(lang, new Date(group.at))}
+            {group.key.slice(0, 4) === thisYear ? "" : ` ${group.key.slice(0, 4)}`}
           </div>
           {group.jobs.map((job) => {
-            const pay = owner ? payState(job) : null;
-            const due =
-              job.due && job.status !== "completed"
-                ? ` · ${dueText(lang, job.due, new Date(), { phrase: true })}`
-                : "";
-            const state = pay ? t(pay.key) : t(`status.${job.status}`);
+            const state = stateText(t, job, owner);
             const step = n++;
             return (
               <div
@@ -593,8 +573,8 @@ export function JobTimeline({
                     background: "var(--line-a)",
                   }}
                 />
-                <span style={{ position: "relative", zIndex: 1, marginTop: 8 }}>
-                  <StatusIcon kind={jobKind(job, owner)} size={36} label={state} />
+                <span style={{ position: "relative", zIndex: 1, marginTop: 10 }}>
+                  <StatusIcon kind={timelineKind(job, owner)} size={36} round label={state} />
                 </span>
                 <button
                   type="button"
@@ -605,7 +585,7 @@ export function JobTimeline({
                   style={{
                     ...CARD,
                     margin: "6px 0",
-                    minHeight: 48,
+                    minHeight: 60,
                     padding: "12px 14px",
                     display: "grid",
                     gridTemplateColumns: "1fr auto",
@@ -626,13 +606,21 @@ export function JobTimeline({
                   >
                     {pickLine(lang, job.work as never)}
                   </b>
-                  {owner && (job.total ?? 0) > 0 ? (
-                    <b style={{ gridRow: "1 / 3", gridColumn: 2, alignSelf: "center" }}>
-                      {money(job.total)}
+                  {owner ? (
+                    <b
+                      style={{
+                        gridRow: "1 / 3",
+                        gridColumn: 2,
+                        alignSelf: "center",
+                        fontSize: 15,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {(job.total ?? 0) > 0 ? money(job.total) : "—"}
                     </b>
                   ) : null}
                   <small style={{ fontSize: 12, color: "var(--muted)" }}>
-                    {`${t("cp.jobLine", { no: job.number, day: monthDay(lang, job.created_at || job.at) })} · ${state}${due}`}
+                    {`${shortDate(lang, job.created_at || job.at)} · ${state}`}
                   </small>
                 </button>
               </div>

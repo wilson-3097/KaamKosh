@@ -1,6 +1,10 @@
+export { BackLink } from "./BackLink.tsx";
+export { Chip } from "./Chip.tsx";
 export { EmptyHint } from "./EmptyHint.tsx";
 export { HeroCard } from "./HeroCard.tsx";
 export { IconRow } from "./IconRow.tsx";
+export { Meter } from "./Meter.tsx";
+export { Paper } from "./Paper.tsx";
 export { PayBar } from "./PayBar.tsx";
 export { SectionHead } from "./SectionHead.tsx";
 export { type SegOption, SegSwitch } from "./SegSwitch.tsx";

@@ -473,7 +473,7 @@
 .hfm-working {
   display: inline-flex;
   align-items: baseline;
-  color: var(--neem);
+  color: var(--neem-text);
   font-weight: 600;
 }
 .hfm-dots {

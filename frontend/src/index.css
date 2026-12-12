@@ -27,8 +27,8 @@
   --ink-display: #101212;
   --on-shell: #ffffff;
   --on-shell-muted: #a7afae;
-  --primary: #12a373;
-  --primary-hover: #0d8a60;
+  --primary: #0f875f; /* 4.52:1 with white text; --neem-fill keeps the bright green for fills without text */
+  --primary-hover: #0b7a57;
   --primary-pressed: #0b7a57;
   --on-primary: #ffffff;
   --primary-soft: #e4f6ee;
@@ -80,7 +80,7 @@
   --primary-dark-line: #14412f;
   --primary-dark-text: #1dc98c;
   --link: #0b7a57;
-  --link-hover: #0d8a60;
+  --link-hover: #0b7a57;
 
   /* Dark-theme values, used as drawn on the always-dark shell (the web voice panel). */
   --surface-page-dark: #0a0c0c;
@@ -124,9 +124,10 @@
   --rule: #dde0e0;
   --ink-2: #363b3b;
   --muted: #5f6666;
-  --neem: #12a373;
-  --neem-2: #0d8a60;
-  --neem-3: #0a8f66;
+  --neem: #0f875f;
+  --neem-fill: #12a373;
+  --neem-2: #0b7a57;
+  --neem-3: #0b7a57;
   --neem-soft: #e4f6ee;
   --neem-ink: #ffffff;
   --neem-text: #0b7a57;
@@ -253,9 +254,9 @@
     --line: oklch(0.9 0.003 180);
     --ink: oklch(0.18 0.004 180);
     --ink-muted: oklch(0.49 0.01 180);
-    --primary: oklch(0.63 0.133 163);
-    --primary-hover: oklch(0.56 0.119 163);
-    --primary-pressed: oklch(0.51 0.106 164);
+    --primary: oklch(0.54 0.114 163);
+    --primary-hover: oklch(0.5 0.1 163);
+    --primary-pressed: oklch(0.5 0.1 163);
     --primary-soft: oklch(0.96 0.022 167);
     --field: oklch(0.75 0.15 165);
     --danger-solid: oklch(0.54 0.18 27);

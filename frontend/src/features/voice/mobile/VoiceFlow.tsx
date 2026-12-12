@@ -25,7 +25,7 @@ import { type HeldField, heldFields } from "./heldFields.ts";
 // (listening, understanding, read-back, confirm, saved). It only draws the provider's state: the 4 s save clock,
 // the read-back and the save itself stay the provider's.
 export type FlowKind = "listening" | "thinking" | "held" | "saved";
-type Stage = "listening" | "understanding" | "readback" | "confirm" | "saved";
+export type Stage = "listening" | "understanding" | "readback" | "confirm" | "saved";
 // biome-ignore lint/suspicious/noExplicitAny: the provider's value is plain JS with a documented shape
 type Voice = Record<string, any>;
 
@@ -57,7 +57,7 @@ const TOP: CSSProperties = {
   minHeight: 68,
 };
 const CHIPS: CSSProperties = { display: "flex", alignItems: "center", gap: 8, minWidth: 0 };
-const CHIP: CSSProperties = {
+export const CHIP: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
@@ -70,12 +70,12 @@ const CHIP: CSSProperties = {
   fontWeight: 600,
   minWidth: 0,
 };
-const ELLIPSIS: CSSProperties = {
+export const ELLIPSIS: CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
-const ROUND: CSSProperties = {
+export const ROUND: CSSProperties = {
   width: 48,
   height: 48,
   borderRadius: 24,
@@ -97,21 +97,21 @@ const MID: CSSProperties = {
   padding: "6px 22px 0",
   overflowY: "auto",
 };
-const STATE: CSSProperties = {
+export const STATE: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 10,
   margin: "14px 0 4px",
 };
-const TITLE: CSSProperties = { fontSize: 20, fontWeight: 600, color: "var(--on-shell)" };
-const SUB: CSSProperties = { fontSize: 14, color: "var(--on-shell-muted)", fontWeight: 600 };
-const TIMER: CSSProperties = {
+export const TITLE: CSSProperties = { fontSize: 20, fontWeight: 600, color: "var(--on-shell)" };
+export const SUB: CSSProperties = { fontSize: 14, color: "var(--on-shell-muted)", fontWeight: 600 };
+export const TIMER: CSSProperties = {
   fontSize: 28,
   fontWeight: 600,
   letterSpacing: "-0.02em",
   fontVariantNumeric: "tabular-nums",
 };
-const TRACK: CSSProperties = {
+export const TRACK: CSSProperties = {
   width: "100%",
   height: 6,
   borderRadius: 999,
@@ -119,7 +119,7 @@ const TRACK: CSSProperties = {
   overflow: "hidden",
   margin: "8px 0 4px",
 };
-const SAY: CSSProperties = {
+export const SAY: CSSProperties = {
   position: "relative",
   width: "100%",
   fontSize: 24,
@@ -160,14 +160,14 @@ const HEARD: CSSProperties = {
   fontSize: 13,
   color: "var(--on-shell-muted)",
 };
-const FOOT: CSSProperties = {
+export const FOOT: CSSProperties = {
   position: "relative",
   padding: "0 18px 20px",
   display: "grid",
   gap: 10,
   alignContent: "end",
 };
-const BTN: CSSProperties = {
+export const BTN: CSSProperties = {
   height: 56,
   borderRadius: 28,
   border: 0,
@@ -185,7 +185,11 @@ const BTN: CSSProperties = {
   background: "var(--shell-overlay)",
   color: "var(--on-shell)",
 };
-const GO: CSSProperties = { ...BTN, background: "var(--primary-dark-text)", color: "#04140d" };
+export const GO: CSSProperties = {
+  ...BTN,
+  background: "var(--primary-dark-text)",
+  color: "#04140d",
+};
 const FILL: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -193,7 +197,11 @@ const FILL: CSSProperties = {
   transformOrigin: "left",
   pointerEvents: "none",
 };
-const HINT: CSSProperties = { textAlign: "center", fontSize: 14, color: "var(--on-shell-muted)" };
+export const HINT: CSSProperties = {
+  textAlign: "center",
+  fontSize: 14,
+  color: "var(--on-shell-muted)",
+};
 const SW: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -203,7 +211,7 @@ const SW: CSSProperties = {
 };
 
 // The kit's untyped Icon wants a style; the strokes follow the text colour.
-function Ic(props: { name: string; size: number; strokeWidth?: number }) {
+export function Ic(props: { name: string; size: number; strokeWidth?: number }) {
   return <Icon stroke="currentColor" strokeWidth={2} style={{}} {...props} />;
 }
 
@@ -212,7 +220,7 @@ function useTT() {
   return (key: string, vars?: Record<string, string | number>) => t0(key, vars);
 }
 
-function prefersReduced() {
+export function prefersReduced() {
   return (
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
@@ -245,7 +253,7 @@ function useStep(total: number, on: boolean) {
 }
 
 /** The words, newest one dim until the next arrives (or until the sentence is settled). */
-function Words({ text, live, dim }: { text: string; live: boolean; dim?: boolean }) {
+export function Words({ text, live, dim }: { text: string; live: boolean; dim?: boolean }) {
   const words = text.split(/\s+/).filter(Boolean);
   return (
     <>
@@ -269,7 +277,7 @@ function Words({ text, live, dim }: { text: string; live: boolean; dim?: boolean
   );
 }
 
-function Orb({ stage }: { stage: Stage }) {
+export function Orb({ stage }: { stage: Stage }) {
   const icon = (name: string, on: boolean, size = 38, sw = 2) => (
     <span style={{ ...SW, opacity: on ? 1 : 0, transform: on ? "none" : "scale(0.8)" }}>
       <Ic name={name} size={size} strokeWidth={sw} />
@@ -367,7 +375,7 @@ function Orb({ stage }: { stage: Stage }) {
 }
 
 /** "Goes to this job: Job 141 · Sharma ji · Swift" when the sentence lands on the open job. */
-function ContextChip({
+export function ContextChip({
   voice,
   fallback,
 }: {
@@ -465,7 +473,15 @@ function Fields({ fields, shown }: { fields: HeldField[]; shown: number }) {
 }
 
 /** The read-back sheet: the spoken sentence (the phrase being read lit), the fields filling in, what was heard. */
-function ReadBack({ stage, voice }: { stage: Stage; voice: Voice }) {
+export function ReadBack({
+  stage,
+  voice,
+  hideHeard,
+}: {
+  stage: Stage;
+  voice: Voice;
+  hideHeard?: boolean;
+}) {
   const { lang } = useLang();
   const t = useTT();
   const team = useIsTeam();
@@ -502,7 +518,7 @@ function ReadBack({ stage, voice }: { stage: Stage; voice: Voice }) {
       {fields.length ? <Fields fields={fields} shown={step} /> : null}
       {handsFree && !held.review ? (
         <span style={HINT}>{held.hint}</span>
-      ) : held.heardSpans ? (
+      ) : held.heardSpans && !hideHeard ? (
         <div data-part="heard" style={HEARD}>
           <Ic name="mic" size={14} strokeWidth={1.75} />
           <span style={{ ...ELLIPSIS, minWidth: 0 }}>{`“${held.heardSpans.text}”`}</span>
@@ -512,7 +528,7 @@ function ReadBack({ stage, voice }: { stage: Stage; voice: Voice }) {
   );
 }
 
-function HeldFoot({ voice }: { voice: Voice }) {
+export function HeldFoot({ voice }: { voice: Voice }) {
   const t = useTT();
   const held = useHeldLook();
   const { onAction } = useReplyActions(null);

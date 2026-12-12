@@ -2,13 +2,13 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
-import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
-import { useJob } from "@/data/queries.js";
+import { BackLink } from "@/components/ts/m/redesign/index.ts";
+import { useCustomer, useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import { jobContext } from "@/features/job/details/index.ts";
 import { LoadFailed, LoadingBlocks } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
-import { useLang, useT } from "@/i18n/index.jsx";
+import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { ChangesSection } from "./ChangesSection.tsx";
 import MobileJobDetails from "./MobileJobDetails.tsx";
@@ -23,6 +23,8 @@ export default function MobileSoloJob() {
   const { id } = useParams();
   const jobId = Number(id);
   const query = useJob(jobId);
+  const cid = query.data?.job?.customer_id ?? null;
+  const customer = useCustomer(cid);
   const [bill, setBill] = useState(null);
   const navigate = useNavigate();
 
@@ -48,6 +50,13 @@ export default function MobileSoloJob() {
     );
   }
 
+  // Back goes to the customer when there is a list of their jobs to land on; a one-job customer's page is this job.
+  const many = (customer.data?.jobs?.length ?? 0) > 1;
+  const back = many ? (
+    <BackLink to={`/customers/${job.customer_id}`}>{pickField(lang, job, "customer")}</BackLink>
+  ) : (
+    <BackLink to="/jobs">{t("nav.jobs")}</BackLink>
+  );
   return (
     <MobileShell
       body={BODY}
@@ -61,24 +70,13 @@ export default function MobileSoloJob() {
         />
       }
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-        <span style={{ flex: 1 }} />
-        {job.customer_id ? (
-          <MIconButton
-            to={`/customers/${job.customer_id}`}
-            icon="user"
-            label={t("gap.customer.title")}
-            style={{ margin: "0", flex: "none" }}
-          />
-        ) : null}
-      </div>
       <MobileJobDetails
         detail={detail}
         viewer={SOLO}
+        back={back}
         onBill={setBill}
         onRemoved={() => navigate("/jobs", { replace: true })}
-        extras={<ChangesSection detail={detail} />}
+        changes={<ChangesSection detail={detail} />}
       />
     </MobileShell>
   );

@@ -76,11 +76,14 @@ export function useBillActions(detail: Detail, work: string, phone: string | nul
   const shop = useShopName();
   const who: BillWho = {
     name: pickField(lang, detail.job, "customer"),
-    phone: phone ?? detail.job?.customer_phone ?? null,
+    phone,
     shop,
     lang,
   };
-  return { who, pdf: () => void downloadBill(detail, work, who, t) };
+  // a failed PDF says so instead of doing nothing
+  const pdf = () =>
+    void downloadBill(detail, work, who, t).catch(() => window.alert(t("wa.pdf.failed")));
+  return { who, pdf };
 }
 
 /** The quiet actions of the right rail: Share, Bill PDF and the three-dot menu with Delete job. */

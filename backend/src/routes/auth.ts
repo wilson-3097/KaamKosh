@@ -45,7 +45,6 @@ import {
   takeTry,
 } from "../otp/limits.ts";
 import { type OtpProvider, otpProviderOf } from "../otp/provider.ts";
-import { insertStarterData, STARTER_NAME, STARTER_TRADE } from "../starter.ts";
 
 export type Role = "manager" | "technician" | "solo";
 export type Auth = { sessionId: string; userId: number; shopId: number; role: Role; name?: string };
@@ -251,7 +250,7 @@ export type AuthOf = (token: string) => Promise<Auth | null>;
 
 export type DayCaps = { dayAddress: Take; dayAll: Take };
 
-/** A solo shop of one, its user and the starter data, in one transaction; returns the user's id. The phone's unique
+/** A solo shop of one, and its user, in one transaction, with no data; returns the user's id. The phone's unique
  * index lets one of two first logins win (the other throws code 23505). `otp` is the account's stored code: the
  * demo's pretend one, or null under a real provider (a stored code is never accepted there). */
 export async function createSoloAccount(
@@ -263,18 +262,15 @@ export async function createSoloAccount(
   await deps.db.tx(null, async (q) => {
     const shop = (
       await q.query<{ id: number }>(
-        "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', $2, NULL) RETURNING id",
-        [STARTER_NAME, STARTER_TRADE],
+        "INSERT INTO shop (name, kind, team_code) VALUES ('My shop', 'solo', NULL) RETURNING id",
       )
     )[0]?.id as number;
     userId = (
       await q.query<{ id: number }>(
-        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo') RETURNING id`,
-        [shop, STARTER_NAME, mobile, otp],
+        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, 'New user', NULL, $2, $3, 'solo') RETURNING id`,
+        [shop, mobile, otp],
       )
     )[0]?.id as number;
-    // Same transaction as the account: the phone's unique index lets one of two first logins win, so one set.
-    await insertStarterData(q, deps.now(), shop, userId);
   });
   return userId;
 }
@@ -498,7 +494,7 @@ export function registerAuth(
       // An account made from this screen that nobody has logged in to yet (the first look was lost on the way) is
       // still new: the screen logs it in as it would have.
       const fresh =
-        (user.name === STARTER_NAME || user.name === "New user") &&
+        user.name === "New user" &&
         (await db.query("SELECT 1 FROM session WHERE user_id = $1 LIMIT 1", [user.id])).length ===
           0;
       return {
@@ -527,7 +523,7 @@ export function registerAuth(
       throw err;
     }
     req.log.info({ mobile_last4: mobile.slice(-4) }, "account made from the login screen");
-    return { otp, name: STARTER_NAME, role: "solo" as Role, created: true };
+    return { otp, name: "New user", role: "solo" as Role, created: true };
   });
 
   app.post("/api/login", async (req, reply) => {

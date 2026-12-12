@@ -98,7 +98,7 @@ export function HeardLine({ timeline, heardId, fields }: HeardLineProps) {
         style={{
           background: "none",
           border: 0,
-          color: "var(--neem, #12a373)",
+          color: "var(--neem-text, #0b7a57)",
           fontWeight: 700,
           cursor: "pointer",
         }}

@@ -142,6 +142,39 @@ describe("Got payment", () => {
     expect(screen.getByText("₹1,500 still to go.")).toBeTruthy();
   });
 
+  it("counts the payment once when the server remembers it, and never flashes Nothing due", async () => {
+    const id = await openJob();
+    const first = await api.job(id);
+    let state = {};
+    api.job.mockImplementation(async () => ({ ...first, job: { ...first.job, ...state } }));
+    vi.spyOn(api, "setReceived").mockImplementation(async (_id, received) => {
+      state = { paid: received, due_amount: 3000 - received, payment: "partial" };
+      return { receipt: { saved: true } };
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Got payment" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Amount received (₹)"), {
+      target: { value: "500" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(screen.queryByText("Nothing due")).toBeNull();
+    expect(await screen.findByText("₹500 noted")).toBeTruthy();
+    expect(screen.getByText("₹1,500 still to go.")).toBeTruthy();
+    expect(screen.queryByText("Nothing due")).toBeNull();
+  });
+
+  it("keeps the form, not Nothing due, when the save fails", async () => {
+    await openJob();
+    vi.spyOn(api, "setReceived").mockRejectedValue(new Error("x"));
+    fireEvent.click(screen.getByRole("button", { name: "Got payment" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Save" }).disabled).toBe(false),
+    );
+    expect(screen.queryByText("Nothing due")).toBeNull();
+  });
+
   it("refuses a bad amount without calling the API", async () => {
     await openJob();
     const set = vi.spyOn(api, "setReceived");
@@ -175,6 +208,22 @@ describe("Remind, Read out, Add and Edit", () => {
     }
     expect(await within(dialog).findByText("Reminder ready")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Copy" })).toBeTruthy();
+  });
+
+  it("Remind shows an error with Retry, not the success tick, when the message fails", async () => {
+    await openJob();
+    vi.spyOn(api, "bill").mockRejectedValue(new Error("x"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("button", { name: /^Remind / }));
+    const dialog = await screen.findByRole("dialog");
+    for (let i = 0; i < 6; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(900);
+      });
+    }
+    expect(within(dialog).getByText("Could not save. Try again.")).toBeTruthy();
+    expect(within(dialog).queryByText("Reminder ready")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 
   it("Read out starts the speech, animates, and Stop ends it", async () => {

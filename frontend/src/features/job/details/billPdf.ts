@@ -6,6 +6,7 @@ import { saveBlob } from "@/lib/download.js";
 import { dateLabel, money } from "@/lib/format.js";
 import {
   buildPdf,
+  loadFaces,
   type Measure,
   type Op,
   PAGE_H,
@@ -165,6 +166,8 @@ export function billOps(b: BillModel, measure: Measure): Op[][] {
   y += 26;
   const line = (label: string, value: string, size: number, bold: boolean, color: string) => {
     text({ x: X1 - 200, y, size, bold, color: MUTED, text: label });
+    // a big amount would run into its label: it goes on its own line below
+    if (measure(label, size, bold) + measure(value, size, bold) + 24 > 188) y += size + 4;
     text({ x: X1 - 12, y, size, bold, color, align: "right", text: value });
     y += size + 14;
   };
@@ -174,11 +177,14 @@ export function billOps(b: BillModel, measure: Measure): Op[][] {
   y += 8;
   if (b.due > 0) line(b.labels.balance, money(b.due), 16, true, INK);
   else {
+    // shrink the stamp to fit its box (Tamil and Kannada words are long)
+    let stampSize = 18;
+    while (stampSize > 8 && measure(b.labels.stamp, stampSize, true) > 136) stampSize--;
     ops.push({ k: "rect", x: X1 - 150, y: y - 20, w: 150, h: 40, fill: SOFT, stroke: NEEM });
     text({
       x: X1 - 75,
       y: y + 6,
-      size: 18,
+      size: stampSize,
       bold: true,
       color: NEEM_DARK,
       align: "center",
@@ -207,15 +213,16 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, "");
 
 export function billFilename(model: BillModel): string {
-  return ["bill", slug(model.customer.name), model.number].filter(Boolean).join("-") + ".pdf";
+  return `${["bill", slug(model.customer.name), model.number].filter(Boolean).join("-")}.pdf`;
 }
 
 /** The PDF file and the name to save it under. */
 export async function makeBillPdf(model: BillModel): Promise<{ filename: string; blob: Blob }> {
+  await loadFaces(JSON.stringify(model));
   const { measure } = pickMeasure();
   const pages = billOps(model, measure);
   const art = await Promise.all(pages.map(async (ops) => ({ ops, jpeg: await paintJpeg(ops) })));
-  return { filename: billFilename(model), blob: buildPdf(art, measure) };
+  return { filename: billFilename(model), blob: buildPdf(art) };
 }
 
 export async function billPdf(

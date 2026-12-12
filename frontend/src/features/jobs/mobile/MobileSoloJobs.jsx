@@ -3,7 +3,6 @@
 // shop list's, in en-gap-jobs-filtered, with the rows a solo worker has).
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { PageTitle22 } from "@/components/ts/m/MTitles.jsx";
 import { EmptyHint } from "@/components/ts/m/redesign/index.ts";
 import { OfflineStrip } from "@/components/ts/r3/index.ts";
 import { pendingOf } from "@/data/derive.js";
@@ -14,22 +13,24 @@ import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
+import { money } from "@/lib/format.js";
 import ExportButton from "./ExportButton.jsx";
 import { ChipRow, FilterSheet, NoMatch, SearchBar, useJobFilters } from "./filterParts.jsx";
 import GroupedList from "./GroupedList.tsx";
-import { JobsViewSwitch, OwedLine, useJobsView } from "./jobsView.tsx";
+import { JobsTitle, JobsToolbar, useJobsView } from "./jobsView.tsx";
 import { LoadFailed } from "./soloParts.jsx";
 import { TabRow } from "./teamParts.jsx";
 
-const BODY = { padding: "12px 16px 16px", gap: "12px" };
-// The page title with the Export icon in its corner.
+const BODY = { padding: "10px 18px 16px", gap: "10px" };
+// The page title with the icon toolbar in its corner.
 const TITLE_ROW = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
   justifyContent: "space-between",
   gap: "8px",
-  minHeight: "44px",
+  minHeight: "48px",
+  margin: "0 -10px 0 0", // the 48px buttons end 8px from the edge, as in the mockup
 };
 
 /** Jobs of a solo worker: the owed line, then one card per day, newest first. */
@@ -109,18 +110,28 @@ export default function MobileSoloJobs() {
     >
       {online ? null : <OfflineStrip text={t("r3.jobs.offlineSaved")} />}
       <div style={TITLE_ROW}>
-        <PageTitle22>{t("nav.jobs")}</PageTitle22>
-        <ExportButton filters={filters} role={role} />
+        <JobsTitle>{t("nav.jobs")}</JobsTitle>
+        <JobsToolbar
+          view={view}
+          onChange={setView}
+          showView={!nothingAtAll}
+          speakText={
+            pending.count > 0 && !nothingAtAll
+              ? t("rd.jobs.summary", { n: pending.count, amount: money(pending.total) })
+              : undefined
+          }
+        >
+          <ExportButton filters={filters} role={role} />
+        </JobsToolbar>
       </div>
       {nothingAtAll ? null : (
         <>
-          <JobsViewSwitch view={view} onChange={setView} />
-          <TabRow tabs={tabs} />
           <SearchBar
             filters={filters}
             onOpen={() => setSheet(true)}
             onSearch={(q) => set({ ...filters, q }, { replace: true })}
           />
+          <TabRow tabs={tabs} />
           <ChipRow
             filters={filters}
             role={role}
@@ -132,9 +143,6 @@ export default function MobileSoloJobs() {
           />
         </>
       )}
-      {pending.count > 0 && jobs && !nothingAtAll ? (
-        <OwedLine total={pending.total} count={pending.count} />
-      ) : null}
       {content}
       <FilterSheet
         open={sheet}

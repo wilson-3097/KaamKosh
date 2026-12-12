@@ -1,15 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
-import type { StatusKind } from "@/components/ts/m/redesign/index.ts";
-import {
-  EmptyHint,
-  SectionHead,
-  SpeakButton,
-  StatusIcon,
-} from "@/components/ts/m/redesign/index.ts";
-import { TONE } from "@/components/ts/tokens.js";
+import { EmptyHint } from "@/components/ts/m/redesign/index.ts";
+import { ScrollRow } from "@/components/ts/ScrollRow.tsx";
 import { isOwed, owedOf } from "@/data/derive.js";
+import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
 import { type Job, type Need, needsOf, type SoloHome } from "./soloShared.tsx";
@@ -21,12 +16,47 @@ const CARD: CSSProperties = {
   padding: "var(--pad-card)",
   display: "grid",
   gap: 8,
+  boxSizing: "border-box",
   minWidth: 0,
   color: "var(--ink)",
   textDecoration: "none",
   textAlign: "left",
 };
+/** The mockup's soft chip colours: warning, neem green and ok green. */
+const TONES = {
+  warn: { background: "var(--warn-soft)", color: "var(--warn)" },
+  neem: { background: "var(--neem-soft)", color: "var(--neem)" },
+  ok: { background: "var(--ok-soft)", color: "var(--ok)" },
+} as const;
+type Tone = keyof typeof TONES;
+
+function Chip({ icon, tone, size }: { icon: string; tone: Tone; size: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: "var(--r-card-inner)",
+        display: "grid",
+        placeItems: "center",
+        flex: "none",
+        ...TONES[tone],
+      }}
+    >
+      <Icon name={icon} size={20} strokeWidth={2} style={undefined} />
+    </span>
+  );
+}
+
+const H3: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 700 };
+
 const SMALL: CSSProperties = { fontSize: 12, color: "var(--muted)", overflowWrap: "anywhere" };
+const ONE_LINE: CSSProperties = {
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
 const NAME: CSSProperties = {
   fontSize: 15,
   fontWeight: 700,
@@ -35,9 +65,6 @@ const NAME: CSSProperties = {
   whiteSpace: "nowrap",
   display: "block",
 };
-const FADE =
-  "linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 28px), transparent)";
-
 /** A figure for a tile: the money, or a dash when there is no number to show (never NaN). */
 const fig = (n: number | null | undefined) =>
   typeof n === "number" && Number.isFinite(n) ? money(n) : "–";
@@ -51,26 +78,13 @@ function Stat({
 }: {
   to: string;
   icon: string;
-  tone: keyof typeof TONE;
+  tone: Tone;
   label: string;
   value: string;
 }) {
   return (
     <Link to={to} style={CARD}>
-      <span
-        aria-hidden="true"
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          display: "grid",
-          placeItems: "center",
-          background: TONE[tone].soft,
-          color: TONE[tone].text,
-        }}
-      >
-        <Icon name={icon} size={18} strokeWidth={2} style={undefined} />
-      </span>
+      <Chip icon={icon} tone={tone} size={36} />
       <span>
         <small style={SMALL}>{label}</small>
         <b
@@ -89,47 +103,34 @@ function Stat({
   );
 }
 
-/** Three small tiles: to collect, earned this month and open jobs, and one button that reads them aloud. */
+/** Three small tiles: to collect, earned this month and open jobs. */
 export function StatTiles({ home }: { home: SoloHome }) {
   const t = useT();
   const { total, month, openCount } = home;
   const earned = month ? month.earned.value : null;
-  const say = (n: number | null | undefined) =>
-    typeof n === "number" && Number.isFinite(n) ? money(n) : t("rd.home.noData", undefined);
   return (
     <section data-part="stats" aria-label={t("rd.home.stats", undefined)}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         <Stat
           to="/jobs?payment=due&sort=due_high"
           icon="wallet"
-          tone="warning"
+          tone="warn"
           label={t("rd.home.collect", undefined)}
           value={fig(total)}
         />
         <Stat
           to="/hisaab"
           icon="coin"
-          tone="info"
+          tone="neem"
           label={t("rd.home.earned", undefined)}
           value={fig(earned)}
         />
         <Stat
           to="/jobs"
-          icon="chart-column"
-          tone="success"
+          icon="list"
+          tone="ok"
           label={t("rd.home.openJobs", undefined)}
           value={String(openCount)}
-        />
-      </div>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
-        <SpeakButton
-          size={40}
-          label={t("rd.home.stats", undefined)}
-          text={t("rd.home.speakStatsOpen", {
-            collect: say(total),
-            earned: say(earned),
-            open: openCount,
-          })}
         />
       </div>
     </section>
@@ -156,26 +157,22 @@ function NeedCard({ need, onRemind }: { need: Need; onRemind: (id: number) => vo
   const { lang } = useLang();
   const { job, kind } = need;
   const name = who(lang, job);
-  const look: Record<Need["kind"], { icon: StatusKind; sub: string; label: string }> = {
-    owed: {
-      icon: "owed",
-      sub: t("rd.home.owes", { amount: fig(owedOf(job)) }),
-      label: t("rd.home.kind.owed", undefined),
-    },
-    nobill: {
-      icon: "nobill",
-      sub: t("rd.home.noBill", undefined),
-      label: t("rd.home.kind.nobill", undefined),
-    },
-  };
-  const { icon, sub, label } = look[kind];
+  const look = {
+    owed: { icon: "bell", tone: "warn", sub: t("rd.home.owes", { amount: fig(owedOf(job)) }) },
+    nobill: { icon: "file-text", tone: "neem", sub: t("rd.home.noBill", undefined) },
+  } as const;
+  const { icon, tone, sub } = look[kind];
   return (
-    <div data-need={job.id} data-kind={kind} style={{ ...CARD, flex: "none", width: 136, gap: 10 }}>
+    <div
+      data-need={job.id}
+      data-kind={kind}
+      style={{ ...CARD, flex: "none", width: 136, gap: 10, scrollSnapAlign: "start" }}
+    >
       <Link
         to={`/jobs/${job.id}`}
         style={{ display: "grid", gap: 10, color: "inherit", textDecoration: "none", minWidth: 0 }}
       >
-        <StatusIcon kind={icon} size={44} label={label} />
+        <Chip icon={icon} tone={tone} size={40} />
         <span style={{ minWidth: 0 }}>
           <b style={NAME}>{name}</b>
           <small style={SMALL}>{sub}</small>
@@ -204,19 +201,10 @@ function NeedCard({ need, onRemind }: { need: Need; onRemind: (id: number) => vo
 /** "Needs you": a sideways row of small cards with an edge fade, one action each; "All paid up" when there are none. */
 export function NeedsRow({ home, onRemind }: { home: SoloHome; onRemind: (id: number) => void }) {
   const t = useT();
-  const { lang } = useLang();
   const needs = needsOf(home.jobs);
-  const list = needs.map((n) => who(lang, n.job)).join(", ");
   return (
     <section data-part="needs">
-      <SectionHead
-        title={t("rd.home.needs", undefined)}
-        speakText={
-          needs.length
-            ? t("rd.home.speakNeeds", { n: needs.length, list })
-            : t("rd.home.allPaid", undefined)
-        }
-      />
+      <h2 style={H3}>{t("rd.home.needs", undefined)}</h2>
       <div style={{ height: 10 }} />
       {needs.length === 0 ? (
         <EmptyHint
@@ -226,46 +214,30 @@ export function NeedsRow({ home, onRemind }: { home: SoloHome; onRemind: (id: nu
           sayPhrase={t("rd.home.allPaidSay", undefined)}
         />
       ) : (
-        <div
-          style={{
-            display: "flex",
-            gap: 10,
-            overflowX: "auto",
-            margin: "0 -16px",
-            padding: "2px 16px",
-            scrollbarWidth: "none",
-            WebkitMaskImage: FADE,
-            maskImage: FADE,
-          }}
+        <ScrollRow
+          label={t("rd.home.needs", undefined)}
+          padY={2}
+          style={{ margin: "0 -18px", padding: "2px 18px", scrollPaddingInline: 18 }}
         >
           {needs.map((n) => (
             <NeedCard key={n.job.id} need={n} onRemind={onRemind} />
           ))}
-        </div>
+        </ScrollRow>
       )}
     </section>
   );
 }
 
-/** "Today": the open jobs as a two-column grid of small cards, each with a thin paid meter. */
-export function TodayGrid({ home, action }: { home: SoloHome; action: ReactNode }) {
+/** "Today": the open jobs as a two-column grid of small cards (name, state chip, work, thin paid meter) and a dashed "New job" tile. */
+export function TodayGrid({ home }: { home: SoloHome }) {
   const t = useT();
   const { lang } = useLang();
+  const { startListening } = useVoice() as { startListening: () => void };
   const jobs = home.open;
-  const list = jobs.map((j) => who(lang, j)).join(", ");
   return (
     <section data-part="today">
-      <SectionHead
-        title={t("rd.home.today", undefined)}
-        speakText={
-          jobs.length
-            ? t("rd.home.speakToday", { n: home.openCount, list })
-            : t("rd.home.noToday", undefined)
-        }
-      />
-      <div style={{ display: "flex", justifyContent: "flex-end", margin: "-4px 0 6px" }}>
-        {action}
-      </div>
+      <h2 style={H3}>{t("rd.home.today", undefined)}</h2>
+      <div style={{ height: 10 }} />
       {jobs.length === 0 ? (
         <EmptyHint
           icon={<Icon name="clock" size={22} strokeWidth={2} style={undefined} />}
@@ -274,20 +246,52 @@ export function TodayGrid({ home, action }: { home: SoloHome; action: ReactNode 
           sayPhrase={t("rd.home.noTodaySay", undefined)}
         />
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            gap: 10,
+            alignContent: "start",
+          }}
+        >
           {jobs.map((job) => {
             const owing = isOwed(job);
-            const kind: StatusKind = owing ? "owed" : job.total > 0 ? "open" : "nobill";
-            const state = t(`rd.home.kind.${kind}`, undefined);
+            const settled = job.total > 0 && (job.paid ?? 0) >= job.total;
+            const badge = owing
+              ? { text: t("pay.pending", undefined), tone: "warn" as Tone }
+              : settled
+                ? { text: t("pay.paid", undefined), tone: "ok" as Tone }
+                : job.total > 0
+                  ? { text: t("rd.home.openJob", undefined), tone: "neem" as Tone }
+                  : { text: t("rd.home.kind.nobill", undefined), tone: "neem" as Tone };
             const share =
               job.total > 0 ? Math.min(100, Math.round(((job.paid ?? 0) * 100) / job.total)) : 0;
             return (
-              <Link key={job.id} to={`/jobs/${job.id}`} data-job={job.id} style={CARD}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <StatusIcon kind={kind} size={36} label={state} />
-                  <b style={NAME}>{who(lang, job)}</b>
+              <Link
+                key={job.id}
+                to={`/jobs/${job.id}`}
+                data-job={job.id}
+                style={{ ...CARD, minHeight: 96, alignContent: "start" }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <b style={{ ...NAME, flex: 1, minWidth: 0 }}>{who(lang, job)}</b>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      height: 24,
+                      padding: "0 9px",
+                      borderRadius: 12,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                      ...TONES[badge.tone],
+                    }}
+                  >
+                    {badge.text}
+                  </span>
                 </div>
-                <small style={SMALL}>{state}</small>
+                <small style={{ ...SMALL, ...ONE_LINE }}>{pickLine(lang, job.work)}</small>
                 <div
                   aria-hidden="true"
                   style={{
@@ -302,13 +306,33 @@ export function TodayGrid({ home, action }: { home: SoloHome; action: ReactNode 
                       display: "block",
                       height: "100%",
                       width: `${share}%`,
-                      background: "var(--primary)",
+                      background: "var(--neem-fill)",
                     }}
                   />
                 </div>
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => startListening()}
+            style={{
+              ...CARD,
+              minHeight: 96,
+              background: "none",
+              border: "1.5px dashed oklch(0.25 0.01 180 / 0.22)",
+              justifyItems: "center",
+              alignContent: "center",
+              color: "var(--neem)",
+              fontWeight: 700,
+              fontSize: 14,
+              cursor: "pointer",
+              font: "inherit",
+            }}
+          >
+            <Icon name="plus" size={20} strokeWidth={2.25} style={undefined} />
+            {t("r3.home.newJob", undefined)}
+          </button>
         </div>
       )}
     </section>

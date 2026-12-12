@@ -9,29 +9,16 @@ import { WBackLink } from "@/components/ts/w/WBackLink.jsx";
 import { WButton } from "@/components/ts/w/WButton.jsx";
 import { WCard, WCardHead } from "@/components/ts/w/WCard.jsx";
 import { useJob } from "@/data/queries.js";
-import { JobMain, JobRail, jobContext } from "@/features/job/details/index.ts";
-import ChangesCard from "@/features/job/web/ChangesCard.jsx";
-import {
-  ConfirmedCard,
-  EarlierVisitsCard,
-  FailedLine,
-  LoadingBlock,
-} from "@/features/job/web/jobParts.jsx";
+import JobPane from "@/features/customer/web/JobPane.tsx";
+import { ConfirmedCard, EarlierVisitsCard } from "@/features/job/web/jobParts.jsx";
 import TeamActions from "@/features/job/web/TeamActions.jsx";
 import WebTimeline from "@/features/job/web/WebTimeline.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
-import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 
 const HEAD = { display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" };
-const LAYOUT = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 340px",
-  gap: "20px",
-  alignItems: "start",
-};
 
 /** The page the Back link returns to: the list as it was (tab and search), else the list. */
 function backAddress(location) {
@@ -45,7 +32,6 @@ function backAddress(location) {
  */
 export default function WebShopJob({ now }) {
   const t = useT();
-  const { lang } = useLang();
   const { id } = useParams();
   const jobId = Number(id);
   const navigate = useNavigate();
@@ -83,30 +69,9 @@ export default function WebShopJob({ now }) {
   const gone = query.error?.code === "not_found" || query.error?.code === "not_allowed";
   if (gone) return <Navigate to="/jobs" replace />;
 
-  if (!detail) {
-    return (
-      <WebShell>
-        <WBackLink to={back.to}>{back.label}</WBackLink>
-        <div style={LAYOUT}>
-          <div>
-            {query.isError ? (
-              <FailedLine error={query.error} onRetry={() => query.refetch()} />
-            ) : (
-              <LoadingBlock height={360} />
-            )}
-          </div>
-          <div>
-            <VoicePanel screen="job" jobId={jobId} />
-          </div>
-        </div>
-      </WebShell>
-    );
-  }
-
-  const { job, neighbors, earlier = [] } = detail;
+  const { job, neighbors, earlier = [] } = detail ?? {};
   const viewer = { money: showMoney, solo: false };
-  const context = jobContext(detail, t, lang);
-  const pending = (detail.timeline ?? []).filter(
+  const pending = (detail?.timeline ?? []).filter(
     (item) => item.kind === "cost_request" && item.decision == null && !item.deleted_at,
   );
   const go = (to) => navigate(`/jobs/${to}`, { state: location.state });
@@ -147,23 +112,24 @@ export default function WebShopJob({ now }) {
           />
         </WCard>
       ) : null}
-      <ChangesCard detail={detail} />
-      {job.confirmed ? <ConfirmedCard job={job} /> : null}
-      {earlier.length > 0 ? <EarlierVisitsCard earlier={earlier} /> : null}
+      {job?.confirmed ? <ConfirmedCard job={job} /> : null}
+      {showMoney && earlier.length > 0 ? <EarlierVisitsCard earlier={earlier} /> : null}
     </>
   );
 
   return (
     <WebShell>
-      <div style={LAYOUT}>
-        <JobMain detail={detail} viewer={viewer} head={head} extras={extras} now={today} />
-        <JobRail
+      <div className="cj-grid two">
+        <JobPane
+          jobId={jobId}
           detail={detail}
+          error={query.isError ? query.error : null}
+          onRetry={() => query.refetch()}
           viewer={viewer}
-          context={context}
-          work={pickLine(lang, job.work)}
+          head={head}
+          extras={extras}
+          side={job ? <TeamActions job={job} /> : null}
           onDeleted={() => navigate("/jobs")}
-          extras={<TeamActions job={job} />}
         />
       </div>
     </WebShell>

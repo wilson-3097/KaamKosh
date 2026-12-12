@@ -331,7 +331,7 @@ describe("VoicePanel", () => {
 
   it("still sends while a reply is on show", () => {
     const voice = { submitText: vi.fn() };
-    show(<VoicePanel />, { name: "saved-shop", value: voice });
+    show(<VoicePanel modal={false} />, { name: "saved-shop", value: voice });
     reveal();
     fireEvent.change(box(), { target: { value: "next one" } });
     press(box(), { key: "Enter" });
@@ -356,7 +356,8 @@ describe("VoicePanel", () => {
       const waiting = run("thinking");
       expect(waiting.startListening).not.toHaveBeenCalled();
       expect(waiting.stopListening).not.toHaveBeenCalled();
-      expect(run("saved-shop").startListening).toHaveBeenCalledTimes(1);
+      // A reply is the modal's: the dialog owns the keys, Space does not start a second turn under it.
+      expect(run("saved-shop").startListening).not.toHaveBeenCalled();
     });
 
     it("leaves the key alone where it has a meaning of its own", () => {
@@ -406,13 +407,13 @@ describe("VoicePanel", () => {
     view.unmount();
     show(<VoicePanel />, { name: "listening18" });
     press(document.body, { key: "/" });
-    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByRole("textbox", { hidden: true })).toBeNull();
   });
 
-  it("Escape dismisses a reply only", () => {
+  it("Escape closes the modal: dismisses a reply, cancels listening, does nothing when idle", () => {
     const run = (name) => {
       cleanup();
-      const voice = { dismiss: vi.fn(), stopListening: vi.fn() };
+      const voice = { dismiss: vi.fn(), stopListening: vi.fn(), cancel: vi.fn() };
       show(<VoicePanel />, { name, value: voice });
       press(document.body, { key: "Escape" });
       return voice;
@@ -420,29 +421,28 @@ describe("VoicePanel", () => {
     expect(run("saved-shop").dismiss).toHaveBeenCalledTimes(1);
     expect(run("idle").dismiss).not.toHaveBeenCalled();
     const listening = run("listening18");
+    expect(listening.cancel).toHaveBeenCalledTimes(1);
     expect(listening.dismiss).not.toHaveBeenCalled();
     expect(listening.stopListening).not.toHaveBeenCalled();
   });
 
-  it("shows only the header and the listening block while listening", () => {
-    const { container } = show(<VoicePanel context="Job 141 · Sharma ji · Swift" />, {
-      name: "listening18",
-    });
-    const region = screen.getByRole("region", { name: "Voice" });
-    expect(region.querySelector('[data-panel-body="listening"]')).not.toBeNull();
-    expect(container.querySelector("input")).toBeNull();
-    expect(screen.queryByText("speak")).toBeNull();
-    expect(screen.queryByText("Ctrl Z")).toBeNull();
-    expect(screen.getAllByText("Space")).toHaveLength(1);
-    expect(screen.queryByText("Job 141 · Sharma ji · Swift")).toBeNull();
+  it("draws listening in the modal and keeps the panel idle", () => {
+    show(<VoicePanel context="Job 141 · Sharma ji · Swift" />, { name: "listening18" });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("[data-voice-modal]")).not.toBeNull();
+    const region = screen.getByRole("region", { name: "Voice", hidden: true });
+    expect(region.querySelector('[data-panel-body], [data-part="listening"]')).toBeNull();
+    expect(region.querySelector("[data-voice-mic]")).not.toBeNull();
+    expect(screen.getByText("Ctrl Z", { selector: "kbd" })).toBeTruthy();
   });
 
-  it("keeps the mic row under a reply", () => {
-    const { container } = show(<VoicePanel />, { name: "saved-shop" });
-    expect(container.querySelector('[data-panel-body="reply"][data-reply="saved"]')).not.toBeNull();
+  it("keeps the mic row under a reply, which is drawn in the modal", () => {
+    show(<VoicePanel />, { name: "saved-shop" });
+    expect(document.querySelector('[data-voice-modal] [data-reply="saved"]')).not.toBeNull();
+    const region = screen.getByRole("region", { name: "Voice", hidden: true });
+    expect(region.querySelector("[data-reply]")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
-    expect(screen.getByText("Ctrl Z")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speak", hidden: true })).toBeTruthy();
   });
 
   it("lets the mic dialog put the keyboard in the box", async () => {

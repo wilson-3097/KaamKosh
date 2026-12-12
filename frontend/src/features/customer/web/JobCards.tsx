@@ -36,10 +36,19 @@ export interface JobCardsProps {
   phone: string | null;
   /** Above the header: the pill that brings the job list back, or the small customer header. */
   head?: ReactNode;
+  /** After the cards: Details and what only a team has. */
+  extras?: ReactNode;
   onDeleted: () => void;
 }
 
-export default function JobCards({ detail, viewer, phone, head, onDeleted }: JobCardsProps) {
+export default function JobCards({
+  detail,
+  viewer,
+  phone,
+  head,
+  extras,
+  onDeleted,
+}: JobCardsProps) {
   const t = useT() as T;
   const { lang } = useLang();
   const { job } = detail;
@@ -77,17 +86,20 @@ export default function JobCards({ detail, viewer, phone, head, onDeleted }: Job
         ? "coin"
         : "clock";
 
-  const read = !m.billed
-    ? t("rd.job.readNoBill", { work: title, who: name })
-    : m.left <= 0
-      ? t("rd.job.readPaid", { work: title, who: name, bill: money(m.total) })
-      : t("rd.job.readDue", {
-          work: title,
-          who: name,
-          due: money(m.left),
-          paid: money(m.paid),
-          bill: money(m.total),
-        });
+  // a technician hears no money
+  const read = !money$
+    ? t("rd.job.readNoMoney", { work: title, who: name })
+    : !m.billed
+      ? t("rd.job.readNoBill", { work: title, who: name })
+      : m.left <= 0
+        ? t("rd.job.readPaid", { work: title, who: name, bill: money(m.total) })
+        : t("rd.job.readDue", {
+            work: title,
+            who: name,
+            due: money(m.left),
+            paid: money(m.paid),
+            bill: money(m.total),
+          });
   const readOut = () => {
     speak.toggle(read);
     setDialog("speak");
@@ -309,7 +321,7 @@ export default function JobCards({ detail, viewer, phone, head, onDeleted }: Job
                       outline: "1px solid var(--wa-line)",
                     }}
                   />
-                  <i style={{ flex: 1, background: "var(--neem)" }} />
+                  <i style={{ flex: 1, background: "var(--neem-fill)" }} />
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
                   <span className="wa-fine">
@@ -339,6 +351,8 @@ export default function JobCards({ detail, viewer, phone, head, onDeleted }: Job
           </section>
         ) : null}
       </div>
+
+      {extras}
 
       {dialog === "remind" ? (
         <RemindDialog onClose={() => setDialog(null)} jobId={job.id} name={name} amount={m.left} />

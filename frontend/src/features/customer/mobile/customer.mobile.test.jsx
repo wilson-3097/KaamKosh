@@ -78,7 +78,7 @@ describe("MobileCustomer", () => {
     const page = await api.customer(1);
     show();
     expect(await screen.findByText(NAME.name, { selector: "b" })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`${page.jobs.length} jobs · since`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`${page.jobs.length} jobs since`))).toBeTruthy();
     expect(rows()).toHaveLength(page.jobs.length);
     expect(document.querySelectorAll("[data-month]").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /merge|call|edit/i })).toBeNull();
@@ -189,7 +189,6 @@ describe("MobileCustomer", () => {
     await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
     expect(rows()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
-    expect(screen.getByText(/· 1 job$/)).toBeTruthy();
   });
 
   it("a technician never sees Select", async () => {
@@ -214,15 +213,12 @@ describe("MobileCustomer", () => {
     const page = await api.customer(1);
     show();
     await screen.findByText(NAME.name, { selector: "b" });
-    expect(screen.getByRole("img", { name: /% collected/ })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Read out" }).length).toBeGreaterThanOrEqual(3);
-    for (const tile of ["New job", "Bill"])
-      expect(screen.getByRole("button", { name: tile })).toBeTruthy();
+    expect(screen.getByText(/^Collected ₹/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Read out" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
     expect(rows()).toHaveLength(page.jobs.length);
     expect(rows()[0].querySelector('[role="img"]')).toBeTruthy();
     expect(screen.queryByText("NaN")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "New job" }));
-    expect(screen.getByText(/New job for Sharma ji, wiring/)).toBeTruthy();
   });
 
   it("owing: To collect, Remind opens the reminder, Got payment marks the owed job received with Undo", async () => {
@@ -235,11 +231,11 @@ describe("MobileCustomer", () => {
     vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
     const mark = vi.spyOn(api, "markPaid").mockResolvedValue({});
     show();
-    await screen.findByText("to collect");
+    await screen.findByText(/ due$/);
     fireEvent.click(screen.getByRole("button", { name: "Got payment" }));
     await waitFor(() => expect(mark).toHaveBeenCalledWith(jobs[0].id));
     expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remind Sharma ji" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remind" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
@@ -407,37 +403,16 @@ describe("MobileCustomer", () => {
         { total: 0, paid: 0, due_amount: 0, payment: null, cost: 0, profit: null },
         { keepParts: false },
       );
-      expect(within(dialog).getByText("No bill yet")).toBeTruthy();
-      expect(await within(dialog).findByText("No parts added")).toBeTruthy();
+      expect(within(dialog).getByText("Say the bill")).toBeTruthy();
+      expect(await within(dialog).findByText(/No parts added/)).toBeTruthy();
       expect(within(dialog).queryByRole("button", { name: "Got payment" })).toBeNull();
       expect(dialog.textContent).not.toMatch(/NaN|Profit|Loss/);
     });
 
-    it("profit: one Profit line", async () => {
-      const { dialog } = await sheetWith({ total: 10000, cost: 6500, profit: 3500 });
-      expect(await within(dialog).findByText(/Profit ₹3,500/)).toBeTruthy();
-      expect(dialog.textContent).not.toMatch(/Loss|Break-even/);
-    });
-
-    it("loss: one Loss line in the danger tone", async () => {
+    it("never shows profit, loss or break-even: those are only on the full job", async () => {
       const { dialog } = await sheetWith({ total: 10000, cost: 12000, profit: -2000 });
-      expect((await within(dialog).findByText("Loss ₹2,000")).getAttribute("role")).toBe("status");
-      expect(dialog.textContent).not.toMatch(/Profit/);
-    });
-
-    it("break-even: one neutral line", async () => {
-      const { dialog } = await sheetWith({ total: 10000, cost: 10000, profit: 0 });
-      expect(await within(dialog).findByText("Break-even")).toBeTruthy();
-      expect(dialog.textContent).not.toMatch(/Profit|Loss/);
-    });
-
-    it("no cost known: no profit or loss line, the not-enough hint", async () => {
-      const { dialog } = await sheetWith(
-        { total: 10000, cost: 0, profit: null },
-        { keepParts: false },
-      );
-      expect(await within(dialog).findByText("Not enough to show")).toBeTruthy();
-      expect(dialog.textContent).not.toMatch(/Profit|Loss|Break-even/);
+      expect(await within(dialog).findByText("Work and parts")).toBeTruthy();
+      expect(dialog.textContent).not.toMatch(/Profit|Loss|Break-even|Not enough/);
     });
 
     it("a technician sees no money, profit or loss in the sheet", async () => {

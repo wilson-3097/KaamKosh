@@ -55,7 +55,7 @@ const tapSwitch = (hf) => {
 };
 const ACTION = {
   fontSize: "14px",
-  color: "var(--primary)",
+  color: "var(--primary-text)",
   textAlign: "left",
   padding: "0",
   textDecoration: "underline",
@@ -178,7 +178,7 @@ export function HandsFreeStatus({ style, fallback }) {
         className="kk-btn-reset"
         data-hands-retry=""
         onClick={() => (hf.retry ? hf.retry() : hf.set(true))}
-        style={{ ...style, color: "var(--primary)", padding: "0", width: "100%" }}
+        style={{ ...style, color: "var(--primary-text)", padding: "0", width: "100%" }}
       >
         {t(statusKey(hf))}
       </button>

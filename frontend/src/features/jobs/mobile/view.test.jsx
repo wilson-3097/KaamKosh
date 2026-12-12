@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { rowsFor } from "@/features/jobs/customerRows.tsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import GroupedList from "./GroupedList.tsx";
-import { JobsViewSwitch, OwedLine, useJobsView } from "./jobsView.tsx";
+import { JobsViewSwitch, useJobsView } from "./jobsView.tsx";
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -77,19 +77,38 @@ describe("jobs Cards / List", () => {
     expect(row(1).textContent).not.toMatch(/\bPending\b/);
   });
 
+  it("Cards: each job is its own card with a gap; List: one shared box", () => {
+    const { container } = show();
+    const card = (id) => row(id);
+    const cards = container.firstChild.firstChild; // the stack (the first child may be the switch)
+    expect(card(1).parentElement).toBe(card(2).parentElement);
+    expect(card(1).style.borderRadius).toBe("20px");
+    expect(card(1).style.border).toMatch(/oklch/);
+    expect(card(1).querySelector("[data-meter]")).not.toBeNull(); // an empty track: nothing paid yet
+    expect(card(1).querySelector("[data-meter] i").style.transform).toBe("scaleX(0)");
+    expect(card(2).querySelector("[data-meter] i").style.transform).toBe("scaleX(1)");
+    expect(card(1).parentElement.style.gap).toBe("10px");
+    expect(cards).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /List/ }));
+    expect(card(1).style.borderRadius).toBe("");
+    expect(card(1).parentElement.style.overflow).toBe("hidden");
+    expect(card(1).parentElement.style.border).toMatch(/oklch/);
+  });
+
   it("shows No bill yet, never ₹0, for a job with no bill", () => {
     show();
-    expect(within(row(3)).getByText("No bill yet")).toBeTruthy();
+    expect(within(row(3)).getByText("No bill")).toBeTruthy();
     expect(within(row(3)).getByRole("img", { name: "No bill yet" })).toBeTruthy();
     expect(row(3).textContent).not.toContain("₹0");
   });
 
-  it("List is compact: amount only, no line or meter; the choice is remembered", () => {
+  it("List is compact: amount and one line, no meter; the choice is remembered", () => {
     const first = show();
     fireEvent.click(screen.getByRole("radio", { name: /List/ }));
     expect(localStorage.getItem("kk.jobsView")).toBe("list");
     expect(row(1).textContent).toContain("₹1,500");
-    expect(row(1).textContent).not.toContain("due");
+    expect(row(1).textContent).toContain("₹1,500 due");
+    expect(row(3).textContent).not.toContain("₹0");
     expect(document.querySelector("[data-meter]")).toBeNull();
     first.unmount();
     show();
@@ -127,17 +146,5 @@ describe("jobs Cards / List", () => {
     );
     expect(screen.getByRole("img", { name: "2 jobs" })).toBeTruthy();
     expect(screen.getByText("₹3,000 due")).toBeTruthy();
-  });
-});
-
-describe("owed line", () => {
-  it("shows the figure and a read-out button", () => {
-    render(
-      <LanguageProvider initial="en">
-        <OwedLine total={2300} count={2} />
-      </LanguageProvider>,
-    );
-    expect(screen.getByText("₹2,300")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Read out what is owed" })).toBeTruthy();
   });
 });

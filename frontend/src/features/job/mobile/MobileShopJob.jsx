@@ -9,6 +9,7 @@ import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
+import { BackLink } from "@/components/ts/m/redesign/index.ts";
 import { useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import { jobContext } from "@/features/job/details/index.ts";
@@ -78,6 +79,7 @@ function JobBody({
   busyId,
   error,
   errorId,
+  back,
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -158,6 +160,8 @@ function JobBody({
       viewer={viewer}
       onBill={onBill}
       onRemoved={onRemoved}
+      back={back}
+      changes={<ChangesSection detail={detail} />}
       extras={
         <>
           {manager ? <ConfirmButton job={job} /> : null}
@@ -186,7 +190,6 @@ function JobBody({
               </JobRow>
             ) : null}
           </JobRows>
-          <ChangesSection detail={detail} />
         </>
       }
     />
@@ -317,12 +320,18 @@ export default function MobileShopJob() {
       </>
     ) : null;
 
+  const back = (
+    <BackLink to={fromHome ? "/home" : "/jobs"}>
+      {t(fromHome ? "nav.home" : "m.shop.back.jobs")}
+    </BackLink>
+  );
   let content;
   if (detail) {
     content = (
       <JobBody
         detail={detail}
         manager={manager}
+        back={back}
         busyId={busyId}
         error={target ? null : decide.error}
         errorId={errorId}
@@ -355,9 +364,11 @@ export default function MobileShopJob() {
       }
       overlay={overlay}
     >
-      <MBackLink to={fromHome ? "/home" : "/jobs"}>
-        {t(fromHome ? "nav.home" : "m.shop.back.jobs")}
-      </MBackLink>
+      {detail ? null : (
+        <MBackLink to={fromHome ? "/home" : "/jobs"}>
+          {t(fromHome ? "nav.home" : "m.shop.back.jobs")}
+        </MBackLink>
+      )}
       {content}
     </MobileShell>
   );

@@ -15,8 +15,12 @@ vi.mock("@/session/index.jsx", () => ({
 }));
 
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
+import { useReplyActions, useReplyLook } from "@/features/voice/shared.js";
+import { surfaceKind } from "@/features/voice/surface.js";
+import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import GapStatesGallery, { GAP_STATES } from "./GapStatesGallery.jsx";
+import PanelBody from "./PanelBody.jsx";
 import VoicePanel from "./VoicePanel.jsx";
 
 const show = (name, value, ui = <VoicePanel />) =>
@@ -32,21 +36,32 @@ const show = (name, value, ui = <VoicePanel />) =>
     </QueryClientProvider>,
   );
 
+// The cards the modal draws, on their own (the panel itself shows none).
+function Host() {
+  const voice = useVoice();
+  const look = useReplyLook("web");
+  const { onAction, onRow, onChip } = useReplyActions(look);
+  const kind = surfaceKind(voice);
+  return kind === null ? null : (
+    <PanelBody kind="reply" look={look} onAction={onAction} onRow={onRow} onChip={onChip} />
+  );
+}
+const showCard = (name, value) => show(name, value, <Host />);
+
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe("the read-back", () => {
-  it("draws the countdown, what was heard, the line and the two buttons", () => {
-    const { container } = show("held");
-    expect(screen.getByText("Saving in 4 s")).toBeTruthy();
-    expect(screen.getByText("Say “haan” to save now, “nahi” to cancel")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Saving in 4 s" })).toBeTruthy();
-    expect(container.querySelector('[data-part="heard-box"]')).not.toBeNull();
-    expect(screen.getByText("Job")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save now" })).toBeTruthy();
-    // The mic row and the keyboard hints stay.
-    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
+  it("draws the heard box, the read-back and the two buttons in the modal", () => {
+    show("held");
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("[data-voice-modal]")).not.toBeNull();
+    expect(document.querySelector('[data-part="heard-box"]')).not.toBeNull();
+    expect(document.querySelector('[data-part="readback"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: /Cancel/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Save now/ })).toBeTruthy();
+    // The mic row stays in the panel under the scrim.
+    expect(screen.getByRole("button", { name: "Speak", hidden: true })).toBeTruthy();
   });
 
   it("Save now and Cancel call the loop", () => {
@@ -68,19 +83,19 @@ describe("the read-back", () => {
     expect(screen.getByText("Cancelling…")).toBeTruthy();
   });
 
-  it("Escape does not close it", () => {
-    const voice = { dismiss: vi.fn() };
+  it("Escape cancels it, and never saves", () => {
+    const voice = { dismiss: vi.fn(), cancelHeld: vi.fn(), saveHeld: vi.fn() };
     show("held", voice);
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(voice.dismiss).not.toHaveBeenCalled();
-    expect(screen.getByText("Saving in 4 s")).toBeTruthy();
+    expect(voice.cancelHeld).toHaveBeenCalledTimes(1);
+    expect(voice.saveHeld).not.toHaveBeenCalled();
   });
 });
 
 describe("receipts", () => {
   it("draws the correction under the card, struck out, with the quiet note and the chips", () => {
     const voice = { submitText: vi.fn() };
-    const { container } = show("receipt_correction", voice);
+    const { container } = showCard("receipt_correction", voice);
     const changes = container.querySelector('[data-part="changes"]');
     expect(changes).not.toBeNull();
     expect(changes.querySelector("span[style*='line-through']")).not.toBeNull();
@@ -91,18 +106,18 @@ describe("receipts", () => {
   });
 
   it("draws what was heard with its legend", () => {
-    const { container } = show("heard_spans");
+    const { container } = showCard("heard_spans");
     expect(container.querySelector('[data-part="heard-box"]')).not.toBeNull();
     expect(screen.getByText("Customer")).toBeTruthy();
   });
 
   it("shows the unusual amount as a warning", () => {
-    const { container } = show("amount_unusual");
+    const { container } = showCard("amount_unusual");
     expect(container.querySelector('[data-part="warning"]')?.textContent).toMatch(/usual/i);
   });
 
   it("shows a discount as before and after in the card", () => {
-    const { container } = show("discount");
+    const { container } = showCard("discount");
     const card = container.querySelector("[data-reply='discount']");
     expect(card.querySelector("s")).not.toBeNull();
     expect(container.querySelector('[data-part="changes"]')).toBeNull();
@@ -110,7 +125,7 @@ describe("receipts", () => {
 
   it("Add again sends the repeat sentence", () => {
     const voice = { submitText: vi.fn() };
-    show("repeat_payment", voice);
+    showCard("repeat_payment", voice);
     fireEvent.click(screen.getByRole("button", { name: "Add again" }));
     expect(voice.submitText).toHaveBeenCalledTimes(1);
   });
@@ -121,11 +136,11 @@ describe("receipts", () => {
       ["held-gave_up", "Could not save"],
       ["held-drifted", "Not saved"],
     ]) {
-      show(name);
+      showCard(name);
       expect(screen.getByText(title)).toBeTruthy();
       cleanup();
     }
-    show("held-no_answer");
+    showCard("held-no_answer");
     expect(screen.getByText(/Saved after you did not answer/)).toBeTruthy();
   });
 });
@@ -157,7 +172,7 @@ describe("the language", () => {
   });
 
   it("draws Kannada heard with no English-only note", () => {
-    const { container } = show("lang_heard");
+    const { container } = showCard("lang_heard");
     expect(screen.getByText("Heard")).toBeTruthy();
     expect(container.querySelector('[data-part="reply-note"]')).toBeNull();
   });

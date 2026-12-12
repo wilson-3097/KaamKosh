@@ -7,13 +7,11 @@ import { lazy, Suspense, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
-import { EmptyHint, SectionHead } from "@/components/ts/m/redesign/index.ts";
+import { BackLink, EmptyHint, Paper } from "@/components/ts/m/redesign/index.ts";
 import { useCustomer, useJob } from "@/data/queries.js";
 import { changeRows } from "@/features/job/changeLog.js";
-import { Ico } from "@/features/job/details/Ico.tsx";
 import { jobContext } from "@/features/job/details/index.ts";
-import { ChangesCard } from "@/features/job/mobile/JobFormParts.jsx";
-import { JobRow, JobRows, RowCount } from "@/features/job/mobile/JobRows.jsx";
+import { ChangesSection } from "@/features/job/mobile/ChangesSection.tsx";
 import MobileJobDetails from "@/features/job/mobile/MobileJobDetails.tsx";
 import { LoadFailed, LoadingBlocks } from "@/features/jobs/mobile/soloParts.jsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
@@ -21,7 +19,7 @@ import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { BulkConfirm } from "../BulkConfirm.tsx";
-import { CustomerHead, subLine } from "../list/CustomerHead.tsx";
+import { subLine } from "../list/CustomerHead.tsx";
 import { JobList } from "../list/JobList.tsx";
 import { SelectBar } from "../list/SelectBar.tsx";
 import { UndoToast } from "../list/UndoToast.tsx";
@@ -29,15 +27,7 @@ import { useBulkDelete } from "../list/useBulkDelete.ts";
 import { UndoStrip } from "../SelectedJobCard.jsx";
 import { useMarkReceived } from "../useMarkReceived.js";
 import { remindJob } from "../view.js";
-import {
-  ActionTiles,
-  CustomerHeader,
-  CustomerSummary,
-  JobTimeline,
-  jobsSay,
-  MonthChart,
-} from "./CustomerSections.tsx";
-import { heroMoney } from "./heroData.ts";
+import { CustomerHeader, CustomerSummary, JobTimeline, MonthChart } from "./CustomerSections.tsx";
 import { JobSheet } from "./JobSheet.tsx";
 import "../list/styles.js";
 
@@ -112,16 +102,7 @@ export default function MobileCustomer() {
         key={open.id}
         jobId={open.id}
         owner={owner}
-        head={
-          <CustomerHead
-            className="cj-mhead"
-            name={name}
-            phone={customer.phone}
-            sub={sub}
-            size={36}
-          />
-        }
-        back={<MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>}
+        back={<BackLink to="/jobs">{name}</BackLink>}
         bill={bill?.kind ?? null}
         setBill={(kind) => setBill(kind ? { kind, id: open.id } : null)}
         toast={toast}
@@ -160,7 +141,6 @@ export default function MobileCustomer() {
     </>
   );
   const aim = remindJob(jobs);
-  const money = heroMoney(jobs);
   const sendJob = bill?.id ?? aim?.id ?? 0;
   const overlay = (
     <>
@@ -186,106 +166,91 @@ export default function MobileCustomer() {
     </>
   );
   const openJob = (job) => setParams({ job: String(job.id) }, { state: { sheet: true } });
-  const sectionHead = (title, say, extra) => (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <SectionHead title={title} speakText={say} speakLabel={t("rd.customer.read")} />
-      </div>
-      {extra}
-    </div>
+  const onPay = () => {
+    if (!aim) return;
+    // Part paid: marking would take the whole bill and one Undo may undo another change, so ask on the job page.
+    if (Number(aim.paid) > 0) openJob(aim);
+    else received.mark(aim);
+  };
+  const head = (
+    <>
+      <BackLink to="/jobs">{t("nav.jobs")}</BackLink>
+      <CustomerHeader name={name} phone={customer.phone} sub={sub} jobs={jobs} owner={owner} />
+      {jobs.length > 0 ? (
+        <CustomerSummary
+          name={name}
+          jobs={jobs}
+          owner={owner}
+          busy={received.busy}
+          onPay={onPay}
+          onRemind={() => setBill({ kind: "remind", id: aim?.id })}
+          onShare={() => setBill({ kind: "bill", id: aim?.id })}
+          select={
+            bulk.allowed
+              ? {
+                  pressed: bulk.selecting,
+                  onToggle: () => (bulk.selecting ? bulk.cancel() : bulk.start()),
+                }
+              : null
+          }
+        />
+      ) : null}
+    </>
   );
   return (
     <MobileShell body={BODY} footer={footer} overlay={overlay}>
-      <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-      <CustomerHeader
-        name={name}
-        phone={customer.phone}
-        sub={sub}
-        jobs={jobs}
-        owner={owner}
-        onRemind={() => setBill({ kind: "remind", id: aim?.id })}
-      />
-      {owner && money.billed > 0 ? <CustomerSummary name={name} jobs={jobs} /> : null}
-      {sectionHead(
-        t("rd.customer.jobs"),
-        jobs.length ? jobsSay(t, lang, jobs, owner) : undefined,
-        bulk.allowed && jobs.length ? (
-          <button
-            type="button"
-            className="jd-ic"
-            aria-label={t("cp.select")}
-            title={t("cp.select")}
-            aria-pressed={bulk.selecting}
-            onClick={() => (bulk.selecting ? bulk.cancel() : bulk.start())}
-          >
-            <Ico name="chk" />
-          </button>
-        ) : null,
-      )}
-      {jobs.length === 0 ? (
-        <>
-          <EmptyHint
-            icon={<Icon name="package" size={22} strokeWidth={2} />}
-            title={t("cp.empty", { name })}
-            hint={t("cp.emptyNote")}
-            sayPhrase={t("rd.customer.noJobsSay", { name })}
-          />
-          <button type="button" className="jd-btn pri" onClick={() => navigate("/jobs")}>
-            {t("cp.emptyBack")}
-          </button>
-        </>
-      ) : (
-        <>
-          {owner ? (
-            <ActionTiles
-              name={name}
-              owed={money.owed > 0}
-              busy={received.busy}
-              onPay={() => {
-                if (!aim) return;
-                // Part paid: marking would take the whole bill and one Undo may undo another change, so ask on the job page.
-                if (Number(aim.paid) > 0) openJob(aim);
-                else received.mark(aim);
-              }}
-              onBill={() => setBill({ kind: "bill", id: aim?.id })}
+      <Paper head={head} pad="0 18px 24px">
+        {jobs.length === 0 ? (
+          <>
+            <EmptyHint
+              icon={<Icon name="package" size={22} strokeWidth={2} />}
+              title={t("cp.empty", { name })}
+              hint={t("cp.emptyNote")}
+              sayPhrase={t("rd.customer.noJobsSay", { name })}
             />
-          ) : null}
-          {received.failed ? <p role="alert">{t("r3.customer.markFailed")}</p> : null}
-          {bulk.selecting ? (
-            <div className="cj-mlist cj-sel">
-              <JobList
+            <button type="button" className="jd-btn pri" onClick={() => navigate("/jobs")}>
+              {t("cp.emptyBack")}
+            </button>
+          </>
+        ) : (
+          <>
+            {received.failed ? <p role="alert">{t("r3.customer.markFailed")}</p> : null}
+            {bulk.selecting ? (
+              <div className="cj-mlist cj-sel">
+                <JobList
+                  jobs={jobs}
+                  current={null}
+                  selecting
+                  selected={bulk.selected}
+                  leaving={bulk.leaving}
+                  arrived={bulk.arrived}
+                  money={owner}
+                  amounts
+                  label={t("cp.list", { name })}
+                  onOpen={() => {}}
+                  onToggle={(job) => bulk.toggle(job.id)}
+                />
+              </div>
+            ) : (
+              <JobTimeline
                 jobs={jobs}
-                current={null}
-                selecting
-                selected={bulk.selected}
-                leaving={bulk.leaving}
-                arrived={bulk.arrived}
-                money={owner}
-                amounts
+                owner={owner}
                 label={t("cp.list", { name })}
-                onOpen={() => {}}
-                onToggle={(job) => bulk.toggle(job.id)}
+                onOpen={openJob}
+                onHold={bulk.allowed ? (job) => bulk.start(job.id) : undefined}
               />
-            </div>
-          ) : (
-            <JobTimeline
-              jobs={jobs}
-              owner={owner}
-              label={t("cp.list", { name })}
-              onOpen={openJob}
-              onHold={bulk.allowed ? (job) => bulk.start(job.id) : undefined}
-            />
-          )}
-          {owner ? <MonthChart jobs={jobs} name={name} /> : null}
-        </>
-      )}
-      <BulkConfirm bulk={bulk} name={name} />
+            )}
+            {owner ? <MonthChart jobs={jobs} name={name} /> : null}
+          </>
+        )}
+        <BulkConfirm bulk={bulk} name={name} />
+      </Paper>
     </MobileShell>
   );
 }
 
 /** One open job: the shared phone job details under a back link and the small customer header; the dock speaks to this job. */
-function OpenJob({ jobId, owner, head, back, bill, setBill, toast }) {
+function OpenJob({ jobId, owner, back, bill, setBill, toast }) {
   const t = useT();
   const { lang } = useLang();
   const query = useJob(jobId);
@@ -325,27 +290,13 @@ function OpenJob({ jobId, owner, head, back, bill, setBill, toast }) {
         </Suspense>
       }
     >
-      {back}
-      {head}
       <MobileJobDetails
         detail={detail}
         viewer={{ money: owner, solo: true }}
+        back={back}
         onBill={setBill}
         onRemoved={() => null}
-        extras={
-          changes.length > 0 ? (
-            <JobRows>
-              <JobRow
-                name="changes"
-                icon="history"
-                label={t("gap.pm.changes")}
-                side={<RowCount n={changes.length} />}
-              >
-                <ChangesCard detail={detail} />
-              </JobRow>
-            </JobRows>
-          ) : null
-        }
+        changes={changes.length > 0 ? <ChangesSection detail={detail} /> : null}
       />
     </MobileShell>
   );

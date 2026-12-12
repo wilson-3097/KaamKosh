@@ -32,7 +32,11 @@ export const helveticaMeasure: Measure = (text, size, bold) =>
   [...latin(text)].reduce((n, c) => n + em(c) * size * (bold ? 1.06 : 1), 0);
 
 /** Helvetica has no rupee sign and no Indian scripts: Rs, and "?" for the rest. */
-const latin = (s: string) => s.replace(/₹/g, "Rs ").replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
+const latin = (s: string) =>
+  s
+    .replace(/₹/g, "Rs ")
+    .replace(/…/g, "...")
+    .replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
 
 function canvasOf(): CanvasRenderingContext2D | null {
   try {
@@ -102,10 +106,28 @@ export async function paintJpeg(ops: Op[]): Promise<Uint8Array | null> {
       ctx.fillText(o.text, o.x, o.y);
     }
   }
-  const url = canvas.toDataURL("image/jpeg", 0.92);
-  const raw = atob(url.slice(url.indexOf(",") + 1));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  // an empty or failed picture falls back to the Helvetica page instead of a blank one
+  try {
+    const url = canvas.toDataURL("image/jpeg", 0.92);
+    if (!url.startsWith("data:image/jpeg")) return null;
+    const raw = atob(url.slice(url.indexOf(",") + 1));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
 }
+
+/** Waits for the faces the bill uses, so measuring and drawing agree. No-op without a document. */
+export async function loadFaces(sample: string): Promise<void> {
+  try {
+    await Promise.all([400, 700].map((w) => document.fonts?.load?.(`${w} 12px ${FAMILY}`, sample)));
+  } catch {
+    /* the system font stands in */
+  }
+}
+
+/** The text as Latin-1 bytes: a WinAnsi string must not be written as UTF-8. */
+const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 
 const rgb = (hex: string) =>
   [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
@@ -156,7 +178,8 @@ export function buildPdf(pages: PageArt[], measure: Measure = helveticaMeasure):
     add(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${image} >> /Contents ${base + 1} 0 R >>`,
     );
-    add(`<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream`);
+    const bytes = latin1(content);
+    add(`<< /Length ${bytes.length} >>\nstream\n`, bytes, "endstream");
     if (p.jpeg)
       add(
         `<< /Type /XObject /Subtype /Image /Width ${PAGE_W * SCALE} /Height ${PAGE_H * SCALE} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`,

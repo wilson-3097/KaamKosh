@@ -99,3 +99,15 @@ describe("the PDF file", () => {
     expect(text).toContain("/Im0 Do");
   });
 });
+
+describe("a big balance", () => {
+  it("does not run into its label: the amount goes on its own line", () => {
+    const big = { ...detail, job: { ...detail.job, total: 150000, paid: 0, due_amount: 150000 } };
+    const ops = billOps(billModel(big, "Wiring", who, t), helveticaMeasure)
+      .flat()
+      .filter((o): o is Extract<Op, { k: "text" }> => o.k === "text");
+    const amount = ops.find((o) => o.size === 16 && /1,50,000/.test(o.text));
+    const label = ops.find((o) => o.size === 16 && o !== amount);
+    expect(amount && label && amount.y > label.y).toBe(true);
+  });
+});

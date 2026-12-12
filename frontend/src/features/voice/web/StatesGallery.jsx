@@ -91,7 +91,7 @@ export default function StatesGallery() {
               <div key={state} data-state={state} style={STATE}>
                 <span style={CAPTION}>{caption}</span>
                 <StaticVoice name={preview}>
-                  <VoicePanel screen="jobs" context={context ?? null} />
+                  <VoicePanel screen="jobs" context={context ?? null} modal={false} />
                 </StaticVoice>
               </div>
             ))}
