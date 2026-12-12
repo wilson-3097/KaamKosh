@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { quietLevel, speechLevel, start } from "./recorder.js";
 
+// The page's shared context: none by default (each test makes its own), one in the test that reuses it.
+let shared = null;
+vi.mock("@/speech/earcon.ts", () => ({ sharedAudioContext: () => shared }));
+
 // What the fake room sounds like now, on the meter's scale (level = rms x 4).
 let room = 0;
 let made;
@@ -68,6 +72,7 @@ beforeEach(() => {
   contexts = [];
   hangStop = false;
   edge = false;
+  shared = null;
   FakeContext.state = "running";
   tracks = [{ stop: vi.fn() }];
   window.MediaRecorder = FakeRecorder;
@@ -104,6 +109,19 @@ describe("recorder: when a turn ends", () => {
     expect(clip.durationMs).toBeGreaterThan(2500);
     expect(tracks[0].stop).toHaveBeenCalled();
     expect(contexts[0].closed).toBe(true);
+  });
+
+  it("measures on the page's shared (tap-unlocked) context and leaves it open", async () => {
+    shared = new FakeContext();
+    const listening = start();
+    await run(500);
+    room = 0.4;
+    await run(600);
+    room = 0.01;
+    await run(2500);
+    await listening.result;
+    expect(contexts).toEqual([shared]);
+    expect(shared.closed).toBe(false);
   });
 
   it("counts a quiet voice that is above the floor", async () => {

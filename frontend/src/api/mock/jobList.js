@@ -168,6 +168,7 @@ export function jobList(db, shop, at, filters) {
         return false;
       }
     }
+    if (f.bill === "none" && job.total > 0) return false;
     if (f.customer_id !== undefined && job.customer_id !== f.customer_id) return false;
     if (from && (istDay(job.at) < from || istDay(job.at) > to)) return false;
     if (f.min_amount !== undefined && job.total < f.min_amount) return false;

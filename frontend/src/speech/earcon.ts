@@ -31,6 +31,11 @@ function context(): AudioContext | null {
   return ctx;
 }
 
+/** The page's one AudioContext, unlocked by the first tap: the recorder measures levels on it, so a mic opened with no tap still reads. */
+export function sharedAudioContext(): AudioContext | null {
+  return context();
+}
+
 /**
  * Wake the audio context: call it inside a tap or key. Resolves true only once the context is really "running"
  * (it stays suspended until the page has had a user activation), false where WebAudio is missing or refused.

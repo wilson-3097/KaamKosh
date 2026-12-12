@@ -124,7 +124,7 @@ export function registerJobs(app: FastifyInstance, deps: Deps, authHook: AuthHoo
     if (tech) {
       // a money order or a money filter would tell a technician what each job billed and what was paid
       filter.sort = "newest";
-      filter.minAmount = filter.maxAmount = filter.payment = null;
+      filter.minAmount = filter.maxAmount = filter.payment = filter.bill = null;
     }
     const shop = scoped(req.auth.shopId);
     // a technician's list, counts and search all cover only the jobs they are involved in

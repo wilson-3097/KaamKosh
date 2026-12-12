@@ -113,7 +113,13 @@ const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser
 const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
 const FOLLOW_MAX = 2; // follow-up listens in a row after one thing the person did, then the buttons stay
 const FOLLOW_SILENCE_MS = 6000; // no speech this long ends a follow-up listen, the screen as it was
-const FOLLOW_MISSES = new Set(["not_heard", "not_understood", "network"]); // replies after which the mic reopens by itself
+const FOLLOW_MISSES = new Set([
+  "not_heard",
+  "not_understood",
+  "network",
+  "no_amount",
+  "two_amounts",
+]); // replies after which the mic reopens by itself
 
 const LOCAL_LINES = {
   network: "reply.network",
@@ -1045,6 +1051,7 @@ export function VoiceProvider({
             setTurnVia(options.via ?? "tap");
             setHandsTurnOn(true);
           }
+          if (follow) navigator.vibrate?.(60); // the mic is open: felt as well as heard
           setPartial("");
           heardSoFar.current = "";
           dispatch({ type: "listen" });
@@ -1997,8 +2004,10 @@ export function VoiceProvider({
     if (!followWanted || audible || rbState === "preparing" || rbState === "blocked") return;
     if (!signedIn || !pageVisible || state.micBlocked || micHeldNow || !engineKind) return;
     if (followCount.current >= FOLLOW_MAX) return;
-    // Hands-free already listens for "haan" / "nahi" / a change while a read-back waits: it asks for the recorder itself.
-    if (heldWaiting && handsMode === "cancel" && !followForced.current) return;
+    // Hands-free with the browser's own words (no recorder) already hears "haan" / "nahi" / a change while a read-back waits.
+    // With the recorder its words are not trusted and a change said into it would be said twice: open the recorder here.
+    if (heldWaiting && handsMode === "cancel" && !followForced.current && engineKind !== "recorder")
+      return;
     let on = true;
     const sounding = () => {
       const voice = live.current.speech;
@@ -2027,6 +2036,11 @@ export function VoiceProvider({
         };
         followCount.current += 1;
         followForced.current = false;
+        // A short tone first (replies are spoken, a label alone is missed), the mic opens after it, never under it.
+        if (live.current.speech.cue?.("wake")) {
+          await wait(CUE_MS);
+          if (!on || sounding() || session.current) return;
+        }
         open(live.current.engineKind, { follow: followWanted });
       } finally {
         prompting.current = false;

@@ -20,6 +20,7 @@ import { registerSay } from "./routes/say.ts";
 import { registerSignup } from "./routes/signup.ts";
 import { registerSttStream } from "./routes/sttStream.ts";
 import { registerTts } from "./routes/tts.ts";
+import { registerWebHome } from "./routes/webHome.ts";
 import { registerWords } from "./routes/words.ts";
 import { registerWork } from "./routes/work.ts";
 import type { OpenSocket, StreamLimits } from "./sttStream.ts";
@@ -197,6 +198,7 @@ export function buildApp(
   const { authHook, authOf, daySignup } = registerAuth(app, deps);
   registerSignup(app, deps, daySignup);
   registerJobs(app, deps, authHook);
+  registerWebHome(app, deps, authHook);
   registerHisaab(app, deps, authHook);
   registerWork(app, deps, authHook);
   registerAssist(app, deps, authHook);

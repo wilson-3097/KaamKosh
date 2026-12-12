@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buzz } from "@/lib/haptic.ts";
 
-const SHOWN_MS = 2000;
+const SHOWN_MS = 1500;
 
 /** Put text on the clipboard; the old way when the new one is missing or refused. */
 export async function copyText(text) {
@@ -36,7 +37,7 @@ export function passportAddress(token) {
 /**
  * Share the public page: the phone's share sheet when there is one, else copy the address,
  * and when that is refused too, open the page.
- * Returns `{ share(), copy(), copied }`; `copied` is true for 2 seconds after a copy.
+ * Returns `{ share(), copy(), copied }`; `copied` is true for 1.5 seconds after a copy.
  * copy(): copies the address only, never opens the share sheet (the web "Copy link" button).
  */
 export function useShareLink(token, title) {
@@ -47,6 +48,7 @@ export function useShareLink(token, title) {
 
   const showCopied = useCallback(() => {
     setCopied(true);
+    buzz(15);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), SHOWN_MS);
   }, []);

@@ -123,7 +123,7 @@ describe("WebLogin", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Wrong code. Check it and try again.",
     );
-    expect(digit(6).value).toBe("5");
+    expect(digit(6).value).toBe(""); // a wrong code clears the boxes
     expect(digit(1).getAttribute("aria-invalid")).toBe("true");
     fireEvent.change(digit(1), { target: { value: "7" } });
     expect(digit(1).value).toBe("7");

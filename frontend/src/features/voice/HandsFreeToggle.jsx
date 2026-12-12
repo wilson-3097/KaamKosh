@@ -1,12 +1,13 @@
 // The Hands-free switch of the voice area, on the phone dock (light) and the web panel (dark): on, the app
 // listens for "Hey KaamKosh" and takes the next sentence with no tap. Draws nothing where the voice context
 // has no hands-free (a screen without a voice loop).
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HelpBulb } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { handsNeedsAction, handsStatusKey } from "@/features/voice/handsWords.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
+import { buzz } from "@/lib/haptic.ts";
 
 const TONES = {
   light: { ink: "var(--ink)", muted: "var(--ink-muted)", off: "var(--line-strong)" },
@@ -32,26 +33,28 @@ const TRACK = {
 const KNOB = {
   position: "absolute",
   top: "3px",
+  left: "3px",
   width: "18px",
   height: "18px",
   borderRadius: "999px",
   background: "#ffffff",
-  transition: "left 0.15s",
 };
 const DOT = { flex: "none", width: "8px", height: "8px", borderRadius: "999px" };
 
 const statusKey = handsStatusKey;
 // True while the browser really listens for the wake phrase.
-const isLive = (hf) =>
+export const isLive = (hf) =>
   hf.on &&
   hf.available &&
   (hf.state ? hf.state === "listening" : hf.mode === "wake" && hf.listening);
 // The switch's tap: while it is on and needs something (the microphone, a retry) it tries again; it never switches off then.
 // A blocked mic or a dead listener cannot be fixed by a retry here: the tap then switches off.
-const tapSwitch = (hf) => {
+export const tapSwitch = (hf) => {
   const retryable =
     hf.on && hf.retry && handsNeedsAction(hf) && (hf.state !== "error" || hf.available);
-  return retryable ? hf.retry() : hf.set(!hf.on);
+  if (retryable) return hf.retry();
+  buzz(hf.on ? 8 : [12, 30, 18]); // a light buzz when the switch lands
+  return hf.set(!hf.on);
 };
 const ACTION = {
   fontSize: "14px",
@@ -122,6 +125,7 @@ const CORNER_DOT = { ...DOT, position: "absolute", top: "6px", right: "6px" };
 function CompactToggle({ hf, t }) {
   const on = hf.on;
   const live = isLive(hf);
+  const [bump, setBump] = useState(false);
   return (
     <button
       type="button"
@@ -130,10 +134,14 @@ function CompactToggle({ hf, t }) {
       aria-label={t("voice.hf.label")}
       title={`${t("voice.hf.label")}: ${t(statusKey(hf))}`}
       disabled={!hf.available && !hf.on}
-      onClick={() => tapSwitch(hf)}
+      onClick={() => {
+        setBump(true);
+        tapSwitch(hf);
+      }}
+      onAnimationEnd={() => setBump(false)}
       data-hands-free=""
       data-hands-state={hf.state}
-      className="kk-btn-reset"
+      className={bump ? "kk-btn-reset kk-bump" : "kk-btn-reset"}
       style={{
         ...ROUND,
         border: on ? "1px solid var(--primary-line)" : "1px solid var(--line)",
@@ -237,7 +245,10 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
           cursor: hf.available || hf.on ? "pointer" : "not-allowed",
         }}
       >
-        <span style={{ ...KNOB, left: hf.on ? "19px" : "3px" }} />
+        <span
+          className="kk-spring"
+          style={{ ...KNOB, transform: hf.on ? "translateX(16px)" : "none" }}
+        />
       </button>
       <span style={{ fontSize: "14px", fontWeight: "600", color: c.ink }}>
         {t("voice.hf.label")}

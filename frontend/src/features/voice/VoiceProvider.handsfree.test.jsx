@@ -812,21 +812,19 @@ describe("hands-free", () => {
       await act(async () => {
         await later(450);
       });
-      const waiting = wakes.at(-1);
-      expect(waiting.opts.mode).toBe("cancel");
-      const before = wakes.length;
-      await act(async () => {
-        waiting.opts.onConfirm();
-        await later(0);
-      });
-      expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+      // With the recorder the mic reopens by itself for the answer (no tap, no second sentence for the browser's ears).
       await act(async () => {
         await later(900);
       });
-      expect(wakes.length).toBeGreaterThan(before); // a new listener, the old one was one-shot
-      expect(wakes.at(-1).opts.mode).toBe("wake");
-      act(() => wakes.at(-1).opts.onStart());
-      expect(hook.result.current.handsFree.state).toBe("listening");
+      expect(recs).toHaveLength(2);
+      act(() => recs[1].opts.onStart());
+      expect(hook.result.current.follow).toBe("correct");
+      await act(async () => {
+        recs[1].finish();
+        await later(0);
+      });
+      await flush();
+      expect(apiMock.say).toHaveBeenCalledTimes(2); // the spoken answer went to the server as the next turn
     });
 
     it("the wake listener waits for the permission probe, and a dismissed prompt is a retryable error with the switch still enabled", async () => {
@@ -1119,7 +1117,7 @@ describe("hands-free", () => {
       expect(recs).toHaveLength(1);
     });
 
-    it("a spoken change while the read-back waits, with the recorder: the draft stays held, nothing is cancelled or sent, and the recorder opens by itself", async () => {
+    it("a spoken change while the read-back waits, with the recorder: the recorder opens by itself, the draft stays held, nothing is cancelled or sent", async () => {
       const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
       said(speech);
       apiMock.say.mockResolvedValue(HELD);
@@ -1138,13 +1136,8 @@ describe("hands-free", () => {
       await act(async () => {
         await later(450);
       });
-      const waiting = wakes.at(-1);
-      expect(waiting.opts.mode).toBe("cancel");
-      expect(recs).toHaveLength(1); // the wake listener has the mic: no second one under it
+      // The recorder opens straight away for a spoken change: the person speaks once, to the one that records.
       apiMock.say.mockClear();
-      await act(async () => {
-        await waiting.opts.onEdit("nahi 600");
-      });
       await act(async () => {
         await later(900);
       });

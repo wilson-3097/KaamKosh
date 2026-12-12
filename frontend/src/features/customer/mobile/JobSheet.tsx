@@ -142,7 +142,7 @@ export function JobSheet({
     pickField(lang, row as never, "customer") || pickField(lang, detail?.job ?? {}, "customer");
   const state = stateText(t, row, owner);
   const titleId = `rd-b-title-${row.id}`;
-  const asking = m.left > 0 && pay;
+  const asking = pay;
   const owing = owner && m.billed && m.left > 0;
 
   // the sheet springs up (reduced motion: it just appears)
@@ -325,7 +325,7 @@ export function JobSheet({
           }}
         >
           {asking ? (
-            <PayAsk id="rd-b-pay" pay={pay} setPay={setPay} onSave={savePay} />
+            <PayAsk id="rd-b-pay" pay={pay} setPay={setPay} onSave={savePay} due={m.left} />
           ) : owner && !m.billed ? (
             <button type="button" style={MAIN} onClick={() => startListening()}>
               <Icon name="mic" size={20} strokeWidth={2.25} style={undefined} />

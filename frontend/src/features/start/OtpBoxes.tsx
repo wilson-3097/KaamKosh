@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef } from "react";
+import { buzz } from "@/lib/haptic.ts";
 
 export interface OtpBoxesProps {
   /** The digits so far (at most `length`). */
@@ -55,8 +56,11 @@ export function OtpBoxes({
   useEffect(() => {
     if (autoFocus) boxes.current[0]?.focus();
   }, [autoFocus]);
+  // A wrong code: buzz, and the parent has cleared the boxes, so start again from the first one.
   useEffect(() => {
-    if (invalid) boxes.current[0]?.select();
+    if (!invalid) return;
+    buzz([30, 40, 30]);
+    boxes.current[0]?.focus();
   }, [invalid]);
 
   const focusAt = (i: number) => boxes.current[Math.max(0, Math.min(i, length - 1))]?.focus();
@@ -103,7 +107,7 @@ export function OtpBoxes({
   };
 
   return (
-    <div style={ROW}>
+    <div style={ROW} className={invalid ? "kk-shake" : undefined}>
       {Array.from({ length }, (_, i) => (
         <input
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed boxes

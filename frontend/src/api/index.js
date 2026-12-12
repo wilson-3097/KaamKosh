@@ -285,6 +285,12 @@ export const api = {
   undo: (target) => call("undo", target ? [target] : [], true),
   /** @returns {Promise<import("./types.js").ManagerSummary | import("./types.js").SoloSummary>} */
   summary: () => call("summary", []),
+  /** @returns {Promise<import("./types.js").HomeDay>} */
+  homeDay: () => call("homeDay", []),
+  /** @returns {Promise<import("./types.js").TechHome>} */
+  meHome: () => call("meHome", []),
+  /** @returns {Promise<import("./types.js").TechRequests>} */
+  meRequests: () => call("meRequests", []),
   /** @returns {Promise<import("./types.js").SayResponse>} */
   confirmAll: () => call("confirmAll", [], true),
   /** @returns {Promise<import("./types.js").SayResponse>} */

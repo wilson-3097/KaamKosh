@@ -49,6 +49,7 @@ const MAX_Q = 100;
  * @property {number} [min_amount] rupees
  * @property {number} [max_amount] rupees
  * @property {boolean} [repeat] true: repeat customers only; false: first-time only
+ * @property {"none"} [bill] "none": jobs with no bill said yet (total 0)
  * @property {boolean} [confirmed] true: confirmed; false: waiting for the manager's OK
  * @property {"newest"|"oldest"|"amount_high"|"amount_low"|"due_high"|"profit_high"|"profit_low"} [sort]
  */
@@ -88,6 +89,7 @@ export function cleanFilters(input = {}) {
   for (const key of ["min_amount", "max_amount"]) {
     if (!blank(f[key]) && WHOLE.test(String(f[key]))) out[key] = Number(f[key]);
   }
+  if (f.bill === "none") out.bill = "none";
   if (f.repeat === true || f.repeat === "1" || f.repeat === 1) out.repeat = true;
   else if (f.repeat === false || f.repeat === "0" || f.repeat === 0) out.repeat = false;
   if (f.confirmed === true || f.confirmed === "1" || f.confirmed === 1) out.confirmed = true;
@@ -117,6 +119,7 @@ export function filterQuery(filters = {}) {
     "min_amount",
     "max_amount",
     "repeat",
+    "bill",
     "confirmed",
     "sort",
   ]) {

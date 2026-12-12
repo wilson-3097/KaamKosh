@@ -1603,4 +1603,10 @@ export default {
   "start.smsFailed": "SMS পাঠানো গেল না। এক মিনিট পরে আবার চেষ্টা করুন।",
   "start.smsProvider": "SMS একটি মেসেজিং প্রদানকারীর মাধ্যমে আসে।",
   "r3.login.sentSms": "{phone} নম্বরে SMS দিয়ে কোড পাঠিয়েছি",
+  "mi.pay.save": "পেমেন্ট সেভ করুন",
+  "mi.pay.empty": "যত টাকা পেয়েছেন তা লিখুন।",
+  "mi.pay.tooHigh": "এটি বাকি {due} এর চেয়ে বেশি।",
+  "mi.del.hold": "কাজ মুছতে চেপে ধরে রাখুন",
+  "mi.del.holding": "ধরে রাখুন। ছেড়ে দিলে থেমে যাবে।",
+  "mi.del.now": "এখনই মুছুন",
 };

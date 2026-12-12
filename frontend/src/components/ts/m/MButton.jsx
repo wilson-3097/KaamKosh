@@ -86,7 +86,7 @@ const START = { justifyContent: "flex-start" };
 
 /**
  * MButton({ variant: "primary"|"secondary"|"ghost", size: "56"|"48"|"40", flex, align: "center"|"start",
- * icon, to, state, as, busy, disabled, type, style, children, ...rest }).
+ * icon, to, state, as, busy, disabled, type, style, className, children, ...rest }).
  * A <button type="button"> by default; with `to` a router Link; with `as` that element (as="a" href).
  * `ghost` is always 48 high. `icon` is an icon name, drawn 20px before the label.
  * `busy` and `disabled` both stop the tap; `busy` also says aria-busy.
@@ -104,6 +104,7 @@ export function MButton({
   disabled = false,
   type = "button",
   style,
+  className,
   onClick,
   children,
   ...rest
@@ -161,7 +162,7 @@ export function MButton({
       {...rest}
       {...marks}
       type={type}
-      className={`kk-btn-reset ${stateClass}`}
+      className={`kk-btn-reset ${stateClass}${className ? ` ${className}` : ""}`}
       style={{ textAlign: "center", ...merged }}
       disabled={off}
       aria-busy={busy ? "true" : undefined}

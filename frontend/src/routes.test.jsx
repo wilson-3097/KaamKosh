@@ -77,7 +77,7 @@ vi.mock("@/features/job/web/WebShopJob.jsx", () => ({ default: () => "WebShopJob
 vi.mock("@/features/job/web/WebSoloJob.jsx", () => ({ default: () => "WebSoloJob" }));
 vi.mock("@/features/pending/mobile/MobilePending.jsx", () => ({ default: () => "MobilePending" }));
 vi.mock("@/features/home/mobile/MobileHome.jsx", () => ({ default: () => "MobileHome" }));
-vi.mock("@/features/home/web/WebHome.jsx", () => ({ default: () => "WebHome" }));
+vi.mock("@/features/home/roles/ManagerWebHome.tsx", () => ({ default: () => "WebHome" }));
 vi.mock("@/features/home/mobile/MobileTileList.jsx", () => ({ default: () => "MobileTileList" }));
 vi.mock("@/features/hisaab/mobile/MobileHisaab.jsx", () => ({ default: () => "MobileHisaab" }));
 vi.mock("@/features/hisaab/web/WebHisaab.jsx", () => ({ default: () => "WebHisaab" }));
@@ -516,6 +516,14 @@ describe("sections", () => {
     expect(keys(null)).toEqual(["jobs"]);
     expect(keys(person("solo", []))).toEqual(["home", "jobs", "customers"]);
     expect(keys(person("manager", ["my_work"]))).toEqual(["jobs", "mywork"]);
+  });
+
+  it("gives a technician a Home on the web only", () => {
+    expect(sectionsFor(person("technician"), true).map((item) => item.key)).toEqual([
+      "home",
+      "jobs",
+      "mywork",
+    ]);
   });
 
   it("shows these in the nav", () => {

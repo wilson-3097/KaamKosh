@@ -9,6 +9,7 @@ export const KEYS = {
   jobsFiltered: (filters) => ["jobs", filterKey(filters)],
   job: (id) => ["job", id],
   summary: ["summary"],
+  homeDay: ["homeDay"],
   mywork: ["mywork"],
   passport: (token) => ["passport", token],
   hisaab: (month, span) =>

@@ -36,6 +36,7 @@ import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { money, shortDate } from "@/lib/format.js";
+import { HoldDelete } from "./HoldDelete.tsx";
 import { PayAsk } from "./PayAsk.tsx";
 import { ProfitView } from "./ProfitView.tsx";
 import { useGotPayment } from "./useGotPayment.ts";
@@ -525,22 +526,7 @@ export default function MobileJobMain({
         {t("jd.billPdf")}
       </button>
     ) : null;
-  const deleteRow = onDelete ? (
-    <button
-      type="button"
-      onClick={onDelete}
-      style={{
-        ...WIDE,
-        marginTop: 16,
-        color: "var(--danger)",
-        borderColor: "oklch(0.55 0.18 25 / 0.25)",
-        background: "transparent",
-      }}
-    >
-      <Icon name="x-circle" size={20} strokeWidth={2} style={undefined} />
-      {t("bw.delete")}
-    </button>
-  ) : null;
+  const deleteRow = onDelete ? <HoldDelete onDone={onDelete} /> : null;
 
   return (
     <div
@@ -551,9 +537,9 @@ export default function MobileJobMain({
     >
       {head}
       <div style={{ marginTop: 6 }}>{hero}</div>
-      {owing && pay ? (
+      {pay ? (
         <div style={{ marginTop: 10 }}>
-          <PayAsk id="rd-pay-amount" pay={pay} setPay={setPay} onSave={savePay} />
+          <PayAsk id="rd-pay-amount" pay={pay} setPay={setPay} onSave={savePay} due={m.left} />
         </div>
       ) : null}
       {tiles}

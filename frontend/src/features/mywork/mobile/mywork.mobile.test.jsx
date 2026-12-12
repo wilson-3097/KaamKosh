@@ -69,7 +69,7 @@ describe("MobileMyWork", () => {
     expect(await screen.findByRole("button", { name: "अपना काम page share करें" })).toBeTruthy();
   });
 
-  it("Share copies the link and says so for two seconds", async () => {
+  it("Share copies the link and says so for 1.5 seconds", async () => {
     const write = vi.fn().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: write },
@@ -86,7 +86,11 @@ describe("MobileMyWork", () => {
     expect(write).toHaveBeenCalledWith(expect.stringContaining("/p/"));
     expect(screen.getByText("Link copied")).toBeTruthy();
     await act(async () => {
-      vi.advanceTimersByTime(2100);
+      vi.advanceTimersByTime(1400);
+    });
+    expect(screen.getByText("Link copied")).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(200);
     });
     expect(screen.getByText("Share my work page")).toBeTruthy();
   });

@@ -131,7 +131,12 @@ export default function PhoneFlow({
   const left = Math.max(0, Math.min(30, voice.secondsLeft ?? 0));
   const level = Math.max(0, Math.min(1, Number(voice.levels?.at?.(-1) ?? 0)));
   const labels: Record<number, string> = {
-    1: voice.follow ? t(`rd.fl.${voice.follow}`) : t("m.voice.listening"),
+    1:
+      voice.phase !== "listening" && voice.handsTurn
+        ? t("r3.handsFreeModal.t1") // the wake phrase was heard, the mic opens right after the prompt
+        : voice.follow
+          ? t(`rd.fl.${voice.follow}`)
+          : t("m.voice.listening"),
     2: t("rd.voice.understanding"),
     3: t("rd.voice.reading"),
     4: held?.review || held?.busy ? held.title : t("rd.voice.check"),
@@ -222,6 +227,7 @@ export default function PhoneFlow({
         data-voice-flow=""
         data-p={p}
         data-open={open ? "true" : "false"}
+        data-follow={shown === "listening" && voice.follow ? voice.follow : undefined}
         data-stage={
           [
             "",

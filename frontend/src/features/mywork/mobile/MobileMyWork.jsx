@@ -56,7 +56,7 @@ function Stat({ label, value, first = false }) {
   );
 }
 
-// Share is an icon in the title row; "Link copied" shows beside it for two seconds.
+// Share is an icon in the title row; "Link copied" shows beside it for 1.5 seconds.
 const SHARE = {
   display: "inline-flex",
   alignItems: "center",

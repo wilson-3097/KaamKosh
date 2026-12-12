@@ -250,6 +250,7 @@ const NEW_JOB_INDIC = /(?:ಹೊಸ|নতুন|புதிய)\s*(?:job|jobs|
 const FIX_NEG = /(?<![\p{L}])(?:nahi|nahin|nhi|not|no|galat|wrong)(?![\p{L}])|नहीं|गलत/iu;
 const FIX_SET =
   /(?<![\p{L}])(?:amount|total|bill)\s*(?:is|was|hai|tha)?\s*[:=]?\s*\d|\d\s*(?:rs|rupaye|rupees|₹)?\s*(?:tha|thi|hai|kar do|kardo|karo|rakho)(?![\p{L}])|(?<![\p{L}])it(?:'s| is| was)\s*\d/iu;
+const BILL_WORD = /(?<![\p{L}])(?:amount|total|bill)(?![\p{L}])/iu;
 const FIX_ADD = /(?<![\p{L}])(?:bhi|aur|also|more|extra|another|plus)(?![\p{L}])|भी|और/iu;
 const NEG_WORD = "(?:nahi|nahin|nhi|not|no|galat|wrong|नहीं|गलत)";
 
@@ -2068,6 +2069,15 @@ export async function applyCorrect(
   if (c.field === "status" && !STATUSES.includes(value)) return none;
   if (value === "") return none;
 
+  // "bill 900 kar do" on a job with several charges sets the whole bill, never the newest line alone
+  const said = req.transcript ?? "";
+  if (
+    c.field === "amount" &&
+    BILL_WORD.test(said) &&
+    !FIX_NEG.test(said) &&
+    (await shop.billNotes(facts.id)).length > 1
+  )
+    return applySetBill(facts.id, Number(value), req, shop, now);
   const target =
     (await shop.updateWith(facts.id, c.field, req.userId)) ??
     (req.role === "manager" ? await shop.updateWith(facts.id, c.field, null) : null);
@@ -3058,8 +3068,18 @@ export async function summaryOf(shop: ShopDb, now: Date, only?: Set<number>): Pr
     waiting_parts: tiles.waiting_parts.length,
     completed_today: done.length,
   };
-  const base: Pick<SoloSummary, "tiles" | "today" | "counts"> = {
+  // Profit this India month: jobs completed this month, billed less what the work cost (no cost said: the whole bill).
+  const month = today.slice(0, 7);
+  const base: Pick<SoloSummary, "tiles" | "today" | "counts" | "profit"> = {
     tiles,
+    profit: {
+      month,
+      amount: jobs
+        .filter(
+          (j) => j.completed_at !== null && istDay(new Date(j.completed_at)).startsWith(month),
+        )
+        .reduce((sum, j) => sum + j.total - j.cost, 0),
+    },
     today: {
       ...counts,
       line: reply.r36(counts.open, counts.waiting_parts, counts.completed_today),

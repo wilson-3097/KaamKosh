@@ -356,7 +356,7 @@ describe("summary", () => {
       [134, "Thomas ji", "Access", 650],
       [133, "Dubey ji", "Dzire", 2200],
     ]);
-    expect(s.by_technician).toEqual([
+    expect(s.by_technician).toMatchObject([
       { id: 3, name: "Raju", name_hi: "राजू", open: 3, done_today: 0 },
       { id: 4, name: "Salim", name_hi: "सलीम", open: 2, done_today: 1 },
       { id: 5, name: "Deepak", name_hi: "दीपक", open: 2, done_today: 1 },

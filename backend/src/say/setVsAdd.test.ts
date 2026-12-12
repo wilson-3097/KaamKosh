@@ -114,6 +114,12 @@ for (const said of ["amount 2000", "2000 kar do", "bill 2000 kar do", "change th
     assert.equal(await r.figs(), "2000/1500/1000");
   });
 
+test('Job B: a named "bill 2000 kar do" sets the whole bill, not the newest line', async () => {
+  const r = await rig(JOB_B);
+  assert.equal((await r.say("Vilsan ji ka bill 2000 kar do")).card?.kind, "saved");
+  assert.equal(await r.figs(), "2000/1500/1000");
+});
+
 for (const said of [
   "2000 aur lagao",
   "2000 aur",

@@ -85,7 +85,7 @@ function line(l: Line, rowText = false): Line {
   if (out.en === "") out.en = SAID.en;
   return out;
 }
-const lineOrNull = (l: Line | null | undefined, rowText = false): Line | null =>
+export const lineOrNull = (l: Line | null | undefined, rowText = false): Line | null =>
   l ? line(l, rowText) : null;
 const text = (s: string | null, rowText = false): string | null =>
   s === null ? null : stripMoney(s, rowText);
@@ -300,6 +300,7 @@ export function hideMoney(res: SayResponse): SayResponse {
 export function hideSummaryMoney<T extends object>(out: T): T {
   const safe = scrubJobs(out) as Record<string, unknown>;
   if ("pending" in safe) safe.pending = { total: 0, jobs: [] };
+  if ("profit" in safe) safe.profit = null;
   if (Array.isArray(safe.cost_requests))
     safe.cost_requests = (safe.cost_requests as { amount: number | null; text: Line | null }[]).map(
       (r) => ({ ...r, amount: null, text: lineOrNull(r.text, true) }),

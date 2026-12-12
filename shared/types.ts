@@ -463,6 +463,9 @@ type SummaryBase = {
   };
   /** The tiles' counts (H1, W14). to_confirm is the awaiting_ok tile's length. */
   counts: { open: number; overdue: number; waiting_parts: number; to_confirm: number };
+  /** The shop's profit this India month: the jobs completed this month, billed less what the work cost (a job with
+   * no cost said counts its whole bill). Null for a technician. */
+  profit: { month: string; amount: number } | null;
 };
 /** GET /api/customers/:id, the web customer page ("All jobs here"): the customer, every job newest first, the
  * totals, and the newest job in full. 404 for a customer of another shop. */
@@ -483,12 +486,34 @@ export type CustomerPage = {
   latest: JobDetail | null;
 };
 
+/** One row of the manager's "By technician" lane. current_job: the technician's job in progress (the newest one); null
+ * when they have none. idle_since: with no current job, when their last job of today was completed (ISO); null when
+ * they have finished nothing today. Both are null for a technician with nothing started. */
+export type ByTechnician = {
+  id: number;
+  name: string;
+  name_hi: string;
+  open: number;
+  done_today: number;
+  current_job: {
+    job_id: number;
+    number: number;
+    customer: string | null;
+    customer_hi: string | null;
+    vehicle: string | null;
+    vehicle_hi: string | null;
+    /** The newest update that said the work is in progress (ISO). */
+    since: string | null;
+  } | null;
+  idle_since: string | null;
+};
+
 export type ManagerSummary = SummaryBase & {
   kind: "manager";
   /** H1: the jobs awaiting the OK, the same list as tiles.awaiting_ok. */
   to_confirm: JobSummary[];
   /** H1 "By technician": each technician, and anyone else with open jobs, by open jobs. */
-  by_technician: { id: number; name: string; name_hi: string; open: number; done_today: number }[];
+  by_technician: ByTechnician[];
   /** The cost requests waiting for the manager's OK, oldest first, each with its job. */
   cost_requests: {
     update_id: number;
@@ -853,4 +878,146 @@ export type JobList = {
     number
   >;
   groups: { day: string; label: Line; ids: number[] }[];
+};
+
+// ---------------------------------------------------------------- Web Home, layout A (docs/design/web-home-api.md)
+
+/** What one line of the day's timeline is. work: a finding or work note; bill: a bill said; payment: money received;
+ * cost: money the work cost; request: a cost request; decision: the manager's answer to one; done: a job finished;
+ * confirmed: the manager's OK. */
+export type DayFeedKind =
+  | "job_new"
+  | "work"
+  | "bill"
+  | "payment"
+  | "cost"
+  | "request"
+  | "decision"
+  | "done"
+  | "confirmed";
+export type DayFeedItem = {
+  /** Stable key for a list, e.g. "u12" (an update), "j7:done" (a job event). */
+  key: string;
+  kind: DayFeedKind;
+  at: string;
+  job_id: number;
+  number: number;
+  customer: string | null;
+  customer_hi: string | null;
+  vehicle: string | null;
+  vehicle_hi: string | null;
+  /** Who did it; null when unknown (a job with nobody on it). */
+  by: string | null;
+  by_hi: string | null;
+  /** The sentence or the work, in both scripts; null when there is none. */
+  text: Line | null;
+  /** bill, payment, cost, request: the rupees; null otherwise. */
+  amount: number | null;
+  /** request and decision: where the request stands; null otherwise. */
+  decision: "pending" | "approved" | "sent_back" | null;
+  reason: string | null;
+};
+/** GET /api/home/day: the manager's and the solo owner's day, oldest first. A technician gets 403 not_allowed. */
+export type HomeDay = {
+  /** This India day, "2026-12-12". */
+  day: string;
+  totals: {
+    jobs_done: number;
+    jobs_new: number;
+    updates: number;
+    money_in: number;
+    money_out: number;
+  };
+  feed: DayFeedItem[];
+  /** Who owes the shop money, oldest first: one row a customer. */
+  owed: {
+    customer_id: number | null;
+    customer: string | null;
+    customer_hi: string | null;
+    total: number;
+    jobs: number;
+    /** The newest job still owing: the one a reminder is about (GET /api/jobs/:id/bill?kind=remind). */
+    job_id: number;
+    /** Whole days since the oldest owing job was completed, or created when it never was; 0 = today. */
+    oldest_days: number;
+  }[];
+  /** Finished jobs with no bill said yet, newest first (at most 20). */
+  no_bill: JobSummary[];
+  /** Jobs not finished and due today or tomorrow, by day then visit time (at most 20). */
+  upcoming: JobSummary[];
+};
+
+/** One job on a technician's Home. No money field exists on it. address is always null (only the customer's place
+ * is stored); a customer phone is never sent. */
+export type TechHomeJob = {
+  job_id: number;
+  number: number;
+  status: JobStatus;
+  customer: string | null;
+  customer_hi: string | null;
+  vehicle: string | null;
+  vehicle_hi: string | null;
+  plate_last4: string | null;
+  place: string | null;
+  place_hi: string | null;
+  address: null;
+  /** What was asked for (the complaint), "what to do"; null when none was said. */
+  complaint: Line | null;
+  /** The newest live note on the job (work, finding or need), money cut out; null when none. */
+  last_update: { at: string; text: Line | null } | null;
+  due: string | null;
+  visit_time: string | null;
+  /** The newest update that said the work is in progress (ISO); null before it was started. */
+  started_at: string | null;
+  /** The minutes said on the job's tasks, added up; null when none was said. */
+  minutes_spent: number | null;
+  completed_at: string | null;
+  /** Finished and the manager has not given the OK yet. */
+  awaiting_ok: boolean;
+  /** In progress and no work or finding of mine said on it today: it waits for my update. */
+  needs_update: boolean;
+};
+/** GET /api/me/home: a technician's day. Technician only (manager and solo get 403 not_allowed). jobs: the jobs given
+ * to me that are not finished, then the ones I finished today, in day order: finished (oldest first), then
+ * in progress, then the rest by due day and visit time. */
+export type TechHome = {
+  day: string;
+  jobs: TechHomeJob[];
+  /** The job in progress (the newest started), and the next one to start (status "new", earliest due and visit time). */
+  current: TechHomeJob | null;
+  next: TechHomeJob | null;
+  counts: {
+    /** jobs given to me that are not finished, plus the ones I finished today. */
+    today: number;
+    done_today: number;
+    /** Finished in the last 7 India days, today included. */
+    done_week: number;
+    /** jobs with needs_update. */
+    needs_update: number;
+    /** My cost requests not answered yet. */
+    requests_open: number;
+  };
+  /** Finished jobs a day, the last 7 India days, oldest first, today last. */
+  week: { day: string; done: number }[];
+};
+/** GET /api/me/requests: the cost requests I sent, newest first (at most 50). Technician only. The amount is never
+ * sent. */
+export type TechRequests = {
+  requests: {
+    update_id: number;
+    job_id: number;
+    number: number;
+    customer: string | null;
+    customer_hi: string | null;
+    vehicle: string | null;
+    vehicle_hi: string | null;
+    /** What I asked for ("a new tyre"), money cut out. */
+    text: Line | null;
+    at: string;
+    decision: "pending" | "approved" | "sent_back";
+    reason: string | null;
+    decided_at: string | null;
+    decided_by: string | null;
+    decided_by_hi: string | null;
+  }[];
 };

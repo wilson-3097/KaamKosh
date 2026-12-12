@@ -197,7 +197,9 @@ describe("MobileOtp", () => {
     expect(await screen.findByText("Wrong code. Check it and try again.")).toBeTruthy();
     expect(digits()[0].getAttribute("aria-invalid")).toBe("true");
     session.login.mockRejectedValue(apiError("bad_login"));
-    fireEvent.change(digits()[5], { target: { value: "95" } });
+    // a wrong code clears the boxes (they shake) and the next digit starts fresh
+    expect(values()).toEqual(["", "", "", "", "", ""]);
+    fireEvent.change(digits()[0], { target: { value: "5" } });
     expect(values()).toEqual(["5", "", "", "", "", ""]);
 
     expect(screen.queryByText("Wrong code. Check it and try again.")).toBeNull();

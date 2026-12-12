@@ -27,7 +27,7 @@ export default function VoiceOverlay() {
   const { onAction, onRow, onChip } = useReplyActions(look);
   const [picking, setPicking] = useState(false);
   const column = useColumnHost();
-  // Tells the hands-free card that taps on the mic are this overlay's (see HandsFreeModal).
+  // Tells the hands-free card that every voice turn is this overlay's (see HandsFreeModal).
   useEffect(() => {
     document.documentElement.dataset.kkPhoneVoice = "1";
     return () => {
@@ -60,16 +60,19 @@ export default function VoiceOverlay() {
   // Which state of the one voice screen the loop is in, or null: then only a sheet (or nothing) is up.
   const cardTurn = cardDrawsTurn(voice);
   let flow = null;
-  // A wake-word turn is the hands-free card's; a tap on the mic is this screen's.
+  // Wake-word and tap turns are both this screen's; the hands-free card draws only where this overlay is not mounted.
   if (cardTurn) flow = null;
   else if (kind === "listening" || kind === "thinking" || kind === "held") flow = kind;
   else if (kind === "saved" && phoneSurface(voice) === "note" && (arriving || ticking))
     flow = "saved";
   else if (kind === "message" && phoneSurface(voice) === "note" && isMissLook(look)) flow = "miss";
+  // A hands-free question is answered on the same dark screen (the mic reopens under it), not on the light sheet.
+  else if (kind === "question" && voice.handsTurn) flow = "reply";
+  // The wake phrase was heard and the prompt is being said: the mic opens a moment later.
+  else if (kind === null && voice.handsTurn) flow = "listening";
   // A typed sentence on purpose (the Type button); with no mic the dock's own box stays.
   else if (kind === null && typed) flow = "type";
   const screen = <PhoneFlow kind={flow} onTypedDone={() => setTyped(false)} />;
-  // The hands-free card draws this wake-word turn.
   if (cardTurn || flow !== null) return screen;
   const inLoop = kind === "permission";
   if (phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return screen;

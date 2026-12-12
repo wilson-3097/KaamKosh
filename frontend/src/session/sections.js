@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { isWebNow, useIsWide } from "@/layouts/useIsWide.js";
 import { useSession } from "@/session/index.jsx";
 
 const PREFIXES = [
@@ -14,8 +15,9 @@ const PREFIXES = [
 /**
  * The sections a signed-in person has, in nav order (ARCHITECTURE 4.2). Pure. `nav`: shown in
  * the web top nav. `label` is a string key; pending and customers have no label (never in a nav).
+ * `wide`: the web design applies; only there a technician has a Home (the phone's tabs stay Job cards, My work).
  */
-export function sectionsFor(me) {
+export function sectionsFor(me, wide = false) {
   const jobs = { key: "jobs", to: "/jobs", label: "nav.jobs", icon: "list", nav: true };
   if (!me) return [jobs];
   const role = me.user?.role;
@@ -23,6 +25,9 @@ export function sectionsFor(me) {
   const owner = role === "solo" || role === "manager";
   const has = (feature) => (me.features ?? []).includes(feature);
   const list = [];
+  if (role === "technician" && wide) {
+    list.push({ key: "home", to: "/home", label: "nav.home", icon: "store", nav: true });
+  }
   if ((role === "manager" && has("manager")) || role === "solo") {
     list.push({ key: "home", to: "/home", label: "nav.home", icon: "store", nav: true });
   }
@@ -60,10 +65,12 @@ export function sectionsFor(me) {
   return list;
 }
 
-/** Where a signed-in person lands: Home for a manager and a solo worker, Jobs for a technician. */
+/** Where a signed-in person lands: Home for a manager and a solo worker, Jobs for a technician (Home on the web). */
 export function landingFor(me) {
   const role = me?.user?.role;
-  return role === "manager" || role === "solo" ? "/home" : "/jobs";
+  return role === "manager" || role === "solo" || (role === "technician" && isWebNow())
+    ? "/home"
+    : "/jobs";
 }
 
 /** The section an address belongs to (the customer page belongs to Jobs), or null. */
@@ -76,5 +83,6 @@ export function sectionAt(pathname) {
 /** sectionsFor() of the signed-in person. */
 export function useSections() {
   const { me } = useSession();
-  return useMemo(() => sectionsFor(me), [me]);
+  const wide = useIsWide();
+  return useMemo(() => sectionsFor(me, wide), [me, wide]);
 }

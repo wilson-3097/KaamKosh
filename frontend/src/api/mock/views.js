@@ -214,6 +214,7 @@ export function managerSummary(db, shop, today) {
       done_today: jobs.filter(
         (j) => j.assignee === u.name && j.completed_at && istDay(j.completed_at) === today,
       ).length,
+      ...laneOf(jobs, u.name, today),
     }))
     .sort((a, b) => b.open - a.open || a.id - b.id);
   return {
@@ -227,6 +228,37 @@ export function managerSummary(db, shop, today) {
     },
     to_confirm: toConfirm,
     by_technician: technicians,
+    profit: {
+      month: today.slice(0, 7),
+      amount: jobs
+        .filter((j) => j.completed_at && istDay(j.completed_at).startsWith(today.slice(0, 7)))
+        .reduce((sum, j) => sum + (j.total ?? 0) - (j.cost ?? 0), 0),
+    },
+  };
+}
+
+/** A technician's lane: the job in progress, else when the last job of today was finished. */
+function laneOf(jobs, name, today) {
+  const mine = jobs.filter((j) => j.assignee === name);
+  const now = mine.filter((j) => j.status === "in_progress").sort((a, b) => b.id - a.id)[0];
+  const last = mine
+    .filter((j) => j.completed_at && istDay(j.completed_at) === today)
+    .map((j) => j.completed_at)
+    .sort()
+    .at(-1);
+  return {
+    current_job: now
+      ? {
+          job_id: now.id,
+          number: now.number,
+          customer: now.customer,
+          customer_hi: now.customer_hi,
+          vehicle: now.vehicle,
+          vehicle_hi: now.vehicle_hi,
+          since: now.at ?? null,
+        }
+      : null,
+    idle_since: now ? null : (last ?? null),
   };
 }
 

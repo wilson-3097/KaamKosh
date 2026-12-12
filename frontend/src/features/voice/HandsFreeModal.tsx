@@ -97,13 +97,13 @@ export default function HandsFreeModal({ voice }: { voice: Voice }) {
   const [bar, setBar] = useState(false);
   const [left, setLeft] = useState(QUIET_S);
   const kind: string | null = surfaceKind(voice as Parameters<typeof surfaceKind>[0]);
-  // A tap on the phone's centre mic opens the full-screen voice view (mobile/PhoneFlow, which marks the page), not this card; a wake word
-  // still gets the card (the phone may be out of reach). The web keeps the card for both.
-  const phoneTap =
-    document.documentElement.dataset.kkPhoneVoice === "1" && voice.handsVia !== "wake";
-  const shown = Boolean(voice.handsTurn) && !closed && !phoneTap;
+  // On the phone the one dark voice screen (mobile/PhoneFlow, which marks the page) draws every turn, wake word or tap;
+  // this card is the web's. Its quiet timer below still ends a turn that never got a mic.
+  const phone = document.documentElement.dataset.kkPhoneVoice === "1";
+  const open = Boolean(voice.handsTurn) && !closed;
+  const shown = open && !phone;
   // The countdown runs only before the mic is open; once it listens, the engines end a silent turn themselves.
-  const quiet = shown && kind === null;
+  const quiet = open && kind === null;
   const live = useRef(voice);
   live.current = voice;
   // Esc and the X mean "stop": a read-back still waiting is dropped, never saved by the close.

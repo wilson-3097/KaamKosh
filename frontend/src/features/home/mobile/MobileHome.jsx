@@ -7,6 +7,7 @@ import { MButton } from "@/components/ts/m/MButton.jsx";
 import { useBrief, usePendingCostRequests, useSummary } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
 import { takeDecide } from "@/features/job/returnFocus.js";
+import HomeHandsFree from "@/features/voice/mobile/HomeHandsFree.tsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
@@ -105,6 +106,7 @@ export default function MobileHome() {
         greeting={t(greetKey(istHour()), { name: first })}
         line={pickLine(lang, brief.data?.line)}
       />
+      <HomeHandsFree />
       {summary.isError && !data ? (
         <LoadFailed
           error={summary.error}

@@ -392,7 +392,7 @@
  */
 
 /**
- * @typedef {SummaryBase & { kind: "manager", to_confirm: JobSummary[], by_technician: { id: number, name: string, name_hi: string, open: number, done_today: number }[] }} ManagerSummary
+ * @typedef {SummaryBase & { kind: "manager", to_confirm: JobSummary[], by_technician: { id: number, name: string, name_hi: string, open: number, done_today: number, current_job: { job_id: number, number: number, customer: string | null, customer_hi: string | null, vehicle: string | null, vehicle_hi: string | null, since: string | null } | null, idle_since: string | null }[], profit: { month: string, amount: number } | null }} ManagerSummary
  */
 
 /**
@@ -407,6 +407,78 @@
  * @property {number} jobs the work completed in `month`
  * @property {JobSummary[]} pending_jobs everyone who still owes, of any month
  * @property {{ from: string, to: string, earned: number }[]} weeks the last four Monday to Sunday weeks
+ */
+
+/**
+ * @typedef {"job_new" | "work" | "bill" | "payment" | "cost" | "request" | "decision" | "done" | "confirmed"} DayFeedKind
+ */
+
+/**
+ * @typedef {object} DayFeedItem
+ * @property {string} key stable key for a list
+ * @property {DayFeedKind} kind
+ * @property {string} at ISO time
+ * @property {number} job_id
+ * @property {number} number
+ * @property {string | null} customer
+ * @property {string | null} customer_hi
+ * @property {string | null} vehicle
+ * @property {string | null} vehicle_hi
+ * @property {string | null} by who did it; null when unknown
+ * @property {string | null} by_hi
+ * @property {Line | null} text
+ * @property {number | null} amount bill, payment, cost, request: the rupees
+ * @property {"pending" | "approved" | "sent_back" | null} decision request and decision
+ * @property {string | null} reason
+ */
+
+/**
+ * @typedef {object} HomeDay GET /api/home/day: a solo owner's or a manager's day (a technician gets 403)
+ * @property {string} day India day, "YYYY-MM-DD"
+ * @property {{ jobs_done: number, jobs_new: number, updates: number, money_in: number, money_out: number }} totals
+ * @property {DayFeedItem[]} feed oldest first
+ * @property {{ customer_id: number | null, customer: string | null, customer_hi: string | null, total: number, jobs: number, job_id: number, oldest_days: number }[]} owed
+ *   one row a customer, oldest first; `job_id` is the newest owing job (the one a reminder is about)
+ * @property {JobSummary[]} no_bill finished jobs with no bill said yet, newest first
+ * @property {JobSummary[]} upcoming jobs not finished and due today or tomorrow, by day then visit time
+ */
+
+/**
+ * @typedef {object} TechHomeJob One job of a technician's Home (no money field exists on it)
+ * @property {number} job_id
+ * @property {number} number
+ * @property {"new" | "in_progress" | "waiting_parts" | "completed"} status
+ * @property {string | null} customer
+ * @property {string | null} customer_hi
+ * @property {string | null} vehicle
+ * @property {string | null} vehicle_hi
+ * @property {string | null} plate_last4
+ * @property {string | null} place
+ * @property {string | null} place_hi
+ * @property {Line | null} complaint what to do
+ * @property {{ at: string, text: Line | null } | null} last_update
+ * @property {string | null} due "YYYY-MM-DD"
+ * @property {string | null} visit_time
+ * @property {string | null} started_at
+ * @property {number | null} minutes_spent
+ * @property {string | null} completed_at
+ * @property {boolean} awaiting_ok
+ * @property {boolean} needs_update
+ */
+
+/**
+ * @typedef {object} TechHome GET /api/me/home: a technician's day (technician only)
+ * @property {string} day
+ * @property {TechHomeJob[]} jobs finished today, then in progress, then the rest by due day and visit time
+ * @property {TechHomeJob | null} current
+ * @property {TechHomeJob | null} next
+ * @property {{ today: number, done_today: number, done_week: number, needs_update: number, requests_open: number }} counts
+ * @property {{ day: string, done: number }[]} week the last 7 India days, today last
+ */
+
+/**
+ * @typedef {object} TechRequests GET /api/me/requests: the cost requests I sent, newest first (no amount)
+ * @property {{ update_id: number, job_id: number, number: number, customer: string | null, customer_hi: string | null, vehicle: string | null, vehicle_hi: string | null, text: Line | null, at: string, decision: "pending" | "approved" | "sent_back", reason: string | null, decided_at: string | null, decided_by: string | null }[]} requests
  */
 
 /**

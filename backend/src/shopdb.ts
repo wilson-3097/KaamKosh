@@ -5,7 +5,9 @@
 // on the `Db` that `db.tx` hands out.
 import type { Line } from "@kaamkosh/shared/strings";
 import type {
+  ByTechnician,
   ChangeItem,
+  DayFeedItem,
   JobDetail,
   JobStatus,
   JobSummary,
@@ -178,9 +180,13 @@ export type ShopDb = {
     since: string,
   ): Promise<boolean>;
   /** Each technician, and anyone else with open jobs, with their open jobs, most first (H1). */
-  byTechnician(): Promise<
-    { id: number; name: string; name_hi: string; open: number; done_today: number }[]
-  >;
+  byTechnician(): Promise<ByTechnician[]>;
+  /** The day's timeline (web Home): what was said, billed, paid, finished and answered on this India day, oldest first. */
+  dayFeed(): Promise<DayFeedItem[]>;
+  /** A technician's jobs for the Home route: the ones given to them not finished, and finished since `weekFrom`. */
+  techJobs(userId: number, weekFrom: string): Promise<TechJobRow[]>;
+  /** The cost requests this user sent, newest first, with the manager's answer. */
+  requestsBy(userId: number): Promise<RequestRow[]>;
 
   /** What happened on this India day: jobs opened, updates saved, jobs completed. */
   todayCounts(): Promise<{ new_jobs: number; updates: number; completed: number }>;
@@ -249,6 +255,32 @@ export type LiveUpdate = {
   translations: Pairs;
   decision: "pending" | "approved" | "sent_back" | null;
   made_job: boolean;
+};
+
+/** What the technician Home needs of a job beyond its JobSummary. Money-free: minutes are minutes. */
+export type TechJobRow = {
+  id: number;
+  complaint: Line | null;
+  started_at: string | null;
+  minutes: number | null;
+  last_update: { at: string; text: Line | null } | null;
+  said_today: boolean;
+};
+export type RequestRow = {
+  update_id: number;
+  job_id: number;
+  number: number;
+  customer: string | null;
+  customer_hi: string | null;
+  vehicle: string | null;
+  vehicle_hi: string | null;
+  text: Line | null;
+  at: string;
+  decision: "pending" | "approved" | "sent_back";
+  reason: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  decided_by_hi: string | null;
 };
 
 export type JobFacts = {
@@ -1274,13 +1306,7 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
     },
 
     async byTechnician() {
-      return db.query<{
-        id: number;
-        name: string;
-        name_hi: string;
-        open: number;
-        done_today: number;
-      }>(
+      const rows = await db.query<Omit<ByTechnician, "current_job" | "idle_since">>(
         `SELECT u.id, u.name, coalesce(u.name_spoken, u.name) AS name_hi, count(j.id)::integer AS open,
                 (SELECT count(*)::integer FROM job d WHERE d.assigned_to = u.id AND d.shop_id = u.shop_id
                     AND d.deleted_at IS NULL AND d.status = 'completed'
@@ -1292,6 +1318,289 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
           GROUP BY u.id ORDER BY open DESC, u.id`,
         [shopId, today()],
       );
+      // The job in progress (the newest started one) and, for the free, the last finish of today: two more reads.
+      const cur = await db.query<NonNullable<ByTechnician["current_job"]> & { user_id: number }>(
+        `SELECT DISTINCT ON (j.assigned_to) j.assigned_to AS user_id, j.id AS job_id, j.number,
+                c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
+                m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi, st.at AS since
+           FROM job j
+           LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+           LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
+           LEFT JOIN LATERAL (SELECT max(u.created_at) AS at FROM job_update u
+                               WHERE u.job_id = j.id AND u.deleted_at IS NULL AND u.status = 'in_progress') st ON true
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND j.status = 'in_progress' AND j.assigned_to IS NOT NULL
+          ORDER BY j.assigned_to, st.at DESC NULLS LAST, j.id DESC`,
+        [shopId],
+      );
+      const idle = await db.query<{ user_id: number; at: string }>(
+        `SELECT assigned_to AS user_id, max(completed_at) AS at FROM job
+          WHERE shop_id = $1 AND deleted_at IS NULL AND status = 'completed' AND assigned_to IS NOT NULL
+            AND (completed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date
+          GROUP BY assigned_to`,
+        [shopId, today()],
+      );
+      return rows.map((r) => {
+        const c = cur.find((x) => x.user_id === r.id);
+        return {
+          ...r,
+          current_job: c
+            ? {
+                job_id: c.job_id,
+                number: c.number,
+                customer: c.customer,
+                customer_hi: c.customer_hi,
+                vehicle: c.vehicle,
+                vehicle_hi: c.vehicle_hi,
+                since: c.since,
+              }
+            : null,
+          idle_since: c ? null : (idle.find((x) => x.user_id === r.id)?.at ?? null),
+        };
+      });
+    },
+
+    async dayFeed() {
+      type Who = {
+        number: number;
+        job_id: number;
+        customer: string | null;
+        customer_hi: string | null;
+        vehicle: string | null;
+        vehicle_hi: string | null;
+      };
+      const JOB_JOINS = `LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+           LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id`;
+      const WHO = `j.id AS job_id, j.number, c.name AS customer, coalesce(c.name_spoken, c.name) AS customer_hi,
+                m.label AS vehicle, coalesce(m.label_spoken, m.label) AS vehicle_hi`;
+      const ups = await db.query<
+        Who & {
+          id: number;
+          author: string;
+          author_hi: string;
+          at: string;
+          transcript: string;
+          diagnosis: string | null;
+          work_done: string | null;
+          needs: string | null;
+          t: Pairs | null;
+          amount: number | null;
+          amount_kind: string | null;
+          payment: string | null;
+          decision: "pending" | "approved" | "sent_back" | null;
+          reason: string | null;
+          decided_at: string | null;
+          decided_by: string | null;
+          decided_by_hi: string | null;
+        }
+      >(
+        `SELECT u.id, ${WHO}, w.name AS author, coalesce(w.name_spoken, w.name) AS author_hi, u.created_at AS at,
+                u.transcript, u.diagnosis, u.work_done, u.needs, u.translations AS t, u.amount, u.amount_kind,
+                u.payment, ${DECISION_SQL} AS decision, u.reason, u.decided_at, dd.name AS decided_by,
+                coalesce(dd.name_spoken, dd.name) AS decided_by_hi
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+           JOIN "user" w ON w.id = u.user_id ${JOB_JOINS}
+           LEFT JOIN "user" dd ON dd.id = u.decided_by
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL
+            AND ((u.created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date
+                 OR (u.decided_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date)`,
+        [shopId, today()],
+      );
+      const jobs = await db.query<
+        Who & {
+          created_at: string;
+          completed_at: string | null;
+          confirmed_at: string | null;
+          status: JobStatus;
+          complaint: string | null;
+          complaint_t: Pair | null;
+          maker: string | null;
+          maker_hi: string | null;
+          doer: string | null;
+          doer_hi: string | null;
+          oker: string | null;
+          oker_hi: string | null;
+        }
+      >(
+        `SELECT ${WHO}, j.created_at, j.completed_at, j.confirmed_at, j.status, j.complaint, j.complaint_t,
+                mk.name AS maker, coalesce(mk.name_spoken, mk.name) AS maker_hi,
+                coalesce(a.name, cuu.name) AS doer, coalesce(a.name_spoken, a.name, cuu.name_spoken, cuu.name) AS doer_hi,
+                ok.name AS oker, coalesce(ok.name_spoken, ok.name) AS oker_hi
+           FROM job j ${JOB_JOINS}
+           LEFT JOIN "user" mk ON mk.id = j.created_by
+           LEFT JOIN "user" a ON a.id = j.assigned_to
+           LEFT JOIN "user" ok ON ok.id = j.confirmed_by
+           LEFT JOIN LATERAL (SELECT w.name, w.name_spoken FROM job_update u JOIN "user" w ON w.id = u.user_id
+                               WHERE u.job_id = j.id AND u.deleted_at IS NULL AND u.status = 'completed'
+                               ORDER BY u.id DESC LIMIT 1) cuu ON true
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL
+            AND ((j.created_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date
+                 OR (j.completed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date
+                 OR (j.confirmed_at AT TIME ZONE 'Asia/Kolkata')::date = $2::date)`,
+        [shopId, today()],
+      );
+      const day = today();
+      const isToday = (at: string | null) => at !== null && istDay(new Date(at)) === day;
+      const who = (r: Who) => ({
+        job_id: r.job_id,
+        number: r.number,
+        customer: r.customer,
+        customer_hi: r.customer_hi,
+        vehicle: r.vehicle,
+        vehicle_hi: r.vehicle_hi,
+      });
+      const feed: DayFeedItem[] = [];
+      for (const u of ups) {
+        const base = { ...who(u), by: u.author, by_hi: u.author_hi, decision: null, reason: null };
+        if (isToday(u.at)) {
+          const kind: DayFeedItem["kind"] =
+            u.amount_kind === "payment" && u.payment === "received" && u.amount !== null
+              ? "payment"
+              : u.amount_kind === "cost" && u.amount !== null
+                ? "cost"
+                : u.amount_kind === "charged" || u.amount_kind === "total"
+                  ? "bill"
+                  : u.decision !== null && u.needs !== null
+                    ? "request"
+                    : "work";
+          feed.push({
+            ...base,
+            key: `u${u.id}`,
+            kind,
+            at: u.at,
+            text:
+              whatLine({
+                diagnosis: u.diagnosis,
+                work_done: u.work_done,
+                needs: u.needs,
+                translations: u.t ?? {},
+              }) ?? lineOf(u.transcript, u.t?.transcript),
+            amount: ["payment", "cost", "bill", "request"].includes(kind) ? u.amount : null,
+            ...(kind === "request" && { decision: u.decision, reason: u.reason }),
+          });
+        }
+        if (u.decided_at !== null && isToday(u.decided_at) && u.decided_by !== null)
+          feed.push({
+            ...base,
+            key: `u${u.id}:decision`,
+            kind: "decision",
+            at: u.decided_at,
+            by: u.decided_by,
+            by_hi: u.decided_by_hi,
+            text: lineOf(u.needs, u.t?.needs),
+            amount: u.amount,
+            decision: u.decision,
+            reason: u.reason,
+          });
+      }
+      for (const j of jobs) {
+        const base = { ...who(j), text: null, amount: null, decision: null, reason: null };
+        if (isToday(j.created_at))
+          feed.push({
+            ...base,
+            key: `j${j.job_id}:new`,
+            kind: "job_new",
+            at: j.created_at,
+            by: j.maker,
+            by_hi: j.maker_hi,
+            text: lineOf(j.complaint, j.complaint_t),
+          });
+        if (j.status === "completed" && j.completed_at !== null && isToday(j.completed_at))
+          feed.push({
+            ...base,
+            key: `j${j.job_id}:done`,
+            kind: "done",
+            at: j.completed_at,
+            by: j.doer,
+            by_hi: j.doer_hi,
+          });
+        if (j.confirmed_at !== null && isToday(j.confirmed_at))
+          feed.push({
+            ...base,
+            key: `j${j.job_id}:ok`,
+            kind: "confirmed",
+            at: j.confirmed_at,
+            by: j.oker,
+            by_hi: j.oker_hi,
+          });
+      }
+      return feed.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key < b.key ? -1 : 1));
+    },
+
+    async techJobs(userId, weekFrom) {
+      const rows = await db.query<{
+        id: number;
+        complaint: string | null;
+        complaint_t: Pair | null;
+        started_at: string | null;
+        minutes: number | null;
+        lu_at: string | null;
+        lu_work: string | null;
+        lu_diagnosis: string | null;
+        lu_needs: string | null;
+        lu_t: Pairs | null;
+        said_today: boolean;
+      }>(
+        `SELECT j.id, j.complaint, j.complaint_t, st.at AS started_at, mi.minutes,
+                lu.created_at AS lu_at, lu.work_done AS lu_work, lu.diagnosis AS lu_diagnosis, lu.needs AS lu_needs,
+                lu.translations AS lu_t,
+                EXISTS (SELECT 1 FROM job_update x WHERE x.job_id = j.id AND x.user_id = $2 AND x.deleted_at IS NULL
+                           AND (x.work_done IS NOT NULL OR x.diagnosis IS NOT NULL)
+                           AND (x.created_at AT TIME ZONE 'Asia/Kolkata')::date = $3::date) AS said_today
+           FROM job j
+           LEFT JOIN LATERAL (SELECT max(u.created_at) AS at FROM job_update u
+                               WHERE u.job_id = j.id AND u.deleted_at IS NULL AND u.status = 'in_progress') st ON true
+           LEFT JOIN LATERAL (SELECT sum(i.minutes)::int AS minutes FROM job_item i
+                               JOIN job_update iu ON iu.id = i.update_id
+                              WHERE i.job_id = j.id AND i.deleted_at IS NULL AND iu.deleted_at IS NULL
+                                AND i.kind = 'charge') mi ON true
+           LEFT JOIN LATERAL (SELECT u.created_at, u.work_done, u.diagnosis, u.needs, u.translations
+                                FROM job_update u
+                               WHERE u.job_id = j.id AND u.deleted_at IS NULL
+                                 AND (u.work_done IS NOT NULL OR u.diagnosis IS NOT NULL OR u.needs IS NOT NULL)
+                               ORDER BY u.id DESC LIMIT 1) lu ON true
+          WHERE j.shop_id = $1 AND j.assigned_to = $2 AND j.deleted_at IS NULL
+            AND (j.status <> 'completed' OR (j.completed_at AT TIME ZONE 'Asia/Kolkata')::date >= $4::date)`,
+        [shopId, userId, today(), weekFrom],
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        complaint: lineOf(r.complaint, r.complaint_t),
+        started_at: r.started_at,
+        minutes: r.minutes,
+        last_update:
+          r.lu_at === null
+            ? null
+            : {
+                at: r.lu_at,
+                text: whatLine({
+                  diagnosis: r.lu_diagnosis,
+                  work_done: r.lu_work,
+                  needs: r.lu_needs,
+                  translations: r.lu_t ?? {},
+                }),
+              },
+        said_today: r.said_today,
+      }));
+    },
+
+    async requestsBy(userId) {
+      const rows = await db.query<
+        Omit<RequestRow, "text"> & { needs: string | null; t: Pairs | null }
+      >(
+        `SELECT u.id AS update_id, j.id AS job_id, j.number, c.name AS customer,
+                coalesce(c.name_spoken, c.name) AS customer_hi, m.label AS vehicle,
+                coalesce(m.label_spoken, m.label) AS vehicle_hi, u.created_at AS at, u.needs, u.translations AS t,
+                ${DECISION_SQL} AS decision, u.reason, u.decided_at, dd.name AS decided_by,
+                coalesce(dd.name_spoken, dd.name) AS decided_by_hi
+           FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+           LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+           LEFT JOIN machine m ON m.id = j.machine_id AND m.shop_id = j.shop_id
+           LEFT JOIN "user" dd ON dd.id = u.decided_by
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.user_id = $2 AND ${DECISION_SQL} IS NOT NULL
+          ORDER BY u.id DESC LIMIT 50`,
+        [shopId, userId],
+      );
+      return rows.map(({ needs, t, ...r }) => ({ ...r, text: lineOf(needs, t?.needs) }));
     },
 
     async todayCounts() {

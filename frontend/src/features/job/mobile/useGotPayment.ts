@@ -14,7 +14,7 @@ export function useGotPayment(jobId: number, m: JobMoney, run: (edit: Edit) => P
   const t = useT() as T;
   const [pay, setPay] = useState<{ text: string; bad: boolean } | null>(null);
   const receive = (received: number, saved: string) =>
-    void run({
+    run({
       patch: (d) => applyReceived(d, received),
       call: () => api.setReceived(jobId, received),
       saved,
@@ -24,14 +24,17 @@ export function useGotPayment(jobId: number, m: JobMoney, run: (edit: Edit) => P
       setPay({ text: String(m.left), bad: false });
       return;
     }
-    receive(m.total, t("jd.saved.paid"));
+    void receive(m.total, t("jd.saved.paid"));
   };
-  const savePay = () => {
+  // The ask stays open (PayAsk shows the spinner and the check, then closes it); true when the server took the payment.
+  const savePay = async (): Promise<boolean> => {
     const n = parseRupees(pay?.text ?? "");
-    if (n === null) return setPay({ text: pay?.text ?? "", bad: true });
-    setPay(null);
+    if (n === null) {
+      setPay({ text: pay?.text ?? "", bad: true });
+      return false;
+    }
     const received = Math.min(m.total, m.paid + n);
-    receive(
+    return receive(
       received,
       received >= m.total ? t("jd.saved.paid") : t("jd.saved.received", { amount: money(n) }),
     );

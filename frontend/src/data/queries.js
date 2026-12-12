@@ -105,6 +105,17 @@ export function useHints(screen, { enabled = true } = {}) {
   });
 }
 
+/** The day of a solo owner or a manager: the feed, who owes, jobs with no bill, jobs due. A technician is refused. */
+export function useHomeDay({ enabled = true } = {}) {
+  const refetchInterval = usePollMs();
+  return useQuery({
+    queryKey: KEYS.homeDay,
+    queryFn: () => api.homeDay(),
+    enabled,
+    refetchInterval,
+  });
+}
+
 /** The morning line under the greeting: `{ line, due_today, late, pending_total, pending_jobs, say }`. */
 export function useBrief() {
   return useQuery({ queryKey: KEYS.brief, queryFn: () => api.brief() });

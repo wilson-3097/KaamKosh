@@ -15,6 +15,7 @@ import {
   normalizeHeld,
   normalizeHints,
   normalizeHisaab,
+  normalizeHomeDay,
   normalizeJobDetail,
   normalizeJobs,
   normalizeMe,
@@ -228,6 +229,9 @@ const CALLS = {
       }),
     ),
   summary: async ({ token }) => normalizeSummary(await request("GET", "/api/summary", { token })),
+  homeDay: async ({ token }) => normalizeHomeDay(await request("GET", "/api/home/day", { token })),
+  meHome: async ({ token }) => request("GET", "/api/me/home", { token }),
+  meRequests: async ({ token }) => request("GET", "/api/me/requests", { token }),
   confirmAll: async ({ token, clientId }) =>
     said(await request("POST", "/api/jobs/confirm", { token, json: { client_id: clientId } })),
   confirmJob: async ({ token, clientId }, id) =>

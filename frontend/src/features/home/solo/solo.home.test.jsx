@@ -128,54 +128,34 @@ describe("solo Home", () => {
     expect(document.body.textContent).not.toContain("NaN");
   });
 
-  it("web: the same hero and slips beside the voice panel", async () => {
+  it("web: layout A, the command bar over the day, the money to collect and who needs you", async () => {
     show(<WebSoloHome />);
     const brief = await api.brief();
-    const hero = await waitFor(() => {
-      const found = document.querySelector("[data-part=hero]");
+    const collect = await waitFor(() => {
+      const found = document.querySelector("a.sh-collect");
       expect(found).toBeTruthy();
       return found;
     });
-    expect(hero.textContent).toContain(money(brief.pending_total));
-    expect(document.querySelectorAll("a[data-job]").length).toBeGreaterThan(0);
-    expect(screen.getByLabelText("Voice")).toBeTruthy();
+    expect(collect.textContent).toContain(money(brief.pending_total));
+    expect(screen.getByText("Your day")).toBeTruthy();
+    expect(screen.getByText("Needs you")).toBeTruthy();
+    expect(document.querySelectorAll(".sh-row a[href^='/jobs/']").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
   });
 
-  it("tiles: the month's figures, the percentages, last month, the job to chase and the trend, each a link", async () => {
-    show(<WebSoloHome />);
-    const hisaab = await api.hisaab({});
-    const tiles = await waitFor(() => {
-      const found = document.querySelector("[data-part=tiles]");
-      expect(found?.textContent).toContain("Earned this month");
-      return found;
+  it("web: a brand-new account shows the first-run card, no NaN", async () => {
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: [], groups: [], counts: {}, shown: 0 });
+    vi.spyOn(api, "homeDay").mockResolvedValue({
+      day: "2026-12-12",
+      totals: {},
+      feed: [],
+      owed: [],
+      no_bill: [],
+      upcoming: [],
     });
-    const text = tiles.textContent;
-    expect(text).toContain(money(hisaab.earned.value));
-    expect(text).not.toMatch(/Profit|Loss/);
-    expect(text).toContain(money(hisaab.spent.value));
-    expect(text).toContain("Next to chase");
-    expect(tiles.querySelector("a[href^='/jobs/']")).toBeTruthy();
-    expect(tiles.querySelector("a[href='/hisaab']")).toBeTruthy();
-    const { earned, spent } = hisaab;
-    const pct = (n) => Math.round((n * 100) / earned.value);
-    if (earned.value > 0) {
-      expect(text).toContain(`${pct(spent.value)}% of earned`);
-    }
-    expect(text.includes("Last month") || earned.last_month === 0).toBe(true);
-    expect(tiles.querySelector("svg")).toBeTruthy();
-  });
-
-  it("tiles: the trend is hidden until two months have money", async () => {
-    const hisaab = await api.hisaab({});
-    const months = hisaab.months.map((m, k) => ({ ...m, earned: k === 0 ? 500 : 0 }));
-    vi.spyOn(api, "hisaab").mockResolvedValue({ ...hisaab, months });
     show(<WebSoloHome />);
-    const tiles = await waitFor(() => {
-      const found = document.querySelector("[data-part=tiles]");
-      expect(found?.textContent).toContain("Earned this month");
-      return found;
-    });
-    expect(tiles.querySelector("svg")).toBeNull();
+    expect(await screen.findByText("Your day starts with one sentence")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("NaN");
   });
 
   it("a failed brief shows the error and Retry, not a skeleton", async () => {

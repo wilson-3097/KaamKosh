@@ -479,6 +479,18 @@ export function normalizeReceipt(receipt) {
 
 // ---- Summary, My work, Passport ----------------------------------------------------------------
 
+/** GET /api/home/day: the two job lists are normalized like every other list of jobs. */
+export function normalizeHomeDay(day) {
+  if (!isObject(day)) return day;
+  return {
+    ...day,
+    feed: listOf(day.feed),
+    owed: listOf(day.owed),
+    no_bill: jobsOf(day.no_bill),
+    upcoming: jobsOf(day.upcoming),
+  };
+}
+
 /** GET /api/summary: the manager's counts and lists, or a solo worker's money. */
 export function normalizeSummary(summary) {
   if (!isObject(summary)) return summary;

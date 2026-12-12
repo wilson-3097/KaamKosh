@@ -114,7 +114,9 @@ export default function LoginCard({ atCode = false }) {
         prefersReducedMotion() ? 0 : 450,
       );
     } catch (failure) {
-      setError(errorWords(failure));
+      const words = errorWords(failure);
+      setError(words);
+      if (words.key === "start.wrongOtp") setOtp(""); // the boxes shake, then start over
       setBusy(false);
     } finally {
       inFlight.current = false;

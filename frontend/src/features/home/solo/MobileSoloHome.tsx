@@ -3,6 +3,7 @@ import { Skeleton } from "@/components/ts/r3/index.ts";
 import BillSheetJsx from "@/features/bill/mobile/BillSheet.jsx";
 import { greetKey, istHour } from "@/features/home/gapShared.js";
 import { LoadFailed } from "@/features/home/mobile/homeParts.jsx";
+import HomeHandsFree from "@/features/voice/mobile/HomeHandsFree.tsx";
 import VoiceDock from "@/features/voice/mobile/VoiceDock.jsx";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import MobileShellJsx from "@/layouts/MobileShell.jsx";
@@ -48,6 +49,9 @@ export default function MobileSoloHome() {
       >
         {t(greetKey(istHour()), { name })}
       </h1>
+      <div style={{ margin: "-4px 0 14px" }}>
+        <HomeHandsFree />
+      </div>
       {home.loaded ? (
         home.jobs.length === 0 ? (
           <FirstRun />

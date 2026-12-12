@@ -170,7 +170,8 @@ describe("MobileJobMain", () => {
     const del = vi.fn();
     view(<MobileJobMain detail={detail()} viewer={OWNER} onPdf={pdf} onDelete={del} />);
     fireEvent.click(screen.getByRole("button", { name: "Bill PDF" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    expect(screen.getByRole("button", { name: "Hold to delete job" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete now" }));
     expect(pdf).toHaveBeenCalledOnce();
     expect(del).toHaveBeenCalledOnce();
   });

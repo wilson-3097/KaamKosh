@@ -22,6 +22,7 @@ export const FILTER_PARAMS = [
   "min_amount",
   "max_amount",
   "repeat",
+  "bill",
   "confirmed",
   "sort",
 ];
@@ -147,7 +148,8 @@ export function clearFilters(filters) {
 export function allowedFor(filters, who) {
   const rows = rowsFor(who);
   const out = cleanFilters(filters);
-  const keep = new Set(["tab", "q"]);
+  // `bill=none` has no row in the sheet (it comes from a Home link) but shows as a chip.
+  const keep = new Set(who?.role === "technician" ? ["tab", "q"] : ["tab", "q", "bill"]);
   for (const row of rows) for (const key of KEYS_OF_ROW[row]) keep.add(key);
   for (const key of Object.keys(out)) if (!keep.has(key)) delete out[key];
   if (who?.role === "technician") {
@@ -221,6 +223,7 @@ export function activeChips(filters) {
   if (f.repeat !== undefined) {
     chip("repeat", { valueKeys: [`filter.repeat.${f.repeat ? "yes" : "no"}`] }, ["repeat"]);
   }
+  if (f.bill) chip("bill", { valueKeys: ["filter.bill.none"] }, ["bill"]);
   if (f.confirmed !== undefined) {
     chip("confirmed", { valueKeys: [`filter.confirmed.${f.confirmed ? "yes" : "no"}`] }, [
       "confirmed",

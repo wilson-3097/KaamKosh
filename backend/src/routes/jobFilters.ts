@@ -29,6 +29,8 @@ export type JobFilter = {
   maxAmount: number | null;
   repeat: boolean | null;
   confirmed: boolean | null;
+  /** "none": jobs with no bill said (total 0). */
+  bill: "none" | null;
   sort: Sort;
 };
 
@@ -85,6 +87,7 @@ export function readFilter(q: Query, today: string): JobFilter {
     maxAmount,
     repeat: flag(q.repeat),
     confirmed: flag(q.confirmed),
+    bill: q.bill ? oneOf(q.bill, ["none"] as const) : null,
     sort: q.sort ? oneOf(q.sort, SORTS) : "newest",
   };
 }
@@ -114,6 +117,7 @@ export function applyFilter(jobs: JobSummary[], f: JobFilter, me: string): JobSu
     if (f.maxAmount !== null && j.total > f.maxAmount) return false;
     if (f.repeat !== null && j.is_repeat !== f.repeat) return false;
     if (f.confirmed !== null && j.confirmed !== f.confirmed) return false;
+    if (f.bill === "none" && j.total > 0) return false;
     return true;
   });
   const by: Record<Sort, ((a: JobSummary, b: JobSummary) => number) | null> = {

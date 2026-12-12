@@ -1,4 +1,5 @@
 // A MediaRecorder engine: records one short mono clip for the server's speech path.
+import { sharedAudioContext } from "@/speech/earcon.ts";
 import { deferred, SpeechError } from "@/speech/errors.js";
 
 const BITS_PER_SECOND = 24000;
@@ -76,6 +77,7 @@ export function start({
   let stream = null;
   let recorder = null;
   let audioContext = null;
+  let source = null;
   let ticker = null;
   let watchdog = null;
   let cancelled = false;
@@ -96,7 +98,10 @@ export function start({
     watchdog = null;
     for (const track of stream?.getTracks?.() ?? []) track.stop();
     stream = null;
-    audioContext?.close?.().catch?.(() => {});
+    source?.disconnect?.();
+    source = null;
+    // The shared context stays open (it was unlocked by a tap); one made here is closed.
+    if (audioContext !== sharedAudioContext()) audioContext?.close?.().catch?.(() => {});
     audioContext = null;
   }
 
@@ -151,12 +156,14 @@ export function start({
     const Context = window.AudioContext || window.webkitAudioContext;
     if ((!onLevel && !autoStop) || !Context) return;
     try {
-      audioContext = new Context();
+      // The page's own context first: a new one made with no tap on an iPhone stays "suspended" and reads flat.
+      audioContext = sharedAudioContext() ?? new Context();
       // iPhones open a context "suspended" outside the tap itself: its levels stay flat until it is resumed.
       audioContext.resume?.().catch?.(() => {});
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 512;
-      audioContext.createMediaStreamSource(stream).connect(analyser);
+      source = audioContext.createMediaStreamSource(stream);
+      source.connect(analyser);
       const samples = new Uint8Array(analyser.fftSize);
       const calibration = [];
       const begun = Date.now();

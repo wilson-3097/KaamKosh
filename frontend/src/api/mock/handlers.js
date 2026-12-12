@@ -569,6 +569,139 @@ function summary(ctx) {
     : managerSummary(ctx.db, ctx.shop, ctx.today);
 }
 
+/** GET /api/home/day, from the jobs the mock holds (the mock keeps no per-update feed: it reads job events). */
+function homeDay(ctx) {
+  if (ctx.user.role === "technician") throw apiError("not_allowed");
+  const jobs = listJobs(ctx.db, ctx.shop, ctx.today);
+  const tomorrow = dayPlus(ctx.today, 1);
+  const event = (kind, at, j) => ({
+    key: `j${j.id}:${kind}`,
+    kind,
+    at,
+    job_id: j.id,
+    number: j.number,
+    customer: j.customer,
+    customer_hi: j.customer_hi,
+    vehicle: j.vehicle,
+    vehicle_hi: j.vehicle_hi,
+    by: null,
+    by_hi: null,
+    text: j.work ?? null,
+    amount: null,
+    decision: null,
+    reason: null,
+  });
+  const feed = jobs
+    .flatMap((j) => [
+      ...(istDay(j.created_at) === ctx.today ? [event("job_new", j.created_at, j)] : []),
+      ...(j.completed_at && istDay(j.completed_at) === ctx.today
+        ? [event("done", j.completed_at, j)]
+        : []),
+    ])
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const owing = jobs
+    .filter((j) => j.payment === "pending" || j.payment === "partial")
+    .sort((a, b) => a.id - b.id);
+  const byCustomer = new Map();
+  for (const j of owing) {
+    const k = j.customer_id ?? `j${j.id}`;
+    const row = byCustomer.get(k) ?? {
+      customer_id: j.customer_id,
+      customer: j.customer,
+      customer_hi: j.customer_hi,
+      total: 0,
+      jobs: 0,
+      job_id: j.id,
+      oldest_days: 0,
+    };
+    row.total += j.due_amount ?? j.total;
+    row.jobs += 1;
+    row.job_id = j.id;
+    row.oldest_days = Math.max(
+      row.oldest_days,
+      Math.round(
+        (Date.parse(ctx.today) - Date.parse(istDay(j.completed_at ?? j.created_at))) / 864e5,
+      ),
+    );
+    byCustomer.set(k, row);
+  }
+  return {
+    day: ctx.today,
+    totals: {
+      jobs_done: feed.filter((f) => f.kind === "done").length,
+      jobs_new: feed.filter((f) => f.kind === "job_new").length,
+      updates: feed.length,
+      money_in: 0,
+      money_out: 0,
+    },
+    feed,
+    owed: [...byCustomer.values()].sort((a, b) => b.oldest_days - a.oldest_days),
+    no_bill: jobs.filter((j) => j.status === "completed" && !(j.total > 0)).slice(0, 20),
+    upcoming: jobs
+      .filter((j) => j.status !== "completed" && (j.due === ctx.today || j.due === tomorrow))
+      .slice(0, 20),
+  };
+}
+
+/** GET /api/me/home, from the technician's jobs the mock holds (no money field is read). */
+function meHome(ctx) {
+  if (ctx.user.role !== "technician") throw apiError("not_allowed");
+  const mine = listJobs(ctx.db, ctx.shop, ctx.today).filter((j) => j.assignee === ctx.user.name);
+  const done = (j) => j.completed_at && istDay(j.completed_at) === ctx.today;
+  const shown = mine.filter((j) => j.status !== "completed" || done(j));
+  const row = (j) => ({
+    job_id: j.id,
+    number: j.number,
+    status: j.status,
+    customer: j.customer,
+    customer_hi: j.customer_hi,
+    vehicle: j.vehicle,
+    vehicle_hi: j.vehicle_hi,
+    plate_last4: j.plate_last4,
+    place: j.place,
+    place_hi: j.place_hi,
+    address: null,
+    complaint: j.work ?? null,
+    last_update: null,
+    due: j.due,
+    visit_time: j.visit_time,
+    started_at: null,
+    minutes_spent: null,
+    completed_at: j.completed_at,
+    awaiting_ok: j.status === "completed" && !j.confirmed,
+    needs_update: j.status === "in_progress",
+  });
+  const jobs = shown.map(row);
+  const current = jobs.find((j) => j.status === "in_progress") ?? null;
+  const week = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const day = dayPlus(ctx.today, -back);
+    return {
+      day,
+      done: mine.filter((j) => j.completed_at && istDay(j.completed_at) === day).length,
+    };
+  });
+  return {
+    day: ctx.today,
+    jobs,
+    current,
+    next: jobs.find((j) => j.status === "new") ?? null,
+    counts: {
+      today: jobs.length,
+      done_today: jobs.filter((j) => j.completed_at).length,
+      done_week: week.reduce((n, d) => n + d.done, 0),
+      needs_update: jobs.filter((j) => j.needs_update).length,
+      requests_open: 0,
+    },
+    week,
+  };
+}
+
+/** GET /api/me/requests: the mock keeps no cost requests per technician, so the list is empty. */
+function meRequests(ctx) {
+  if (ctx.user.role !== "technician") throw apiError("not_allowed");
+  return { requests: [] };
+}
+
 function myWork(ctx) {
   const rows = workRows(ctx.db, ctx.user, ctx.today);
   return {
@@ -2275,6 +2408,9 @@ const HANDLERS = {
   say,
   undo: (ctx) => undo(ctx, null),
   summary,
+  homeDay,
+  meHome,
+  meRequests,
   confirmAll,
   confirmJob,
   markPaid,

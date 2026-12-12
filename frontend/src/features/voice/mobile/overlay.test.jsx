@@ -70,6 +70,28 @@ async function tapScrim() {
   fireEvent.click(el);
 }
 
+describe("hands-free turns on the phone", () => {
+  it("a wake-word turn is the dark voice screen, never the hands-free card", () => {
+    const view = show("listening18", { value: { handsTurn: true, handsVia: "wake" } });
+    view.rerender(tree("listening18", { handsTurn: true, handsVia: "wake" }, "en")); // the overlay has marked the page
+    expect(document.querySelector("[data-voice-flow]")).not.toBeNull();
+    expect(document.querySelector(".hfm")).toBeNull();
+  });
+
+  it("after the wake phrase and before the mic opens, the screen is already up", () => {
+    const view = show("idle", { value: {} });
+    view.rerender(tree("idle", { handsTurn: true, handsVia: "wake" }, "en"));
+    expect(document.querySelector('[data-voice-flow][data-stage="listening"]')).not.toBeNull();
+    expect(screen.getAllByText("Yes, I am listening").length).toBeGreaterThan(0);
+  });
+
+  it("a hands-free question is drawn in the same dark screen, not the light sheet", () => {
+    const view = show("which_job", { value: {} });
+    view.rerender(tree("which_job", { handsTurn: true, handsVia: "wake" }, "en"));
+    expect(document.querySelector('[data-voice-flow][data-stage="reply"]')).not.toBeNull();
+  });
+});
+
 describe("one sheet across the loop", () => {
   it("keeps the same full-screen dialog from listening through understanding to the read-back", () => {
     const view = show("listening18");

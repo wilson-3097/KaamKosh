@@ -259,8 +259,10 @@ export default function SignupFlow({ step, variant }) {
   };
 
   const create = async (digits = otp) => {
-    if (given && digits.length === len && digits !== given)
+    if (given && digits.length === len && digits !== given) {
+      setOtp("");
       return setError({ key: "start.wrongOtp" });
+    }
     if (digits.length !== len || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -285,6 +287,7 @@ export default function SignupFlow({ step, variant }) {
       navigate(landingFor(me), { replace: true });
     } else {
       setError(result.words);
+      if (result.words?.key === "start.wrongOtp") setOtp("");
       setBusy(false);
     }
   };

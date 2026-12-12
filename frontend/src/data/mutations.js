@@ -10,6 +10,7 @@ export const SAVED_KEYS = [
   KEYS.jobs,
   ["job"],
   KEYS.summary,
+  KEYS.homeDay,
   KEYS.mywork,
   ["hisaab"],
   ["customer"],

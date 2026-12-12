@@ -8,10 +8,13 @@ import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MBottomSheet, useColumnHost } from "@/components/ts/m/MSheet.jsx";
 import { SheetTitle22 } from "@/components/ts/m/MTitles.jsx";
+import { SaveButton } from "@/components/ts/m/SaveButton.tsx";
 import { useKeyboardInset } from "@/components/ts/useKeyboardInset.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
+import { buzz } from "@/lib/haptic.ts";
+import { prefersReducedMotion } from "@/lib/motion.ts";
 
 const FORM = { display: "flex", flexDirection: "column", gap: "14px" };
 const SUBTITLE = { fontSize: "16px", color: "var(--ink-muted)" };
@@ -76,6 +79,7 @@ export default function FieldEditSheet({ job, field, current, subtitle, onClose 
   const titleId = useId();
   const [value, setValue] = useState(current);
   const [refusal, setRefusal] = useState(null);
+  const [done, setDone] = useState(false);
   const inputRef = useRef(null);
   // Focus without scrolling: the sheet is still sliding up, and a scroll would shift the column.
   useEffect(() => {
@@ -92,8 +96,16 @@ export default function FieldEditSheet({ job, field, current, subtitle, onClose 
         setRefusal(pickLine(lang, response.refused.text) || t("err.tryAgain"));
         return;
       }
-      onClose();
-      present(response);
+      // The check and a buzz for a moment, then the sheet closes onto the reply.
+      setDone(true);
+      buzz(25);
+      setTimeout(
+        () => {
+          onClose();
+          present(response);
+        },
+        prefersReducedMotion() ? 200 : 600,
+      );
     },
   });
 
@@ -106,7 +118,7 @@ export default function FieldEditSheet({ job, field, current, subtitle, onClose 
       return;
     }
     setRefusal(null);
-    if (!save.isPending) save.mutate(next);
+    if (!save.isPending && !done) save.mutate(next);
   }
 
   function change(event) {
@@ -156,9 +168,12 @@ export default function FieldEditSheet({ job, field, current, subtitle, onClose 
           <MButton variant="secondary" flex icon="x" onClick={onClose}>
             {t("action.cancel")}
           </MButton>
-          <MButton type="submit" variant="primary" flex icon="check" busy={save.isPending}>
-            {t("gap.pm.save")}
-          </MButton>
+          <SaveButton
+            type="submit"
+            flex
+            state={done ? "ok" : save.isPending ? "busy" : "idle"}
+            label={t("gap.pm.save")}
+          />
         </div>
       </form>
     </MBottomSheet>

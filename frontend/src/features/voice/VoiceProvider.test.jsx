@@ -193,7 +193,7 @@ describe("VoiceProvider", () => {
     expect(hook.result.current.phase).toBe("reply");
     expect(hook.result.current.highlightJobId).toBe(7);
     expect(setMode).toHaveBeenCalled();
-    expect(invalidate).toHaveBeenCalledTimes(8);
+    expect(invalidate).toHaveBeenCalledTimes(9);
     // a save was read back before it was saved: its facts are not said again
     expect(speech.speak).not.toHaveBeenCalled();
     act(() => hook.result.current.dismiss());
@@ -352,7 +352,7 @@ describe("VoiceProvider", () => {
       await tick();
     });
     expect(hook.result.current.phase).toBe("idle");
-    expect(invalidate).toHaveBeenCalledTimes(8);
+    expect(invalidate).toHaveBeenCalledTimes(9);
   });
 
   it("present() closes an open mic so a new sentence can start after it", async () => {
@@ -375,7 +375,7 @@ describe("VoiceProvider", () => {
     const { hook, invalidate, speech } = setup();
     act(() => hook.result.current.present(saved, { show: false }));
     expect(hook.result.current.phase).toBe("idle");
-    expect(invalidate).toHaveBeenCalledTimes(8);
+    expect(invalidate).toHaveBeenCalledTimes(9);
     expect(speech.speak).not.toHaveBeenCalled();
   });
 
@@ -564,7 +564,7 @@ describe("VoiceProvider", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       expect(hook.result.current.phase).toBe("idle");
-      expect(invalidate).toHaveBeenCalledTimes(8);
+      expect(invalidate).toHaveBeenCalledTimes(9);
     } finally {
       vi.useRealTimers();
     }

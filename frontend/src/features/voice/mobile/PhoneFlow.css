@@ -714,6 +714,27 @@
 .kkp-hf [data-hands-free] {
   justify-content: center;
 }
+/* The mic opened by itself after a spoken prompt: it must be obvious. Brighter, bigger label, quicker rings, the rest dimmed. */
+.kkp[data-follow][data-p="1"] .kkp-ring {
+  animation-duration: 1.3s;
+  border-width: 2.5px;
+  border-color: oklch(0.82 0.17 165 / 0.8);
+}
+.kkp[data-follow][data-p="1"] .kkp-ring:nth-child(2) {
+  animation-delay: 0.43s;
+}
+.kkp[data-follow][data-p="1"] .kkp-ring:nth-child(3) {
+  animation-delay: 0.86s;
+}
+.kkp[data-follow][data-p="1"] .kkp-state {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--on-shell);
+}
+.kkp[data-follow][data-p="1"] .kkp-tips[data-on="true"],
+.kkp[data-follow][data-p="1"] .kkp-under {
+  opacity: 0.3;
+}
 @media (prefers-reduced-motion: reduce) {
   .kkp,
   .kkp * {

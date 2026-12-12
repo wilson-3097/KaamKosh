@@ -167,6 +167,30 @@ describe("the follow-up listen", () => {
     expect(apiMock.say.mock.calls[1][0]).toMatchObject({ source: "voice", hold: true });
   });
 
+  it("opens again after 'amount not understood' (a save with no amount), the same way", async () => {
+    const { hook, recs } = setup();
+    const NO_AMOUNT = {
+      ...SAVED,
+      receipt: { status: "saved", saved: true, warnings: [{ code: "amount_unclear" }] },
+    };
+    await turn(hook, recs, NO_AMOUNT);
+    await followOpens(recs, 2);
+    expect(hook.result.current.follow).toBe("again");
+  });
+
+  it("a short tone first, then the mic: never the tone under an open mic", async () => {
+    const { hook, recs, speech } = setup();
+    speech.cue = vi.fn(() => true);
+    await turn(hook, recs, MISS);
+    await ahead(450);
+    await act(async () => {});
+    expect(speech.cue).toHaveBeenCalledWith("wake");
+    expect(recs).toHaveLength(1);
+    await ahead(300);
+    await act(async () => {});
+    expect(recs).toHaveLength(2);
+  });
+
   it("the countdown stands still while the follow-up records and never saves behind the correction", async () => {
     const { hook, recs } = setup();
     await turn(hook, recs, HELD);

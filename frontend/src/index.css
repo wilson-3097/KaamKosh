@@ -639,3 +639,131 @@ html[data-still] *::after {
     transform: translateY(8px);
   }
 }
+
+/* Button micro-interactions (docs/design/button-microinteractions-2026-12-12.html). transform and opacity only;
+   the reduced-motion rule above already switches every animation and transition off. */
+@keyframes kk-shake {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-8px);
+  }
+  40%,
+  60% {
+    transform: translateX(8px);
+  }
+}
+.kk-shake {
+  animation: kk-shake 420ms var(--ease);
+}
+@keyframes kk-nudge {
+  50% {
+    transform: translateX(4px);
+  }
+}
+.kk-nudge {
+  animation: kk-nudge 300ms var(--ease);
+}
+@keyframes kk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kk-save {
+  position: relative;
+  overflow: hidden;
+}
+.kk-save-l {
+  transition:
+    opacity 140ms var(--ease),
+    transform 200ms var(--ease);
+}
+.kk-save-o {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 140ms var(--ease),
+    transform 320ms var(--ease-spring);
+}
+.kk-save[data-s="busy"] .kk-save-l,
+.kk-save[data-s="ok"] .kk-save-l {
+  opacity: 0;
+  transform: scale(0.7);
+}
+.kk-save[data-s="busy"] .kk-save-o,
+.kk-save[data-s="ok"] .kk-save-o {
+  opacity: 1;
+  transform: none;
+}
+.kk-save-o > * {
+  grid-area: 1 / 1;
+}
+.kk-save-spin {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  animation: kk-spin 0.7s linear infinite;
+}
+.kk-save-ck {
+  opacity: 0;
+}
+.kk-save[data-s="ok"] .kk-save-ck {
+  opacity: 1;
+}
+.kk-save[data-s="ok"] .kk-save-spin {
+  opacity: 0;
+}
+.kk-save[data-s="ok"] {
+  background: #0a7a48 !important;
+}
+/* Hold to delete: the fill grows from the left while the finger stays down. */
+.kk-hold {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kk-hold-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--danger-solid);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.kk-hold-fill[data-back] {
+  transition: transform 200ms var(--ease);
+}
+.kk-hold-t {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 140ms var(--ease);
+}
+/* Hands-free switch knob: a spring when it lands. */
+.kk-spring {
+  transition: transform 420ms var(--ease-spring);
+}
+@keyframes kk-bump {
+  40% {
+    transform: scale(1.18);
+  }
+}
+.kk-bump {
+  animation: kk-bump 420ms var(--ease-spring);
+}

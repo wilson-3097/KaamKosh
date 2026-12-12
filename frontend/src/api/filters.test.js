@@ -59,6 +59,14 @@ describe("cleanFilters", () => {
   });
 });
 
+describe("bill filter", () => {
+  it("keeps bill=none and drops any other value", () => {
+    expect(cleanFilters({ bill: "none" })).toEqual({ bill: "none" });
+    expect(cleanFilters({ bill: "x" })).toEqual({});
+    expect(filterQuery({ bill: "none", status: ["completed"] })).toBe("status=completed&bill=none");
+  });
+});
+
 describe("filterQuery", () => {
   it("is empty for none, and the same whatever the order", () => {
     expect(filterQuery({})).toBe("");
