@@ -32,8 +32,9 @@ const HINTS = {
   display: "flex",
   flexWrap: "nowrap",
   whiteSpace: "nowrap",
-  gap: "10px",
-  fontSize: "12px",
+  gap: "8px",
+  overflow: "hidden",
+  fontSize: "11px",
   color: "var(--on-shell-muted)",
 };
 // L2 "mic hero" in shade S0 "Ask match": the card is the dark Ask card, emerald buttons, light grey text.

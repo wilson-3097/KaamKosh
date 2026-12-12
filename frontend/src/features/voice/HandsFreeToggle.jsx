@@ -12,7 +12,13 @@ const TONES = {
   light: { ink: "var(--ink)", muted: "var(--ink-muted)", off: "var(--line-strong)" },
   dark: { ink: "var(--on-shell)", muted: "var(--on-shell-muted)", off: "#4a4a4a" },
 };
-const ROW = { display: "flex", alignItems: "center", gap: "12px", minHeight: "40px" };
+const ROW = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "4px 10px",
+  minHeight: "32px",
+};
 const TRACK = {
   position: "relative",
   flex: "none",
@@ -210,12 +216,18 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
   const c = TONES[tone];
   const live = isLive(hf);
   return (
-    <div style={ROW} data-hands-free="" data-hands-state={hf.state}>
+    <div
+      style={ROW}
+      data-hands-free=""
+      data-hands-state={hf.state}
+      title={hf.on && hf.disclosure ? t("voice.hf.disclosure") : undefined}
+    >
       <button
         type="button"
         role="switch"
         aria-checked={hf.on}
         aria-label={t("voice.hf.label")}
+        aria-description={hf.on && hf.disclosure ? t("voice.hf.disclosure") : undefined}
         disabled={!hf.available && !hf.on}
         onClick={() => tapSwitch(hf)}
         style={{
@@ -227,49 +239,44 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
       >
         <span style={{ ...KNOB, left: hf.on ? "19px" : "3px" }} />
       </button>
-      <div style={{ display: "flex", flexDirection: "column", minWidth: "0", lineHeight: "1.25" }}>
-        <span style={{ fontSize: "15px", fontWeight: "600", color: c.ink }}>
-          {t("voice.hf.label")}
-          {live ? (
-            <span
-              className="kk-pulse"
-              aria-hidden="true"
-              style={{
-                ...DOT,
-                background: "var(--primary)",
-                display: "inline-block",
-                marginLeft: "8px",
-              }}
-            />
-          ) : null}
+      <span style={{ fontSize: "14px", fontWeight: "600", color: c.ink }}>
+        {t("voice.hf.label")}
+        {live ? (
+          <span
+            className="kk-pulse"
+            aria-hidden="true"
+            style={{
+              ...DOT,
+              background: "var(--primary)",
+              display: "inline-block",
+              marginLeft: "8px",
+            }}
+          />
+        ) : null}
+      </span>
+      {hf.on && (hf.error === "denied" || hf.state === "needs_permission") ? (
+        // The browser needs a tap before it opens the microphone.
+        <button
+          type="button"
+          className="kk-btn-reset"
+          data-hands-retry=""
+          onClick={() => (hf.retry ? hf.retry() : hf.set(true))}
+          style={ACTION}
+        >
+          {t(statusKey(hf))}
+        </button>
+      ) : hf.available && !hf.on && !hf.error ? null : (
+        // Off and fine: the switch says it all.
+        <span role="status" style={{ fontSize: "13px", color: c.muted }}>
+          {t(statusKey(hf))}
         </span>
-        {hf.on && (hf.error === "denied" || hf.state === "needs_permission") ? (
-          // The browser needs a tap before it opens the microphone.
-          <button
-            type="button"
-            className="kk-btn-reset"
-            data-hands-retry=""
-            onClick={() => (hf.retry ? hf.retry() : hf.set(true))}
-            style={ACTION}
-          >
-            {t(statusKey(hf))}
-          </button>
-        ) : hf.available && !hf.on && !hf.error ? null : (
-          // Off and fine: the switch says it all.
-          <span role="status" style={{ fontSize: "14px", color: c.muted }}>
-            {t(statusKey(hf))}
-          </span>
-        )}
-        {hf.on && hf.reason === "blocked" ? (
-          <span style={{ fontSize: "13px", color: c.muted }}>{t("voice.hf.blockedHint")}</span>
-        ) : null}
-        <ErrorActions hf={hf} t={t} />
-        {hf.on && hf.disclosure ? (
-          <span data-hands-disclosure="" style={{ fontSize: "13px", color: c.muted }}>
-            {t("voice.hf.disclosure")}
-          </span>
-        ) : null}
-      </div>
+      )}
+      {hf.on && hf.reason === "blocked" ? (
+        <span style={{ flexBasis: "100%", fontSize: "13px", color: c.muted }}>
+          {t("voice.hf.blockedHint")}
+        </span>
+      ) : null}
+      <ErrorActions hf={hf} t={t} />
     </div>
   );
 }

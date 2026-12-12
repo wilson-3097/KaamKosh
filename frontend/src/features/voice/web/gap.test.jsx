@@ -167,7 +167,8 @@ describe("example sentences", () => {
   it("lists the server's examples in the empty panel and a tap says one", () => {
     const voice = { submitText: vi.fn() };
     show("hints", voice);
-    expect(screen.getByText("Try saying")).toBeTruthy();
+    expect(screen.queryByText("Try saying")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /“/ }).length).toBeGreaterThan(0);
     const first = screen.getByRole("button", { name: /Gupta ji ke yahan fan lagaya/ });
     fireEvent.click(first);
     expect(voice.submitText).toHaveBeenCalledWith("Gupta ji ke yahan fan lagaya, 300 liye");

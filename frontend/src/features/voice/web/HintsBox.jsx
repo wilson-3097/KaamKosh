@@ -7,13 +7,6 @@ import { useT } from "@/i18n/index.jsx";
 
 // en-gap-web-hints: the server's example sentences in the empty panel, as tappable pills (voice box L2).
 const BOX = { display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" };
-const TITLE = {
-  fontSize: "12px",
-  fontWeight: "600",
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
-  color: "var(--on-shell-muted)",
-};
 const LIST = {
   margin: "0",
   padding: "0",
@@ -58,18 +51,16 @@ function Hints({ screen, firstRun }) {
   const empty = useJobsEmpty(client);
   const jobsScreen = screen === "jobs" || screen === "home";
   const { hints } = useVoiceHints(firstRun || (jobsScreen && empty) ? "first_run" : screen);
-  if (hints.length === 0) return null;
+  const first = hints[0];
+  if (!first) return null;
   return (
     <div style={BOX} data-part="hints">
-      <span style={TITLE}>{t("gap.hints.try")}</span>
-      <ul style={LIST}>
-        {hints.map((hint) => (
-          <li key={hint.key} style={{ display: "flex", maxWidth: "100%" }}>
-            <button type="button" style={ITEM} onClick={() => voice.submitText(hint.send)}>
-              {`${hint.label ? `${hint.label} · ` : ""}“${hint.say}”`}
-            </button>
-          </li>
-        ))}
+      <ul style={LIST} aria-label={t("gap.hints.try")}>
+        <li style={{ display: "flex", maxWidth: "100%" }}>
+          <button type="button" style={ITEM} onClick={() => voice.submitText(first.send)}>
+            {`${first.label ? `${first.label} · ` : ""}“${first.say}”`}
+          </button>
+        </li>
       </ul>
     </div>
   );
@@ -77,7 +68,7 @@ function Hints({ screen, firstRun }) {
 
 /**
  * HintsBox({ screen, firstRun })
- * "Try saying" and the examples the server has for this screen (the first-run ones when the jobs
+ * The first example the server has for this screen (the first-run ones when the jobs
  * list is empty, or `firstRun`). Nothing when there is no query client to read them with.
  */
 export default function HintsBox({ screen = "jobs", firstRun = false }) {

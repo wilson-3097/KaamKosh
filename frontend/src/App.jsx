@@ -1,6 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
+import "@/features/install/install.css";
+import InstallPrompt from "@/features/install/InstallPrompt.tsx";
 import { VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import { applySeo, PUBLIC_PATHS } from "@/lib/seo.ts";
@@ -23,6 +25,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <SessionProvider>
+          <InstallPrompt />
           <BrowserRouter>
             <PrivateRouteSeo />
             <AppRoutes wrap={VoiceProvider} />

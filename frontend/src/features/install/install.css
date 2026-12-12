@@ -1,0 +1,14 @@
+/* Slides down from the top edge: transform and opacity only. prefers-reduced-motion is handled in index.css. */
+@keyframes kk-install-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.kk-install {
+  animation: kk-install-in var(--dur-sheet) var(--ease-out);
+}

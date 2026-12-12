@@ -195,13 +195,12 @@ describe("HandsFreeToggle: the truthful state", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("the first-use line says the browser's speech service listens", () => {
+  it("the first-use line is the switch's description, not a visible sentence", () => {
     show({ ...on, state: "listening", mode: "wake", listening: true, disclosure: true });
-    expect(
-      screen.getByText(
-        "While hands-free is on, your browser’s speech service listens for “Hey KaamKosh”.",
-      ),
-    ).toBeTruthy();
+    const text =
+      "While hands-free is on, your browser’s speech service listens for “Hey KaamKosh”.";
+    expect(screen.queryByText(text)).toBeNull();
+    expect(screen.getByRole("switch").getAttribute("aria-description")).toBe(text);
   });
 
   it("a blocked microphone says where to allow it", () => {
