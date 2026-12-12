@@ -217,12 +217,16 @@ export function billFilename(model: BillModel): string {
 }
 
 /** The PDF file and the name to save it under. */
-export async function makeBillPdf(model: BillModel): Promise<{ filename: string; blob: Blob }> {
+export async function makeBillPdf(
+  model: BillModel,
+): Promise<{ filename: string; blob: Blob; pages: Uint8Array[] }> {
   await loadFaces(JSON.stringify(model));
   const { measure } = pickMeasure();
   const pages = billOps(model, measure);
   const art = await Promise.all(pages.map(async (ops) => ({ ops, jpeg: await paintJpeg(ops) })));
-  return { filename: billFilename(model), blob: buildPdf(art) };
+  // `pages`: the painted JPEG of each page for the preview (empty where there is no canvas)
+  const images = art.flatMap((a) => (a.jpeg ? [a.jpeg] : []));
+  return { filename: billFilename(model), blob: buildPdf(art), pages: images };
 }
 
 export async function billPdf(
@@ -230,7 +234,7 @@ export async function billPdf(
   work: string,
   who: BillWho,
   t: T,
-): Promise<{ filename: string; blob: Blob }> {
+): Promise<{ filename: string; blob: Blob; pages: Uint8Array[] }> {
   return makeBillPdf(billModel(detail, work, who, t));
 }
 

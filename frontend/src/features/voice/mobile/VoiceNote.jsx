@@ -9,6 +9,7 @@ import { useReadback, useReplyActions, useReplyLook } from "@/features/voice/sha
 import { phoneSurface } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
+import { cardDrawsTurn, isMissLook } from "./missLook.ts";
 
 // A strip in the page's own flow, above the mic row: no scrim, so the page behind scrolls and takes taps.
 const NOTE = {
@@ -54,7 +55,8 @@ function ReplyNote() {
   const readback = useReadback();
   const look = useReplyLook("phone");
   const { onAction } = useReplyActions(look);
-  if (!look) return null;
+  // "I did not catch that" is the voice screen's, not a note.
+  if (!look || isMissLook(look)) return null;
   const tone = TONE[look.tone] ? look.tone : "info";
   const c = TONE[tone];
   return (
@@ -129,6 +131,6 @@ function ReplyNote() {
 export default function VoiceNote() {
   const voice = useVoice();
   // The hands-free card draws this wake-word turn.
-  if (voice.handsTurn || phoneSurface(voice) !== "note") return null;
+  if (cardDrawsTurn(voice) || phoneSurface(voice) !== "note") return null;
   return <ReplyNote />;
 }

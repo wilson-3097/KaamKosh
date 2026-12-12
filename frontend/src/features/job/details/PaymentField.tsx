@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { api } from "@/api";
 import { useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
+import { EditBox } from "./EditField.tsx";
 import type { JobMoney, PayState } from "./jobMoney.ts";
 import { parseRupees } from "./PartModal.tsx";
 import { PayDropdown } from "./PayDropdown.tsx";
@@ -74,35 +75,23 @@ export function PaymentField({
           <label htmlFor={`${uid}-r`} className="lab">
             {t("jd.pay.received")}
           </label>
-          <div className="jd-row" style={{ flexWrap: "wrap" }}>
-            <input
-              id={`${uid}-r`}
-              className="jd-in-t"
-              style={{ flex: "1 1 120px" }}
-              inputMode="numeric"
-              value={text}
-              aria-invalid={problem ? true : undefined}
-              onChange={(e) => {
-                setText(e.target.value);
-                setProblem(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  saveReceived();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setDraft(null);
-                  setProblem(null);
-                }
-              }}
-            />
-            <button type="button" className="jd-btn pri sm" onClick={saveReceived}>
-              {t("jd.save")}
-            </button>
-          </div>
+          <EditBox
+            id={`${uid}-r`}
+            value={text}
+            onChange={(x) => {
+              setText(x);
+              setProblem(null);
+            }}
+            onSave={saveReceived}
+            onCancel={() => {
+              setDraft(null);
+              setProblem(null);
+            }}
+            inputMode="numeric"
+            prefix="₹"
+            problem={problem}
+            changed={false}
+          />
           {problem ? (
             <span className="jd-neg" role="alert" style={{ fontSize: 12.5 }}>
               {problem}

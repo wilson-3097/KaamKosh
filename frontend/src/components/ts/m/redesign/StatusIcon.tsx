@@ -1,5 +1,6 @@
 import { Icon } from "../../Icon.jsx";
 import { TONE } from "../../tokens.js";
+import { RupeeIcon } from "./RupeeIcon.tsx";
 
 export type StatusKind = "owed" | "open" | "paid" | "loss" | "nobill";
 
@@ -40,12 +41,16 @@ export function StatusIcon({
         color: look.fg,
       }}
     >
-      <Icon
-        name={look.icon}
-        size={size === 36 && !round ? 18 : 20}
-        strokeWidth={2}
-        style={undefined}
-      />
+      {look.icon === "coin" ? (
+        <RupeeIcon size={size === 36 && !round ? 18 : 20} />
+      ) : (
+        <Icon
+          name={look.icon}
+          size={size === 36 && !round ? 18 : 20}
+          strokeWidth={2}
+          style={undefined}
+        />
+      )}
     </span>
   );
 }

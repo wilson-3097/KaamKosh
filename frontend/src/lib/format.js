@@ -1,5 +1,7 @@
 // Money, dates and initials, the way the screens write them. Dates are always shown in India time.
 
+import { translate } from "@/i18n/index.jsx";
+
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -384,10 +386,9 @@ export function ago(lang, value, now = new Date()) {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-/** "1 job", "2 jobs"; Hindi is "2 job" as drawn. */
+/** "1 job", "2 jobs" (the unit.job strings, so Kannada, Bengali and Tamil say it in their own script). */
 export function jobsCount(lang, n) {
-  if (lang !== "en") return `${n} job`;
-  return n === 1 ? "1 job" : `${n} jobs`;
+  return translate(lang, n === 1 ? "unit.job.one" : "unit.job.many", { n });
 }
 
 /** "₹1,450 · 2 jobs". */

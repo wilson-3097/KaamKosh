@@ -268,8 +268,8 @@ describe("Bill PDF", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bill PDF" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Dusting off the letterhead…")).toBeTruthy();
-    const frame = await within(dialog).findByTitle("Bill preview", {}, { timeout: 6000 });
-    expect(frame.getAttribute("src")).toBe("blob:bill");
+    await within(dialog).findByRole("region", { name: "Bill preview" }, { timeout: 6000 });
+    expect(dialog.querySelector("iframe, object, embed")).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Download" }));
     expect(world.saved).toHaveLength(1);
     const [filename, blob] = world.saved[0];
@@ -281,5 +281,27 @@ describe("Bill PDF", () => {
     });
     expect(text).toContain("Rs 3,000");
     expect(text).not.toMatch(/2,300|profit|\b700\b/i);
+  }, 12000);
+
+  it("previews each page as an image (no embedded PDF) and Download still saves the PDF", async () => {
+    const noop = new Proxy({}, { get: () => () => ({ width: 5 }), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(noop);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/jpeg;base64,/9j/4AAQ",
+    );
+    await openJob();
+    fireEvent.click(screen.getByRole("button", { name: "Bill PDF" }));
+    const dialog = await screen.findByRole("dialog");
+    const img = await within(dialog).findByRole(
+      "img",
+      { name: /Bill preview 1\/1/ },
+      { timeout: 6000 },
+    );
+    expect(img.getAttribute("src")).toBe("blob:bill");
+    expect(dialog.querySelector("iframe, object, embed")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Download" }));
+    const [filename, blob] = world.saved[0];
+    expect(filename).toMatch(/\.pdf$/);
+    expect(await blob.slice(0, 5).text()).toBe("%PDF-");
   }, 12000);
 });

@@ -70,19 +70,13 @@ describe("listening", () => {
   it("opens from the mic, an orb with rings, the words arrive live and the newest is dim", () => {
     show("listening18", { partial: "ek hazaar aur mil" });
     expect(flow().dataset.stage).toBe("listening");
-    expect(flow().style.clipPath).toContain("circle(");
-    expect(document.querySelectorAll(".kkv-ring").length).toBe(3);
-    expect(document.querySelectorAll(".kkv-bar").length).toBe(5);
+    expect(document.querySelectorAll(".kkp-ring").length).toBe(3);
+    expect(document.querySelectorAll(".kkp-bars i").length).toBe(5);
     const words = screen.getByRole("log", { name: "What you said" });
     expect(words.getAttribute("aria-live")).toBe("polite");
-    expect(words.textContent).toBe("ek hazaar aur mil");
-    const spans = [...words.querySelectorAll(".kkv-word")];
-    expect(spans.map((s) => s.style.color)).toEqual([
-      "inherit",
-      "inherit",
-      "inherit",
-      "var(--on-shell-muted)",
-    ]);
+    expect(words.textContent?.trim()).toBe("ek hazaar aur mil");
+    const spans = [...words.querySelectorAll(".kkp-w")];
+    expect(spans.map((s) => s.dataset.live)).toEqual([undefined, undefined, undefined, "true"]);
   });
 
   it("shows the language and, on a job page, the job it will go to", () => {
@@ -97,9 +91,11 @@ describe("listening", () => {
     );
   });
 
-  it("the countdown is a progress bar with the seconds left", () => {
+  it("the countdown is a clock with the seconds left, beside Done and Type", () => {
     show("listening18", { secondsLeft: 12 });
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("12");
+    expect(document.querySelector('[data-part="clock"]').textContent).toBe("0:12");
+    expect(screen.getByRole("button", { name: "Stop recording" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Type" })).toBeTruthy();
   });
 
   it("has no context chip off a job page", () => {
@@ -114,7 +110,6 @@ describe("read-back", () => {
     const { rerender } = render(at(4));
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("Check and save");
-    expect(document.getElementById("voice-surface-title").closest("[role=status]")).toBeNull();
     rerender(at(3));
     expect(screen.getByRole("status")).toBe(status);
     expect(status.textContent).toBe("Check and save");
@@ -161,7 +156,7 @@ describe("read-back", () => {
       ),
     });
     expect(flow().dataset.stage).toBe("confirm");
-    expect(screen.getByText("Check and save")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Check and save");
     const save = screen.getByRole("button", { name: "Save now" });
     expect(save.querySelector("[data-fraction]").dataset.fraction).toBe("0.75");
     expect(screen.getByRole("button", { name: /Fix what was heard/ })).toBeTruthy();
@@ -192,7 +187,7 @@ describe("read-back", () => {
       removeEventListener: () => {},
     }));
     show("held", { held: heldOf(PAYMENT), context: { screen: "job", jobId: 141 } });
-    expect(flow().style.clipPath).toBe("circle(150% at 50% 92%)");
+    expect(flow().dataset.open).toBe("true");
     const rows = [
       ...screen.getByRole("list", { name: "What I understood" }).querySelectorAll("li"),
     ];
@@ -201,7 +196,7 @@ describe("read-back", () => {
 
   it("speaks Hindi", () => {
     show("held", { held: heldOf(PAYMENT) }, { lang: "hi" });
-    expect(screen.getByText("देखिए और Save कीजिए")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("देखिए और Save कीजिए");
     expect(screen.getByRole("list", { name: "जो समझा" })).toBeTruthy();
   });
 });

@@ -4,9 +4,11 @@ import { type CSSProperties, type ReactNode, useContext, useMemo, useState } fro
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
 import {
+  Chip,
   EmptyHint,
   HeroCard,
   PayBar,
+  RupeeIcon,
   SectionHead,
   SpeakButton,
   StatusIcon,
@@ -24,7 +26,7 @@ import {
   applyRemovePart,
   applyText,
 } from "@/features/job/details/patches.ts";
-import { railSteps } from "@/features/job/details/railSteps.ts";
+import { latestStep, railSteps } from "@/features/job/details/railSteps.ts";
 import { TimelineCard } from "@/features/job/details/Timeline.tsx";
 import { ToastView } from "@/features/job/details/ToastView.tsx";
 import type { Detail, T, Viewer } from "@/features/job/details/types.ts";
@@ -34,10 +36,12 @@ import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { money, shortDate } from "@/lib/format.js";
+import { PayAsk } from "./PayAsk.tsx";
 import { ProfitView } from "./ProfitView.tsx";
 import { useGotPayment } from "./useGotPayment.ts";
 import { type WorkLine, WorkRows } from "./WorkParts.tsx";
 import "@/features/job/details/styles.js";
+import "./phoneJobStyles.js";
 
 const CARD: CSSProperties = {
   background: "var(--card)",
@@ -76,16 +80,37 @@ const SQUARE: CSSProperties = {
   display: "grid",
   placeItems: "center",
 };
-const GHOST: CSSProperties = {
+const ADD_TILE: CSSProperties = {
+  marginTop: 8,
   minHeight: 48,
-  padding: "0 var(--pad-card)",
-  border: 0,
-  background: "transparent",
-  color: "var(--primary-text)",
+  width: "100%",
+  borderRadius: "var(--r-card)",
+  background: "none",
+  border: "1.5px dashed oklch(0.25 0.01 180 / 0.22)",
+  color: "var(--neem-text, var(--neem))",
   font: "inherit",
-  fontWeight: 600,
+  fontWeight: 700,
   fontSize: 14,
-  textAlign: "left",
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+};
+const WIDE: CSSProperties = {
+  minHeight: 48,
+  width: "100%",
+  borderRadius: 24,
+  border: "1px solid var(--line-a)",
+  background: "var(--card)",
+  color: "inherit",
+  font: "inherit",
+  fontWeight: 700,
+  fontSize: 14,
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  justifyContent: "center",
   cursor: "pointer",
 };
 
@@ -99,6 +124,10 @@ export interface MobileJobMainProps {
   /** Share and Remind (the two round buttons of the hero); offered only when there is a bill. */
   onShare?: () => void;
   onRemind?: () => void;
+  /** Bill PDF (shown under the tiles when there is a bill). */
+  onPdf?: () => void;
+  /** Delete job: a quiet danger row at the end of the page. */
+  onDelete?: () => void;
   /** Right after Work and parts (the Changes). */
   changes?: ReactNode;
   now?: Date;
@@ -112,6 +141,8 @@ export default function MobileJobMain({
   changes,
   onShare,
   onRemind,
+  onPdf,
+  onDelete,
   now,
 }: MobileJobMainProps) {
   const t = useT() as T;
@@ -221,9 +252,12 @@ export default function MobileJobMain({
         : m.paid > 0
           ? "owed"
           : "open";
-  const icon = (label: string) => (
-    <Icon name={label} size={20} strokeWidth={2.25} style={undefined} />
-  );
+  const icon = (label: string) =>
+    label === "coin" ? (
+      <RupeeIcon size={20} strokeWidth={2.25} />
+    ) : (
+      <Icon name={label} size={20} strokeWidth={2.25} style={undefined} />
+    );
   const actions =
     viewer.money && !m.billed ? (
       <button type="button" style={BTN_PRIMARY} onClick={() => startListening()}>
@@ -232,40 +266,7 @@ export default function MobileJobMain({
       </button>
     ) : viewer.money ? (
       <>
-        {owing && pay ? (
-          <div
-            data-part="pay-ask"
-            style={{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 100%" }}
-          >
-            <label htmlFor="rd-pay-amount">{t("jd.pay.received")}</label>
-            <input
-              id="rd-pay-amount"
-              inputMode="numeric"
-              value={pay.text}
-              aria-invalid={pay.bad ? true : undefined}
-              onChange={(e) => setPay({ text: e.target.value, bad: false })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") savePay();
-                else if (e.key === "Escape") setPay(null);
-              }}
-              style={{
-                minHeight: 48,
-                padding: "0 12px",
-                font: "inherit",
-                borderRadius: "var(--r-card-inner)",
-              }}
-            />
-            {pay.bad ? <span role="alert">{t("jd.err.amount")}</span> : null}
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" style={BTN} onClick={() => setPay(null)}>
-                {t("jd.cancel")}
-              </button>
-              <button type="button" style={BTN_PRIMARY} onClick={savePay}>
-                {t("jd.save")}
-              </button>
-            </div>
-          </div>
-        ) : owing ? (
+        {owing ? (
           <>
             <button type="button" style={BTN_PRIMARY} onClick={gotPayment}>
               {icon("coin")}
@@ -418,11 +419,10 @@ export default function MobileJobMain({
     <section aria-label={workTitle} data-part="parts">
       <SectionHead title={workTitle} speakText={partsRead} speakLabel={listen(workTitle)} quiet />
       <WorkRows t={t} labour={labour} parts={partLines} hints />
-      <div style={{ ...CARD, marginTop: 8 }}>
-        <button type="button" style={GHOST} onClick={() => setModal({ edit: null })}>
-          {t("r3.myCost.add")}
-        </button>
-      </div>
+      <button type="button" style={ADD_TILE} onClick={() => setModal({ edit: null })}>
+        <Icon name="plus" size={20} strokeWidth={2.25} style={undefined} />
+        {t("r3.myCost.add")}
+      </button>
       <PartModal
         open={modal !== null}
         edit={modal?.edit ?? null}
@@ -430,6 +430,116 @@ export default function MobileJobMain({
         onSubmit={submitPart}
       />
     </section>
+  ) : null;
+
+  // ---- the old blocks, in the mockup's language: Timeline, what was heard, Details (the edit fields), Bill PDF, Delete
+  const latest = latestStep(steps);
+  const timelineTitle = t("jd.rail.card");
+  const timelineRead = `${timelineTitle}. ${[latest.title, latest.sub].filter(Boolean).join(", ")}`;
+  const timeline = (
+    <section aria-label={timelineTitle} data-part="timeline-section">
+      <SectionHead
+        title={timelineTitle}
+        speakText={timelineRead}
+        speakLabel={listen(timelineTitle)}
+        quiet
+      />
+      <TimelineCard steps={steps} now={clock} />
+    </section>
+  );
+  const detailsTitle = t("rd.c.details");
+  const amountText = viewer.money && m.billed ? money(m.total) : "";
+  const detailsRead = [
+    [t("jd.field.finding"), facts.finding],
+    [t("jd.field.work"), facts.workDone],
+    ...(viewer.money ? [[t("jd.field.amount"), amountText]] : []),
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(". ");
+  const row = (icon_: ReactNode, field: ReactNode) => (
+    <div className="kk-frow">
+      <Chip tone="primary">{icon_}</Chip>
+      {field}
+    </div>
+  );
+  const ico = (name: string) => <Icon name={name} size={18} strokeWidth={2} style={undefined} />;
+  const heard = newestSpoken(detail.timeline ?? [], detail.heard_id) ? (
+    <div className="jd-heard" data-part="heard" style={{ marginBottom: 8 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <HeardLine timeline={detail.timeline ?? []} heardId={detail.heard_id} fields={said} />
+      </div>
+    </div>
+  ) : null;
+  const detailsView = (
+    <section aria-label={detailsTitle} data-part="details">
+      <SectionHead
+        title={detailsTitle}
+        speakText={detailsRead || undefined}
+        speakLabel={listen(detailsTitle)}
+        quiet
+      />
+      {heard}
+      <div className="kk-rows">
+        {row(
+          ico("search"),
+          <EditField
+            label={t("jd.field.finding")}
+            display={facts.finding}
+            initial={facts.finding}
+            onSave={saveText("finding", "diagnosis", t("jd.saved.finding"))}
+          />,
+        )}
+        {row(
+          ico("wrench"),
+          <EditField
+            label={t("jd.field.work")}
+            display={facts.workDone}
+            initial={facts.workDone}
+            onSave={saveText("work_done", "work_done", t("jd.saved.work"))}
+          />,
+        )}
+        {viewer.money ? (
+          <>
+            {row(
+              <RupeeIcon size={18} />,
+              <EditField
+                label={t("jd.field.amount")}
+                display={amountText}
+                initial={m.billed ? String(m.total) : ""}
+                inputMode="numeric"
+                validate={(x) => (parseRupees(x) === null ? t("jd.err.amount") : null)}
+                onSave={saveAmount}
+              />,
+            )}
+            {row(ico("wallet"), <PaymentField jobId={job.id} m={m} run={run} />)}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+  const pdfButton =
+    viewer.money && m.billed && onPdf ? (
+      <button type="button" style={{ ...WIDE, marginTop: 10 }} onClick={onPdf}>
+        <Icon name="file-text" size={20} strokeWidth={2} style={undefined} />
+        {t("jd.billPdf")}
+      </button>
+    ) : null;
+  const deleteRow = onDelete ? (
+    <button
+      type="button"
+      onClick={onDelete}
+      style={{
+        ...WIDE,
+        marginTop: 16,
+        color: "var(--danger)",
+        borderColor: "oklch(0.55 0.18 25 / 0.25)",
+        background: "transparent",
+      }}
+    >
+      <Icon name="x-circle" size={20} strokeWidth={2} style={undefined} />
+      {t("bw.delete")}
+    </button>
   ) : null;
 
   return (
@@ -441,54 +551,20 @@ export default function MobileJobMain({
     >
       {head}
       <div style={{ marginTop: 6 }}>{hero}</div>
+      {owing && pay ? (
+        <div style={{ marginTop: 10 }}>
+          <PayAsk id="rd-pay-amount" pay={pay} setPay={setPay} onSave={savePay} />
+        </div>
+      ) : null}
       {tiles}
+      {pdfButton}
       {split}
       {partsView}
       {changes}
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
-        <TimelineCard steps={steps} now={clock} />
-        <div className="jd-work">
-          {newestSpoken(detail.timeline ?? [], detail.heard_id) ? (
-            <div className="jd-heard" data-part="heard">
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <HeardLine
-                  timeline={detail.timeline ?? []}
-                  heardId={detail.heard_id}
-                  fields={said}
-                />
-              </div>
-            </div>
-          ) : null}
-          <div className="jd-fields one">
-            <EditField
-              label={t("jd.field.finding")}
-              display={facts.finding}
-              initial={facts.finding}
-              onSave={saveText("finding", "diagnosis", t("jd.saved.finding"))}
-            />
-            <EditField
-              label={t("jd.field.work")}
-              display={facts.workDone}
-              initial={facts.workDone}
-              onSave={saveText("work_done", "work_done", t("jd.saved.work"))}
-            />
-            {viewer.money ? (
-              <>
-                <EditField
-                  label={t("jd.field.amount")}
-                  display={m.billed ? money(m.total) : ""}
-                  initial={m.billed ? String(m.total) : ""}
-                  inputMode="numeric"
-                  validate={(x) => (parseRupees(x) === null ? t("jd.err.amount") : null)}
-                  onSave={saveAmount}
-                />
-                <PaymentField jobId={job.id} m={m} run={run} />
-              </>
-            ) : null}
-          </div>
-          {extras}
-        </div>
-      </div>
+      {timeline}
+      {detailsView}
+      {extras ? <div style={{ marginTop: 16, display: "grid", gap: 10 }}>{extras}</div> : null}
+      {deleteRow}
       <ToastView toast={toast} />
     </div>
   );

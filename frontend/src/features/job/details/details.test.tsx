@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/index.jsx";
@@ -248,6 +248,34 @@ describe("EditField", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Finding" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).not.toHaveBeenCalled();
+  });
+  it("selects the text on open, leaving the box saves a change, and a saved field flashes", () => {
+    const onSave = field();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Finding" }));
+    const box = screen.getByRole("textbox") as HTMLInputElement;
+    expect([box.selectionStart, box.selectionEnd]).toEqual([0, "Dead battery".length]);
+    fireEvent.change(box, { target: { value: "Fuse blown" } });
+    fireEvent.blur(box);
+    return waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith("Fuse blown");
+      expect(document.querySelector(".ev.saved .jd-tick")).toBeTruthy();
+    });
+  });
+  it("Amount has the rupee prefix and a numeric keyboard; a promise disables the box while saving", async () => {
+    let done: () => void = () => undefined;
+    const onSave = vi.fn(() => new Promise<void>((r) => (done = r)));
+    wrap(
+      <EditField label="Amount" display="₹100" initial="100" inputMode="numeric" onSave={onSave} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit Amount" }));
+    const box = screen.getByRole("textbox") as HTMLInputElement;
+    expect(box.inputMode).toBe("numeric");
+    expect(document.querySelector(".ev .pre")?.textContent).toBe("₹");
+    fireEvent.change(box, { target: { value: "250" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(box.disabled).toBe(true));
+    done();
+    await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
   });
   it("refuses an empty text with a line", () => {
     const onSave = field();

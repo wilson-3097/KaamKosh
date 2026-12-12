@@ -487,6 +487,20 @@
   border-radius: 12px;
   margin-top: 14px;
   background: var(--surface-subtle);
+  overflow-y: auto;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.wa-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 6px oklch(0.3 0.01 180 / 0.18);
+}
+.wa-frame img + img {
+  margin-top: 10px;
 }
 .wa-msg {
   text-align: left;

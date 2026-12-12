@@ -16,24 +16,24 @@ import { CHIP } from "./JobRows.jsx";
 const ITEM = { position: "relative", display: "flex", gap: "14px", paddingBottom: "12px" };
 const RAIL = {
   position: "absolute",
-  left: "7px",
-  top: "22px",
+  left: "9px",
+  top: "24px",
   bottom: "-6px",
   width: "2px",
-  background: "var(--line)",
+  background: "var(--line-a)",
 };
 const DOT = {
   flex: "none",
-  width: "16px",
-  height: "16px",
-  marginTop: "3px",
+  width: "20px",
+  height: "20px",
+  marginTop: "1px",
   borderRadius: "999px",
-  background: "var(--surface)",
-  border: "3px solid var(--primary)",
+  background: "var(--neem)",
+  border: "5px solid var(--neem-soft)",
   boxSizing: "border-box",
 };
 // A removed update: the same dot with a grey ring.
-const DOT_REMOVED = { ...DOT, border: "3px solid var(--ink-subtle)" };
+const DOT_REMOVED = { ...DOT, background: "var(--ink-subtle)", border: "5px solid var(--paper)" };
 const BODY = {
   flex: "1",
   minWidth: "0",

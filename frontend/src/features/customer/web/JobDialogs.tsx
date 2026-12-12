@@ -350,7 +350,7 @@ export function SpeakDialog({
   );
 }
 
-type Made = { filename: string; blob: Blob; url: string };
+type Made = { filename: string; blob: Blob; images: string[] };
 
 export function BillPdfDialog({
   onClose,
@@ -371,19 +371,22 @@ export function BillPdfDialog({
   const { n, done } = useSteps(lines.length, made !== null || failed);
   // biome-ignore lint/correctness/useExhaustiveDependencies: made once per opening, from the bill as it was when the button was pressed
   useEffect(() => {
-    let url: string | null = null;
+    let urls: string[] = [];
     let gone = false;
     makeBillPdf(billModel(detail, work, who, t)).then(
       (file) => {
         if (gone) return;
-        url = URL.createObjectURL(file.blob);
-        setMade({ ...file, url });
+        // the pages are shown as pictures: a PDF in a frame is blocked by the CSP (object-src 'none')
+        urls = file.pages.map((p) =>
+          URL.createObjectURL(new Blob([new Uint8Array(p)], { type: "image/jpeg" })),
+        );
+        setMade({ filename: file.filename, blob: file.blob, images: urls });
       },
       () => !gone && setFailed(true),
     );
     return () => {
       gone = true;
-      if (url) URL.revokeObjectURL(url);
+      for (const u of urls) URL.revokeObjectURL(u);
     };
   }, []);
   const share = async () => {
@@ -404,7 +407,16 @@ export function BillPdfDialog({
           <h2 id={id} style={{ marginTop: 0 }}>
             {t("wa.pdf.done")}
           </h2>
-          <iframe className="wa-frame" title={t("wa.pdf.preview")} src={made.url} />
+          <section className="wa-frame" aria-label={t("wa.pdf.preview")}>
+            {made.images.map((src, i) => (
+              <img
+                key={src}
+                src={src}
+                alt={`${t("wa.pdf.preview")} ${i + 1}/${made.images.length}`}
+                draggable={false}
+              />
+            ))}
+          </section>
           <div className="wa-btns">
             <button type="button" className="wa-btn ghost" onClick={onClose}>
               {t("jd.close")}

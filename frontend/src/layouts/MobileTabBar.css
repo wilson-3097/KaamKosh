@@ -1,0 +1,100 @@
+/* The phone's bottom bar: sizes and colours from docs/design/mobile-all-2026-12-12.html (.nav). */
+.kk-tabbar {
+  flex: none;
+  position: relative; /* paints over the page above it (the raised mic), under sheets drawn later */
+  display: grid;
+  align-items: start;
+  box-sizing: border-box;
+  padding: 8px 0 max(19px, env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid oklch(0.25 0.01 180 / 0.11);
+}
+.kk-tab {
+  position: relative;
+  height: 56px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  color: var(--muted);
+  text-decoration: none;
+  text-align: center;
+}
+.kk-tab > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kk-tab[data-on] {
+  color: var(--neem);
+}
+.kk-tab[data-on]::after {
+  content: "";
+  position: absolute;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--neem);
+}
+.kk-mic {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: -26px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 32px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: none;
+  background: #12a373;
+  box-shadow:
+    0 10px 24px -6px oklch(0.45 0.12 165 / 0.5),
+    0 0 0 4px var(--paper);
+  transition: transform 0.12s var(--ease);
+}
+@supports (background: linear-gradient(in oklch, red, blue)) {
+  .kk-mic {
+    background: linear-gradient(in oklch, #12a373, #0f875f);
+  }
+}
+.kk-mic:active {
+  transform: scale(0.94);
+}
+/* The soft glow ring: opacity and transform only. */
+.kk-mic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  box-shadow: 0 0 0 8px oklch(0.7 0.14 165 / 0.25);
+  opacity: 0;
+  animation: kk-mic-pulse 2.4s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes kk-mic-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk-mic::after {
+    animation: none;
+  }
+  .kk-mic {
+    transition: none;
+  }
+}

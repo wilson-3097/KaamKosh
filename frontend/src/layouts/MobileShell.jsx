@@ -1,5 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { lazy, Suspense, useContext, useRef, useState } from "react";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { BrandHeader, BrandHero } from "@/components/ts/m/MBrand.jsx";
@@ -7,10 +6,12 @@ import { FONT } from "@/components/ts/tokens.js";
 import MobileAccountMenu from "@/features/account/MobileAccountMenu.jsx";
 import { HotwordPill, LangGlobe } from "@/features/account/ScreenLangSelect.jsx";
 import ShellHandsFree, { useShellAttach } from "@/features/voice/ShellVoice.jsx";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
-import { sectionAt, useSections } from "@/session/sections.js";
 import { ColumnHostContext } from "./columnHost.js";
 import MobileFrame from "./MobileFrame.jsx";
+import MobileTabBar from "./MobileTabBar.tsx";
+import "./MobileTabBar.css";
 import { useIdentity } from "./useIdentity.js";
 
 const VoiceOverlay = lazy(() => import("@/features/voice/mobile/VoiceOverlay.jsx"));
@@ -66,39 +67,6 @@ const AVATAR_BUTTON = {
   fontFamily: "inherit",
   cursor: "pointer",
 };
-// The bottom tab bar (home.mob): pill tabs, each at least 44px tall.
-const TABBAR = {
-  display: "flex",
-  gap: "4px",
-  padding: "5px",
-  margin: "8px 12px calc(8px + env(safe-area-inset-bottom))",
-  background: "var(--card)",
-  border: "1px solid var(--line-a)",
-  borderRadius: "999px",
-  boxShadow: "var(--sh-1)",
-};
-const TAB = {
-  flex: "1",
-  minWidth: "0",
-  minHeight: "44px",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  padding: "0 4px",
-  boxSizing: "border-box",
-  borderRadius: "999px",
-  // Long Tamil, Kannada and Bengali names wrap to a second line (the pill is 44px tall, so two lines fit) instead of
-  // being cut with an ellipsis; the font shrinks a little on the narrowest phones.
-  fontSize: "clamp(11px, 3.3vw, 13px)",
-  lineHeight: "15px",
-  textAlign: "center",
-  overflowWrap: "break-word",
-  fontWeight: "600",
-  textDecoration: "none",
-  overflow: "hidden",
-  color: "var(--muted)",
-};
-const TAB_ON = { ...TAB, background: "var(--neem)", color: "var(--neem-ink)" };
 const SUB = {
   display: "flex",
   alignItems: "center",
@@ -180,32 +148,6 @@ function AppHeader() {
   );
 }
 
-/** The bottom tab bar: the sections the web nav shows, as pill tabs. */
-function TabBar() {
-  const t = useT();
-  const { pathname } = useLocation();
-  const here = sectionAt(pathname);
-  const tabs = useSections().filter((item) => item.nav);
-  if (tabs.length < 2) return null;
-  return (
-    <nav aria-label={t("shell.main")} style={TABBAR}>
-      {tabs.map((item) => {
-        const current = item.key === here;
-        return (
-          <Link
-            key={item.key}
-            to={item.to}
-            aria-current={current ? "page" : undefined}
-            style={current ? TAB_ON : TAB}
-          >
-            {t(item.label)}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 /**
  * The phone-width page (ARCHITECTURE 3.4): the frame, the dark column, the header ("app" for
  * signed-in pages, "brand" for start pages), the white sheet whose body scrolls, the page's
@@ -223,6 +165,9 @@ export default function MobileShell({
 }) {
   const [column, setColumn] = useState(null);
   useShellAttach(header === "app"); // the signed-in pages: hands-free listens here with or without a dock
+  // The type box takes the bar's place while the keyboard is up; a shell with no voice loop (a test) still draws the bar.
+  const typing = useContext(VoiceContext)?.inputMode === "text";
+  const bar = header === "app" && !typing;
   const Body = onSubmit ? "form" : "main";
   const formProps = onSubmit
     ? {
@@ -244,8 +189,10 @@ export default function MobileShell({
               {children}
             </Body>
             {footer}
+            {/* the raised mic overlaps the sheet's last 24px: keep content out of it */}
+            {bar ? <div aria-hidden="true" style={{ flex: "none", height: "24px" }} /> : null}
           </div>
-          {header === "app" ? <TabBar /> : null}
+          {bar ? <MobileTabBar /> : null}
           {header === "app" ? (
             <Suspense fallback={null}>
               <VoiceOverlay />

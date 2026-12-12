@@ -3,41 +3,43 @@
 // keeps its content mounted (only hidden), so a half-typed field edit survives a close.
 import { useId, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
+import { Chip } from "@/components/ts/m/redesign/index.ts";
 import { PayIcon, payOf } from "@/features/jobs/mobile/soloParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { money } from "@/lib/format.js";
 import { BillCard, FieldCard } from "./JobFormParts.jsx";
 
+// The mockup's white card: alpha border, the card radius.
 const LIST = {
-  border: "1px solid var(--line)",
-  borderRadius: "12px",
-  padding: "0 14px",
-  background: "var(--surface)",
+  border: "1px solid var(--line-a)",
+  borderRadius: "var(--r-card)",
+  padding: "0 var(--pad-card)",
+  background: "var(--card)",
   overflow: "hidden",
 };
 // Every row draws its top rule; the list pulls the first one under its own border.
 const INNER = { marginTop: "-1px" };
-const ROW = { borderTop: "1px solid var(--line)" };
-// The row's first line is always 48px high: the icon, the amount and the chevron sit in boxes of that height and the
-// text has 13px above it and 14px below (21px line), so a row that opens onto several lines keeps them on its first line.
+const ROW = { borderTop: "1px solid var(--line-a)" };
+// The row's first line is always 56px high: the icon chip, the amount and the chevron sit in boxes of that height and the
+// text has 17px above it and 18px below (21px line), so a row that opens onto several lines keeps them on its first line.
 const HEAD = {
   display: "flex",
   alignItems: "flex-start",
   gap: "12px",
   width: "100%",
-  minHeight: "48px",
+  minHeight: "56px",
   boxSizing: "border-box",
   textAlign: "left",
   font: "inherit",
   color: "var(--ink)",
   cursor: "pointer",
 };
-const GLYPH = { display: "inline-flex", alignItems: "center", flex: "none", height: "48px" };
+const GLYPH = { display: "inline-flex", alignItems: "center", flex: "none", height: "56px" };
 const LINE = {
   flex: "1",
   minWidth: "0",
-  padding: "13px 0 14px",
+  padding: "17px 0 18px",
   fontSize: "15px",
   lineHeight: "21px",
   whiteSpace: "nowrap",
@@ -50,8 +52,8 @@ const LABEL = {
   display: "inline-block",
   minWidth: "60px",
   marginRight: "8px",
-  color: "var(--ink-muted)",
-  fontWeight: "500",
+  color: "var(--ink)",
+  fontWeight: "700",
 };
 const SIDE = {
   ...GLYPH,
@@ -65,7 +67,7 @@ const BODY = {
   display: "flex",
   flexDirection: "column",
   gap: "8px",
-  padding: "0 0 12px 30px",
+  padding: "0 0 12px 48px",
   fontSize: "15px",
   lineHeight: "21px",
 };
@@ -100,7 +102,9 @@ export function JobRow({ name, icon, label, text, side, defaultOpen = false, chi
         style={HEAD}
       >
         <span style={GLYPH}>
-          <Icon name={icon} size={18} stroke="var(--ink-muted)" strokeWidth={1.75} />
+          <Chip tone="primary">
+            <Icon name={icon} size={18} strokeWidth={2} />
+          </Chip>
         </span>
         <span style={open ? LINE_OPEN : LINE}>
           {label ? <span style={LABEL}>{label}</span> : null}

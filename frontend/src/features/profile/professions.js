@@ -11,3 +11,9 @@ export const PROFESSIONS = [
   "Welder",
   "Other",
 ];
+
+/** The string key that shows a listed profession in the screen language; null for one typed or saved earlier. */
+export const professionKey = (name) => {
+  const i = PROFESSIONS.indexOf(name);
+  return i < 0 ? null : `profile.prof.${i}`;
+};

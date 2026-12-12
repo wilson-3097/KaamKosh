@@ -4,11 +4,12 @@ import { TITLE_ID, useIsTeam, useReplyActions, useReplyLook } from "@/features/v
 import { closeSurface, phoneSurface, surfaceKind } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { LangPickerBody } from "./LangPicker.jsx";
+import { cardDrawsTurn, isMissLook } from "./missLook.ts";
 import PermissionSheet from "./PermissionSheet.jsx";
+import PhoneFlow from "./PhoneFlow.tsx";
+import "./PhoneFlow.css";
 import ReplySheet from "./ReplySheet.jsx";
 import { sheetGap } from "./replyParts.jsx";
-import VoiceFlow from "./VoiceFlow.tsx";
-import "./VoiceFlow.css";
 
 const SAVED_TICK_MS = 800; // the tick stays this long before the page shows again
 
@@ -26,7 +27,21 @@ export default function VoiceOverlay() {
   const { onAction, onRow, onChip } = useReplyActions(look);
   const [picking, setPicking] = useState(false);
   const column = useColumnHost();
+  // Tells the hands-free card that taps on the mic are this overlay's (see HandsFreeModal).
+  useEffect(() => {
+    document.documentElement.dataset.kkPhoneVoice = "1";
+    return () => {
+      delete document.documentElement.dataset.kkPhoneVoice;
+    };
+  }, []);
   const kind = surfaceKind(voice);
+  // The typed screen stays until it is left on purpose: the dock's own box (it takes focus first) must not close it.
+  const [typed, setTyped] = useState(false);
+  const wantsTyping = voice.inputMode === "text" && voice.micAvailable && !voice.micBlocked;
+  useEffect(() => {
+    if (wantsTyping) setTyped(true);
+    else if (kind !== null) setTyped(false);
+  }, [wantsTyping, kind]);
   // A save that just came out of the flow shows its tick for a moment, then the note takes over.
   const before = useRef(null);
   const [ticking, setTicking] = useState(false);
@@ -42,16 +57,22 @@ export default function VoiceOverlay() {
     }
     setTicking(false);
   }, [kind]);
+  // Which state of the one voice screen the loop is in, or null: then only a sheet (or nothing) is up.
+  const cardTurn = cardDrawsTurn(voice);
+  let flow = null;
+  // A wake-word turn is the hands-free card's; a tap on the mic is this screen's.
+  if (cardTurn) flow = null;
+  else if (kind === "listening" || kind === "thinking" || kind === "held") flow = kind;
+  else if (kind === "saved" && phoneSurface(voice) === "note" && (arriving || ticking))
+    flow = "saved";
+  else if (kind === "message" && phoneSurface(voice) === "note" && isMissLook(look)) flow = "miss";
+  // A typed sentence on purpose (the Type button); with no mic the dock's own box stays.
+  else if (kind === null && typed) flow = "type";
+  const screen = <PhoneFlow kind={flow} onTypedDone={() => setTyped(false)} />;
   // The hands-free card draws this wake-word turn.
-  if (voice.handsTurn) return null;
-  if (kind === "listening" || kind === "thinking" || kind === "held") {
-    return <VoiceFlow kind={kind} />;
-  }
-  if (kind === "saved" && phoneSurface(voice) === "note" && (arriving || ticking)) {
-    return <VoiceFlow kind="saved" />;
-  }
+  if (cardTurn || flow !== null) return screen;
   const inLoop = kind === "permission";
-  if (phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return null;
+  if (phoneSurface(voice) !== "sheet" || (!inLoop && look === null)) return screen;
 
   const team = voice._team ?? sessionTeam;
   const fixed = kind === "permission";
@@ -86,19 +107,22 @@ export default function VoiceOverlay() {
   }
 
   return (
-    <MBottomSheet
-      open
-      onClose={() => closeSurface(voice)}
-      scrimTap={fixed ? "none" : "close"}
-      gap={pickerOpen ? "14px" : sheetGap(look, team)}
-      labelledBy={pickerOpen ? "speech-lang-title" : TITLE_ID}
-      fallbackFocus={() =>
-        (column ?? document).querySelector(
-          "button[data-dock-primary], textarea[data-dock-primary], [data-dock-primary] button",
-        )
-      }
-    >
-      {inside}
-    </MBottomSheet>
+    <>
+      {screen}
+      <MBottomSheet
+        open
+        onClose={() => closeSurface(voice)}
+        scrimTap={fixed ? "none" : "close"}
+        gap={pickerOpen ? "14px" : sheetGap(look, team)}
+        labelledBy={pickerOpen ? "speech-lang-title" : TITLE_ID}
+        fallbackFocus={() =>
+          (column ?? document).querySelector(
+            "button[data-dock-primary], textarea[data-dock-primary], [data-dock-primary] button",
+          )
+        }
+      >
+        {inside}
+      </MBottomSheet>
+    </>
   );
 }

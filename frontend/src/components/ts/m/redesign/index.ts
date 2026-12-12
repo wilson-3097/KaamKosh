@@ -6,6 +6,7 @@ export { IconRow } from "./IconRow.tsx";
 export { Meter } from "./Meter.tsx";
 export { Paper } from "./Paper.tsx";
 export { PayBar } from "./PayBar.tsx";
+export { RupeeIcon } from "./RupeeIcon.tsx";
 export { SectionHead } from "./SectionHead.tsx";
 export { type SegOption, SegSwitch } from "./SegSwitch.tsx";
 export { SpeakButton } from "./SpeakButton.tsx";

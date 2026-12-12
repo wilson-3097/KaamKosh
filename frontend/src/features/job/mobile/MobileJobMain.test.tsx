@@ -165,6 +165,44 @@ describe("MobileJobMain", () => {
     expect(screen.getByText("Fitted inverter")).toBeTruthy();
   });
 
+  it("Bill PDF and Delete are visible actions on the page, not in a menu", () => {
+    const pdf = vi.fn();
+    const del = vi.fn();
+    view(<MobileJobMain detail={detail()} viewer={OWNER} onPdf={pdf} onDelete={del} />);
+    fireEvent.click(screen.getByRole("button", { name: "Bill PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete job" }));
+    expect(pdf).toHaveBeenCalledOnce();
+    expect(del).toHaveBeenCalledOnce();
+  });
+
+  it("no bill: no Bill PDF", () => {
+    view(
+      <MobileJobMain
+        detail={detail({ total: 0, due_amount: 0, cost: 0, profit: null })}
+        viewer={OWNER}
+        onPdf={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Bill PDF" })).toBeNull();
+  });
+
+  it("the old blocks live in cards: Timeline and Details with Finding, Work done, Amount, Payment", () => {
+    view(main(detail()));
+    expect(screen.getByRole("region", { name: "Timeline" })).toBeTruthy();
+    const details = within(screen.getByRole("region", { name: "Details" }));
+    for (const label of ["Finding", "Work done", "Amount", "Payment"])
+      expect(details.getByText(label)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read out Details" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read out Timeline" })).toBeTruthy();
+  });
+
+  it("a technician's Details has no Amount or Payment", () => {
+    view(main(detail(), TECH));
+    const details = within(screen.getByRole("region", { name: "Details" }));
+    expect(details.queryByText("Amount")).toBeNull();
+    expect(details.queryByText("Payment")).toBeNull();
+  });
+
   it("keeps the job id for the voice context", () => {
     const { container } = view(main(detail()));
     expect(container.querySelector('[data-selected-job="42"]')).toBeTruthy();

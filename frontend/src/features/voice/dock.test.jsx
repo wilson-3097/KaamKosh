@@ -16,6 +16,7 @@ vi.mock("@/session/index.jsx", () => ({
 
 import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import MicButton from "./mobile/MicButton.tsx";
 import RepliesGallery from "./mobile/RepliesGallery.jsx";
 import Dock from "./mobile/VoiceDock.jsx";
 import { focusComposer } from "./web/composerFocus.js";
@@ -57,23 +58,12 @@ beforeEach(() => {
 });
 
 describe("VoiceDock", () => {
-  it("rests with Type and Speak", () => {
-    const { container, rerender } = show(<Dock />);
-    expect(screen.getByRole("button", { name: "Type" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Speak" })).toBeTruthy();
-    expect(screen.getByText("Say: whose job, what you did, how much")).toBeTruthy();
-    expect(container.querySelector('[data-dock="voice"]')).not.toBeNull();
-    rerender(
-      <LanguageProvider initial="en">
-        <MemoryRouter>
-          <StaticVoice name="idle">
-            <Dock hint="Speak here, no name needed" />
-          </StaticVoice>
-        </MemoryRouter>
-      </LanguageProvider>,
-    );
-    expect(screen.getByText("Speak here, no name needed")).toBeTruthy();
+  it("rests with no controls: the mic and the keyboard live elsewhere", () => {
+    const { container } = show(<Dock />);
+    expect(screen.queryByRole("button", { name: "Type" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Speak" })).toBeNull();
     expect(screen.queryByText("Say: whose job, what you did, how much")).toBeNull();
+    expect(container.querySelector('[data-dock="voice"]')).not.toBeNull();
   });
 
   it("tells the loop its context and attaches", () => {
@@ -94,13 +84,20 @@ describe("VoiceDock", () => {
     }
   });
 
-  it("Type and Speak call the loop", () => {
-    const voice = { openTyping: vi.fn(), startListening: vi.fn() };
-    show(<Dock />, { value: voice });
-    fireEvent.click(screen.getByRole("button", { name: "Type" }));
-    expect(voice.openTyping).toHaveBeenCalledTimes(1);
-    tap(screen.getByRole("button", { name: "Speak" }));
+  it("the bar's mic starts the turn on a tap and sends on a real hold", () => {
+    vi.useFakeTimers();
+    const voice = { startListening: vi.fn(), stopListening: vi.fn(), attachDock: vi.fn() };
+    show(<MicButton />, { value: voice });
+    const mic = screen.getByRole("button", { name: "Speak" });
+    tap(mic);
     expect(voice.startListening).toHaveBeenCalledTimes(1);
+    expect(voice.stopListening).not.toHaveBeenCalled();
+    fireEvent.pointerDown(mic);
+    vi.advanceTimersByTime(400);
+    fireEvent.pointerUp(mic);
+    expect(voice.stopListening).toHaveBeenCalledTimes(1);
+    expect(voice.attachDock).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it("draws the text box when the person chose to type", () => {
@@ -235,11 +232,6 @@ describe("VoiceDock", () => {
   });
 
   it("speaks Hindi", () => {
-    const view = show(<Dock />, { lang: "hi" });
-    expect(screen.getByRole("button", { name: "लिखें" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "बोलिए" })).toBeTruthy();
-    expect(screen.getByText("बोलिए: किसका काम, क्या किया, कितने पैसे")).toBeTruthy();
-    view.unmount();
     show(<Dock />, { name: "nomic", lang: "hi" });
     expect(screen.getByText("Mic यहाँ नहीं चलेगा, लिखिए।")).toBeTruthy();
     expect(screen.getByText("एक वाक्य लिखें")).toBeTruthy();

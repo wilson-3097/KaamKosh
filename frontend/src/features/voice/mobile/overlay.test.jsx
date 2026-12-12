@@ -90,12 +90,19 @@ describe("one sheet across the loop", () => {
   it("closes for a short reply: those are the note's, above the mic", () => {
     const view = show("thinking");
     expect(screen.getByRole("dialog")).toBeTruthy();
-    for (const name of ["saved-shop", "not_heard", "removed", "held-cancelled"]) {
+    for (const name of ["saved-shop", "removed", "held-cancelled"]) {
       view.rerender(tree("idle", {}, "en"));
       view.rerender(tree(name, {}, "en"));
       expect(screen.queryByRole("dialog"), name).toBeNull();
       expect(document.querySelector('[data-part="scrim"]'), name).toBeNull();
     }
+  });
+
+  it('"I did not catch that" is the voice screen, with Type instead and Speak again', () => {
+    show("not_heard");
+    expect(screen.getByRole("dialog", { name: "I did not catch that" })).toBeTruthy();
+    expect(button("Type instead")).toBeTruthy();
+    expect(button("Speak again")).toBeTruthy();
   });
 
   it("opens again as the full view of a short reply once Details is asked for", () => {
@@ -105,7 +112,7 @@ describe("one sheet across the loop", () => {
     expect(screen.getByRole("dialog", { name: "Saved" })).toBeTruthy();
     // The read-back is the full-screen view whatever Details says.
     view.rerender(tree("held", { detailOpen: true }, "en"));
-    expect(screen.getByRole("dialog", { name: "Saving in 4 s" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Check and save" })).toBeTruthy();
   });
 
   it("draws nothing at rest", () => {
@@ -136,7 +143,7 @@ describe("one sheet across the loop", () => {
     view.rerender(tree("thinking", {}, "en"));
     screen.getByRole("dialog");
     send.remove();
-    view.rerender(tree("not_heard", {}, "en"));
+    view.rerender(tree("removed", {}, "en"));
     await waitFor(() => expect(document.activeElement).toBe(speak));
     speak.remove();
   });
@@ -164,13 +171,12 @@ describe("mic explainer", () => {
 });
 
 describe("listening", () => {
-  it("shows the timer, the track and the caption", () => {
-    const { container } = show("listening18");
+  it("shows the timer, the hint, the examples and the hands-free explanation", () => {
+    show("listening18");
     expect(screen.getByText("0:18")).toBeTruthy();
-    expect(screen.getByText("18 seconds left · stops by itself at 30")).toBeTruthy();
-    expect(screen.getByText("Tap Done to send. Close to throw it away")).toBeTruthy();
-    const fill = container.ownerDocument.querySelector(".kk-progress");
-    expect(fill.style.width).toBe("60%");
+    expect(document.querySelector('[data-part="hint"]').textContent).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Got 1500" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop recording" })).toBeTruthy();
   });
 
   it("the stop button sends; Close and Escape throw the turn away and never send", () => {
@@ -212,11 +218,11 @@ describe("listening", () => {
 
   it("animations are the stylesheet's, so reduced motion switches them off", () => {
     show("listening18");
-    expect(document.querySelector(".kk-rec")).not.toBeNull();
-    expect(document.querySelector(".kk-progress")).not.toBeNull();
+    expect(document.querySelector(".kkp-bars")).not.toBeNull();
+    expect(document.querySelectorAll(".kkp-ring").length).toBe(3);
     cleanup();
     show("thinking");
-    expect(document.querySelector(".kkv-spin")).not.toBeNull();
+    expect(document.querySelector(".kkp-spin")).not.toBeNull();
     cleanup();
     show("permission");
     expect(document.querySelector('[data-part="sheet"]').classList.contains("kk-sheet-up")).toBe(
@@ -232,8 +238,7 @@ describe("thinking", () => {
     expect(screen.getByRole("dialog", { name: "Understanding" })).toBeTruthy();
     const words = document.querySelector('[data-part="words"]');
     expect(words.textContent).toMatch(/pandrah sau ka kharcha hai/);
-    expect(words.querySelector(".kkv-word").style.opacity).toBe("0.55");
-    expect(screen.getByText("About 2 seconds")).toBeTruthy();
+    expect(words.querySelector(".kkp-w")).not.toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(voice.dismiss).not.toHaveBeenCalled();
     expect(voice.stopListening).not.toHaveBeenCalled();

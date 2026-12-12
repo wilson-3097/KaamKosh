@@ -1,7 +1,118 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { useT } from "@/i18n/index.jsx";
 import { Ico } from "./Ico.tsx";
 import type { T } from "./types.ts";
+
+export interface EditBoxProps {
+  id: string;
+  value: string;
+  onChange: (text: string) => void;
+  /** Check button, Enter and blur-after-change. */
+  onSave: () => void;
+  onCancel: () => void;
+  /** Leaves without a change: the box closes quietly. */
+  onBlurSame?: () => void;
+  inputMode?: "numeric" | "text";
+  /** Shown before the text, e.g. the rupee sign. */
+  prefix?: string;
+  problem?: string | null;
+  describedBy?: string;
+  busy?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  /** True when the text differs from what the box opened with (blur then saves). */
+  changed: boolean;
+}
+
+/** The inline editor: same grey field as the read-only value, a check and a cross inside its right edge. */
+export function EditBox({
+  id,
+  value,
+  onChange,
+  onSave,
+  onCancel,
+  onBlurSame,
+  inputMode = "text",
+  prefix,
+  problem,
+  describedBy,
+  busy = false,
+  inputRef,
+  changed,
+}: EditBoxProps) {
+  const t = useT() as T;
+  const wrap = useRef<HTMLDivElement>(null);
+  const keep = (e: { preventDefault: () => void }) => e.preventDefault(); // a click on a button must not blur the input first
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: focus-out of the whole box (input and its two buttons), not a control
+    <div
+      ref={wrap}
+      className={`ev editing${problem ? " bad" : ""}`}
+      aria-busy={busy || undefined}
+      onBlur={(e) => {
+        if (busy || wrap.current?.contains(e.relatedTarget as Node)) return;
+        if (changed) onSave();
+        else onBlurSame?.();
+      }}
+    >
+      {prefix ? (
+        <span className="pre" aria-hidden="true">
+          {prefix}
+        </span>
+      ) : null}
+      <input
+        id={id}
+        ref={inputRef}
+        className="jd-ee-in"
+        value={value}
+        inputMode={inputMode}
+        disabled={busy}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={describedBy}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            onSave();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="jd-ib ok"
+        aria-label={t("jd.save")}
+        disabled={busy}
+        onMouseDown={keep}
+        onClick={onSave}
+      >
+        <Ico name="check" />
+      </button>
+      <button
+        type="button"
+        className="jd-ib"
+        aria-label={t("jd.cancel")}
+        disabled={busy}
+        onMouseDown={keep}
+        onClick={onCancel}
+      >
+        <Ico name="x" />
+      </button>
+    </div>
+  );
+}
+
+/** The drawn tick shown for a moment on the field that was just saved. */
+export function SavedTick() {
+  return (
+    <svg className="jd-tick" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
 
 export interface EditFieldProps {
   label: string;
@@ -11,14 +122,14 @@ export interface EditFieldProps {
   initial: string;
   /** Returns the reason the text is not acceptable (shown under the box), or null. */
   validate?: (text: string) => string | null;
-  /** Saves; the field closes at once (the caller updates the page ahead and rolls back on failure). */
-  onSave: (text: string) => void;
+  /** Saves; the field closes at once (the caller updates the page ahead and rolls back on failure). A promise keeps the box disabled until it settles; a rejection shows its message. */
+  onSave: (text: string) => void | Promise<unknown>;
   inputMode?: "numeric" | "text";
   /** Cannot be edited (no pencil). */
   readOnly?: boolean;
 }
 
-/** Finding, Work done, Amount: the value with a pencil; editing shows a box with Save and Cancel. Enter saves, Esc cancels. */
+/** Finding, Work done, Amount: the value with a pencil; editing happens in the same grey field with a check and a cross. Enter or leaving the box saves a change, Esc cancels. */
 export function EditField({
   label,
   display,
@@ -33,13 +144,17 @@ export function EditField({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const pen = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
 
   useEffect(() => {
-    if (editing) input.current?.focus();
-    else if (wasEditing.current) pen.current?.focus();
+    if (editing) {
+      input.current?.focus();
+      input.current?.select();
+    } else if (wasEditing.current) pen.current?.focus();
     wasEditing.current = editing;
   }, [editing]);
 
@@ -48,23 +163,26 @@ export function EditField({
     setProblem(null);
     setEditing(true);
   };
+  const cancel = () => setEditing(false);
+  const done = () => {
+    setBusy(false);
+    setEditing(false);
+    setFlash(true);
+    setTimeout(() => setFlash(false), 400);
+  };
   const save = () => {
+    if (busy) return;
     const next = text.trim();
     const bad = validate ? validate(next) : next === "" ? t("jd.err.empty") : null;
     if (bad) return setProblem(bad);
-    setEditing(false);
-    if (next !== initial.trim()) onSave(next);
-  };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      e.stopPropagation();
-      save();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      setEditing(false);
-    }
+    if (next === initial.trim()) return cancel();
+    const result = onSave(next);
+    if (!result) return done();
+    setBusy(true);
+    result.then(done, (e: Error) => {
+      setBusy(false);
+      setProblem(e.message || t("jd.err.empty"));
+    });
   };
 
   const keyStop = readOnly
@@ -86,39 +204,37 @@ export function EditField({
         {label}
       </label>
       {editing ? (
-        <div className="ee">
-          <input
+        <>
+          <EditBox
             id={`${id}-i`}
-            ref={input}
-            className="jd-in-t jd-ee-in"
+            inputRef={input}
             value={text}
-            inputMode={inputMode}
-            aria-invalid={problem ? true : undefined}
-            aria-describedby={problem ? `${id}-e` : undefined}
-            onChange={(e) => {
-              setText(e.target.value);
+            onChange={(x) => {
+              setText(x);
               setProblem(null);
             }}
-            onKeyDown={onKey}
+            onSave={save}
+            onCancel={cancel}
+            onBlurSame={cancel}
+            inputMode={inputMode}
+            prefix={inputMode === "numeric" ? "₹" : undefined}
+            problem={problem}
+            describedBy={problem ? `${id}-e` : undefined}
+            busy={busy}
+            changed={text.trim() !== initial.trim()}
           />
-          <button type="button" className="jd-btn pri sm" onClick={save}>
-            {t("jd.save")}
-          </button>
-          <button type="button" className="jd-btn sm" onClick={() => setEditing(false)}>
-            {t("jd.cancel")}
-          </button>
           {problem ? (
             <span className="err" id={`${id}-e`} role="alert">
               {problem}
             </span>
           ) : null}
-        </div>
+        </>
       ) : (
         // The whole grey field opens the editor; the value is the keyboard stop (Enter or Space), the pencil stays too.
         // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard path is the focusable value and the pencil inside
         // biome-ignore lint/a11y/noStaticElementInteractions: same
         <div
-          className="ev"
+          className={`ev${flash ? " saved" : ""}`}
           style={readOnly ? undefined : { cursor: "pointer" }}
           onClick={readOnly ? undefined : begin}
         >
@@ -130,6 +246,7 @@ export function EditField({
           >
             {display || "–"}
           </span>
+          {flash ? <SavedTick /> : null}
           {readOnly ? null : (
             <button
               type="button"

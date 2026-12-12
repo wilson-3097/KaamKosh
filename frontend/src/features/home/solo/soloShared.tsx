@@ -111,7 +111,7 @@ export function SoloHero({ home }: { home: SoloHome }) {
       </div>
       <div style={{ fontSize: "var(--t15)" }}>
         {count === 0
-          ? t("r3.home.nothingOwed", undefined)
+          ? t("r3.jobs.nothingOwed", undefined)
           : who
             ? t("r3.home.oldestOf", { jobs, who, date })
             : t("r3.home.oldestNoName", { jobs, date })}

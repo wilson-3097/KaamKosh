@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { Modal } from "@/components/ts/Modal.jsx";
 import { useColumnHost } from "@/components/ts/m/MSheet.jsx";
-import { Meter } from "@/components/ts/m/redesign/index.ts";
+import { Meter, RupeeIcon } from "@/components/ts/m/redesign/index.ts";
 import { changeRows } from "@/features/job/changeLog.js";
 import { jobMoney, type MoneyJob } from "@/features/job/details/jobMoney.ts";
 import { partRows } from "@/features/job/details/MyCost.tsx";
@@ -14,6 +14,7 @@ import { ToastView } from "@/features/job/details/ToastView.tsx";
 import type { Detail, T } from "@/features/job/details/types.ts";
 import { useJobEdit } from "@/features/job/details/useJobEdit.ts";
 import { ChangeList } from "@/features/job/mobile/ChangeList.tsx";
+import { PayAsk } from "@/features/job/mobile/PayAsk.tsx";
 import { useGotPayment } from "@/features/job/mobile/useGotPayment.ts";
 import { type WorkLine, WorkRows } from "@/features/job/mobile/WorkParts.tsx";
 import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
@@ -120,7 +121,8 @@ export function JobSheet({
   const { run, toast } = useJobEdit(row.id);
   const m = jobMoney((detail?.job ?? row) as MoneyJob);
   const { pay, setPay, gotPayment, savePay } = useGotPayment(row.id, m, run);
-  const work = pickLine(lang, row.work as never) as string;
+  const work =
+    (pickLine(lang, row.work as never) as string) || t("rd.c.jobNo", { n: row.number ?? row.id });
   const { pdf } = useBillActions((detail ?? { job: row }) as Detail, work);
   const parts: WorkLine[] = detail
     ? partRows(detail, t("r3.myCost.bought")).map((r) => ({
@@ -323,39 +325,7 @@ export function JobSheet({
           }}
         >
           {asking ? (
-            <div data-part="pay-ask" style={{ display: "grid", gap: 8 }}>
-              <label htmlFor="rd-b-pay">{t("jd.pay.received")}</label>
-              <input
-                id="rd-b-pay"
-                inputMode="numeric"
-                value={pay.text}
-                aria-invalid={pay.bad ? true : undefined}
-                onChange={(e) => setPay({ text: e.target.value, bad: false })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") savePay();
-                  else if (e.key === "Escape") {
-                    e.stopPropagation();
-                    setPay(null);
-                  }
-                }}
-                style={{
-                  minHeight: 48,
-                  padding: "0 12px",
-                  font: "inherit",
-                  borderRadius: "var(--r-card-inner)",
-                  border: "1px solid var(--line-a-strong)",
-                }}
-              />
-              {pay.bad ? <span role="alert">{t("jd.err.amount")}</span> : null}
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" style={{ ...BTN, flex: 1 }} onClick={() => setPay(null)}>
-                  {t("jd.cancel")}
-                </button>
-                <button type="button" style={{ ...MAIN, flex: 1 }} onClick={savePay}>
-                  {t("jd.save")}
-                </button>
-              </div>
-            </div>
+            <PayAsk id="rd-b-pay" pay={pay} setPay={setPay} onSave={savePay} />
           ) : owner && !m.billed ? (
             <button type="button" style={MAIN} onClick={() => startListening()}>
               <Icon name="mic" size={20} strokeWidth={2.25} style={undefined} />
@@ -363,11 +333,11 @@ export function JobSheet({
             </button>
           ) : owing ? (
             <button type="button" style={MAIN} onClick={gotPayment}>
-              <Icon name="coin" size={20} strokeWidth={2.25} style={undefined} />
+              <RupeeIcon size={20} strokeWidth={2.25} />
               {t("rd.job.gotPayment")}
             </button>
           ) : null}
-          {owner && m.billed ? (
+          {owner ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
               <button
                 type="button"
@@ -378,11 +348,21 @@ export function JobSheet({
                 <Icon name="bell" size={20} strokeWidth={2} style={undefined} />
                 {t("rd.b.remind")}
               </button>
-              <button type="button" style={BTN} onClick={onShare}>
+              <button
+                type="button"
+                style={{ ...BTN, opacity: m.billed ? 1 : 0.4 }}
+                onClick={onShare}
+                disabled={!m.billed}
+              >
                 <Icon name="share" size={20} strokeWidth={2} style={undefined} />
                 {t("jd.share")}
               </button>
-              <button type="button" style={BTN} onClick={pdf} disabled={!detail}>
+              <button
+                type="button"
+                style={{ ...BTN, opacity: m.billed ? 1 : 0.4 }}
+                onClick={pdf}
+                disabled={!detail || !m.billed}
+              >
                 <Icon name="file-text" size={20} strokeWidth={2} style={undefined} />
                 {t("jd.billPdf")}
               </button>

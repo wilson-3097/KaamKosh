@@ -6,6 +6,7 @@ import {
   EmptyHint,
   HeroCard,
   Meter,
+  RupeeIcon,
   SectionHead,
   SpeakButton,
   StatusIcon,
@@ -240,7 +241,10 @@ export function CustomerSummary({
     </div>
   );
   return (
-    <section style={{ ...CARD, margin: "2px 18px 4px", flex: "none" }} data-part="summary">
+    <section
+      style={{ ...CARD, margin: "2px 18px 4px", flex: "none", position: "relative" }}
+      data-part="summary"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -289,16 +293,16 @@ export function CustomerSummary({
         </span>
       </button>
       <div
-        style={{
-          display: "grid",
-          gridTemplateRows: open ? "1fr" : "0fr",
-          opacity: open ? 1 : 0,
-          transition: prefersReducedMotion()
-            ? "none"
-            : "grid-template-rows var(--dur-sheet) var(--ease-out), opacity var(--dur-sheet) var(--ease-out)",
-        }}
+        style={
+          open
+            ? {
+                opacity: 1,
+                transition: prefersReducedMotion() ? "none" : "opacity 0.25s var(--ease)",
+              }
+            : { position: "absolute", left: 0, right: 0, opacity: 0, pointerEvents: "none" }
+        }
       >
-        <div style={{ overflow: "hidden" }} inert={!open}>
+        <div inert={!open}>
           <div style={{ padding: "0 var(--pad-card) var(--pad-card)", display: "grid", gap: 10 }}>
             {owner && m.billed > 0 ? (
               <div
@@ -327,7 +331,7 @@ export function CustomerSummary({
                   color: "var(--neem-ink)",
                 }}
               >
-                <Icon name="coin" size={20} strokeWidth={2.25} style={undefined} />
+                <RupeeIcon size={20} strokeWidth={2.25} />
                 {t("rd.customer.tilePay")}
               </button>
             ) : null}
@@ -341,7 +345,7 @@ export function CustomerSummary({
               {owner && m.billed > 0 ? (
                 <button type="button" style={PILL} onClick={onShare}>
                   <Icon name="share" size={20} strokeWidth={2} style={undefined} />
-                  {t("jd.share")}
+                  {t("rd.c.statement")}
                 </button>
               ) : null}
               {select ? (
@@ -604,7 +608,8 @@ export function JobTimeline({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {pickLine(lang, job.work as never)}
+                    {(pickLine(lang, job.work as never) as string) ||
+                      t("rd.c.jobNo", { n: job.number ?? job.id })}
                   </b>
                   {owner ? (
                     <b

@@ -1,11 +1,10 @@
-// The phone's job details: a three-dot menu (Delete job) over the redesigned body (hero with Share and Bill PDF, money split,
-// work and parts, fields). The voice dock stays at the bottom, as on every phone page.
+// The phone's job details: the redesigned body (hero with Share, Bill PDF under the tiles, money split, work and parts, Delete job
+// at the end). The voice dock stays at the bottom, as on every phone page.
 import { type ReactNode, useState } from "react";
 import { Paper } from "@/components/ts/m/redesign/index.ts";
-import { JobMenu, type MenuItem } from "@/features/job/details/JobMenu.tsx";
 import { canDelete, DeleteDialog, useBillActions } from "@/features/job/details/RailActions.tsx";
 import type { Detail, Viewer } from "@/features/job/details/types.ts";
-import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { pickLine, useLang } from "@/i18n/index.jsx";
 import MobileJobMain from "./MobileJobMain.tsx";
 
 export interface MobileJobDetailsProps {
@@ -31,42 +30,22 @@ export default function MobileJobDetails({
   changes,
   extras,
 }: MobileJobDetailsProps) {
-  const t = useT() as (key: string) => string;
   const { lang } = useLang();
   const { job } = detail;
   const { pdf } = useBillActions(detail, pickLine(lang, job.work));
   const [ask, setAsk] = useState(false);
   const billed = Number(job.total) > 0;
-  const items: MenuItem[] = [];
-  if (viewer.money && billed) items.push({ key: "pdf", label: t("jd.billPdf"), onSelect: pdf });
-  if (canDelete(viewer, job))
-    items.push({
-      key: "delete",
-      label: t("bw.delete"),
-      danger: true,
-      onSelect: () => setAsk(true),
-    });
-  const head = (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingRight: 10,
-      }}
-    >
-      {back}
-      {items.length > 0 ? <JobMenu items={items} /> : null}
-    </div>
-  );
+  const mayDelete = canDelete(viewer, job);
   return (
     <>
-      <Paper head={head} pad="0 18px 24px">
+      <Paper head={back} pad="0 18px 24px">
         <MobileJobMain
           detail={detail}
           viewer={viewer}
           changes={changes}
           extras={extras}
+          onPdf={viewer.money && billed ? pdf : undefined}
+          onDelete={mayDelete ? () => setAsk(true) : undefined}
           onShare={viewer.money && billed ? () => onBill("bill") : undefined}
           onRemind={viewer.money && billed ? () => onBill("remind") : undefined}
         />

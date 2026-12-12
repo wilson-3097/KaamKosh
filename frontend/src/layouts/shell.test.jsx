@@ -136,40 +136,37 @@ describe("MobileShell", () => {
     expect(screen.queryByRole("link", { name: "Insights" })).toBeNull();
   });
 
-  it("marks the open page's tab, each tab at least 44px tall", () => {
+  it("marks the open page's tab and keeps My work and Team behind the avatar", () => {
     show(phone(), { me: IMRAN, path: "/hisaab" });
     const tabs = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Home",
-      "Jobs",
-      "Insights",
-      "Ask",
-      "My work",
-    ]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Home", "Jobs", "Insights", "Ask"]);
     expect(
       tabs
         .filter((tab) => tab.getAttribute("aria-current") === "page")
         .map((tab) => tab.textContent),
     ).toEqual(["Insights"]);
-    for (const tab of tabs) expect(tab.style.minHeight).toBe("44px");
   });
 
-  it("lets a long tab name wrap to two lines instead of cutting it with an ellipsis", () => {
-    show(phone(), { me: IMRAN, path: "/hisaab" });
-    const tabs = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
-    for (const tab of tabs) {
-      expect(tab.style.whiteSpace).not.toBe("nowrap");
-      expect(tab.style.textOverflow).toBe("");
-      expect(tab.style.lineHeight).toBe("15px"); // two lines (30px) fit in the 44px pill
-    }
-  });
-
-  it("gives a manager the Team tab and a technician no Team", () => {
+  it("puts the raised mic between the tabs, two on each side for an owner, one for a technician", () => {
     show(phone(), { me: MEENA });
-    expect(screen.getByRole("link", { name: "Team" }).getAttribute("href")).toBe("/team");
+    const bar = screen.getByRole("navigation", { name: "Main" });
+    const kids = [...bar.children];
+    expect(kids.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual([
+      "Home",
+      "Job cards",
+      "Speak",
+      "Insights",
+      "Ask",
+    ]);
+    expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
     cleanup();
     show(phone(), { me: RAJU });
-    expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
+    const raju = [...screen.getByRole("navigation", { name: "Main" }).children];
+    expect(raju.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual([
+      "Job cards",
+      "Speak",
+      "My work",
+    ]);
   });
 
   it("opens the account menu from the avatar", () => {

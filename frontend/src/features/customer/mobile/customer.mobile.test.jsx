@@ -189,6 +189,10 @@ describe("MobileCustomer", () => {
     await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
     expect(rows()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
+    // the page is the job under Back to Jobs and the small customer header
+    const paper = within(document.querySelector('[data-part="paper"]'));
+    expect(paper.getByRole("link", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByText(loner.customer.name, { selector: "b" })).toBeTruthy();
   });
 
   it("a technician never sees Select", async () => {
@@ -215,7 +219,7 @@ describe("MobileCustomer", () => {
     await screen.findByText(NAME.name, { selector: "b" });
     expect(screen.getByText(/^Collected ₹/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Read out" }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Statement" })).toBeTruthy();
     expect(rows()).toHaveLength(page.jobs.length);
     expect(rows()[0].querySelector('[role="img"]')).toBeTruthy();
     expect(screen.queryByText("NaN")).toBeNull();
@@ -407,6 +411,27 @@ describe("MobileCustomer", () => {
       expect(await within(dialog).findByText(/No parts added/)).toBeTruthy();
       expect(within(dialog).queryByRole("button", { name: "Got payment" })).toBeNull();
       expect(dialog.textContent).not.toMatch(/NaN|Profit|Loss/);
+    });
+
+    it("no bill: the three buttons stay as in the mockup, all disabled but Remind is the only one never enabled", async () => {
+      const { dialog } = await sheetWith(
+        { total: 0, paid: 0, due_amount: 0, payment: null, cost: 0, profit: null },
+        { keepParts: false },
+      );
+      for (const name of ["Remind", "Share", "Bill PDF"])
+        expect(within(dialog).getByRole("button", { name }).disabled).toBe(true);
+    });
+
+    it("paid in full: Remind is disabled, Share and Bill PDF work", async () => {
+      const { dialog } = await sheetWith({
+        total: 3000,
+        paid: 3000,
+        due_amount: 0,
+        payment: "received",
+      });
+      expect((await within(dialog).findByRole("button", { name: "Remind" })).disabled).toBe(true);
+      expect(within(dialog).getByRole("button", { name: "Share" }).disabled).toBe(false);
+      expect(within(dialog).getByRole("button", { name: "Bill PDF" }).disabled).toBe(false);
     });
 
     it("never shows profit, loss or break-even: those are only on the full job", async () => {

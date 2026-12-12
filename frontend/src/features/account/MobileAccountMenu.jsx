@@ -75,6 +75,7 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
   const me = useIdentity();
   const sections = useSections();
   const { leave, leaving } = useLogout(onClose);
+  const hasTeam = sections.some((item) => item.key === "team"); // no tab for it any more
   const hasMyWork = sections.some((item) => item.key === "mywork");
   const _owner = me.role === "manager" || me.role === "solo";
   const opener = useRef(null);
@@ -134,6 +135,13 @@ export default function MobileAccountMenu({ open, onClose, returnFocusRef }) {
               <span style={ROW_LABEL}>{t("profile.menu")}</span>
               <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
             </Link>
+            {hasTeam ? (
+              <Link to="/team" onClick={onClose} className="kk-hover-surface" style={ROW}>
+                <Icon name="users" size={22} stroke="var(--ink)" strokeWidth={1.75} />
+                <span style={ROW_LABEL}>{t("nav.bar.team")}</span>
+                <Icon name="chevron-right" size={20} stroke="var(--ink-muted)" strokeWidth={1.75} />
+              </Link>
+            ) : null}
             {hasMyWork ? (
               <Link to="/my-work" onClick={onClose} className="kk-hover-surface" style={ROW}>
                 <Icon name="shield-check" size={22} stroke="var(--ink)" strokeWidth={1.75} />

@@ -23,8 +23,10 @@ import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { FIXTURE_NOW, FIXTURES, GAP_FIXTURES } from "@/features/voice/fixtures.js";
 import { replyLook } from "@/features/voice/replyLook.js";
 import { phoneSurface } from "@/features/voice/surface.js";
-import { VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
+import { useVoice, VoiceProvider } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import MicButton from "./MicButton.tsx";
+import { isMissLook } from "./missLook.ts";
 import VoiceDock from "./VoiceDock.jsx";
 import VoiceOverlay from "./VoiceOverlay.jsx";
 
@@ -64,6 +66,16 @@ const QUESTION = {
   },
   receipt: { status: "needs_input", ok: null, saved: false },
 };
+
+// The voice screen's keyboard button, stood in for: it asks the loop for the text box.
+function TypeOpener() {
+  const { openTyping } = useVoice();
+  return (
+    <button type="button" onClick={openTyping}>
+      Type
+    </button>
+  );
+}
 
 const button = (name) => screen.getByRole("button", { name });
 const noteOf = (kind) => document.querySelector(`[data-voice-note="${kind}"]`);
@@ -141,6 +153,8 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
             <VoiceProvider engines={{ recognition }} capabilities={caps} speech={speech}>
               <VoiceOverlay />
               <VoiceDock screen="jobs" />
+              <MicButton />
+              <TypeOpener />
             </VoiceProvider>
           </MemoryRouter>
         </LanguageProvider>
@@ -158,11 +172,14 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
       }),
     );
     fireEvent.click(button("Type"));
-    fireEvent.change(screen.getByRole("textbox", { name: "Type one sentence" }), {
+    // The voice screen's own box (the dock's sits under it).
+    await act(async () => {});
+    const view = within(document.querySelector("[data-voice-flow]"));
+    fireEvent.change(view.getByRole("textbox", { name: "Type one sentence" }), {
       target: { value: "sharma ji ka fan badla paanch sau liye" },
     });
     await act(async () => {
-      fireEvent.click(button("Send"));
+      fireEvent.click(view.getByRole("button", { name: "Send" }));
     });
     return async (response) => {
       await act(async () => {
@@ -189,12 +206,9 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     const dialog = screen.getByRole("dialog");
     await answer(HELD);
     expect(screen.getByRole("dialog")).toBe(dialog);
-    const card = within(noteOf("held"));
-    expect(card.getByText("Saving in 5 s")).toBeTruthy();
     expect(noteOf("held").querySelector('[data-part="line"]').textContent).toBe(
       "Sharma ji: fan badla, ₹500.",
     );
-    expect(card.getByText("“sharma ji ka fan badla paanch sau liye”")).toBeTruthy();
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
   });
 
@@ -233,7 +247,6 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     await readBack(mount());
     const save = button("Save now");
     await ahead(1200);
-    expect(within(noteOf("held")).getByText("Saving in 4 s")).toBeTruthy();
     expect(button("Save now")).toBe(save);
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
     fireEvent.click(save);
@@ -294,7 +307,9 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
   it("a tap on the note that closes the text box still lands on its button", async () => {
     await saved(mount());
     fireEvent.click(button("Type"));
-    const box = screen.getByRole("textbox", { name: "Type one sentence" });
+    const box = screen
+      .getAllByRole("textbox", { name: "Type one sentence" })
+      .find((b) => !b.closest("[data-voice-flow]"));
     const undo = button("Undo");
     // The finger goes from the empty box to Undo: the text box gives way to the resting dock under the note.
     fireEvent.blur(box, { relatedTarget: undo });
@@ -307,9 +322,6 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
 
 describe("every short reply as the note", () => {
   const ALL = { ...FIXTURES, ...GAP_FIXTURES };
-  const NOTES = Object.keys(ALL).filter(
-    (name) => phoneSurface({ phase: "reply", ...ALL[name] }) === "note",
-  );
   const lookOf = (name, lang) => {
     const item = ALL[name];
     return replyLook({
@@ -326,6 +338,11 @@ describe("every short reply as the note", () => {
       now: FIXTURE_NOW,
     });
   };
+  // "I did not catch that" (a reply that offers Type or Speak again) is the voice screen's, not a note.
+  const NOTES = Object.keys(ALL).filter(
+    (name) =>
+      phoneSurface({ phase: "reply", ...ALL[name] }) === "note" && !isMissLook(lookOf(name, "en")),
+  );
   function show(name, lang) {
     render(
       <LanguageProvider initial={lang}>
@@ -341,7 +358,7 @@ describe("every short reply as the note", () => {
 
   it("covers the saves, the refusals, the errors and the endings of a read-back", () => {
     expect(NOTES).toEqual(
-      expect.arrayContaining(["saved-shop", "two_amounts", "network", "removed", "held-cancelled"]),
+      expect.arrayContaining(["saved-shop", "two_amounts", "removed", "held-cancelled"]),
     );
     for (const name of ["history-shop", "matches", "which_job", "new_job_q"])
       expect(NOTES).not.toContain(name);

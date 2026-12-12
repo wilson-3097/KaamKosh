@@ -1,6 +1,6 @@
 // The phone's customer page (direction B): header with the owed pill, a collapsed summary, the jobs as a month timeline;
 // a tap opens that job in a bottom sheet over the list (?job=<id>; Back, Escape, the scrim or a swipe down closes it).
-// Select (the icon, or press and hold a job) starts bulk delete. A customer with one job has no list: the page is the job.
+// Select (the icon, or press and hold a job) starts bulk delete. A customer with one job has no list: the page is the job, under Back to Jobs and the same small customer header.
 // The voice dock follows the open job (the sheet's or the page's).
 
 import { lazy, Suspense, useState } from "react";
@@ -102,7 +102,18 @@ export default function MobileCustomer() {
         key={open.id}
         jobId={open.id}
         owner={owner}
-        back={<BackLink to="/jobs">{name}</BackLink>}
+        back={
+          <>
+            <BackLink to="/jobs">{t("nav.jobs")}</BackLink>
+            <CustomerHeader
+              name={name}
+              phone={customer.phone}
+              sub={sub}
+              jobs={jobs}
+              owner={owner}
+            />
+          </>
+        }
         bill={bill?.kind ?? null}
         setBill={(kind) => setBill(kind ? { kind, id: open.id } : null)}
         toast={toast}

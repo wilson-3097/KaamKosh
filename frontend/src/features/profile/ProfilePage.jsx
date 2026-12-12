@@ -19,7 +19,7 @@ import { readMobile } from "@/lib/device.js";
 import { phoneLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
 import { smallPhoto } from "./photo.js";
-import { PROFESSIONS } from "./professions.js";
+import { PROFESSIONS, professionKey } from "./professions.js";
 
 const FORM = { display: "flex", flexDirection: "column", gap: "16px", maxWidth: "560px" };
 const FIELD = { display: "flex", flexDirection: "column", gap: "6px" };
@@ -164,7 +164,7 @@ function ProfileForm({ wide }) {
             : [draft[key], ...PROFESSIONS]
           ).map((name) => (
             <option key={name} value={name}>
-              {name}
+              {professionKey(name) ? t(professionKey(name)) : name}
             </option>
           ))}
         </select>
@@ -204,7 +204,13 @@ function ProfileForm({ wide }) {
         <aside style={SIDE}>
           <Avatar name={draft.name} photo={draft.photo} size={40} style={BIG} />
           <b style={{ fontSize: "18px" }}>{draft.name || me?.user?.name}</b>
-          {draft.profession ? <span style={HINT}>{draft.profession}</span> : null}
+          {draft.profession ? (
+            <span style={HINT}>
+              {professionKey(draft.profession)
+                ? t(professionKey(draft.profession))
+                : draft.profession}
+            </span>
+          ) : null}
           <div style={PHOTO_BUTTONS}>
             <Button type="button" onClick={() => file.current?.click()}>
               {t(draft.photo ? "profile.photo.change" : "profile.photo.add")}

@@ -229,7 +229,7 @@ export function prefersReduced() {
 }
 
 /** 0..total, one more every STEP_MS while `on`; reduced motion shows everything at once. */
-function useStep(total: number, on: boolean) {
+export function useStep(total: number, on: boolean) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!on) {
@@ -378,9 +378,11 @@ export function Orb({ stage }: { stage: Stage }) {
 export function ContextChip({
   voice,
   fallback,
+  style,
 }: {
   voice: Voice;
   fallback: Record<string, string> | null;
+  style?: CSSProperties;
 }) {
   const t = useTT();
   const team = useIsTeam();
@@ -392,7 +394,7 @@ export function ContextChip({
     ?.jobs?.find((job) => job.id === jobId);
   const name = contextLabel(t, row ?? fallback ?? {}, team) ?? t("rd.voice.ctx.thisJob");
   return (
-    <span data-part="context" style={CHIP}>
+    <span data-part="context" style={{ ...CHIP, ...style }}>
       <Ic name="file-text" size={14} strokeWidth={2} />
       <span style={ELLIPSIS}>{t("rd.voice.ctx", { name })}</span>
     </span>
