@@ -73,7 +73,7 @@ function Key({ color, children }: { color: string; children: ReactNode }) {
 
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part * 100) / whole) : null);
 
-/** Six months, billed-in (earned) and kept (profit) as paired bars. */
+/** Six months, billed-in (earned) as bars. */
 function Trend({ months }: { months: { earned: number; spent: number }[] }) {
   const top = Math.max(...months.map((m) => m.earned), 1);
   const w = 100 / months.length;
@@ -88,25 +88,16 @@ function Trend({ months }: { months: { earned: number; spent: number }[] }) {
     >
       {months.map((m, k) => {
         const e = (m.earned / top) * 34;
-        const p = (Math.max(m.earned - m.spent, 0) / top) * 34;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed six slots, oldest first
           <g key={k}>
             <rect
               x={k * w + w * 0.12}
               y={35 - e}
-              width={w * 0.34}
+              width={w * 0.76}
               height={e}
               rx={1}
               fill="var(--field)"
-            />
-            <rect
-              x={k * w + w * 0.52}
-              y={35 - p}
-              width={w * 0.34}
-              height={p}
-              rx={1}
-              fill="var(--ink)"
             />
           </g>
         );
@@ -122,8 +113,6 @@ export function SoloTiles({ home, columns }: { home: SoloHome; columns: string }
   const { month, oldest, openCount } = home;
   const earned = month?.earned.value ?? 0;
   const spent = month?.spent.value ?? 0;
-  const kept = earned - spent;
-  const keptPct = pct(kept, earned);
   const spentPct = pct(spent, earned);
   const months = month?.months ?? [];
   // A bar chart of one month says nothing: wait for a second month with money.
@@ -184,16 +173,6 @@ export function SoloTiles({ home, columns }: { home: SoloHome; columns: string }
           </Tile>
           <Tile
             to="/hisaab"
-            i={4}
-            label={t("r3.home.tile.profit", undefined)}
-            sub={keptPct === null ? undefined : t("r3.home.tile.ofCollected", { pct: keptPct })}
-          >
-            <b style={FIG}>
-              <Count value={kept} id="home:solo-kept" format={money} />
-            </b>
-          </Tile>
-          <Tile
-            to="/hisaab"
             i={5}
             label={t("r3.home.tile.parts", undefined)}
             sub={spentPct === null ? undefined : t("r3.home.tile.ofCollected", { pct: spentPct })}
@@ -207,7 +186,6 @@ export function SoloTiles({ home, columns }: { home: SoloHome; columns: string }
               <Trend months={months} />
               <span style={{ ...SUB, display: "flex", gap: 14, flexWrap: "wrap" }}>
                 <Key color="var(--field)">{t("r3.home.tile.collected", undefined)}</Key>
-                <Key color="var(--ink)">{t("r3.home.tile.profit", undefined)}</Key>
               </span>
             </Tile>
           ) : null}

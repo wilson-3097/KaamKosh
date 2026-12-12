@@ -352,6 +352,38 @@ describe("JobMain", () => {
     expect(screen.getByText("Finding")).toBeTruthy();
     expect(screen.getByText("Work done")).toBeTruthy();
   });
+  describe("the one profit line", () => {
+    const line = (over: Record<string, unknown>, viewer = { money: true, solo: true }) => {
+      const d2 = detail({ status: "completed", ...over });
+      if (over.cost === 0) d2.cost_items = []; // no cost said and no parts either
+      wrap(<JobMain detail={d2} viewer={viewer} />);
+      return document.querySelector('[data-part="pnl"]');
+    };
+    it("says Profit in the success tone when the bill is above the cost", () => {
+      const el = line({});
+      expect(el?.textContent).toBe("Profit ₹2,000");
+      expect(el?.getAttribute("data-tone")).toBe("success");
+    });
+    it("says Loss in the danger tone when the cost is above the bill", () => {
+      const el = line({ cost: 12000, profit: -2000 });
+      expect(el?.textContent).toBe("Loss ₹2,000");
+      expect(el?.getAttribute("data-tone")).toBe("danger");
+      expect(document.body.textContent).not.toContain("Profit");
+    });
+    it("says Break-even in the neutral tone when they are equal", () => {
+      const el = line({ cost: 10000, profit: 0 });
+      expect(el?.textContent).toBe("Break-even");
+      expect(el?.getAttribute("data-tone")).toBe("neutral");
+    });
+    it("says nothing when no cost is known", () => {
+      const el = line({ cost: 0, profit: null }, { money: true, solo: true });
+      expect(el).toBeNull();
+    });
+    it("is never drawn for a technician", () => {
+      expect(line({}, { money: false, solo: false })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Profit|Loss|Break-even/);
+    });
+  });
   it("on a phone the timeline is one collapsed card, not the rail", () => {
     wrap(<JobMain detail={d} viewer={{ money: true, solo: true }} variant="phone" />);
     expect(document.querySelector('[data-part="timeline-card"]')).toBeTruthy();

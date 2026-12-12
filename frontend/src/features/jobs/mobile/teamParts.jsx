@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import { MBadge } from "@/components/ts/m/MBadge.jsx";
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { dayDiff, dueText, monthDay } from "@/lib/format.js";
-import ProfitLine from "../ProfitLine.jsx";
 import { PayIcon, payOf } from "./soloParts.jsx";
 
 // Four tabs with their counts are wider than a phone: the row scrolls sideways (no bar drawn), never cut off.
@@ -134,7 +133,6 @@ export function TeamJobCard({ job, money, flat = false, now }) {
         {money ? <PayIcon payment={payOf(job)} /> : null}
       </div>
       {line ? <span style={META}>{line}</span> : null}
-      {money ? <ProfitLine job={job} /> : null}
       {money ? (
         late ? (
           <div style={BADGES}>

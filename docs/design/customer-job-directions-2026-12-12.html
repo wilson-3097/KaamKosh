@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KaamKosh customer and job directions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root{
+  --page:#e7eae8; --paper:#f1f2f2; --card:#fff; --ink:#101212; --muted:#5f6666;
+  --neem:#007a55; --neem-soft:#e1f3ea; --glow:#1dc98c;
+  --warn:#9a5b00; --warn-soft:#fff1dc; --bad:#c4302b; --bad-soft:#fde8e6; --ok:#0a7a48;
+  --shell:#101212; --shell-2:#181b1b; --shell-3:#222626; --shell-4:#303535;
+  --line:oklch(0.25 0.01 180 / .11); --line-d:oklch(1 0 0 / .09);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --r-card:20px; --pad:14px; --r-in:calc(var(--r-card) - var(--pad) + 4px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:clip;background:var(--page);color:var(--ink);font-family:Inter,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:inherit}
+:focus-visible{outline:2px solid var(--neem);outline-offset:2px}
+main{max-width:1560px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:32px;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 24px}
+.gallery{display:flex;flex-wrap:wrap;gap:34px 28px;justify-content:center}
+.slot{width:293px;display:grid;gap:10px;justify-items:start}
+.slot h2{margin:0;font-size:17px}
+.slot p{margin:0;font-size:13px;color:var(--muted);line-height:1.4;min-height:54px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tags span{height:24px;padding:0 9px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:700;display:inline-flex;align-items:center}
+.wrap{width:293px;height:620px}
+.phone{width:406px;height:860px;background:#0b0d0d;border-radius:46px;padding:8px;transform:scale(.72);transform-origin:top left;box-shadow:0 30px 60px -22px oklch(0.2 0.02 180 / .5)}
+.screen{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:var(--paper);isolation:isolate}
+.view{position:absolute;inset:0;display:flex;flex-direction:column;transition:transform .45s var(--ease),opacity .3s}
+.view.under{transform:translateX(-22%);opacity:.0;pointer-events:none}
+.view.off{transform:translateX(100%);pointer-events:none}
+.scroll{flex:1;overflow:auto;scrollbar-width:none;padding-bottom:40px}
+.scroll::-webkit-scrollbar{display:none}
+.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.back{display:flex;align-items:center;gap:2px;height:48px;padding:0 16px 0 10px;font-weight:600;color:var(--neem)}
+.sic{width:40px;height:40px;border-radius:var(--r-in);display:grid;place-items:center;flex:none}
+.c-warn{background:var(--warn-soft);color:var(--warn)}.c-ok{background:#e3f4ea;color:var(--ok)}.c-bad{background:var(--bad-soft);color:var(--bad)}.c-open{background:var(--neem-soft);color:var(--neem)}
+.spk{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--neem);flex:none}
+.btn{height:52px;border-radius:26px;font-weight:800;display:flex;gap:8px;align-items:center;justify-content:center;background:var(--neem);color:#fff;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.dark{background:var(--glow);color:#04140d}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.meter{height:6px;border-radius:3px;background:oklch(0.25 0.01 180 / .09);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--neem);border-radius:3px;transform-origin:left;animation:grow .9s var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.rise{animation:rise .5s var(--ease) both}
+.m{margin:0 18px}
+
+/* A ledger */
+.A .head{padding:2px 20px 14px}
+.A .head h3{margin:0;font-size:30px;letter-spacing:-.03em;font-weight:800}
+.A .head .due{font-size:44px;font-weight:800;letter-spacing:-.04em;color:var(--neem);line-height:1.1;margin-top:12px}
+.A .head small{color:var(--muted);font-size:13px}
+.A .row{border-top:1px solid var(--line);margin:0 20px}
+.A .row>button{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;width:100%;padding:14px 0;min-height:60px}
+.A .row b{font-size:16px;display:block}.A .row small{color:var(--muted);font-size:13px}
+.A .row .amt{font-weight:800;font-size:16px;text-align:right}
+.A .row .amt small{display:block;font-weight:700;color:var(--warn)}
+.A .row .chev{transition:transform .3s var(--ease)}
+.A .exp{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease)}
+.A .row.open .exp{grid-template-rows:1fr}
+.A .exp>div{overflow:hidden}
+.A .exp .in{padding:0 0 16px 48px;display:grid;gap:10px}
+.A .exp .kv{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.A .exp .kv b{color:var(--ink)}
+.A .exp .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.A .exp .btn{height:44px;font-size:14px}
+.A .big{padding:0 24px}
+.A .big h3{margin:0;font-size:26px;letter-spacing:-.03em}
+.A .big .fig{font-size:56px;font-weight:800;letter-spacing:-.045em;line-height:1;margin:18px 0 4px}
+.A .lines{margin:22px 24px 0}
+.A .lines div{display:flex;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line);font-size:15px}
+.A .lines span{color:var(--muted)}
+/* B timeline */
+.B .top{padding:0 20px 8px;display:flex;align-items:center;gap:12px}
+.B .top .av{width:44px;height:44px;border-radius:22px;background:var(--neem-soft);color:var(--neem);display:grid;place-items:center;font-weight:800}
+.B .top b{font-size:20px;display:block}.B .top small{color:var(--muted);font-size:13px}
+.B .top .pill{margin-left:auto;height:36px;padding:0 14px;border-radius:18px;background:var(--shell);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.B .mon{position:sticky;top:0;background:linear-gradient(var(--paper) 70%,transparent);padding:14px 20px 6px;font-size:12px;font-weight:800;color:var(--muted);z-index:2;letter-spacing:.02em}
+.B .node{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:0 20px;position:relative}
+.B .node::before{content:"";position:absolute;left:37px;top:0;bottom:0;width:2px;background:var(--line)}
+.B .dot{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;z-index:1;margin-top:8px}
+.B .tick{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px;margin:6px 0;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;transition:transform .2s var(--ease)}
+.B .tick:active{transform:scale(.98)}
+.B .tick b{font-size:15px}.B .tick small{color:var(--muted);font-size:12px}
+.B .tick .a{grid-row:1/3;grid-column:2;text-align:right;font-weight:800;align-self:center}
+.B .scrim{position:absolute;inset:0;background:oklch(0.15 0.01 180 / .45);opacity:0;pointer-events:none;transition:opacity .35s;z-index:5}
+.B .sheet{position:absolute;left:0;right:0;bottom:0;height:80%;background:var(--paper);border-radius:28px 28px 0 0;z-index:6;transform:translateY(102%);transition:transform .55s var(--ease);display:flex;flex-direction:column;box-shadow:0 -20px 50px -20px oklch(0.2 0.02 180 / .5)}
+.B.sh .scrim{opacity:1;pointer-events:auto}.B.sh .sheet{transform:none}
+.B .grab{width:40px;height:5px;border-radius:3px;background:oklch(0.25 0.01 180 / .2);margin:10px auto 6px}
+.B .sheet h3{margin:6px 20px 0;font-size:22px;letter-spacing:-.02em}
+.B .sheet .s2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 20px 0}
+.B .sheet .s2 div{background:var(--card);border:1px solid var(--line);border-radius:var(--r-in);padding:12px}
+.B .sheet .s2 small{display:block;color:var(--muted);font-size:12px}
+.B .sheet .s2 b{font-size:18px}
+/* C carousel */
+.C .car{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 20px 12px;scrollbar-width:none}
+.C .car::-webkit-scrollbar{display:none}
+.C .tk{flex:none;width:236px;height:132px;border-radius:var(--r-card);background:var(--card);border:1px solid var(--line);padding:var(--pad);scroll-snap-align:center;display:grid;align-content:space-between;text-align:left;transform:scale(.93);opacity:.65;transition:transform .35s var(--ease),opacity .3s,background .3s,color .3s}
+.C .tk.on{transform:none;opacity:1;background:var(--shell);color:#fff;border-color:var(--line-d)}
+.C .tk .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.C .tk b{font-size:17px;display:block}.C .tk small{font-size:12px;opacity:.65}
+.C .tk .f{font-size:26px;font-weight:800;letter-spacing:-.03em}
+.C .dots{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.C .dots i{width:6px;height:6px;border-radius:3px;background:oklch(0.25 0.01 180 / .2);transition:width .3s var(--ease),background .3s}
+.C .dots i.on{width:20px;background:var(--neem)}
+.C .detail{padding:6px 20px 40px;display:grid;gap:12px;animation:rise .5s var(--ease) both}
+.C .pay{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:var(--pad);display:grid;gap:10px}
+.C .pay .r{display:flex;justify-content:space-between;align-items:baseline}
+.C .pay .r b{font-size:30px;letter-spacing:-.03em}
+.C .acts{display:grid;grid-template-columns:1fr 52px;gap:8px}
+.C .ch{display:grid;gap:10px;font-size:14px;padding:4px 2px}
+.C .ch div{display:flex;justify-content:space-between;color:var(--muted)}.C .ch b{color:var(--ink)}
+/* D collapsing hero + tabs */
+.D .hero{margin:6px 18px 0;background:var(--shell);color:#fff;border-radius:28px;padding:18px;position:relative;overflow:hidden;transition:padding .35s var(--ease),border-radius .35s var(--ease);box-shadow:inset 0 1px 0 var(--line-d)}
+.D .hero::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 70% at 100% 0%,oklch(0.42 0.1 165 / .45),transparent 65%)}
+.D .hero>*{position:relative}
+.D .hero .big{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1;transition:font-size .35s var(--ease)}
+.D .hero .xtra{display:grid;grid-template-rows:1fr;transition:grid-template-rows .35s var(--ease),opacity .3s}
+.D .hero .xtra>div{overflow:hidden}
+.D .hero.small{padding:12px 16px;border-radius:22px}
+.D .hero.small .big{font-size:24px}
+.D .hero.small .xtra{grid-template-rows:0fr;opacity:0}
+.D .hero .h1{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.D .hero small{color:#a7afae}
+.D .hero .st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.D .hero .st div{background:oklch(1 0 0 / .07);border-radius:12px;padding:9px 11px}
+.D .hero .st small{display:block;font-size:11px}.D .hero .st b{font-size:15px}
+.D .tabs{position:relative;display:flex;gap:4px;padding:14px 18px 6px}
+.D .tabs button{height:40px;padding:0 14px;font-weight:700;color:var(--muted);position:relative;z-index:1;transition:color .2s}
+.D .tabs button.on{color:var(--ink)}
+.D .tabs .ind{position:absolute;bottom:2px;height:3px;border-radius:2px;background:var(--neem);transition:transform .35s var(--ease),width .35s var(--ease);left:0}
+.D .item{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);width:100%;min-height:62px}
+.D .item b{display:block;font-size:15px}.D .item small{color:var(--muted);font-size:12px}
+.D .sticky{position:absolute;left:0;right:0;bottom:0;padding:12px 18px 18px;background:linear-gradient(transparent,var(--paper) 40%);display:grid;grid-template-columns:1fr 52px;gap:8px;z-index:3}
+.D .mon3{display:grid;gap:12px;padding:4px 4px}
+.D .mon3 .row{display:flex;justify-content:space-between;font-size:15px;padding:10px 0;border-bottom:1px solid var(--line)}
+.D .mon3 span{color:var(--muted)}
+/* E receipt */
+.E{background:#dfe5e1}
+.E .slip{margin:6px 18px 0;background:#fff;border-radius:6px;padding:20px 18px 26px;position:relative;box-shadow:0 14px 30px -16px oklch(0.2 0.02 180 / .45)}
+.E .slip::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:radial-gradient(circle at 6px -1px,transparent 6px,#fff 6.5px) 0 0/12px 8px repeat-x}
+.E .mono{font-family:"JetBrains Mono",monospace;font-weight:500;font-size:12px;color:var(--muted);letter-spacing:.02em}
+.E .slip h3{margin:6px 0 2px;font-size:24px;letter-spacing:-.02em}
+.E .dl{display:flex;align-items:baseline;gap:6px;padding:11px 0;width:100%;font-size:15px}
+.E .dl i{flex:1;border-bottom:2px dotted oklch(0.25 0.01 180 / .25);transform:translateY(-4px)}
+.E .dl b{font-variant-numeric:tabular-nums}
+.E .dl:active{background:var(--neem-soft)}
+.E .tot{display:flex;justify-content:space-between;border-top:2px solid var(--ink);margin-top:10px;padding-top:12px;font-weight:800;font-size:18px}
+.E .stamp{position:absolute;right:16px;top:64px;border:3px solid var(--bad);color:var(--bad);font-weight:800;border-radius:8px;padding:2px 10px;transform:rotate(-8deg);font-size:15px;letter-spacing:.04em;opacity:.9;animation:thud .5s .25s var(--ease) both}
+.E .stamp.ok{border-color:var(--ok);color:var(--ok)}
+@keyframes thud{from{transform:rotate(-8deg) scale(1.9);opacity:0}}
+.E .detailwrap{position:absolute;inset:0;z-index:4;background:#dfe5e1;transform:translateY(100%) rotate(1.5deg);transition:transform .6s var(--ease);display:flex;flex-direction:column}
+.E.open .detailwrap{transform:none}
+.E .strip{margin:18px 18px 0;display:grid;grid-template-columns:1fr 52px;gap:8px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 8h6M9 11h6M9.5 8c4 0 4 5 0 5L14 17"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+</defs></svg>
+<main>
+  <h1>Customer and job: five directions</h1>
+  <p class="sub">Mehta ji, phone. Each phone is live: tap a job, scroll, swipe. Same data, five ways to show it.</p>
+  <div class="gallery" id="gal"></div>
+</main>
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const I=(n,c="")=>`<svg class="ic ${c}"><use href="#${n}"/></svg>`;
+const J=[
+ {t:"Kitchen wiring",d:"17 Nov",m:"Nov",bill:3000,paid:1500,parts:1000,k:"warn",ic:"coin",tag:"₹1,500 due",items:[["Labour","2 kitchen points",2000],["Wire and MCB","Parts",1000]],ch:[["Paid ₹1,500","Today"],["Bill set to ₹3,000","17 Nov"],["Job created","17 Nov"]]},
+ {t:"Battery swap",d:"9 Nov",m:"Nov",bill:2500,paid:2000,parts:3000,k:"bad",ic:"alert",tag:"Loss ₹500",items:[["Labour","Fitting",500],["Battery","Parts",2000]],ch:[["Paid ₹2,000","9 Nov"],["Job created","9 Nov"]]},
+ {t:"Fan fitting",d:"2 Nov",m:"Nov",bill:800,paid:0,parts:0,k:"open",ic:"clock",tag:"Open",items:[["Labour","1 fan",800]],ch:[["Job created","2 Nov"]]},
+ {t:"Inverter check",d:"21 Oct",m:"Oct",bill:3500,paid:3500,parts:900,k:"ok",ic:"check",tag:"Paid",items:[["Labour","Check and service",3500]],ch:[["Paid in full","25 Oct"],["Job created","21 Oct"]]},
+ {t:"Tube lights",d:"12 Sep",m:"Sep",bill:1200,paid:1200,parts:400,k:"ok",ic:"check",tag:"Paid",items:[["Labour","4 lights",1200]],ch:[["Paid in full","12 Sep"]]},
+ {t:"Switch board",d:"4 Aug",m:"Aug",bill:900,paid:900,parts:300,k:"ok",ic:"check",tag:"Paid",items:[["Labour","1 board",900]],ch:[["Paid in full","4 Aug"]]}
+];
+const due=j=>j.bill-j.paid, R=n=>"₹"+n.toLocaleString("en-IN");
+const OWED=2400;
+const spk=`<button class="spk" aria-label="Read out">${I("speaker")}</button>`;
+const sic=j=>`<span class="sic c-${j.k}">${I(j.ic)}</span>`;
+const sub=j=>j.k==="ok"?"Paid":j.k==="bad"?j.tag:j.k==="open"?"Open":R(due(j))+" due";
+
+/* ---------- A ledger ---------- */
+const A={
+ name:"A · Ledger",tags:["Typographic","Inline expand"],note:"One big number, hairline rows. A job opens in place; a second tap goes to the full page.",
+ list:(s)=>`<button class="back" data-a="home">${I("back")}Jobs</button>
+ <div class="scroll"><div class="head rise"><h3>Mehta ji</h3><small>3 open · 6 jobs since Aug</small><div class="due num">${R(OWED)}</div><small>to collect</small></div>
+ ${J.slice(0,4).map((j,i)=>`<div class="row ${s.open===i?"open":""} rise" style="animation-delay:${i*50}ms"><button data-a="exp" data-i="${i}">${sic(j)}<span><b>${j.t}</b><small>${j.d}</small></span><span class="amt num">${R(j.bill)}<small style="color:${j.k==="ok"?"var(--ok)":j.k==="bad"?"var(--bad)":"var(--warn)"}">${sub(j)}</small></span></button>
+ <div class="exp"><div><div class="in"><div class="meter"><i style="width:${j.paid/j.bill*100}%"></i></div><div class="kv"><span>Paid</span><b>${R(j.paid)}</b></div><div class="kv"><span>Parts</span><b>${j.parts?R(j.parts):"None"}</b></div><div class="two"><button class="btn" data-a="open" data-i="${i}">Open job</button><button class="btn ghost">${I("speaker")}Read</button></div></div></div></div></div>`).join("")}
+ </div>`,
+ detail:(j)=>`<button class="back" data-a="close">${I("back")}Mehta ji</button><div class="scroll"><div class="big rise"><h3>${j.t}</h3><small style="color:var(--muted)">${j.d} · Mehta ji</small><div class="fig num" style="color:${due(j)?"var(--warn)":"var(--ok)"}">${due(j)?R(due(j)):"Paid"}</div><small style="color:var(--muted)">${due(j)?"still due":"in full"}</small><div class="meter" style="margin-top:18px"><i style="width:${j.paid/j.bill*100}%"></i></div></div>
+ <div class="lines rise" style="animation-delay:.08s"><div><span>Bill</span><b>${R(j.bill)}</b></div><div><span>Paid</span><b>${R(j.paid)}</b></div><div><span>Parts</span><b>${j.parts?R(j.parts):"None"}</b></div>${j.items.map(x=>`<div><span>${x[0]}</span><b>${R(x[2])}</b></div>`).join("")}</div>
+ <div class="m" style="margin-top:22px;display:grid;grid-template-columns:1fr 52px;gap:8px"><button class="btn">${I("coin")}Got payment</button>${spk}</div></div>`
+};
+/* ---------- B timeline ---------- */
+const B={
+ name:"B · Timeline",tags:["By month","Bottom sheet"],note:"Jobs hang on a month timeline. A job rises as a sheet, so the list stays underneath.",
+ list:(s)=>{let last="";return `<button class="back" data-a="home">${I("back")}Jobs</button>
+ <div class="top rise"><span class="av">M</span><span><b>Mehta ji</b><small>6 jobs since Aug</small></span><span class="pill num">${R(OWED)}</span></div>
+ <div class="scroll">${J.map((j,i)=>{const h=j.m!==last?`<div class="mon">${j.m.toUpperCase()}</div>`:"";last=j.m;return h+`<div class="node rise" style="animation-delay:${i*60}ms"><span class="dot c-${j.k}">${I(j.ic)}</span><button class="tick" data-a="sheet" data-i="${i}"><b>${j.t}</b><span class="a num">${R(j.bill)}</span><small>${j.d} · ${sub(j)}</small></button></div>`}).join("")}</div>
+ <div class="scrim" data-a="sclose"></div><div class="sheet" id="sh"></div>`},
+ sheet:(j)=>`<div class="grab"></div><h3>${j.t}</h3><small style="margin:2px 20px 0;color:var(--muted);display:block">${j.d} · ${sub(j)}</small>
+ <div class="s2"><div><small>Bill</small><b class="num">${R(j.bill)}</b></div><div><small>Paid</small><b class="num" style="color:var(--ok)">${R(j.paid)}</b></div><div><small>Due</small><b class="num" style="color:${due(j)?"var(--warn)":"var(--muted)"}">${R(due(j))}</b></div></div>
+ <div class="m" style="margin-top:14px"><div class="meter"><i style="width:${j.paid/j.bill*100}%"></i></div></div>
+ <div class="scroll" style="padding:14px 20px"><div style="background:#fff;border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden">${j.items.map(x=>`<div style="display:flex;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px"><span>${x[0]}<small style="display:block;color:var(--muted);font-size:12px">${x[1]}</small></span><b>${R(x[2])}</b></div>`).join("")}</div></div>
+ <div class="m" style="padding-bottom:20px;display:grid;grid-template-columns:1fr 52px;gap:8px"><button class="btn">${I("coin")}Got payment</button>${spk}</div>`
+};
+/* ---------- C carousel master-detail ---------- */
+const C={
+ name:"C · Cards and detail",tags:["Zero navigation","Swipe"],note:"Swipe job cards; the detail underneath follows. Everything on one screen, no page changes.",
+ list:(s)=>{const j=J[s.on||0];return `<button class="back" data-a="home">${I("back")}Jobs</button>
+ <div class="top" style="display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px 8px"><span><b style="font-size:26px;letter-spacing:-.03em;display:block">Mehta ji</b><small style="color:var(--muted)">${R(OWED)} to collect</small></span>${spk}</div>
+ <div class="car" id="car">${J.slice(0,5).map((x,i)=>`<button class="tk ${i===(s.on||0)?"on":""}" data-a="pick" data-i="${i}"><span class="t"><span><b>${x.t}</b><small>${x.d}</small></span>${I(x.ic)}</span><span class="f num">${R(x.bill)}</span></button>`).join("")}</div>
+ <div class="dots">${J.slice(0,5).map((x,i)=>`<i class="${i===(s.on||0)?"on":""}"></i>`).join("")}</div>
+ <div class="scroll"><div class="detail" id="cd" key="${s.on||0}"><div class="pay"><div class="r"><span style="color:var(--muted)">${due(j)?"Still due":"Status"}</span><b class="num" style="color:${due(j)?"var(--warn)":"var(--ok)"}">${due(j)?R(due(j)):"Paid"}</b></div><div class="meter"><i style="width:${j.paid/j.bill*100}%"></i></div><div class="acts"><button class="btn">${I("coin")}Got payment</button>${spk}</div></div>
+ <div class="ch">${j.items.map(x=>`<div><span>${x[0]}</span><b>${R(x[2])}</b></div>`).join("")}${j.parts?`<div><span>Parts cost</span><b>${R(j.parts)}</b></div>`:""}</div>
+ <div class="ch" style="border-top:1px solid var(--line);padding-top:12px">${j.ch.map(x=>`<div><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div></div></div>`}
+};
+/* ---------- D collapsing hero + tabs ---------- */
+const D={
+ name:"D · Hero and tabs",tags:["Collapsing hero","Sticky action"],note:"Dark hero shrinks as you scroll. Tabs split Jobs, Money, History. The job page keeps its action pinned.",
+ list:(s)=>{const t=s.tab||0;return `<button class="back" data-a="home">${I("back")}Jobs</button>
+ <div class="hero rise" id="hero"><div class="h1"><span><small>Mehta ji · 6 jobs</small><div class="big num">${R(OWED)}</div></span><button class="spk" style="background:var(--shell-3);border-color:var(--line-d);color:var(--glow)">${I("bell")}</button></div>
+ <div class="xtra"><div><div class="st"><div><small>Billed</small><b>₹9,000</b></div><div><small>Paid</small><b>₹6,600</b></div><div><small>Profit</small><b style="color:var(--glow)">₹3,100</b></div></div></div></div></div>
+ <div class="tabs" id="tabs">${["Jobs","Money","History"].map((x,i)=>`<button class="${i===t?"on":""}" data-a="tab" data-i="${i}">${x}</button>`).join("")}<span class="ind" id="ind"></span></div>
+ <div class="scroll" id="dsc" style="padding:0 18px 40px">${t===0?J.map((j,i)=>`<button class="item rise" style="animation-delay:${i*40}ms" data-a="open" data-i="${i}">${sic(j)}<span><b>${j.t}</b><small>${j.d} · ${sub(j)}</small></span><b class="num">${R(j.bill)}</b></button>`).join(""):t===1?`<div class="mon3 rise"><div class="row"><span>Billed</span><b>₹9,000</b></div><div class="row"><span>Paid</span><b>₹6,600</b></div><div class="row"><span>Parts</span><b>₹5,600</b></div><div class="row"><span>Profit</span><b style="color:var(--ok)">₹3,100</b></div><div style="display:flex;gap:10px;align-items:flex-end;height:80px;margin-top:10px">${[30,55,20,100].map((h,i)=>`<div style="flex:1;display:grid;gap:4px;justify-items:center;align-items:end;height:100%"><i style="display:block;width:100%;height:${h}%;border-radius:8px 8px 4px 4px;background:${i===3?"var(--neem)":"var(--neem-soft)"};transform-origin:bottom;animation:grow .8s var(--ease) both"></i></div>`).join("")}</div></div>`:`<div class="mon3 rise">${J.flatMap(j=>j.ch.map(c=>[j.t,c])).slice(0,7).map(([t,c])=>`<div class="row"><span>${c[0]}<small style="display:block;color:var(--muted);font-size:12px">${t}</small></span><span>${c[1]}</span></div>`).join("")}</div>`}</div>`},
+ detail:(j)=>`<button class="back" data-a="close">${I("back")}Mehta ji</button><div class="scroll" style="padding-bottom:110px"><div class="hero rise" style="margin-top:2px"><div class="h1"><span><small>${j.t} · ${j.d}</small><div class="big num" style="font-size:40px">${due(j)?R(due(j)):"Paid"}</div><small>${due(j)?"still due":"in full"}</small></span><button class="spk" style="background:var(--shell-3);border-color:var(--line-d);color:var(--glow)">${I("speaker")}</button></div><div class="meter" style="margin-top:16px;background:oklch(1 0 0 /.12)"><i style="width:${j.paid/j.bill*100}%;background:var(--glow)"></i></div><div style="display:flex;justify-content:space-between;font-size:12px;color:#a7afae;margin-top:6px"><span>Paid ${R(j.paid)}</span><span>Bill ${R(j.bill)}</span></div></div>
+ <div class="m" style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden">${j.items.map(x=>`<div style="display:flex;justify-content:space-between;padding:13px 14px;border-bottom:1px solid var(--line);font-size:14px"><span>${x[0]}<small style="display:block;color:var(--muted);font-size:12px">${x[1]}</small></span><b>${R(x[2])}</b></div>`).join("")}<div style="display:flex;justify-content:space-between;padding:13px 14px;font-size:14px"><span style="color:var(--muted)">Parts cost</span><b>${j.parts?R(j.parts):"None"}</b></div></div></div>
+ <div class="sticky"><button class="btn">${I("coin")}Got payment</button><button class="spk" style="width:52px;height:52px;border-radius:26px">${I("bell")}</button></div>`
+};
+/* ---------- E receipt ---------- */
+const E={
+ name:"E · Receipt",tags:["Paper","Dotted leaders"],note:"The customer is a statement, each job a line. A job opens as a receipt that slides up and gets stamped.",
+ list:(s)=>`<button class="back" data-a="home">${I("back")}Jobs</button>
+ <div class="scroll"><div class="slip rise"><span class="mono">STATEMENT · NOV 2026</span><h3>Mehta ji</h3><span class="mono">6 JOBS · SINCE AUG</span><span class="stamp">DUE</span>
+ <div style="margin-top:16px">${J.slice(0,5).map((j,i)=>`<button class="dl" data-a="open" data-i="${i}"><span>${j.t}</span><i></i><b>${R(j.bill)}</b></button>`).join("")}</div>
+ <div class="dl" style="padding:6px 0"><span style="color:var(--muted)">Paid</span><i></i><b style="color:var(--ok)">− ₹6,600</b></div><div class="tot"><span>To collect</span><span class="num">${R(OWED)}</span></div></div>
+ <div class="strip"><button class="btn">${I("bell")}Remind Mehta ji</button>${spk}</div></div>
+ <div class="detailwrap" id="dw"></div>`,
+ detail:(j)=>`<button class="back" data-a="close">${I("back")}Statement</button><div class="scroll"><div class="slip"><span class="mono">JOB · ${j.d.toUpperCase()}</span><h3>${j.t}</h3><span class="mono">MEHTA JI</span><span class="stamp ${due(j)?"":"ok"}">${due(j)?"DUE":"PAID"}</span>
+ <div style="margin-top:16px">${j.items.map(x=>`<div class="dl"><span>${x[0]}<small style="display:block;color:var(--muted);font-size:12px">${x[1]}</small></span><i></i><b>${R(x[2])}</b></div>`).join("")}</div>
+ <div class="dl"><span style="color:var(--muted)">Paid</span><i></i><b style="color:var(--ok)">− ${R(j.paid)}</b></div><div class="tot"><span>${due(j)?"Still due":"Balance"}</span><span class="num">${R(due(j))}</span></div></div>
+ <div class="strip"><button class="btn">${I("coin")}Got payment</button>${spk}</div></div>`
+};
+
+const DIRS={A,B,C,D,E};
+function mount(key){
+  const d=DIRS[key];
+  const slot=document.createElement("div");slot.className="slot";
+  slot.innerHTML=`<h2>${d.name}</h2><div class="tags">${d.tags.map(t=>`<span>${t}</span>`).join("")}</div><p>${d.note}</p><div class="wrap"><div class="phone"><div class="screen ${key}" id="s${key}"></div></div></div>`;
+  $("#gal").appendChild(slot);
+  const scr=$("#s"+key),st={open:-1,on:0,tab:0,view:"list",sheet:false,i:0};
+  function render(){
+    const full=key==="C"||key==="B";
+    if(key==="C"){scr.innerHTML=`<div class="view" id="v0">${d.list(st)}</div>`;wireC();return}
+    if(key==="B"){scr.innerHTML=`<div class="view" id="v0">${d.list(st)}</div>`;const sh=$("#sh",scr);if(st.sheet){sh.innerHTML=d.sheet(J[st.i]);scr.classList.add("sh")}return}
+    scr.innerHTML=`<div class="view ${st.view==="detail"?"under":""}" id="v0">${d.list(st)}</div><div class="view ${st.view==="detail"?"":"off"}" id="v1">${st.view==="detail"?d.detail(J[st.i]):""}</div>`;
+    if(key==="E"){const dw=$("#dw",scr);dw.innerHTML=st.view==="detail"?d.detail(J[st.i]):"";scr.classList.toggle("open",st.view==="detail");$("#v1",scr).remove();$("#v0",scr).classList.remove("under")}
+    if(key==="D"){wireD()}
+  }
+  function wireC(){const car=$("#car",scr);if(!car)return;let t;car.addEventListener("scroll",()=>{clearTimeout(t);t=setTimeout(()=>{const cx=car.scrollLeft+car.clientWidth/2;let best=0,bd=1e9;$$(".tk",car).forEach((e,i)=>{const dd=Math.abs(e.offsetLeft+e.offsetWidth/2-cx);if(dd<bd){bd=dd;best=i}});if(best!==st.on){st.on=best;rerenderC()}},90)})}
+  function rerenderC(){const j=J[st.on];$$(".tk",scr).forEach((e,i)=>e.classList.toggle("on",i===st.on));$$(".dots i",scr).forEach((e,i)=>e.classList.toggle("on",i===st.on));const sc=$(".scroll",scr);const tmp=document.createElement("div");tmp.innerHTML=C.list(st);sc.innerHTML=$(".scroll",tmp).innerHTML}
+  function wireD(){const sc=$("#dsc",scr),hero=$("#hero",scr);if(!sc)return;sc.addEventListener("scroll",()=>hero.classList.toggle("small",sc.scrollTop>24));const tabs=$("#tabs",scr),ind=$("#ind",scr),b=$$("button",tabs)[st.tab];ind.style.width=b.offsetWidth-28+"px";ind.style.transform=`translateX(${b.offsetLeft+14}px)`}
+  scr.addEventListener("click",e=>{
+    const t=e.target.closest("[data-a]");if(!t)return;const a=t.dataset.a,i=+t.dataset.i;
+    if(a==="exp"){st.open=st.open===i?-1:i;$$(".row",scr).forEach((r,ix)=>r.classList.toggle("open",ix===st.open))}
+    else if(a==="open"){st.i=i;st.view="detail";if(key==="E"){$("#dw",scr).innerHTML=d.detail(J[i]);requestAnimationFrame(()=>scr.classList.add("open"))}else{$("#v1",scr).innerHTML=d.detail(J[i]);$("#v1",scr).classList.remove("off");$("#v0",scr).classList.add("under")}}
+    else if(a==="close"){st.view="list";if(key==="E")scr.classList.remove("open");else{$("#v1",scr).classList.add("off");$("#v0",scr).classList.remove("under")}}
+    else if(a==="sheet"){st.i=i;st.sheet=true;$("#sh",scr).innerHTML=B.sheet(J[i]);scr.classList.add("sh")}
+    else if(a==="sclose"){st.sheet=false;scr.classList.remove("sh")}
+    else if(a==="pick"){st.on=i;const car=$("#car",scr);const el=$$(".tk",car)[i];car.scrollTo({left:el.offsetLeft-(car.clientWidth-el.offsetWidth)/2,behavior:"smooth"});rerenderC()}
+    else if(a==="tab"){st.tab=i;$("#dsc",scr).parentElement;const keep=st.tab;render();}
+  });
+  render();
+  if(location.hash==="#open"){setTimeout(()=>{if(key==="B"){st.i=0;st.sheet=true;$("#sh",scr).innerHTML=B.sheet(J[0]);scr.classList.add("sh")}else if(key==="A"){$$(".row>button",scr)[0].click()}else if(key==="C"){}else{const b=$('[data-a="open"]',scr);b&&b.click()}},400)}
+}
+["A","B","C","D","E"].forEach(mount);
+</script>
+</body>
+</html>

@@ -8,7 +8,6 @@ import { WPersonChip } from "@/components/ts/w/WPerson.jsx";
 import { LateBadge, PaymentBadge } from "@/features/job/web/jobParts.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { dueText, money } from "@/lib/format.js";
-import ProfitLine from "../ProfitLine.jsx";
 
 const BOARD = { display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "flex-start" };
 const COLUMN = {
@@ -106,7 +105,6 @@ function BoardCard({ job, now, made, from }) {
         <span style={NAMES}>{names}</span>
       </div>
       <span style={LINE}>{line}</span>
-      {hasMoney ? <ProfitLine job={job} /> : null}
       <div style={META}>
         {job.assignee ? <WPersonChip name={job.assignee} /> : <span />}
         {when ? (

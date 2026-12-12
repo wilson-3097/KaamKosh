@@ -19,6 +19,7 @@ import { money } from "@/lib/format.js";
 import type { JobMoney } from "./jobMoney.ts";
 import { partRows } from "./MyCost.tsx";
 import { type PartDraft, PartModal, parseRupees } from "./PartModal.tsx";
+import { PnlLine } from "./PnlLine.tsx";
 import { applyAddPart, applyEditPart, applyReceived, applyRemovePart } from "./patches.ts";
 import { useBillActions } from "./RailActions.tsx";
 import type { Detail, T, Viewer } from "./types.ts";
@@ -163,17 +164,20 @@ export function WebMoney({
             bill: money(m.total),
           })
         : t("rd.job.readDueNone", { ...base, due: money(m.left), bill: money(m.total) });
-  const splitRead = loss
-    ? t("rd.job.readLoss", {
-        amount: money(-(profit ?? 0)),
-        parts: money(cost),
-        bill: money(m.total),
-      })
-    : t("rd.job.readSplit", {
-        bill: money(m.total),
-        parts: money(cost),
-        profit: money(profit ?? 0),
-      });
+  const splitRead =
+    profit === 0
+      ? t("rd.pnl.even")
+      : loss
+        ? t("rd.job.readLoss", {
+            amount: money(-(profit ?? 0)),
+            parts: money(cost),
+            bill: money(m.total),
+          })
+        : t("rd.job.readSplit", {
+            bill: money(m.total),
+            parts: money(cost),
+            profit: money(profit ?? 0),
+          });
   const partsRead = parts.length
     ? t("rd.job.readParts", { n: parts.length, parts: money(cost) })
     : t("rd.job.readNoParts");
@@ -294,32 +298,16 @@ export function WebMoney({
             />
             {splitOn ? (
               <div style={{ ...CARD, padding: "var(--pad-card)" }}>
-                {loss ? (
-                  <p
-                    role="status"
-                    style={{
-                      margin: 0,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      color: "var(--danger-text)",
-                    }}
-                  >
-                    {t("rd.job.lossLine", {
-                      amount: money(-(profit ?? 0)),
-                      parts: money(cost),
-                      bill: money(m.total),
-                    })}
-                  </p>
-                ) : (
-                  <SplitBar
-                    parts={cost}
-                    profit={profit ?? 0}
-                    labels={{
-                      parts: t("rd.job.parts", { amount: money(cost) }),
-                      profit: t("rd.job.profit", { amount: money(profit ?? 0) }),
-                    }}
-                  />
-                )}
+                <SplitBar
+                  parts={cost}
+                  profit={profit ?? 0}
+                  labels={{
+                    parts: t("rd.job.parts", { amount: money(cost) }),
+                    // the one profit line is PnlLine, under the bar
+                    profit: "",
+                  }}
+                />
+                <PnlLine profit={profit} />
               </div>
             ) : (
               <EmptyHint

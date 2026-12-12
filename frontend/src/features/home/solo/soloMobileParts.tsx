@@ -89,12 +89,11 @@ function Stat({
   );
 }
 
-/** Three small tiles: to collect, earned and profit this month, and one button that reads them aloud. */
+/** Three small tiles: to collect, earned this month and open jobs, and one button that reads them aloud. */
 export function StatTiles({ home }: { home: SoloHome }) {
   const t = useT();
-  const { total, month } = home;
+  const { total, month, openCount } = home;
   const earned = month ? month.earned.value : null;
-  const profit = month ? month.earned.value - month.spent.value : null;
   const say = (n: number | null | undefined) =>
     typeof n === "number" && Number.isFinite(n) ? money(n) : t("rd.home.noData", undefined);
   return (
@@ -115,21 +114,21 @@ export function StatTiles({ home }: { home: SoloHome }) {
           value={fig(earned)}
         />
         <Stat
-          to="/hisaab"
+          to="/jobs"
           icon="chart-column"
           tone="success"
-          label={t("rd.home.profit", undefined)}
-          value={fig(profit)}
+          label={t("rd.home.openJobs", undefined)}
+          value={String(openCount)}
         />
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
         <SpeakButton
           size={40}
           label={t("rd.home.stats", undefined)}
-          text={t("rd.home.speakStats", {
+          text={t("rd.home.speakStatsOpen", {
             collect: say(total),
             earned: say(earned),
-            profit: say(profit),
+            open: openCount,
           })}
         />
       </div>
@@ -168,11 +167,6 @@ function NeedCard({ need, onRemind }: { need: Need; onRemind: (id: number) => vo
       sub: t("rd.home.noBill", undefined),
       label: t("rd.home.kind.nobill", undefined),
     },
-    loss: {
-      icon: "loss",
-      sub: t("rd.home.loss", { amount: fig(Math.abs(job.profit ?? 0)) }),
-      label: t("rd.home.kind.loss", undefined),
-    },
   };
   const { icon, sub, label } = look[kind];
   return (
@@ -200,7 +194,7 @@ function NeedCard({ need, onRemind }: { need: Need; onRemind: (id: number) => vo
           to={`/jobs/${job.id}`}
           style={{ ...ACTION, background: "var(--paper)", color: "var(--ink)" }}
         >
-          {t(kind === "nobill" ? "rd.home.addBill" : "rd.home.openJob", undefined)}
+          {t("rd.home.addBill", undefined)}
         </Link>
       )}
     </div>

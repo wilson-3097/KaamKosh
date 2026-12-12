@@ -1,6 +1,5 @@
 // Pure figures of the phone customer page: the hero money, the job icon kind, the billed-by-month bars.
 import { istDay } from "@/lib/format.js";
-import { isLoss } from "@/lib/profit.js";
 import { owedOf } from "../view.js";
 
 export interface PageJob {
@@ -25,14 +24,11 @@ export function heroMoney(jobs: PageJob[]) {
 }
 
 /** The StatusIcon kind of a job row. Money-blind viewers see only open / paid (done). */
-export function jobKind(
-  job: PageJob,
-  owner: boolean,
-): "owed" | "open" | "paid" | "loss" | "nobill" {
+export function jobKind(job: PageJob, owner: boolean): "owed" | "open" | "paid" | "nobill" {
   if (!owner) return job.status === "completed" ? "paid" : "open";
   if (!((job.total ?? 0) > 0)) return job.status === "completed" ? "nobill" : "open";
   if (job.payment !== "received" && (job.due_amount ?? 0) > 0) return "owed";
-  return job.cost && isLoss(job.profit) ? "loss" : "paid";
+  return "paid"; // a loss job looks like any other here: profit and loss show only on an open job
 }
 
 /** Month bars, oldest first, last 6: `[{ key: "2026-11", total }]`. Months with nothing billed are left out. */

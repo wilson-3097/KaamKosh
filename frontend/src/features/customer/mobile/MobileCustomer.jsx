@@ -1,9 +1,10 @@
-// The phone's customer page (approved mock F5): the customer (avatar, name, place and job count), the jobs by month; a tap
-// opens that job (?job=<id>, Back returns to the list). Select (the icon, or press and hold a job) starts bulk delete.
-// A customer with one job has no list: the page is the job. The voice dock follows the open job.
+// The phone's customer page (direction B): header with the owed pill, a collapsed summary, the jobs as a month timeline;
+// a tap opens that job in a bottom sheet over the list (?job=<id>; Back, Escape, the scrim or a swipe down closes it).
+// Select (the icon, or press and hold a job) starts bulk delete. A customer with one job has no list: the page is the job.
+// The voice dock follows the open job (the sheet's or the page's).
 
 import { lazy, Suspense, useState } from "react";
-import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { EmptyHint, SectionHead } from "@/components/ts/m/redesign/index.ts";
@@ -30,12 +31,14 @@ import { useMarkReceived } from "../useMarkReceived.js";
 import { remindJob } from "../view.js";
 import {
   ActionTiles,
-  CustomerHero,
-  CustomerJobRows,
+  CustomerHeader,
+  CustomerSummary,
+  JobTimeline,
   jobsSay,
   MonthChart,
 } from "./CustomerSections.tsx";
 import { heroMoney } from "./heroData.ts";
+import { JobSheet } from "./JobSheet.tsx";
 import "../list/styles.js";
 
 const BillSheet = lazy(() => import("@/features/bill/mobile/BillSheet.jsx"));
@@ -59,7 +62,11 @@ export default function MobileCustomer() {
   const owner = session.me?.user?.role !== "technician";
   const jobs = page.data?.jobs ?? [];
   const bulk = useBulkDelete(customerId ?? 0, jobs, owner);
-  const [bill, setBill] = useState(null);
+  const [bill, setBill] = useState(null); // { kind: "bill" | "remind", id }
+  const location = useLocation();
+  const asked = positive(params.get("job"));
+  const sheetRow = jobs.length > 1 ? (jobs.find((job) => job.id === asked) ?? null) : null;
+  const sheetDetail = useJob(sheetRow?.id ?? null).data;
   const received = useMarkReceived();
 
   const code = page.error?.code;
@@ -86,8 +93,10 @@ export default function MobileCustomer() {
   const { customer } = page.data;
   const name = pickField(lang, customer, "name");
   const sub = subLine(t, pickField(lang, customer, "place"), jobs.length);
-  const asked = positive(params.get("job"));
-  const open = jobs.find((job) => job.id === asked) ?? (jobs.length === 1 ? jobs[0] : null);
+  const open = jobs.length === 1 ? jobs[0] : null;
+  // opened from the list: Back is one step; a deep link has no step to go back to, so the address is replaced
+  const closeSheet = () =>
+    location.state?.sheet ? navigate(-1) : setParams({}, { replace: true });
   const toast = bulk.toast ? (
     <UndoToast
       inline
@@ -112,16 +121,9 @@ export default function MobileCustomer() {
             size={36}
           />
         }
-        back={
-          jobs.length > 1 ? (
-            <MBackLink to={`/customers/${customerId}`}>{t("cp.backTo", { name })}</MBackLink>
-          ) : (
-            <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-          )
-        }
-        bill={bill}
-        setBill={setBill}
-        onRemoved={() => (jobs.length > 1 ? setParams({}, { replace: true }) : null)}
+        back={<MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>}
+        bill={bill?.kind ?? null}
+        setBill={(kind) => setBill(kind ? { kind, id: open.id } : null)}
         toast={toast}
       />
     );
@@ -144,21 +146,46 @@ export default function MobileCustomer() {
         <UndoStrip offer={received.offer} onUndo={received.undo} busy={received.busy} />
       ) : null}
       {toast}
-      <VoiceDock screen="jobs" jobId={null} hint={t("gap.customer.hint", { name })} />
+      <VoiceDock
+        screen={sheetRow ? "job" : "jobs"}
+        jobId={sheetRow?.id ?? null}
+        hint={
+          sheetRow
+            ? sheetDetail
+              ? jobContext(sheetDetail, t, lang)
+              : t("voice.hint.job")
+            : t("gap.customer.hint", { name })
+        }
+      />
     </>
   );
   const aim = remindJob(jobs);
   const money = heroMoney(jobs);
+  const sendJob = bill?.id ?? aim?.id ?? 0;
   const overlay = (
-    <Suspense fallback={null}>
-      <BillSheet
-        open={Boolean(bill) && Boolean(aim)}
-        kind={bill ?? "bill"}
-        jobId={aim?.id ?? 0}
-        onClose={() => setBill(null)}
-      />
-    </Suspense>
+    <>
+      {sheetRow ? (
+        <JobSheet
+          key={sheetRow.id}
+          row={sheetRow}
+          detail={sheetDetail}
+          owner={owner}
+          onClose={closeSheet}
+          onRemind={() => setBill({ kind: "remind", id: sheetRow.id })}
+          onShare={() => setBill({ kind: "bill", id: sheetRow.id })}
+        />
+      ) : null}
+      <Suspense fallback={null}>
+        <BillSheet
+          open={Boolean(bill) && sendJob > 0}
+          kind={bill?.kind ?? "bill"}
+          jobId={sendJob}
+          onClose={() => setBill(null)}
+        />
+      </Suspense>
+    </>
   );
+  const openJob = (job) => setParams({ job: String(job.id) }, { state: { sheet: true } });
   const sectionHead = (title, say, extra) => (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -170,14 +197,15 @@ export default function MobileCustomer() {
   return (
     <MobileShell body={BODY} footer={footer} overlay={overlay}>
       <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
-      <CustomerHero
+      <CustomerHeader
         name={name}
         phone={customer.phone}
         sub={sub}
         jobs={jobs}
         owner={owner}
-        onRemind={() => setBill("remind")}
+        onRemind={() => setBill({ kind: "remind", id: aim?.id })}
       />
+      {owner && money.billed > 0 ? <CustomerSummary name={name} jobs={jobs} /> : null}
       {sectionHead(
         t("rd.customer.jobs"),
         jobs.length ? jobsSay(t, lang, jobs, owner) : undefined,
@@ -216,10 +244,10 @@ export default function MobileCustomer() {
               onPay={() => {
                 if (!aim) return;
                 // Part paid: marking would take the whole bill and one Undo may undo another change, so ask on the job page.
-                if (Number(aim.paid) > 0) setParams({ job: String(aim.id) });
+                if (Number(aim.paid) > 0) openJob(aim);
                 else received.mark(aim);
               }}
-              onBill={() => setBill("bill")}
+              onBill={() => setBill({ kind: "bill", id: aim?.id })}
             />
           ) : null}
           {received.failed ? <p role="alert">{t("r3.customer.markFailed")}</p> : null}
@@ -240,11 +268,11 @@ export default function MobileCustomer() {
               />
             </div>
           ) : (
-            <CustomerJobRows
+            <JobTimeline
               jobs={jobs}
               owner={owner}
               label={t("cp.list", { name })}
-              onOpen={(job) => setParams({ job: String(job.id) })}
+              onOpen={openJob}
               onHold={bulk.allowed ? (job) => bulk.start(job.id) : undefined}
             />
           )}
@@ -257,7 +285,7 @@ export default function MobileCustomer() {
 }
 
 /** One open job: the shared phone job details under a back link and the small customer header; the dock speaks to this job. */
-function OpenJob({ jobId, owner, head, back, bill, setBill, onRemoved, toast }) {
+function OpenJob({ jobId, owner, head, back, bill, setBill, toast }) {
   const t = useT();
   const { lang } = useLang();
   const query = useJob(jobId);
@@ -303,7 +331,7 @@ function OpenJob({ jobId, owner, head, back, bill, setBill, onRemoved, toast }) 
         detail={detail}
         viewer={{ money: owner, solo: true }}
         onBill={setBill}
-        onRemoved={onRemoved}
+        onRemoved={() => null}
         extras={
           changes.length > 0 ? (
             <JobRows>

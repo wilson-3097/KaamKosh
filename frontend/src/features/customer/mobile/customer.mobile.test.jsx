@@ -2,7 +2,7 @@
 // The phone's customer page on the mock world, with the customer page answer fed by hand.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
 import { freshWorld, loginAs } from "@/api/mock/testkit.js";
@@ -29,7 +29,13 @@ afterEach(() => {
 
 function Where() {
   const l = useLocation();
-  return <output data-testid="where">{l.pathname + l.search}</output>;
+  const go = useNavigate();
+  return (
+    <>
+      <output data-testid="where">{l.pathname + l.search}</output>
+      <button type="button" data-testid="browser-back" onClick={() => go(-1)} />
+    </>
+  );
 }
 
 function show(path = "/customers/1", { lang = "en", voice } = {}) {
@@ -51,7 +57,9 @@ function show(path = "/customers/1", { lang = "en", voice } = {}) {
   );
 }
 
-const rows = () => [...document.querySelectorAll("section > div[data-job], .cj-mlist [data-job]")];
+const rows = () => [
+  ...document.querySelectorAll('[data-part="timeline"] [data-job], .cj-mlist [data-job]'),
+];
 // a row's tap target: the IconRow button inside it (select mode: the row itself)
 const tap = (row) => fireEvent.click(row.querySelector("button") ?? row);
 const NAME = { name: "Sharma ji" };
@@ -66,22 +74,62 @@ async function soloCustomer() {
 }
 
 describe("MobileCustomer", () => {
-  it("draws the header, the totals and one row per job; a tap opens the job and Back returns", async () => {
+  it("draws the header, the timeline by month, one node per job; a tap opens the sheet and Back closes it", async () => {
     const page = await api.customer(1);
     show();
     expect(await screen.findByText(NAME.name, { selector: "b" })).toBeTruthy();
     expect(screen.getByText(new RegExp(`${page.jobs.length} jobs · since`))).toBeTruthy();
     expect(rows()).toHaveLength(page.jobs.length);
+    expect(document.querySelectorAll("[data-month]").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /merge|call|edit/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /call/i })).toBeNull();
     tap(rows()[0]);
     expect(screen.getByTestId("where").textContent).toBe(
-      `/customers/1?job=${rows()[0]?.dataset.job ?? page.jobs[0].id}`,
+      `/customers/1?job=${rows()[0].dataset.job}`,
     );
-    const back = await screen.findByRole("link", { name: "Back to Sharma ji" });
-    await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
-    fireEvent.click(back);
-    await waitFor(() => expect(rows()).toHaveLength(page.jobs.length));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(
+      within(dialog)
+        .getByRole("link", { name: /Open full job/ })
+        .getAttribute("href"),
+    ).toBe(`/jobs/${rows()[0].dataset.job}`);
+    expect(rows()).toHaveLength(page.jobs.length); // the list stays underneath
+    fireEvent.click(screen.getByTestId("browser-back"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByTestId("where").textContent).toBe("/customers/1");
+  });
+
+  it("the sheet closes by Escape, the scrim, the Close button and a swipe down; a deep link needs no history step", async () => {
+    show("/customers/1?job=1");
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByTestId("where").textContent).toBe("/customers/1");
+    tap(rows()[0]);
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    tap(rows()[0]);
+    await screen.findByRole("dialog");
+    const scrim = document.querySelector('[data-part="scrim"]');
+    fireEvent.pointerDown(scrim);
+    fireEvent.click(scrim);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    tap(rows()[0]);
+    dialog = await screen.findByRole("dialog");
+    const handle = dialog.querySelector('[style*="touch-action"]');
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 300, pointerId: 1 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("the voice dock speaks to the job while its sheet is open, and to the customer again after", async () => {
+    show("/customers/1?job=1");
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(document.querySelector('[data-screen="job"]')).toBeTruthy());
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(document.querySelector('[data-screen="jobs"]')).toBeTruthy());
   });
 
   it("Select (icon) ticks rows, confirms, deletes and Undo restores", async () => {
@@ -294,5 +342,127 @@ describe("MobileCustomer", () => {
   it("draws the words in Hindi", async () => {
     show("/customers/1", { lang: "hi" });
     expect(await screen.findByRole("button", { name: "चुनें" })).toBeTruthy();
+  });
+
+  describe("the job sheet", () => {
+    async function sheetWith(over, { keepParts = true, role } = {}) {
+      const page = await api.customer(1);
+      const id = page.jobs[0].id;
+      const full = await api.job(id);
+      const job = { ...full.job, ...over };
+      vi.spyOn(api, "customer").mockResolvedValue({
+        ...page,
+        jobs: page.jobs.map((j) => (j.id === id ? { ...j, ...over } : j)),
+      });
+      vi.spyOn(api, "job").mockResolvedValue({
+        ...full,
+        job,
+        cost_items: keepParts ? full.cost_items : [],
+      });
+      if (role) world.me = { ...world.me, user: { ...world.me.user, role } };
+      show(`/customers/1?job=${id}`);
+      return { id, dialog: await screen.findByRole("dialog") };
+    }
+
+    it("nothing paid: Got payment marks everything received in one tap", async () => {
+      const set = vi.spyOn(api, "setReceived").mockResolvedValue({ changed: true });
+      const { id, dialog } = await sheetWith({
+        total: 3000,
+        paid: 0,
+        due_amount: 3000,
+        payment: "pending",
+      });
+      fireEvent.click(await within(dialog).findByRole("button", { name: "Got payment" }));
+      await waitFor(() => expect(set).toHaveBeenCalledWith(id, 3000));
+    });
+
+    it("part paid: Got payment asks the amount, pre-filled with what is still due", async () => {
+      const set = vi.spyOn(api, "setReceived").mockResolvedValue({ changed: true });
+      const { dialog } = await sheetWith({
+        total: 3000,
+        paid: 1000,
+        due_amount: 2000,
+        payment: "partial",
+      });
+      fireEvent.click(await within(dialog).findByRole("button", { name: "Got payment" }));
+      expect(set).not.toHaveBeenCalled();
+      expect(within(dialog).getByLabelText(/Received/i).value).toBe("2000");
+    });
+
+    it("shows Bill, Paid and Due, Remind, Share, Bill PDF and the full-job link", async () => {
+      const { dialog } = await sheetWith({
+        total: 3000,
+        paid: 1000,
+        due_amount: 2000,
+        payment: "partial",
+      });
+      for (const name of ["Remind", "Share", "Bill PDF"])
+        expect(await within(dialog).findByRole("button", { name })).toBeTruthy();
+      expect(within(dialog).getByText("₹2,000")).toBeTruthy();
+      expect(within(dialog).getByRole("link", { name: /Open full job/ })).toBeTruthy();
+    });
+
+    it("no bill: a hint instead of tiles; no parts: a hint", async () => {
+      const { dialog } = await sheetWith(
+        { total: 0, paid: 0, due_amount: 0, payment: null, cost: 0, profit: null },
+        { keepParts: false },
+      );
+      expect(within(dialog).getByText("No bill yet")).toBeTruthy();
+      expect(await within(dialog).findByText("No parts added")).toBeTruthy();
+      expect(within(dialog).queryByRole("button", { name: "Got payment" })).toBeNull();
+      expect(dialog.textContent).not.toMatch(/NaN|Profit|Loss/);
+    });
+
+    it("profit: one Profit line", async () => {
+      const { dialog } = await sheetWith({ total: 10000, cost: 6500, profit: 3500 });
+      expect(await within(dialog).findByText(/Profit ₹3,500/)).toBeTruthy();
+      expect(dialog.textContent).not.toMatch(/Loss|Break-even/);
+    });
+
+    it("loss: one Loss line in the danger tone", async () => {
+      const { dialog } = await sheetWith({ total: 10000, cost: 12000, profit: -2000 });
+      expect((await within(dialog).findByText("Loss ₹2,000")).getAttribute("role")).toBe("status");
+      expect(dialog.textContent).not.toMatch(/Profit/);
+    });
+
+    it("break-even: one neutral line", async () => {
+      const { dialog } = await sheetWith({ total: 10000, cost: 10000, profit: 0 });
+      expect(await within(dialog).findByText("Break-even")).toBeTruthy();
+      expect(dialog.textContent).not.toMatch(/Profit|Loss/);
+    });
+
+    it("no cost known: no profit or loss line, the not-enough hint", async () => {
+      const { dialog } = await sheetWith(
+        { total: 10000, cost: 0, profit: null },
+        { keepParts: false },
+      );
+      expect(await within(dialog).findByText("Not enough to show")).toBeTruthy();
+      expect(dialog.textContent).not.toMatch(/Profit|Loss|Break-even/);
+    });
+
+    it("a technician sees no money, profit or loss in the sheet", async () => {
+      const { dialog } = await sheetWith(
+        { total: 10000, cost: 12000, profit: -2000 },
+        { role: "technician" },
+      );
+      expect(within(dialog).queryByRole("button", { name: "Got payment" })).toBeNull();
+      expect(dialog.textContent).not.toMatch(/Profit|Loss|₹/);
+    });
+  });
+
+  it("the customer list never says profit or loss, even for a loss job", async () => {
+    const page = await api.customer(1);
+    const jobs = page.jobs.map((j, i) =>
+      i === 0
+        ? { ...j, total: 5000, cost: 9000, profit: -4000, payment: "received", due_amount: 0 }
+        : j,
+    );
+    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
+    show();
+    await screen.findByText(NAME.name, { selector: "b" });
+    expect(document.body.textContent).not.toMatch(/Profit|Loss|loss/);
+    expect(
+      rows()[0].querySelector('[aria-label="Paid"]') ?? rows()[0].querySelector('[role="img"]'),
+    ).toBeTruthy();
   });
 });

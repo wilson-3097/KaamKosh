@@ -70,8 +70,9 @@ describe("jobs Cards / List", () => {
     expect(within(row(1)).getByRole("img", { name: "Pending" })).toBeTruthy();
     expect(within(row(1)).getByText("₹1,500 due")).toBeTruthy();
     expect(within(row(2)).getByRole("img", { name: "Paid" })).toBeTruthy();
-    expect(within(row(4)).getByText("Loss ₹500")).toBeTruthy();
-    expect(within(row(4)).getByRole("img", { name: "Loss" })).toBeTruthy();
+    // a loss job looks like any paid job: no loss or profit text, the Paid icon
+    expect(row(4).textContent).not.toMatch(/Loss|Profit/);
+    expect(within(row(4)).getByRole("img", { name: "Paid" })).toBeTruthy();
     expect(row(2).querySelector("[data-meter]")).not.toBeNull();
     expect(row(1).textContent).not.toMatch(/\bPending\b/);
   });

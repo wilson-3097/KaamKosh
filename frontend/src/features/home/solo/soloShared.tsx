@@ -55,10 +55,10 @@ export function useSoloHome() {
 
 export type SoloHome = ReturnType<typeof useSoloHome>;
 
-export type Need = { job: Job; kind: "owed" | "nobill" | "loss" };
+export type Need = { job: Job; kind: "owed" | "nobill" };
 const MAX_NEEDS = 8;
 
-/** What needs the worker: jobs owing money (oldest first), open jobs with no bill, finished jobs at a loss; a job once. */
+/** What needs the worker: jobs owing money (oldest first), open jobs with no bill (a loss is shown only inside the job); a job once. */
 export function needsOf(jobs: Job[]): Need[] {
   const owed = jobs.filter(isOwed).sort((a, b) => a.id - b.id);
   const rest = jobs.filter((j) => !isOwed(j));
@@ -66,9 +66,6 @@ export function needsOf(jobs: Job[]): Need[] {
   const list: Need[] = [
     ...owed.map((job) => ({ job, kind: "owed" as const })),
     ...rest.filter(noBill).map((job) => ({ job, kind: "nobill" as const })),
-    ...rest
-      .filter((j) => !noBill(j) && j.profit != null && j.profit < 0)
-      .map((job) => ({ job, kind: "loss" as const })),
   ];
   return list.slice(0, MAX_NEEDS);
 }

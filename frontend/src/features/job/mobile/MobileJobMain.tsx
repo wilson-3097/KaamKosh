@@ -10,7 +10,6 @@ import {
   PayBar,
   SectionHead,
   SpeakButton,
-  SplitBar,
 } from "@/components/ts/m/redesign/index.ts";
 import { EditField } from "@/features/job/details/EditField.tsx";
 import { factsOf } from "@/features/job/details/jobFacts.ts";
@@ -22,7 +21,6 @@ import {
   applyAddPart,
   applyAmount,
   applyEditPart,
-  applyReceived,
   applyRemovePart,
   applyText,
 } from "@/features/job/details/patches.ts";
@@ -35,6 +33,8 @@ import { HeardLine, newestSpoken } from "@/features/job/parts/index.ts";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { dateTime, money } from "@/lib/format.js";
+import { ProfitView } from "./ProfitView.tsx";
+import { useGotPayment } from "./useGotPayment.ts";
 import "@/features/job/details/styles.js";
 
 const CARD: CSSProperties = {
@@ -120,7 +120,6 @@ export default function MobileJobMain({
   const [modal, setModal] = useState<{
     edit: { id: number; description: string; amount: number } | null;
   } | null>(null);
-  const [pay, setPay] = useState<{ text: string; bad: boolean } | null>(null);
   const clock = useMemo(() => now ?? new Date(), [now]);
   const m = jobMoney(job);
   const facts = factsOf(detail, lang);
@@ -163,30 +162,7 @@ export default function MobileJobMain({
       saved: t("jd.saved.amount"),
     });
   };
-  const receive = (received: number, saved: string) =>
-    void run({
-      patch: (d) => applyReceived(d, received),
-      call: () => api.setReceived(job.id, received),
-      saved,
-    });
-  // Nothing paid yet: one tap marks the bill received. Part paid: ask how much came, pre-filled with what is still due.
-  const gotPayment = () => {
-    if (m.paid > 0) {
-      setPay({ text: String(m.left), bad: false });
-      return;
-    }
-    receive(m.total, t("jd.saved.paid"));
-  };
-  const savePay = () => {
-    const n = parseRupees(pay?.text ?? "");
-    if (n === null) return setPay({ text: pay?.text ?? "", bad: true });
-    setPay(null);
-    const received = Math.min(m.total, m.paid + n);
-    receive(
-      received,
-      received >= m.total ? t("jd.saved.paid") : t("jd.saved.received", { amount: money(n) }),
-    );
-  };
+  const { pay, setPay, gotPayment, savePay } = useGotPayment(job.id, m, run);
   const submitPart = (part: { description: string; amount: number }) => {
     const target = modal?.edit ?? null;
     if (target)
@@ -343,27 +319,7 @@ export default function MobileJobMain({
       />
       {m.billed && cost > 0 ? (
         <div style={{ ...CARD, padding: "var(--pad-card)" }}>
-          {loss ? (
-            <p
-              role="status"
-              style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "var(--danger-text)" }}
-            >
-              {t("rd.job.lossLine", {
-                amount: money(-(profit ?? 0)),
-                parts: money(cost),
-                bill: money(m.total),
-              })}
-            </p>
-          ) : (
-            <SplitBar
-              parts={cost}
-              profit={profit ?? 0}
-              labels={{
-                parts: t("rd.job.parts", { amount: money(cost) }),
-                profit: t("rd.job.profit", { amount: money(profit ?? 0) }),
-              }}
-            />
-          )}
+          <ProfitView bill={m.total} cost={cost} />
         </div>
       ) : (
         <EmptyHint

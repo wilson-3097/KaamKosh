@@ -108,11 +108,34 @@ describe("MobileJobMain", () => {
     expect(screen.queryByRole("button", { name: "Got payment" })).toBeNull();
   });
 
-  it("loss: danger line with the reason, no split bar", () => {
+  it("profit: one Profit line, no Loss or Break-even", () => {
+    view(main(detail({ cost: 6500, profit: 3500 })));
+    expect(screen.getByText(/Profit ₹3,500/)).toBeTruthy();
+    expect(screen.queryByText(/Loss|Break-even/)).toBeNull();
+  });
+
+  it("loss: one danger Loss line, no split bar", () => {
     view(main(detail({ cost: 12000, profit: -2000 })));
     const alert = screen.getByRole("status");
-    expect(alert.textContent).toContain("Loss ₹2,000");
-    expect(alert.textContent).toContain("more than the bill");
+    expect(alert.textContent).toBe("Loss ₹2,000");
+    expect(screen.queryByText(/Profit/)).toBeNull();
+  });
+
+  it("break-even: one neutral line", () => {
+    view(main(detail({ cost: 10000, profit: 0 })));
+    expect(screen.getByText("Break-even")).toBeTruthy();
+    expect(screen.queryByText(/Profit|Loss/)).toBeNull();
+  });
+
+  it("no cost known: no profit or loss line, the not-enough hint", () => {
+    view(main(detail({ cost: 0, profit: null }, { cost_items: [] })));
+    expect(screen.getByText("Not enough to show")).toBeTruthy();
+    expect(screen.queryByText(/Profit|Loss|Break-even/)).toBeNull();
+  });
+
+  it("a technician never sees profit or loss", () => {
+    view(main(detail({ cost: 12000, profit: -2000 }), TECH));
+    expect(screen.queryByText(/Profit|Loss|Break-even/)).toBeNull();
   });
 
   it("no bill: muted No bill yet, a say prompt, no PayBar, no actions", () => {

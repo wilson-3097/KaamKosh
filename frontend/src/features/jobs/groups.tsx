@@ -6,12 +6,10 @@ import type { StatusKind } from "@/components/ts/m/redesign/index.ts";
 import { StateChip } from "@/components/ts/r3/index.ts";
 import { isOwed } from "@/data/derive.js";
 import { useT } from "@/i18n/index.jsx";
-import { customerProfit, isLoss } from "@/lib/profit.js";
 import { type GroupRow, type Job, LATE, WARN } from "./customerRows.tsx";
 
 type Tone = { bg: string; fg: string };
 type Look = { key: string; tone?: Tone; rank: number };
-type Money = Job & { cost?: number; profit?: number | null };
 
 const OK = { bg: "var(--success-soft)", fg: "var(--success-text)" };
 const INFO = { bg: "var(--info-soft)", fg: "var(--info-text)" };
@@ -28,12 +26,7 @@ export function lookOf(job: Job, tech: boolean): Look {
     const pay = job.payment ?? (isOwed(job) ? "pending" : null);
     if (pay === "pending") return { key: "pay.pending", tone: WARN, rank: 1 };
     if (pay === "partial") return { key: "pay.partial", tone: INFO, rank: 3 };
-    if (pay === "received") {
-      const m = job as Money;
-      return m.cost && m.cost > 0 && m.profit != null && isLoss(m.profit)
-        ? { key: "job.loss", tone: LATE, rank: 6 }
-        : { key: "pay.paid", tone: OK, rank: 8 };
-    }
+    if (pay === "received") return { key: "pay.paid", tone: OK, rank: 8 };
   }
   const status = {
     waiting_parts: { tone: WARN, rank: 2 },
@@ -67,15 +60,10 @@ export function statusOf(
         "status.late": "owed",
         "pay.pending": "owed",
         "pay.partial": "owed",
-        "job.loss": "loss",
         "pay.paid": "paid",
         "status.completed": "paid",
       } as Record<string, StatusKind>
     )[look.key] ?? "open";
-  // a loss shows even before the payment is said
-  const profit = customerProfit(jobs);
-  if (!tech && kind !== "owed" && profit !== null && isLoss(profit))
-    return { kind: "loss", key: "job.loss" };
   if (!tech && kind !== "owed" && !(bill > 0)) return { kind: "nobill", key: "rd.jobs.nobill" };
   return { kind, key: look.key };
 }

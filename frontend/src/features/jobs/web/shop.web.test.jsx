@@ -281,8 +281,9 @@ describe("WebShopJobs as a manager", () => {
     await waitFor(() =>
       expect(document.querySelectorAll("tr[data-row]").length).toBeGreaterThan(0),
     );
-    for (const head of ["Customer and work", "Status", "Date", "Bill", "Left to pay", "Profit"])
+    for (const head of ["Customer and work", "Status", "Date", "Bill", "Left to pay"])
       expect(screen.getByRole("columnheader", { name: head })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Profit" })).toBeNull();
     expect(screen.queryByText(/^Mine/)).toBeNull();
     const group = document.querySelector('tr[aria-expanded="false"]');
     expect(group).not.toBeNull();

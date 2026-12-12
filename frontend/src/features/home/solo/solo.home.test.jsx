@@ -56,9 +56,10 @@ describe("solo Home", () => {
       return found;
     });
     expect(stats.textContent).toContain(money(brief.pending_total));
-    for (const label of ["To collect", "Earned", "Profit"]) {
+    for (const label of ["To collect", "Earned", "Open jobs"]) {
       expect(within(stats).getByText(label)).toBeTruthy();
     }
+    expect(stats.textContent).not.toMatch(/Profit|Loss/);
     expect(stats.textContent).not.toContain("NaN");
     expect(stats.querySelector("a[href='/hisaab']")).toBeTruthy();
     expect(stats.querySelector("a[href^='/jobs?payment=due']")).toBeTruthy();
@@ -70,7 +71,7 @@ describe("solo Home", () => {
     for (const card of cards) {
       const kind = card.getAttribute("data-kind");
       const action = card.querySelector("button") ?? card.querySelectorAll("a")[1];
-      expect(action.textContent).toBe({ owed: "Remind", nobill: "Add bill", loss: "Open" }[kind]);
+      expect(action.textContent).toBe({ owed: "Remind", nobill: "Add bill" }[kind]);
     }
     const slips = document.querySelectorAll("[data-part=today] a[data-job]");
     expect(slips.length).toBeGreaterThan(0);
@@ -103,6 +104,24 @@ describe("solo Home", () => {
     expect(document.querySelector("[data-need]")).toBeNull();
   });
 
+  it("phone: a job at a loss is no need and shows no loss or profit text", async () => {
+    const { jobs } = await api.jobs({});
+    const done = jobs.map((j, k) => ({
+      ...j,
+      status: "completed",
+      owed: false,
+      payment: "received",
+      due_amount: 0,
+      cost: k === 0 ? 900 : 0,
+      profit: k === 0 ? -500 : 10,
+    }));
+    vi.spyOn(api, "jobs").mockResolvedValue({ jobs: done });
+    show(<MobileSoloHome />);
+    expect(await screen.findByText("All paid up")).toBeTruthy();
+    expect(document.querySelector("[data-need]")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\bLoss\b|\bProfit\b/);
+  });
+
   it("phone: a brand-new account shows the first-run hint and no NaN", async () => {
     vi.spyOn(api, "jobs").mockResolvedValue({ jobs: [] });
     show(<MobileSoloHome />);
@@ -133,7 +152,7 @@ describe("solo Home", () => {
     });
     const text = tiles.textContent;
     expect(text).toContain(money(hisaab.earned.value));
-    expect(text).toContain(money(hisaab.earned.value - hisaab.spent.value));
+    expect(text).not.toMatch(/Profit|Loss/);
     expect(text).toContain(money(hisaab.spent.value));
     expect(text).toContain("Next to chase");
     expect(tiles.querySelector("a[href^='/jobs/']")).toBeTruthy();
@@ -141,7 +160,6 @@ describe("solo Home", () => {
     const { earned, spent } = hisaab;
     const pct = (n) => Math.round((n * 100) / earned.value);
     if (earned.value > 0) {
-      expect(text).toContain(`${pct(earned.value - spent.value)}% of earned`);
       expect(text).toContain(`${pct(spent.value)}% of earned`);
     }
     expect(text.includes("Last month") || earned.last_month === 0).toBe(true);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A job row keeps the job's own date (created_at) after later updates, and shows profit or loss when money is visible.
+// A job row keeps the job's own date (created_at) after later updates, and never shows profit or loss.
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -39,8 +39,8 @@ describe("job rows on the phone", () => {
     expect(text).not.toContain("Dec 2");
   });
 
-  it("show a loss line when money is visible, and none for a technician", () => {
-    expect(show(true)).toContain("Loss ₹200");
+  it("show no loss or profit line, with money or without", () => {
+    expect(show(true)).not.toMatch(/Loss|Profit/);
     expect(show(false)).not.toMatch(/Loss|Profit/);
   });
 });

@@ -73,8 +73,9 @@ describe("WebSoloJobs", () => {
       "Sharma ji",
       "Bose ji",
     ]);
-    for (const head of ["Customer and work", "Status", "Date", "Bill", "Left to pay", "Profit"])
+    for (const head of ["Customer and work", "Status", "Date", "Bill", "Left to pay"])
       expect(screen.getByRole("columnheader", { name: head })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Profit" })).toBeNull();
     expect(within(rowOf("Nair ji")).getByText("₹850")).toBeTruthy();
     expect(within(rowOf("Rao ji")).getAllByText("₹250")).toHaveLength(2);
     expect(within(rowOf("Mehta ji")).getAllByText("₹400")).toHaveLength(2); // Bill and Left to pay
@@ -260,7 +261,7 @@ describe("WebSoloJobs", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows profit and loss in their colours under the bill", async () => {
+  it("shows no profit or loss anywhere in the list", async () => {
     const real = await api.jobs();
     vi.spyOn(api, "jobs").mockResolvedValue({
       ...real,
@@ -272,8 +273,7 @@ describe("WebSoloJobs", () => {
     });
     show(<WebSoloJobs now={CANVAS_NOW} />);
     await ready();
-    expect(within(jobRow(9)).getByText("+₹450").style.color).toBe("var(--success-text)");
-    expect(within(jobRow(7)).getByText("−₹100").style.color).toBe("var(--danger-text)");
+    expect(document.body.textContent).not.toMatch(/Profit|Loss|[+−]₹450|[+−]₹100/);
     vi.restoreAllMocks();
   });
 

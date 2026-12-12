@@ -1,6 +1,6 @@
 // The jobs table of the web pages (solo, manager, technician): one row per customer. A customer with
 // several jobs shows an "N jobs" chip and opens in place to list them; a customer with one job opens
-// that job. `mode` "money" has Bill, Left to pay and Profit; "tech" has none of the money.
+// that job. `mode` "money" has Bill and Left to pay; "tech" has none of the money.
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "@/components/ts/Avatar.jsx";
@@ -19,11 +19,9 @@ import {
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money, monthDay } from "@/lib/format.js";
 import { riseStyle } from "@/lib/motion.ts";
-import { customerProfit, isLoss, LOSS_COLOR, profitMoney } from "@/lib/profit.js";
 import { useRowOpen } from "./useRowOpen.ts";
 
 type Mode = "money" | "tech";
-type Money = Job & { cost?: number; profit?: number | null };
 
 const FRAME = {
   display: "block",
@@ -35,7 +33,7 @@ const FRAME = {
   overflow: "hidden",
 } as const;
 const COLUMNS = {
-  money: "28px minmax(200px,1.7fr) 116px 70px 90px 100px 90px 32px",
+  money: "28px minmax(200px,1.7fr) 116px 70px 100px 100px 32px",
   tech: "28px minmax(200px,1.7fr) 130px minmax(80px,1fr) 80px",
 } as const;
 const PLACE = {
@@ -121,25 +119,6 @@ function Chevron({ open, still = false }: { open?: boolean; still?: boolean }) {
   );
 }
 
-function ProfitCell({ profit }: { profit: number | null | undefined }) {
-  if (profit === null || profit === undefined)
-    return <span style={{ ...NUM, display: "block", color: "var(--muted)" }}>–</span>;
-  const loss = isLoss(profit);
-  return (
-    <span
-      style={{
-        ...NUM,
-        display: "block",
-        color: loss ? LOSS_COLOR : "var(--success-text)",
-        fontWeight: 600,
-      }}
-    >
-      {loss ? "−" : "+"}
-      {profitMoney(profit)}
-    </span>
-  );
-}
-
 /**
  * GroupedTable({ rows, mode, now, from, highlightId, customerLinks, savedBadge })
  * rows: the output of rowsFor(). highlightId: a job to tint (its row opens to show it).
@@ -172,19 +151,11 @@ export default function GroupedTable({
   const grid = { ...GRID, gridTemplateColumns: COLUMNS[mode] };
 
   const date = (job: Job) => monthDay(lang, job.created_at || job.at);
-  const moneyCells = (
-    jobs: Job[],
-    bill: number,
-    left: number,
-    profit: number | null | undefined,
-  ) => (
+  const moneyCells = (bill: number, left: number) => (
     <>
       <td style={NUM}>{bill > 0 ? money(bill) : "–"}</td>
       <td style={{ ...NUM, color: left > 0 ? "var(--warning-text)" : "var(--muted)" }}>
         {left > 0 ? money(left) : "–"}
-      </td>
-      <td>
-        <ProfitCell profit={jobs.some((job) => (job as Money).cost) ? profit : null} />
       </td>
     </>
   );
@@ -244,7 +215,7 @@ export default function GroupedTable({
         </td>
         {tech ? null : (
           <>
-            {moneyCells([job], job.total ?? 0, owed, (job as Money).profit)}
+            {moneyCells(job.total ?? 0, owed)}
             <td style={{ textAlign: "right" }}>{deleteCell(job)}</td>
           </>
         )}
@@ -265,7 +236,6 @@ export default function GroupedTable({
             <>
               <th style={RIGHT}>{t("r3.jobs.bill")}</th>
               <th style={RIGHT}>{t("r3.jobs.left")}</th>
-              <th style={RIGHT}>{t("job.profit")}</th>
               <th />
             </>
           )}
@@ -321,7 +291,7 @@ export default function GroupedTable({
                 </td>
                 {tech ? null : (
                   <>
-                    {moneyCells(row.jobs, row.bill, row.left, customerProfit(row.jobs))}
+                    {moneyCells(row.bill, row.left)}
                     <td />
                   </>
                 )}

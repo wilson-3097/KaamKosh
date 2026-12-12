@@ -1,17 +1,17 @@
-// The redesigned list view of the phone customer page: hero, action tiles, jobs, billed-by-month chart.
+// The phone customer page (direction B): compact header, collapsed summary, action tiles, jobs as a month timeline, billed-by-month chart.
 import { type ReactNode, useRef, useState } from "react";
 import { Avatar } from "@/components/ts/Avatar.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import {
   EmptyHint,
   HeroCard,
-  IconRow,
   SectionHead,
   SpeakButton,
   StatusIcon,
 } from "@/components/ts/m/redesign/index.ts";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
-import { chartMonth, dueText, money, monthDay, monthYearLocal } from "@/lib/format.js";
+import { chartMonth, dueText, istDay, money, monthDay, monthYearLocal } from "@/lib/format.js";
+import { prefersReducedMotion, riseStyle } from "@/lib/motion.ts";
 import { customerProfit } from "@/lib/profit.js";
 import { payState } from "../view.js";
 import { heroMoney, jobKind, monthBars, type PageJob } from "./heroData.ts";
@@ -118,7 +118,176 @@ function Stat({
   );
 }
 
-/** Hero: avatar, name, "N jobs · since Aug", collected ring, TO COLLECT, Billed / Paid / Profit, Remind. */
+/** Compact header: avatar, name, "N jobs · since Aug", the owed pill (TO COLLECT) and Remind when something is owed. */
+export function CustomerHeader({
+  name,
+  phone,
+  sub,
+  jobs,
+  owner,
+  onRemind,
+}: {
+  name: string;
+  phone: string | null | undefined;
+  sub: string;
+  jobs: PageJob[];
+  owner: boolean;
+  onRemind: () => void;
+}) {
+  const t = useT() as T;
+  const { lang } = useLang();
+  const m = heroMoney(jobs);
+  const since = jobs.map((j) => j.created_at || j.at).sort()[0];
+  const subtitle = since
+    ? `${sub} · ${t("rd.customer.since", { month: monthYearLocal(lang, since, { short: true }) })}`
+    : sub;
+  const owed = owner && m.billed > 0 && m.owed > 0;
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Avatar
+          name={name}
+          photo={null}
+          phone={phone}
+          size={44}
+          style={{ width: 44, height: 44 }}
+        />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <b
+            style={{
+              display: "block",
+              fontSize: 20,
+              letterSpacing: "-0.01em",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {name}
+          </b>
+          <small style={{ color: "var(--muted)", fontSize: 13 }}>{subtitle}</small>
+        </div>
+        {owner && m.billed > 0 ? (
+          <span
+            style={{
+              flex: "none",
+              minHeight: 36,
+              padding: "0 14px",
+              borderRadius: 999,
+              display: "inline-flex",
+              alignItems: "center",
+              background: owed ? "var(--shell)" : "var(--success-soft)",
+              color: owed ? "var(--on-shell, #fff)" : "var(--success-text, var(--success))",
+              fontWeight: 800,
+              fontSize: 14,
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {owed ? money(m.owed) : t("rd.customer.allPaid")}
+          </span>
+        ) : null}
+      </div>
+      {owner && m.billed <= 0 ? (
+        <small style={{ color: "var(--muted)", fontSize: 13 }}>{t("rd.customer.noBill")}</small>
+      ) : null}
+      {owed ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <small style={{ color: "var(--muted)", fontSize: 13, flex: 1 }}>
+            {t("rd.customer.toCollect")}
+          </small>
+          <button
+            type="button"
+            onClick={onRemind}
+            style={{ ...BTN, background: "var(--neem)", color: "var(--neem-ink)" }}
+          >
+            <Icon name="bell" size={18} strokeWidth={2.5} style={undefined} />
+            {t("rd.customer.remind", { name })}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** The collapsed-by-default summary card: collected ring, Billed and Paid (no profit: that is shown only on an open job). */
+export function CustomerSummary({ name, jobs }: { name: string; jobs: PageJob[] }) {
+  const t = useT() as T;
+  const [open, setOpen] = useState(false);
+  const m = heroMoney(jobs);
+  return (
+    <section
+      style={{
+        background: "var(--shell)",
+        color: "var(--on-shell, #fff)",
+        borderRadius: "var(--r-card)",
+        border: "1px solid var(--line-a-dark)",
+        boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.08)",
+        padding: "0 var(--pad-card)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          style={{
+            flex: 1,
+            minHeight: 48,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            border: 0,
+            background: "transparent",
+            color: "inherit",
+            font: "inherit",
+            fontWeight: 700,
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          {t("rd.b.summary")}
+          <span
+            aria-hidden="true"
+            style={{ display: "inline-flex", transform: open ? "rotate(180deg)" : undefined }}
+          >
+            <Icon name="chevron-down" size={18} strokeWidth={2} style={undefined} />
+          </span>
+        </button>
+        <SpeakButton text={heroSay(t, name, jobs)} label={t("rd.customer.read")} dark />
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateRows: open ? "1fr" : "0fr",
+          opacity: open ? 1 : 0,
+          transition: prefersReducedMotion()
+            ? "none"
+            : "grid-template-rows var(--dur-sheet) var(--ease-out), opacity var(--dur-sheet) var(--ease-out)",
+        }}
+      >
+        <div style={{ overflow: "hidden" }} inert={!open}>
+          <div style={{ padding: "4px 0 var(--pad-card)" }}>
+            {m.billed > 0 ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                {m.pct !== null ? (
+                  <Ring pct={m.pct} label={t("rd.customer.collected", { pct: m.pct })} />
+                ) : null}
+                <Stat icon="wallet" label={t("rd.customer.billed")} value={money(m.billed)} />
+                <Stat icon="coin" label={t("rd.customer.paid")} value={money(m.paid)} />
+              </div>
+            ) : (
+              <p style={{ margin: 0, color: "var(--on-shell-muted)", fontSize: 14 }}>
+                {t("rd.customer.noBill")}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Hero (used by the web page): avatar, name, "N jobs · since Aug", collected ring, TO COLLECT, Billed / Paid / Profit, Remind. */
 export function CustomerHero({
   name,
   phone,
@@ -328,8 +497,12 @@ export function ActionTiles({
 
 const HOLD_MS = 550;
 
-/** One IconRow per job; a press and hold starts select mode (a tap opens the job). */
-export function CustomerJobRows({
+function monthKey(job: PageJob) {
+  return (istDay(new Date(job.created_at || job.at)) as string).slice(0, 7);
+}
+
+/** Jobs as a month timeline: sticky month label, a vertical line, a status dot and a compact card per job. A press and hold starts select mode (a tap opens the job). */
+export function JobTimeline({
   jobs,
   owner,
   label,
@@ -350,46 +523,123 @@ export function CustomerJobRows({
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
+  const groups: { key: string; jobs: PageJob[] }[] = [];
+  for (const job of jobs) {
+    const key = monthKey(job);
+    const last = groups[groups.length - 1];
+    if (last?.key === key) last.jobs.push(job);
+    else groups.push({ key, jobs: [job] });
+  }
+  let n = 0;
   return (
-    <section aria-label={label} style={CARD}>
-      {jobs.map((job) => {
-        const pay = owner ? payState(job) : null;
-        const due =
-          job.due && job.status !== "completed"
-            ? ` · ${dueText(lang, job.due, new Date(), { phrase: true })}`
-            : "";
-        const state = pay ? t(pay.key) : t(`status.${job.status}`);
-        return (
+    <section aria-label={label} data-part="timeline">
+      {groups.map((group) => (
+        <div key={group.key} data-month={group.key}>
           <div
-            key={job.id}
-            data-job={job.id}
-            onPointerDown={() => {
-              if (!onHold) return;
-              held.current = false;
-              stop();
-              timer.current = setTimeout(() => {
-                held.current = true;
-                onHold(job);
-              }, HOLD_MS);
+            style={{
+              position: "sticky",
+              top: 0,
+              zIndex: 2,
+              padding: "10px 0 6px",
+              background: "linear-gradient(var(--surface) 70%, transparent)",
+              fontSize: 12,
+              fontWeight: 800,
+              color: "var(--muted)",
+              letterSpacing: "0.02em",
             }}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onPointerCancel={stop}
           >
-            <IconRow
-              icon={<StatusIcon kind={jobKind(job, owner)} label={state} />}
-              title={pickLine(lang, job.work as never)}
-              subtitle={`${t("cp.jobLine", { no: job.number, day: monthDay(lang, job.created_at || job.at) })}${due}`}
-              value={owner && (job.total ?? 0) > 0 ? money(job.total) : undefined}
-              valueSub={state}
-              onClick={() => {
-                if (held.current) held.current = false;
-                else onOpen(job);
-              }}
-            />
+            {chartMonth(lang, group.key)} {group.key.slice(0, 4)}
           </div>
-        );
-      })}
+          {group.jobs.map((job) => {
+            const pay = owner ? payState(job) : null;
+            const due =
+              job.due && job.status !== "completed"
+                ? ` · ${dueText(lang, job.due, new Date(), { phrase: true })}`
+                : "";
+            const state = pay ? t(pay.key) : t(`status.${job.status}`);
+            const step = n++;
+            return (
+              <div
+                key={job.id}
+                data-job={job.id}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "36px 1fr",
+                  gap: 10,
+                  position: "relative",
+                  ...riseStyle(step),
+                }}
+                onPointerDown={() => {
+                  if (!onHold) return;
+                  held.current = false;
+                  stop();
+                  timer.current = setTimeout(() => {
+                    held.current = true;
+                    onHold(job);
+                  }, HOLD_MS);
+                }}
+                onPointerUp={stop}
+                onPointerLeave={stop}
+                onPointerCancel={stop}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    left: 17,
+                    top: 0,
+                    bottom: 0,
+                    width: 2,
+                    background: "var(--line-a)",
+                  }}
+                />
+                <span style={{ position: "relative", zIndex: 1, marginTop: 8 }}>
+                  <StatusIcon kind={jobKind(job, owner)} size={36} label={state} />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (held.current) held.current = false;
+                    else onOpen(job);
+                  }}
+                  style={{
+                    ...CARD,
+                    margin: "6px 0",
+                    minHeight: 48,
+                    padding: "12px 14px",
+                    display: "grid",
+                    gridTemplateColumns: "1fr auto",
+                    gap: "2px 8px",
+                    textAlign: "left",
+                    font: "inherit",
+                    color: "inherit",
+                    cursor: "pointer",
+                  }}
+                >
+                  <b
+                    style={{
+                      fontSize: 15,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {pickLine(lang, job.work as never)}
+                  </b>
+                  {owner && (job.total ?? 0) > 0 ? (
+                    <b style={{ gridRow: "1 / 3", gridColumn: 2, alignSelf: "center" }}>
+                      {money(job.total)}
+                    </b>
+                  ) : null}
+                  <small style={{ fontSize: 12, color: "var(--muted)" }}>
+                    {`${t("cp.jobLine", { no: job.number, day: monthDay(lang, job.created_at || job.at) })} · ${state}${due}`}
+                  </small>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </section>
   );
 }

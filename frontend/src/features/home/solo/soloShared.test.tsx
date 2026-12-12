@@ -24,7 +24,7 @@ describe("useSoloHome", () => {
     expect(result.current.oldest?.id).toBe(1);
   });
 
-  it("needsOf: owed first (oldest first), then no bill yet, then loss; a job once", () => {
+  it("needsOf: owed first (oldest first), then no bill yet; a loss job is not a need", () => {
     const j = (id: number, o: object) => ({ id, status: "open", total: 100, owed: false, ...o });
     const list = [
       j(5, { profit: -20, status: "completed" }),
@@ -37,7 +37,6 @@ describe("useSoloHome", () => {
       "2:owed",
       "3:owed",
       "4:nobill",
-      "5:loss",
     ]);
   });
 });

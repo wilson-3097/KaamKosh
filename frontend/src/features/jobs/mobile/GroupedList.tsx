@@ -16,7 +16,6 @@ import {
 import { useLang, usePick, useT } from "@/i18n/index.jsx";
 import { money, monthDay } from "@/lib/format.js";
 import { riseStyle } from "@/lib/motion.ts";
-import { customerProfit, profitMoney } from "@/lib/profit.js";
 import type { JobsView } from "./jobsView.tsx";
 
 const LIST = {
@@ -128,7 +127,7 @@ export default function GroupedList({
     navigate(`/jobs/${id}`);
   };
   // The amount, and in Cards one short coloured line and the paid-of-bill meter. A technician gets none of it.
-  const side = (jobs: Job[], bill: number, left: number, kind: string) => {
+  const side = (bill: number, left: number, kind: string) => {
     if (!showMoney) return <div style={SIDE} />;
     if (kind === "nobill")
       return (
@@ -139,15 +138,10 @@ export default function GroupedList({
     const line =
       kind === "owed"
         ? { text: t("rd.jobs.due", { amount: money(left) }), color: "var(--warning-text)" }
-        : kind === "loss"
-          ? {
-              text: `${t("job.loss")} ${profitMoney(customerProfit(jobs) ?? 0)}`,
-              color: "var(--danger-text)",
-            }
-          : kind === "paid"
-            ? { text: t("pay.paid"), color: "var(--success-text)" }
-            : null;
-    const share = kind === "paid" || kind === "loss" ? 1 : kind === "owed" ? 1 - left / bill : 0;
+        : kind === "paid"
+          ? { text: t("pay.paid"), color: "var(--success-text)" }
+          : null;
+    const share = kind === "paid" ? 1 : kind === "owed" ? 1 - left / bill : 0;
     return (
       <div style={SIDE}>
         <b style={AMOUNT}>{money(bill)}</b>
@@ -160,7 +154,7 @@ export default function GroupedList({
               style={{
                 display: "block",
                 height: "100%",
-                background: kind === "loss" ? "var(--danger-text)" : "var(--success-text)",
+                background: "var(--success-text)",
                 transformOrigin: "left center",
                 transform: `scaleX(${Math.min(1, share)})`,
               }}
@@ -177,8 +171,7 @@ export default function GroupedList({
     return <StatusIcon kind={kind} size={size} label={t(key)} />;
   };
   const rowStyle = view === "list" ? COMPACT : null;
-  const jobSide = (job: Job) =>
-    side([job], job.total ?? 0, leftOf(job), kindOf([job], job.total ?? 0));
+  const jobSide = (job: Job) => side(job.total ?? 0, leftOf(job), kindOf([job], job.total ?? 0));
 
   function single(row: GroupRow, index: number) {
     const job = row.shown[0];
@@ -264,7 +257,7 @@ export default function GroupedList({
                     .join(" · ")}
                 </span>
               </div>
-              {side(row.jobs, row.bill, row.left, kindOf(row.jobs, row.bill))}
+              {side(row.bill, row.left, kindOf(row.jobs, row.bill))}
             </div>
             {expanded
               ? kids.map((job) => (
