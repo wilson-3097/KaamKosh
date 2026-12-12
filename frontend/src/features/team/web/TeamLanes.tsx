@@ -455,7 +455,7 @@ export function TeamFailed({ error, onRetry }: { error?: unknown; onRetry: () =>
           minHeight: 44,
           padding: "0 4px",
           fontWeight: 700,
-          color: "var(--neem-text, #007A55)",
+          color: "var(--neem-text, #0b7a57)",
           cursor: "pointer",
         }}
       >

@@ -47,10 +47,10 @@ export const DARK_VARS = {
   "--shell": "#101212",
   "--shell-overlay": "#222626",
   "--shell-line": "#2a2e2e",
-  "--primary": "#007a55",
-  "--primary-hover": "#006446",
+  "--primary": "#12a373",
+  "--primary-hover": "#0d8a60",
   "--primary-dark-text": "#1dc98c",
-  "--primary-text": "#007a55",
+  "--primary-text": "#0b7a57",
 };
 const HEADER = { display: "flex", alignItems: "center", gap: "10px" };
 const MARK = {

@@ -5,7 +5,8 @@ import { confirmText } from "@/features/customer/list/confirmText.ts";
 import { DeleteConfirm } from "@/features/customer/list/DeleteConfirm.tsx";
 import { useJobWrite } from "@/features/job/web/useJobWrite.js";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
-import { downloadBill } from "./billPdf.ts";
+import { useSession } from "@/session/index.jsx";
+import { type BillWho, downloadBill } from "./billPdf.ts";
 import { Ico } from "./Ico.tsx";
 import { JobMenu, type MenuItem } from "./JobMenu.tsx";
 import type { Detail, T } from "./types.ts";
@@ -58,12 +59,28 @@ export function DeleteDialog({
 export const canDelete = (viewer: { money: boolean }, job: Detail): boolean =>
   viewer.money && !job.confirmed;
 
-/** The pieces Share and Bill PDF need, shared by the rail card (web) and the phone's menu. */
-export function useBillActions(detail: Detail, work: string) {
+/** The shop's name for the bill's letterhead; null where there is no session (a test). */
+function useShopName(): string | null {
+  try {
+    // biome-ignore lint/correctness/useHookAtTopLevel: useSession is one useContext, called every time; it only throws without a provider
+    return (useSession() as { me?: { user?: { shop_name?: string } } }).me?.user?.shop_name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The pieces Share and Bill PDF need, shared by the rail card (web) and the phone's menu. `who` is what the bill says of the customer and the shop. */
+export function useBillActions(detail: Detail, work: string, phone: string | null = null) {
   const t = useT() as T;
   const { lang } = useLang();
-  const who = pickField(lang, detail.job, "customer");
-  return { pdf: () => downloadBill(detail, work, who, t) };
+  const shop = useShopName();
+  const who: BillWho = {
+    name: pickField(lang, detail.job, "customer"),
+    phone: phone ?? detail.job?.customer_phone ?? null,
+    shop,
+    lang,
+  };
+  return { who, pdf: () => void downloadBill(detail, work, who, t) };
 }
 
 /** The quiet actions of the right rail: Share, Bill PDF and the three-dot menu with Delete job. */

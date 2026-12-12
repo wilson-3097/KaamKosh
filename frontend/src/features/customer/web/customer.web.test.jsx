@@ -95,7 +95,7 @@ describe("WebCustomer left pane", () => {
           .getAttribute("aria-current"),
       ).toBe("true"),
     );
-    await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".wa-main")).toBeTruthy());
   });
 
   it("the voice panel speaks to the selected job", async () => {
@@ -247,7 +247,7 @@ describe("WebCustomer with one job", () => {
   it("has no list and no Select: the page is the job under a small customer header, delete asks in the same dialog", async () => {
     const loner = await soloCustomer();
     show(`/customers/${loner.customer.id}`);
-    await waitFor(() => expect(document.querySelector(".jd-main")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector(".wa-main")).toBeTruthy());
     expect(screen.queryByRole("complementary", { name: /^Jobs of / })).toBeNull();
     expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
     expect(screen.getByText(/· 1 job$/)).toBeTruthy();

@@ -98,7 +98,7 @@ export function HeardLine({ timeline, heardId, fields }: HeardLineProps) {
         style={{
           background: "none",
           border: 0,
-          color: "var(--neem, #007A55)",
+          color: "var(--neem, #12a373)",
           fontWeight: 700,
           cursor: "pointer",
         }}
@@ -158,7 +158,7 @@ export function HeardLine({ timeline, heardId, fields }: HeardLineProps) {
                 minHeight: 44,
                 padding: "0 4px",
                 fontWeight: 700,
-                color: "var(--neem-text, #007A55)",
+                color: "var(--neem-text, #0b7a57)",
                 cursor: "pointer",
               }}
             >

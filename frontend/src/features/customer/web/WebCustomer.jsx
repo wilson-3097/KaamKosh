@@ -7,11 +7,10 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-
 import { WPageHead } from "@/components/ts/w/WPage.jsx";
 import { useCustomer, useJob } from "@/data/queries.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
-import { JobMain, JobRail, jobContext } from "@/features/job/details/index.ts";
-import ChangesCard from "@/features/job/web/ChangesCard.jsx";
+import { jobContext } from "@/features/job/details/index.ts";
 import { FailedLine, LoadingBlock } from "@/features/jobs/web/soloTable.jsx";
 import VoicePanel from "@/features/voice/web/VoicePanel.jsx";
-import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { useSession } from "@/session/index.jsx";
 import { BulkConfirm } from "../BulkConfirm.tsx";
@@ -23,6 +22,9 @@ import { useCollapsed } from "../list/useCollapsed.ts";
 import { CustomerHero, MonthChart } from "../mobile/CustomerSections.tsx";
 import { remindJob } from "../view.js";
 import "../list/styles.js";
+import ChangesTimeline from "./ChangesTimeline.tsx";
+import JobCards from "./JobCards.tsx";
+import "./cardsCss.js";
 
 function positive(value) {
   const number = Number(value);
@@ -124,6 +126,7 @@ export default function WebCustomer() {
               key={selected.id}
               jobId={selected.id}
               owner={owner}
+              phone={customer.phone}
               pill={
                 hidden ? <ListPill count={jobs.length} onShow={() => setCollapsed(false)} /> : null
               }
@@ -151,12 +154,18 @@ export default function WebCustomer() {
   );
 }
 
-/** The selected job: details in the middle cell (the pill above them when the list is hidden), voice panel, actions and money on the right. */
-function SelectedJob({ jobId, owner, pill, head, onDeleted }) {
+/** The selected job: its cards in the middle cell (the pill above them when the list is hidden); on the right the voice panel with Changes under it. */
+function SelectedJob({ jobId, owner, phone, pill, head, onDeleted }) {
   const t = useT();
   const { lang } = useLang();
   const query = useJob(jobId);
   const detail = query.data;
+  // a plain wrapper: the panel is sticky inside its parent, and this parent is exactly as tall as it
+  const panel = (context) => (
+    <div>
+      <VoicePanel screen="job" jobId={jobId} context={context} />
+    </div>
+  );
   if (!detail) {
     return (
       <>
@@ -168,7 +177,7 @@ function SelectedJob({ jobId, owner, pill, head, onDeleted }) {
             <LoadingBlock height={360} />
           )}
         </div>
-        <VoicePanel screen="job" jobId={jobId} />
+        <aside className="wa-side">{panel(null)}</aside>
       </>
     );
   }
@@ -176,21 +185,23 @@ function SelectedJob({ jobId, owner, pill, head, onDeleted }) {
   return (
     <>
       <div className="cj-mid">
-        {pill}
-        <JobMain
+        <JobCards
           detail={detail}
           viewer={viewer}
-          head={head}
-          extras={<ChangesCard detail={detail} />}
+          phone={phone}
+          head={
+            <>
+              {pill}
+              {head}
+            </>
+          }
+          onDeleted={onDeleted}
         />
       </div>
-      <JobRail
-        detail={detail}
-        viewer={viewer}
-        context={jobContext(detail, t, lang)}
-        work={pickLine(lang, detail.job.work)}
-        onDeleted={onDeleted}
-      />
+      <aside className="wa-side" aria-label={t("jd.rail.aside")}>
+        {panel(jobContext(detail, t, lang))}
+        <ChangesTimeline detail={detail} />
+      </aside>
     </>
   );
 }
