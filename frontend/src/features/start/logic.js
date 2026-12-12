@@ -2,12 +2,11 @@
 const PASSING = new Set(["network", "server_error", "slow_down", "in_progress"]);
 
 /**
- * Where a login ends: a job or customer link it was asked from (router state `from`), else `fallback`, the
- * person's landing page. Any other page (Profile, Insights) is not worth going back to.
+ * Where a login ends: always the person's landing page (Home, or Jobs for a technician), never the page they
+ * were last on. `state` is kept in the signature so the callers need not change.
  */
-export function afterLogin(state, fallback = "/jobs") {
-  const from = state?.from;
-  return typeof from === "string" && /^\/(jobs|customers)\/\d/.test(from) ? from : fallback;
+export function afterLogin(_state, fallback = "/jobs") {
+  return fallback;
 }
 
 /** The words for a failed call on a start screen: a string key of src/strings/errors.js. */

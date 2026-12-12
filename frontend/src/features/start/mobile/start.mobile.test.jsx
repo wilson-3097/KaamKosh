@@ -141,13 +141,13 @@ describe("MobileOtp", () => {
     expect(here.path).toBe("/login");
   });
 
-  it("fills the boxes from the server's reply and signs in on Sign in, going to `from`", async () => {
-    session.login.mockResolvedValue({ role: "solo" });
+  it("fills the boxes from the server's reply and signs in on Sign in, going to Home (not the last page)", async () => {
+    session.login.mockResolvedValue({ user: { role: "solo" } });
     show(entry);
     await waitFor(() => expect(values()).toEqual(["1", "1", "1", "1", "1", "1"]));
     expect(session.login).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(here.path).toBe("/jobs/7"));
+    await waitFor(() => expect(here.path).toBe("/home"));
     expect(session.login).toHaveBeenCalledWith("9000000001", "111111");
   });
 
@@ -176,8 +176,8 @@ describe("MobileOtp", () => {
     typeCode("111111");
     fireEvent.submit(digits()[0].closest("form"));
     expect(session.login).toHaveBeenCalledTimes(1);
-    release({ role: "solo" });
-    await waitFor(() => expect(here.path).toBe("/jobs/7"));
+    release({ user: { role: "solo" } });
+    await waitFor(() => expect(here.path).toBe("/home"));
   });
 
   it("turns the boxes red only after a wrong code and the next digit starts fresh", async () => {

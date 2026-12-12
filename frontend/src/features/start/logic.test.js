@@ -5,16 +5,14 @@ const failure = (code, extra) => Object.assign(new Error(code), { code }, extra)
 
 describe("afterLogin", () => {
   it.each([
-    [{ from: "/jobs/7" }, undefined, "/jobs/7"],
+    [{ from: "/jobs/7" }, undefined, "/jobs"],
+    [{ from: "/jobs/7" }, "/home", "/home"],
+    [{ from: "/customers/3" }, "/home", "/home"],
     [{ from: "/hisaab?month=2026-10" }, undefined, "/jobs"],
-    [{ from: "/profile" }, undefined, "/jobs"],
-    [{ from: "/profile" }, "/home", "/home"],
-    [{ from: "//evil.example" }, undefined, "/jobs"],
-    [{ from: "https://example.com" }, undefined, "/jobs"],
+    [{ from: "//evil.example" }, "/home", "/home"],
     [undefined, undefined, "/jobs"],
     [undefined, "/home", "/home"],
-    [{ from: 7 }, "/home", "/home"],
-  ])("%j with fallback %s gives %s", (state, fallback, expected) => {
+  ])("%j with fallback %s always gives %s, never the last page", (state, fallback, expected) => {
     expect(afterLogin(state, fallback)).toBe(expected);
   });
 });

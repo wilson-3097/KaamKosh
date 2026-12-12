@@ -210,12 +210,13 @@ describe("route guards", () => {
   });
 
   it.each([
-    ["/jobs/7", "/jobs/7"],
+    ["/jobs/7", "/home"],
+    ["/customers/3", "/home"],
     ["/hisaab", "/home"],
     ["/profile", "/home"],
     ["https://example.com", "/home"],
     ["//evil.example", "/home"],
-  ])("sends a new login to the asked address %s (ends at %s)", async (from, expected) => {
+  ])("sends a new login to home, never the last page %s (ends at %s)", async (from, expected) => {
     open("/login", { me: person("solo"), state: { from } });
     await waitFor(() => expect(path()).toBe(expected));
   });

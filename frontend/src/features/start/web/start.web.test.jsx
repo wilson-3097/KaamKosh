@@ -65,7 +65,7 @@ const toCode = (mobile = "9000000003") => {
 const typeCode = (code) => fireEvent.change(digit(1), { target: { value: code } });
 
 describe("WebLogin", () => {
-  it("swaps the number for the code in place, fills it from the server's reply and signs in", async () => {
+  it("swaps the number for the code in place, fills it from the server's reply and signs in to the landing page, not the last page", async () => {
     show("/login", { state: { from: "/jobs/7" } });
     const button = screen.getByRole("button", { name: "Get code" });
     expect(button.disabled).toBe(true);
@@ -83,7 +83,7 @@ describe("WebLogin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(session.login).toHaveBeenCalledWith("9000000003", "333333"));
     expect(await screen.findByText("Signed in")).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/jobs/7"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/jobs"));
   });
 
   it("fills nothing when the server hides the code, and the person types it", async () => {
