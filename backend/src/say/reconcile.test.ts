@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { devaEnglish } from "./devaEnglish.ts";
 import { TEAM_CTX } from "./fixtures.ts";
+import { moneyWords } from "./moneyWords.ts";
 import { parse } from "./parser.ts";
-import { rulesDecide, withRulesFill } from "./reconcile.ts";
+import { rulesDecide, rulesOwn, withRulesFill } from "./reconcile.ts";
 import { emptyUnderstood, type Understood } from "./types.ts";
 
 const decided = (text: string) => rulesDecide(parse(text, TEAM_CTX), text);
@@ -245,4 +247,30 @@ test("rules that read only a part payment keep the payment, and the model's mone
   assert.equal(out?.fields.parts_cost, null);
   assert.equal(out?.items, undefined, "so are its items");
   assert.equal(out?.fields.work_done, "MCB badli", "the words stay the model's");
+});
+
+test("rulesOwn: a plain named work sentence with one amount is the rules' alone; anything less plain goes to the model", () => {
+  const own = (text: string) => {
+    const plain = moneyWords(devaEnglish(text));
+    return rulesOwn(parse(plain, TEAM_CTX), plain);
+  };
+  for (const t of [
+    "Patel ji ka pankha theek kiya, 800 rupaye mile",
+    "Iyer ji ka starter badla, dedh sau rupaye mile",
+    "Varma ji ka pankha theek kiya, 500 ka bill, baaki hai",
+  ])
+    assert.equal(own(t), true, t);
+  for (const t of [
+    "Sharma ji ka pankha theek kiya, 800 rupaye mile", // two Sharmas: which one is asked
+    "Kapadia ji ka pankha theek kiya, 800 rupaye mile", // a name of no entry: new, or misheard
+    "Iyyer ji ka starter badla, 150 rupaye mile",
+    "unke yahan se 500 mil gaye", // nobody named
+    "Hegde ji ke yahan pankha theek kiya", // no amount
+    "Malik ji ka pankha badla, 1500 liye, 400 ka naya pankha laga", // two amounts
+    "Mehra ji ke yahan 600 ka switch badla, mile", // the amount inside the work clause
+    "Fixed the tube light at Bhatt ji's shop, charged 600, got paid in cash", // English order
+    "सिंह जी का पंखा ठीक किया, आठ सौ रुपये मिले", // Devanagari: the model gives the hi and en lines
+    "Singh ji ki gaadi ka kaam khatam, 2200 mile",
+  ])
+    assert.equal(own(t), false, t);
 });

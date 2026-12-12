@@ -4,7 +4,7 @@ import { hasMeasure } from "../insights/askRules.ts";
 import { fastRule } from "./fastRules.ts";
 import { findPhrase, QUESTION_WORDS, UNDO } from "./lexicon.ts";
 import { moneySaid } from "./moneyGuard.ts";
-import { sameLoose } from "./names.ts";
+import { isIndic, sameLoose } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
 import type { Understood } from "./types.ts";
 
@@ -82,6 +82,47 @@ export function rulesDecide(rules: Understood, text: string): boolean {
         rules.paid_now !== undefined ||
         rules.discount !== undefined)) ||
     (intent === "unknown" && hasMeasure(text) && !told)
+  );
+}
+
+/**
+ * True when the rules alone read a plain work sentence the way the model's reading would end up after withRulesFill
+ * anyway, so the model is not waited on (about 1.5 to 3 seconds a turn, and a call of the free tier's day): a named
+ * customer the rules matched to one entry, one amount (the money is the rules' then), its payment word, the work. Who and
+ * which job a word points at, a sentence that goes on from the one before, a job page, Indian letters (their
+ * work line would be half English), English word order, and two or more amounts still go to the model. The caller sends only sentences with no carried context.
+ * shortcut: the work line keeps the speaker's words (no hi/en pair: each screen shows them as said); translate it
+ * after the reply if that is wanted.
+ */
+export function rulesOwn(rules: Understood, text: string): boolean {
+  const t = rules.target;
+  const first = text.split(/[,.;]/)[0]?.trim() ?? "";
+  const amounts = new Set(
+    moneySaid(text)
+      .filter((s) => !s.retracted)
+      .map((s) => s.value),
+  );
+  return (
+    (rules.intent === "update_job" || rules.intent === "new_job") &&
+    t.named &&
+    t.customer_said !== null &&
+    // a name the rules matched to one entry: a new or misheard name is the model's to match (heard_as, sound)
+    t.ref !== null &&
+    t.alternatives.length === 0 &&
+    t.job_number === null &&
+    t.vehicle_said === null &&
+    amounts.size === 1 &&
+    rules.fields.amount !== null &&
+    amounts.has(rules.fields.amount) &&
+    rules.fields.work_done !== null &&
+    rules.items === undefined &&
+    rules.cost_items === undefined &&
+    rules.amount_unclear !== true &&
+    !isIndic(text) &&
+    // "<name> ka <work>, <amount> mile": the work is the rest of the first clause, so the rules' work line is clean
+    // (an English sentence or a number inside the clause leaves them fragments such as "Fixed the tube light at")
+    first.toLowerCase().startsWith(t.customer_said.toLowerCase()) &&
+    first.endsWith(` ${rules.fields.work_done}`)
   );
 }
 

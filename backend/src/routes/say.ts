@@ -46,7 +46,7 @@ import {
   storeResponse,
 } from "../say/pipeline.ts";
 import { receiptOf } from "../say/receipt.ts";
-import { rulesDecide, withRulesFill } from "../say/reconcile.ts";
+import { rulesDecide, rulesOwn, withRulesFill } from "../say/reconcile.ts";
 import { REPLY_22, REPLY_23, r20, r30 } from "../say/reply.ts";
 import { buildCtx } from "../say/resolve.ts";
 import { isStopListening, startsWithStop } from "../say/stopListening.ts";
@@ -515,7 +515,13 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           const plain = moneyWords(devaEnglish(input.text));
           const rules = parse(plain, ctx);
           // A command or a Hisaab question is read by the rules alone: no model call, and nothing to count.
-          if (!rulesDecide(rules, plain)) {
+          // A plain work sentence the rules read whole, with nothing carried from before: the model is not waited on.
+          const own =
+            input.jobId === null &&
+            input.carry === null &&
+            input.focus === null &&
+            rulesOwn(rules, plain);
+          if (!rulesDecide(rules, plain) && !own) {
             const started = performance.now();
             const m = await understand(
               input.text,

@@ -49,8 +49,8 @@ function envFile(path: string): Record<string, string> {
   return out;
 }
 const env: Record<string, string | undefined> = {
-  ...process.env,
   ...envFile(`${BACKEND}../.env`),
+  ...process.env, // the command line wins over .env (e.g. LLM_ORDER=groq,gemini)
   DATABASE_URL: dbUrl,
   PORT: String(PORT),
   RATE_LIMIT_FACTOR: "50",
