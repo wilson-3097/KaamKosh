@@ -391,8 +391,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           source: "choice",
           screen: open.screen,
           // as a tap sends it: a job choice fixes its job; "naya job" sends no job, or the page's job would win
-          jobId: "job_id" in answer ? answer.job_id : null,
-          create: "create" in answer,
+          jobId: answer === "yes" ? open.job_id : "job_id" in answer ? answer.job_id : null,
+          create: answer !== "yes" && "create" in answer,
         });
       }
       // A sentence is held and read back: "haan" saves it, "nahi" drops it, anything else saves it first (the order is

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { JUDGE_KITS, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connectTest, type Db } from "./db.ts";
 import { englishOk, hindiOk } from "./say/checks.ts";
 import { resetAndSeed, seedIfEmpty, seedPair } from "./seed.ts";
@@ -41,7 +42,7 @@ for (const [label, at] of Object.entries(CLOCKS)) {
     const now = new Date(at);
     const today = istDay(now);
     await clearAll(db);
-    assert.equal(await seedIfEmpty(db, now), true);
+    assert.equal(await seedIfEmpty(db, now, 5), true);
 
     await t.test("shops, users and logins", async () => {
       assert.equal(await n("SELECT count(*) AS n FROM shop"), 10);
@@ -277,13 +278,14 @@ for (const [label, at] of Object.entries(CLOCKS)) {
   });
 }
 
+// The structure tests below seed all five worlds (the team and four judge-kit copies): the builder is world-agnostic.
 const NOW = new Date(CLOCKS.IST_NOON);
 const COUNTS =
   'SELECT (SELECT count(*) FROM job) AS jobs, (SELECT count(*) FROM job_update) AS ups, (SELECT count(*) FROM customer) AS custs, (SELECT count(*) FROM "user") AS users';
 
 test("a solo worker's jobs use only the solo statuses, in every world", async () => {
   await clearAll(db);
-  await seedIfEmpty(db, NOW);
+  await seedIfEmpty(db, NOW, 5);
   const solos = await soloShops();
   const bad = await db.query(
     `SELECT j.number, j.status FROM job j WHERE j.shop_id = ANY($1::int[]) AND j.status NOT IN ('in_progress', 'completed')
@@ -298,7 +300,7 @@ test("a solo worker's jobs use only the solo statuses, in every world", async ()
 
 test("every parts cost is listed line by line, adds up to what the cost update said, and no line is test residue", async () => {
   await clearAll(db);
-  await seedIfEmpty(db, NOW);
+  await seedIfEmpty(db, NOW, 5);
   const ups = await db.query<{ id: number; amount: number; lines: number; sum: number }>(
     `SELECT u.id, u.amount, count(i.id)::int AS lines, coalesce(sum(i.amount), 0)::int AS sum
        FROM job_update u LEFT JOIN job_item i ON i.update_id = u.id AND i.kind = 'cost'
@@ -329,7 +331,7 @@ test("every parts cost is listed line by line, adds up to what the cost update s
 
 test("a heard line that names a rupee amount names the saved one, in Hindi and in English", async () => {
   await clearAll(db);
-  await seedIfEmpty(db, NOW);
+  await seedIfEmpty(db, NOW, 5);
   const ups = await db.query<{
     transcript: string;
     amount: number | null;
@@ -352,7 +354,7 @@ test("a heard line that names a rupee amount names the saved one, in Hindi and i
 
 test("every job is dated within the six months before the seed day, none in the future", async () => {
   await clearAll(db);
-  await seedIfEmpty(db, NOW);
+  await seedIfEmpty(db, NOW, 5);
   const rows = await db.query<{ created_at: string }>("SELECT created_at FROM job");
   const lo = NOW.getTime() - 184 * 86_400_000;
   for (const r of rows) {
@@ -422,4 +424,111 @@ test("a seeded transcript with an amount is built from its work line, and a text
     en: "Replaced the socket, 1,200 rupees",
   });
   assert.throws(() => seedPair("kuch aur kiya"));
+});
+
+test("the default seed is the team world only: no data for any other login", async () => {
+  await clearAll(db);
+  assert.equal(await seedIfEmpty(db, NOW), true);
+  assert.equal(await n("SELECT count(*) AS n FROM shop"), 2);
+  assert.equal(await n('SELECT count(*) AS n FROM "user"'), 5);
+  assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE no_voice_cap'), 0);
+  const phones = (
+    await db.query<{ phone: string }>('SELECT phone FROM "user" WHERE phone IS NOT NULL')
+  ).map((r) => r.phone);
+  assert.deepEqual(phones.sort(), TEAM_LOGINS.map((l) => l.phone).sort());
+  for (const k of JUDGE_KITS)
+    for (const l of [k.imran, k.meena, k.raju])
+      assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone = $1', [l.phone]), 0);
+  await clearAll(db);
+  await resetAndSeed(db, NOW);
+  assert.equal(await n("SELECT count(*) AS n FROM shop"), 2);
+});
+
+test("Imran's shop shows every state of the redesigned screens, and Meena's shop does too", async () => {
+  await clearAll(db);
+  await seedIfEmpty(db, NOW);
+  const imran = (await one<{ id: number }>("SELECT id FROM shop WHERE kind = 'solo'")).id;
+  const team = (await one<{ id: number }>("SELECT id FROM shop WHERE kind = 'team'")).id;
+  const jobs = await db.query<{
+    number: number;
+    name: string;
+    status: string;
+    total: number;
+    paid: number;
+    cost: number;
+    ups: number;
+    assigned_to: number | null;
+    created_at: string;
+    months: number;
+  }>(
+    `SELECT j.number, c.name, j.status, j.total, j.paid, j.assigned_to, j.created_at,
+            coalesce((SELECT sum(i.amount) FROM job_item i WHERE i.job_id = j.id AND i.kind = 'cost'), 0)::int AS cost,
+            (SELECT count(*) FROM job_update u WHERE u.job_id = j.id)::int AS ups,
+            (SELECT count(DISTINCT to_char(j2.created_at, 'YYYY-MM')) FROM job j2 WHERE j2.customer_id = j.customer_id)::int AS months
+       FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.shop_id = $1`,
+    [imran],
+  );
+  const teamJobs = await db.query<{
+    number: number;
+    paid: number;
+    total: number;
+    ups: number;
+    status: string;
+  }>(
+    `SELECT j.number, j.paid, j.total, j.status, (SELECT count(*) FROM job_update u WHERE u.job_id = j.id)::int AS ups
+       FROM job j WHERE j.shop_id = $1`,
+    [team],
+  );
+  const todayUpdates = await n(
+    "SELECT count(*) AS n FROM job_update u JOIN job j ON j.id = u.job_id WHERE j.shop_id = $1 AND j.status = 'in_progress' AND u.created_at >= $2",
+    [imran, new Date(NOW.getTime() - 6 * 3_600_000).toISOString()],
+  );
+  const shows: Record<string, boolean> = {
+    "4+ jobs over 4+ months":
+      jobs.some((j) => j.name === "Mehta ji" && j.months >= 4) &&
+      jobs.filter((j) => j.name === "Mehta ji").length >= 4,
+    "owing customer": jobs.some((j) => j.name === "Mehta ji" && j.total > j.paid),
+    "no bill yet": jobs.some((j) => j.total === 0 && j.status === "in_progress"),
+    "bill, no parts cost": jobs.some((j) => j.total > 0 && j.cost === 0),
+    "parts and profit": jobs.some((j) => j.cost > 0 && j.total > j.cost),
+    "part paid": jobs.some((j) => j.paid > 0 && j.paid < j.total),
+    "fully paid": jobs.some((j) => j.total > 0 && j.paid === j.total),
+    loss: jobs.some((j) => j.cost > j.total && j.total > 0),
+    "open today": todayUpdates > 0,
+    "one change": jobs.some((j) => j.ups === 1),
+    "long timeline": jobs.some((j) => j.ups >= 5 && j.status === "in_progress"),
+    "new customer, one job":
+      jobs.some((j) => j.name === "Deshmukh ji") &&
+      jobs.filter((j) => j.name === "Deshmukh ji").length === 1,
+    "team: part paid": teamJobs.some((j) => j.paid > 0 && j.paid < j.total),
+    "team: long timeline": teamJobs.some((j) => j.ups >= 5),
+    "team: a long timeline on one of Raju's jobs":
+      (await n(
+        `SELECT count(*) AS n FROM job j JOIN "user" u ON u.id = j.assigned_to
+        WHERE j.shop_id = $1 AND u.name = 'Raju' AND (SELECT count(*) FROM job_update x WHERE x.job_id = j.id) >= 5`,
+        [team],
+      )) > 0,
+    "team: waiting for parts": teamJobs.some((j) => j.status === "waiting_parts"),
+    "team: unassigned job":
+      (await n(
+        "SELECT count(*) AS n FROM job WHERE shop_id = $1 AND assigned_to IS NULL AND status <> 'completed'",
+        [team],
+      )) > 0,
+    "team: Raju's own jobs":
+      (await n(
+        "SELECT count(*) AS n FROM job j JOIN \"user\" u ON u.id = j.assigned_to WHERE j.shop_id = $1 AND u.name = 'Raju'",
+        [team],
+      )) > 3,
+  };
+  for (const [what, ok] of Object.entries(shows)) assert.ok(ok, what);
+  // money stays consistent, and each shop is a curated size, not hundreds of fillers
+  for (const j of [...jobs, ...teamJobs]) assert.ok(j.paid >= 0 && j.paid <= j.total);
+  assert.ok(jobs.length >= 25 && jobs.length <= 60, String(jobs.length));
+  assert.ok(teamJobs.length >= 25 && teamJobs.length <= 60, String(teamJobs.length));
+  // the Mehta ji chart spans at least four distinct months
+  const m = await db.query<{ ym: string }>(
+    "SELECT DISTINCT to_char(j.created_at, 'YYYY-MM') AS ym FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.shop_id = $1 AND c.name = 'Mehta ji'",
+    [imran],
+  );
+  assert.ok(m.length >= 4);
 });

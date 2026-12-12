@@ -68,7 +68,7 @@ Numbers below are for a fresh seed on 30 Nov. Caption from the screen if they di
 | 20 | **Remove by voice.** "Verma ji ki Activa ka job galti se bana, hata do." Then: "undo." | "Job 144 (Verma ji, Activa) removed. Say undo to bring it back." Then "The job is back." | "Removes a job by name, and brings it back." |
 | 21 | "Sab theek hai." | "2 jobs confirmed." | "And approves the finished work in one word." |
 | 21b | **Open and show.** Open **Kohli ji** (job 143), then tap the **Bill** row. | Estimate ₹3,500 approved, the change list shows who approved it and when. Cost and profit of the job are in the Bill. | "Everything she approved is on the job, with the history." |
-| 22 | On **Ask**: "Is mahine kitna kamaya?" Then: "Is mahine kisne kitne job kiye?" Then: "Kiska paisa baaki hai?" | "November: billed ₹11,950 across 10 jobs. My cost ₹2,770, profit ₹9,180." "November: most from Deepak, ₹6,600 from 4 jobs." "₹2,800 pending, on 3 jobs." | "Questions about the shop's money, answered from the real jobs." |
+| 22 | On **Ask**: "Is mahine kitna kamaya?" Then: "Is mahine kisne kitne job kiye?" Then: "Kiska paisa baaki hai?" | "November: billed ₹11,950 across 10 jobs. My cost ₹2,770, profit ₹9,180." "November: most from Deepak, ₹6,600 from 4 jobs." "₹3,300 pending, on 4 jobs." | "Questions about the shop's money, answered from the real jobs." |
 
 ## D. A new user, phone. Log out
 

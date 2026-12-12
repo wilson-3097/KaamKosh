@@ -398,7 +398,7 @@ export const LINES: readonly Line[] = [
     who: "meena",
     kind: "ask",
     said: ["Kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "₹2,800 pending, on 3 jobs",
+    reply: "₹3,300 pending, on 4 jobs",
   },
   {
     id: "M-9 who owes (Jobs mic)",
@@ -406,7 +406,7 @@ export const LINES: readonly Line[] = [
     kind: "say",
     intent: "ask_count",
     said: ["Kiska paisa baaki hai?", "किसका पैसा बाकी है"],
-    reply: "3 jobs unpaid, ₹2,800",
+    reply: "4 jobs unpaid, ₹3,300",
     delta: NONE,
   },
 ];

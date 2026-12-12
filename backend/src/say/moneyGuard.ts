@@ -6,6 +6,7 @@
 import type { Line } from "@kaamkosh/shared/strings";
 import type { Card } from "@kaamkosh/shared/types";
 import { grouped } from "../display.ts";
+import { SENSE_SOFT_RATIO } from "./amountSense.ts";
 import {
   COST_AFTER,
   COST_AFTER_BARE,
@@ -556,8 +557,8 @@ const sum = (l: { amount: number }[]) => l.reduce((a, x) => a + x.amount, 0);
 
 // A bill above the parts cost is normal (labour and the rest are in it): never blocked. Only a bill that looks implausible
 // beside the cost gets a soft "please check" line on the read-back (pipeline.ts); the speaker confirms or corrects it.
-/** Check when the bill is at least this many times the parts cost ... */
-export const CHECK_HIGH_RATIO = 8;
+/** Soft check (after the save) from this many times the parts cost; from 40x (and ₹10,000 more) or under half it is asked first (amountSense.ts). */
+export const CHECK_HIGH_RATIO = SENSE_SOFT_RATIO;
 /** ... and exceeds it by at least this many rupees (so ₹10 against ₹100 is not flagged). */
 export const CHECK_HIGH_EXTRA = 1000;
 /** Check when the bill is below this share of the parts cost (a big loss). A smaller loss only shows as "Loss". */

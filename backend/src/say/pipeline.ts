@@ -29,6 +29,7 @@ import { insightAnswer } from "../insights/sayAnswer.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
+import { amountSense, type Sense, senseOutcome } from "./amountSense.ts";
 import { type OpenQuestion, questionOf } from "./answer.ts";
 import {
   applyAddCost,
@@ -64,7 +65,12 @@ import {
 import { check } from "./checks.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { fastRule } from "./fastRules.ts";
-import { applyJobSpeech, namesAnother, otherJobOutcome } from "./jobVoiceApply.ts";
+import {
+  applyJobSpeech,
+  namesAnother,
+  otherJobOutcome,
+  senseOfJobSpeech,
+} from "./jobVoiceApply.ts";
 import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
 import { askOutcome, COST_CHECK_ASK, costCheck } from "./moneyGuard.ts";
 import { moneyWords } from "./moneyWords.ts";
@@ -488,6 +494,11 @@ async function execute(
     if (
       res.card?.kind === "saved" &&
       receipt?.saved &&
+      // the Yes on the money question (a bill the speaker was just asked about) is not warned about again; another tap is
+      !(
+        meta.source === "choice" &&
+        amountSense({ bill: res.card.job.total, cost: res.card.job.cost })?.severity === "ask"
+      ) &&
       receipt.changes.some((c) => c.field === "amount" || c.field === "parts_cost")
     ) {
       const text = costCheck(res.card.job.total, res.card.job.cost);
@@ -1354,6 +1365,30 @@ async function decide(
     return pageJobId !== null
       ? { intent: "unknown", outcome: await otherJobOutcome(pageJobId, shop), last: undefined }
       : otherOne(last, req, shop, q, auth.sessionId, now, trace);
+  // The money question is kept for a spoken yes/no like the other questions; a yes runs the sentence again as said.
+  const askSense = (sense: Sense, intent: string, said?: Line | null): Done => {
+    const out = senseOutcome(sense, input.text, pageJobId);
+    const sentence = {
+      text: input.text,
+      text_hi: said?.hi ?? input.text,
+      screen: input.screen,
+      job_id: input.jobId,
+    };
+    if (!on("hands_free")) return { intent, outcome: out, last: undefined };
+    return {
+      intent,
+      outcome: {
+        ...out,
+        card: {
+          ...out.card,
+          expires_at: new Date(now.getTime() + QUESTION_MS).toISOString(),
+          timeout_reply: reply.r30(sentence.text_hi),
+        },
+      },
+      last: undefined,
+      question: { ...questionOf(out.card.choices, sentence, now), yes_no: true, confirm: true },
+    };
+  };
   const ctx = await buildCtx(shop, pageJobId !== null);
   const history = async (u: Understood): Promise<Done> => {
     let found = await resolve(u, ctx, pageJobId, shop, { choice });
@@ -1392,6 +1427,12 @@ async function decide(
     /(?:bache|bacha|baaki|baki|remaining|बचे|बचा|बाकी)/iu.test(input.text) &&
     /(?:de\s+diye|de\s+diya|diye|दिए|दिया|paid|received)/iu.test(input.text);
   if (pageJobId !== null && !input.create && !isRemainingPayment) {
+    // an open-job figure that looks wrong is asked about first (a tapped choice is the yes)
+    const sense =
+      !choice && auth.role !== "technician" && on("money")
+        ? await senseOfJobSpeech(input.text, pageJobId, shop)
+        : null;
+    if (sense?.severity === "ask") return askSense(sense, "correct");
     const said = await applyJobSpeech(input.text, pageJobId, req, shop, now, window, choice);
     if (said) return said;
   }
@@ -1556,6 +1597,46 @@ async function decide(
       outcome: askOutcome(checked.u.money_ask, input.text, pageJobId),
       last: undefined,
     };
+
+  // An amount that looks wrong (a slipped zero, a bill far from the parts cost) is asked about before it is saved. A tapped
+  // choice (source "choice") is the speaker's yes: it saves, never asks again.
+  if (!choice && on("money")) {
+    const cu = checked.u;
+    const f = cu.fields;
+    const costSaid = cu.cost_items?.length
+      ? cu.cost_items.reduce((a, x) => a + x.amount, 0)
+      : f.parts_cost;
+    let bill: number | null = null;
+    let cost: number | null = null;
+    if (cu.intent === "new_job") [bill, cost] = [f.amount, costSaid];
+    else if (cu.intent === "update_job" && f.amount !== null) {
+      // the job it lands on: its stored cost weighs a bill said alone
+      const found = await resolve(cu, ctx, pageJobId, shop, { choice, recent: await justNow() });
+      // new work for a known customer starts its own job: only a bare money sentence lands on their latest one
+      const bare = [f.diagnosis, f.work_done, f.needs, f.parts_cost].every((v) => v === null);
+      const jobId =
+        found.kind === "job" || (found.kind === "customer" && bare)
+          ? await jobOfFound(found, shop)
+          : null;
+      const sum = jobId === null ? null : await shop.summary(jobId);
+      // money taken against a bill (paid_now, or a bare "500 mile" on a job with a total) is no charge; "liye" beside
+      // work or parts is the charge itself
+      const paying =
+        cu.paid_now !== undefined || (f.payment === "received" && bare && !!sum?.total);
+      if (!paying) [bill, cost] = [f.amount, costSaid ?? (sum && sum.cost > 0 ? sum.cost : null)];
+    } else if (cu.intent === "correct" && cu.correct && typeof cu.correct.value !== "string") {
+      // a correction replaces a figure of the job: it is weighed against the job's other figure
+      const ref = pageJobId ?? (last?.kind !== "confirm" ? last?.job_ids[0] : undefined);
+      const facts = ref === undefined ? null : await shop.jobFacts(ref);
+      const sum = facts && ref !== undefined ? await shop.summary(ref) : null;
+      if (cu.correct.field === "amount") [bill, cost] = [cu.correct.value, sum?.cost ?? null];
+      else if (cu.correct.field === "parts_cost")
+        [bill, cost] = [sum?.total ?? null, cu.correct.value];
+    }
+    const sense = amountSense({ bill, cost });
+    if (sense?.severity === "ask")
+      return askSense(sense, cu.intent, lineOf(input.text, cu.translations?.transcript));
+  }
 
   // Step 8: find the job. Step 9: apply.
   if (checked.u.intent === "ask_history") return history(checked.u);

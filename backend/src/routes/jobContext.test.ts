@@ -232,15 +232,11 @@ test("a part is undone with the undo button, and a second part adds, not replace
   assert.equal((await r.figs()).cost, 800);
 });
 
-test("a part far above the bill carries the soft cost check, and is still saved", async () => {
+test("a part far above the bill is asked about first; nothing is saved until the yes", async () => {
   const r = await rig("chain badli, 1000 baaki");
   const out = await saysOnA(r, "inverter 3000 cost");
-  assert.equal(out.card?.kind, "saved");
-  assert.ok(
-    out.receipt?.warnings.some((w) => w.code === "money_check"),
-    JSON.stringify(out.receipt?.warnings),
-  );
-  assert.equal((await r.figs()).cost, 3000);
+  assert.equal(out.card?.kind, "question");
+  assert.equal((await r.figs()).cost, 0);
 });
 
 test("a technician's part is refused: no cost line, no charge", async () => {

@@ -301,8 +301,8 @@ Without R-3 it confirms 2. Pick one before recording so the caption matches.
 
 ### 6.3 Meena on the web (log in 9000000002 / 222222 on the laptop)
 
-Her Home before the beats: Done today 2, Billed today ₹0, **Pending ₹2,800 (3 jobs: Dubey ji ₹1,500, Naik ji ₹700, Thomas ji
-₹600)**; **To approve 2** (134 Thomas ji ₹600 by Deepak, 133 Dubey ji ₹1,500 by Salim) with "Confirm all (2)" and a Confirm
+Her Home before the beats: Done today 2, Billed today ₹0, **Pending ₹3,300 (4 jobs: Dubey ji ₹1,500, Naik ji ₹700, Thomas ji
+₹600, Menon ji ₹500 part paid)**; **To approve 2** (134 Thomas ji ₹600 by Deepak, 133 Dubey ji ₹1,500 by Salim) with "Confirm all (2)" and a Confirm
 button each; **Cost requests**: 138 Iyer ji ₹4,500 (Raju), 139 Khan sahab ₹1,800 (Deepak, late), and after R-2, 143 Kohli ji
 ₹3,500 (Raju). Team today: Raju 3 open, Deepak 2, Salim 1. Job cards: New 2 (142 Rathod ji Ecosport, **unassigned**; 141),
 In progress 4, Waiting for parts 3, Completed today 2. Unassigned: 142 (new), 135 Singh ji Bolero (in progress), 137 Joshi ji Pulsar.
@@ -349,8 +349,8 @@ The web design says "Silent here": replies are shown, not spoken.
 **M-9. Insights, Ask and search (beat 12, capture ~25 s, on screen 10 s)**
 - **Say (Ask or the voice panel):** "Is mahine kitna kamaya?" -> "November: billed ₹11,950 across 10 jobs. My cost ₹2,770,
   profit ₹9,180." Then "Is mahine kisne kitne job kiye?" -> "November: most from Deepak, ₹6,600 from 4 jobs."
-  Then "Kiska paisa baaki hai?" -> on Ask "₹2,800 pending, on 3 jobs." with Dubey ji ₹1,500, Naik ji ₹700, Thomas ji ₹600 listed;
-  on the Jobs mic "3 jobs unpaid, ₹2,800 in all."
+  Then "Kiska paisa baaki hai?" -> on Ask "₹3,300 pending, on 4 jobs." with Dubey ji ₹1,500, Naik ji ₹700, Thomas ji ₹600, Menon ji ₹500 listed;
+  on the Jobs mic "4 jobs unpaid, ₹3,300 in all."
 - **Search (typed, 3 s):** in Job cards, "Search name, plate or number": type **Sharma** (4 jobs: 140, 141, 128, 120), **Swift**
   (3 jobs), **brake**, **battery**. Do not search a bare number such as "141": it also matches other jobs.
 - **Point out:** Ask examples on screen: "Is mahine kitna kamaya?", "Is mahine kisne kitne job kiye?", "Kiska paisa baaki hai?",
@@ -369,7 +369,7 @@ The web design says "Silent here": replies are shown, not spoken.
 | Big job, thin margin | Imran, Kapadia ji | ₹7,800 billed, ₹5,400 cost, profit ₹2,400 |
 | No cost said | Imran, Gupta ji (₹1,800), Mehra ji (₹1,100) | paid, no Profit tag |
 | Customer with one job / several | Imran: Gupta ji (one job), Sharma ji and Mehta ji (several) | Mehra ji sounds like Mehta ji: avoid both in one take |
-| Money due | Imran: ₹10,800 on 4 jobs; Meena: ₹2,800 on 3 jobs | **Pending money** card |
+| Money due | Imran: ₹10,800 on 4 jobs; Meena: ₹3,300 on 4 jobs | **Pending money** card |
 | Awaiting the manager's OK | Meena, 133 Dubey ji (₹1,500), 134 Thomas ji (₹600) | **To approve** |
 | Cost requests waiting | Meena, 138 Iyer ji (₹4,500, Raju), 139 Khan sahab (₹1,800, Deepak, late) | **Cost requests**, "Work never waits" |
 | Unassigned jobs | Meena, 142 Rathod ji (new), 135 Singh ji (in progress), 137 Joshi ji (waiting parts) | to assign by voice |
@@ -467,7 +467,7 @@ If a beat will not record, the replacement is a pre-done shot of the same screen
 Imran: Pending money ₹10,800 on 4 jobs before filming; after I-1 and I-6: ₹11,800 on 5 jobs. This month: billed ₹24,550, 13 jobs,
 cost ₹14,900, profit ₹9,650 (before the sequence ₹20,850, 11 jobs, cost ₹13,290, profit ₹7,560). October: billed ₹4,150, 6 jobs,
 cost ₹5,970, loss ₹1,820. Meena: this month billed ₹11,950, 10 jobs, cost ₹2,770, profit ₹9,180; October billed ₹10,950, cost ₹11,600 (loss
-₹650); pending ₹2,800 on 3 jobs; Deepak most jobs (4, ₹6,600). These are the figures at the clock and day of the seed;
+₹650); pending ₹3,300 on 4 jobs; Deepak most jobs (4, ₹6,600). These are the figures at the clock and day of the seed;
 a reseed on another day moves the months.
 
 ## 10. Fallbacks and the edit
@@ -528,15 +528,15 @@ depend on earlier saves by **using a different name from the pool** (section 6.1
 
 ## 13. Data reference: what the seed holds (and what the video changes)
 
-`backend/src/seed.ts` and `seedHistory.ts` build five worlds (the team and four judge kits). Reseed with
-`npm run seed:reset`. The judge kits (Imran 9000010001..4 / 710x, Raju 9000020001..4 / 720x, Meena 9000030001..4 / 730x) get
-the same data in their own shops.
+`backend/src/seed.ts` and `seedHistory.ts` build one world, the team's (Imran, and Meena's shop). Reseed with
+`npm run seed:reset`. Every other login, the judge-kit numbers included, starts empty: the login screen makes a fresh
+account for a number it does not know.
 
 - **Imran (solo, 41 jobs):** history Jun to Oct (jobs 1 to about 25: the October loss), then the staged recent jobs: Mehta ji
   (kitchen wiring, loss, unpaid), Bose ji (two fans, unpaid), Sharma ji (fan regulator, loss), Kapadia ji (inverter and
   battery), Joglekar ji (part paid), **Dalal ji (three tasks, loss)**, Rane ji (advance, ₹5,500 due), Patil ji (estimate, in
   progress), Deshmukh ji (in progress), Mehra ji, Nair ji, Gupta ji, Yadav ji, Rao ji.
-- **Meena's shop (47 jobs, 97 to 143):** history jobs 97 to 116 (Jun to Sep), jobs 117 to 132 confirmed and paid, **133, 134 to
+- **Meena's shop (47 jobs, 97 to 143):** history jobs 97 to 116 (Jun to Sep; Dutta ji has four of them, over four months), jobs 117 to 132 confirmed and paid, **133, 134 to
   approve**, **135 Singh ji Bolero (in progress, unassigned)**, 136 Patel ji (late), **137 Joshi ji (waiting parts, unassigned)**,
   **138 Iyer ji and 139 Khan sahab (cost requests)**, 140 Sharma ji WagonR (Salim), 141 Sharma ji Swift (Raju, new, repeat),
   **142 Rathod ji Ecosport (new, unassigned)**, **143 Kohli ji XUV700 (in progress, Raju)**.

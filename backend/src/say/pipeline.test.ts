@@ -103,7 +103,7 @@ test("'paisa baaki' (P1 item 5): reply 35 for the manager, 33 for a technician, 
   for (const [who, line] of [
     [RAJU, "Only the manager can do this."],
     // three finished jobs with a bill nobody has paid yet count as owed, as on Home and in Hisaab
-    [MEENA, "3 jobs unpaid, ₹2,800 in all."],
+    [MEENA, "4 jobs unpaid, ₹3,300 in all."],
   ] as const) {
     const s = await session(kit, ...who);
     for (const text of lines) assert.equal((await say(s, text)).reply?.en, line, text);

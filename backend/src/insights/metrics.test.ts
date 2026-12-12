@@ -3,7 +3,13 @@ import { after, test } from "node:test";
 import type { Hisaab } from "@kaamkosh/shared/types";
 import type { Db } from "../db.ts";
 import { recomputeJob, workTypeOf } from "../recompute.ts";
-import { IMRAN_OLD_CUSTOMERS, imranOldJobs, type OldJob, shopOldJobs } from "../seedHistory.ts";
+import {
+  giveTo,
+  IMRAN_OLD_CUSTOMERS,
+  imranOldJobs,
+  type OldJob,
+  shopOldJobs,
+} from "../seedHistory.ts";
 import { closeTestDb, IST_NOON, type Kit, makeKit } from "../testkit.ts";
 import { addDays, istDay, istDayStartUtc } from "../time.ts";
 import { addMonths, hisaab, metrics, monthDays } from "./metrics.ts";
@@ -508,12 +514,13 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   assert.equal(res.statusCode, 200);
   const full = JSON.parse(res.body) as Hisaab;
   const h = raw(full);
-  const old = imranOldJobs();
+  const old = giveTo(imranOldJobs(), -1); // four of them are Mehta ji's (-1)
   const recs = [
     ...IMRAN_RECENT,
     ...fromOld(
       old,
-      (j) => (IMRAN_OLD_CUSTOMERS[j.customer] as { name: string }).name,
+      (j) =>
+        j.customer < 0 ? "Mehta ji" : (IMRAN_OLD_CUSTOMERS[j.customer] as { name: string }).name,
       "electrician",
     ),
   ];
@@ -550,16 +557,16 @@ test("W17: Imran's Hisaab on the seeded world equals the count from the seed lis
   assert.deepEqual(
     h.people.rows.map((r) => [r.name, r.jobs, r.value]),
     [
-      ["Saxena ji", 4, 2550],
-      ["Malhotra ji", 3, 3950],
+      ["Mehta ji", 6, 6350],
       ["Chauhan ji", 3, 3050],
+      ["Saxena ji", 3, 2300],
       ["Pandey ji", 3, 1700],
       ["Tiwari ji", 3, 1000],
-      ["Mehta ji", 2, 3250],
+      ["Malhotra ji", 2, 3150],
       ["Bose ji", 2, 2000],
-      ["Bansal ji", 2, 1400],
       ["Yadav ji", 2, 1350],
       ["Sharma ji", 2, 1200],
+      ["Nair ji", 2, 450],
     ],
   );
 });
@@ -591,8 +598,8 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     ],
   );
   assert.deepEqual(h.spent, { value: 2770, kept: 9180 });
-  // Naik ji 700 (marked pending) and two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
-  assert.deepEqual(h.pending, { value: 2800, jobs: 3 });
+  // Naik ji 700 (marked pending), Menon ji 500 (part paid) and two finished jobs with money still due that no payment word marks (the Pending money list counts them too)
+  assert.deepEqual(h.pending, { value: 3300, jobs: 4 });
   assert.deepEqual(h.work_types, [
     { type: "engine_oil", jobs: 3, value: 3800 },
     { type: "clutch_gears", jobs: 1, value: 3600 },

@@ -1,5 +1,5 @@
 // The six-month history of design section 10 (P1 item 10), so Hisaab and the chat have months to count.
-// Run once per world, right after seed.ts has built that world's two shops. Every list is fixed and every choice
+// Run once per world (the default seed is the team's only), right after seed.ts has built that world's two shops. Every list is fixed and every choice
 // comes from one seeded generator, so each world, and every reseed on the same day, gets the same history.
 //
 // Choices (plan open question 3, then the video demo data): Imran's older jobs are 1 to 2 a spell, in nine-day spells
@@ -372,6 +372,22 @@ export function imranOldJobs(): OldJob[] {
   return out.map(withBadJobs);
 }
 
+// Showcase: one customer with four paid jobs spread over five months, so the customer page chart has bars (Imran's
+// Mehta ji, next to his unpaid kitchen job; Meena's shop's Dutta ji). Four of the generated older jobs, the ones nearest
+// these ages in days, go to that customer, so no job is added and no number moves.
+const SPREAD = [70, 105, 140, 172];
+export function giveTo(jobs: OldJob[], customer: number): OldJob[] {
+  const picked = new Set<number>();
+  for (const age of SPREAD) {
+    const free = jobs.filter((j) => !picked.has(j.number));
+    const near = free.reduce((a, b) =>
+      Math.abs(b.daysAgo - age) < Math.abs(a.daysAgo - age) ? b : a,
+    );
+    picked.add(near.number);
+  }
+  return jobs.map((j) => (picked.has(j.number) ? { ...j, customer } : j));
+}
+
 /** The shop's jobs 97 to 116, oldest first, 180 down to 60 days before the seed. Pure. */
 export function shopOldJobs(): OldJob[] {
   const rand = generator(HISTORY_SEED + 1);
@@ -557,12 +573,22 @@ async function seedSoloHistory(q: Db, now: Date, shopId: number): Promise<void> 
       [shopId],
     )
   ).n;
+  const mehta = (
+    await one<{ id: number }>(
+      q,
+      "SELECT id FROM customer WHERE shop_id = $1 AND name = 'Mehta ji'",
+      [shopId],
+    )
+  ).id;
   await addOldJobs(
     q,
     now,
     shopId,
-    jobs.map((j) => ({ ...j, number: j.number + offset })),
-    (j) => ({ c: customers[j.customer] as number, m: null }),
+    giveTo(
+      jobs.map((j) => ({ ...j, number: j.number + offset })),
+      -1,
+    ),
+    (j) => ({ c: j.customer < 0 ? mehta : (customers[j.customer] as number), m: null }),
     () => imran,
     imran,
   );
@@ -598,7 +624,7 @@ async function seedTeamHistory(q: Db, now: Date, shopId: number): Promise<void> 
     q,
     now,
     shopId,
-    shopOldJobs(),
+    giveTo(shopOldJobs(), 0),
     (j) => ({ c: customers[j.customer] as number, m: machines[j.customer] as number }),
     (j) => userId(j.tech as string),
     meena,

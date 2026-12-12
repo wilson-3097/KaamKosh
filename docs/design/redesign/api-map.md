@@ -465,7 +465,7 @@ Changes to existing calls:
 | Salim | (seeded login) | id 4, role `technician`, name_hi सलीम | same shop | same 9 | same as Raju |
 | (Deepak | (seeded login) | id 5, technician | same shop | same 9 | same) |
 
-Four judge kits also exist (`JUDGE_KITS`), each with its own two shops and `no_voice_cap`.
+`JUDGE_KITS` logins are no longer seeded: they hold no data and sign in as any new number does. Only the test suite builds them (`seedIfEmpty(db, now, 5)`).
 
 ---
 

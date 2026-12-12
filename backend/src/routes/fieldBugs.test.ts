@@ -147,21 +147,21 @@ test("payment can be recorded on an open job that has a bill, and reset", async 
   assert.equal((await figs(kit, t, id)).paid, 600);
 });
 
-// kn, bn, ta: draft, needs native review. The rules read only a lone "bill 5000" in kn, bn and ta (the model reads the
+// kn, bn, ta: draft, needs native review. The rules read only a lone "bill 2000" in kn, bn and ta (the model reads the
 // rest), so there the check is that the bill lands on the open job and a longer sentence makes no job.
 const BILL: Record<string, string> = {
-  en: "bill 5000 rupees, parts cost 500",
-  hinglish: "bill 5000 rupaye, parts cost 500",
-  hi: "बिल 5000 रुपये, पार्ट्स खर्चा 500",
-  kn: "ಬಿಲ್ 5000",
-  bn: "বিল 5000",
-  ta: "பில் 5000",
+  en: "bill 2000 rupees, parts cost 500",
+  hinglish: "bill 2000 rupaye, parts cost 500",
+  hi: "बिल 2000 रुपये, पार्ट्स खर्चा 500",
+  kn: "ಬಿಲ್ 2000",
+  bn: "বিল 2000",
+  ta: "பில் 2000",
 };
 const COST = { en: 500, hinglish: 500, hi: 500, kn: 0, bn: 0, ta: 0 } as Record<string, number>;
 const LONG: Record<string, string> = {
-  kn: "ಬಿಲ್ 5000 ರೂಪಾಯಿ, ಪಾರ್ಟ್ಸ್ ಖರ್ಚು 500",
-  bn: "বিল 5000 টাকা, পার্টস খরচ 500",
-  ta: "பில் 5000 ரூபாய், பார்ட்ஸ் செலவு 500",
+  kn: "ಬಿಲ್ 2000 ರೂಪಾಯಿ, ಪಾರ್ಟ್ಸ್ ಖರ್ಚು 500",
+  bn: "বিল 2000 টাকা, পার্টস খরচ 500",
+  ta: "பில் 2000 ரூபாய், பார்ட்ஸ் செலவு 500",
 };
 const GOT_500: Record<string, string> = {
   en: "Got 500",
@@ -181,7 +181,7 @@ for (const lang of Object.keys(BILL)) {
     assert.equal(out.card?.kind, "saved", out.reply?.en);
     assert.equal(await jobCount(kit), jobs, "no job is made");
     const f = await figs(kit, t, id);
-    assert.deepEqual([f.total, f.cost], [5000, COST[lang]]);
+    assert.deepEqual([f.total, f.cost], [2000, COST[lang]]);
     const got = await pageSay(kit, t, id, GOT_500[lang] as string);
     assert.equal(await jobCount(kit), jobs, "money received makes no job");
     // the rules do not read kn and ta received words (the model does): there only the no-new-job rule is checked
@@ -201,9 +201,9 @@ test("voice with an empty job open: the sentence fills that job, never a new one
   const t = await kit.login(...IMRAN);
   const id = await soloJob(kit, t, "naya job Verma ji");
   const jobs = await jobCount(kit);
-  await pageSay(kit, t, id, "bill 5000 rupaye, parts cost 500");
+  await pageSay(kit, t, id, "bill 2000 rupaye, parts cost 500");
   assert.equal(await jobCount(kit), jobs);
-  assert.deepEqual(await figs(kit, t, id), { total: 5000, paid: 0, cost: 500, payment: null });
+  assert.deepEqual(await figs(kit, t, id), { total: 2000, paid: 0, cost: 500, payment: null });
 });
 
 test("voice with a job open still makes a job when it says a new job", async () => {

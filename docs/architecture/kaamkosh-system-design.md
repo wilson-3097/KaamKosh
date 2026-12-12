@@ -8,6 +8,8 @@ The backend is one API with no UI code in it. The installable web app uses it no
 
 **Wilson's decisions, 27 Nov evening.** They override the specs where the two differ.
 
+> Update 12 Dec 2026: the sample data is now the team's world only. Judge-kit logins are not seeded (no data, no account); only the test suite builds kit copies. Read the judge-kit text below as history.
+
 | Decision | What it changes here |
 |---|---|
 | No demo mode. It is a full app | No demo label, no "key not set" or "today's limit reached" line, no visitor copies or their codes, no 14-day cleanup, no Reset, no user switch, no `POST /api/session`, no sample chips, no reviewer's guide in the app, no joining a copy with a code (2, 8, 9, 12) |

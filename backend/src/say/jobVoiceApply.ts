@@ -2,6 +2,7 @@
 // Voice with a job open: what a spoken edit does when it must change only that job (see jobVoice.ts for the words).
 import type { Line } from "@kaamkosh/shared/strings";
 import type { ShopDb } from "../shopdb.ts";
+import { amountSense, type Sense } from "./amountSense.ts";
 import {
   applyAddCost,
   applyCorrectFigure,
@@ -227,6 +228,25 @@ export async function applyJobSpeech(
     return { intent: "update_job", outcome: out, last: out.change ?? undefined, touched: jobId };
   }
   return null;
+}
+
+/** An open-job correction or added part that would make the bill or the cost look wrong beside the job's other figure. */
+export async function senseOfJobSpeech(
+  text: string,
+  jobId: number,
+  shop: ShopDb,
+): Promise<Sense | null> {
+  const c = readCorrection(text);
+  const p = c ? null : readPart(text);
+  if (!c && !p) return null;
+  const j = await shop.summary(jobId);
+  if (c) {
+    const about = await aboutOf(c, jobId, shop);
+    if (about === "amount") return amountSense({ bill: c.value, cost: j.cost });
+    if (about === "cost") return amountSense({ bill: j.total, cost: c.value });
+    return null;
+  }
+  return p ? amountSense({ bill: j.total, cost: j.cost + p.amount }) : null;
 }
 
 /**

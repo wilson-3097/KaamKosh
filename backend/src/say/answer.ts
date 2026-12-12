@@ -26,6 +26,8 @@ export type OpenQuestion = {
   job_id: number | null;
   /** "Naya job banaoon?" or "Usi mein jodoon?": a yes takes the first choice. Else "which?". */
   yes_no: boolean;
+  /** The money question (amountSense.ts): a yes runs the sentence again as it was said, on its own job or none. */
+  confirm?: boolean;
   choices: {
     job_id?: number;
     create?: boolean;
@@ -35,7 +37,7 @@ export type OpenQuestion = {
   }[];
 };
 
-export type Answer = { job_id: number } | { create: true } | "no";
+export type Answer = { job_id: number } | { create: true } | "yes" | "no";
 
 type Choice = Extract<Card, { kind: "question" }>["choices"][number];
 export function questionOf(
@@ -91,6 +93,7 @@ export function answerOf(q: OpenQuestion, text: string): Answer | null {
   // "Nahi" as the whole sentence declines either kind of question. Said to "which job?" it must not go on as an undo
   // of the save made just before it.
   if (whole(NO) || whole(NAHI_ALONE)) return "no";
+  if (q.confirm) return whole(YES) ? "yes" : null;
   if (q.yes_no) return whole(YES) ? pick(q.choices[0]) : null;
   const make = q.choices.find((c) => c.create);
   if (make && /^(naya|nayi|new)( job)?$/i.test(toks.map((t) => t.norm).join(" ")))

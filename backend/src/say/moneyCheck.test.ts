@@ -1,5 +1,5 @@
 // A bill above the parts cost is normal (labour is in it): it saves with no prompt. Only a bill that looks implausible
-// beside the cost (8x or more, or under half) is read back with a "please check" line; a small loss just shows as a loss.
+// beside the cost (8x or more) is read back with a "please check" line; a small loss just shows as a loss.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeTestDb, makeKit } from "../testkit.ts";
@@ -21,19 +21,15 @@ const FINE: [string, string, number, number][] = [
   ["ta", "ஷர்மா ஜி ஃபேன், காயில் 500 செலவு, 1000 வாங்கினேன்", 1000, 500],
   // a small loss (bill between half the cost and the cost) shows as a loss, no prompt
   ["en", "Sharma ji's fan fixed, parts 500, took 300", 300, 500],
+  // 5x is normal labour: no line (the "parts 300, 1500 liye" case)
+  ["hl", "Sharma ji ka fan theek kiya, parts 300 lage, 1500 liye", 1500, 300],
 ];
 const CHECK: [string, string, number, number][] = [
-  ["en", "Sharma ji's fan fixed, parts 500, took 20000", 20000, 500],
-  ["en", "Sharma ji's fan fixed, parts 5000, took 400", 400, 5000],
-  ["hl", "Sharma ji ka fan theek kiya, parts 500 lage, 20000 liye", 20000, 500],
-  ["hl", "Sharma ji ka fan theek kiya, parts 5000 lage, 400 liye", 400, 5000],
-  ["hi", "शर्मा जी का पंखा ठीक किया, पार्ट्स 5000 लगे, 400 लिए", 400, 5000],
-  ["kn", "ಶರ್ಮಾ ಜಿ ಫ್ಯಾನ್, ಕಾಯಿಲ್ 5000 ಖರ್ಚಾಯಿತು, 400 ತೆಗೆದುಕೊಂಡೆ", 400, 5000],
-  ["bn", "শর্মা জির ফ্যান, কয়েল 5000 খরচ হলো, 400 নিয়েছি", 400, 5000],
-  ["ta", "ஷர்மா ஜி ஃபேன், காயில் 5000 செலவு, 400 வாங்கினேன்", 400, 5000],
-  ["kn", "ಶರ್ಮಾ ಜಿ ಫ್ಯಾನ್, ಕಾಯಿಲ್ 500 ಖರ್ಚಾಯಿತು, 20000 ತೆಗೆದುಕೊಂಡೆ", 20000, 500],
-  ["bn", "শর্মা জির ফ্যান, কয়েল 500 খরচ হলো, 20000 নিয়েছি", 20000, 500],
-  ["ta", "ஷர்மா ஜி ஃபேன், காயில் 500 செலவு, 20000 வாங்கினேன்", 20000, 500],
+  ["en", "Sharma ji's fan fixed, parts 500, took 4000", 4000, 500],
+  ["hl", "Sharma ji ka fan theek kiya, parts 500 lage, 4000 liye", 4000, 500],
+  ["kn", "ಶರ್ಮಾ ಜಿ ಫ್ಯಾನ್, ಕಾಯಿಲ್ 500 ಖರ್ಚಾಯಿತು, 4000 ತೆಗೆದುಕೊಂಡೆ", 4000, 500],
+  ["bn", "শর্মা জির ফ্যান, কয়েল 500 খরচ হলো, 4000 নিয়েছি", 4000, 500],
+  ["ta", "ஷர்மா ஜி ஃபேன், காயில் 500 செலவு, 4000 வாங்கினேன்", 4000, 500],
 ];
 
 test("costCheck: the limits", () => {
@@ -42,7 +38,7 @@ test("costCheck: the limits", () => {
   assert.equal(costCheck(250, 500), null); // exactly half: not below it
   assert.ok(costCheck(249, 500));
   assert.equal(costCheck(3999, 500), null); // under 8x
-  assert.ok(costCheck(4000, 500)); // 8x and 3500 more
+  assert.ok(costCheck(4000, 500)); // 8x and 3500 more: the soft band, saved with a line
   assert.equal(costCheck(800, 100), null); // 8x but under ₹1,000 more: small money
   assert.equal(costCheck(5000, 0), null); // no cost said
 });
@@ -97,7 +93,7 @@ test("several costs with a check: the bill and the profit are not restated, each
   const kit = await makeKit();
   const t = await kit.login(...IMRAN);
   const said = await kit.say(t, {
-    text: "Rathi ji ke yahan fan badla, parts 300. MCB lagaya, parts 200. 20000 ka bill.",
+    text: "Rathi ji ke yahan fan badla, parts 300. MCB lagaya, parts 200. 4000 ka bill.",
     hold: "true",
   });
   const w = said.receipt?.warnings.find((x) => x.code === "money_check");
@@ -105,6 +101,6 @@ test("several costs with a check: the bill and the profit are not restated, each
   const en = said.reply?.en ?? "";
   assert.ok(en.endsWith(COST_CHECK_ASK.en), en);
   assert.ok(!/profit|Charged/.test(en), en);
-  assert.equal(en.split("20,000").length - 1, 1, `the bill once: ${en}`);
+  assert.equal(en.split("4,000").length - 1, 1, `the bill once: ${en}`);
   assert.ok(w.text.en.includes("profit"), "the receipt keeps the full text");
 });

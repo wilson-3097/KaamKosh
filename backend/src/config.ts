@@ -56,7 +56,7 @@ export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits
 export const SIGNUP_OTP_DIGITS = 6; // as a seeded login: the app's OTP boxes take six, and logs in with it later
 
 export const VOICE_CAP_PER_USER = 100; // a proposal (design section 9)
-// Daily calls by capped users (judge kits are never counted), so a public login cannot use up the keys the judges
+// Daily calls by capped users (judge-kit logins, now unseeded, were never counted), so a public login cannot use up the keys the judges
 // need. model: one free Groq key is about 100 calls a day and one free Gemini key 500, so 300 leaves the rest of
 // even one key each for the judges.
 export const PROVIDER_DAILY_CAP = { sarvam: 600, model: 1000 };

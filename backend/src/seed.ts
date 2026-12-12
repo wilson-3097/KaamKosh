@@ -1,5 +1,5 @@
-// The sample world of design section 10, built by one function and run five times:
-// once for the team and once for each judge kit, each in shops of its own.
+// The sample world of design section 10: the team's (Imran, Meena's shop). Judge-kit and every other login start
+// empty (sign-in makes an account on first use). `worldCount` above 1 is for tests that need a second world.
 
 import { JUDGE_KITS, type Login, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connect, type Db, isEmpty } from "./db.ts";
@@ -193,6 +193,22 @@ const TEXT: Record<string, { hi: string; en: string }> = {
     hi: "पंखा, गीज़र और स्विच का काम किया",
     en: "Did the fan, geyser and switch",
   },
+  // showcase jobs: a long timeline (Imran's Deshmukh ji, Meena's Patel ji) and a part payment on Menon ji
+  "purani wiring kharab mili": { hi: "पुरानी वायरिंग खराब मिली", en: "Found the old wiring damaged" },
+  "naya cable chahiye": { hi: "नया केबल चाहिए", en: "Needs new cable" },
+  "naya cable": { hi: "नया केबल चाहिए", en: "Needs new cable" },
+  "cable aa gaya, kaam chalu hai": {
+    hi: "केबल आ गया, काम चालू है",
+    en: "Cable arrived, work is in progress",
+  },
+  "compressor aa gaya, kaam chalu hai": {
+    hi: "कंप्रेसर आ गया, काम चालू है",
+    en: "Compressor arrived, work is in progress",
+  },
+  "battery check ki": { hi: "बैटरी चेक की", en: "Checked the battery" },
+  "battery ka order diya": { hi: "बैटरी का ऑर्डर दिया", en: "Ordered the battery" },
+  "compressor ka wait hai": { hi: "कंप्रेसर का इंतज़ार है", en: "Waiting for the compressor" },
+  "saat sau mile": { hi: "सात सौ मिले", en: "700 rupees received" },
   "engine garam ho jaata hai": { hi: "इंजन गरम हो जाता है", en: "The engine overheats" },
   "steering bhaari hai": { hi: "स्टीयरिंग भारी है", en: "The steering is heavy" },
   "XUV700 ka kaam chalu hai": {
@@ -495,8 +511,19 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       kind: "charged",
       status: "completed",
       // job 130 is finished and not yet paid: a loss job with money pending
-      payment: i === 13 ? "pending" : "received",
+      payment: i === 13 ? "pending" : i === 12 ? undefined : "received",
     });
+    // job 129 (Menon ji, 1,200) is part paid: 700 received, 500 still due
+    if (i === 12)
+      ups.push({
+        job: n,
+        by: tech,
+        at: new Date(done.getTime() + 60_000),
+        transcript: "saat sau mile",
+        amount: 700,
+        kind: "payment",
+        payment: "received",
+      });
   }
 
   // Jobs 133 and 134: completed today, awaiting the OK. Stamped at `now` itself so they stay "today" at 00:01.
@@ -639,11 +666,71 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       diagnosis: "gas leak mili",
       status: "in_progress",
     },
+    // Job 136 (Patel ji's AC) has the long timeline: six changes over five days, waiting twice
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(110),
+      transcript: "kaam chalu hai",
+      status: "in_progress",
+    },
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(96),
+      transcript: "compressor ka wait hai",
+      status: "waiting_parts",
+    },
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(72),
+      transcript: "compressor aa gaya, kaam chalu hai",
+      status: "in_progress",
+    },
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(30),
+      transcript: "compressor ka wait hai",
+      status: "waiting_parts",
+    },
+    {
+      job: 136,
+      by: "Deepak",
+      at: hoursAgo(4),
+      transcript: "kaam chalu hai",
+      status: "in_progress",
+    },
     {
       job: 137,
       by: "Salim",
       at: hoursAgo(40),
       transcript: "parts ka wait hai",
+      status: "waiting_parts",
+    },
+    // Job 138 (Iyer ji's i20, with Raju) has a long timeline of its own: five changes, so a technician sees one too
+    { job: 138, by: "Raju", at: hoursAgo(56), transcript: "kaam chalu hai", status: "in_progress" },
+    {
+      job: 138,
+      by: "Raju",
+      at: hoursAgo(48),
+      transcript: "battery check ki",
+      work: "battery check ki",
+    },
+    {
+      job: 138,
+      by: "Raju",
+      at: hoursAgo(30),
+      transcript: "parts ka wait hai",
+      status: "waiting_parts",
+    },
+    {
+      job: 138,
+      by: "Raju",
+      at: hoursAgo(20),
+      transcript: "battery ka order diya",
+      work: "battery ka order diya",
       status: "waiting_parts",
     },
     {
@@ -886,6 +973,35 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
       work: "naye flat ki wiring chalu hai",
       status: "in_progress",
     },
+    // Deshmukh ji's flat has the long timeline: five changes in two days, no bill yet, the last one today
+    {
+      job: first,
+      by: "Imran",
+      at: hoursAgo(38),
+      transcript: "purani wiring kharab mili",
+      diagnosis: "purani wiring kharab mili",
+    },
+    {
+      job: first,
+      by: "Imran",
+      at: hoursAgo(26),
+      transcript: "naya cable chahiye",
+      needs: "naya cable",
+    },
+    {
+      job: first,
+      by: "Imran",
+      at: hoursAgo(12),
+      transcript: "cable aa gaya, kaam chalu hai",
+      status: "in_progress",
+    },
+    {
+      job: first,
+      by: "Imran",
+      at: hoursAgo(2),
+      transcript: "kaam chalu hai",
+      status: "in_progress",
+    },
     {
       job: first + 1,
       by: "Imran",
@@ -948,8 +1064,8 @@ async function seedAll(q: Db, now: Date, worldCount: number): Promise<void> {
   }
 }
 
-/** Seeds all five worlds (or the first `worldCount`: tests seed only the team) in one transaction. False, and nothing written, when the database has data. */
-export async function seedIfEmpty(db: Db, now: Date, worldCount = 5): Promise<boolean> {
+/** Seeds the team world (or the first `worldCount` worlds; tests pass 5 to get judge-kit copies) in one transaction. False, and nothing written, when the database has data. */
+export async function seedIfEmpty(db: Db, now: Date, worldCount = 1): Promise<boolean> {
   if (!(await isEmpty(db))) return false;
   await db.tx(null, (q) => seedAll(q, now, worldCount));
   return true;
@@ -959,7 +1075,7 @@ export async function seedIfEmpty(db: Db, now: Date, worldCount = 5): Promise<bo
 export async function resetAndSeed(db: Db, now: Date): Promise<void> {
   await db.tx(null, async (q) => {
     await clearAll(q);
-    await seedAll(q, now, 5);
+    await seedAll(q, now, 1);
   });
 }
 
@@ -978,7 +1094,7 @@ if (import.meta.main) {
   const db = await connect(url);
   try {
     await resetAndSeed(db, new Date());
-    console.log("Seeded: 5 worlds (the team and 4 judge kits). Every session has ended.");
+    console.log("Seeded: the team world only (Imran, Meena's shop). Every session has ended.");
   } finally {
     await db.close();
   }

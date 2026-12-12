@@ -303,6 +303,8 @@ Each judge gets a kit: three logins on their own copy of the sample data. Judges
 
 ### Shared data
 
+> Update 12 Dec 2026: the sample data is now the team's world only. Judge-kit logins are not seeded (no data, no account); only the test suite builds kit copies. Read the judge-kit text below as history.
+
 - There is one database. It holds five copies of the sample data: the team's, and one per judge kit. Within a copy, everyone logged in as Imran sees the same jobs, as in a real app.
 - The sample data is written once, when the database is empty. Nothing in the app resets it. The team reloads it once, just before submitting, with one command run inside the container: never from the app, and never during judging.
 - Dates are counted from that day, so "due tomorrow" and the late jobs age a little during judging. The deck and the README promise no exact counts on the live link.
