@@ -24,6 +24,7 @@ const BASE = {
   answer: ["info", "circle-help", "19", ["ok"]],
   new_job_q: ["info", "plus", "19", ["no", "yes"]],
   duplicate: ["warning", "triangle-alert", "19", ["no", "yes"]],
+  money_check: ["warning", "triangle-alert", "19", ["no", "yes"]],
   which_job: ["info", "circle-help", "19", []],
   ask: ["info", "message-circle", "19", ["ok", "open_ask"]],
   removed: ["neutral", "undo-2", "19", ["ok"]],
@@ -200,6 +201,7 @@ export function replyId({ response = null, localError = null, team = false, endi
     return "answer";
   }
   if (card?.kind === "question") {
+    if (card.form === "yes_no" && card.about === "money") return "money_check";
     if (card.form === "yes_no")
       return card.choices?.[0]?.create === true ? "new_job_q" : "duplicate";
     return "which_job";
@@ -696,7 +698,7 @@ export function replyLook({
       look.line = t("reply.line.which_job");
     }
     look.rows = rowsOf(id, card, { team, lang, web, meName, now, t });
-  } else if (id === "new_job_q" || id === "duplicate") {
+  } else if (id === "new_job_q" || id === "duplicate" || id === "money_check") {
     look.choice = card.choices?.[0] ?? null;
   } else if (id === "job_closed") {
     // The panel on a job page shows this without a button (web-raju-job141).

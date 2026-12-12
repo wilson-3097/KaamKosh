@@ -158,6 +158,7 @@ export default {
   "reply.title.answer": "উত্তর",
   "reply.title.new_job_q": "নতুন জব?",
   "reply.title.duplicate": "আগে থেকেই খোলা",
+  "reply.title.money_check": "টাকার অঙ্ক দেখুন",
   "reply.title.which_job": "কোন জব?",
   "reply.title.ask": "জিজ্ঞেস করুন",
   "reply.title.removed": "সরানো হয়েছে",

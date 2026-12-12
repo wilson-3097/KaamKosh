@@ -158,6 +158,7 @@ export default {
   "reply.title.answer": "பதில்",
   "reply.title.new_job_q": "புதிய ஜாப்?",
   "reply.title.duplicate": "ஏற்கனவே திறந்துள்ளது",
+  "reply.title.money_check": "தொகைகளைச் சரிபாருங்கள்",
   "reply.title.which_job": "எந்த ஜாப்?",
   "reply.title.ask": "கேளுங்கள்",
   "reply.title.removed": "நீக்கப்பட்டது",

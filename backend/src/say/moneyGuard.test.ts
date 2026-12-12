@@ -7,7 +7,7 @@ import { closeTestDb, type Kit, makeKit } from "../testkit.ts";
 import { check, checkModelOutput } from "./checks.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { SOLO_CTX } from "./fixtures.ts";
-import { moneySaid } from "./moneyGuard.ts";
+import { askOutcome, moneySaid } from "./moneyGuard.ts";
 import { moneyWords } from "./moneyWords.ts";
 import { parse } from "./parser.ts";
 import { placed, withRulesFill } from "./reconcile.ts";
@@ -165,4 +165,32 @@ test("amounts that are not money: plates, phones, counts, times, model numbers",
   // a number taken back is no money; the one said after it is
   assert.deepEqual(values("Verma ji cooler theek kiya, 200 liye, nahi nahi 250 liye"), [250]);
   assert.deepEqual(values("Nair ji switch board, 900 இல்ல 1000 வாங்கினேன்"), [1000]);
+});
+
+test("askOutcome with one reading asks Is this right? and marks the card as a money check", () => {
+  const reading = {
+    lines: [],
+    costs: [
+      { description: "TV", amount: 200 },
+      { description: "fan", amount: 300 },
+    ],
+    bill: 1000,
+    received: 700,
+    text: "bill 1000, received 700, parts 500",
+    title: {
+      en: "Bill ₹1,000 · received ₹700 · parts ₹500",
+      hi: "बिल ₹1,000 · मिले ₹700 · पुर्ज़े ₹500",
+      kn: "ಬಿಲ್ ₹1,000",
+      bn: "বিল ₹1,000",
+      ta: "பில் ₹1,000",
+    },
+  };
+  const out = askOutcome([reading], "TV 200, fan 300, 1000 lene hain, 700 mil gaye", null);
+  assert.equal(out.card.about, "money");
+  assert.equal(out.card.choices.length, 1);
+  for (const l of ["en", "hi", "kn", "bn", "ta"] as const) {
+    const said = out.reply[l] ?? "";
+    assert.ok(!/Which is right|कौन सा सही/.test(said), said);
+    assert.ok(said.includes(reading.title[l]), said);
+  }
 });

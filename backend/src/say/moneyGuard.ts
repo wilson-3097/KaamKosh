@@ -1036,19 +1036,29 @@ export function askOutcome(
     bn: "কোনটা ঠিক?",
     ta: "எது சரி?",
   };
+  const right: Line = {
+    en: "Is this right?",
+    hi: "क्या यह सही है?",
+    kn: "ಇದು ಸರಿಯೇ?",
+    bn: "এটা কি ঠিক?",
+    ta: "இது சரியா?",
+  };
+  // one reading is a yes or no, never "Which is right?"
+  const one = readings.length === 1 ? readings[0] : null;
   const and: Line = { en: "and", hi: "और", kn: "ಮತ್ತು", bn: "আর", ta: "மற்றும்" };
   const these = (l: keyof Line) =>
     items.length > 1 ? `${items.slice(0, -1).join(", ")} ${and[l]} ${items.at(-1)}` : "";
   const reply: Line = {
-    en: `I heard ${list}. ${items.length > 1 ? `Are ${these("en")} your parts cost, or what you charged?` : which.en}`,
-    hi: `${list} सुना। ${items.length > 1 ? `क्या ${these("hi")} आपके पुर्ज़ों का खर्च हैं, या आपका बिल?` : which.hi}`,
-    kn: `${list} ಕೇಳಿಸಿತು. ${items.length > 1 ? `${these("kn")} ನಿಮ್ಮ ಬಿಡಿಭಾಗಗಳ ಖರ್ಚೇ, ಅಥವಾ ನೀವು ಹಾಕಿದ ಬಿಲ್ಲೇ?` : which.kn}`,
-    bn: `${list} শুনলাম। ${items.length > 1 ? `${these("bn")} কি আপনার যন্ত্রাংশের খরচ, নাকি আপনার বিল?` : which.bn}`,
-    ta: `${list} கேட்டது. ${items.length > 1 ? `${these("ta")} உங்கள் பாகங்களின் செலவா, அல்லது நீங்கள் வசூலித்த தொகையா?` : which.ta}`,
+    en: `I heard ${list}. ${items.length > 1 ? `Are ${these("en")} your parts cost, or what you charged?` : one ? `${right.en} ${one.title.en}` : which.en}`,
+    hi: `${list} सुना। ${items.length > 1 ? `क्या ${these("hi")} आपके पुर्ज़ों का खर्च हैं, या आपका बिल?` : one ? `${right.hi} ${one.title.hi}` : which.hi}`,
+    kn: `${list} ಕೇಳಿಸಿತು. ${items.length > 1 ? `${these("kn")} ನಿಮ್ಮ ಬಿಡಿಭಾಗಗಳ ಖರ್ಚೇ, ಅಥವಾ ನೀವು ಹಾಕಿದ ಬಿಲ್ಲೇ?` : one ? `${right.kn} ${one.title.kn}` : which.kn}`,
+    bn: `${list} শুনলাম। ${items.length > 1 ? `${these("bn")} কি আপনার যন্ত্রাংশের খরচ, নাকি আপনার বিল?` : one ? `${right.bn} ${one.title.bn}` : which.bn}`,
+    ta: `${list} கேட்டது. ${items.length > 1 ? `${these("ta")} உங்கள் பாகங்களின் செலவா, அல்லது நீங்கள் வசூலித்த தொகையா?` : one ? `${right.ta} ${one.title.ta}` : which.ta}`,
   };
   return {
     card: {
       kind: "question",
+      about: "money",
       choices: readings.map((r) => ({
         title: r.title.en,
         subtitle: "",
@@ -1059,7 +1069,7 @@ export function askOutcome(
     },
     reply,
     parts: {
-      title: which,
+      title: one ? right : which,
       line: { en: list, hi: list, kn: list, bn: list, ta: list },
     },
   };

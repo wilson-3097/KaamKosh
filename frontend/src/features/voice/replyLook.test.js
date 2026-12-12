@@ -933,3 +933,26 @@ describe("replyLook: the gap cards", () => {
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
 });
+
+describe("money check card", () => {
+  const asMoney = () => {
+    const f = FIXTURES.duplicate;
+    const card = { ...f.response.card, about: "money" };
+    return replyLook({
+      response: { ...f.response, card },
+      lang: "en",
+      team: f.team,
+      platform: "phone",
+      now: FIXTURE_NOW,
+    });
+  };
+  it("a one-choice money question is titled Check the amounts, never Already open", () => {
+    const l = asMoney();
+    expect(l.title).toBe("Check the amounts");
+    expect(l.title).not.toBe("Already open");
+    expect(ids(l)).toEqual(["no", "yes"]);
+  });
+  it("a real duplicate-job question still says Already open", () => {
+    expect(look("duplicate").title).toBe("Already open");
+  });
+});

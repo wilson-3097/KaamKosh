@@ -158,6 +158,7 @@ export default {
   "reply.title.answer": "ಉತ್ತರ",
   "reply.title.new_job_q": "ಹೊಸ ಜಾಬ್?",
   "reply.title.duplicate": "ಈಗಾಗಲೇ ತೆರೆದಿದೆ",
+  "reply.title.money_check": "ಮೊತ್ತಗಳನ್ನು ಪರಿಶೀಲಿಸಿ",
   "reply.title.which_job": "ಯಾವ ಜಾಬ್?",
   "reply.title.ask": "ಕೇಳಿ",
   "reply.title.removed": "ತೆಗೆದಿದೆ",

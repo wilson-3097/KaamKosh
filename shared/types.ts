@@ -315,6 +315,8 @@ export type Card =
     }
   | {
       kind: "question";
+      /** "money": the money guard asks whether one reading of the amounts is right (not a duplicate-job question). */
+      about?: "money";
       choices: {
         title: string;
         subtitle: string;
