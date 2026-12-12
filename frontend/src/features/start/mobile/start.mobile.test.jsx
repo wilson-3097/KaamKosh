@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // The phone sign-in and sign-up pages on the mock world and a stubbed session.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Fragment, StrictMode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setAdapter, setMockDelay } from "@/api";
@@ -41,27 +42,30 @@ function Where() {
   return null;
 }
 
-function show(entry, { lang = "en" } = {}) {
+function show(entry, { lang = "en", strict = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrap = strict ? StrictMode : Fragment;
   return render(
-    <QueryClientProvider client={client}>
-      <LanguageProvider initial={lang}>
-        <MemoryRouter initialEntries={[entry]}>
-          <Routes>
-            <Route path="/language" element={<MobileLanguage />} />
-            <Route path="/login" element={<MobileLogin />} />
-            <Route path="/login/otp" element={<MobileOtp />} />
-            <Route path="/signup" element={<MobileSignupName />} />
-            <Route path="/signup/otp" element={<MobileSignupOtp />} />
-            <Route path="/signup/team" element={<MobileSignupKind />} />
-            <Route path="/jobs" element={<p>jobs page</p>} />
-            <Route path="/home" element={<p>home page</p>} />
-            <Route path="/jobs/7" element={<p>back here</p>} />
-          </Routes>
-          <Where />
-        </MemoryRouter>
-      </LanguageProvider>
-    </QueryClientProvider>,
+    <Wrap>
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial={lang}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Routes>
+              <Route path="/language" element={<MobileLanguage />} />
+              <Route path="/login" element={<MobileLogin />} />
+              <Route path="/login/otp" element={<MobileOtp />} />
+              <Route path="/signup" element={<MobileSignupName />} />
+              <Route path="/signup/otp" element={<MobileSignupOtp />} />
+              <Route path="/signup/team" element={<MobileSignupKind />} />
+              <Route path="/jobs" element={<p>jobs page</p>} />
+              <Route path="/home" element={<p>home page</p>} />
+              <Route path="/jobs/7" element={<p>back here</p>} />
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>
+    </Wrap>,
   );
 }
 
@@ -141,9 +145,12 @@ describe("MobileOtp", () => {
     expect(here.path).toBe("/login");
   });
 
-  it("fills the boxes from the server's reply and signs in on Sign in, going to Home (not the last page)", async () => {
+  it("fills the boxes from the server's reply to a tap on Resend and signs in on Sign in, going to Home (not the last page)", async () => {
     session.login.mockResolvedValue({ user: { role: "solo" } });
     show(entry);
+    // opened at the code step: nothing was asked, Resend is open at once
+    expect(values()).toEqual(["", "", "", "", "", ""]);
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
     await waitFor(() => expect(values()).toEqual(["1", "1", "1", "1", "1", "1"]));
     expect(session.login).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -250,6 +257,97 @@ describe("MobileOtp", () => {
   });
 });
 
+describe("Mobile login with a code sent by SMS", () => {
+  const SENT = { sent: true, resend_after_s: 60, expires_in_s: 300 };
+  const getCode = (mobile = "9123456789") => {
+    fireEvent.change(screen.getByPlaceholderText("10 digits"), { target: { value: mobile } });
+    fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+  };
+
+  it("leaves the boxes empty, shows the SMS line with the number and the sender", async () => {
+    adapt({ loginOtp: () => SENT });
+    show("/login");
+    getCode();
+    expect(await screen.findByText("We sent a code by SMS to +91 91234 56789")).toBeTruthy();
+    expect(screen.getByText("The SMS comes through a messaging provider.")).toBeTruthy();
+    expect(values()).toEqual(["", "", "", "", "", ""]);
+    expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe("Resend in 1:00");
+  });
+
+  it("one tap is one call in StrictMode; opening the code step asks nothing", async () => {
+    const asked = vi.fn(() => SENT);
+    adapt({ loginOtp: asked });
+    show("/login", { strict: true });
+    getCode();
+    await screen.findByText(/We sent a code by SMS/);
+    expect(asked).toHaveBeenCalledTimes(1);
+    cleanup();
+    asked.mockClear();
+    show({ pathname: "/login/otp", state: { mobile: "9000000001" } }, { strict: true });
+    await screen.findByLabelText("Code digit 1");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("counts down from the reply's wait, and Resend asks once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const asked = vi.fn(() => ({ ...SENT, resend_after_s: 40 }));
+      adapt({ loginOtp: asked });
+      show("/login");
+      getCode();
+      await screen.findByText(/We sent a code by SMS/);
+      const resend = () => screen.getByRole("button", { name: /^Resend/ });
+      expect(resend().textContent).toBe("Resend in 0:40");
+      for (let i = 0; i < 40; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(resend().textContent).toBe("Resend code");
+      fireEvent.click(resend());
+      await waitFor(() => expect(resend().textContent).toBe("Resend in 0:40"));
+      expect(asked).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts a created account in English", async () => {
+    adapt({ loginOtp: () => SENT });
+    session.login.mockResolvedValue({ created: true, role: "solo" });
+    show("/login", { lang: "hi" });
+    fireEvent.change(screen.getByPlaceholderText("10 अंक"), { target: { value: "9123456789" } });
+    fireEvent.click(screen.getByRole("button", { name: "कोड पाएँ" }));
+    await screen.findByText(/हमने/);
+    fireEvent.change(screen.getAllByLabelText(/^कोड का अंक/)[0], { target: { value: "482915" } });
+    expect(await screen.findByText("Signed in")).toBeTruthy();
+  });
+
+  it.each([
+    ["otp_cap", "Too many codes today. Try again tomorrow."],
+    ["otp_failed", "Could not send the SMS. Try again in a minute."],
+    ["slow_down", "Wait a minute and try again."],
+  ])("a refused send (%s) says its words", async (code, words) => {
+    adapt({ loginOtp: () => Promise.reject(apiError(code)) });
+    show("/login");
+    getCode();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByText("Type your 6 digit code.")).toBeNull();
+  });
+
+  it.each([
+    ["bad_login", "Wrong code. Check it and try again."],
+    ["otp_expired", "This code has expired. Ask for a new one."],
+    ["otp_cap", "Too many codes today. Try again tomorrow."],
+    ["otp_failed", "Could not send the SMS. Try again in a minute."],
+  ])("a login refused with %s says its words", async (code, words) => {
+    adapt({ loginOtp: () => SENT });
+    session.login.mockRejectedValue(apiError(code));
+    show("/login");
+    getCode();
+    await screen.findByText(/We sent a code by SMS/);
+    typeCode("111111");
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+});
+
 describe("Mobile sign-up", () => {
   afterEach(() => vi.restoreAllMocks());
   const base = { name: "Asha", shop: "Asha Works", card: "solo", code: "", mobile: "" };
@@ -344,6 +442,56 @@ describe("Mobile sign-up", () => {
     await waitFor(() => expect(seen.length).toBe(1));
     expect(seen.at(0)).not.toHaveProperty("shop_name");
     await waitFor(() => expect(session.adopt).toHaveBeenCalled());
+  });
+
+  describe("with a code sent by SMS", () => {
+    const SENT = { sent: true, resend_after_s: 60, expires_in_s: 300 };
+    const sms = async () => {
+      const signup = vi.spyOn(api, "signup").mockResolvedValue(SENT);
+      await sendCode(base);
+      return signup;
+    };
+
+    it("leaves the boxes empty and counts down to Resend", async () => {
+      await sms();
+      expect(values()).toEqual(["", "", "", "", "", ""]);
+      expect(screen.getByText("We sent a code by SMS to +91 91111 11111")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe("Resend in 1:00");
+    });
+
+    it("a refused resend with a wait keeps Resend closed for that wait", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const signup = await sms();
+        for (let i = 0; i < 60; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+        signup.mockRejectedValue(Object.assign(apiError("slow_down"), { retryAfter: 120 }));
+        fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+        await waitFor(() =>
+          expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe(
+            "Resend in 2:00",
+          ),
+        );
+        expect(screen.getByRole("button", { name: /^Resend/ }).disabled).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("a wrong code says wrong code and tries no login", async () => {
+      const login = vi.spyOn(api, "login").mockResolvedValue(ok);
+      vi.spyOn(api, "signupVerify").mockRejectedValue(apiError("bad_login"));
+      await sms();
+      typeCode("123456");
+      expect(await screen.findByText("Wrong OTP. Please try again.")).toBeTruthy();
+      expect(login).not.toHaveBeenCalled();
+    });
+
+    it("an expired code says so", async () => {
+      vi.spyOn(api, "signupVerify").mockRejectedValue(apiError("otp_expired"));
+      await sms();
+      typeCode("123456");
+      expect(await screen.findByText("This code has expired. Ask for a new one.")).toBeTruthy();
+    });
   });
 
   it("a taken number gets its own line and a way to log in", async () => {

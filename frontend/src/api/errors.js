@@ -5,6 +5,7 @@ export const STATUS_OF = {
   bad_request: 400,
   no_session: 401,
   bad_login: 401,
+  otp_expired: 401,
   not_allowed: 403,
   not_found: 404,
   bad_team_code: 404,
@@ -12,7 +13,9 @@ export const STATUS_OF = {
   mobile_taken: 409,
   too_large: 413,
   slow_down: 429,
+  otp_cap: 429,
   server_error: 500,
+  otp_failed: 503,
   network: 0,
 };
 

@@ -1,5 +1,6 @@
 // The process entry. The only file besides the seed script that touches process.env, the real clock and the real fetch.
 import { buildApp } from "./app.ts";
+import { otpConfigProblem } from "./config.ts";
 import { connect, purgeOld } from "./db.ts";
 import { backends, unknownInOrder } from "./llm.ts";
 import { sweepHeld } from "./say/pipeline.ts";
@@ -8,6 +9,12 @@ import { seedIfEmpty } from "./seed.ts";
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("DATABASE_URL is not set. Copy .env.example to .env, or run `docker compose up`.");
+  process.exit(1);
+}
+
+const otpProblem = otpConfigProblem(process.env);
+if (otpProblem) {
+  console.error(otpProblem);
   process.exit(1);
 }
 

@@ -5,6 +5,7 @@ import type { SayResponse } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app.ts";
 import { clearAll, connectTest, type Db } from "./db.ts";
+import type { OtpProvider } from "./otp/provider.ts";
 import { seedIfEmpty } from "./seed.ts";
 import type { Audio } from "./stt.ts";
 
@@ -62,7 +63,12 @@ function multipart(fields: Record<string, string>, audio?: Audio): { body: Buffe
 }
 
 export async function makeKit(
-  opts: { at?: string; env?: Record<string, string>; seed?: boolean | "all" } = {},
+  opts: {
+    at?: string;
+    env?: Record<string, string>;
+    seed?: boolean | "all";
+    otp?: OtpProvider;
+  } = {},
 ): Promise<Kit> {
   const db = await testDb();
   await clearAll(db);
@@ -85,6 +91,7 @@ export async function makeKit(
     now,
     env: { SIGNUP_OTP_IN_REPLY: "true", ...opts.env },
     fetch: fakeFetch,
+    ...(opts.otp ? { otp: opts.otp } : {}),
   });
   await app.ready();
 

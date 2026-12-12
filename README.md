@@ -246,19 +246,19 @@ sequenceDiagram
 
 All measured from this repository (`npm run check`, and counts of the files named).
 
-| What                                         | Number                                                                                                                 |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| What                                         | Number                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Tests passing in `npm test`                  | **over 4,270** (backend 1,704, frontend 2,538, shared 3, infra 29 at the last full run); 9 more backend tests need a real Postgres and run in CI |
-| Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                             |
-| Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                      |
-| Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                 |
-| Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                      |
-| Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                   |
-| Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                      |
-| API routes                                   | **37**                                                                                                                 |
-| Roles                                        | **3** (solo owner, manager, technician)                                                                                |
-| Source lines                                 | **about 160,000** (frontend 98.7k, backend 59.5k, infra 2.1k, shared 1.3k), tests included                             |
-| Tracked files                                | **890+**                                                                                                               |
+| Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                                                       |
+| Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                                                |
+| Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                                           |
+| Number-word phrases                          | **471** (Kannada, Bengali, Tamil)                                                                                                                |
+| Golden set (Hindi, Hinglish, English, Indic) | **474** sentences, held by a ratchet: a pass may never become a fail                                                                             |
+| Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                                                |
+| API routes                                   | **37**                                                                                                                                           |
+| Roles                                        | **3** (solo owner, manager, technician)                                                                                                          |
+| Source lines                                 | **about 160,000** (frontend 98.7k, backend 59.5k, infra 2.1k, shared 1.3k), tests included                                                       |
+| Tracked files                                | **890+**                                                                                                                                         |
 
 ## Using it well
 
@@ -317,6 +317,8 @@ Open the app and sign up with **any 10-digit mobile number** (or use the [demo l
 
 Codes are 6 digits. Outside production the codes are shown by default. The live demo link and `docker compose` set `SHOW_OTP=true` explicitly. A production server with `SHOW_OTP` unset (or `false`) hides them: `/api/login/otp` answers 404 and sign-up answers `{ sent: true }`. The code is not logged anywhere, so a real launch needs an SMS sender first. `SIGNUP_OTP_IN_REPLY=false` hides it on the sign-up screen alone.
 
+Real codes by SMS are off unless `OTP_PROVIDER=messagecentral` or `twilio` is set; the 17 published demo and judge numbers keep their fixed codes either way. How to switch it on is in `infra/gcp/README.md`.
+
 A fresh account starts empty. Locally, `npm run seed:reset` wipes the database and loads the sample shops.
 
 ## Run it locally
@@ -335,13 +337,14 @@ VITE_API=mock npm run dev:frontend   # the app alone, answered by an in-browser 
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)                                                                                                       |
 | `SARVAM_API_KEY`                                            | Speech to text. Empty: Groq's Whisper hears (needs `LLM_API_KEY`); neither: the mic falls back to the browser's own speech, or hides, and typing still works |
-| `ELEVENLABS_API_KEY`                                        | Read-aloud in a natural voice (and the speech-to-text backup). Empty: Sarvam speaks, or the device's own voice |
-| `STT_PROVIDER_ORDER`, `TTS_PROVIDER_ORDER`                  | Optional. Which speech provider is tried first (defaults: Sarvam hears, ElevenLabs speaks) |
+| `ELEVENLABS_API_KEY`                                        | Read-aloud in a natural voice (and the speech-to-text backup). Empty: Sarvam speaks, or the device's own voice                                               |
+| `STT_PROVIDER_ORDER`, `TTS_PROVIDER_ORDER`                  | Optional. Which speech provider is tried first (defaults: Sarvam hears, ElevenLabs speaks)                                                                   |
 | `WHISPER_MODEL`                                             | Optional. Overrides the Whisper backup model                                                                                                                 |
 | `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone                                                                                            |
 | `LLM_ORDER`                                                 | Optional. Narrows or reorders the providers (the live link uses `groq,gemini`)                                                                               |
 | `UPI_ID`                                                    | Adds a UPI pay link to bills and reminders                                                                                                                   |
 | `LIVE_URL`                                                  | Base of the Work Passport link                                                                                                                               |
+| `OTP_PROVIDER`                                              | Optional. `messagecentral` or `twilio` sends a real SMS code (needs credentials, see `infra/gcp/README.md`). Unset: the pretend OTP above                    |
 | `SHOW_OTP`, `SIGNUP_OTP_IN_REPLY`                           | `true` shows the pretend OTP, `false` hides it. Unset: shown unless `NODE_ENV=production` (see above)                                                        |
 | `API_BIND`, `WEB_PORT`, `API_PORT`, `DB_PORT`               | Network exposure and the host ports (defaults 127.0.0.1, 8080, 8081, 5442)                                                                                   |
 

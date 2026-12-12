@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Fragment, StrictMode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setMockDelay } from "@/api";
@@ -29,24 +31,27 @@ function Where() {
   return <output data-testid="where">{location.pathname}</output>;
 }
 
-function show(path, { lang = "en", state } = {}) {
+function show(path, { lang = "en", state, strict = false } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Wrap = strict ? StrictMode : Fragment;
   return render(
-    <QueryClientProvider client={client}>
-      <LanguageProvider initial={lang}>
-        <MemoryRouter initialEntries={[{ pathname: path, state }]}>
-          <Routes>
-            <Route path="/login" element={<WebLogin />} />
-            <Route path="/language" element={<WebLanguage />} />
-            <Route path="/signup" element={<WebSignup step={1} />} />
-            <Route path="/signup/team" element={<WebSignup step={2} />} />
-            <Route path="/signup/otp" element={<WebSignup step={3} />} />
-            <Route path="*" element={null} />
-          </Routes>
-          <Where />
-        </MemoryRouter>
-      </LanguageProvider>
-    </QueryClientProvider>,
+    <Wrap>
+      <QueryClientProvider client={client}>
+        <LanguageProvider initial={lang}>
+          <MemoryRouter initialEntries={[{ pathname: path, state }]}>
+            <Routes>
+              <Route path="/login" element={<WebLogin />} />
+              <Route path="/language" element={<WebLanguage />} />
+              <Route path="/signup" element={<WebSignup step={1} />} />
+              <Route path="/signup/team" element={<WebSignup step={2} />} />
+              <Route path="/signup/otp" element={<WebSignup step={3} />} />
+              <Route path="*" element={null} />
+            </Routes>
+            <Where />
+          </MemoryRouter>
+        </LanguageProvider>
+      </QueryClientProvider>
+    </Wrap>,
   );
 }
 
@@ -179,6 +184,9 @@ describe("WebLogin", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
+    // opening the code step asks nothing: the person taps Resend (open at once) to have the code asked for
+    expect(screen.queryByLabelText("Code digit 1").value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
     await waitFor(() => expect(digit(6).value).toBe("3"));
   });
 
@@ -435,5 +443,230 @@ describe("WebSignup", () => {
   it("speaks Hindi", () => {
     show("/signup", { lang: "hi" });
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("अपनी job book शुरू कीजिए।");
+  });
+});
+
+const SENT = { sent: true, resend_after_s: 60, expires_in_s: 300 };
+const boxes = () => screen.getAllByLabelText(/^Code digit/).map((box) => box.value);
+
+describe("WebLogin with a code sent by SMS", () => {
+  it("leaves the boxes empty, says where the SMS went and names the sender", async () => {
+    vi.spyOn(api, "loginOtp").mockResolvedValue(SENT);
+    show("/login");
+    toCode("9123456789");
+    expect(await screen.findByText("We sent a code by SMS to +91 91234 56789")).toBeTruthy();
+    expect(boxes()).toEqual(["", "", "", "", "", ""]);
+    expect(boxes().join("")).not.toContain("undefined");
+    expect(screen.getByText("The SMS comes through a messaging provider.")).toBeTruthy();
+    expect(screen.queryByText(/Code filled in/)).toBeNull();
+    expect(session.login).not.toHaveBeenCalled();
+    typeCode("482915");
+    await waitFor(() => expect(session.login).toHaveBeenCalledWith("9123456789", "482915"));
+  });
+
+  it("one tap on Get code is one call, even in StrictMode, and a re-render asks nothing", async () => {
+    const ask = vi.spyOn(api, "loginOtp").mockResolvedValue(SENT);
+    show("/login", { strict: true });
+    toCode();
+    await screen.findByText(/We sent a code by SMS/);
+    expect(ask).toHaveBeenCalledTimes(1);
+    fireEvent.change(digit(1), { target: { value: "4" } });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("opening at the code step, in StrictMode, asks nothing", async () => {
+    const ask = vi.spyOn(api, "loginOtp").mockResolvedValue(SENT);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <LanguageProvider initial="en">
+            <MemoryRouter
+              initialEntries={[{ pathname: "/login/otp", state: { mobile: "9000000003" } }]}
+            >
+              <WebLogin atCode />
+            </MemoryRouter>
+          </LanguageProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    await screen.findByLabelText("Code digit 1");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("a double tap on Get code and a tap on Resend are one call each", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const ask = vi.spyOn(api, "loginOtp").mockResolvedValue({ ...SENT, resend_after_s: 45 });
+      show("/login", { strict: true });
+      type("Mobile number", "9123456789");
+      const get = screen.getByRole("button", { name: "Get code" });
+      fireEvent.click(get);
+      fireEvent.click(get);
+      await screen.findByText(/We sent a code by SMS/);
+      expect(ask).toHaveBeenCalledTimes(1);
+      const resend = () => screen.getByRole("button", { name: /^Resend/ });
+      expect(resend().textContent).toBe("Resend in 0:45");
+      for (let i = 0; i < 45; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(resend().textContent).toBe("Resend code");
+      fireEvent.click(resend());
+      fireEvent.click(resend());
+      await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(resend().textContent).toBe("Resend in 0:45"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("counts down from 30 when the reply gives no wait", async () => {
+    vi.spyOn(api, "loginOtp").mockResolvedValue({ sent: true });
+    show("/login");
+    toCode();
+    await screen.findByText(/We sent a code by SMS/);
+    expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe("Resend in 0:30");
+  });
+
+  it("starts a number the SMS just proved in English", async () => {
+    vi.spyOn(api, "loginOtp").mockResolvedValue(SENT);
+    session.login = vi.fn().mockResolvedValue({ created: true, role: "solo" });
+    show("/login", { lang: "hi" });
+    type("मोबाइल नंबर", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "कोड पाएँ" }));
+    await screen.findByText(/हमने/);
+    fireEvent.change(screen.getAllByLabelText(/^कोड का अंक/)[0], { target: { value: "482915" } });
+    expect(await screen.findByText("Signed in")).toBeTruthy();
+  });
+
+  it.each([
+    ["slow_down", { retryAfter: 600 }, "Wait 10 minutes and try again."],
+    ["slow_down", {}, "Wait a minute and try again."],
+    ["otp_cap", {}, "Too many codes today. Try again tomorrow."],
+    ["otp_failed", {}, "Could not send the SMS. Try again in a minute."],
+  ])("a refused send (%s) says so in its own words", async (code, extra, words) => {
+    vi.spyOn(api, "loginOtp").mockRejectedValue(Object.assign(fail(code), extra));
+    show("/login");
+    toCode();
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+    expect(screen.queryByText("Type your 6 digit code.")).toBeNull();
+    expect(digit(1).getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it.each([
+    ["bad_login", "Wrong code. Check it and try again."],
+    ["otp_expired", "This code has expired. Ask for a new one."],
+    ["otp_cap", "Too many codes today. Try again tomorrow."],
+    ["otp_failed", "Could not send the SMS. Try again in a minute."],
+    ["slow_down", "Wait a minute and try again."],
+  ])("a login refused with %s says its words", async (code, words) => {
+    vi.spyOn(api, "loginOtp").mockResolvedValue(SENT);
+    session.login = vi.fn().mockRejectedValue(fail(code));
+    show("/login");
+    toCode();
+    await screen.findByText(/We sent a code by SMS/);
+    typeCode("111111");
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+  });
+});
+
+describe("WebSignup with a code sent by SMS", () => {
+  const base = { name: "Ravi", shop: "Ravi Electricals", card: "solo", code: "", mobile: "" };
+  const ok = { token: "t", features: [], shop: null };
+  const sendSms = async (reply = SENT) => {
+    const signup = vi.spyOn(api, "signup").mockResolvedValue(reply);
+    show("/signup/otp", { state: base, strict: true });
+    type("Mobile number", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await screen.findByLabelText("Code digit 1");
+    return signup;
+  };
+
+  it("leaves the boxes empty, says the SMS went and counts down to Resend", async () => {
+    const signup = await sendSms();
+    expect(signup).toHaveBeenCalledTimes(1);
+    expect(boxes()).toEqual(["", "", "", "", "", ""]);
+    expect(screen.getByText("We sent a code by SMS to +91 91234 56789")).toBeTruthy();
+    expect(screen.getByText("The SMS comes through a messaging provider.")).toBeTruthy();
+    const resend = screen.getByRole("button", { name: /^Resend/ });
+    expect(resend.textContent).toBe("Resend in 1:00");
+    expect(resend.disabled).toBe(true);
+  });
+
+  it("Resend opens after the wait and one tap is one call", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const signup = await sendSms({ ...SENT, resend_after_s: 30 });
+      for (let i = 0; i < 30; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+      const resend = screen.getByRole("button", { name: "Resend code" });
+      expect(resend.disabled).toBe(false);
+      fireEvent.click(resend);
+      await waitFor(() => expect(signup).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe("Resend in 0:30"),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a wrong code says wrong code and does not try a login", async () => {
+    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_login"));
+    const login = vi.spyOn(api, "login").mockResolvedValue(ok);
+    await sendSms();
+    fireEvent.change(digit(1), { target: { value: "123456" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Wrong OTP. Please try again.");
+    expect(login).not.toHaveBeenCalled();
+    expect(session.adopt).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Start again" })).toBeNull();
+  });
+
+  it("an expired code says so", async () => {
+    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("otp_expired"));
+    await sendSms();
+    fireEvent.change(digit(1), { target: { value: "123456" } });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "This code has expired. Ask for a new one.",
+    );
+  });
+
+  it("a refused resend with a wait keeps Resend closed for that wait", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const signup = await sendSms({ ...SENT, resend_after_s: 30 });
+      for (let i = 0; i < 30; i++) await act(() => vi.advanceTimersByTimeAsync(1000));
+      signup.mockRejectedValue(Object.assign(fail("slow_down"), { retryAfter: 120 }));
+      fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /^Resend/ }).textContent).toBe("Resend in 2:00"),
+      );
+      expect(screen.getByRole("button", { name: /^Resend/ }).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a shown code still falls back to a login on bad_login", async () => {
+    vi.spyOn(api, "signupVerify").mockRejectedValue(fail("bad_login"));
+    const login = vi.spyOn(api, "login").mockResolvedValue(ok);
+    vi.spyOn(api, "signup").mockResolvedValue({ otp: "482731" });
+    show("/signup/otp", { state: base });
+    type("Mobile number", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await screen.findByLabelText("Code digit 6");
+    expect(screen.getByRole("button", { name: "Resend code" }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Create job book" }));
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith({ mobile: "9123456789", otp: "482731" }),
+    );
+  });
+
+  it("a refused send says why", async () => {
+    vi.spyOn(api, "signup").mockRejectedValue(fail("otp_cap"));
+    show("/signup/otp", { state: base });
+    type("Mobile number", "9123456789");
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Too many codes today. Try again tomorrow.",
+    );
   });
 });

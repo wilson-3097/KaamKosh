@@ -9,6 +9,7 @@ import { FEATURES, LIMITS, MAX_AUDIO_BYTES } from "./config.ts";
 import type { Db } from "./db.ts";
 import { ApiException, textOk } from "./errors.ts";
 import { modeFor } from "./mode.ts";
+import type { OtpProvider } from "./otp/provider.ts";
 import { registerAsk } from "./routes/ask.ts";
 import { registerAssist } from "./routes/assist.ts";
 import { limiterOf, registerAuth } from "./routes/auth.ts";
@@ -47,6 +48,8 @@ export type Deps = {
   fetch: typeof fetch;
   /** The upstream speech socket (the live words); the built-in WebSocket when absent. A test passes a fake. */
   openSocket?: OpenSocket;
+  /** The SMS provider; a test passes a fake. Absent: built from the env when OTP_PROVIDER is a real one. */
+  otp?: OtpProvider;
 };
 
 const VERSION: string = (

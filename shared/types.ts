@@ -57,13 +57,20 @@ export type Me = {
   features: Feature[];
 };
 export type LoginRequest = { mobile: string; otp: string };
-export type LoginResponse = Me & { token: string };
+export type LoginResponse = Me & { token: string; created?: true };
 
 /** POST /api/signup (P1 item 9, J3): mobile is read like LoginRequest.mobile. 409 mobile_taken if it has an account. */
 export type SignupRequest = { name: string; mobile: string };
 /** The test OTP, shown on the OTP step (J4) and labelled as pretend. It stays the account's OTP for later logins. */
 /** The sign-up code is not in the reply: it goes to the person by the server's channel (today the server log). */
-export type SignupResponse = { sent: true } | { otp: string };
+export type SignupResponse =
+  | { sent: true; resend_after_s?: number; expires_in_s?: number }
+  | { otp: string };
+/** POST /api/login/otp. With the demo provider the stored code comes back (`otp`; `created` when the call made the
+ * account). With a real SMS provider the code goes to the phone and only `sent` comes back. */
+export type LoginOtpResponse =
+  | { otp: string; name: string; role: "manager" | "technician" | "solo"; created?: true }
+  | { sent: true; resend_after_s: number; expires_in_s: number };
 /** POST /api/signup/verify (J4 and J5). Answers LoginResponse, so the app skips a second login. A wrong or expired
  * OTP: 401 bad_login. kind "team" with a team_code joins the shop with that code as a technician (no such code: 404
  * bad_team_code); with no team_code (or an empty one) it starts a new team, and the person is its manager, with a
@@ -541,6 +548,9 @@ export type ApiError = {
     | "server_error"
     | "mobile_taken" // 409, sign-up with a number that has an account
     | "bad_team_code" // 404, sign-up with a team code no team has
+    | "otp_expired" // 401, no open code for the number, or the code ran out
+    | "otp_cap" // 429, too many SMS codes today (the app's cap, a number's cap or the provider's)
+    | "otp_failed" // 503, the SMS provider could not be reached
     | "not_allowed"; // 403, a technician asks for Hisaab or the chat (P1 items 10 and 11)
 };
 

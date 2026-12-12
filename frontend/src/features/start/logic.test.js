@@ -21,6 +21,9 @@ describe("errorKey", () => {
   it.each([
     ["bad_login", "start.wrongOtp"],
     ["slow_down", "start.slowDown"],
+    ["otp_expired", "start.codeExpired"],
+    ["otp_cap", "start.otpCap"],
+    ["otp_failed", "start.smsFailed"],
     ["mobile_taken", "start.taken"],
     ["bad_team_code", "start.wrongTeamCode"],
     ["bad_request", "start.badNumber"],
@@ -84,6 +87,46 @@ describe("verifySignup", () => {
       words: { key: "start.wrongTeamCode" },
     });
     expect(api.login).not.toHaveBeenCalled();
+  });
+
+  it("a hidden code: bad_login is a wrong code and no login is tried", async () => {
+    const api = apiWith(
+      async () => {
+        throw failure("bad_login");
+      },
+      async () => ({ token: "from-login" }),
+    );
+    expect(await verifySignup(api, form, { shown: false })).toEqual({
+      ok: false,
+      words: { key: "start.wrongOtp" },
+    });
+    expect(api.login).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["otp_expired", "start.codeExpired"],
+    ["otp_cap", "start.otpCap"],
+    ["otp_failed", "start.smsFailed"],
+  ])("says %s with its own words, whether the code was shown or not", async (code, key) => {
+    for (const shown of [true, false]) {
+      const api = apiWith(async () => {
+        throw failure(code);
+      });
+      expect(await verifySignup(api, form, { shown })).toEqual({ ok: false, words: { key } });
+      expect(api.login).not.toHaveBeenCalled();
+    }
+  });
+
+  it("a shown code: an SMS service failure of the fallback login is shown as itself", async () => {
+    const api = apiWith(
+      async () => {
+        throw failure("bad_login");
+      },
+      async () => {
+        throw failure("otp_failed");
+      },
+    );
+    expect(await verifySignup(api, form)).toEqual({ ok: false, words: { key: "start.smsFailed" } });
   });
 
   it("falls back to a login when the account was already opened", async () => {

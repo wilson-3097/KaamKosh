@@ -196,7 +196,7 @@ export async function connectTest(): Promise<Db> {
 }
 
 const TABLES =
-  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, signup_pending';
+  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, signup_pending, otp_request';
 
 /** Deletes every row of every table and restarts the ids. Used by the reseed and by tests. */
 export async function clearAll(db: Db): Promise<void> {
@@ -223,6 +223,7 @@ export async function purgeOld(db: Db, now: Date): Promise<void> {
     ago(SESSION_IDLE_DAYS),
     ago(SESSION_MAX_DAYS),
   ]);
+  await db.query("DELETE FROM otp_request WHERE created_at < $1", [ago(2)]);
   await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
     new Date(now.getTime() - SIGNUP_OTP_MS).toISOString(),
   ]);

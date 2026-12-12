@@ -162,7 +162,11 @@ export const api = {
   health: () => call("health", []),
   /** @returns {Promise<import("./types.js").LoginResponse>} */
   login: ({ mobile, otp }) => call("login", [{ mobile, otp }]),
-  /** The code to type for a number: no SMS exists, so the login screen shows it. Rejects not_found for no account. */
+  /**
+   * Ask for the code of a number, once per tap. Demo: the reply shows it (`otp`). Real SMS: `sent`, with the wait before
+   * a resend. Rejects not_found when the server keeps the code hidden; slow_down, otp_cap, otp_failed when it will not send.
+   * @returns {Promise<import("./types.js").LoginOtpResponse>}
+   */
   loginOtp: ({ mobile }) => call("loginOtp", [{ mobile }]),
   /**
    * @param {{ timeoutMs?: number }} [options] how long to wait for the answer (the live API only)
@@ -385,7 +389,7 @@ export const api = {
    * @returns {Promise<import("./types.js").BillMessage>}
    */
   bill: (jobId, kind, { lang } = {}) => call("bill", [jobId, kind, given({ lang })]),
-  /** @returns {Promise<{ otp: string }>} */
+  /** @returns {Promise<import("./types.js").SignupResponse>} */
   signup: ({ mobile, name }) => call("signup", [{ mobile, name }]),
   /** @returns {Promise<import("./types.js").LoginResponse>} */
   /**

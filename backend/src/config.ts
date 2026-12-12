@@ -48,10 +48,45 @@ export const LIMITS = {
   authAddress: [120 * FACTOR, 60_000], // login, login hint and sign-up calls per address per minute; never lifted by LOGIN_LIMITS=off
   apiAddress: [600 * FACTOR, 60_000], // API calls per address per minute (login, sign-up and health not counted)
 } as const satisfies Record<string, readonly [number, number]>;
+/** Which OTP provider runs: OTP_PROVIDER=messagecentral sends a real SMS; unset, `demo` or any other value is the
+ * demo (a stored code). server.ts refuses to start on an unknown value, so only a test sees the fallback. */
+export type OtpMode = "demo" | "messagecentral" | "twilio";
+const OTP_NAMES = ["demo", "messagecentral", "twilio"] as const;
+const otpName = (env: Record<string, string | undefined>) =>
+  (env.OTP_PROVIDER ?? "").trim().toLowerCase();
+export const otpMode = (env: Record<string, string | undefined>): OtpMode => {
+  const n = otpName(env);
+  return n === "messagecentral" || n === "twilio" ? n : "demo";
+};
+/** Why the OTP settings cannot start the server, or null when they can. Names settings only, never a value. */
+export function otpConfigProblem(env: Record<string, string | undefined>): string | null {
+  const name = otpName(env);
+  if (name !== "" && !(OTP_NAMES as readonly string[]).includes(name))
+    return `OTP_PROVIDER is not a provider the app knows (use ${OTP_NAMES.join(" or ")}).`;
+  if (otpMode(env) === "messagecentral") {
+    const missing = ["MESSAGECENTRAL_CUSTOMER_ID", "MESSAGECENTRAL_KEY"].filter(
+      (k) => !env[k]?.trim(),
+    );
+    if (missing.length > 0)
+      return `OTP_PROVIDER=messagecentral needs ${missing.join(" and ")} to be set.`;
+  }
+  if (otpMode(env) === "twilio") {
+    const missing = ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"].filter((k) => !env[k]?.trim());
+    if (!env.TWILIO_FROM?.trim() && !env.TWILIO_MESSAGING_SERVICE_SID?.trim())
+      missing.push("TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID");
+    if (missing.length > 0) return `OTP_PROVIDER=twilio needs ${missing.join(" and ")} to be set.`;
+  }
+  return null;
+}
 /** Whether the test OTP may be handed to the client: SHOW_OTP=true shows it, SHOW_OTP=false hides it; unset, it shows
- * everywhere but production. A real launch (no SMS yet means no code anywhere) must set neither or SHOW_OTP=false. */
+ * everywhere but production. Under a real SMS provider it is never shown, whatever SHOW_OTP says. */
 export const showOtp = (env: Record<string, string | undefined>) =>
-  env.SHOW_OTP === "true" || (env.SHOW_OTP === undefined && env.NODE_ENV !== "production");
+  otpMode(env) === "demo" &&
+  (env.SHOW_OTP === "true" || (env.SHOW_OTP === undefined && env.NODE_ENV !== "production"));
+export const OTP_CODE_DIGITS = 6; // asked of the provider (its own default is 4)
+export const OTP_MAX_TRIES = 5; // wrong tries on one request
+export const OTP_RESEND_S = 60; // the provider refuses a resend before this
+export const OTP_TTL_S = 300; // the longest a code lives; the provider's own value wins when smaller
 export const SIGNUP_OTP_MS = 10 * 60_000; // how long a sign-up's test OTP waits for its verify step
 export const SIGNUP_OTP_DIGITS = 6; // as a seeded login: the app's OTP boxes take six, and logs in with it later
 
@@ -192,3 +227,12 @@ export const JUDGE_KITS: JudgeKit[] = [1, 2, 3, 4].map((k) => ({
 export const PUBLISHED_PHONES: ReadonlySet<string> = new Set(
   [...TEAM_LOGINS, ...JUDGE_KITS.flatMap((k) => [k.imran, k.raju, k.meena])].map((l) => l.phone),
 );
+
+/** Real-SMS ceilings (OTP_DAILY_CAP, OTP_PER_PHONE_10MIN, OTP_PER_PHONE_DAY, OTP_PER_IP_HOUR); a bad or missing value keeps the default.
+ * LOGIN_LIMITS=off does not lift them: every send costs money. */
+export const otpLimits = (env: Record<string, string | undefined>) => ({
+  dailyCap: num(env.OTP_DAILY_CAP, 100), // sends a day, whole app
+  perPhone10Min: num(env.OTP_PER_PHONE_10MIN, 3),
+  perPhoneDay: num(env.OTP_PER_PHONE_DAY, 10), // per India day
+  perIpHour: num(env.OTP_PER_IP_HOUR, 40),
+});

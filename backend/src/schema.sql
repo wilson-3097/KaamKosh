@@ -298,3 +298,20 @@ ALTER TABLE machine ADD COLUMN IF NOT EXISTS aliases text[] NOT NULL DEFAULT '{}
 -- Phase 6: the words exactly as heard (never cut) and the engine that heard them.
 ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS heard_raw text;
 ALTER TABLE say_trace ADD COLUMN IF NOT EXISTS engine text;
+
+-- Real-SMS codes asked for: one row a send. The provider keeps the code; ref names it there. Additive: an older
+-- revision of the app ignores this table.
+CREATE TABLE IF NOT EXISTS otp_request (
+  id bigserial PRIMARY KEY,
+  phone text NOT NULL,
+  purpose text NOT NULL,
+  provider text NOT NULL,
+  ref text NOT NULL,
+  ip text,
+  created_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  used_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS otp_request_phone ON otp_request (phone, created_at);
+ALTER TABLE otp_request ENABLE ROW LEVEL SECURITY;

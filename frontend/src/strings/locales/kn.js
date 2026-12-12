@@ -1597,4 +1597,10 @@ export default {
   "voice.hf.off": "ಹ್ಯಾಂಡ್ಸ್-ಫ್ರೀ ಆಫ್ ಆಗಿದೆ",
   "voice.wakePromptAgain": "ಹೌದು, ಈಗ ಹೇಳಿ",
   "voice.sayAgain": "ಸರಿ, ಮತ್ತೆ ಹೇಳಿ",
+  // the SMS code screens: a draft written by Claude, not read by a native speaker
+  "start.codeExpired": "ಈ ಕೋಡ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಕೋಡ್ ಕೇಳಿ.",
+  "start.otpCap": "ಇಂದು ಹೆಚ್ಚು ಕೋಡ್‌ಗಳನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ. ನಾಳೆ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "start.smsFailed": "SMS ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ಒಂದು ನಿಮಿಷ ಬಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  "start.smsProvider": "SMS ಒಂದು ಸಂದೇಶ ಸೇವಾದಾರರ ಮೂಲಕ ಬರುತ್ತದೆ.",
+  "r3.login.sentSms": "{phone} ಗೆ SMS ಮೂಲಕ ಕೋಡ್ ಕಳುಹಿಸಿದ್ದೇವೆ",
 };

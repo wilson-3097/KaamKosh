@@ -19,7 +19,8 @@ import {
   SIGNUP_OTP_MS,
   showOtp,
 } from "../config.ts";
-import { ApiException, badRequest, notFound } from "../errors.ts";
+import { ApiException, badRequest, notFound, otpExpired } from "../errors.ts";
+import { otpProviderOf } from "../otp/provider.ts";
 import { newTeamCode } from "../teamCode.ts";
 import {
   authCeiling,
@@ -29,9 +30,11 @@ import {
   normaliseMobile,
   openSession,
   sameCode,
+  sendRealOtp,
   type Take,
   takeAll,
   triesLimiter,
+  verifyRealOtp,
 } from "./auth.ts";
 
 const MAX_NAME_CHARS = 40;
@@ -87,7 +90,7 @@ export function registerSignup(
     if (!name || [...name].length > MAX_NAME_CHARS || !mobile) throw badRequest();
     // Every call counts: each one makes a new OTP. Counted per address and in all too, before the number is
     // looked up, so a taken number (409) cannot be tested faster than the limits allow.
-    takeAll(reply, [
+    const giveSignup = takeAll(reply, [
       [dayAll, "all"],
       [dayAddress, req.ip],
       [signupAll, "all"],
@@ -96,10 +99,25 @@ export function registerSignup(
     ]);
     // Never hand out a new OTP for a number that has an account: that would open someone else's account.
     if (await phoneTaken(mobile)) throw taken();
+    const provider = otpProviderOf(deps);
+    // A published number keeps its fixed code and never reaches the provider (it has an account, so this is a guard).
+    if (provider && PUBLISHED_PHONES.has(mobile)) throw taken();
+    let sentBy: Awaited<ReturnType<typeof sendRealOtp>> | null = null;
+    if (provider) {
+      try {
+        sentBy = await sendRealOtp(deps, provider, req, reply, mobile, "signup");
+      } catch (err) {
+        // No code went out (provider refused, a limit, the cap): the sign-up allowance is not used up either.
+        if (err instanceof ApiException && (err.status === 503 || err.status === 429)) giveSignup();
+        throw err;
+      }
+    }
     const at = now();
     await db.query("DELETE FROM signup_pending WHERE created_at <= $1", [
       new Date(at.getTime() - SIGNUP_OTP_MS).toISOString(),
     ]);
+    // Under a real provider this value is never shown or accepted (the column is NOT NULL, and an older revision of
+    // the app reading it must fail closed); the code is checked by the provider.
     const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
     // a new sign-up for the number replaces the old one
     await db.query(
@@ -107,6 +125,10 @@ export function registerSignup(
        ON CONFLICT (mobile) DO UPDATE SET name = $2, otp = $3, created_at = $4`,
       [mobile, name, otp, at.toISOString()],
     );
+    if (sentBy) {
+      req.log.info({ mobile_last4: mobile.slice(-4) }, "sign-up code sent by SMS");
+      return sentBy satisfies SignupResponse;
+    }
     // No SMS is wired, so the code is in the reply and the app shows it ("pretend OTP"); the person types it on the
     // next step, and it is the code they log in with later. SHOW_OTP=false keeps it out of the reply (it is never logged).
     req.log.info({ mobile_last4: mobile.slice(-4) }, "sign-up OTP issued");
@@ -143,9 +165,12 @@ export function registerSignup(
     }
     // A wrong team code keeps its try counted on every limiter, so codes cannot be guessed faster than OTPs,
     // nor across numbers from one address or many.
+    const provider = otpProviderOf(deps);
+    const viaSms = provider !== null && mobile !== null && !PUBLISHED_PHONES.has(mobile);
+    // Under a real provider the request's own try cap (5) is the per-number limit, so takeVerify is not taken.
     const giveBack = takeAll(reply, [
       [verifyAddress, req.ip],
-      [takeVerify, `${mobile ?? "?"}|${req.ip}`],
+      ...(viaSms ? [] : ([[takeVerify, `${mobile ?? "?"}|${req.ip}`]] as [Take, string][])),
       ...(joins
         ? ([
             [codeAll, "all"],
@@ -168,33 +193,43 @@ export function registerSignup(
       wait &&
       wrongTries.get(mobile)?.otp === wait.otp &&
       (wrongTries.get(mobile)?.count ?? 0) >= MAX_WRONG_PER_OTP;
-    if (
-      !mobile ||
-      !wait ||
-      capped ||
-      now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS ||
-      !sameCode(wait.otp, body.otp.trim())
-    ) {
-      if (mobile && wait && !PUBLISHED_PHONES.has(mobile)) {
-        const seen = wrongTries.get(mobile);
-        const entry = seen?.otp === wait.otp ? seen : { otp: wait.otp, count: 0 };
-        entry.count++;
-        if (entry.count >= MAX_WRONG_PER_OTP) {
-          wrongTries.set(mobile, entry);
-          await db.query("DELETE FROM signup_pending WHERE mobile = $1 AND otp = $2", [
-            mobile,
-            wait.otp,
-          ]);
-        } else {
-          if (!seen && wrongTries.size >= MAX_TRACKED_OTPS) {
-            const first = wrongTries.keys().next().value;
-            if (first !== undefined) wrongTries.delete(first);
+    if (viaSms) {
+      // A real provider: the pending row's own value is never accepted; the provider checks the code against the
+      // newest unused sign-up request. The team code is looked up after the code is right (a wrong code never
+      // learns whether a team exists); the code is then spent, so a wrong team code needs a new code.
+      if (!wait || now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS)
+        throw otpExpired();
+      await verifyRealOtp(deps, provider, mobile, "signup", body.otp.trim());
+    } else {
+      if (
+        !mobile ||
+        !wait ||
+        capped ||
+        now().getTime() - new Date(wait.created_at).getTime() >= SIGNUP_OTP_MS ||
+        !sameCode(wait.otp, body.otp.trim())
+      ) {
+        if (mobile && wait && !PUBLISHED_PHONES.has(mobile)) {
+          const seen = wrongTries.get(mobile);
+          const entry = seen?.otp === wait.otp ? seen : { otp: wait.otp, count: 0 };
+          entry.count++;
+          if (entry.count >= MAX_WRONG_PER_OTP) {
+            wrongTries.set(mobile, entry);
+            await db.query("DELETE FROM signup_pending WHERE mobile = $1 AND otp = $2", [
+              mobile,
+              wait.otp,
+            ]);
+          } else {
+            if (!seen && wrongTries.size >= MAX_TRACKED_OTPS) {
+              const first = wrongTries.keys().next().value;
+              if (first !== undefined) wrongTries.delete(first);
+            }
+            wrongTries.set(mobile, entry);
           }
-          wrongTries.set(mobile, entry);
         }
+        throw new ApiException(401, "bad_login");
       }
-      throw new ApiException(401, "bad_login");
     }
+    if (!mobile || !wait) throw new ApiException(401, "bad_login");
     wrongTries.delete(mobile);
     let teamShop: number | null = null;
     if (joins) {
@@ -243,7 +278,7 @@ export function registerSignup(
             wait.name,
             spoken,
             mobile,
-            wait.otp,
+            viaSms ? null : wait.otp,
             teamShop !== null ? "technician" : startsTeam ? "manager" : "solo",
           ],
         );

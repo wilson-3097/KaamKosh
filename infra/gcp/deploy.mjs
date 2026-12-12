@@ -30,7 +30,24 @@ export const SECRETS = [
   { name: "LLM_API_KEY", from: "LLM_API_KEY", needed: false },
   { name: "GEMINI_API_KEY", from: "GEMINI_API_KEY", needed: false },
   { name: "ELEVENLABS_API_KEY", from: "ELEVENLABS_API_KEY", needed: false },
+  // real OTP by SMS: used (and required) only when OTP_PROVIDER names their provider, else left out entirely
+  {
+    name: "MESSAGECENTRAL_CUSTOMER_ID",
+    from: "MESSAGECENTRAL_CUSTOMER_ID",
+    needed: false,
+    provider: "messagecentral",
+  },
+  {
+    name: "MESSAGECENTRAL_KEY",
+    from: "MESSAGECENTRAL_KEY",
+    needed: false,
+    provider: "messagecentral",
+  },
+  { name: "TWILIO_ACCOUNT_SID", from: "TWILIO_ACCOUNT_SID", needed: false, provider: "twilio" },
+  { name: "TWILIO_AUTH_TOKEN", from: "TWILIO_AUTH_TOKEN", needed: false, provider: "twilio" },
 ];
+/** Whether a secret belongs to this deploy: the provider-bound ones only for their provider. */
+const inUse = (s, k) => !k.provider || s.otp === k.provider;
 // Secret Manager names allow letters, digits, - and _ ; the prefix keeps them apart from other apps in the project
 const secretId = (name) => `kaamkosh-${name.toLowerCase().replaceAll("_", "-")}`;
 
@@ -77,13 +94,25 @@ export function settings(file = {}) {
     ["SPEECH_DAILY_CEILING", ""],
     ["MODEL_DAILY_CEILING", ""],
     ["RATE_LIMIT_FACTOR", ""], // 1 when empty; a private test deployment sets e.g. 10
+    // Real OTP by SMS, passed through only when set (the app's own defaults apply otherwise).
+    ["OTP_PROVIDER", ""],
+    ["OTP_DAILY_CAP", ""],
+    ["OTP_PER_PHONE_10MIN", ""],
+    ["OTP_PER_PHONE_DAY", ""],
+    ["OTP_PER_IP_HOUR", ""],
+    ["TWILIO_FROM", ""], // Twilio's sender: a number, or the Messaging Service below
+    ["TWILIO_MESSAGING_SERVICE_SID", ""],
     // demo-only: must be removed before real customers
     ["SHOW_OTP", "true"], // the demo link has no SMS: the app shows the code; unset, a production build would hide it
     // demo-only: must be removed before real customers
-    ["LOGIN_LIMITS", "off"], // the public link never refuses a login or sign-up on a short window; the API limits guard the keys; the daily sign-up caps stay on; team-code guesses stay capped per address; the per-number wrong-OTP cap is taken only with SHOW_OTP=false, which this deploy does not set; one per-address ceiling of 120 a minute on login and sign-up is never lifted
+    ["LOGIN_LIMITS", "off"], // the public link never refuses a login or sign-up on a short window; the API limits guard the keys; the daily sign-up caps stay on; team-code guesses stay capped per address; the per-number wrong-OTP cap is taken when the code is hidden (SHOW_OTP=false or a real OTP_PROVIDER); the OTP send limits are never lifted by LOGIN_LIMITS; one per-address ceiling of 120 a minute on login and sign-up is never lifted
   ])
     if (pick(k, d) !== "") app[k] = pick(k, d);
+  // a real provider sends the code by SMS: the demo's show-the-code switch is never sent with it
+  const otp = pick("OTP_PROVIDER").toLowerCase();
+  if (otp !== "" && otp !== "demo") delete app.SHOW_OTP;
   return {
+    otp: otp === "demo" ? "" : otp,
     project: pick("GCP_PROJECT"),
     region: pick("GCP_REGION", "asia-south1"),
     service: pick("SERVICE_NAME", "kaamkosh"),
@@ -199,12 +228,25 @@ export function check(ctx) {
   if (d.status === 0) ok(`Docker answers (${ctx.docker})`);
   else no(`Docker does not answer (${ctx.docker}): start it, or set DOCKER`);
 
+  if (ctx.s.otp !== "" && ctx.s.otp !== "messagecentral" && ctx.s.otp !== "twilio")
+    no("OTP_PROVIDER in deploy.env must be demo, messagecentral or twilio");
+  if (ctx.s.otp === "twilio" && !ctx.s.app.TWILIO_FROM && !ctx.s.app.TWILIO_MESSAGING_SERVICE_SID)
+    no(
+      "deploy.env has no TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID: OTP_PROVIDER=twilio needs one",
+    );
+  const lacking = [];
   for (const k of SECRETS) {
+    if (!inUse(ctx.s, k)) continue;
     const have = (ctx.env[k.from] ?? "").trim() !== "";
     if (have) ok(`.env holds ${k.from}`);
+    else if (k.provider) lacking.push(k.from);
     else if (k.needed) no(`.env has no ${k.from}: the live database address`);
     else ctx.log(`warn  .env has no ${k.from}: ${k.name} is left out, and what needs it stays off`);
   }
+  if (lacking.length)
+    no(
+      `.env has no ${lacking.join(" and ")}: OTP_PROVIDER=${ctx.s.otp} needs ${lacking.length > 1 ? "both" : "it"}`,
+    );
   return bad === 0;
 }
 
@@ -241,10 +283,10 @@ export function isLiveDatabase(value) {
 
 export function secrets(ctx) {
   const stored = [];
-  for (const k of SECRETS) {
+  for (const k of SECRETS.filter((k) => inUse(ctx.s, k))) {
     const value = (ctx.env[k.from] ?? "").trim();
     if (value === "") {
-      if (k.needed) throw new Error(`.env has no ${k.from}`);
+      if (k.needed || k.provider) throw new Error(`.env has no ${k.from}`);
       ctx.log(`skip  ${k.name}: .env has no ${k.from}, so what needs it stays off`);
       continue;
     }
@@ -360,7 +402,9 @@ function newestImage(ctx) {
 
 export function service(ctx, ref) {
   const img = ref ?? (ctx.dry ? imageUri(ctx, "<TAG>") : newestImage(ctx));
-  const present = SECRETS.filter((k) => ctx.dry || (ctx.env[k.from] ?? "").trim() !== "");
+  const present = SECRETS.filter((k) => inUse(ctx.s, k)).filter(
+    (k) => ctx.dry || (ctx.env[k.from] ?? "").trim() !== "",
+  );
   must(
     ctx.gcloud(
       [

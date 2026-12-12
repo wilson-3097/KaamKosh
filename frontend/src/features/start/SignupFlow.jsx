@@ -1,7 +1,7 @@
 // The R3 sign-up of both layouts: three steps (name + shop, role, phone + code) on /signup, /signup/team and
 // /signup/otp, with a live preview of the job book. The steps hand their answers on in router state. The role is never
 // sent: the server derives it (solo card = solo, manager card = team with no code, technician card = team + code).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api";
 import { Avatar } from "@/components/ts/Avatar.jsx";
@@ -10,14 +10,14 @@ import { mobileDigits } from "@/components/ts/m/MField.jsx";
 import { WBrandMark } from "@/components/ts/w/WBrand.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
-import { groupMobile } from "@/lib/format.js";
+import { groupMobile, phoneLabel } from "@/lib/format.js";
 import { writeStored } from "@/lib/storage.js";
 import { useSession } from "@/session/index.jsx";
 import { landingFor } from "@/session/sections.js";
 import BrowserNote from "./BrowserNote.jsx";
 import LanguageChoice from "./LanguageChoice.jsx";
 import { LoginStory } from "./LoginStory.tsx";
-import { errorWords, normaliseTeamCode, verifySignup } from "./logic.js";
+import { clock, errorWords, normaliseTeamCode, verifySignup } from "./logic.js";
 import { OtpBoxes } from "./OtpBoxes.tsx";
 import { ErrorLine, FIELD_INPUT, Field } from "./web/parts.jsx";
 
@@ -27,6 +27,7 @@ const CARDS = [
   { id: "technician", phone: "9000000003" },
 ];
 const PATHS = ["/signup", "/signup/team", "/signup/otp"];
+const RESEND_SECONDS = 30;
 
 const PAGE = {
   minHeight: "100dvh",
@@ -198,10 +199,18 @@ export default function SignupFlow({ step, variant }) {
   const [sent, setSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [given, setGiven] = useState(""); // the code the server's reply showed: only that earns the "filled" line
+  const [bySms, setBySms] = useState(false); // the reply said the code went by SMS (it carries the wait before a resend)
+  const [left, setLeft] = useState(0); // seconds until Resend opens; only when the code is hidden
   const [len, setLen] = useState(6);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  // The resend clock runs while a hidden code waits to be typed.
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const id = setTimeout(() => setLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [left]);
   const set = (patch) => {
     setA((old) => ({ ...old, ...patch }));
     setError(null);
@@ -235,9 +244,14 @@ export default function SignupFlow({ step, variant }) {
       setLen(code.length || 6);
       setOtp(code);
       setGiven(code);
+      setBySms(!code && reply?.sent === true && reply.resend_after_s !== undefined);
+      const wait = Number(reply?.resend_after_s);
+      setLeft(code ? 0 : Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : RESEND_SECONDS);
       setSent(true);
     } catch (failure) {
       setError(errorWords(failure));
+      const wait = Number(failure?.retryAfter);
+      if (failure?.code === "slow_down" && wait > 0) setLeft(Math.min(Math.ceil(wait), 3600));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -251,14 +265,18 @@ export default function SignupFlow({ step, variant }) {
     inFlight.current = true;
     setBusy(true);
     const shop = a.shop.trim();
-    const result = await verifySignup(api, {
-      mobile: a.mobile,
-      otp: digits,
-      kind: a.card === "solo" ? "solo" : "team",
-      ...(technician ? { team_code: teamCode } : {}),
-      // a blank shop name is a 400; a technician joins a shop that is already named
-      ...(shop && !technician ? { shop_name: shop } : {}),
-    });
+    const result = await verifySignup(
+      api,
+      {
+        mobile: a.mobile,
+        otp: digits,
+        kind: a.card === "solo" ? "solo" : "team",
+        ...(technician ? { team_code: teamCode } : {}),
+        // a blank shop name is a 400; a technician joins a shop that is already named
+        ...(shop && !technician ? { shop_name: shop } : {}),
+      },
+      { shown: given !== "" },
+    );
     inFlight.current = false;
     if (result.ok) {
       writeStored("kk.handsFree", null); // a new account starts with hands-free off
@@ -429,6 +447,7 @@ export default function SignupFlow({ step, variant }) {
                 set({ mobile: mobileDigits(event.target.value) });
                 setSent(false);
                 setOtp("");
+                setLeft(0);
               }}
             />
           </Field>
@@ -447,9 +466,16 @@ export default function SignupFlow({ step, variant }) {
                 }}
                 onComplete={create}
               />
-              <p role="status" style={MUTED}>
-                {t(given && otp === given ? "r3.signup.filled" : "r3.login.typeIt")}
-              </p>
+              {bySms ? (
+                <div role="status" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <p style={MUTED}>{t("r3.login.sentSms", { phone: phoneLabel(a.mobile) })}</p>
+                  <p style={MUTED}>{t("start.smsProvider")}</p>
+                </div>
+              ) : (
+                <p role="status" style={MUTED}>
+                  {t(given && otp === given ? "r3.signup.filled" : "r3.login.typeIt")}
+                </p>
+              )}
             </>
           ) : null}
         </>
@@ -486,10 +512,11 @@ export default function SignupFlow({ step, variant }) {
         <button
           type="button"
           className="kk-btn-reset"
-          style={{ ...LINK, alignSelf: "center", minHeight: "44px" }}
+          style={{ ...LINK, alignSelf: "center", minHeight: "44px", opacity: left > 0 ? 0.6 : 1 }}
+          disabled={left > 0}
           onClick={sendCode}
         >
-          {t("r3.login.resend")}
+          {left > 0 ? t("r3.login.resendIn", { time: clock(left) }) : t("r3.login.resend")}
         </button>
       ) : null}
       <p style={MUTED}>

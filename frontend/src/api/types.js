@@ -9,7 +9,7 @@
  */
 
 /**
- * @typedef {"bad_request" | "no_session" | "bad_login" | "not_allowed" | "not_found" | "bad_team_code" | "in_progress" | "mobile_taken" | "too_large" | "slow_down" | "server_error" | "network"} ErrorCode
+ * @typedef {"bad_request" | "no_session" | "bad_login" | "not_allowed" | "not_found" | "bad_team_code" | "in_progress" | "mobile_taken" | "too_large" | "slow_down" | "otp_expired" | "otp_cap" | "otp_failed" | "server_error" | "network"} ErrorCode
  * `not_allowed` 403: a technician asks for the accounts. `bad_team_code` 404 and `mobile_taken`
  * 409: sign-up. `network`: the request never got an answer (status 0).
  */
@@ -39,7 +39,11 @@
  */
 
 /** @typedef {{ mobile: string, otp: string }} LoginRequest */
-/** @typedef {Me & { token: string }} LoginResponse */
+/** @typedef {Me & { token: string, created?: true }} LoginResponse `created`: this number had no account and the verified code made one */
+/**
+ * @typedef {{ otp: string, name: string, role: string, created?: true } | { sent: true, resend_after_s: number, expires_in_s: number }} LoginOtpResponse
+ * `otp`: the server shows the code (demo): the screen fills the boxes. `sent`: it went by SMS: the boxes stay empty.
+ */
 
 /**
  * @typedef {object} JobLabels The display strings of a job row, made by the server.
@@ -468,6 +472,10 @@
  */
 
 /** @typedef {{ mobile: string, name: string }} SignupRequest */
+/**
+ * @typedef {{ otp: string } | { sent: true, resend_after_s?: number, expires_in_s?: number }} SignupResponse
+ * `otp`: the code is shown (demo). `sent`: by SMS, or kept hidden (older servers send `sent` without the numbers).
+ */
 /**
  * @typedef {{ mobile: string, otp: string, kind: "solo" | "team", team_code?: string, trade?: "vehicle" | "electrician" | "general" }} SignupVerifyRequest
  * `team_code` only to join a team; "team" without it starts a new team. `trade` not for a join.

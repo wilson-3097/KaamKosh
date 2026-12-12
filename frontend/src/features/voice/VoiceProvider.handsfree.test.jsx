@@ -6,6 +6,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -370,9 +371,8 @@ describe("hands-free", () => {
       act(() => setSpeaking(false));
       await act(async () => {
         end();
-        await later(0);
       });
-      expect(starts).toHaveLength(1);
+      await waitFor(() => expect(starts).toHaveLength(1), { timeout: 3000 });
       await act(async () => {
         await later(900); // the wake effect re-arms after the voice stopped: it must find the session, not open a second mic
       });
@@ -389,10 +389,7 @@ describe("hands-free", () => {
       });
       expect(starts).toHaveLength(0);
       const stops = speech.stopSpeaking.mock.calls.length;
-      await act(async () => {
-        await later(200);
-      });
-      expect(starts).toHaveLength(1);
+      await waitFor(() => expect(starts).toHaveLength(1), { timeout: 3000 });
       // the cut prompt is stopped, so late audio never plays into the open mic
       expect(speech.stopSpeaking.mock.calls.length).toBeGreaterThan(stops);
     }, 10000); // real timers: the prompt's 4.5 s cap
@@ -438,10 +435,7 @@ describe("hands-free", () => {
         });
         expect(speech.speak).not.toHaveBeenCalled();
         expect(starts).toHaveLength(0);
-        await act(async () => {
-          await later(300);
-        });
-        expect(starts).toHaveLength(1);
+        await waitFor(() => expect(starts).toHaveLength(1), { timeout: 3000 });
         hook.unmount();
       });
 

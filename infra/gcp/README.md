@@ -93,6 +93,21 @@ so a build that breaks the start leaves the old revision serving.
 The live speech socket (`/api/stt/stream`) lasts one spoken turn, 35 seconds at most, because the server closes it at that
 ceiling. So the 60 second Cloud Run request timeout (`--timeout=60`) stays as it is.
 
+## Real OTP by SMS
+
+Off unless you set it: with `OTP_PROVIDER` unset (or `demo`) the link behaves as before and shows the code on screen.
+
+- **The switch.** `OTP_PROVIDER=messagecentral` in `deploy.env`. The script then stops sending `SHOW_OTP=true`; the app hides the code and sends an SMS instead. `LOGIN_LIMITS` is not changed, and the OTP limits below are never lifted by it.
+- **The two secrets.** `MESSAGECENTRAL_CUSTOMER_ID` and `MESSAGECENTRAL_KEY` go in `.env` (the key is the Base64 of the account password) and are stored like the other secrets. They are needed only for this provider; `check` fails with one line naming whichever is missing.
+- **Twilio instead.** `OTP_PROVIDER=twilio` sends through Twilio Programmable Messaging. `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` go in `.env` (stored as secrets, `check` names whichever is missing). `deploy.env` needs `TWILIO_FROM` (a number such as `+1...`) or `TWILIO_MESSAGING_SERVICE_SID` (starts with `MG`). Here we make the code ourselves and keep only a salted hash of it, valid for 5 minutes; Twilio only carries the text. Sending to Indian numbers from a non-Indian Twilio number depends on Twilio's India rules (registration, sender and regional permissions), so do a real send first. `scripts/set-otp-keys.sh --twilio` writes the credentials into `.env`.
+- **The limits.** Optional in `deploy.env`, passed through only when set: `OTP_DAILY_CAP` (sends a day, whole app, default 100), `OTP_PER_PHONE_10MIN` (3), `OTP_PER_PHONE_DAY` (10), `OTP_PER_IP_HOUR` (40).
+- **Demo and judge numbers.** The 17 published numbers never reach the SMS provider; they keep their fixed codes.
+
+Before you switch it on, do two checks with a real phone:
+
+1. Send one real code to a number on each of Jio, Airtel and Vi, and confirm each SMS arrives (sender "UTOMOB") and the code is accepted.
+2. Ask for a code, wait 90 seconds, then type it once. That shows how long a code really stays valid; the app trusts the provider's own value.
+
 ## A domain (optional)
 
 The `.run.app` address is already HTTPS. For your own name:

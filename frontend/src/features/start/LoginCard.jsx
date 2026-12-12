@@ -1,12 +1,15 @@
 // The one login card of both layouts: number, then code, then signed in, swapping in place. The code comes only from
-// the server (LoginOtpHint fills the boxes from /api/login/otp); where the server hides it the person types it, and the
-// browser may offer it (autocomplete one-time-code, WebOTP). A wrong code shows its error only after a wrong entry.
+// the server: the tap of Get code and of Resend asks /api/login/otp, and nothing else does (opening, re-rendering or
+// refreshing the code step never asks). A reply with the code fills the boxes (demo); a reply that says it was sent
+// by SMS leaves them empty for the person to type, and the browser may offer the code (autocomplete one-time-code,
+// WebOTP). A wrong code shows its error only after a wrong entry.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { api } from "@/api/index.js";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { mobileDigits } from "@/components/ts/m/MField.jsx";
 import { useHealth } from "@/data/queries.js";
-import { useT } from "@/i18n/index.jsx";
+import { useLang, useT } from "@/i18n/index.jsx";
 import { rememberMobile } from "@/lib/device.js";
 import { groupMobile, phoneLabel } from "@/lib/format.js";
 import { prefersReducedMotion } from "@/lib/motion.ts";
@@ -14,7 +17,7 @@ import { useSession } from "@/session/index.jsx";
 import { landingFor } from "@/session/sections.js";
 import DemoRoles from "./DemoRoles.jsx";
 import LoginOtpHint from "./LoginOtpHint.jsx";
-import { afterLogin, errorWords } from "./logic.js";
+import { afterLogin, clock, errorWords } from "./logic.js";
 import { OtpBoxes } from "./OtpBoxes.tsx";
 import { ErrorLine, FIELD_INPUT, Field } from "./web/parts.jsx";
 
@@ -58,7 +61,10 @@ const ROW = {
   gap: "8px",
 };
 
-const clock = (s) => `0:${String(s).padStart(2, "0")}`;
+// The words of a refusal to send that the person can act on; anything else is "could not load" with Retry.
+const SEND_REFUSED = new Set(["slow_down", "otp_cap", "otp_failed"]);
+// The longest wait a refused send may put on the Resend button.
+const LONGEST_WAIT_S = 3600;
 
 /** LoginCard({ atCode }): `atCode` opens it at the code step (the /login/otp address), for the number in router state. */
 export default function LoginCard({ atCode = false }) {
@@ -66,6 +72,7 @@ export default function LoginCard({ atCode = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useSession();
+  const { setLang } = useLang();
   const health = useHealth();
   const signupOffered = health.data?.features?.includes("signup") === true;
   const kept = location.state?.mobile;
@@ -75,12 +82,23 @@ export default function LoginCard({ atCode = false }) {
   const [len, setLen] = useState(6);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [left, setLeft] = useState(RESEND_SECONDS);
+  // Opened straight at the code step there was no tap here: nothing was asked, so Resend is open at once.
+  const [left, setLeft] = useState(atCode && mobile.length === 10 ? 0 : RESEND_SECONDS);
   const [reload, setReload] = useState(0);
+  const [hint, setHint] = useState("idle");
   const inFlight = useRef(false);
+  const asking = useRef(false);
+  const asked = useRef(0); // which request the screen is waiting for; a number change or a new tap outdates the rest
+  const alive = useRef(true);
   const numberBox = useRef(null);
   const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      clearTimeout(timer.current);
+    };
+  }, []);
 
   const submit = async (digits = otp, n = len) => {
     if (digits.length !== n || inFlight.current) return;
@@ -88,6 +106,7 @@ export default function LoginCard({ atCode = false }) {
     setBusy(true);
     try {
       const me = await login(mobile, digits);
+      if (me?.created === true) setLang("en"); // a number the SMS just proved gets a new account: it starts in English
       rememberMobile(mobile);
       setStage("in");
       timer.current = setTimeout(
@@ -109,6 +128,49 @@ export default function LoginCard({ atCode = false }) {
     setOtp(code);
     setError(null);
     if (send) latest.current(code, code.length);
+  };
+
+  // The one place that asks the server for a code: only a tap calls it.
+  const askCode = async () => {
+    if (asking.current) return;
+    asking.current = true;
+    asked.current += 1;
+    const mine = asked.current;
+    setHint("loading");
+    try {
+      const reply = await api.loginOtp({ mobile });
+      if (!alive.current || mine !== asked.current) return;
+      const shown = reply?.otp === undefined || reply?.otp === null ? "" : String(reply.otp);
+      if (shown) {
+        setHint("filled");
+        fill(shown);
+        if (reply.created) {
+          setLang("en"); // a fresh account starts in English; the person can change it in the account menu
+          fill(shown, true);
+        }
+      } else if (reply?.sent === true) {
+        const wait = Number(reply.resend_after_s);
+        if (Number.isFinite(wait) && wait > 0) setLeft(Math.ceil(wait));
+        setHint("sent");
+      } else {
+        setHint("hidden");
+      }
+    } catch (failure) {
+      if (!alive.current || mine !== asked.current) return;
+      if (failure?.code === "not_found") {
+        setHint("hidden");
+      } else if (SEND_REFUSED.has(failure?.code)) {
+        const wait = Number(failure.retryAfter);
+        setLeft(failure.code === "slow_down" && wait > 0 ? Math.min(wait, LONGEST_WAIT_S) : 0);
+        setHint("refused");
+        setError(errorWords(failure));
+      } else {
+        setLeft(0);
+        setHint("failed");
+      }
+    } finally {
+      if (mine === asked.current) asking.current = false;
+    }
   };
 
   // The resend clock runs on the code step.
@@ -138,8 +200,12 @@ export default function LoginCard({ atCode = false }) {
     setError(null);
     setLeft(RESEND_SECONDS);
     setStage("code");
+    askCode();
   };
   const toNumber = () => {
+    asked.current += 1; // a reply still on its way is for the old number
+    asking.current = false;
+    setHint("idle");
     setStage("number");
     setOtp("");
     setError(null);
@@ -150,6 +216,7 @@ export default function LoginCard({ atCode = false }) {
     setError(null);
     setLeft(RESEND_SECONDS);
     setReload((n) => n + 1);
+    askCode();
   };
 
   const wrong = error?.key === "start.wrongOtp";
@@ -250,12 +317,7 @@ export default function LoginCard({ atCode = false }) {
               }}
               onComplete={submit}
             />
-            <LoginOtpHint
-              mobile={mobile}
-              reloadKey={reload}
-              onCode={(code) => fill(code)}
-              onCreated={(code) => fill(code, true)}
-            />
+            <LoginOtpHint status={hint} mobile={mobile} onRetry={askCode} />
             <ErrorLine>{words}</ErrorLine>
             <button
               type="submit"

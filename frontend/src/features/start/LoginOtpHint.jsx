@@ -1,9 +1,10 @@
-// The code of a number comes only from the server's /api/login/otp reply (never made here). A reply fills the boxes
-// (`onCode`); a new number that the server just gave an account is logged in with its code (`onCreated`). A 404 means the
-// server keeps the code hidden (or has no such account): this draws "type your code" and the person types it.
-import { useEffect, useRef, useState } from "react";
-import { api } from "@/api/index.js";
-import { useLang, useT } from "@/i18n/index.jsx";
+// The status line under the code boxes. It only draws: LoginCard asks the server for a code, on the tap of Get code
+// and of Resend, never from here (a mount that asked would send an SMS for every render, twice in development).
+// `status`: "idle" nothing asked on this screen, "loading", "filled" (the server showed the code: demo), "sent" (the
+// code went by SMS), "hidden" (the server keeps the code hidden), "failed" (could not ask: Retry asks again),
+// "refused" (the send was refused: the error words say it, so nothing is drawn here).
+import { useT } from "@/i18n/index.jsx";
+import { phoneLabel } from "@/lib/format.js";
 
 const LINE = { margin: "0", fontSize: "14px", lineHeight: "1.4", color: "var(--muted)" };
 const RETRY = {
@@ -13,50 +14,24 @@ const RETRY = {
   color: "var(--neem-text)",
 };
 
-/** LoginOtpHint({ mobile, reloadKey, onCode, onCreated }): the status line under the code boxes. */
-export default function LoginOtpHint({ mobile, reloadKey = 0, onCode, onCreated }) {
+/** LoginOtpHint({ status, mobile, onRetry }) */
+export default function LoginOtpHint({ status = "idle", mobile = "", onRetry }) {
   const t = useT();
-  const { setLang } = useLang();
-  const [state, setState] = useState({ key: "", status: "loading" });
-  const [retry, setRetry] = useState(0);
-  const callbacks = useRef({ onCode, onCreated });
-  callbacks.current = { onCode, onCreated };
-  const key = `${mobile}:${reloadKey}:${retry}`;
-
-  useEffect(() => {
-    let live = true;
-    api
-      .loginOtp({ mobile })
-      .then((r) => {
-        if (!live) return;
-        setState({ key, status: "filled" });
-        callbacks.current.onCode?.(String(r.otp));
-        if (r.created) {
-          setLang("en"); // a fresh account starts in English; the person can change it in the account menu
-          callbacks.current.onCreated?.(String(r.otp));
-        }
-      })
-      .catch((e) => {
-        if (live) setState({ key, status: e?.code === "not_found" ? "hidden" : "failed" });
-      });
-    return () => {
-      live = false;
-    };
-  }, [mobile, key, setLang]);
-
-  const status = state.key === key ? state.status : "loading";
+  if (status === "refused") return null;
   if (status === "failed")
     return (
       <div role="status" style={{ display: "flex", flexDirection: "column" }}>
         <p style={{ ...LINE, color: "var(--ink)" }}>{t("err.notLoaded")}</p>
-        <button
-          type="button"
-          className="kk-btn-reset"
-          style={RETRY}
-          onClick={() => setRetry((n) => n + 1)}
-        >
+        <button type="button" className="kk-btn-reset" style={RETRY} onClick={onRetry}>
           {t("action.retry")}
         </button>
+      </div>
+    );
+  if (status === "sent")
+    return (
+      <div role="status" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+        <p style={LINE}>{t("r3.login.sentSms", { phone: phoneLabel(mobile) })}</p>
+        <p style={LINE}>{t("start.smsProvider")}</p>
       </div>
     );
   return (

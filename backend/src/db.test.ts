@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import pg from "pg";
-import { connect, connectTest, type Db, isEmpty, poolOptions } from "./db.ts";
+import { connect, connectTest, type Db, isEmpty, poolOptions, purgeOld } from "./db.ts";
 
 let db: Db;
 before(async () => {
@@ -13,7 +13,7 @@ after(async () => {
 });
 beforeEach(async () => {
   await db.query(
-    'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
+    'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, otp_request RESTART IDENTITY CASCADE',
   );
 });
 
@@ -39,7 +39,7 @@ async function job(shopId: number, number: number, status = "new"): Promise<void
   ]);
 }
 
-test("the schema makes exactly the sixteen tables", async () => {
+test("the schema makes exactly the seventeen tables", async () => {
   const rows = await db.query<{ tablename: string }>(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
   );
@@ -54,6 +54,7 @@ test("the schema makes exactly the sixteen tables", async () => {
       "job_item",
       "job_update",
       "machine",
+      "otp_request",
       "request_log",
       "say_trace",
       "schema_version",
@@ -185,7 +186,7 @@ const live =
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const clear = (d: Db) =>
   d.query(
-    'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
+    'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, otp_request RESTART IDENTITY CASCADE',
   );
 test("on a real Postgres: the same read-back and two transactions on one shop", {
   skip: !live,
@@ -193,7 +194,7 @@ test("on a real Postgres: the same read-back and two transactions on one shop", 
   const pgdb = await connect(live ?? "");
   try {
     await pgdb.query(
-      'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
+      'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, otp_request RESTART IDENTITY CASCADE',
     );
     await pgdb.query("INSERT INTO shop (name, kind) VALUES ('P', 'team')");
     const s = (await pgdb.query<{ id: number }>("SELECT id FROM shop"))[0]?.id ?? 0;
@@ -222,7 +223,7 @@ test("on a real Postgres: the same read-back and two transactions on one shop", 
     ]);
     assert.equal(order.indexOf("a-end") < order.indexOf("b-start"), true);
     await pgdb.query(
-      'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message RESTART IDENTITY CASCADE',
+      'TRUNCATE shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, otp_request RESTART IDENTITY CASCADE',
     );
   } finally {
     await pgdb.close();
@@ -356,4 +357,23 @@ test("on a real Postgres: one busy shop cannot use up the pool", { skip: !live }
   } finally {
     await pgdb.close();
   }
+});
+
+test("purgeOld deletes OTP requests older than two days and keeps newer ones", async () => {
+  const now = new Date("2026-12-12T06:00:00.000Z");
+  const at = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  for (const [ref, h] of [
+    ["old", 49],
+    ["new", 47],
+  ] as const)
+    await db.query(
+      "INSERT INTO otp_request (phone, purpose, provider, ref, created_at, expires_at) VALUES ('9876543210', 'login', 'fake', $1, $2, $2)",
+      [ref, at(h)],
+    );
+  await purgeOld(db, now);
+  const rows = await db.query<{ ref: string }>("SELECT ref FROM otp_request");
+  assert.deepEqual(
+    rows.map((r) => r.ref),
+    ["new"],
+  );
 });

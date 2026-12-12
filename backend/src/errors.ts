@@ -23,3 +23,6 @@ export function textOk(s: string): string {
 export const noSession = () => new ApiException(401, "no_session");
 export const notAllowed = () => new ApiException(403, "not_allowed");
 export const notFound = () => new ApiException(404, "not_found");
+export const otpExpired = () => new ApiException(401, "otp_expired");
+export const otpCap = () => new ApiException(429, "otp_cap");
+export const otpFailed = () => new ApiException(503, "otp_failed");

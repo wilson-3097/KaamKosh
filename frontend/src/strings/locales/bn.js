@@ -1597,4 +1597,10 @@ export default {
   "voice.hf.off": "হ্যান্ডস-ফ্রি বন্ধ আছে",
   "voice.wakePromptAgain": "হ্যাঁ, এখন বলুন",
   "voice.sayAgain": "ঠিক আছে, আবার বলুন",
+  // the SMS code screens: a draft written by Claude, not read by a native speaker
+  "start.codeExpired": "এই কোডের মেয়াদ শেষ হয়েছে। নতুন কোড চান।",
+  "start.otpCap": "আজ অনেক কোড পাঠানো হয়ে গেছে। কাল আবার চেষ্টা করুন।",
+  "start.smsFailed": "SMS পাঠানো গেল না। এক মিনিট পরে আবার চেষ্টা করুন।",
+  "start.smsProvider": "SMS একটি মেসেজিং প্রদানকারীর মাধ্যমে আসে।",
+  "r3.login.sentSms": "{phone} নম্বরে SMS দিয়ে কোড পাঠিয়েছি",
 };

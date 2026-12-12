@@ -1610,4 +1610,10 @@ export default {
   "voice.hf.off": "ஹேண்ட்ஸ்-ஃப்ரீ அணைந்துள்ளது",
   "voice.wakePromptAgain": "ஆம், இப்போது சொல்லுங்கள்",
   "voice.sayAgain": "சரி, மீண்டும் சொல்லுங்கள்",
+  // the SMS code screens: a draft written by Claude, not read by a native speaker
+  "start.codeExpired": "இந்தக் குறியீட்டின் நேரம் முடிந்துவிட்டது. புதிய குறியீட்டைக் கேளுங்கள்.",
+  "start.otpCap": "இன்று நிறைய குறியீடுகள் அனுப்பப்பட்டுவிட்டன. நாளை மீண்டும் முயற்சிக்கவும்.",
+  "start.smsFailed": "SMS அனுப்ப முடியவில்லை. ஒரு நிமிடம் கழித்து மீண்டும் முயற்சிக்கவும்.",
+  "start.smsProvider": "SMS ஒரு செய்தி சேவை நிறுவனம் வழியாக வருகிறது.",
+  "r3.login.sentSms": "{phone} எண்ணுக்கு SMS மூலம் குறியீட்டை அனுப்பினோம்",
 };

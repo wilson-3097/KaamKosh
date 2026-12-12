@@ -13,13 +13,38 @@ import {
   LIMITS,
   LOGIN_TRIES,
   LOGIN_WINDOW_MS,
+  OTP_RESEND_S,
+  otpLimits,
   PUBLISHED_PHONES,
   SESSION_MAX_DAYS,
   SIGNUP_OTP_DIGITS,
   showOtp,
 } from "../config.ts";
-import { ApiException, badRequest, noSession, notFound } from "../errors.ts";
+import {
+  ApiException,
+  badRequest,
+  noSession,
+  notFound,
+  otpCap,
+  otpExpired,
+  otpFailed,
+} from "../errors.ts";
 import { modeFor } from "../mode.ts";
+import {
+  checkNumberSends,
+  findOpenRequest,
+  giveBackDailyCap,
+  giveTryBack,
+  ipSendLimiter,
+  markUsed,
+  newestUnused,
+  type OtpPurpose,
+  recordRequest,
+  secondsLeft,
+  takeDailyCap,
+  takeTry,
+} from "../otp/limits.ts";
+import { type OtpProvider, otpProviderOf } from "../otp/provider.ts";
 import { insertStarterData, STARTER_NAME, STARTER_TRADE } from "../starter.ts";
 
 export type Role = "manager" | "technician" | "solo";
@@ -226,6 +251,154 @@ export type AuthOf = (token: string) => Promise<Auth | null>;
 
 export type DayCaps = { dayAddress: Take; dayAll: Take };
 
+/** A solo shop of one, its user and the starter data, in one transaction; returns the user's id. The phone's unique
+ * index lets one of two first logins win (the other throws code 23505). `otp` is the account's stored code: the
+ * demo's pretend one, or null under a real provider (a stored code is never accepted there). */
+export async function createSoloAccount(
+  deps: Deps,
+  mobile: string,
+  otp: string | null,
+): Promise<number> {
+  let userId = 0;
+  await deps.db.tx(null, async (q) => {
+    const shop = (
+      await q.query<{ id: number }>(
+        "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', $2, NULL) RETURNING id",
+        [STARTER_NAME, STARTER_TRADE],
+      )
+    )[0]?.id as number;
+    userId = (
+      await q.query<{ id: number }>(
+        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo') RETURNING id`,
+        [shop, STARTER_NAME, mobile, otp],
+      )
+    )[0]?.id as number;
+    // Same transaction as the account: the phone's unique index lets one of two first logins win, so one set.
+    await insertStarterData(q, deps.now(), shop, userId);
+  });
+  return userId;
+}
+
+export type OtpSent = { sent: true; resend_after_s: number; expires_in_s: number };
+
+/** Sends a code under a real provider for a login or a sign-up (the caller has passed authCeiling and has ruled out
+ * published numbers). An open request younger than the resend time is answered as sent with nothing new sent and no
+ * counter taken. Otherwise: per address, per number, the daily cap, then the provider; a provider that does not
+ * accept the send gives the cap and the address slot back and saves nothing. */
+export async function sendRealOtp(
+  deps: Deps,
+  provider: OtpProvider,
+  req: FastifyRequest,
+  reply: FastifyReply,
+  mobile: string,
+  purpose: OtpPurpose,
+): Promise<OtpSent> {
+  // One send per number at a time: the request row is written after the provider answers, so without this a burst
+  // (a double tap) would all see no open request and no count, and send. One instance runs (plan decision 21).
+  let flights = inFlight.get(deps);
+  if (!flights) {
+    flights = new Map();
+    inFlight.set(deps, flights);
+  }
+  const busy = flights.get(mobile);
+  if (busy) {
+    if (busy.purpose === purpose) return busy.promise;
+    void reply.header("Retry-After", String(OTP_RESEND_S));
+    throw new ApiException(429, "slow_down");
+  }
+  const promise = sendOnce(deps, provider, req, reply, mobile, purpose);
+  flights.set(mobile, { purpose, promise });
+  try {
+    return await promise;
+  } finally {
+    flights.delete(mobile);
+  }
+}
+
+const inFlight = new WeakMap<
+  Deps,
+  Map<string, { purpose: OtpPurpose; promise: Promise<OtpSent> }>
+>();
+
+async function sendOnce(
+  deps: Deps,
+  provider: OtpProvider,
+  req: FastifyRequest,
+  reply: FastifyReply,
+  mobile: string,
+  purpose: OtpPurpose,
+): Promise<OtpSent> {
+  const { db } = deps;
+  const at = deps.now();
+  const open = await findOpenRequest(db, mobile, purpose, at);
+  if (open)
+    return { sent: true, resend_after_s: OTP_RESEND_S, expires_in_s: secondsLeft(open, at) };
+  const giveIp = ipSendLimiter(deps)(req.ip, reply);
+  const refuse = await checkNumberSends(db, mobile, at, deps.env);
+  if (refuse) {
+    giveIp();
+    if (refuse.code === "otp_cap") throw otpCap();
+    void reply.header("Retry-After", String(refuse.retryAfterS));
+    throw new ApiException(429, "slow_down");
+  }
+  if (!(await takeDailyCap(db, at, otpLimits(deps.env).dailyCap))) {
+    giveIp();
+    throw otpCap();
+  }
+  const sent = await provider.send(mobile);
+  if (!sent.ok) {
+    await giveBackDailyCap(db, at);
+    giveIp();
+    if (sent.reason === "wait") {
+      void reply.header("Retry-After", String(OTP_RESEND_S));
+      throw new ApiException(429, "slow_down");
+    }
+    throw sent.reason === "limited" ? otpCap() : otpFailed();
+  }
+  try {
+    await recordRequest(db, {
+      phone: mobile,
+      purpose,
+      provider: provider.name,
+      ref: sent.ref,
+      ip: req.ip,
+      now: at,
+      expiresInS: sent.expiresInS,
+    });
+  } catch (err) {
+    await giveBackDailyCap(db, at);
+    giveIp();
+    throw err;
+  }
+  req.log.info({ mobile_last4: mobile.slice(-4), purpose }, "OTP sent by SMS");
+  return { sent: true, resend_after_s: OTP_RESEND_S, expires_in_s: sent.expiresInS };
+}
+
+/** Checks a typed code against the newest unused request of a number: counts the try first, asks the provider, and on
+ * "ok" marks the request used (true for one caller only). Throws otp_expired (none, past expiry, spent, or the
+ * provider says expired), bad_login (wrong) or otp_failed (provider down; the try is given back). */
+export async function verifyRealOtp(
+  deps: Deps,
+  provider: OtpProvider,
+  mobile: string,
+  purpose: OtpPurpose,
+  code: string,
+): Promise<void> {
+  const { db } = deps;
+  const at = deps.now();
+  const r = await newestUnused(db, mobile, purpose);
+  if (!r || new Date(r.expires_at).getTime() <= at.getTime()) throw otpExpired();
+  if (!(await takeTry(db, r.id))) throw otpExpired();
+  const verdict = await provider.verify(r.ref, code);
+  if (verdict === "failed") {
+    await giveTryBack(db, r.id);
+    throw otpFailed();
+  }
+  if (verdict === "wrong") throw new ApiException(401, "bad_login");
+  if (verdict === "expired") throw otpExpired();
+  if (!(await markUsed(db, r.id, at))) throw otpExpired();
+}
+
 export function registerAuth(
   app: FastifyInstance,
   deps: Deps,
@@ -307,6 +480,18 @@ export function registerAuth(
     const mobile = normaliseMobile(body.mobile);
     if (!mobile) throw badRequest();
     takeHint(req.ip, reply);
+    // Under a real provider the code goes by SMS and no account is made here (it is made by the verify). A published
+    // number never reaches the provider: it keeps its fixed code, which the screen never asks for.
+    const provider = otpProviderOf(deps);
+    if (provider) {
+      if (PUBLISHED_PHONES.has(mobile)) throw notFound();
+      if (
+        !FEATURES.includes("signup") &&
+        (await db.query('SELECT 1 FROM "user" WHERE phone = $1', [mobile])).length === 0
+      )
+        throw notFound();
+      return sendRealOtp(deps, provider, req, reply, mobile, "login");
+    }
     if (!showOtp(deps.env)) throw notFound();
     const user = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
     if (user && user.otp !== null) {
@@ -333,22 +518,7 @@ export function registerAuth(
     // next login finds the same code. The name is a placeholder the person can change on their profile.
     const otp = String(randomInt(10 ** SIGNUP_OTP_DIGITS)).padStart(SIGNUP_OTP_DIGITS, "0");
     try {
-      await db.tx(null, async (q) => {
-        const shop = (
-          await q.query<{ id: number }>(
-            "INSERT INTO shop (name, kind, trade, team_code) VALUES ($1, 'solo', $2, NULL) RETURNING id",
-            [STARTER_NAME, STARTER_TRADE],
-          )
-        )[0]?.id as number;
-        const userId = (
-          await q.query<{ id: number }>(
-            `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role) VALUES ($1, $2, NULL, $3, $4, 'solo') RETURNING id`,
-            [shop, STARTER_NAME, mobile, otp],
-          )
-        )[0]?.id as number;
-        // Same transaction as the account: the phone's unique index lets one of two first logins win, so one set.
-        await insertStarterData(q, deps.now(), shop, userId);
-      });
+      await createSoloAccount(deps, mobile, otp);
     } catch (err) {
       // Two first looks at one number at once: the phone's unique index refuses the second, which reads the first's.
       if ((err as { code?: string }).code !== "23505") throw err;
@@ -366,6 +536,46 @@ export function registerAuth(
     if (!body || typeof body.mobile !== "string" || typeof body.otp !== "string")
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
+    const provider = otpProviderOf(deps);
+    if (provider && mobile && !PUBLISHED_PHONES.has(mobile)) {
+      // A real provider: a stored user.otp is never accepted here. The request's own try cap (5) bounds guesses, so
+      // only the per-address wrong-try limit is taken on top (a right try gives its slot back).
+      const giveBackAddress = takeAll(reply, [[takeAddress, req.ip]]);
+      const existing = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0];
+      if (!existing && !FEATURES.includes("signup")) throw new ApiException(401, "bad_login");
+      // A number with no account gets one after the code, under the same daily ceilings as the screen's account
+      // today. Taken before the provider is asked (it marks a right code used, so a refusal after it would waste the
+      // SMS) and given back when the verify does not end in an account.
+      const giveSignup = existing
+        ? () => {}
+        : takeAll(reply, [
+            [daySignup.dayAll, "all"],
+            [daySignup.dayAddress, req.ip],
+          ]);
+      try {
+        await verifyRealOtp(deps, provider, mobile, "login", body.otp.trim());
+      } catch (err) {
+        giveSignup();
+        throw err;
+      }
+      giveBackAddress();
+      let userId = existing?.id;
+      let created = false;
+      if (userId === undefined) {
+        try {
+          userId = await createSoloAccount(deps, mobile, null);
+          created = true;
+          req.log.info({ mobile_last4: mobile.slice(-4) }, "account made after an SMS code");
+        } catch (err) {
+          // Two verifies of one number at once: the unique index refuses the second, which reads the first's.
+          if ((err as { code?: string }).code !== "23505") throw err;
+          userId = (await db.query<UserRow>(`${USER_SELECT} WHERE u.phone = $1`, [mobile]))[0]?.id;
+          if (userId === undefined) throw err;
+        }
+      }
+      const session = await openSession(deps, userId);
+      return created ? { ...session, created: true as const } : session;
+    }
     // Wrong tries count per (number, address), per address and per number whatever the address. A number that is
     // no number is one key per address, so junk cannot fill the counters; the per-number count is taken only for a
     // number that has an account, so junk numbers cannot fill its table either.

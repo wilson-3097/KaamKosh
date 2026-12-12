@@ -56,6 +56,19 @@ services:
       UPI_ID: ${UPI_ID:-}
       SHOW_OTP: ${SHOW_OTP:-true}
       SIGNUP_OTP_IN_REPLY: ${SIGNUP_OTP_IN_REPLY:-}
+      # Real OTP by SMS. Empty or `demo` keeps the pretend OTP; `messagecentral` sends a real SMS and needs both credentials.
+      OTP_PROVIDER: ${OTP_PROVIDER:-}
+      MESSAGECENTRAL_CUSTOMER_ID: ${MESSAGECENTRAL_CUSTOMER_ID:-}
+      MESSAGECENTRAL_KEY: ${MESSAGECENTRAL_KEY:-}
+      # `twilio` sends the SMS through Twilio: needs the SID and token, and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID.
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      OTP_DAILY_CAP: ${OTP_DAILY_CAP:-}
+      OTP_PER_PHONE_10MIN: ${OTP_PER_PHONE_10MIN:-}
+      OTP_PER_PHONE_DAY: ${OTP_PER_PHONE_DAY:-}
+      OTP_PER_IP_HOUR: ${OTP_PER_IP_HOUR:-}
       # The `web` container is the one proxy hop in front of this one: it writes the caller's address into
       # X-Forwarded-For, and without this every person would count as one address for the sign-in limits.
       TRUST_PROXY: ${TRUST_PROXY:-true}
