@@ -1094,6 +1094,8 @@ test("H4, W15: a solo worker's month, money pending and the last four weeks, in 
     received: 3250,
     pending: 7900,
     jobs: 2,
+    // the month's profit (shared/types.ts SoloSummary.profit, added with cost items): ₹3,250 billed less the work's cost
+    profit: { month: "2026-11", amount: 690 },
     weeks: [
       { from: "2026-11-02", to: "2026-11-08", earned: 0 },
       { from: "2026-11-09", to: "2026-11-15", earned: 0 },

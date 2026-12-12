@@ -95,7 +95,7 @@ const MAX_CLIP_BYTES = 800000;
 const HOLD_TICK_MS = 200;
 const SERVER_SWEEP_MS = 20000;
 const HOLD_BLOCKED_MAX_MS = 7000; // of that, a refused line ("Tap to hear") may use this much
-const HOLD_VOICE_MAX_MS = 12000; // the countdown stands still for the read-back this long at most (the server sweeps at 20 s)
+const HOLD_VOICE_MAX_MS = 45000; // the countdown stands still for the read-back this long at most; past 15 s the server is asked to keep the draft (it sweeps at 20 s)
 const HOLD_PAUSE_TOTAL_MS = SERVER_SWEEP_MS - 7000; // all the pauses of one read-back, leaving the 5 s countdown
 const HOLD_TRIES = 4;
 const HOLD_RETRY_MS = 1500;
@@ -113,6 +113,8 @@ const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser
 const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
 const FOLLOW_MAX = 2; // follow-up listens in a row after one thing the person did, then the buttons stay
 const FOLLOW_SILENCE_MS = 6000; // no speech this long ends a follow-up listen, the screen as it was
+// A refusal that is a question in disguise ("who is this job for?"): the mic opens for the answer.
+const ASKS_AGAIN = new Set(["name_missing", "job_unclear", "no_open_job"]);
 const FOLLOW_MISSES = new Set([
   "not_heard",
   "not_understood",
@@ -336,12 +338,14 @@ export function VoiceProvider({
   const [draft, setDraft] = useState(null);
   const draftSeq = useRef(0);
   const heldMemo = useRef(null); // the read-back last shown: { id, startedAt, review, response }, for a server that says it still waits
+  const lastSay = useRef(null); // { clientId, transcript } of the last sentence the server answered
   const followCount = useRef(0); // follow-up listens since the person last tapped, typed or said the wake phrase
   const followPrev = useRef(null); // the screen a follow-up listen replaced, put back when nothing is said
   const micUsed = useRef(false); // a recording really opened on this page load (a browser that cannot report the permission)
   const [followKind, setFollowKind] = useState(null); // the follow-up listen on: "correct" | "answer" | "again"
   const followForced = useRef(false); // the wake listener heard a change but cannot be trusted with the words: record it
   const [followNudge, setFollowNudge] = useState(0); // a reason to look again at whether a follow-up listen is due
+  const [editAsked, setEditAsked] = useState(false); // Edit on the read-back: stop its clock, open the mic for the change
   const turnSeen = useRef(false); // the turn has left idle at least once (idle also precedes the first listen)
   const [pageVisible, setPageVisible] = useState(
     () => typeof document === "undefined" || document.visibilityState !== "hidden",
@@ -764,6 +768,13 @@ export function VoiceProvider({
           take(late, false);
         });
         dropIfDiscarded(response);
+        // The last sentence the server answered, for a follow-up to it (prev_turn, prev_transcript).
+        if (action.kind === "say" && mine === run.current) {
+          lastSay.current = {
+            clientId: action.payload?.client_id,
+            transcript: String(response?.transcript ?? "").slice(0, 300),
+          };
+        }
         // An undo changes what a job page shows (its heard line, its totals): read them again, whatever the card says.
         if (action.kind === "undo") refresh(live.current.queryClient);
         // The server asked for the same thing again (retry: true): keep it for the Retry button.
@@ -1013,6 +1024,15 @@ export function VoiceProvider({
 
       const follow = options?.follow ?? null;
       setFollowKind(follow);
+      // What this follow-up answers: the unclear turn's id (its client_id) and its words, sent along so the server
+      // reads the two sentences together.
+      const prevSay = follow ? lastSay.current : null;
+      const prevTurn = prevSay?.clientId
+        ? {
+            prev_turn: prevSay.clientId,
+            ...(prevSay.transcript ? { prev_transcript: prevSay.transcript } : {}),
+          }
+        : {};
       // Nothing was said in a follow-up listen: no error card, the screen it replaced comes back as it was.
       const missed = () => {
         if (!follow) {
@@ -1126,12 +1146,17 @@ export function VoiceProvider({
               typeof File === "function"
                 ? new File([result.blob], result.filename, { type: result.type })
                 : result.blob;
-            send({ source: "voice", audio }, heardSoFar.current || null, current.context);
+            send(
+              { source: "voice", audio, ...prevTurn },
+              heardSoFar.current || null,
+              current.context,
+            );
             return;
           }
           const text = String(result?.text ?? "").trim();
           if (text && isStopCommand(text)) noteStopped();
-          else if (text) send({ source: "device_speech", text }, text, current.context);
+          else if (text)
+            send({ source: "device_speech", text, ...prevTurn }, text, current.context);
           else missed();
         },
         (error) => {
@@ -1447,6 +1472,7 @@ export function VoiceProvider({
   const holdBlocked = useRef(false);
   // The heard-text editor is open: the countdown stands still until it closes.
   const editingHeard = useRef(false);
+  const editId = useRef(null); // the read-back Edit was pressed on
   const heldId = state.held?.id;
   const heldStatus = state.held?.status;
   const heldMsLeft = state.held?.msLeft;
@@ -1456,6 +1482,7 @@ export function VoiceProvider({
   useEffect(() => {
     voiceHeldMs.current = 0;
     pausedMs.current = 0;
+    setEditAsked(false);
   }, [heldId]);
   useEffect(() => {
     if (!heldId || heldStatus !== "waiting" || reviewRequired) return;
@@ -1467,6 +1494,9 @@ export function VoiceProvider({
       if (voicePause) {
         voiceHeldMs.current += HOLD_TICK_MS;
         pausedMs.current += HOLD_TICK_MS;
+        // A long read-back: keep the server's sweep from saving it before the countdown has even started.
+        if (voiceHeldMs.current % 15000 < HOLD_TICK_MS && voiceHeldMs.current >= 15000)
+          Promise.resolve(api.pauseHeld?.(heldId)).catch(() => {});
       }
       dispatch({
         type: "holdTick",
@@ -1485,6 +1515,30 @@ export function VoiceProvider({
   const setHeardEditing = useCallback((on) => {
     editingHeard.current = on;
   }, []);
+  /** Edit on the read-back, by voice only: the clock stands still and the mic opens for the change (a follow-up listen). */
+  const editByVoice = useCallback(() => {
+    editId.current = heldRef.current?.id ?? null;
+    editingHeard.current = true;
+    live.current.speech.stopSpeaking();
+    forgetReadback(); // the line stops mattering: the person is about to speak
+    followCount.current = 0;
+    followForced.current = true;
+    setEditAsked(true);
+    setFollowNudge((n) => n + 1);
+  }, [forgetReadback]);
+  // While the person edits by voice (Edit pressed, the mic open for the change) the server's own sweep must not save the
+  // original: ask it to keep the draft now and every 15 s until the correction goes or the read-back ends.
+  const editing = editAsked || (state.phase === "listening" && followKind === "correct");
+  useEffect(() => {
+    const id = editId.current;
+    if (!editing || !id) return;
+    const keep = () => {
+      Promise.resolve(api.pauseHeld?.(id)).catch(() => {});
+    };
+    keep();
+    const timer = setInterval(keep, 15000);
+    return () => clearInterval(timer);
+  }, [editing]);
   /** A corrected sentence: a read-back still waiting is cancelled first (not saved twice), then this one is sent. */
   const resendHeard = useCallback(
     async (raw) => {
@@ -1990,13 +2044,24 @@ export function VoiceProvider({
     state.phase === "reply"
       ? replyId({ response: state.response, localError: state.localError, ending: state.ending })
       : null;
+  // A read-back that was understood is not listened under: its countdown saves it, Edit changes it. Only a read-back
+  // that asks for a yes (money guard) and the unclear replies (a question, a miss) open the mic.
   const followWanted = heldWaiting
-    ? reviewHeld
+    ? editAsked
+      ? "correct"
+      : reviewHeld
+        ? "answer"
+        : null
+    : state.phase === "reply" &&
+        !state.ending &&
+        (state.response?.card?.kind === "question" || missId === "money_check")
       ? "answer"
-      : "correct"
-    : state.phase === "reply" && !state.ending && state.response?.card?.kind === "question"
-      ? "answer"
-      : state.phase === "reply" && FOLLOW_MISSES.has(missId)
+      : state.phase === "reply" &&
+          (FOLLOW_MISSES.has(missId) ||
+            (missId === "nothing_saved" &&
+              ASKS_AGAIN.has(
+                state.response?.receipt?.reason?.code ?? state.response?.refused?.code,
+              )))
         ? "again"
         : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new reply (state.response, localError, heldId) is a new chance
@@ -2016,6 +2081,8 @@ export function VoiceProvider({
     const timer = setTimeout(async () => {
       if (sounding() || session.current || prompting.current) return;
       prompting.current = true; // the wake listener does not start under the follow-up
+      // Edit's pause ends here: the open mic is the pause now, and a missed listen puts the clock back.
+      editingHeard.current = false;
       try {
         const caps = live.current.capabilities;
         const permission = (await caps.micPermission?.()) ?? "unknown";
@@ -2192,6 +2259,7 @@ export function VoiceProvider({
       cancelHeld,
       resendHeard,
       setHeardEditing,
+      editByVoice,
       speechLang: speechLang.speechLang,
       setSpeechLang: speechLang.setSpeechLang,
       speechLangRows: speechLang.rows,
@@ -2324,6 +2392,7 @@ export function VoiceProvider({
       cancelHeld,
       resendHeard,
       setHeardEditing,
+      editByVoice,
       speechLang,
       wakeHeard,
     ],

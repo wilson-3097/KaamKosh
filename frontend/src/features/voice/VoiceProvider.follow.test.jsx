@@ -25,7 +25,7 @@ const HELD = {
   card: { kind: "saved", job: { id: 7 }, can_undo: false },
   receipt: { status: "held", saved: false },
   heard: { text: "mehta ji motor 200", spans: [] },
-  held: { id: "h1", line: { en: "Mehta ji, motor, 200." }, commit_after_ms: 5000 },
+  held: { id: "h1", line: { en: "Mehta ji, motor, 200." }, commit_after_ms: 4000 },
 };
 const REVIEW = { ...HELD, held: { ...HELD.held, review: { required: true, reasons: ["amount"] } } };
 const QUESTION = {
@@ -147,24 +147,17 @@ describe("the follow-up listen", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("(a) opens by itself 400 ms after a read-back, no hands-free, and sends the correction", async () => {
+  it("(a) a read-back that was understood does not open the mic: the 4 s countdown saves it", async () => {
     const { hook, recs } = setup();
     await turn(hook, recs, HELD);
     expect(hook.result.current.phase).toBe("held");
-    await ahead(300);
+    await ahead(3000);
     expect(recs).toHaveLength(1);
-    await followOpens(recs, 2);
-    expect(hook.result.current.phase).toBe("listening");
-    expect(hook.result.current.follow).toBe("correct");
-    expect(recs[1].opts.notHeardMs).toBe(6000);
-    apiMock.say.mockResolvedValueOnce(HELD);
-    await act(async () => {
-      recs[1].say();
-      await Promise.resolve();
-    });
-    await act(async () => {});
-    expect(apiMock.say).toHaveBeenCalledTimes(2);
-    expect(apiMock.say.mock.calls[1][0]).toMatchObject({ source: "voice", hold: true });
+    expect(hook.result.current.follow).toBeNull();
+    apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+    await ahead(1500);
+    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    expect(recs).toHaveLength(1);
   });
 
   it("opens again after 'amount not understood' (a save with no amount), the same way", async () => {
@@ -189,37 +182,6 @@ describe("the follow-up listen", () => {
     await ahead(300);
     await act(async () => {});
     expect(recs).toHaveLength(2);
-  });
-
-  it("the countdown stands still while the follow-up records and never saves behind the correction", async () => {
-    const { hook, recs } = setup();
-    await turn(hook, recs, HELD);
-    await followOpens(recs, 2);
-    await ahead(25000);
-    expect(apiMock.commitHeld).not.toHaveBeenCalled();
-    expect(hook.result.current.phase).toBe("listening");
-  });
-
-  it("silence keeps the draft: the same read-back comes back, held, not saved, with its time left", async () => {
-    const { hook, recs, speech } = setup();
-    await turn(hook, recs, HELD);
-    await ahead(1000); // some of the countdown runs before the mic opens
-    await followOpens(recs, 2);
-    speech.speak.mockClear();
-    await act(async () => {
-      recs[1].silence();
-      await Promise.resolve();
-    });
-    expect(hook.result.current.phase).toBe("held");
-    expect(hook.result.current.held.id).toBe("h1");
-    expect(hook.result.current.localError).toBeNull();
-    expect(speech.speak).not.toHaveBeenCalled();
-    expect(apiMock.cancelHeld).not.toHaveBeenCalled();
-    await ahead(700);
-    expect(recs).toHaveLength(2); // one silent follow-up only
-    apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
-    await ahead(6000); // the countdown resumes and saves as it always did
-    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
   });
 
   it("a draft that asks for a check is never saved by the clock, after silence either", async () => {
@@ -250,6 +212,23 @@ describe("the follow-up listen", () => {
     await act(async () => {});
     expect(apiMock.say.mock.calls[1][0]).toMatchObject({ source: "voice" });
     expect(hook.result.current.response.card.kind).toBe("saved");
+  });
+
+  it("a follow-up sends the unclear turn's id and words along", async () => {
+    const { hook, recs } = setup();
+    await turn(hook, recs, { ...MISS, transcript: "mehta ji motor" });
+    const first = apiMock.say.mock.calls[0][0];
+    await followOpens(recs, 2);
+    apiMock.say.mockResolvedValueOnce(SAVED);
+    await act(async () => {
+      recs[1].say();
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(apiMock.say.mock.calls[1][0]).toMatchObject({
+      prev_turn: first.client_id,
+      prev_transcript: "mehta ji motor",
+    });
   });
 
   it("silence on a question puts the question back, not an error", async () => {
@@ -310,7 +289,7 @@ describe("the follow-up listen", () => {
   it("never opens under the app's own voice", async () => {
     const { hook, recs, audible } = setup();
     audible(true);
-    await turn(hook, recs, HELD);
+    await turn(hook, recs, MISS);
     await ahead(3000);
     expect(recs).toHaveLength(1);
     audible(false);
@@ -322,7 +301,7 @@ describe("the follow-up listen", () => {
   it("does not open when the microphone is not allowed yet", async () => {
     localStorage.setItem("kk.micAsked", "true");
     const { hook, recs } = setup({ permission: "prompt" });
-    await turn(hook, recs, HELD);
+    await turn(hook, recs, MISS);
     await ahead(2000);
     expect(recs).toHaveLength(1);
   });

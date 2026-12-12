@@ -23,10 +23,19 @@ export type Filter = {
   payment?: "received" | "pending";
 };
 /** key: a work type id, a payment ("received", "pending" or "none"), or a customer's or member's id as text. */
-export type Row = { key: string; label: string; jobs: number; value: number | null };
+export type Row = {
+  key: string;
+  label: string;
+  jobs: number;
+  value: number | null;
+  /** pending and spent rows: the earliest instant counted (how long money has been due). */
+  since?: string | null;
+};
 
 type Base = "earned" | "spent" | "pending";
-type Sum = { label: string; jobs: number; value: number };
+type Sum = { label: string; jobs: number; value: number; since: string | null };
+/** "day" groups by India day (the Ask answer's trend line). */
+type By = Group | "day";
 
 const KEY: Record<Group | "none", string> = {
   none: "'all'",
@@ -62,7 +71,7 @@ export function metrics(db: Db, shopId: number) {
   async function base(
     b: Base,
     days: Days | null,
-    by: Group | null,
+    by: By | null,
     f: Filter,
   ): Promise<Map<string, Sum>> {
     const params: unknown[] = [shopId];
@@ -99,11 +108,19 @@ export function metrics(db: Db, shopId: number) {
     // Money owed on a job with no name stays a row ("No name"), so the rows add up to the total pending.
     const noName = b === "pending" && g === "customer";
     if ((g === "customer" || g === "technician") && !noName) where.push(`${KEY[g]} IS NOT NULL`);
-    const key = noName ? "coalesce(j.customer_id::text, 'none')" : KEY[g];
-    const label = noName ? "coalesce(max(c.name), 'No name')" : LABEL[g];
-    const rows = await db.query<{ key: string; label: string; jobs: number; value: number }>(
+    const at = b === "spent" ? "u.created_at" : "coalesce(j.completed_at, j.created_at)";
+    const day = `to_char(${at} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`;
+    const key = g === "day" ? day : noName ? "coalesce(j.customer_id::text, 'none')" : KEY[g];
+    const label = g === "day" ? day : noName ? "coalesce(max(c.name), 'No name')" : LABEL[g];
+    const rows = await db.query<{
+      key: string;
+      label: string;
+      jobs: number;
+      value: number;
+      since: string | null;
+    }>(
       `SELECT ${key} AS key, ${label} AS label, count(DISTINCT j.id) AS jobs,
-              coalesce(sum(${value}), 0) AS value
+              coalesce(sum(${value}), 0) AS value, min(${at}) AS since
          FROM ${from}
          LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
          LEFT JOIN "user" t ON t.id = j.assigned_to AND t.shop_id = j.shop_id
@@ -112,12 +129,15 @@ export function metrics(db: Db, shopId: number) {
       params,
     );
     return new Map(
-      rows.map((r) => [r.key, { label: r.label, jobs: Number(r.jobs), value: Number(r.value) }]),
+      rows.map((r) => [
+        r.key,
+        { label: r.label, jobs: Number(r.jobs), value: Number(r.value), since: r.since },
+      ]),
     );
   }
 
   /** One measure, grouped one way or not at all. Rows largest first. */
-  async function rows(m: Measure, days: Days | null, by: Group | null, f: Filter): Promise<Row[]> {
+  async function rows(m: Measure, days: Days | null, by: By | null, f: Filter): Promise<Row[]> {
     const out: Row[] = [];
     if (m === "spent" || m === "pending") {
       for (const [key, s] of await base(m, days, by, f)) out.push({ key, ...s });
@@ -160,6 +180,47 @@ export function metrics(db: Db, shopId: number) {
 
     /** A measure per work type, customer, technician or payment, largest first. */
     table: (m: Measure, days: Days | null, by: Group, f: Filter = {}) => rows(m, days, by, f),
+
+    /** A measure per India day (key "YYYY-MM-DD"); days with nothing are absent. */
+    byDay: (m: Measure, days: Days | null, f: Filter = {}) => rows(m, days, "day", f),
+
+    /** Finished jobs of the days with what each charged and what its parts cost (the Ask profit answer). */
+    async jobProfits(
+      days: Days,
+      f: Filter = {},
+    ): Promise<{ id: number; name: string | null; revenue: number; cost: number }[]> {
+      const params: unknown[] = [shopId];
+      const p = (v: unknown) => {
+        params.push(v);
+        return `$${params.length}`;
+      };
+      const [from, to] = bounds(days);
+      const where = [
+        "j.shop_id = $1",
+        "j.deleted_at IS NULL",
+        "j.completed_at IS NOT NULL",
+        `j.completed_at >= ${p(from)}`,
+        `j.completed_at < ${p(to)}`,
+      ];
+      if (f.customer_id !== undefined) where.push(`j.customer_id = ${p(f.customer_id)}`);
+      if (f.technician_id !== undefined) where.push(`j.assigned_to = ${p(f.technician_id)}`);
+      if (f.payment !== undefined) where.push(`j.payment = ${p(f.payment)}`);
+      if (f.work_type !== undefined) where.push(`${KEY.work_type} = ${p(f.work_type)}`);
+      const r = await db.query<{ id: number; name: string | null; revenue: number; cost: number }>(
+        `SELECT j.id, c.name, j.total AS revenue,
+                coalesce((SELECT sum(u.amount) FROM job_update u WHERE u.job_id = j.id
+                           AND u.deleted_at IS NULL AND u.amount_kind = 'cost'), 0) AS cost
+           FROM job j LEFT JOIN customer c ON c.id = j.customer_id AND c.shop_id = j.shop_id
+          WHERE ${where.join(" AND ")}`,
+        params,
+      );
+      return r.map((x) => ({
+        ...x,
+        id: Number(x.id),
+        revenue: Number(x.revenue),
+        cost: Number(x.cost),
+      }));
+    },
 
     /** The India day of the shop's first live job, or null for a shop with none. */
     async firstDay(): Promise<string | null> {

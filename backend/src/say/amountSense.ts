@@ -18,11 +18,23 @@ export const SENSE_LOSS_SHARE = 0.5;
 export const SENSE_HUGE_BILL = 100_000;
 /** Ask when a charge (not a payment) with no cost said is below this. */
 export const SENSE_TINY_BILL = 20;
+/** Ask when small work (a bulb, a switch, a fan) is billed this much or more with no cost said and no history. */
+export const SENSE_SMALL_WORK_MAX = 20_000;
+// work that never costs a shop's customer tens of thousands: a slipped zero or a misheard number
+const SMALL_WORK =
+  /(?<![\p{L}])(?:bulb|switch|switches|socket|plug|holder|tubelight|tube light|led|light|fan|pankha|pankhe|mcb|fuse|wire|wiring|tap|nal|washer|regulator|choke)(?![\p{L}])|बल्ब|स्विच|सॉकेट|प्लग|होल्डर|ट्यूबलाइट|लाइट|पंखा|पंखे|फ्यूज़|फ्यूज|तार|नल|रेगुलेटर/iu;
 /** Warn when the bill is more than this many times, or less than 1/this of, the shop's usual for that work. */
 export const SENSE_USUAL_FACTOR = 5;
 
 export type Sense = {
-  kind: "bill_below_paid" | "bill_high" | "bill_low" | "bill_huge" | "bill_tiny" | "off_usual";
+  kind:
+    | "bill_below_paid"
+    | "bill_high"
+    | "bill_low"
+    | "bill_huge"
+    | "bill_small_work"
+    | "bill_tiny"
+    | "off_usual";
   severity: "ask" | "warn";
   line: Line;
   /** A code-side reason, for logs and tests. */
@@ -47,6 +59,8 @@ export function amountSense(a: {
   paid?: number | null;
   usual?: { total: number; usual: number } | null;
   charge?: boolean;
+  /** The work said with the bill ("bulb badla"): small work billed tens of thousands is asked about. */
+  work?: string | null;
 }): Sense | null {
   const { bill, cost } = a;
   if (bill === null || bill <= 0) return null;
@@ -103,6 +117,19 @@ export function amountSense(a: {
           kn: `ಬಿಲ್ ${b} ತುಂಬಾ ದೊಡ್ಡದು: ಇದು ಸರಿಯೇ?`,
           bn: `বিল ${b} খুব বড়: এটা কি ঠিক?`,
           ta: `பில் ${b} மிகப் பெரியது: இது சரியா?`,
+        },
+      };
+    if (a.charge !== false && bill >= SENSE_SMALL_WORK_MAX && a.work && SMALL_WORK.test(a.work))
+      return {
+        kind: "bill_small_work",
+        severity: "ask",
+        why: `bill ${bill} is large for small work`,
+        line: {
+          en: `Bill ${b} for this work: is that right?`,
+          hi: `इस काम का बिल ${b}: क्या यह सही है?`,
+          kn: `ಈ ಕೆಲಸಕ್ಕೆ ಬಿಲ್ ${b}: ಇದು ಸರಿಯೇ?`,
+          bn: `এই কাজের বিল ${b}: এটা কি ঠিক?`,
+          ta: `இந்த வேலைக்கு பில் ${b}: இது சரியா?`,
         },
       };
     if (a.charge !== false && bill < SENSE_TINY_BILL)

@@ -1407,6 +1407,10 @@ function commitHeld(ctx, id) {
   return { status: "committed", response: row.result };
 }
 
+function pauseHeld(_ctx, _id) {
+  return { status: "paused", sweep_after_ms: 20000 };
+}
+
 function cancelHeld(ctx, id) {
   const row = memory.held.get(String(id));
   if (!row || row.token !== ctx.token) throw apiError("not_found");
@@ -2427,6 +2431,7 @@ const HANDLERS = {
   exportJobs,
   commitHeld,
   cancelHeld,
+  pauseHeld,
   editContact,
   hints,
   brief,

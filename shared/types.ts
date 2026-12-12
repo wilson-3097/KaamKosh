@@ -733,7 +733,37 @@ export type Period = {
 };
 /** table rows: label is a customer's or member's name, a work type id of shared/workTypes.ts, or a payment
  * ("received", "pending", "none"); value is money, also when measure is "jobs" (rows are then ordered by jobs). */
-export type InsightResult =
+/** What the Ask report draws besides the figures, all counted by code (insights/askDetail.ts). Every field is
+ * optional: an answer kept before these existed, or one the count could not enrich, has none. Words are made by
+ * the app in the user's language: only days, ids, names and numbers travel here. */
+export type AskDetail = {
+  /** what the answer is about: "kept" when profit was asked (the measures hold kept) */
+  focus: Measure;
+  /** the focus measure per day, week (Monday) or month over the period, empty buckets included */
+  trend?: { unit: "day" | "week" | "month"; points: { at: string; value: number }[] };
+  /** the same measure over the period before (same length, or the month before a whole month) */
+  prev?: { from: string; to: string; value: number };
+  /** the best point of the trend */
+  best?: { at: string; value: number };
+  /** what jobs charged and what parts cost, over the period */
+  parts?: { revenue: number; cost: number };
+  /** finished jobs of the period by profit: the best and the worst (never the same job twice) */
+  jobs?: { top: JobProfit[]; low: JobProfit[] };
+  /** who owes, most first: with the days since the oldest due */
+  owed?: { id: number | null; name: string | null; jobs: number; value: number; days: number }[];
+  /** a table's whole total (the rows shown may be the top few) */
+  total?: { value: number; jobs: number };
+  /** ids of follow-up questions the app words in the user's language */
+  followups: string[];
+};
+export type JobProfit = {
+  id: number;
+  name: string | null;
+  revenue: number;
+  cost: number;
+  profit: number;
+};
+export type InsightResult = (
   | {
       kind: "figures";
       period: Period;
@@ -758,7 +788,8 @@ export type InsightResult =
       measure: Measure;
       now: { period: Period; value: number };
       before: { period: Period; value: number };
-    };
+    }
+) & { detail?: AskDetail };
 /** POST /api/ask: multipart like /api/say (client_id, and text or the file field audio), or JSON
  * { client_id, text }. Solo and manager only; a technician gets 403 not_allowed. */
 export type AskResponse = {

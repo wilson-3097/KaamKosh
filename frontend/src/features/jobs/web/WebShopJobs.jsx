@@ -105,7 +105,9 @@ export default function WebShopJobs({ now }) {
   }, [params, legacy, tabs, me?.user]);
   const filter = tabs.includes(onScreen.tab) ? onScreen.tab : defaultTab;
   const sending = useMemo(() => ({ ...onScreen, tab: filter }), [onScreen, filter]);
-  const listing = useJobs(board ? undefined : sending);
+  // The board has no filter row, but a link's filters (?bill=none, ?status=completed) still narrow it.
+  const boardNarrowed = board && countActive(onScreen) > 0;
+  const listing = useJobs(board && !boardNarrowed ? undefined : sending);
   const exporter = useExportJobs();
   const [exportFailed, setExportFailed] = useState(false);
 
@@ -215,11 +217,28 @@ export default function WebShopJobs({ now }) {
       <LoadingBlock height={360} />
     );
   } else if (board) {
+    const kept = boardNarrowed ? new Set(listing.data?.jobs.map((job) => job.id)) : null;
     const columns = boardColumns(list, today).map((column) => ({
       id: column.id,
-      jobs: filterShop(column.jobs, column.id, q, today),
+      jobs: filterShop(column.jobs, column.id, q, today).filter((job) => !kept || kept.has(job.id)),
     }));
-    main = <JobsBoard columns={columns} now={today} madeId={madeId} from={from} />;
+    main = (
+      <>
+        {boardNarrowed ? (
+          <FilterChips
+            chips={activeChips(sending)}
+            shown={listing.data?.shown}
+            names={{}}
+            onRemove={(next) => setFilters({ ...next, tab: filter })}
+          />
+        ) : null}
+        {boardNarrowed && !listing.data ? (
+          <LoadingBlock height={360} />
+        ) : (
+          <JobsBoard columns={columns} now={today} madeId={madeId} from={from} />
+        )}
+      </>
+    );
   } else {
     const data = listing.data;
     const counts = data?.counts ?? {};

@@ -298,6 +298,7 @@ const CALLS: Record<string, unknown[][]> = {
     ["रेड्डी जी", null],
   ],
   r27: [[named], [{ customer: null, vehicle: null }]],
+  forThem: [[named], [{ customer: null, vehicle: null }]],
   r28: [[]],
   r29: [[]],
   r31: fields.flatMap((field) => [
@@ -331,6 +332,8 @@ const CALLS: Record<string, unknown[][]> = {
     ["रेड्डी जी", null],
   ],
   whoFor: [[]],
+  askAmount: [[]],
+  askWhichAmount: [[]],
   amountUnusual: [[50000, 1200]],
   r37: [[0], [1], [2]],
   r38: [[1], [2]],

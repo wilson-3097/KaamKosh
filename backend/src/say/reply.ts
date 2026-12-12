@@ -42,6 +42,7 @@ const PAY_3: Record<"received" | "pending", Tri> = {
 const PAYMENT_3 = rec("ಪಾವತಿ", "পেমেন্ট", "பேமெண்ட்");
 const PAYNOTE_3 = rec("ಪಾವತಿ ಟಿಪ್ಪಣಿ", "পেমেন্ট নোট", "பேமெண்ட் குறிப்பு");
 const PARTSCOST_3 = rec("ಪಾರ್ಟ್ಸ್ ಖರ್ಚು", "পার্টসের খরচ", "பார்ட்ஸ் செலவு");
+const LABOUR_3 = rec("ಕೂಲಿ", "মজুরি", "கூலி");
 const SAVED_3 = rec("ಸೇವ್ ಆಯಿತು", "সেভ হয়েছে", "சேவ் ஆனது");
 const NEWJOB_3 = rec("ಹೊಸ job", "নতুন job", "புதிய job");
 const ADDED_3 = rec(" ಗೆ ಸೇರಿಸಲಾಗಿದೆ", "-এ যোগ করা হয়েছে", "-இல் சேர்க்கப்பட்டது");
@@ -60,7 +61,8 @@ function money3(f: SaveFacts, l: L3): string[] {
             join([m, f.kind && KIND_3[f.kind][l]], " "),
             ...(f.payment ? [PAY_3[f.payment][l]] : []),
           ];
-  return [...priced, ...(f.cost != null ? [`${PARTSCOST_3[l]} ₹${grouped(f.cost)}`] : [])];
+  const word = (f.labour ? LABOUR_3 : PARTSCOST_3)[l];
+  return [...priced, ...(f.cost != null ? [`${word} ₹${grouped(f.cost)}`] : [])];
 }
 const fields3 = (f: SaveFacts, l: L3): string[] =>
   [
@@ -86,6 +88,8 @@ export type SaveFacts = {
   status: JobStatus | null;
   /** P1 item 10: a parts cost, read after the money: "सामान 250 रुपये". */
   cost?: number | null;
+  /** The cost said was the speaker's labour ("labour 500"), not parts: read back as labour. */
+  labour?: boolean;
 };
 
 const join = (parts: (string | null | false | undefined)[], sep = ", "): string =>
@@ -97,7 +101,7 @@ const spokenOr = (name: string | null | undefined, spoken: string | null | undef
   spoken ?? name ?? null;
 
 function moneyHi(f: SaveFacts): string | null {
-  const cost = f.cost != null ? `सामान ${grouped(f.cost)} रुपये` : null;
+  const cost = f.cost != null ? `${f.labour ? "मज़दूरी" : "सामान"} ${grouped(f.cost)} रुपये` : null;
   return join([priceHi(f), cost]) || null;
 }
 
@@ -114,7 +118,8 @@ function priceHi(f: SaveFacts): string | null {
 }
 
 function moneyEn(f: SaveFacts): string[] {
-  return [...priceEn(f), ...(f.cost != null ? [`₹${grouped(f.cost)} parts cost`] : [])];
+  const word = f.labour ? "labour" : "parts cost";
+  return [...priceEn(f), ...(f.cost != null ? [`₹${grouped(f.cost)} ${word}`] : [])];
 }
 
 function priceEn(f: SaveFacts): string[] {
@@ -460,6 +465,30 @@ export const r25 = (f: Named): Line => ({
   kn: `${whose3(f).kn} ಗೆ ತೆರೆದ job ಇಲ್ಲ. ಹೊಸದು ಮಾಡಲೇ?`,
   bn: `${whose3(f).bn}: খোলা job নেই। নতুন বানাব?`,
   ta: `${whose3(f).ta}: திறந்த job இல்லை. புதியது உருவாக்கவா?`,
+});
+/** A new job with work done but no bill said: nothing saved, the amount is asked for (the next figure completes it). */
+export const askAmount = (): Line => ({
+  hi: "कितने पैसे लिए? रकम बोलिए।",
+  en: "How much for this work? Say the amount.",
+  kn: "ಈ ಕೆಲಸಕ್ಕೆ ಎಷ್ಟು? ಮೊತ್ತ ಹೇಳಿ.",
+  bn: "এই কাজের কত টাকা? অঙ্কটা বলুন।",
+  ta: "இந்த வேலைக்கு எவ்வளவு? தொகையைச் சொல்லுங்கள்.",
+});
+/** Two figures said side by side with no money word ("500 600"): nothing saved, the bill is asked for. */
+export const askWhichAmount = (): Line => ({
+  hi: "दो रकम सुनीं। बिल कितना है? बोलिए।",
+  en: "Two amounts heard: which is the bill? Say it.",
+  kn: "ಎರಡು ಮೊತ್ತ ಕೇಳಿಸಿತು: ಬಿಲ್ ಯಾವುದು? ಹೇಳಿ.",
+  bn: "দুটো অঙ্ক শুনলাম: বিল কোনটা? বলুন।",
+  ta: "இரண்டு தொகை கேட்டது: பில் எது? சொல்லுங்கள்.",
+});
+/** Nobody named, soon after a customer's job (focus.ts): asked once, that customer offered as the likely one. */
+export const forThem = (f: Named): Line => ({
+  hi: `${whoseHi(f) || "इसी"} के लिए?`,
+  en: `For ${whoseEn(f)}?`,
+  kn: `${whose3(f).kn} ಅವರಿಗಾಗಿ?`,
+  bn: `${whose3(f).bn}-এর জন্য?`,
+  ta: `${whose3(f).ta}-க்காகவா?`,
 });
 export const r26 = (customerSaid: string, vehicleSaid: string | null): Line => ({
   hi: `${join([customerSaid, vehicleSaid], " की ")} नहीं मिली। नया जॉब बनाऊँ?`,

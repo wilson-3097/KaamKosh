@@ -55,11 +55,17 @@ const FOOTER = {
 /** The words of a failed send: no network, or a plain "try again". */
 const failureKey = (error) => (error?.code === "network" ? "err.network" : "err.tryAgain");
 
-const showMessage = (message) =>
+// the newest answer carries the follow-up chips; earlier ones are plain
+const messageOf = (onAsk, busy, lastId) => (message) =>
   message.role === "user" ? (
     <UserBubble key={message.id}>{message.text}</UserBubble>
   ) : (
-    <AnswerCard key={message.id} message={message} />
+    <AnswerCard
+      key={message.id}
+      message={message}
+      onAsk={message.id === lastId ? onAsk : null}
+      busy={busy}
+    />
   );
 
 /** /ask on a phone: the thread oldest first, then the chips, with the composer pinned below. */
@@ -188,6 +194,11 @@ export default function MobileAsk() {
     );
   }
 
+  const showMessage = messageOf(
+    send,
+    ask.isPending || chat.isPending,
+    messages[messages.length - 1]?.id,
+  );
   return (
     <MobileShell
       body={BODY}

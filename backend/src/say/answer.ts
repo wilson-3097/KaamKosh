@@ -110,6 +110,29 @@ function describes(t: Tok, c: OpenQuestion["choices"][number]): boolean {
   );
 }
 
+// "haan sahi hai", "theek hai, save karo", "yes, correct": a yes with words that only agree is still the yes
+const AGREE = phrases(
+  "sahi, sahi hai, theek, theek hai, thik hai, bilkul, correct, right, ok, okay, save, save karo, save kar do, kar do, karo, rakho, yahi, hai",
+  "सही, सही है, ठीक, ठीक है, बिल्कुल, सेव, सेव करो, कर दो, करो, रखो, यही, है",
+);
+/** The whole sentence is a yes: a yes word ("haan") or "sahi hai" / "theek hai", with only agreeing words around it. */
+export function sayingYes(text: string): boolean {
+  const toks = tokenize(text).tokens;
+  let yes = false;
+  for (let i = 0; i < toks.length; ) {
+    const y = matchAt(toks, i, YES);
+    const a = matchAt(toks, i, AGREE);
+    if (y === 0 && a === 0) return false;
+    yes ||=
+      y > 0 ||
+      ["sahi", "theek", "thik", "correct", "ok", "okay", "bilkul", "सही", "ठीक", "बिल्कुल"].includes(
+        toks[i]?.norm ?? "",
+      );
+    i += Math.max(y, a);
+  }
+  return yes;
+}
+
 export function answerOf(q: OpenQuestion, text: string): Answer | null {
   const toks = tokenize(text).tokens;
   if (toks.length === 0) return null;
@@ -117,8 +140,8 @@ export function answerOf(q: OpenQuestion, text: string): Answer | null {
   // "Nahi" as the whole sentence declines either kind of question. Said to "which job?" it must not go on as an undo
   // of the save made just before it.
   if (whole(NO) || whole(NAHI_ALONE)) return "no";
-  if (q.confirm) return whole(YES) ? "yes" : null;
-  if (q.yes_no) return whole(YES) ? pick(q.choices[0]) : null;
+  if (q.confirm) return sayingYes(text) ? "yes" : null;
+  if (q.yes_no) return sayingYes(text) ? pick(q.choices[0]) : null;
   // "Bill karein ya aur jodein?": the words of one choice, with any figure left out
   if (q.choices.some((c) => c.says)) {
     const said = toks

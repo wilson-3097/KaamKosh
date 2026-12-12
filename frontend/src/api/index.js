@@ -365,6 +365,9 @@ export const api = {
   /** Drop a held sentence. Safe to repeat. `outcome` is "cancelled" (or "saved" if it had been
    * saved already). @returns {Promise<import("./types.js").HeldResult>} */
   cancelHeld: (id) => call("cancelHeld", [id]),
+  /** Keep a held sentence from the server's own sweep while the person edits it by voice: call now and every ~15 s.
+   * @returns {Promise<{ status: string, sweep_after_ms?: number }>} */
+  pauseHeld: (id) => call("pauseHeld", [id]),
   /**
    * "Try saying" sentences for a screen.
    * @param {"first_run" | "jobs" | "job" | "hisaab" | "ask"} screen

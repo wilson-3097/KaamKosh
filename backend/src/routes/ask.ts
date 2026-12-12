@@ -17,6 +17,7 @@ import {
   checkRead,
   readByModel,
 } from "../insights/ask.ts";
+import { enrich } from "../insights/askDetail.ts";
 import { daySaid, type Read, readByRules, saysPeriod } from "../insights/askRules.ts";
 import { metrics } from "../insights/metrics.ts";
 import { savedQuery } from "../insights/saved.ts";
@@ -225,7 +226,8 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
         a = await deps.db.tx(null, async (q) => {
           await q.query("SET TRANSACTION READ ONLY");
           await q.query(`SET LOCAL statement_timeout = ${COUNT_TIMEOUT_MS}`);
-          return checkedAnswer(query, metrics(q, auth.shopId), ctx);
+          const mm = metrics(q, auth.shopId);
+          return enrich(await checkedAnswer(query, mm, ctx), query, mm, ctx);
         });
         if (a.miss) req.log.warn({ miss: a.miss }, "chat answer failed the number check");
       } else if (read?.kind === "work_sentence") {

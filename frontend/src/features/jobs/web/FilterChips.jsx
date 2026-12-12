@@ -23,7 +23,8 @@ const COUNT = { fontSize: "13px", color: "var(--ink-muted)" };
 
 /** The words of a chip: "Payment: still owed". `names` maps a customer id to a name. */
 export function chipText(t, chip, names) {
-  const label = t(`gap.jw.chip.${chip.id}`);
+  // `bill` is the phone sheet's chip too: its words are shared (gap.jm.*).
+  const label = t(chip.id === "bill" ? "gap.jm.filter.bill" : `gap.jw.chip.${chip.id}`);
   const values = [];
   for (const key of chip.valueKeys) values.push(t(chipValueKey(key)).toLocaleLowerCase());
   if (chip.text) values.push(chip.text);
@@ -45,6 +46,7 @@ function chipValueKey(key) {
       due: "gap.jw.pay.due",
     }[value];
   }
+  if (group === "bill") return "gap.jm.chip.bill.none";
   if (group === "assignee") return `gap.jw.assignee.${value}`;
   if (group === "period") return `gap.jw.when.${value}`;
   if (group === "sort") return `gap.jw.sort.${value}`;

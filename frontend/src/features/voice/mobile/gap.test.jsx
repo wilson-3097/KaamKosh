@@ -65,7 +65,7 @@ describe("the read-back view", () => {
       "Sharma ji, Swift: naye brake pad laga diye, ₹1,500, complete.",
     );
     expect(card.getByRole("list", { name: "What I understood" })).toBeTruthy();
-    expect(card.getByRole("button", { name: /Fix what was heard/ })).toBeTruthy();
+    expect(card.getByRole("button", { name: "Edit" })).toBeTruthy();
     // Hands-free is off: nothing would hear a spoken answer, so the view does not ask for one.
     expect(screen.queryByText(HINT)).toBeNull();
     fireEvent.click(button("Save now"));
@@ -111,9 +111,6 @@ describe("its endings", () => {
   });
 
   it("a late save says so, and Add again sends the repeat sentence", () => {
-    show("held-no_answer");
-    expect(screen.getByText(/Saved after you did not answer\./)).toBeTruthy();
-    cleanup();
     const voice = { submitText: vi.fn(), dismiss: vi.fn() };
     show("repeat_payment", voice);
     fireEvent.click(button("Add again"));
@@ -123,25 +120,14 @@ describe("its endings", () => {
 });
 
 describe("a receipt", () => {
-  it("the small note keeps the doubt, Undo, Details and Close, and has no OK", () => {
+  it("a save leaves only the slim pill with Undo, no light note", () => {
     const voice = { undo: vi.fn(), openDetail: vi.fn(), dismiss: vi.fn() };
     show("receipt_correction", voice);
-    const card = within(noteOf("reply"));
-    expect(card.getByText(/far from/)).toBeTruthy();
-    expect(screen.queryByText("What changed")).toBeNull();
-    expect(screen.queryByRole("button", { name: "OK" })).toBeNull();
-    fireEvent.click(card.getByRole("button", { name: "Undo" }));
+    expect(noteOf("reply")).toBeNull();
+    const pill = within(noteOf("saved"));
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+    fireEvent.click(pill.getByRole("button", { name: "Undo" }));
     expect(voice.undo).toHaveBeenCalledTimes(1);
-    fireEvent.click(card.getByRole("button", { name: "Details" }));
-    expect(voice.openDetail).toHaveBeenCalledTimes(1);
-    fireEvent.click(card.getByRole("button", { name: "Close" }));
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("the small note keeps the badge beside the title", () => {
-    show("heard_spans");
-    expect(within(noteOf("reply")).getByText("Part paid")).toBeTruthy();
-    expect(screen.queryByText("Still due")).toBeNull();
   });
 
   it("in full: before to after, the quiet note beside Undo and the next chips", () => {

@@ -61,11 +61,17 @@ function failureKey(error) {
   return "err.tryAgain";
 }
 
-const showMessage = (message) =>
+// the newest answer carries the follow-up chips; earlier ones are plain
+const messageOf = (onAsk, busy, lastId) => (message) =>
   message.role === "user" ? (
     <UserBubble key={message.id}>{message.text}</UserBubble>
   ) : (
-    <AnswerCard key={message.id} message={message} />
+    <AnswerCard
+      key={message.id}
+      message={message}
+      onAsk={message.id === lastId ? onAsk : null}
+      busy={busy}
+    />
   );
 
 /** The Ask page. */
@@ -255,6 +261,11 @@ export default function WebAsk() {
     </>
   );
 
+  const showMessage = messageOf(
+    send,
+    ask.isPending || chat.isPending,
+    messages[messages.length - 1]?.id,
+  );
   let thread;
   if (chat.isError && !chat.data) {
     thread = (

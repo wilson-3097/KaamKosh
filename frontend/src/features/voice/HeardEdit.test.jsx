@@ -69,19 +69,17 @@ describe("the heard line is tappable", () => {
     expect(voice.resendHeard).toHaveBeenCalledTimes(1);
   });
 
-  it("phone read-back (the full-screen view) and phone reply", () => {
+  it("phone read-back: no typing, Edit opens the mic by voice; the phone has no light note", () => {
     wide.on = false;
-    const voice = { resendHeard: vi.fn(), setHeardEditing: vi.fn() };
+    const voice = { resendHeard: vi.fn(), setHeardEditing: vi.fn(), editByVoice: vi.fn() };
     show("held", <VoiceOverlay />, voice);
-    fireEvent.click(document.querySelector('[data-part="heard-edit"]'));
-    fireEvent.change(screen.getByRole("textbox", { name: "Corrected sentence" }), {
-      target: { value: "kal tak do" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Resend" }));
-    expect(voice.resendHeard).toHaveBeenCalledWith("kal tak do");
+    expect(document.querySelector('[data-part="heard-edit"]')).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(document.querySelector('[data-part="edit"]'));
+    expect(voice.editByVoice).toHaveBeenCalledTimes(1);
     cleanup();
     show("heard_spans", <VoiceNote />, voice);
-    expect(document.querySelector('[data-part="heard-edit"]')).not.toBeNull();
+    expect(document.querySelector('[data-part="heard-edit"]')).toBeNull();
   });
 });
 

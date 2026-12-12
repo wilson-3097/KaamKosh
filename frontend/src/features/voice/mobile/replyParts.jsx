@@ -127,23 +127,6 @@ const NEXT_ICONS = {
 const bare = (heard) => heard.replace(/^“/, "").replace(/”$/, "");
 
 /**
- * Team and the look of a history answer decide the sheet's gap (en-salim-history draws 14px); the
- * gap boards (receipt, heard text, wrong language) draw 14px for every card.
- */
-export const sheetGap = (look, team) => {
-  if (look?.id === "history" && team) return "14px";
-  const gapCard =
-    look &&
-    (look.heardSpans?.spans.length > 0 ||
-      look.changes.length > 0 ||
-      look.itemRows.length > 0 ||
-      look.replyNote ||
-      look.quietNote ||
-      look.wrongLang);
-  return gapCard ? "14px" : "16px";
-};
-
-/**
  * What the server understood, as the Heard block: the sentence in the script it was said in with
  * its spans underlined (a name in blue, money in amber) and, under it, what each colour means for
  * the kinds that are there. `heard`: { text, spans }. `muted`: the words of the wrong language.
@@ -305,7 +288,7 @@ function FactValue({ fact }) {
  * bill's lines, latest-update note, earlier visits, rows to tap, "What changed", next chips, the
  * wrong-language link, buttons. Props: look, team, speaking, onStopSpeaking(), onAction(id),
  * onRow(row), onChip(chip), onPickLang() (opens the language picker), titleId (the id the sheet
- * is named by; none in the gallery).
+ * is named by; none in the gallery), report (a node that replaces the head and the sentence: the Ask report).
  */
 export function ReplyBody({
   look,
@@ -317,6 +300,7 @@ export function ReplyBody({
   onChip,
   onPickLang,
   titleId,
+  report,
 }) {
   const t = useT();
   const readback = useReadback();
@@ -328,7 +312,9 @@ export function ReplyBody({
   return (
     <>
       <HeardPart look={look} />
-      {look.payBadge && billRows ? (
+      {report ? (
+        report
+      ) : look.payBadge && billRows ? (
         <BadgeHead look={look} titleId={titleId} />
       ) : (
         <ReplyHead56
@@ -339,7 +325,7 @@ export function ReplyBody({
           id={titleId}
         />
       )}
-      {look.line ? <ReplyLine size={look.lineSize}>{look.line}</ReplyLine> : null}
+      {look.line && !report ? <ReplyLine size={look.lineSize}>{look.line}</ReplyLine> : null}
       {look.replyNote ? (
         <span style={REPLY_NOTE}>
           <Icon name="languages" size={16} stroke="var(--ink-muted)" strokeWidth={2} />

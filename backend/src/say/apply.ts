@@ -185,14 +185,20 @@ const question = (line: Line, choices: Choice[]): Outcome => ({
   reply: line,
   card: { kind: "question", choices },
 });
-const pickJob = (j: JobSummary, text: string): Choice => ({
+// "labour 500" with no parts word: the cost is the speaker's labour, and the read-back says so
+const LABOUR_ONLY = (text: string) =>
+  /(?<![\p{L}])(?:labou?r|ma[zj]d(?:oo|u)ri|ma[zj]door)(?![\p{L}])|लेबर|मज़दूरी|मजदूरी/iu.test(text) &&
+  !/(?<![\p{L}])(?:parts?|saman|samaan|material|kharcha|cost|lage|laga|lagi)(?![\p{L}])|सामान|पार्ट्स|खर्च|लगे/iu.test(
+    text,
+  );
+export const pickJob = (j: JobSummary, text: string): Choice => ({
   title: jobTitle(j),
   subtitle: jobSubtitle(j),
   text,
   job_id: j.id,
   job: j,
 });
-const makeNew = (who: (string | null)[], text: string): Choice => ({
+export const makeNew = (who: (string | null)[], text: string): Choice => ({
   title: "New job",
   title_t: { hi: "नया जॉब", en: "New job", kn: "ಹೊಸ job", bn: "নতুন job", ta: "புதிய job" },
   subtitle: who.filter(Boolean).join(" · "),
@@ -1325,6 +1331,7 @@ export async function applyUpdate(
     // The implied "completed" of a solo job is not spoken, so it is not read back.
     status: f.status,
     cost: f.parts_cost,
+    labour: f.parts_cost !== null && LABOUR_ONLY(req.transcript),
   } as const;
   let line = reused ? reply.rAdd(saveFacts) : solo ? reply.r2(saveFacts) : reply.r1(saveFacts);
   const extra: Line[] = [];

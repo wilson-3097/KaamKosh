@@ -67,11 +67,11 @@ const QUESTION = {
   receipt: { status: "needs_input", ok: null, saved: false },
 };
 
-// The voice screen's keyboard button, stood in for: it asks the loop for the text box.
+// Stands in for the mic: sends one sentence the way a finished recording does (the voice screen has no text box).
 function TypeOpener() {
-  const { openTyping } = useVoice();
+  const { submitText } = useVoice();
   return (
-    <button type="button" onClick={openTyping}>
+    <button type="button" onClick={() => submitText("sharma ji ka fan badla paanch sau liye")}>
       Type
     </button>
   );
@@ -171,15 +171,8 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
         answer = resolve;
       }),
     );
-    fireEvent.click(button("Type"));
-    // The voice screen's own box (the dock's sits under it).
-    await act(async () => {});
-    const view = within(document.querySelector("[data-voice-flow]"));
-    fireEvent.change(view.getByRole("textbox", { name: "Type one sentence" }), {
-      target: { value: "sharma ji ka fan badla paanch sau liye" },
-    });
     await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: "Send" }));
+      fireEvent.click(button("Type"));
     });
     return async (response) => {
       await act(async () => {
@@ -220,10 +213,11 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     expect(document.querySelector('[data-voice-flow][data-stage="saved"]')).not.toBeNull();
     await ahead(900);
     expect(document.querySelector("[data-voice-flow]")).toBeNull();
-    const card = within(noteOf("reply"));
-    expect(within(card.getByRole("status")).getByText("Saved")).toBeTruthy();
-    expect(card.getByText("Sharma ji: fan badla, ₹500. Saved.")).toBeTruthy();
-    expect(card.getByRole("button", { name: "Undo" })).toBeTruthy();
+    // No light note: only the slim pill with Undo stays.
+    expect(noteOf("reply")).toBeNull();
+    const toast = within(noteOf("saved"));
+    expect(toast.getByText("Saved")).toBeTruthy();
+    expect(toast.getByRole("button", { name: "Undo" })).toBeTruthy();
     expectNothingBlocked();
     // The countdown it answered does not save a second time.
     await ahead(12000);
@@ -235,10 +229,10 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     fireEvent.click(button("Cancel"));
     await ahead(0);
     expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
-    const card = within(noteOf("reply"));
-    expect(card.getByText("Cancelled")).toBeTruthy();
-    expect(card.getByText("Cancelled. Nothing saved.")).toBeTruthy();
-    expectNothingBlocked();
+    // A refusal or an ending is the dark screen's, never a light note.
+    expect(noteOf("reply")).toBeNull();
+    expect(document.querySelector('[data-voice-flow][data-stage="reply"]')).not.toBeNull();
+    expect(screen.getByText("Cancelled. Nothing saved.")).toBeTruthy();
     await ahead(12000);
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
   });
@@ -253,74 +247,45 @@ describe("the phone's voice loop: one sentence from the mic to the saved note", 
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
   });
 
-  it("Undo on the saved note takes the save back", async () => {
+  it("Undo on the pill takes the save back", async () => {
     await saved(mount());
-    fireEvent.click(within(noteOf("reply")).getByRole("button", { name: "Undo" }));
+    await ahead(900);
+    fireEvent.click(within(noteOf("saved")).getByRole("button", { name: "Undo" }));
     await ahead(0);
     expect(apiMock.undo).toHaveBeenCalledTimes(1);
-    const card = within(noteOf("reply"));
-    expect(card.getByText("Removed")).toBeTruthy();
-    expect(card.getByText("Removed the last change on Sharma ji.")).toBeTruthy();
-    expect(card.queryByRole("button", { name: "Undo" })).toBeNull();
-    expectNothingBlocked();
+    expect(noteOf("saved")).toBeNull();
   });
 
-  it("the saved note clears itself after 6 s and the dock rests", async () => {
+  it("the pill stays 30 s, past the screen's own clearing, and then goes", async () => {
     await saved(mount());
-    await ahead(5600);
-    expect(noteOf("reply")).not.toBeNull();
-    await ahead(600);
-    expect(noteOf("reply")).toBeNull();
+    await ahead(900);
+    await ahead(20000);
+    expect(noteOf("saved")).not.toBeNull();
+    await ahead(10500);
+    expect(noteOf("saved")).toBeNull();
     expectNothingBlocked();
   });
 
-  it("Details opens the full sheet and stops the clock; OK closes it", async () => {
+  it("the next turn takes the pill away", async () => {
     await saved(mount());
-    fireEvent.click(button("Details"));
-    const sheet = screen.getByRole("dialog", { name: "Saved" });
-    expect(within(sheet).getByText("Sharma ji: fan badla, ₹500. Saved.")).toBeTruthy();
-    expect(noteOf("reply")).toBeNull();
-    await ahead(30000);
-    expect(screen.getByRole("dialog", { name: "Saved" })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "OK" }));
-    await ahead(0);
-    expect(noteOf("reply")).toBeNull();
-    expectNothingBlocked();
+    await ahead(900);
+    expect(noteOf("saved")).not.toBeNull();
+    await say(null);
+    expect(noteOf("saved")).toBeNull();
   });
 
-  it("the x closes the saved note at once", async () => {
-    await saved(mount());
-    fireEvent.click(button("Close"));
-    expect(noteOf("reply")).toBeNull();
-    expectNothingBlocked();
-  });
-
-  it("a question still opens the sheet", async () => {
+  it("a question is the dark reply screen", async () => {
     const answer = await say(mount());
     await answer(QUESTION);
     const sheet = within(screen.getByRole("dialog", { name: "New job?" }));
+    expect(document.querySelector('[data-voice-flow][data-stage="reply"]')).not.toBeNull();
     expect(sheet.getByRole("button", { name: "Yes" })).toBeTruthy();
     expect(sheet.getByRole("button", { name: "No" })).toBeTruthy();
     expect(document.querySelector("[data-voice-note]")).toBeNull();
   });
-
-  it("a tap on the note that closes the text box still lands on its button", async () => {
-    await saved(mount());
-    fireEvent.click(button("Type"));
-    const box = screen
-      .getAllByRole("textbox", { name: "Type one sentence" })
-      .find((b) => !b.closest("[data-voice-flow]"));
-    const undo = button("Undo");
-    // The finger goes from the empty box to Undo: the text box gives way to the resting dock under the note.
-    fireEvent.blur(box, { relatedTarget: undo });
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(button("Undo")).toBe(undo);
-    fireEvent.click(undo);
-    expect(apiMock.undo).toHaveBeenCalledTimes(1);
-  });
 });
 
-describe("every short reply as the note", () => {
+describe("no short reply is a light note any more", () => {
   const ALL = { ...FIXTURES, ...GAP_FIXTURES };
   const lookOf = (name, lang) => {
     const item = ALL[name];
@@ -338,7 +303,6 @@ describe("every short reply as the note", () => {
       now: FIXTURE_NOW,
     });
   };
-  // "I did not catch that" (a reply that offers Type or Speak again) is the voice screen's, not a note.
   const NOTES = Object.keys(ALL).filter(
     (name) =>
       phoneSurface({ phase: "reply", ...ALL[name] }) === "note" && !isMissLook(lookOf(name, "en")),
@@ -365,38 +329,20 @@ describe("every short reply as the note", () => {
   });
 
   for (const lang of ["en", "hi"]) {
-    it.each(NOTES)(`draws %s in ${lang}: title, whole sentence, its buttons but OK`, (name) => {
-      const look = lookOf(name, lang);
-      show(name, lang);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      const note = noteOf("reply");
-      const card = within(note);
-      expect(note.getAttribute("data-reply")).toBe(look.id);
-      const words = within(card.getByRole("status"));
-      expect(words.getByText(look.title)).toBeTruthy();
-      if (look.line) {
-        const line = words.getByText(look.line);
-        expect([line.style.whiteSpace, line.style.textOverflow]).toEqual(["", ""]);
-      }
-      if (look.quietNote) expect(words.getByText(look.quietNote)).toBeTruthy();
-      if (look.payBadge) expect(words.getByText(look.payBadge.label)).toBeTruthy();
-      const wanted = look.actions.filter((action) => action.id !== "ok");
-      for (const action of wanted)
-        expect(card.getByRole("button", { name: action.label })).toBeTruthy();
-      // Its own buttons, then Details and the x: OK has no button, the x and the clock close it.
-      // The heard line is a button too (the quick fix), drawn in its own style.
-      const buttons = card
-        .getAllByRole("button")
-        .filter((each) => !each.matches('[data-part="heard-edit"]'));
-      expect(buttons).toHaveLength(wanted.length + 2);
-      for (const each of buttons) expect(each.style.height).toBe("40px");
-    });
+    it.each(NOTES)(
+      `draws %s in ${lang}: the dark screen, or the Undo pill after a save`,
+      (name) => {
+        const look = lookOf(name, lang);
+        show(name, lang);
+        expect(noteOf("reply")).toBeNull();
+        const saved = ALL[name].response?.card?.kind === "saved";
+        if (saved && look.actions.some((action) => action.id === "undo")) {
+          expect(within(noteOf("saved")).getByRole("button", { name: /Undo|हटाएँ/ })).toBeTruthy();
+        } else {
+          expect(noteOf("saved")).toBeNull();
+          if (!saved) expect(screen.getByRole("dialog")).toBeTruthy();
+        }
+      },
+    );
   }
-
-  it("Undo comes first, under where Cancel was, and is not stretched towards Save now", () => {
-    show("saved-shop", "en");
-    const [first] = within(noteOf("reply")).getAllByRole("button");
-    expect(first.textContent).toBe("Undo");
-    expect(first.style.flex).toBe("");
-  });
 });

@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Modal } from "@/components/ts/Modal.jsx";
 import { useColumnHost } from "@/components/ts/m/MSheet.jsx";
+import { AskReport } from "@/features/ask/report/AskReport.tsx";
 import HandsFreeToggle from "@/features/voice/HandsFreeToggle.jsx";
-import HeardEdit from "@/features/voice/HeardEdit.jsx";
 import ReadbackBulb from "@/features/voice/ReadbackBulb.jsx";
 import {
   TITLE_ID,
@@ -16,18 +17,21 @@ import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { countdown } from "@/lib/format.js";
 import { heldFields } from "./heldFields.ts";
+import { ReplyBody } from "./replyParts.jsx";
 import { ContextChip, Ic, prefersReduced, useStep } from "./VoiceFlow.tsx";
 
 // The phone's voice screen. ONE element for the whole loop: it grows out of the centre mic, its orb, label and
 // buttons cross-fade from state to state, and it shrinks back when the loop is over. It only draws the provider's
 // state; the 4 s save clock, the read-back and the save itself stay the provider's.
-export type PhoneKind = "listening" | "thinking" | "held" | "saved" | "miss" | "type" | "reply";
+export type PhoneKind = "listening" | "thinking" | "held" | "saved" | "miss" | "reply" | "answer";
 // biome-ignore lint/suspicious/noExplicitAny: the provider's value is plain JS with a documented shape
 type Voice = Record<string, any>;
 
 // The shrink back to the mic; none in tests, where a closed screen must be gone at once.
 const CLOSE_MS = (import.meta as { env?: { MODE?: string } }).env?.MODE === "test" ? 0 : 600;
 const EXAMPLES = ["rd.pv.ex1", "rd.pv.ex2"];
+// The live words step down as the sentence grows (px), so a long one stays a few lines, never a wall.
+const sayFont = (count: number) => (count <= 10 ? 26 : count <= 20 ? 22 : count <= 32 ? 19 : 17);
 const ICONS: Record<number, string> = {
   1: "bars",
   2: "zap",
@@ -55,13 +59,7 @@ function Words({ text, live }: { text: string; live: boolean }) {
   );
 }
 
-export default function PhoneFlow({
-  kind,
-  onTypedDone,
-}: {
-  kind: PhoneKind | null;
-  onTypedDone?: () => void;
-}) {
+export default function PhoneFlow({ kind }: { kind: PhoneKind | null }) {
   const voice = useVoice() as Voice;
   const t0 = useT();
   const t = (key: string, vars?: Record<string, string | number>) => t0(key, vars);
@@ -71,7 +69,7 @@ export default function PhoneFlow({
   const held = useHeldLook();
   const readback = useReadback();
   const look = useReplyLook("phone");
-  const { onAction, onRow } = useReplyActions(look);
+  const { onAction, onRow, onChip } = useReplyActions(look);
 
   // Mounted while open and for the shrink after; the last kind stays so the shrinking screen is not blank.
   const last = useRef<PhoneKind>("listening");
@@ -96,17 +94,16 @@ export default function PhoneFlow({
   }, [kind]);
 
   const [picking, setPicking] = useState(false);
-  const [text, setText] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
-  const draftSeq = voice.draft?.seq;
+  // An answer holds job rows and report links: a tap that goes to another page closes it.
+  const path = useLocation().pathname;
+  const lastPath = useRef(path);
   useEffect(() => {
-    // A typed sentence the server did not take comes back into the box.
-    if (draftSeq !== undefined && voice.draft) setText(voice.draft.text);
-  }, [draftSeq, voice.draft]);
+    if (path !== lastPath.current && kind === "answer") voice.dismiss();
+    lastPath.current = path;
+  }, [path, kind, voice]);
   useEffect(() => {
-    if (kind === "type" && open) box.current?.focus({ preventScroll: true });
-    if (kind !== "listening" && kind !== "miss" && kind !== "type") setPicking(false);
-  }, [kind, open]);
+    if (kind !== "listening" && kind !== "miss" && kind !== "answer") setPicking(false);
+  }, [kind]);
 
   const speaking = readback?.state === "preparing" || readback?.state === "playing";
   const p =
@@ -122,12 +119,20 @@ export default function PhoneFlow({
             ? 5
             : shown === "miss"
               ? 6
-              : shown === "type"
-                ? 7
-                : 8;
+              : 8;
 
   const heardNow = pickLine(lang, voice.heard);
   const words = shown === "listening" ? (voice.partial ?? "") : heardNow || (voice.partial ?? "");
+  const wordCount = words.split(/\s+/).filter(Boolean).length;
+  // Newest words stay in view: the older ones scroll off the top under a fade.
+  const say = useRef<HTMLParagraphElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the words change
+  useLayoutEffect(() => {
+    const el = say.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    el.toggleAttribute("data-over", el.scrollHeight > el.clientHeight + 1);
+  }, [words]);
   const left = Math.max(0, Math.min(30, voice.secondsLeft ?? 0));
   const level = Math.max(0, Math.min(1, Number(voice.levels?.at?.(-1) ?? 0)));
   const labels: Record<number, string> = {
@@ -145,7 +150,7 @@ export default function PhoneFlow({
       look?.id === "not_heard" || look?.id === "not_understood"
         ? t("rd.pv.miss")
         : (look?.title ?? t("rd.pv.miss")),
-    7: t("rd.pv.typeTitle"),
+    7: "",
     8: look?.title ?? t("rd.pv.question"),
   };
   const langName =
@@ -161,51 +166,50 @@ export default function PhoneFlow({
   const handsFree = Boolean(voice.handsFree?.on && voice.handsFree.available);
   const [cancelAct, saveAct] = held?.actions ?? [];
   const fill = !held || held.review ? 0 : held.busy ? 1 : 1 - (held.fraction ?? 0);
-  const canEdit = Boolean(held?.heardSpans) && !handsFree;
+  // Edit is by voice only: the clock stops and the mic opens for the change. Hands-free already hears it.
+  const canEdit = Boolean(saveAct) && !handsFree;
 
   const hintKey = `voice.hint.${voice.context?.screen ?? "jobs"}`;
   const hintText = t(hintKey, { name: "", amount: "" });
   const hint = hintText === hintKey ? t("rd.pv.hint") : hintText;
-  const noMic = voice.micAvailable === false || voice.micBlocked === true;
-  const missActions = (shown === "miss" ? (look?.actions ?? []) : []).filter(
-    (a: { id: string }) => a.id !== "ok",
-  );
-  const questionActions = (shown === "reply" ? (look?.actions ?? []) : []) as {
+  // A failed send (the recording is kept) offers Retry in place of Speak again.
+  const retry: { id: string; label: string } | undefined =
+    shown === "miss"
+      ? (look?.actions as { id: string; label: string }[] | undefined)?.find(
+          (x) => x.id === "retry",
+        )
+      : undefined;
+  // Nothing is typed on this screen: a question's "type" button is left out.
+  const questionActions = (shown === "reply" ? (look?.actions ?? []) : []).filter(
+    (a: { id: string }) => a.id !== "type",
+  ) as {
     id: string;
     label: string;
     primary?: boolean;
   }[];
+  const rich = shown === "answer" && look !== null;
+  const insight = voice.response?.insight;
+  const result = insight?.result;
+  const drawsReport =
+    Boolean(result) &&
+    (result.kind === "table" || result.kind === "series" ? result.rows?.length > 0 : true);
   const fallbackJob = voice.held?.response?.card?.job ?? null;
 
   function close() {
     if (kind === "listening") voice.cancel();
     else if (kind === "held") {
       if (cancelAct && !held?.busy) onAction(cancelAct.id);
-    } else if (kind === "type") {
-      voice.closeTyping();
-      onTypedDone?.();
-    } else if (kind === "miss" || kind === "reply") voice.dismiss();
+    } else if (kind === "miss" || kind === "reply" || kind === "answer") voice.dismiss();
   }
-  async function send(sentence: string) {
-    const outcome = await voice.submitText(sentence);
-    if (outcome?.ok !== false) {
-      setText("");
-      voice.closeTyping();
-      onTypedDone?.();
-    }
-  }
-  function say(sentence: string) {
+  // An example sentence: sent as it is, nothing is typed.
+  function sayExample(sentence: string) {
     if (kind === "listening") voice.cancel();
-    send(sentence);
-  }
-  function typeInstead() {
-    if (kind === "listening") voice.cancel();
-    voice.openTyping();
+    voice.submitText(sentence);
   }
 
   if (!mounted) return null;
   const askAloud = (p === 3 || p === 4) && handsFree && Boolean(held?.hint);
-  const underOn = p === 1 || p === 6 || p === 7 || askAloud;
+  const underOn = (p === 1 && !voice.follow) || askAloud;
   return (
     <Modal
       open
@@ -227,19 +231,10 @@ export default function PhoneFlow({
         data-voice-flow=""
         data-p={p}
         data-open={open ? "true" : "false"}
+        data-rich={rich ? "true" : undefined}
         data-follow={shown === "listening" && voice.follow ? voice.follow : undefined}
         data-stage={
-          [
-            "",
-            "listening",
-            "understanding",
-            "readback",
-            "confirm",
-            "saved",
-            "miss",
-            "type",
-            "reply",
-          ][p]
+          ["", "listening", "understanding", "readback", "confirm", "saved", "miss", "", "reply"][p]
         }
         data-voice-note={shown === "held" ? "held" : undefined}
         data-review={shown === "held" && held?.review ? "true" : undefined}
@@ -253,7 +248,7 @@ export default function PhoneFlow({
                 data-part="lang"
                 aria-label={t("rd.pv.lang")}
                 aria-expanded={picking}
-                onClick={() => (p === 1 || p === 6 || p === 7) && setPicking((on) => !on)}
+                onClick={() => (p === 1 || p === 6) && setPicking((on) => !on)}
               >
                 <Ic name="languages" size={14} strokeWidth={1.75} />
                 {langName}
@@ -368,7 +363,9 @@ export default function PhoneFlow({
           ) : null}
 
           <p
+            ref={say}
             className="kkp-say"
+            style={{ "--say-fs": `${sayFont(wordCount)}px` } as React.CSSProperties}
             role="log"
             aria-live="polite"
             aria-atomic="false"
@@ -385,7 +382,31 @@ export default function PhoneFlow({
                 : look?.line}
             </p>
           ) : null}
-          {p === 8 ? (
+          {rich ? (
+            <div className="kkp-reply" data-part="reply">
+              <ReplyBody
+                look={look}
+                team={team}
+                speaking={voice.speaking === true}
+                onStopSpeaking={voice.stopSpeaking}
+                onAction={onAction}
+                onRow={onRow}
+                onChip={onChip}
+                onPickLang={() => setPicking(true)}
+                titleId={undefined}
+                report={
+                  drawsReport ? (
+                    <AskReport
+                      message={{ result, reply: insight.reply, text: look.line }}
+                      onAsk={(q: string) => voice.submitText(q)}
+                      busy={voice.phase === "thinking"}
+                      touch
+                    />
+                  ) : null
+                }
+              />
+            </div>
+          ) : p === 8 ? (
             <>
               {look?.line ? (
                 <p
@@ -411,8 +432,8 @@ export default function PhoneFlow({
           <div
             className="kkp-tips"
             data-part="tips"
-            aria-hidden={p === 1 && !words ? undefined : true}
-            data-on={p === 1 && !words ? "true" : "false"}
+            aria-hidden={p === 1 && !words && !voice.follow ? undefined : true}
+            data-on={p === 1 && !words && !voice.follow ? "true" : "false"}
           >
             <small>{t("rd.pv.try")}</small>
             <div className="kkp-chips">
@@ -420,8 +441,8 @@ export default function PhoneFlow({
                 <button
                   key={key}
                   type="button"
-                  tabIndex={p === 1 && !words ? 0 : -1}
-                  onClick={() => say(t(key))}
+                  tabIndex={p === 1 && !words && !voice.follow ? 0 : -1}
+                  onClick={() => sayExample(t(key))}
                 >
                   {t(key)}
                 </button>
@@ -429,36 +450,11 @@ export default function PhoneFlow({
             </div>
           </div>
 
-          <div className="kkp-type" aria-hidden={p === 7 ? undefined : true}>
-            {noMic ? <small>{t("voice.type.noMic")}</small> : null}
-            <textarea
-              ref={box}
-              aria-label={t("rd.pv.typeLabel")}
-              placeholder={t("rd.pv.typePlaceholder")}
-              value={text}
-              enterKeyHint="send"
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                if (text.trim() && voice.phase !== "thinking") send(text.trim());
-              }}
-            />
-            <div className="kkp-chips">
-              {EXAMPLES.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  tabIndex={p === 7 ? 0 : -1}
-                  onClick={() => setText(t(key))}
-                >
-                  {t(key)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="kkp-sheet" data-part="readback">
+          <div
+            className="kkp-sheet"
+            data-part="readback"
+            data-empty={phrases.length || fields.length ? undefined : ""}
+          >
             <p className="kkp-read" data-part="line">
               {phrases.map((phrase, i) => (
                 <Fragment
@@ -506,15 +502,19 @@ export default function PhoneFlow({
         </div>
 
         <div className="kkp-foot">
-          <div className="kkp-btns" data-on={p === 1 ? "true" : "false"}>
+          <div
+            className="kkp-btns"
+            data-on={p === 1 ? "true" : "false"}
+            aria-hidden={p === 1 ? undefined : true}
+          >
             <button
               type="button"
               className="kkp-vb ghost"
               tabIndex={p === 1 ? 0 : -1}
-              onClick={typeInstead}
+              onClick={() => voice.cancel()}
             >
-              <Ic name="keyboard" size={18} strokeWidth={2} />
-              {t("rd.voice.type")}
+              <Ic name="x" size={18} strokeWidth={2} />
+              {t("action.cancel")}
             </button>
             <button
               type="button"
@@ -523,25 +523,29 @@ export default function PhoneFlow({
               tabIndex={p === 1 ? 0 : -1}
               onClick={() => voice.stopListening()}
             >
-              <span>
-                <Ic name="square" size={18} strokeWidth={2.5} />
-                {t("rd.pv.done")}
-              </span>
+              <Ic name="check" size={18} strokeWidth={2.25} />
+              {t("rd.pv.done")}
             </button>
           </div>
           <div
             className="kkp-btns"
             data-part="held-foot"
             data-on={p === 3 || p === 4 ? "true" : "false"}
+            aria-hidden={p === 3 || p === 4 ? undefined : true}
             data-solo={canEdit ? undefined : "true"}
           >
-            {canEdit && held?.heardSpans ? (
-              <HeardEdit dark text={held.heardSpans.text}>
-                <span className="kkp-vb ghost">
-                  <Ic name="pencil" size={18} strokeWidth={2} />
-                  {t("rd.voice.edit")}
-                </span>
-              </HeardEdit>
+            {canEdit ? (
+              <button
+                type="button"
+                className="kkp-vb ghost"
+                data-part="edit"
+                disabled={held?.busy}
+                tabIndex={p === 3 || p === 4 ? 0 : -1}
+                onClick={() => voice.editByVoice()}
+              >
+                <Ic name="mic" size={18} strokeWidth={2} />
+                {t("rd.voice.edit")}
+              </button>
             ) : null}
             {saveAct ? (
               <button
@@ -557,68 +561,41 @@ export default function PhoneFlow({
                   data-fraction={fill.toFixed(2)}
                   style={{ transform: `scaleX(${fill})` }}
                 />
-                <span>{saveAct.label}</span>
+                <Ic name="check" size={18} strokeWidth={2.25} />
+                {saveAct.label}
               </button>
             ) : null}
           </div>
-          <div className="kkp-btns" data-part="miss-foot" data-on={p === 6 ? "true" : "false"}>
-            {missActions.map((a: { id: string; label: string }) => (
-              <button
-                key={a.id}
-                type="button"
-                className={`kkp-vb ${a.id === "type" ? "ghost" : "go"}`}
-                tabIndex={p === 6 ? 0 : -1}
-                onClick={() => onAction(a.id)}
-              >
-                <span style={a.id === "type" ? { display: "flex", gap: 8 } : undefined}>
-                  <Ic name={a.id === "type" ? "pencil" : "mic"} size={18} strokeWidth={2} />
-                  {a.id === "type"
-                    ? t("rd.pv.typeInstead")
-                    : a.id === "speak"
-                      ? t("rd.pv.speakAgain")
-                      : a.label}
-                </span>
-              </button>
-            ))}
-          </div>
           <div
             className="kkp-btns"
-            data-part="type-foot"
-            data-on={p === 7 ? "true" : "false"}
-            data-solo={noMic ? "true" : undefined}
+            data-part="miss-foot"
+            data-on={p === 6 ? "true" : "false"}
+            aria-hidden={p === 6 ? undefined : true}
           >
-            {noMic ? null : (
-              <button
-                type="button"
-                className="kkp-vb ghost"
-                tabIndex={p === 7 ? 0 : -1}
-                onClick={() => {
-                  voice.closeTyping();
-                  onTypedDone?.();
-                  voice.startListening();
-                }}
-              >
-                <Ic name="mic" size={18} strokeWidth={2} />
-                {t("rd.pv.speakInstead")}
-              </button>
-            )}
+            <button
+              type="button"
+              className="kkp-vb ghost"
+              tabIndex={p === 6 ? 0 : -1}
+              onClick={() => voice.dismiss()}
+            >
+              <Ic name="x" size={18} strokeWidth={2} />
+              {t("action.cancel")}
+            </button>
             <button
               type="button"
               className="kkp-vb go"
-              disabled={voice.phase === "thinking"}
-              tabIndex={p === 7 ? 0 : -1}
-              onClick={() => text.trim() && send(text.trim())}
+              tabIndex={p === 6 ? 0 : -1}
+              onClick={() => onAction(retry ? "retry" : "speak")}
             >
-              <span>
-                <Ic name="send" size={18} strokeWidth={2.5} />
-                {t("rd.pv.send")}
-              </span>
+              <Ic name={retry ? "send" : "mic"} size={18} strokeWidth={2.25} />
+              {retry ? retry.label : t("rd.pv.speakAgain")}
             </button>
           </div>
           <div
             className="kkp-btns"
             data-part="question-foot"
             data-on={p === 8 && questionActions.length > 0 ? "true" : "false"}
+            aria-hidden={p === 8 && questionActions.length > 0 ? undefined : true}
             data-solo={questionActions.length === 1 ? "true" : undefined}
             style={
               questionActions.length > 2
@@ -634,7 +611,7 @@ export default function PhoneFlow({
                 tabIndex={p === 8 ? 0 : -1}
                 onClick={() => onAction(a.id)}
               >
-                <span>{a.label}</span>
+                {a.label}
               </button>
             ))}
           </div>

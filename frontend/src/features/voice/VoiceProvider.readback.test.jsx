@@ -386,13 +386,15 @@ describe("the countdown and the read-back", () => {
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
   });
 
-  it("the pause for the voice ends after 12 seconds at most", async () => {
+  it("a long read-back holds the clock up to 45 s and asks the server to keep the draft", async () => {
     const { hook, sessions } = setup();
     apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+    apiMock.pauseHeld = vi.fn().mockResolvedValue({ status: "paused" });
     await turn(hook, sessions, held());
-    await ahead(11000);
+    await ahead(40000);
     expect(apiMock.commitHeld).not.toHaveBeenCalled();
-    await ahead(6000); // 12 s of pause, then the 4 s of the clock
+    expect(apiMock.pauseHeld).toHaveBeenCalledWith("h1");
+    await ahead(10000); // 45 s of pause, then the 4 s of the clock
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
   });
 

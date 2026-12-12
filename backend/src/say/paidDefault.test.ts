@@ -118,6 +118,34 @@ const ROWS: [string, Want, string[]][] = [
     ],
   ],
   [
+    "labour in number words is a cost beside the money received",
+    [1000, 1000, 0, 500],
+    [
+      "Mehta ji fixed the fan, labour two hundred, parts three hundred, received one thousand",
+      "Mehta ji ka pankha lagaya, labour do sau, parts teen sau, ek hazaar liye",
+      "Mehta ji ka pankha lagaya, mazdoori do sau, saman teen sau, hazaar liye",
+      "मेहता जी का पंखा लगाया, मज़दूरी दो सौ, सामान तीन सौ, हज़ार लिए",
+    ],
+  ],
+  [
+    "a future amount (lunga, lagenge, dena hai) is paid unless pending is said",
+    [800, 800, 0, 0],
+    [
+      "Mehta ji ke yahan fan lagaya, 800 lunga",
+      "Mehta ji ka pankha lagaya, 800 dena hai",
+      "मेहता जी का पंखा लगाया, 800 लूंगा",
+    ],
+  ],
+  [
+    "a future amount with a pending cue stays due",
+    [800, 0, 800, 0],
+    [
+      "Mehta ji ke yahan fan lagaya, 800 lunga, baaki",
+      "Mehta ji ka pankha lagaya, 800 dena hai, abhi nahi mila",
+      "मेहता जी का पंखा लगाया, 800 लूंगा, बाकी",
+    ],
+  ],
+  [
     "cost words go to cost",
     [800, 800, 0, 300],
     [

@@ -43,7 +43,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 20px 18px 0;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 18px 0;
 }
 .kkp-tag {
   display: flex;
@@ -94,10 +94,17 @@
   width: 48px;
   height: 48px;
   border-radius: 24px;
-  background: var(--shell-overlay) !important;
+  background: linear-gradient(in oklch, oklch(1 0 0 / 0.1), oklch(1 0 0 / 0.04));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  border: 1px solid oklch(1 0 0 / 0.12) !important;
   display: grid;
   place-items: center;
-  transition: opacity 280ms;
+  transition:
+    opacity 280ms,
+    transform 100ms var(--ease);
+}
+.kkp-x:active {
+  transform: scale(0.94);
 }
 .kkp-x[data-hide="true"] {
   opacity: 0;
@@ -348,19 +355,28 @@
   opacity: 1;
 }
 .kkp-say {
+  --say-fs: 26px;
   position: relative;
   flex: none;
   width: 100%;
   margin: 0;
-  font-size: 24px;
-  line-height: 1.35;
+  font-size: var(--say-fs);
+  line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: left;
-  min-height: 140px;
+  /* four lines at most; older words scroll off the top under a fade, so nothing ever overflows the screen */
+  height: calc(var(--say-fs) * 1.3 * 4);
   overflow: hidden;
   overflow-wrap: anywhere;
   transition: opacity 400ms;
+}
+.kkp-say[data-over] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em);
+}
+.kkp-say[data-empty] {
+  height: 140px;
 }
 .kkp[data-p="2"] .kkp-say {
   opacity: 0.55;
@@ -383,13 +399,13 @@
 .kkp[data-p="5"] .kkp-say,
 .kkp[data-p="7"] .kkp-say,
 .kkp[data-p="8"] .kkp-say {
-  min-height: 0;
   height: 0;
   overflow: hidden;
   opacity: 0;
 }
 .kkp[data-p="6"] .kkp-say {
-  min-height: 60px;
+  height: 60px;
+  --say-fs: 20px;
   opacity: 0.4;
 }
 @keyframes kkp-shim {
@@ -457,42 +473,16 @@
   height: 40px;
   padding: 0 16px;
   border-radius: 20px;
-  background: var(--shell-overlay);
-  border: 1px solid var(--line-a-dark);
+  background: linear-gradient(in oklch, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.04));
+  border: 1px solid oklch(1 0 0 / 0.12);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
   font-size: 14px;
   font-weight: 600;
+  transition: transform 100ms var(--ease);
 }
-.kkp-type {
-  flex: none;
-  width: 100%;
-  display: none;
-  gap: 10px;
-  margin-top: 83px;
-}
-.kkp[data-p="7"] .kkp-type {
-  display: grid;
-  animation: kkp-in 400ms var(--ease) both;
-}
-.kkp-type textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 110px;
-  resize: none;
-  border-radius: var(--r-card);
-  border: 1px solid rgb(255 255 255 / 0.25);
-  background: var(--shell-raised);
-  color: #fff;
-  font: inherit;
-  font-size: 17px;
-  padding: 14px;
-  outline: 0;
-}
-.kkp-type textarea:focus {
-  border-color: var(--primary-dark-text);
-}
-.kkp-type small {
-  font-size: 13px;
-  color: var(--on-shell-muted);
+.kkp-chips button:active,
+.kkp-q button:active {
+  transform: scale(0.98);
 }
 .kkp-sheet {
   position: relative;
@@ -513,9 +503,9 @@
     transform 600ms var(--ease),
     opacity 400ms;
 }
-.kkp[data-p="3"] .kkp-sheet,
-.kkp[data-p="4"] .kkp-sheet,
-.kkp[data-p="5"] .kkp-sheet {
+.kkp[data-p="3"] .kkp-sheet:not([data-empty]),
+.kkp[data-p="4"] .kkp-sheet:not([data-empty]),
+.kkp[data-p="5"] .kkp-sheet:not([data-empty]) {
   transform: none;
   opacity: 1;
   max-height: none;
@@ -523,7 +513,7 @@
   pointer-events: auto;
 }
 .kkp-read {
-  margin: 0 0 12px;
+  margin: 0 0 6px;
   font-size: 16px;
   line-height: 1.45;
   font-weight: 600;
@@ -540,22 +530,14 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--shell);
-  border: 1px solid var(--line-a-dark);
-  border-radius: var(--r-card-inner);
-  overflow: hidden;
 }
 .kkp-fields li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line-a-dark);
-}
-.kkp-fields li:last-child {
-  border-bottom: 0;
+  gap: 12px;
+  height: 48px;
+  border-top: 1px solid oklch(1 0 0 / 0.08);
 }
 .kkp-fields li > span {
   font-size: 13px;
@@ -565,8 +547,13 @@
   color: var(--primary-dark-text);
 }
 .kkp-fields b {
+  min-width: 0;
   font-size: 16px;
+  font-weight: 600;
   text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   animation: kkp-in 500ms var(--ease) both;
 }
 .kkp-fields li[data-due="true"] b {
@@ -610,8 +597,9 @@
   min-height: 56px;
   padding: 8px 16px;
   border-radius: var(--r-card-inner);
-  background: var(--shell-raised);
-  border: 1px solid var(--line-a-dark);
+  background: linear-gradient(in oklch, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.04));
+  border: 1px solid oklch(1 0 0 / 0.12);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08);
   text-align: left;
   display: grid;
   gap: 2px;
@@ -654,42 +642,66 @@
 .kkp-btns[data-solo="true"] {
   grid-template-columns: 1fr;
 }
+/* One button family for the whole screen: glassy secondary, mint primary, 54 px, press scale under 120 ms. */
 .kkp-vb {
   white-space: nowrap;
   position: relative;
   overflow: hidden;
-  height: 56px;
-  border-radius: 28px;
-  font-weight: 700;
+  height: 54px;
+  padding: 0 18px;
+  border-radius: 27px;
+  font-weight: 600;
   font-size: 16px;
+  letter-spacing: 0.005em;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  transition:
+    transform 100ms var(--ease),
+    opacity 200ms;
+}
+.kkp-vb:active:not([disabled]) {
+  transform: scale(0.97);
+}
+.kkp-vb:focus-visible,
+.kkp-x:focus-visible,
+.kkp-chips button:focus-visible,
+.kkp-q button:focus-visible,
+.kkp-toast button:focus-visible {
+  outline: 2px solid oklch(0.86 0.14 165);
+  outline-offset: 2px;
 }
 .kkp-vb[disabled] {
   opacity: 0.6;
 }
 .kkp-vb.ghost {
-  background: var(--shell-overlay) !important;
+  background: linear-gradient(in oklch, oklch(1 0 0 / 0.1), oklch(1 0 0 / 0.04));
+  border: 1px solid oklch(1 0 0 / 0.13);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
 .kkp-vb.go {
-  background: var(--primary-dark-text) !important;
   color: #04140d;
+  background: linear-gradient(in oklch, oklch(0.86 0.15 165), oklch(0.74 0.15 165));
+  border: 1px solid oklch(0.9 0.12 165 / 0.5);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.5),
+    inset 0 -12px 20px -10px oklch(0.6 0.15 165 / 0.55),
+    0 6px 22px -10px oklch(0.78 0.15 165 / 0.5);
 }
 .kkp-fill {
   position: absolute;
   inset: 0;
-  background: rgb(255 255 255 / 0.32);
+  background: oklch(1 0 0 / 0.3);
   transform-origin: left;
   pointer-events: none;
   transition: transform 200ms linear;
 }
+.kkp-vb.go > svg,
 .kkp-vb.go > span:not(.kkp-fill) {
   position: relative;
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 .kkp-under {
   display: grid;
@@ -698,7 +710,15 @@
   text-align: center;
   font-size: 12px;
   color: var(--on-shell-muted);
+  opacity: 0.75;
   transition: opacity 300ms;
+}
+.kkp-under > *,
+.kkp-hf [data-part="hf-line"] {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kkp-under[data-on="false"] {
   opacity: 0;
@@ -742,4 +762,91 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* An answer (history, rows, totals, the Ask report): the body of the light reply, drawn on the shell. The light tokens
+   it is built from are read as their dark values here, so the same parts keep their contrast on the dark screen. */
+.kkp[data-rich="true"] .kkp-orbw,
+.kkp[data-rich="true"] .kkp-state {
+  display: none;
+}
+.kkp-reply {
+  --surface: var(--surface-dark);
+  --card: var(--surface-dark);
+  --surface-subtle: var(--surface-subtle-dark);
+  --surface-hover: var(--surface-hover-dark);
+  --line: var(--line-dark);
+  --line-a: var(--line-a-dark);
+  --ink: var(--ink-dark);
+  --ink-muted: var(--ink-muted-dark);
+  --ink-subtle: var(--ink-subtle-dark);
+  --primary-soft: var(--primary-dark-soft);
+  --primary-line: var(--primary-dark-line);
+  --primary-text: var(--primary-dark-text);
+  --success-soft: var(--success-soft-dark);
+  --success-line: var(--success-line-dark);
+  --success-text: var(--success-text-dark);
+  --warning-soft: var(--warning-soft-dark);
+  --warning-line: var(--warning-line-dark);
+  --warning-text: var(--warning-text-dark);
+  --info-soft: var(--info-soft-dark);
+  --info-line: var(--info-line-dark);
+  --info-text: var(--info-text-dark);
+  --danger-soft: var(--danger-soft-dark);
+  --danger-line: var(--danger-line-dark);
+  --danger-text: var(--danger-text-dark);
+  --shadow-sm: none;
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+  padding-bottom: 24px;
+  color: var(--ink);
+  animation: kkp-in 400ms var(--ease) both;
+}
+
+/* The one thing left on the page after a save: a slim pill with Undo for 30 s. */
+.kkp-toast {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  max-width: calc(100% - 32px);
+  margin: 6px 16px;
+  height: 44px;
+  padding: 0 4px 0 14px;
+  border-radius: 22px;
+  color: #d7f5e8;
+  background: linear-gradient(in oklch, oklch(0.36 0.07 165), oklch(0.3 0.06 165));
+  border: 1px solid oklch(0.78 0.15 165 / 0.25);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  font-size: 14px;
+  font-weight: 600;
+}
+.kkp-toast span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kkp-toast button {
+  flex: none;
+  min-width: 48px;
+  height: 40px;
+  padding: 0 14px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 20px;
+  background: oklch(1 0 0 / 0.1);
+  color: oklch(0.9 0.12 165);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 100ms var(--ease);
+}
+.kkp-toast button:active {
+  transform: scale(0.96);
 }

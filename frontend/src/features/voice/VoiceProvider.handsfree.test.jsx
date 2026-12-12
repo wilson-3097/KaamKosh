@@ -812,19 +812,12 @@ describe("hands-free", () => {
       await act(async () => {
         await later(450);
       });
-      // With the recorder the mic reopens by itself for the answer (no tap, no second sentence for the browser's ears).
+      // An understood read-back does not reopen the mic: the countdown saves it.
       await act(async () => {
         await later(900);
       });
-      expect(recs).toHaveLength(2);
-      act(() => recs[1].opts.onStart());
-      expect(hook.result.current.follow).toBe("correct");
-      await act(async () => {
-        recs[1].finish();
-        await later(0);
-      });
-      await flush();
-      expect(apiMock.say).toHaveBeenCalledTimes(2); // the spoken answer went to the server as the next turn
+      expect(recs).toHaveLength(1);
+      expect(hook.result.current.follow).toBeNull();
     });
 
     it("the wake listener waits for the permission probe, and a dismissed prompt is a retryable error with the switch still enabled", async () => {
@@ -1117,7 +1110,7 @@ describe("hands-free", () => {
       expect(recs).toHaveLength(1);
     });
 
-    it("a spoken change while the read-back waits, with the recorder: the recorder opens by itself, the draft stays held, nothing is cancelled or sent", async () => {
+    it("a read-back that was understood does not open the recorder: the draft stays held, nothing is cancelled or sent", async () => {
       const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
       said(speech);
       apiMock.say.mockResolvedValue(HELD);
@@ -1136,7 +1129,6 @@ describe("hands-free", () => {
       await act(async () => {
         await later(450);
       });
-      // The recorder opens straight away for a spoken change: the person speaks once, to the one that records.
       apiMock.say.mockClear();
       await act(async () => {
         await later(900);
@@ -1145,10 +1137,9 @@ describe("hands-free", () => {
       expect(apiMock.commitHeld).not.toHaveBeenCalled();
       expect(apiMock.say).not.toHaveBeenCalled();
       expect(speech.speak).not.toHaveBeenCalledWith("Okay, say it again", "en", expect.anything());
-      expect(recs).toHaveLength(2);
-      act(() => recs[1].opts.onStart());
-      expect(hook.result.current.phase).toBe("listening");
-      expect(hook.result.current.follow).toBe("correct");
+      expect(recs).toHaveLength(1);
+      expect(hook.result.current.phase).toBe("held");
+      expect(hook.result.current.follow).toBeNull();
     });
 
     it("a stop phrase heard by the wake listener cancels a held save and sends nothing", async () => {

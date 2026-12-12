@@ -1,6 +1,7 @@
 // The app's voice. First the server's (POST /api/tts, played on one audio element), set by setAudioSource; then the
 // device's own (speechSynthesis), which is silent on some Macs. Everything is a safe no-op where neither exists.
 import { resumeAudio } from "./earcon.ts";
+import { spokenMoney } from "./spokenMoney.js";
 
 const LANG_TAGS = { hi: "hi-IN", en: "en-IN", kn: "kn-IN", bn: "bn-IN", ta: "ta-IN" };
 const listeners = new Set();
@@ -497,7 +498,7 @@ function begin(original, lang, options, key) {
       const device = () => {
         if (alive()) setAudible(true);
       };
-      for (const piece of chunkText(line)) {
+      for (const piece of chunkText(spokenMoney(line, lang))) {
         if (!alive()) return stopped;
         await sayPiece(engine, piece, voice, tag, alive, device);
       }

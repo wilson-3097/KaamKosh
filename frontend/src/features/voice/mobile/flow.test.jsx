@@ -113,11 +113,12 @@ describe("listening", () => {
     );
   });
 
-  it("the countdown is a clock with the seconds left, beside Done and Type", () => {
+  it("the countdown is a clock with the seconds left, beside Done and Cancel", () => {
     show("listening18", { secondsLeft: 12 });
     expect(document.querySelector('[data-part="clock"]').textContent).toBe("0:12");
     expect(screen.getByRole("button", { name: "Stop recording" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Type" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Type" })).toBeNull();
   });
 
   it("has no context chip off a job page", () => {
@@ -181,7 +182,9 @@ describe("read-back", () => {
     expect(screen.getByRole("status").textContent).toBe("Check and save");
     const save = screen.getByRole("button", { name: "Save now" });
     expect(save.querySelector("[data-fraction]").dataset.fraction).toBe("0.75");
-    expect(screen.getByRole("button", { name: /Fix what was heard/ })).toBeTruthy();
+    // Edit is by voice: it opens the mic, there is no text box.
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
     fireEvent.click(save);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(voice.saveHeld).toHaveBeenCalledTimes(1);

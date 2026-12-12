@@ -115,6 +115,22 @@ describe("the manager's filters", () => {
     expect(screen.getByText(`${rows().length} jobs`)).toBeTruthy();
   });
 
+  it("applies ?bill=none (with status=completed) in the table and shows its chip", async () => {
+    show({ path: "/jobs?view=table&bill=none&status=completed" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Remove Bill: not made yet" })).toBeTruthy(),
+    );
+    expect(screen.getByRole("button", { name: "Remove Status: completed" })).toBeTruthy();
+  });
+
+  it("applies ?bill=none on the board too, with its chip", async () => {
+    show({ path: "/jobs?bill=none" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Remove Bill: not made yet" })).toBeTruthy(),
+    );
+    expect(screen.getByText(/^\d+ jobs$/)).toBeTruthy();
+  });
+
   it("Cancel leaves the address alone", async () => {
     show({ path: "/jobs?view=table&tab=pending" });
     await loaded();

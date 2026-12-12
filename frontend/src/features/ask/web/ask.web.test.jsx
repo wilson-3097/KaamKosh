@@ -177,12 +177,12 @@ describe("WebAsk", () => {
     expect(parts().map((n) => n.getAttribute("data-part"))).toEqual(
       MESSAGES.map((m) => (m.role === "user" ? "question" : "answer")),
     );
-    expect(parts().map((n) => n.textContent.slice(0, 8))).toEqual(
-      // an answer with no result is the "Did not catch that" card, with the reply under it
-      MESSAGES.map((m) =>
-        (m.role === "user" ? m.text : m.result ? m.reply.en : "Did not catch that").slice(0, 8),
-      ),
+    // each card says its sentence (an answer with no result is the "Did not catch that" card)
+    const answers = parts().filter((n) => n.getAttribute("data-part") === "answer");
+    const said = MESSAGES.filter((m) => m.role === "app").map((m) =>
+      m.result ? m.reply.en : "Did not catch that",
     );
+    for (const [i, node] of answers.entries()) expect(node.textContent).toContain(said[i]);
   });
 
   it("opens clean: earlier questions wait in a closed left pane; a tap adds one with its answer", async () => {
@@ -213,34 +213,70 @@ describe("WebAsk", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ text: "Kiska paisa baaki hai?" }));
   });
 
-  it("figures: three tiles and the period line with the job count", async () => {
+  it("figures: the hero figure, its jobs and the period (an answer kept before the extras still draws)", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 2) });
     show();
     await openEarlier();
     const card = (await screen.findByText(/earned from 26 jobs/)).closest("[data-part=answer]");
     expect(card.getAttribute("data-result")).toBe("figures");
-    for (const word of ["Billed", "Cost", "Profit", "₹16,900", "₹3,800", "₹13,100"]) {
+    for (const word of ["Earned", "₹16,900", "26 jobs", "Oct 1 – 31"])
       expect(within(card).getByText(word)).toBeTruthy();
-    }
-    expect(within(card).getByText("Oct 1 – 31 · 26 completed jobs")).toBeTruthy();
   });
 
-  it("table: rows worded from work type ids, bars scaled to the largest, the period line sums jobs", async () => {
+  it("figures with detail: change arrow, chart, detail rows, follow-up chips that ask again", async () => {
+    const detail = {
+      focus: "earned",
+      trend: {
+        unit: "day",
+        points: [
+          { at: "2026-10-01", value: 100 },
+          { at: "2026-10-02", value: 300 },
+        ],
+      },
+      best: { at: "2026-10-02", value: 300 },
+      prev: { from: "2026-09-01", to: "2026-09-30", value: 200 },
+      parts: { revenue: 16900, cost: 3800 },
+      followups: ["owed", "compare"],
+    };
+    const messages = [
+      { id: 60, role: "user", text: "q", reply: null, result: null, at: "x" },
+      {
+        id: 61,
+        role: "app",
+        text: "t",
+        reply: MESSAGES[1].reply,
+        result: { ...MESSAGES[1].result, detail },
+        at: "x",
+      },
+    ];
+    vi.spyOn(api, "chat").mockResolvedValue({ messages });
+    const spy = vi.spyOn(api, "ask");
+    show();
+    await openEarlier();
+    const card = (await screen.findByText(/earned from 26 jobs/)).closest("[data-part=answer]");
+    expect(within(card).getByText("Day by day")).toBeTruthy();
+    expect(within(card).getByText("Best day")).toBeTruthy();
+    expect(within(card).getByText("Parts cost")).toBeTruthy();
+    expect(within(card).getByText("₹3,800")).toBeTruthy();
+    // earlier answers carry no chips: the newest one does
+    expect(within(card).queryByText("Who owes me")).toBeNull();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("table: rows worded from work type ids, shares of the total, the total as the hero", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(2, 4) });
     show();
     await openEarlier();
     const card = (await screen.findByText("Wiring earned the most.")).closest("[data-part=answer]");
-    expect(within(card).getByText("Wiring")).toBeTruthy();
+    expect(within(card).getAllByText("Wiring").length).toBeGreaterThan(0);
     expect(within(card).getByText("MCB and fuse")).toBeTruthy();
-    expect(within(card).getByText("6 jobs")).toBeTruthy();
     expect(within(card).getByText("₹4,800")).toBeTruthy();
-    expect(within(card).getByRole("columnheader", { name: "Type" })).toBeTruthy();
-    const widths = [...card.querySelectorAll("td div div div")].map((d) => d.style.width);
-    expect(widths).toEqual(["100%", "50%"]);
-    expect(within(card).getByText("Nov 1 – 28 · 11 jobs")).toBeTruthy();
+    expect(within(card).getByText("₹7,200")).toBeTruthy(); // the hero: the rows' total
+    expect(within(card).getAllByText("67%").length).toBeGreaterThan(0);
+    expect(within(card).getByText("11 jobs")).toBeTruthy();
   });
 
-  it("table of customers: the first column is headed Customer, not Type", async () => {
+  it("who owes: the total, each person with Remind and the days, from a table without detail too", async () => {
     const messages = [
       { id: 20, role: "user", text: "kiska baaki", reply: null, result: null, at: "x" },
       {
@@ -264,11 +300,13 @@ describe("WebAsk", () => {
     show();
     await openEarlier();
     const card = (await screen.findByText("Two people owe you.")).closest("[data-part=answer]");
-    expect(within(card).getByRole("columnheader", { name: "Customer" })).toBeTruthy();
-    expect(within(card).queryByRole("columnheader", { name: "Type" })).toBeNull();
+    expect(within(card).getByText("Who owes you")).toBeTruthy();
+    expect(within(card).getByText("Mehta ji")).toBeTruthy();
+    expect(within(card).getByText("₹3,800")).toBeTruthy();
+    expect(within(card).getByText("₹2,400")).toBeTruthy();
   });
 
-  it("table of technicians (manager): the first column is headed Technician", async () => {
+  it("table of technicians (manager): each technician is a ranked row", async () => {
     await as("meena");
     const names = (await api.summary()).by_technician.map((x) => x.name);
     const rows = names.map((label) => ({ label, jobs: 1, value: 100 }));
@@ -287,13 +325,10 @@ describe("WebAsk", () => {
     show();
     await openEarlier();
     const card = (await screen.findByText("Team jobs.")).closest("[data-part=answer]");
-    await waitFor(() =>
-      expect(within(card).getByRole("columnheader", { name: "Technician" })).toBeTruthy(),
-    );
-    expect(within(card).queryByRole("columnheader", { name: "Customer" })).toBeNull();
+    for (const name of names) expect(within(card).getByText(name)).toBeTruthy();
   });
 
-  it("table of payments: the first column is headed Payment", async () => {
+  it("table of payments: the payment ids are worded", async () => {
     const messages = [
       { id: 40, role: "user", text: "q", reply: null, result: null, at: "x" },
       {
@@ -318,38 +353,37 @@ describe("WebAsk", () => {
     show();
     await openEarlier();
     const card = (await screen.findByText("By payment.")).closest("[data-part=answer]");
-    expect(within(card).getByRole("columnheader", { name: "Payment" })).toBeTruthy();
     for (const word of ["Received", "Pending", "No payment noted"]) {
       expect(within(card).getByText(word)).toBeTruthy();
     }
   });
 
-  it("series: legend, a pair of bars per month on one scale and the run-to-today note", async () => {
+  it("series: legend, the total, one bar group per month", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(4, 6) });
     show();
     await openEarlier();
     const card = (await screen.findByText("September earned the most.")).closest(
       "[data-part=answer]",
     );
-    expect(within(card).getByText("Billed")).toBeTruthy();
-    expect(within(card).getByText("My cost")).toBeTruthy();
+    expect(within(card).getByText("Earned")).toBeTruthy();
+    expect(within(card).getByText("Parts spent")).toBeTruthy();
     expect(within(card).getByText("Sep")).toBeTruthy();
     expect(within(card).getByText("Oct")).toBeTruthy();
-    const heights = [...card.querySelectorAll("[data-bar=earned]")].map((b) => b.style.height);
-    expect(heights).toEqual(["180px", "90px"]);
-    expect(within(card).getByText(/^Sep 1 – Oct 31/)).toBeTruthy();
+    expect(within(card).getByText("₹26,250")).toBeTruthy();
+    expect(within(card).getByText("Month by month")).toBeTruthy();
   });
 
-  it("compare (not drawn): two figure tiles named by their periods", async () => {
+  it("compare: both periods as paired bars with the change", async () => {
     vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(6, 8) });
     show();
     await openEarlier();
     const card = (await screen.findByText("More than last month.")).closest("[data-part=answer]");
     expect(card.getAttribute("data-result")).toBe("compare");
-    expect(within(card).getByText("October")).toBeTruthy();
-    expect(within(card).getByText("September")).toBeTruthy();
-    expect(within(card).getByText("₹16,900")).toBeTruthy();
+    expect(within(card).getAllByText("October").length).toBeGreaterThan(0);
+    expect(within(card).getAllByText("September").length).toBeGreaterThan(0);
+    expect(within(card).getAllByText("₹16,900").length).toBeGreaterThan(0);
     expect(within(card).getByText("₹15,000")).toBeTruthy();
+    expect(within(card).getByText("+₹1,900")).toBeTruthy();
   });
 
   it("a line-only answer is the not-available card", async () => {
@@ -394,7 +428,7 @@ describe("WebAsk", () => {
     show({ lang: "hi" });
     await openEarlier();
     expect(await screen.findByText("अक्टूबर में ₹16,900 की कमाई।")).toBeTruthy();
-    expect(screen.getByText("1 – 31 अक्टूबर · 26 complete job")).toBeTruthy();
+    expect(screen.getByText("1 – 31 अक्टूबर")).toBeTruthy();
     expect(screen.getByRole("button", { name: "पूछें" })).toBeTruthy();
     expect(screen.getByText("मैं क्या बता सकता हूँ")).toBeTruthy();
   });

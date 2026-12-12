@@ -185,9 +185,11 @@ describe("MobileAsk", () => {
     const input = await typeBox();
     fireEvent.change(input, { target: { value: "har mahine kitna kamaya" } });
     fireEvent.submit(input.closest("form"));
-    await waitFor(() => expect(document.querySelector("[data-part=bars]")).toBeTruthy());
-    expect(document.querySelector("[data-part=bars]").children.length).toBe(2);
-    expect(document.querySelector("[data-part=bars]").textContent).toBe("Oct₹800Nov₹3,950");
+    await waitFor(() => expect(document.querySelector("[data-result=series]")).toBeTruthy());
+    const card = document.querySelector("[data-result=series]");
+    expect(card.textContent).toContain("Oct");
+    expect(card.textContent).toContain("Nov");
+    expect(card.textContent).toContain("₹4,750"); // the months' total
   });
 
   it("a suggestion chip sends its own words, under one heading", async () => {

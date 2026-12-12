@@ -52,7 +52,19 @@ function clipName(blob) {
 /** The multipart body of /api/say. A field the API would refuse as null or false is left out. */
 function sayForm(
   clientId,
-  { screen, source, text, audio, job_id, create, hold, in_cancel_window, lang },
+  {
+    screen,
+    source,
+    text,
+    audio,
+    job_id,
+    create,
+    hold,
+    in_cancel_window,
+    lang,
+    prev_turn,
+    prev_transcript,
+  },
 ) {
   const form = new FormData();
   form.append("client_id", clientId);
@@ -65,6 +77,9 @@ function sayForm(
   if (create === true) form.append("create", "true");
   if (in_cancel_window === true) form.append("in_cancel_window", "true");
   if (hold === true) form.append("hold", "true");
+  // A follow-up to a reply that was unclear ("again", "answer"): the turn it answers, so the server reads both together.
+  if (prev_turn) form.append("prev_turn", String(prev_turn));
+  if (prev_transcript) form.append("prev_transcript", String(prev_transcript));
   // The language the speaker used: the API keeps it with the text too, for the heard line.
   if (typeof lang === "string" && lang) form.append("lang", lang);
   return form;
@@ -329,6 +344,7 @@ const CALLS = {
       team,
       call: "cancel",
     }),
+  pauseHeld: ({ token }, heldId) => request("POST", `/api/held/${part(heldId)}/pause`, { token }),
   hints: async ({ token }, screen) =>
     normalizeHints(await request("GET", `/api/hints?screen=${part(screen)}`, { token })),
   brief: async ({ token }) => normalizeBrief(await request("GET", "/api/brief", { token })),

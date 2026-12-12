@@ -19,8 +19,10 @@ import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { hideMoney } from "../noMoney.ts";
 import { answerOf } from "../say/answer.ts";
+import { carryFor } from "../say/carry.ts";
 import { devaEnglish } from "../say/devaEnglish.ts";
 import { fastRule } from "../say/fastRules.ts";
+import { focusBrief, readFocus } from "../say/focus.ts";
 import { understand } from "../say/model.ts";
 import { moneyWords } from "../say/moneyWords.ts";
 import { openJobFacts } from "../say/openJob.ts";
@@ -34,6 +36,7 @@ import {
   newestHeld,
   on,
   once,
+  pauseHeld,
   readQuestion,
   release,
   runSentence,
@@ -264,6 +267,13 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
     if (fields.hold !== undefined && fields.hold !== "true") throw badRequest();
     // Read back, then save: only when the app asks, and never in the hands-free window.
     const hold = fields.hold === "true" && !inWindow;
+    // A follow-up names the turn it answers; its words are the app's copy and are never read (the server's are).
+    if (fields.prev_turn !== undefined && !clientIdOk(fields.prev_turn)) throw badRequest();
+    if (
+      fields.prev_transcript !== undefined &&
+      Array.from(fields.prev_transcript).length > MAX_TEXT_CHARS
+    )
+      throw badRequest();
     const text = sentenceOf(fields, audio);
 
     // Once only comes first: a retry of a stored request gets its response, even at the cap.
@@ -459,6 +469,16 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         }
         await commitPending(deps, auth.sessionId);
       }
+      // The conversation this sentence goes on with (say/carry.ts): Home and Jobs only, a job page keeps its own.
+      input.carry =
+        input.screen !== "job" && !inWindow
+          ? await carryFor(deps.db, auth.sessionId, deps.now(), fields.prev_turn)
+          : null;
+      // Who a pronoun or a bare follow-up is about (say/focus.ts): read once, so a held save commits the same way.
+      input.focus =
+        input.jobId === null && !input.create && !inWindow
+          ? await readFocus(deps.db, shop, auth.sessionId, deps.now())
+          : null;
       let understood: Understood | null = null;
       if (mode.nlu === "model" && !inWindow && !input.declined && fastRule(input.text) === null) {
         // only an undo or a correction counts in the window, and the rules read both
@@ -480,6 +500,11 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                 today: istDay(deps.now()),
                 pageEntry: pageEntry(page),
                 openJob: input.jobId === null ? null : await openJobFacts(shop, input.jobId),
+                ...(input.carry && {
+                  earlier: input.carry.texts.filter((t) => t !== input.text),
+                  asked: input.carry.asked,
+                }),
+                ...(input.focus && { focus: await focusBrief(shop, input.focus) }),
               },
               deps,
             );
@@ -525,7 +550,8 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
   });
 
   // Read back, then save: the app commits (haan, a tap, silence for commit_after_ms) or cancels. Safe to repeat.
-  for (const act of ["commit", "cancel"] as const)
+  // "pause": Edit was pressed; the draft is kept held and the server's sweep waits again (say pipeline pauseHeld).
+  for (const act of ["commit", "cancel", "pause"] as const)
     app.post<{ Params: { id: string } }>(
       `/api/held/:id/${act}`,
       { onRequest: authHook },
@@ -534,7 +560,10 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         if (!/^[0-9a-f-]{36}$/.test(id)) throw badRequest();
         const out = await (act === "commit"
           ? commitHeld(deps, id, req.auth.sessionId)
-          : cancelHeld(deps, id, req.auth.sessionId));
+          : act === "pause"
+            ? pauseHeld(deps, id, req.auth.sessionId)
+            : cancelHeld(deps, id, req.auth.sessionId));
+        if (!("response" in out)) return out;
         return req.auth.role === "technician" && out.response
           ? { ...out, response: hideMoney(out.response) }
           : out;

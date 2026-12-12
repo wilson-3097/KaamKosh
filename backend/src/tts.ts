@@ -29,6 +29,48 @@ export type TtsResult = TtsAudio | { error: "no_provider" | "failed" };
 
 const trimmed = (v: string | undefined) => (typeof v === "string" ? v.trim() : "");
 
+// Money said aloud: "₹500", "Rs 500", "Rs. 1,500", "INR 500", "500 Rs" are read "500 rupees" (Hindi "500 rupaye", or
+// "500 रुपये" in a Devanagari line), never the letters "R S". The screen keeps its ₹; only the spoken copy changes.
+// kn, bn, ta words are drafts for a native speaker.
+const MONEY_WORD: Record<SpeechLang, { one: string; many: string; to: string; minus: string }> = {
+  en: { one: "rupee", many: "rupees", to: "to", minus: "minus" },
+  hi: { one: "rupaya", many: "rupaye", to: "se", minus: "minus" },
+  kn: { one: "ರೂಪಾಯಿ", many: "ರೂಪಾಯಿ", to: "ರಿಂದ", minus: "ಮೈನಸ್" },
+  bn: { one: "টাকা", many: "টাকা", to: "থেকে", minus: "মাইনাস" },
+  ta: { one: "ரூபாய்", many: "ரூபாய்", to: "முதல்", minus: "மைனஸ்" },
+};
+const HI_DEVA = { one: "रुपया", many: "रुपये", to: "से", minus: "माइनस" };
+// "1,500" and the Indian "1,50,000" are one number; a comma before a space ("₹500, complete") is not part of it
+const NUM = String.raw`\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
+const SIGN = "[-\u2212]";
+const DASH = String.raw`\s?[-\u2013\u2014]\s?`;
+// "Rs" or "INR" as a word of its own: never the end of "Mrs" or "hours"
+const CODE = String.raw`(?<![\p{L}\p{N}])(?:rs|inr)(?![\p{L}])`;
+// a money word already said after the figure is not said twice ("Rs 500 rupaye")
+const SAID = String.raw`(?:\s*(?:rupees?|rupaye|rupaya|rupay|rupiya|रुपये|रुपए|रुपया|ರೂಪಾಯಿ|টাকা|ரூபாய்)(?![\p{L}\p{M}]))?`;
+const BEFORE = new RegExp(
+  `(${SIGN})?(?:₹|${CODE}\\.?)\\s?(${SIGN})?(${NUM})(?:${DASH}(?:(?:₹|${CODE}\\.?)\\s?)?(${NUM}))?${SAID}`,
+  "giu",
+);
+// the code after the figure keeps a full stop after it: that is the sentence's own
+const AFTER = new RegExp(
+  `(${SIGN})?(?<![\\d,.])(${NUM})(?:${DASH}(${NUM}))?\\s?(?:₹|${CODE})`,
+  "giu",
+);
+
+/** The line as a voice should say it: every money figure with its money word in the line's language. */
+export function spokenMoney(text: string, lang: SpeechLang): string {
+  const w = lang === "hi" && /\p{Script=Devanagari}/u.test(text) ? HI_DEVA : MONEY_WORD[lang];
+  const say = (neg: boolean, a: string, b: string | undefined) => {
+    const [x, y] = [a, b].map((n) => n?.replace(/,/g, ""));
+    const figure = y ? `${x} ${w.to} ${y}` : x;
+    return `${neg ? `${w.minus} ` : ""}${figure} ${!y && x === "1" ? w.one : w.many}`;
+  };
+  return text
+    .replace(BEFORE, (_m, s1, s2, a, b) => say(!!(s1 || s2), a, b))
+    .replace(AFTER, (_m, s, a, b) => say(!!s, a, b));
+}
+
 /** Sarvam. Null on any failure (no key, refusal, quota, timeout, a body without audio). */
 async function sarvam(
   text: string,
@@ -124,6 +166,7 @@ export async function synthesize(
     (p) => keyOf(deps.env, p) && TTS_LANGS[p].includes(lang),
   );
   if (usable.length === 0) return { error: "no_provider" };
+  text = spokenMoney(text, lang);
   const hedgeMs = opts.hedgeMs ?? TTS_HEDGE_MS;
   const deadline = AbortSignal.timeout(totalMs);
   return new Promise<TtsResult>((resolve) => {

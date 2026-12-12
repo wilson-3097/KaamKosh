@@ -56,17 +56,22 @@ import {
   applyUndo,
   applyUpdate,
   applyVoiceDecision,
+  correctToday,
   isLocked,
   jobOfFound,
   type LangReq,
   type LastChange,
   learnSpelling,
+  makeNew,
   namedMoney,
+  pickJob,
   type Spent,
 } from "./apply.ts";
+import { CARRY_TURNS, type Carry, continues, withCarry } from "./carry.ts";
 import { check } from "./checks.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { fastRule } from "./fastRules.ts";
+import { type Focus, focusTarget, nameIn, namesNobody, nobody, pointsBack } from "./focus.ts";
 import {
   applyJobSpeech,
   namesAnother,
@@ -79,7 +84,7 @@ import { moneyWords } from "./moneyWords.ts";
 import { tokenize } from "./numbers.ts";
 import { bindToOpenJob } from "./openJob.ts";
 import { parse } from "./parser.ts";
-import { heardOf, heldReceipt, receiptOf, replyLangOf } from "./receipt.ts";
+import { heardOf, heldReceipt, reasonCode, receiptOf, replyLangOf } from "./receipt.ts";
 import * as reply from "./reply.ts";
 import { addedReadBack } from "./reply.ts";
 import { openChatLine } from "./replyAsk.ts";
@@ -116,6 +121,10 @@ export type SayInput = {
   declined?: Line;
   /** The route repaired a number in what was heard (a slipped digit): a held save of it needs a person's yes. */
   numbersRepaired?: boolean;
+  /** The conversation before this sentence (carry.ts), read once by the route so a held save commits the same way. */
+  carry?: Carry | null;
+  /** The customer and job this session last touched (focus.ts), read once by the route like `carry`. */
+  focus?: Focus | null;
 };
 
 // A P1 intent whose feature is not switched on in FEATURES gets reply 21 (design 4.1, plan decision 13).
@@ -359,6 +368,10 @@ type Done = {
   spent?: Spent;
   touched?: number;
   question?: OpenQuestion | null;
+  /** The conversation the next sentence is read with (carry.ts); null ends it. */
+  carry?: Carry | null;
+  /** The job the next sentence's pronouns point at (focus.ts): the one touched, else the one open on screen. */
+  focus?: number;
   /** The next choices a quiet "nahi, doosra wala" takes from; kept in the session until the next save. */
   bank?: Bank | null;
   trace?: Trace;
@@ -373,6 +386,8 @@ export type Trace = {
   checked?: Understood;
   notes?: Note[];
   bank?: Bank | null;
+  /** The sentence was read together with the earlier ones (carry.ts). */
+  carried?: boolean;
 };
 const DROPPED: Done = { intent: "ignored", outcome: null, last: undefined };
 
@@ -463,6 +478,10 @@ async function execute(
         touched: { job_id: done.touched, at: deps.now().toISOString() },
       }),
       ...(done.question !== undefined && { question: done.question }),
+      ...(done.carry !== undefined && { carry: done.carry }),
+      ...(done.focus !== undefined && {
+        focus: { job_id: done.focus, at: deps.now().toISOString() },
+      }),
       // A save closes the old bank; the one it made, if any, replaces it.
       ...(stacked && { bank: done.bank ?? null }),
     });
@@ -603,6 +622,13 @@ export async function runSentence(
     // Any sentence but one dropped closes the open question, unless it asked a new one (design 6.4).
     if (on("hands_free") && done.question === undefined && done.outcome !== null)
       done.question = null;
+    if (done.outcome !== null && done.carry === undefined)
+      done.carry = carryAfter(input, done, trace, now);
+    // the job a "unke", "their" or a bare "300 aur" said next is about: the one touched, else the page's own
+    if (done.outcome !== null) {
+      const page = input.create ? undefined : (input.jobId ?? undefined);
+      done.focus = done.touched ?? page;
+    }
     return done;
   };
   if (hold) {
@@ -621,6 +647,46 @@ export async function runSentence(
   }
   return execute(deps, auth, meta, timing, work, mode, false, expect);
 }
+
+const REFUSALS = new Set([
+  "not_allowed",
+  "job_locked",
+  "undo_refused",
+  "nothing_to_undo",
+  "not_by_voice",
+  "not_available",
+  "already_answered",
+  "reason_needed",
+  "nothing_to_decide",
+]);
+const CARRIES = new Set(["unknown", "update_job", "new_job", "correct"]);
+/**
+ * What the next sentence is read with (carry.ts): a sentence that was not understood or was asked about, or a save
+ * with its amount unclear, starts or goes on with the conversation; anything else ends it. A job page keeps its own
+ * context (the page's job), so it neither reads nor leaves one.
+ */
+function carryAfter(input: SayInput, done: Done, trace: Trace, now: Date): Carry | null {
+  const card = done.outcome?.card;
+  if (!card || input.screen === "job" || !CARRIES.has(done.intent)) return null;
+  const notes = trace.notes ?? [];
+  const unclear =
+    card.kind === "saved" && (notes.includes("amount_dropped") || notes.includes("two_amounts"));
+  if (card.kind !== "error" && card.kind !== "question" && !unclear) return null;
+  // a refusal ("This job is closed", "not allowed") is an answer, not a sentence missing a part: nothing to go on with
+  if (card.kind === "error" && REFUSALS.has(reasonCode(done.outcome?.reply.en ?? "") ?? ""))
+    return null;
+  const before = trace.carried ? (input.carry?.texts ?? []) : [];
+  return {
+    at: now.toISOString(),
+    client_id: input.clientId,
+    texts: [...before.filter((t) => t !== input.text), input.text].slice(-CARRY_TURNS),
+    asked: done.outcome?.reply.en ?? null,
+    ...(unclear && card.kind === "saved" && { job_id: card.job.id }),
+  };
+}
+
+/** A cancel or a stop ends the conversation too. */
+const endCarry = (db: Db, sessionId: string) => setContext(db, sessionId, { carry: null });
 
 // ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
 
@@ -896,7 +962,10 @@ export async function cancelHeld(deps: Deps, id: string, sessionId: string): Pro
     "UPDATE held_save SET state = 'cancelled' WHERE id = $1 AND state = 'held' AND session_id = $2 RETURNING 1",
     [id, sessionId],
   );
-  if (won.length > 0) return { status: "cancelled", response: null };
+  if (won.length > 0) {
+    await endCarry(deps.db, sessionId);
+    return { status: "cancelled", response: null };
+  }
   const seen = await stateOf(deps.db, id, sessionId);
   if (!seen) throw notFound();
   if (seen.state === "committing") throw new ApiException(409, "in_progress");
@@ -918,13 +987,23 @@ function needsReview(response: string): boolean {
  * review (a removal, an unusual amount ...) is not saved by another sentence: it is cancelled, only a yes saves it.
  */
 export async function commitPending(deps: Deps, sessionId: string): Promise<void> {
-  const rows = await deps.db.query<{ id: string; response: string }>(
-    "SELECT id, response FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at",
+  const rows = await deps.db.query<{ id: string; response: string; input: SayInput }>(
+    "SELECT id, response, input FROM held_save WHERE session_id = $1 AND state = 'held' ORDER BY created_at",
     [sessionId],
   );
   for (const r of rows) {
     if (needsReview(r.response)) {
       await cancelHeld(deps, r.id, sessionId).catch(() => {});
+      // the sentence said over a read-back that waited for a yes ("nahi, 5000") is read with that read-back's words
+      if (r.input.screen !== "job")
+        await setContext(deps.db, sessionId, {
+          carry: {
+            at: deps.now().toISOString(),
+            client_id: r.input.clientId,
+            texts: [...(r.input.carry?.texts ?? []), r.input.text].slice(-CARRY_TURNS),
+            asked: null,
+          } satisfies Carry,
+        });
       continue;
     }
     await commitHeld(deps, r.id, sessionId).catch(() => {});
@@ -946,12 +1025,35 @@ export async function heldPending(
   return { id: r.id, remaining_ms: Math.max(0, HELD_COMMIT_MS - age) };
 }
 
+/**
+ * POST /api/held/:id/pause: the person pressed Edit on the read-back. The draft stays held and the server's sweep waits
+ * HELD_SWEEP_MS again from now; the app calls it again (every 15 s or so) while the person is still editing, then
+ * commits or cancels. A draft already saved or cancelled answers as it stands. Never saves anything.
+ */
+export async function pauseHeld(
+  deps: Deps,
+  id: string,
+  sessionId: string,
+): Promise<{ status: "paused"; sweep_after_ms: number } | HeldResult> {
+  const won = await deps.db.query(
+    "UPDATE held_save SET created_at = $3 WHERE id = $1 AND state = 'held' AND session_id = $2 RETURNING 1",
+    [id, sessionId, deps.now().toISOString()],
+  );
+  if (won.length > 0) return { status: "paused", sweep_after_ms: HELD_SWEEP_MS };
+  const seen = await stateOf(deps.db, id, sessionId);
+  if (!seen) throw notFound();
+  if (seen.state === "committing") throw new ApiException(409, "in_progress");
+  if (seen.state === "cancelled") return { status: "cancelled", response: null };
+  return { status: "committed", response: JSON.parse(seen.result ?? seen.response) as SayResponse };
+}
+
 /** Cancels every held sentence of the session (a stop must not save one). Returns how many it cancelled. */
 export async function cancelAllHeld(deps: Deps, sessionId: string): Promise<number> {
   const rows = await deps.db.query(
     "UPDATE held_save SET state = 'cancelled' WHERE session_id = $1 AND state = 'held' RETURNING 1",
     [sessionId],
   );
+  await endCarry(deps.db, sessionId);
   return rows.length;
 }
 
@@ -1438,8 +1540,24 @@ async function decide(
     const said = await applyJobSpeech(input.text, pageJobId, req, shop, now, window, choice, last);
     if (said) return said;
   }
-  // "nahi, Verma ji" after a save: the same sentence, for that customer's job. Not from an open job's page.
-  if (!window && pageJobId === null) {
+  // The conversation before this sentence (carry.ts): never on a job page, in the hands-free window or for a fresh
+  // "New job". A tapped choice reads it too, so a tap runs the sentence it was asked about.
+  const carry =
+    input.carry &&
+    !window &&
+    input.screen !== "job" &&
+    (pageJobId === null || choice) &&
+    (choice || !input.create)
+      ? input.carry
+      : null;
+  // A tap carries it only when it runs a sentence of the conversation again; a money reading's text is whole already
+  const earlier =
+    carry && (!choice || carry.texts.some((t) => moneyWords(devaEnglish(t)) === input.text))
+      ? carry.texts.map((t) => moneyWords(devaEnglish(t)))
+      : [];
+  // "nahi, Verma ji" after a save: the same sentence, for that customer's job. Not from an open job's page, and not
+  // while a sentence after that save is still being worked out.
+  if (!window && pageJobId === null && (carry === null || carry.job_id !== undefined)) {
     const moved = await otherName(input.text, last, req, shop, q, ctx, auth.sessionId, now, trace);
     if (moved) return moved;
   }
@@ -1449,6 +1567,79 @@ async function decide(
   if (pageJobId !== null && !input.create && !choice) {
     const page = await shop.jobFacts(pageJobId);
     if (page) u = bindToOpenJob(u, input.text, page, ctx);
+  }
+  // The text the checks hold the reading to: the whole conversation when the sentence goes on with it.
+  let checkText = input.text;
+  if (carry && earlier.length > 0) {
+    // A save with no clear amount ("Amount not understood", "Two amounts heard"): the figure said next is its bill.
+    const figure =
+      u.intent === "correct" && u.correct?.field === "amount"
+        ? Number(u.correct.value)
+        : u.fields.amount;
+    if (carry.job_id !== undefined) {
+      if (
+        !choice &&
+        figure !== null &&
+        u.paid_now === undefined &&
+        continues(u, parse(earlier.join(". "), ctx)) &&
+        (await shop.jobFacts(carry.job_id))
+      ) {
+        const out = await correctToday(
+          carry.job_id,
+          { amount: figure, cost: u.fields.parts_cost },
+          u,
+          req,
+          shop,
+          now,
+          true,
+        );
+        return {
+          intent: "correct",
+          outcome: out,
+          last: out.change ?? undefined,
+          touched: carry.job_id,
+        };
+      }
+    } else if (!(u.intent === "unknown" && hasMeasure(input.text))) {
+      // Anything else unsaid: read with the sentences before it, the new words first (carry.ts)
+      const joined = withCarry(u, { ...carry, texts: earlier }, input.text, ctx);
+      if (joined) {
+        u = joined.u;
+        checkText = joined.text;
+        trace.carried = true;
+      }
+    }
+  }
+  // The customer and job this session last touched (focus.ts): never on a job page, for a tap or a "New job", in the
+  // hands-free window, or when the sentence or the conversation before it names somebody.
+  const focus =
+    input.focus && pageJobId === null && !choice && !input.create && !window && !trace.carried
+      ? input.focus
+      : null;
+  // a sentence that is the focus job's by its figures or its date alone ("kal aaunga")
+  let onFocus = false;
+  // "unhi ke yahan ..." with nobody to point at: asked who, never saved for a customer called "unhi"
+  if (!focus && pageJobId === null && u.target.customer_said !== null && namesNobody(u.target))
+    u = { ...u, target: nobody(u.target) };
+  if (focus && namesNobody(u.target)) {
+    if (pointsBack(input.text)) {
+      // "unke yahan light lagayi" is read as "Mehta ji ke yahan light lagayi": the same path as the name said
+      const said = nameIn(input.text, focus.name);
+      if (given === null) u = parse(said, ctx);
+      u = { ...u, target: focusTarget(focus, ctx) };
+      checkText = said;
+    } else if (ctx.shopKind === "solo" && u.intent === "unknown" && !hasMeasure(input.text)) {
+      // nothing alone, but with the name it says a date, a status or money: for the job just touched
+      const r = parse(`${focus.name} ${input.text}`, ctx);
+      const f = r.fields;
+      if (
+        r.intent === "update_job" &&
+        [f.due, f.status, f.amount, f.parts_cost, f.payment].some((v) => v !== null)
+      ) {
+        u = { ...r, target: u.target };
+        onFocus = true;
+      }
+    }
   }
   trace.read = u;
 
@@ -1584,7 +1775,7 @@ async function decide(
   if (u.intent === "decide" && auth.role !== "manager") u = { ...u, intent: "update_job" };
 
   // Step 7: checks.
-  const checked = check(u, input.text, ctx);
+  const checked = check(u, checkText, ctx);
   if ("reject" in checked) trace.notes = ["rejected" as Note];
   else {
     trace.checked = checked.u;
@@ -1596,7 +1787,7 @@ async function decide(
   if (checked.u.money_ask && checked.u.money_ask.length > 0 && on("money"))
     return {
       intent: "update_job",
-      outcome: askOutcome(checked.u.money_ask, input.text, pageJobId),
+      outcome: askOutcome(checked.u.money_ask, checkText, pageJobId),
       last: undefined,
     };
 
@@ -1635,7 +1826,12 @@ async function decide(
       else if (cu.correct.field === "parts_cost")
         [bill, cost] = [sum?.total ?? null, cu.correct.value];
     }
-    const sense = amountSense({ bill, cost });
+    const f0 = cu.fields;
+    const sense = amountSense({
+      bill,
+      cost,
+      work: [f0.work_done, f0.diagnosis, f0.complaint].filter(Boolean).join(" "),
+    });
     if (sense?.severity === "ask")
       return askSense(sense, cu.intent, lineOf(input.text, cu.translations?.transcript));
   }
@@ -1708,6 +1904,7 @@ async function decide(
     if (found.kind !== "job" && !checked.u.target.named) {
       if (pageJobId !== null) found = { kind: "job", job_id: pageJobId, chosen_by: "page" };
       else if (lastJob !== undefined) found = { kind: "job", job_id: lastJob, chosen_by: "recent" };
+      else if (focus) found = { kind: "job", job_id: focus.job_id, chosen_by: "recent" };
     }
     // A solo customer (or a shop's entry with no open job) named in the sentence: the correction is for that
     // customer's newest job ("Mehta ji ka bill 3000 tha, galti se 2400 likha"), never a new one.
@@ -1751,11 +1948,72 @@ async function decide(
   }
   // The 2-minute rule: an update in a shop that names nothing, away from a job page (design 5.3).
   const asks = on("new_job");
-  const recent =
+  let recent =
     asks && ctx.shopKind === "team" && pageJobId === null && !checked.u.target.named
       ? await recentJob(q, shop, auth.sessionId, now)
       : null;
+  // Nobody named, soon after a job was touched in a solo shop (focus.ts): money, a date or a status alone is that job's ("300 aur",
+  // "500 mile", "kal aaunga"); new work is asked about once, that customer offered first ("Mehta ji ke liye?").
+  // A team shop keeps its own 2-minute rule and "Which job?" for these; only a pronoun reaches its focus.
+  if (
+    focus &&
+    ctx.shopKind === "solo" &&
+    recent === null &&
+    namesNobody(checked.u.target) &&
+    checked.u.intent === "update_job"
+  ) {
+    const f = checked.u.fields;
+    if (onFocus || [f.complaint, f.diagnosis, f.work_done, f.needs].every((v) => v === null))
+      recent = focus.job_id;
+    else {
+      const job = await shop.jobFacts(focus.job_id);
+      const line = reply.forThem({
+        customer: job?.customer ?? null,
+        customerSpoken: job?.customer_spoken,
+        vehicle: job?.vehicle ?? null,
+        vehicleSpoken: job?.vehicle_spoken,
+      });
+      const choices = [
+        pickJob(await shop.summary(focus.job_id), input.text),
+        makeNew([], input.text),
+      ];
+      return saved("update_job", {
+        reply: line,
+        card: { kind: "question", choices },
+        change: null,
+      });
+    }
+  }
   const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
+  // Solo: a new job with work done is not saved without its bill. With no amount, or two figures side by side and no
+  // money word ("500 600"), the amount is asked for; the figure said next completes the job (carry.ts). Work added to
+  // a job of today needs no amount, as before.
+  if (ctx.shopKind === "solo" && pageJobId === null && !choice && found.kind === "customer") {
+    const f = checked.u.fields;
+    const moneyless =
+      !/\d/u.test(checkText) &&
+      f.amount === null &&
+      f.parts_cost === null &&
+      f.payment === null &&
+      checked.u.paid_now === undefined &&
+      checked.u.discount === undefined &&
+      !checked.u.cost_items?.length;
+    const twoBare =
+      SIDE_BY_SIDE.test(checkText) && !MONEY_WORD.test(checkText) && !checked.u.cost_items?.length;
+    const isNew =
+      found.customer_id === null
+        ? found.new_name !== null
+        : (await shop.todayJobOf(found.customer_id)) === null;
+    if (f.work_done !== null && f.status === null && isNew && (moneyless || twoBare))
+      return {
+        intent: "update_job",
+        outcome: {
+          card: { kind: "error", retry: false, doubt: true },
+          reply: twoBare ? reply.askWhichAmount() : reply.askAmount(),
+        },
+        last: undefined,
+      };
+  }
   const opts = { asks, create: input.create, page: pageJobId };
   const out = await applyUpdate(checked.u, found, req, checked.notes, shop, now, opts);
   const done = saved("update_job", out);
@@ -1772,6 +2030,12 @@ async function decide(
   }
   return done;
 }
+
+// "motor theek kiya 500 600": two figures with nothing but a space or a comma between them
+const SIDE_BY_SIDE = /(?<![\d,.])\d+\s+\d+(?![\d,.])/u;
+// any word that says what a figure is: then the figures are read as said, not asked about
+const MONEY_WORD =
+  /(?<![\p{L}])(?:bill|total|kul|amount|rate|liye|liya|lie|mile|mila|diye|diya|received|paid|charged|got|parts?|saman|samaan|cost|kharcha|lage|laga|lagi|labou?r|mazdoori|baaki|baki|pending|advance|rs|rupaye|rupees|nahi|aur|plus|discount)(?![\p{L}])|₹|बिल|कुल|लिए|मिले|दिए|पार्ट्स|सामान|खर्च|लगे|बाकी|रुपये|नहीं/iu;
 
 /** The intents that save something: on an open job they save on that job or nothing. */
 const STAYS_ON_PAGE = new Set<Intent>([

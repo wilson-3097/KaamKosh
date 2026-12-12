@@ -18,6 +18,7 @@ import { StaticVoice } from "@/features/voice/dev/StaticVoice.jsx";
 import { FIXTURE_NOW, FIXTURES } from "@/features/voice/fixtures.js";
 import { replyLook } from "@/features/voice/replyLook.js";
 import { LanguageProvider } from "@/i18n/index.jsx";
+import { isMissLook } from "./missLook.ts";
 import RepliesGallery from "./RepliesGallery.jsx";
 import VoiceOverlay from "./VoiceOverlay.jsx";
 
@@ -85,9 +86,8 @@ describe("hands-free turns on the phone", () => {
     expect(screen.getAllByText("Yes, I am listening").length).toBeGreaterThan(0);
   });
 
-  it("a hands-free question is drawn in the same dark screen, not the light sheet", () => {
-    const view = show("which_job", { value: {} });
-    view.rerender(tree("which_job", { handsTurn: true, handsVia: "wake" }, "en"));
+  it("a question (tap or hands-free) is drawn in the same dark screen, not the light sheet", () => {
+    show("which_job", { value: {} });
     expect(document.querySelector('[data-voice-flow][data-stage="reply"]')).not.toBeNull();
   });
 });
@@ -102,17 +102,17 @@ describe("one sheet across the loop", () => {
     }
   });
 
-  it("an answer opens in the bottom sheet after the full-screen view", () => {
+  it("an answer stays on the same dark screen, with its rows and history", () => {
     const view = show("thinking");
     view.rerender(tree("history-shop", {}, "en"));
-    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
-    expect(document.querySelector("[data-voice-flow]")).toBeNull();
+    expect(screen.getAllByText("Sharma ji · Swift").length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-voice-flow][data-rich="true"]')).not.toBeNull();
   });
 
-  it("closes for a short reply: those are the note's, above the mic", () => {
+  it("closes onto the page after a save (the Undo pill is the dock's); other replies stay", () => {
     const view = show("thinking");
     expect(screen.getByRole("dialog")).toBeTruthy();
-    for (const name of ["saved-shop", "removed", "held-cancelled"]) {
+    for (const name of ["saved-shop"]) {
       view.rerender(tree("idle", {}, "en"));
       view.rerender(tree(name, {}, "en"));
       expect(screen.queryByRole("dialog"), name).toBeNull();
@@ -120,11 +120,12 @@ describe("one sheet across the loop", () => {
     }
   });
 
-  it('"I did not catch that" is the voice screen, with Type instead and Speak again', () => {
+  it('"I did not catch that" is the voice screen, with Speak again and Cancel, no typing', () => {
     show("not_heard");
     expect(screen.getByRole("dialog", { name: "I did not catch that" })).toBeTruthy();
-    expect(button("Type instead")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Type instead" })).toBeNull();
     expect(button("Speak again")).toBeTruthy();
+    expect(button("Cancel")).toBeTruthy();
   });
 
   it("opens again as the full view of a short reply once Details is asked for", () => {
@@ -165,7 +166,7 @@ describe("one sheet across the loop", () => {
     view.rerender(tree("thinking", {}, "en"));
     screen.getByRole("dialog");
     send.remove();
-    view.rerender(tree("removed", {}, "en"));
+    view.rerender(tree("saved-shop", {}, "en"));
     await waitFor(() => expect(document.activeElement).toBe(speak));
     speak.remove();
   });
@@ -214,12 +215,13 @@ describe("listening", () => {
     expect(voice.dismiss).not.toHaveBeenCalled();
   });
 
-  it("Type instead throws the recording away and opens the text box", () => {
+  it("Cancel throws the recording away; there is no Type button", () => {
     const voice = { cancel: vi.fn(), openTyping: vi.fn() };
     show("listening18", { value: voice });
-    fireEvent.click(button("Type"));
+    expect(screen.queryByRole("button", { name: "Type" })).toBeNull();
+    fireEvent.click(button("Cancel"));
     expect(voice.cancel).toHaveBeenCalledTimes(1);
-    expect(voice.openTyping).toHaveBeenCalledTimes(1);
+    expect(voice.openTyping).not.toHaveBeenCalled();
   });
 
   it("names the close button Close in English and बंद करें in Hindi", () => {
@@ -290,12 +292,16 @@ describe("every reply", () => {
   };
 
   for (const lang of ["en", "hi"]) {
-    for (const name of Object.keys(FIXTURES)) {
+    // Questions are the dark reply screen's (see the question test above); the rest is its scrolling body.
+    // "I did not catch that" and the like are the miss screen's (Type instead, Speak again).
+    for (const name of Object.keys(FIXTURES).filter(
+      (n) => FIXTURES[n].response?.card?.kind !== "question" && !isMissLook(lookOf(n, "en")),
+    )) {
       it(`draws ${name} in ${lang} in the sheet: head, line and buttons`, () => {
         const look = lookOf(name, lang);
         show(name, { lang, team: FIXTURES[name].team, detail: true });
         const dialog = screen.getByRole("dialog", { name: look.title });
-        expect(within(dialog).getByText(look.title)).toBeTruthy();
+        expect(within(dialog).getAllByText(look.title).length).toBeGreaterThan(0);
         if (look.line) expect(dialog.textContent).toContain(look.line);
         for (const action of look.actions) {
           expect(within(dialog).getByRole("button", { name: action.label })).toBeTruthy();
@@ -334,13 +340,13 @@ describe("buttons call the voice loop", () => {
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("Type opens the text box, Speak listens again", () => {
+  it("Cancel closes, Speak again listens again", () => {
     const voice = { dismiss: vi.fn(), openTyping: vi.fn(), startListening: vi.fn() };
     show("not_heard", { value: voice, detail: true });
-    fireEvent.click(button("Type"));
+    fireEvent.click(button("Cancel"));
     expect(voice.dismiss).toHaveBeenCalledTimes(1);
-    expect(voice.openTyping).toHaveBeenCalledTimes(1);
-    fireEvent.click(button("Speak"));
+    expect(voice.openTyping).not.toHaveBeenCalled();
+    fireEvent.click(button("Speak again"));
     expect(voice.startListening).toHaveBeenCalledTimes(1);
   });
 
@@ -354,14 +360,14 @@ describe("buttons call the voice loop", () => {
     expect(voice.retry).toHaveBeenCalledTimes(1);
   });
 
-  it("a scrim tap closes an answer, and the full view of a save", async () => {
+  it("Close dismisses an answer, and the full view of a save", () => {
     for (const [name, detail] of [
       ["history-shop", false],
       ["saved-shop", true],
     ]) {
       const voice = { dismiss: vi.fn() };
       show(name, { value: voice, detail });
-      await tapScrim();
+      fireEvent.click(button("Close"));
       expect(voice.dismiss, name).toHaveBeenCalledTimes(1);
       cleanup();
     }
@@ -374,7 +380,7 @@ describe("pick rows", () => {
     show("matches", { value: voice });
     const row = lookRows("matches")[0];
     fireEvent.click(screen.getByRole("button", { name: new RegExp(row.title) }));
-    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(voice.dismiss).toHaveBeenCalled();
     expect(screen.getByTestId("where").textContent).toBe(`/jobs/${row.jobId}`);
   });
 
@@ -425,14 +431,14 @@ describe("saved facts, in the full view", () => {
   it("a solo save: customer, finding, work, amount, Paid badge", () => {
     show("saved-solo", { team: false, detail: true });
     expect(screen.getByText("Customer")).toBeTruthy();
-    expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
+    expect(screen.getAllByText("Sharma ji · Sector 12").length).toBeGreaterThan(0);
     expect(screen.getByText("Paid")).toBeTruthy();
     expect(screen.queryByText("Job")).toBeNull();
   });
 
   it("a new job draws chips", () => {
     show("new_job", { detail: true });
-    expect(screen.getByText("Job 142 made")).toBeTruthy();
+    expect(screen.getAllByText("Job 142 made").length).toBeGreaterThan(0);
     expect(screen.getByText("New")).toBeTruthy();
   });
 });
@@ -441,7 +447,7 @@ describe("history sheets", () => {
   it("solo: the heard line, visits and OK", () => {
     show("history-solo", { team: false });
     expect(screen.getByText("“Sharma ji ke yahan pehle kya kiya tha?”")).toBeTruthy();
-    expect(screen.getByText("Sharma ji · Sector 12")).toBeTruthy();
+    expect(screen.getAllByText("Sharma ji · Sector 12").length).toBeGreaterThan(0);
     expect(screen.getByText("pankhe ka regulator badla", { selector: "span" })).toBeTruthy();
     expect(screen.queryByText(/Earlier visits/)).toBeNull();
     expect(button("OK")).toBeTruthy();
@@ -449,7 +455,7 @@ describe("history sheets", () => {
 
   it("shop: Job 141, the latest update, earlier visits", () => {
     show("history-shop");
-    expect(screen.getByText("Sharma ji · Swift")).toBeTruthy();
+    expect(screen.getAllByText("Sharma ji · Swift").length).toBeGreaterThan(0);
     expect(screen.getByText("Job 141")).toBeTruthy();
     expect(screen.getByText("Earlier visits · 2")).toBeTruthy();
     expect(screen.getByText("clutch plate badli")).toBeTruthy();

@@ -130,6 +130,8 @@ const TYPE: NextAction = { action: "type", label: L("Type it instead", "लि�
 
 // The failure replies of say/reply.ts, by their English text (the set is closed): code, and what to do about it.
 const REASONS: [RegExp, Reason][] = [
+  [/^How much for this work\?/, { code: "no_amount", next: [SAY_AGAIN] }],
+  [/^Two amounts heard: which is the bill\?/, { code: "two_amounts", next: [SAY_AGAIN] }],
   [
     /^No open job by that name/,
     {
@@ -306,6 +308,10 @@ const REASONS: [RegExp, Reason][] = [
   ],
   [/^Not saved\./, { code: "timed_out", next: [SAY_AGAIN] }],
 ];
+
+/** The stable reason code of a reply that saved nothing ("job_locked", "not_understood" ...), or null. */
+export const reasonCode = (en: string): string | null =>
+  REASONS.find(([re]) => re.test(en))?.[1].code ?? null;
 
 const WARNINGS: [RegExp, string][] = [
   [/Amount not understood/, "amount_unclear"],
