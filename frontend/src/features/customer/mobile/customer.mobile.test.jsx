@@ -274,7 +274,7 @@ describe("MobileCustomer", () => {
     expect(screen.queryByRole("button", { name: "Got payment" })).toBeNull();
   });
 
-  it("zero billed: no ring, no chart, no NaN; a hint to say instead", async () => {
+  it("zero billed: no ring, no NaN", async () => {
     const page = await api.customer(1);
     const jobs = page.jobs.map((j) => ({
       ...j,
@@ -290,34 +290,7 @@ describe("MobileCustomer", () => {
     show();
     expect(await screen.findByText("No bill yet")).toBeTruthy();
     expect(screen.queryByRole("img", { name: /collected/ })).toBeNull();
-    expect(screen.getByText("Only one month so far")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/NaN|₹0/);
-  });
-
-  it("one month of bills: the chart is replaced by a hint with a phrase to say", async () => {
-    const page = await api.customer(1);
-    const jobs = page.jobs.map((j) => ({
-      ...j,
-      created_at: "2026-11-10T05:00:00Z",
-      at: "2026-11-10T05:00:00Z",
-    }));
-    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
-    show();
-    expect(await screen.findByText("Only one month so far")).toBeTruthy();
-    expect(screen.queryByRole("img", { name: /chart/ })).toBeNull();
-  });
-
-  it("two months of bills draw the chart with a read-out", async () => {
-    const page = await api.customer(1);
-    const jobs = page.jobs.map((j, i) => ({
-      ...j,
-      total: 1000 + i,
-      created_at: i % 2 ? "2026-10-10T05:00:00Z" : "2026-11-10T05:00:00Z",
-      at: "2026-11-10T05:00:00Z",
-    }));
-    vi.spyOn(api, "customer").mockResolvedValue({ ...page, jobs });
-    show();
-    expect(await screen.findByRole("img", { name: /Billed by month chart/ })).toBeTruthy();
   });
 
   it("a customer with no jobs: hint with a phrase to say and Back to jobs", async () => {

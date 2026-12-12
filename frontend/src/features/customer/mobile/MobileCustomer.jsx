@@ -27,7 +27,7 @@ import { useBulkDelete } from "../list/useBulkDelete.ts";
 import { UndoStrip } from "../SelectedJobCard.jsx";
 import { useMarkReceived } from "../useMarkReceived.js";
 import { remindJob } from "../view.js";
-import { CustomerHeader, CustomerSummary, JobTimeline, MonthChart } from "./CustomerSections.tsx";
+import { CustomerHeader, CustomerSummary, JobTimeline } from "./CustomerSections.tsx";
 import { JobSheet } from "./JobSheet.tsx";
 import "../list/styles.js";
 
@@ -251,7 +251,6 @@ export default function MobileCustomer() {
                 onHold={bulk.allowed ? (job) => bulk.start(job.id) : undefined}
               />
             )}
-            {owner ? <MonthChart jobs={jobs} name={name} /> : null}
           </>
         )}
         <BulkConfirm bulk={bulk} name={name} />
