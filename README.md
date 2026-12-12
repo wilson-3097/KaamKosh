@@ -14,7 +14,7 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Fastify](https://img.shields.io/badge/API-Fastify-0b1110?logo=fastify&logoColor=white)
 ![Postgres](https://img.shields.io/badge/DB-Postgres%2017-0f766e?logo=postgresql&logoColor=white)
 ![React](https://img.shields.io/badge/App-React%2019%20PWA-0b1110?logo=react&logoColor=2dd4bf)
-![Tests](https://img.shields.io/badge/tests-3%2C377%20passing-15803d)
+![Tests](https://img.shields.io/badge/tests-4%2C270%2B%20passing-15803d)
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
@@ -41,7 +41,7 @@ It also shows what each job earned and who still owes money. Team Shard Spartans
 | **Live link** (optional bonus)     | **[https://kaamkosh-964655597470.asia-south1.run.app](https://kaamkosh-964655597470.asia-south1.run.app)**. Health check: [`/api/health`](https://kaamkosh-964655597470.asia-south1.run.app/api/health). Sign up with any 10-digit number; the pretend code shows on the next screen                                                                                                      |
 | **Pitch deck (PDF)**               | [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf), or on GitHub: [github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf](https://github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf). Its slides are labelled (a) problem and solution, (b) who it is for and how many, (c) what it depends on, (d) launch plan |
 | **Demo video (3 minutes or less)** | **[Watch on YouTube: youtu.be/kybiRj7Eo4A](https://youtu.be/kybiRj7Eo4A)**                                                                                                                                                                                                                                                                                                                |
-| **Code**                           | This repository, public. About 125,000 lines of our own code (tests included), see [By the numbers](#by-the-numbers)                                                                                                                                                                                                                                                                      |
+| **Code**                           | This repository, public. About 160,000 lines of our own code (tests included), see [By the numbers](#by-the-numbers)                                                                                                                                                                                                                                                                      |
 | **Run it**                         | [One command](#run-it-in-one-command), no keys, no `.env` file                                                                                                                                                                                                                                                                                                                            |
 
 ### Run it in one command
@@ -248,7 +248,7 @@ All measured from this repository (`npm run check`, and counts of the files name
 
 | What                                         | Number                                                                                                                 |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Tests passing in `npm test`                  | **3,377** (backend 1,336, frontend 2,010, shared 3, infra 28); 5 more backend tests need a real Postgres and run in CI |
+| Tests passing in `npm test`                  | **over 4,270** (backend 1,704, frontend 2,538, shared 3, infra 29 at the last full run); 9 more backend tests need a real Postgres and run in CI |
 | Languages in the app                         | **5** (hi, en, kn, bn, ta)                                                                                             |
 | Languages the rules read                     | Hindi, Hinglish, English, Kannada, Bengali, Tamil                                                                      |
 | Say-pipeline sentence corpus                 | **1,697** labelled sentences across 6 language styles and 9 categories                                                 |
@@ -257,7 +257,7 @@ All measured from this repository (`npm run check`, and counts of the files name
 | Coverage matrix                              | **70** cells: every action, by role, in each script it is said in                                                      |
 | API routes                                   | **37**                                                                                                                 |
 | Roles                                        | **3** (solo owner, manager, technician)                                                                                |
-| Source lines                                 | **about 125,000** (frontend 75.0k, backend 46.6k, infra 1.9k, shared 1.2k), tests included                             |
+| Source lines                                 | **about 160,000** (frontend 98.7k, backend 59.5k, infra 2.1k, shared 1.3k), tests included                             |
 | Tracked files                                | **890+**                                                                                                               |
 
 ## Using it well
@@ -335,6 +335,8 @@ VITE_API=mock npm run dev:frontend   # the app alone, answered by an in-browser 
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`                                              | Postgres. Local: `docker compose up -d db` (port 5442)                                                                                                       |
 | `SARVAM_API_KEY`                                            | Speech to text. Empty: Groq's Whisper hears (needs `LLM_API_KEY`); neither: the mic falls back to the browser's own speech, or hides, and typing still works |
+| `ELEVENLABS_API_KEY`                                        | Read-aloud in a natural voice (and the speech-to-text backup). Empty: Sarvam speaks, or the device's own voice |
+| `STT_PROVIDER_ORDER`, `TTS_PROVIDER_ORDER`                  | Optional. Which speech provider is tried first (defaults: Sarvam hears, ElevenLabs speaks) |
 | `WHISPER_MODEL`                                             | Optional. Overrides the Whisper backup model                                                                                                                 |
 | `ANTHROPIC_API_KEY`, `LLM_API_KEY` (Groq), `GEMINI_API_KEY` | Models, tried in that order. None: the rules parser answers alone                                                                                            |
 | `LLM_ORDER`                                                 | Optional. Narrows or reorders the providers (the live link uses `groq,gemini`)                                                                               |
@@ -352,7 +354,7 @@ npm run check          # Biome, types, and every test (API, app, shared, infra s
 scripts/smoke.sh       # end-to-end against a running stack
 ```
 
-Set `DATABASE_URL` to a Postgres (as CI does) to run the 5 tests that need a real one.
+Set `DATABASE_URL` to a Postgres (as CI does) to run the 9 tests that need a real one.
 
 ## Deploy
 

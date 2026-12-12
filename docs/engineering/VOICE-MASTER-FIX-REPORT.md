@@ -3,7 +3,33 @@
 Date: 2026-12-11  
 Scope: voice-first UI, STT, TTS/read-back, hands-free, demo reliability, security and project hardening  
 Deployment: GCP Cloud Run, not AWS  
-Status: consolidated open-work list; items remain open until the acceptance tests below pass
+Status: worked through on 12 December 2026; see section 15 for what is fixed, the evidence, and what is still open
+
+## Current attempt — 2026-12-11 (in progress; not yet verified)
+
+This section records the current implementation attempt before further testing. **Neither live streaming nor ElevenLabs read-aloud is marked fixed yet.** Do not treat the app as demo-ready until the end-to-end acceptance checks below pass.
+
+### What is being changed now
+
+- Replace stop-to-upload STT as the live path with a same-origin WebSocket proxy to Sarvam Realtime. The browser captures mono audio, converts it to 16 kHz linear PCM, and sends short frames while the user is speaking; Sarvam partial/final events drive the visible transcript. The Sarvam key stays on the server. The proxy checks the session, origin, language, frame size and total recording bounds.
+- Remove Chrome's separate `SpeechRecognition` “peek” stream from this path. It could show a fragment such as “Sharma” while the actual recorder had no live transcript, then make the complete text appear only after stopping. One audio/STT source should own the turn.
+- Keep ElevenLabs as the read-aloud provider, but decode and play its returned audio through a primed reusable Web Audio context, with HTML audio as a fallback. Playback rejection/timeout should remain visible and offer a retry instead of silently treating text as spoken.
+
+These are implementation changes in the local worktree, not proof of a successful provider/browser run. In particular, the requested “Sharma ji ka pankha badla” microphone test and audible Chrome read-back have not yet passed on this attempt.
+
+### What remains before calling this permanently fixed
+
+1. Run focused frontend/backend tests, type/lint checks and production builds; fix any failures. Add or complete server-side WebSocket auth/validation tests and browser audio playback tests.
+2. Restart the actual local BE/FE from this worktree and confirm the browser is exercising the new assets and WebSocket route—not a stale dev server or older tab.
+3. In real Chrome on macOS, speak “Sharma ji ka pankha badla” at normal volume. Verify the visible transcript grows during speech (not only after silence/Stop), preserves every word once, reaches a final transcript, and produces the expected action. Repeat with a deliberate pause and a second utterance to catch session-restart and stale-event bugs.
+4. Trigger an ElevenLabs read-back in that same Chrome session. Verify a successful ElevenLabs response, a browser `play`/audible result and completion; test blocked autoplay, retry, repeated reads and stopping/replacing audio. Text appearing on screen alone is not a pass.
+5. Repeat on the actual supported mobile browsers (Chrome Android and Safari iPhone), since desktop Chrome success does not establish mobile microphone or autoplay behavior.
+6. Re-run the separate “Stop listening” control-command test and assert the modal closes/discards with zero `/api/say` calls and zero database mutations.
+7. Capture redacted test evidence and update the issue statuses only after these checks pass. Do not claim 10/10 reliability from mocked tests or a single successful utterance.
+
+### Work-session constraint
+
+The user clarified that the remaining **2% is the GPT monthly limit**, not Sarvam quota. It does not indicate a Sarvam API restriction, and the report must not present it as one. Keep this work focused on the highest-value fixes and verification while the GPT limit is available; perform targeted live provider checks as needed. No Sarvam quota limit has been reported.
 
 ## Immediate release blockers
 
@@ -372,3 +398,94 @@ treated as a latest-worktree snapshot containing unresolved fixes and the comple
 ### Retest environment note
 
 Docker Desktop 4.102.0, Engine 29.10.1, Docker Postgres on `127.0.0.1:5442`, latest local backend on `8080`, and Vite frontend on `5173` were healthy during this retest. Local and Supabase databases had just been reseeded, which is the direct cause of R-01’s revoked browser session.
+
+## 14. Final implementation pass — 11 December 2026
+
+This last local pass made three targeted changes:
+
+- `frontend/src/speech/recognition.js` now rebuilds the visible Chrome transcript from the complete active
+  `SpeechRecognitionResultList` on every event. It no longer appends only from `resultIndex`, which could leave the
+  display frozen at an early final result such as `Sharma` while later interim words were present.
+- `frontend/src/speech/speak.js` explicitly calls `load()` on the reused `Audio` element after assigning each new
+  ElevenLabs Blob URL. This avoids Chrome retaining the previous Blob’s ready state across consecutive read-backs.
+- Enabling hands-free now primes the audio element inside the switch’s user gesture, before the later asynchronous
+  ElevenLabs response arrives, to satisfy Chrome’s autoplay policy.
+
+Validation completed:
+
+- Frontend speech tests: 16/16 passed, including the finalized-first-word/interim-tail case and ElevenLabs playback
+  behavior.
+- Frontend production build: passed.
+- Backend test suite: passed.
+- ElevenLabs provider order remains first for supported languages, and the authenticated backend endpoint previously
+  returned a valid MP3 with `x-tts-provider: elevenlabs`.
+
+Important limitation: this improves Chrome’s display preview; it does not turn the completed MediaRecorder upload into
+true Sarvam live STT streaming. Sarvam still receives the authoritative audio after capture stops. A real streaming
+implementation requires a Sarvam streaming transport and backend session protocol. Hands-free and read-aloud should be
+retested in the current Chrome tab after restarting the dev servers; if audible playback still fails, the next required
+evidence is the browser console plus the `/api/tts` response and `Audio.play()` rejection from that exact tab.
+
+## 15. Fix pass — 12 December 2026 (statuses from code, tests and real-Chrome runs)
+
+This section replaces the "in progress" notes above. Sections 9, 12 and 14 described several fixes that were not in the worktree this pass started from (the Sarvam streaming proxy, the `load()` call, priming from the hands-free switch); they are in the code now.
+
+### What was measured before changing anything
+
+Real Chrome (the installed Google Chrome, driven headless) against the local app, with a recorded Hindi sentence as the microphone and the real speech services:
+
+- Tap-to-speak read-back played to the end once anything on the page had been clicked. Chrome desktop keeps a page's sound permission after the first click, so the "play() is outside the gesture" theory of V-22 does not explain a desktop tab where the mic was tapped.
+- With no click since the page loaded (hands-free remembered across a browser restart) Chrome refused playback with `NotAllowedError`, and the app showed nothing. This, a refused session (R-01) and a slow provider falling to a silent device voice were the real silent paths.
+- No words at all appeared while recording: Chrome's preview recogniser returned nothing for the Hindi sentence; the text arrived only with the `/api/say` answer.
+
+### What changed
+
+- **Live words (R-03, V-25).** `GET /api/stt/stream` (WebSocket, `backend/src/routes/sttStream.ts`, `backend/src/sttStream.ts`) relays 16 kHz PCM from the recorder's own microphone stream (`frontend/src/speech/liveText.js`, `pcmWorklet.js`) to Sarvam's realtime speech to text and sends back the growing text. The session token goes in the first message, never in the URL; the route checks origin, session, language, speech mode, a per-user limiter, frame size, 35 s and 1.2 MB per turn, and one stream per session. The saved sentence still comes from the recorded clip posted to `/api/say`. Chrome's preview recogniser is used only when the socket is unavailable, and is labelled a preview.
+- **Read-back (V-22, V-23, R-01, V-07).** `speak()` reports an outcome; the provider exposes `readback.state` (preparing, playing, blocked, failed, timed out, complete) and every place that shows a read-back has a status line and a Play / retry button. A refused session signs out. The save countdown waits while the read-back is fetched, spoken or waiting for a tap (bounded: 13 s in all, so the save still comes before the server's 20 s sweep). Lines over 400 characters are spoken in pieces by the server voice. Unlock runs in every gesture, on pointer-up, key and click.
+- **Stop listening (V-24).** One matcher on each side (`frontend/src/speech/stopCommand.js`, `backend/src/say/stopListening.ts`, same phrases). In the browser a stop phrase of two or more words in the live words discards the turn with no upload; on the server every source is checked before anything else, nothing is written and a waiting read-back is cancelled. One word ("bas", "ruko", "stop") is never judged from live words, because it also opens ordinary sentences: the clip is uploaded and the server decides. A sentence that starts with a stop phrase and continues is asked again, never saved.
+- **Discard by default (P-03, P-05).** Scrim, X, Escape and Back while listening throw the recording away; Done sends it. A typed draft stays in the box until the server accepts it (P-02).
+- **Hands-free (R-02, V-11, plan issues 1, 4, 5, 7).** One state (`handsFree.state`), "listening" only after the recogniser's own start event; permission changes are watched; the one-shot wake listener re-arms; three bounded retries then a persistent error with Retry and Turn off; acknowledge first, then the Sarvam recorder (same-breath words are never sent as the sentence); the shells attach it, so it works on every signed-in screen; Ask's own recording holds it aside; a first-use line says the browser's speech service listens for the wake phrase.
+- **Unconfirmed saves.** A held sentence that needs a check (a removal, an unusual amount, received over the bill, repaired numbers) is never saved by the countdown, by closing the card, by the next sentence or by the server's sweep. A cancel that failed on the network is remembered and retried instead of being overtaken by a save. A turn thrown away while a read-back waited brings the read-back back instead of saving it.
+- **Recorder.** Ends two seconds after speech, measured against the room's own noise floor (a normal-volume voice counts), gives up after seven seconds of nothing, and never uploads a clip in which nothing was heard.
+- **Server.** Read-back says each figure once; the in-context balance payment (D-04) is guarded against a wrong name and an amount over the due; text to speech hedges its backup inside 4.5 s and is metered with daily ceilings; speech to text has one 8 s budget; sessions are stored hashed with a 90-day lifetime; OTP compare is constant time; one never-lifted per-address ceiling on login and sign-up; `Permissions-Policy` and API cache headers (S-03).
+- **Demo checks (D-01, D-02).** `npm run demo:check -w backend` runs Latin and Devanagari on a fixed clock (`DEMO_NOW`, default 30 Nov 2026) and always both; `npm run demo:stage:check -w backend` runs each script ten times with hold, commit and replay and compares output and row counts.
+
+### Evidence
+
+Full check on 12 Dec 2026: lint clean, typecheck clean, backend 1,704 passed / 9 skipped (need a real Postgres), frontend 2,538 passed, shared 3, infra 29, demo check 33/33 and 33/33, stage check 10/10 identical for both scripts, shipped-dependency audit 0. Tests added after that run were run by file.
+
+Real Chrome, recorded clips as the microphone, real Sarvam and ElevenLabs, scratch database with row counts read before and after:
+
+| Scenario | Result |
+|---|---|
+| Tap, "Sharma ji ka pankha badla, 500 rupaye mile" | Words grow on screen during speech; final text 0.4 s after speech; read-back plays to the end; countdown waits for it; saved |
+| "Stop listening" clip, English voice and Hindi voice | Turn discarded from the live words; zero `/api/say` calls; job, update, held and request counts unchanged; "Stopped. Nothing saved." |
+| Escape while listening | Discarded; counts unchanged |
+| Done in mid-sentence | Clip so far is sent; Heard line shows the server's text |
+| Hands-free turn (scripted wake recogniser, real recording) | Wake, spoken prompt, recorder opens after the prompt ends, live words, read-back, spoken "haan" saves at once, listener re-arms; "Hey KaamKosh, stop listening" shows the stopped note and re-arms; a second turn works |
+| Fresh browser start, hands-free remembered, no click | Chrome refuses playback; the card shows "Tap to hear" with Play; a tap plays it; then it saves |
+| Session ended on the server | The socket is refused, the next call answers 401, the app returns to login |
+| Phone-size layout | Same turn; live words and Done in the phone card |
+
+### Limits of that evidence
+
+- The wake phrase itself was delivered by a scripted recogniser: Chrome's own recogniser returned no text for synthetic audio in this rig. The wake recogniser in real Chrome with a human voice is not shown here.
+- The clips are macOS synthetic voices, not people. Sarvam's streaming guess (the live words) is rough and sometimes wrong until the final arrives about 0.4 s after a pause; the server now steadies it (no replays, no stutter, never shrinks), but a wrong preview word can still show briefly. The saved text is not affected.
+- Nothing here was run on Chrome Android or Safari on an iPhone, nor as an installed PWA. Section 7's device matrix and its "ten clean runs per device" criterion remain open and need people with the devices.
+
+### Still open
+
+| Item | State |
+|---|---|
+| Section 7 device matrix; VoiceOver and TalkBack passes | Needs people and devices |
+| V-01 speech confidence | Review reasons exist (removal, unusual amount, over the bill, repaired numbers); no provider confidence value (Sarvam returns none) |
+| V-04 server-side audio quality | Only the browser's "nothing heard" and "too short" checks |
+| V-05 | Budget and cooling are in; no "speech service slow" wording; cooldowns are in memory |
+| V-03 | First-use disclosure is in; no idle auto-off |
+| P-01 | No explicit sequence number across held saves; the paths found by review are closed and tested |
+| D-01 | The demo runner uses the fixed clock; the running app and `seed --reset` use the real date, so month names on screen follow today's date |
+| D-03 | The read-back is not checked field by field before the countdown starts |
+| S-01, S-02, S-04 | Demo-only exceptions, unchanged on purpose: `SHOW_OTP=true` and `LOGIN_LIMITS=off` on the public link (no SMS exists), OTP stored as shown, limits in memory on one instance. No owner or expiry is recorded yet, which the Definition of done asks for |
+| S-05 | Live-words streams are limited per minute but not counted in the daily speech ceilings (each spoken turn is now a stream plus a clip) |
+| Section 6 | No pagination or load tests; bundle size not reworked; a dev-only `minimatch` advisory remains in the PWA build tools (nothing shipped) |
+| Phone hands-free card (plan issue 6) | The phone still shows the stepper card; live words and Done are in it |

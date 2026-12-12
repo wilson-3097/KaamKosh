@@ -244,12 +244,14 @@ describe("live words", () => {
 
 describe("a stop command is never a job update", () => {
   it("heard in the live words (final): nothing is uploaded, the turn is closed and the next one starts clean", async () => {
+    vi.useFakeTimers();
     live.available = true;
     const handle = liveHandle();
     const { hook, recorder } = setup();
     await begin(hook, recorder);
     act(() => recorder.calls[0].opts.onStream({}));
     act(() => handle.opts.onText("stop listening", { final: true }));
+    act(() => vi.advanceTimersByTime(700));
     expect(hook.result.current.phase).toBe("idle");
     expect(hook.result.current.partial).toBe("");
     expect(hook.result.current.heard).toBeNull();
@@ -288,7 +290,7 @@ describe("a stop command is never a job update", () => {
     expect(apiMock.say).not.toHaveBeenCalled();
   });
 
-  it("one word that also opens ordinary sentences (bas, ruko, stop) stops only as a finished utterance", async () => {
+  it("one word (bas, ruko, stop) is never thrown away from the live words, final or not", async () => {
     vi.useFakeTimers();
     live.available = true;
     const handle = liveHandle();
@@ -297,10 +299,73 @@ describe("a stop command is never a job update", () => {
     act(() => recorder.calls[0].opts.onStream({}));
     act(() => handle.opts.onText("bas", { final: false }));
     act(() => vi.advanceTimersByTime(2000));
-    expect(hook.result.current.phase).toBe("listening"); // "bas... 500 diye" is still being said
+    expect(hook.result.current.phase).toBe("listening");
     act(() => handle.opts.onText("bas", { final: true }));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(hook.result.current.phase).toBe("listening");
+    expect(recorder.calls[0].cancel).not.toHaveBeenCalled();
+  });
+
+  it("a final bas, then 'bas 500 diye': the clip is uploaded", async () => {
+    vi.useFakeTimers();
+    live.available = true;
+    const handle = liveHandle();
+    const { hook, recorder } = setup();
+    await begin(hook, recorder);
+    act(() => recorder.calls[0].opts.onStream({}));
+    act(() => handle.opts.onText("bas", { final: true }));
+    act(() => vi.advanceTimersByTime(300));
+    act(() => handle.opts.onText("bas 500 diye", { final: false }));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(hook.result.current.phase).toBe("listening");
+    apiMock.say.mockResolvedValueOnce(SAVED);
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      recorder.calls[0].resolve(clip);
+    });
+    await flush();
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
+  });
+
+  it("a final 'stop listening' followed by more words within 600 ms is not discarded", async () => {
+    vi.useFakeTimers();
+    live.available = true;
+    const handle = liveHandle();
+    const { hook, recorder } = setup();
+    await begin(hook, recorder);
+    act(() => recorder.calls[0].opts.onStream({}));
+    act(() => handle.opts.onText("stop listening", { final: true }));
+    act(() => vi.advanceTimersByTime(300));
+    expect(hook.result.current.phase).toBe("listening");
+    act(() => handle.opts.onText("stop listening Raju ka 500", { final: false }));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(hook.result.current.phase).toBe("listening");
+    expect(recorder.calls[0].cancel).not.toHaveBeenCalled();
+    apiMock.say.mockResolvedValueOnce(SAVED);
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      recorder.calls[0].resolve(clip);
+    });
+    await flush();
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
+  });
+
+  it("the recording ends with only bas heard: it is uploaded once and the server's stop closes the turn, nothing saved", async () => {
+    live.available = true;
+    const handle = liveHandle();
+    const { hook, recorder } = setup();
+    await begin(hook, recorder);
+    act(() => recorder.calls[0].opts.onStream({}));
+    act(() => handle.opts.onText("bas", { final: true }));
+    apiMock.say.mockResolvedValueOnce({ mode: { speech: "stt" }, control: "stop_listening" });
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      recorder.calls[0].resolve(clip);
+    });
+    await flush();
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
     expect(hook.result.current.phase).toBe("idle");
-    expect(apiMock.say).not.toHaveBeenCalled();
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
   });
 
   it("said into the live words and then Done: the clip is not uploaded", async () => {
@@ -309,7 +374,7 @@ describe("a stop command is never a job update", () => {
     const { hook, recorder } = setup();
     await begin(hook, recorder);
     act(() => recorder.calls[0].opts.onStream({}));
-    act(() => handle.opts.onText("stop", { final: false }));
+    act(() => handle.opts.onText("stop listening", { final: false }));
     act(() => hook.result.current.stopListening());
     await act(async () => {
       recorder.calls[0].resolve(clip);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStopCommand, startsWithStop } from "./stopCommand.js";
+import { isStopCommand, startsWithStop, stopWordCount } from "./stopCommand.js";
 
 describe("isStopCommand", () => {
   it.each([
@@ -92,5 +92,24 @@ describe("startsWithStop", () => {
     expect(startsWithStop("save 500 and stop")).toBe(false);
     expect(startsWithStop("")).toBe(false);
     expect(startsWithStop(undefined)).toBe(false);
+  });
+});
+
+describe("a lone leading bas", () => {
+  it("is not a stop prefix (a money sentence), as in the backend", () => {
+    expect(startsWithStop("bas 500 diye")).toBe(false);
+    expect(startsWithStop("बस 500 दिए")).toBe(false);
+    expect(startsWithStop("bas Raju ka kaam")).toBe(false);
+    expect(startsWithStop("bas karo 500 diye")).toBe(true);
+  });
+});
+
+describe("stopWordCount", () => {
+  it("counts the words of a whole stop phrase, 0 for anything else", () => {
+    expect(stopWordCount("bas")).toBe(1);
+    expect(stopWordCount("बस।")).toBe(1);
+    expect(stopWordCount("okay stop please")).toBe(1);
+    expect(stopWordCount("stop listening")).toBe(2);
+    expect(stopWordCount("bas 500 diye")).toBe(0);
   });
 });

@@ -82,3 +82,10 @@ test("startsWithStop: a stop phrase first and more words after", () => {
   assert.equal(startsWithStop("save 500 for Raju"), false);
   assert.equal(startsWithStop(""), false);
 });
+
+test("the same phrase in another written form, or with unseen joiners, still matches", () => {
+  assert.equal(isStopListening("stop प्लीज़".normalize("NFD")), true);
+  assert.equal(isStopListening("stop प्लीज़".normalize("NFC")), true);
+  assert.equal(isStopListening("स्टॉप\u200d लिसनिंग"), true);
+  assert.equal(isStopListening("बंद\u200b करो।"), true);
+});

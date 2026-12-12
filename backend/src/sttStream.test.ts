@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openUpstream, type SocketLike, steady, streamUrl, Turn } from "./sttStream.ts";
+import {
+  grow,
+  openUpstream,
+  type SocketLike,
+  silenceMs,
+  steady,
+  streamUrl,
+  Turn,
+} from "./sttStream.ts";
 
 test("the turn text: finals in utterance order, then the partial, single spaces", () => {
   const t = new Turn();
@@ -136,4 +144,21 @@ test("an utterance still waiting for its final keeps its words when the next one
   t.setFinal(0, "Gupta जी की chain बदली,");
   assert.equal(t.text(), "Gupta जी की chain बदली, आठ सौ लिए");
   assert.equal(t.utterances, 1);
+});
+
+test("a replay cut off inside its last word is still a replay; a short tail does not wipe out the head", () => {
+  assert.equal(grow("शर्मा जी का पंखा बदला", "शर्मा जी का पं"), "शर्मा जी का पंखा बदला");
+  assert.equal(
+    grow("शर्मा जी का पंखा बदला पांच सौ रुपये", "शर्मा जी का पंखा बदला पांच सौ रुप"),
+    "शर्मा जी का पंखा बदला पांच सौ रुपये",
+  );
+  assert.equal(grow("A B C D E F G H I", "X2 C D"), "A B C D E F G H I");
+  assert.equal(grow("A B C", "A B D"), "A B D", "a revision from the same first word");
+});
+
+test("the pause that finishes an utterance: 400 ms unless the setting is a sane number", () => {
+  assert.equal(new URL(streamUrl("hi")).searchParams.get("silence_duration_ms"), "400");
+  assert.equal(silenceMs("700"), 700);
+  for (const bad of [undefined, "", "abc", "50", "99999", "400.5"])
+    assert.equal(silenceMs(bad), 400);
 });

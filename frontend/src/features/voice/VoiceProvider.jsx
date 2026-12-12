@@ -48,7 +48,7 @@ import {
   unlockAudio,
 } from "@/speech/speak.js";
 import { SPEECH_TAGS, useSpeechLang } from "@/speech/speechLang.js";
-import { isStopCommand } from "@/speech/stopCommand.js";
+import { isStopCommand, stopWordCount } from "@/speech/stopCommand.js";
 import {
   changesData,
   initialVoiceState,
@@ -93,7 +93,9 @@ const BUSY_TRIES = 10;
 const MAX_CLIP_BYTES = 800000;
 const HOLD_TICK_MS = 200;
 const SERVER_SWEEP_MS = 20000;
+const HOLD_BLOCKED_MAX_MS = 7000; // of that, a refused line ("Tap to hear") may use this much
 const HOLD_VOICE_MAX_MS = 12000; // the countdown stands still for the read-back this long at most (the server sweeps at 20 s)
+const HOLD_PAUSE_TOTAL_MS = SERVER_SWEEP_MS - 7000; // all the pauses of one read-back, leaving the 5 s countdown
 const HOLD_TRIES = 4;
 const HOLD_RETRY_MS = 1500;
 const LEVEL_EVERY_MS = 70;
@@ -416,6 +418,8 @@ export function VoiceProvider({
   const spoken = useRef(new Set());
   const discarded = useRef(new Set()); // runs thrown away by cancel / dismiss: a read-back that still arrives is cancelled
   const readbackLine = useRef(null); // the args of the line the read-back state is about, for retry
+  const voiceHeldMs = useRef(0); // how long the clock has stood still for the voice (this allowance)
+  const pausedMs = useRef(0); // the same for the whole read-back: bounded so the server's sweep never comes first
   const readbackRun = useRef(0); // grows with every line; an outcome of an older one is ignored
   const blockedRun = useRef(-1); // the run whose line was refused: only that line is followed when sound turns on
   /** The line was dropped (closed, cancelled, a new turn): its outcome is forgotten with it. */
@@ -469,7 +473,13 @@ export function VoiceProvider({
   const retryReadback = useCallback(() => {
     unlock();
     const args = readbackLine.current;
-    if (args) playLine(args);
+    if (args) {
+      // The tapped Play gets its own allowance: the wait for the tap must not use up the playing time.
+      // Bounded over the whole read-back: repeated taps never hold the clock past the server's sweep.
+      const left = Math.max(0, HOLD_PAUSE_TOTAL_MS - pausedMs.current);
+      voiceHeldMs.current = HOLD_VOICE_MAX_MS - Math.min(HOLD_VOICE_MAX_MS, left);
+      playLine(args);
+    }
   }, [unlock, playLine]);
   // The module said a refused line at a later tap by itself: follow that sound instead of showing "Tap to hear".
   const rbState = rb.state;
@@ -541,6 +551,8 @@ export function VoiceProvider({
       startedAt: memo.startedAt,
       busy: false,
       review: memo.review,
+      // a cancel the person asked for stays asked for
+      ...(memo.wanted ? { wanted: memo.wanted } : {}),
     };
     dispatch({
       type: "hold",
@@ -618,6 +630,9 @@ export function VoiceProvider({
       const held = heldRef.current;
       if (!held || held.busy) return "none";
       held.busy = true;
+      // What the person asked for: a cancel that failed on the network is still a cancel for every later path.
+      held.wanted = which;
+      if (heldMemo.current?.id === held.id) heldMemo.current.wanted = which;
       if (which === "cancel") live.current.speech.stopSpeaking();
       dispatch({ type: "holdBusy", status: which === "commit" ? "saving" : "cancelling" });
       let result = null;
@@ -626,7 +641,15 @@ export function VoiceProvider({
           result = await (which === "commit" ? api.commitHeld(held.id) : api.cancelHeld(held.id));
           break;
         } catch (error) {
-          if (heldRef.current !== held) return "failed";
+          if (heldRef.current !== held) {
+            // The card was closed while a cancel was still being tried: the cancel is not given up on a network
+            // failure, or the server's sweep would save the row.
+            const again =
+              which === "cancel" && !isFinalFailure(error) && error?.code !== "no_session";
+            if (!again || attempt === HOLD_TRIES - 1) return "failed";
+            await wait(HOLD_RETRY_MS);
+            continue;
+          }
           if (error?.code === "no_session") {
             heldRef.current = null;
             dispatch({ type: "cancel" });
@@ -653,6 +676,8 @@ export function VoiceProvider({
       heldMemo.current = null;
       const late = Date.now() - held.startedAt >= SERVER_SWEEP_MS;
       const outcome = result?.outcome;
+      // The read-back is over once the row is saved or cancelled: a refused ("blocked") line must not keep the card open.
+      if (outcome === "saved" || outcome === "drifted" || outcome === "cancelled") forgetReadback();
       const response = result?.response ?? null;
       if (outcome === "saved" && response) {
         take(response, false);
@@ -672,7 +697,7 @@ export function VoiceProvider({
       }
       return outcome ?? "failed";
     },
-    [take, failWith, cue],
+    [take, failWith, cue, forgetReadback],
   );
 
   /** The reader closed the card without answering: the sentence is kept, as after the countdown. */
@@ -681,8 +706,12 @@ export function VoiceProvider({
     if (!held) return;
     heldRef.current = null;
     heldMemo.current = null;
-    // A sentence that asked for a check is never saved by closing the card.
-    if (held.busy || held.review) return;
+    if (held.busy) return;
+    // A sentence that asked for a check is never saved by closing the card; so is one the person asked to cancel.
+    if (held.review || held.wanted === "cancel") {
+      api.cancelHeld(held.id).catch(() => {});
+      return;
+    }
     api.commitHeld(held.id).then(
       (result) => {
         if (result?.outcome === "saved") {
@@ -714,7 +743,8 @@ export function VoiceProvider({
       try {
         // Too late to show, but the server did save it: the lists must still be fetched again.
         const response = await callAction(action, (late) => {
-          dropIfDiscarded(late);
+          // Never shown: a held answer that comes this late is cancelled, or the server's sweep would save it.
+          if (late?.held) api.cancelHeld(late.held.id).catch(() => {});
           take(late, false);
         });
         dropIfDiscarded(response);
@@ -777,31 +807,62 @@ export function VoiceProvider({
       lastSource.current = fields.source;
       live.current.speech.stopSpeaking();
       // A new sentence while a read-back waits: the server saves the waiting one first.
-      const sweeping = heldRef.current !== null && !heldRef.current.busy;
+      const waiting = heldRef.current !== null && !heldRef.current.busy ? heldRef.current : null;
+      // One the person asked to cancel (and that cancel failed) is cancelled first, never left for the sweep to save.
+      const cancelFirst = waiting?.wanted === "cancel" ? waiting : null;
+      const sweeping = waiting !== null && cancelFirst === null;
       heldRef.current = null;
       dispatch({ type: "think", heard });
       // A sentence, spoken or typed, is read back before it is saved (hold); a tap on a choice is deliberate.
       const spoken =
         fields.source === "voice" || fields.source === "device_speech" || fields.source === "typed";
       // One client_id per action: Retry sends this same payload again.
-      return perform({
-        kind: "say",
-        ...(options?.draft ? { draft: true } : {}),
-        payload: {
-          screen: context.screen,
-          job_id: context.jobId,
-          client_id: newId(),
-          // the language the sentence was said in (the screen's), kept with the text for the heard line
-          ...(fields.text !== undefined ? { lang: live.current.lang } : {}),
-          ...(spoken ? { hold: true } : {}),
-          ...fields,
-        },
-      }).then((outcome) => {
+      const go = () =>
+        perform({
+          kind: "say",
+          ...(options?.draft ? { draft: true } : {}),
+          payload: {
+            screen: context.screen,
+            job_id: context.jobId,
+            client_id: newId(),
+            // the language the sentence was said in (the screen's), kept with the text for the heard line
+            ...(fields.text !== undefined ? { lang: live.current.lang } : {}),
+            ...(spoken ? { hold: true } : {}),
+            ...fields,
+          },
+        });
+      const started = cancelFirst
+        ? api.cancelHeld(cancelFirst.id).then(
+            (result) => {
+              // It was saved after all (the sweep came first): the lists show it.
+              if (result?.outcome === "saved" || result?.outcome === "drifted")
+                refresh(live.current.queryClient);
+              return go();
+            },
+            (error) => {
+              // The cancel did not go through: the new sentence would make the server save the old one. Nothing is sent.
+              if (options?.draft) keepDraft({ payload: { text: fields.text } });
+              if (error?.code === "no_session") {
+                dispatch({ type: "cancel" });
+                live.current.logout?.();
+                return { ok: false, error: "no_session" };
+              }
+              if (isFinalFailure(error)) failWith("not_saved");
+              else {
+                heldRef.current = cancelFirst;
+                lastAction.current = { kind: "held", which: "cancel" };
+                failWith("network");
+              }
+              return { ok: false, error: error?.code ?? "network" };
+            },
+          )
+        : go();
+      return started.then((outcome) => {
         if (sweeping) refresh(live.current.queryClient);
         return outcome;
       });
     },
-    [perform],
+    [perform, keepDraft, failWith],
   );
 
   const blockMic = useCallback(() => {
@@ -898,15 +959,14 @@ export function VoiceProvider({
         current.handle?.cancel();
         noteStopped();
       };
-      const onLiveText = (text, info) => {
+      const onLiveText = (text) => {
         if (session.current !== current || liveEnded) return;
         showPartial(text);
         clearTimeout(stopTimer);
-        if (!isStopCommand(text)) return;
-        // One word ("bas", "ruko", "stop") also opens ordinary sentences: only a finished utterance counts for those.
-        if (info?.final) discard();
-        else if (text.trim().split(/\s+/).length >= 2)
-          stopTimer = setTimeout(discard, STOP_QUIET_MS);
+        // One word ("bas", "ruko", "stop") also opens ordinary sentences, and a final only means a 0.4 s pause: it
+        // is never thrown away here (the recording's end uploads it and the server decides). Two words or more
+        // count once they stay alone for a while, partial or final; any newer text clears the timer above.
+        if (stopWordCount(text) >= 2) stopTimer = setTimeout(discard, STOP_QUIET_MS);
       };
       const onLiveState = (next) => {
         if (session.current !== current || liveEnded || !liveHandle) return;
@@ -999,8 +1059,9 @@ export function VoiceProvider({
           session.current = null;
           finish("stop");
           if (kind === "recorder") {
-            // A stop phrase heard live (or in the preview) is not a sentence: nothing is uploaded.
-            if (isStopCommand(heardSoFar.current)) {
+            // A stop phrase of two words or more heard live (or in the preview) is not a sentence: nothing is uploaded.
+            // A single word is uploaded: the server answers a lone stop itself and saves nothing.
+            if (stopWordCount(heardSoFar.current) >= 2) {
               noteStopped();
               return;
             }
@@ -1130,11 +1191,27 @@ export function VoiceProvider({
     current?.handle?.cancel();
     live.current.speech.stopSpeaking();
     forgetReadback();
+    // A mic turn that was opened over a waiting read-back is thrown away: the read-back comes back with a fresh
+    // countdown, it is not saved by this close. A read-back that is itself on show is closed as before.
+    const memo = heldMemo.current;
+    const waiting = heldRef.current;
+    if (
+      live.current.state.phase !== "held" &&
+      waiting &&
+      !waiting.busy &&
+      waiting.wanted !== "cancel" &&
+      memo?.id === waiting.id
+    ) {
+      clearWords();
+      restoreHeld(memo, undefined);
+      rearm();
+      return;
+    }
     flushHeld();
     clearWords();
     dispatch({ type: "cancel" });
     rearm();
-  }, [flushHeld, clearWords, rearm, discard, forgetReadback]);
+  }, [flushHeld, clearWords, rearm, discard, forgetReadback, restoreHeld]);
 
   const stopListening = useCallback(() => {
     const current = session.current;
@@ -1233,7 +1310,9 @@ export function VoiceProvider({
       const current = session.current;
       session.current = null;
       current?.handle?.cancel();
-      run.current += 1;
+      // A held answer still on its way is cancelled, and a waiting read-back is handled as on dismiss.
+      discard();
+      flushHeld();
       lastAction.current = null;
       if (quiet) {
         live.current.speech.stopSpeaking();
@@ -1241,7 +1320,7 @@ export function VoiceProvider({
       }
       take(response, true, quiet);
     },
-    [take, forgetReadback],
+    [take, forgetReadback, discard, flushHeld],
   );
 
   const dismiss = useCallback(() => {
@@ -1317,6 +1396,7 @@ export function VoiceProvider({
   // The read-back's clock: a tick every 200 ms, and the save when it runs out. With hands-free on it stands still
   // while the read-back is spoken, so the person has the whole countdown to say "haan", "nahi" or a change.
   const holdPaused = useRef(false);
+  const holdBlocked = useRef(false);
   // The heard-text editor is open: the countdown stands still until it closes.
   const editingHeard = useRef(false);
   const heldId = state.held?.id;
@@ -1324,17 +1404,22 @@ export function VoiceProvider({
   const heldMsLeft = state.held?.msLeft;
   // A sentence the server wants checked is never saved by the clock: the person taps Save (or says yes).
   const reviewRequired = state.held?.review?.required === true;
-  const voiceHeldMs = useRef(0); // how long the clock has stood still for the voice
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new read-back starts its voice allowance again
   useEffect(() => {
     voiceHeldMs.current = 0;
+    pausedMs.current = 0;
   }, [heldId]);
   useEffect(() => {
     if (!heldId || heldStatus !== "waiting" || reviewRequired) return;
     const timer = setInterval(() => {
       // Stands still while the read-back is prepared or spoken, for 12 s at most.
-      const voicePause = holdPaused.current && voiceHeldMs.current < HOLD_VOICE_MAX_MS;
-      if (voicePause) voiceHeldMs.current += HOLD_TICK_MS;
+      // Time waiting for a tap on a refused line counts against 7 s of the 12 s, so playing keeps its share.
+      const budget = holdBlocked.current ? HOLD_BLOCKED_MAX_MS : HOLD_VOICE_MAX_MS;
+      const voicePause = holdPaused.current && voiceHeldMs.current < budget;
+      if (voicePause) {
+        voiceHeldMs.current += HOLD_TICK_MS;
+        pausedMs.current += HOLD_TICK_MS;
+      }
       dispatch({
         type: "holdTick",
         now: Date.now(),
@@ -1359,9 +1444,9 @@ export function VoiceProvider({
       if (!text) return;
       const turnContext = live.current.state.context;
       if (heldRef.current) {
-        await runHeld("cancel");
-        // Still there: the cancel did not go through, so the old sentence stays and nothing new is sent.
-        if (heldRef.current) return;
+        // Only a real cancel lets the corrected sentence go: a save (or a failure) leaves the old one as it is.
+        const outcome = await runHeld("cancel");
+        if (outcome !== "cancelled") return;
       }
       editingHeard.current = false;
       send({ source: "typed", text }, text, turnContext);
@@ -1387,6 +1472,7 @@ export function VoiceProvider({
   // refused to play ("Tap to hear"): the person gets the same bounded time to tap Play before the save.
   const readbackBusy = rbState === "preparing" || audible;
   holdPaused.current = heldWaiting && (readbackBusy || rbState === "blocked");
+  holdBlocked.current = rbState === "blocked" && !readbackBusy;
   // While a read-back waits the listener hears a spoken "hata do" or "haan"; at rest it hears the wake phrase.
   const handsMode = !handsActive
     ? null
@@ -1764,9 +1850,9 @@ export function VoiceProvider({
         onStop: async () => {
           ended();
           if (live.current.state.phase === "held") {
-            await handsFns.current.runHeld("cancel");
-            // Cancelled: the same note as any stop. A cancel that failed keeps the read-back and listens again.
-            if (!heldRef.current) handsFns.current.stopped();
+            const outcome = await handsFns.current.runHeld("cancel");
+            // Cancelled: the same note as any stop. A save, or a cancel that failed, keeps its own card.
+            if (outcome === "cancelled") handsFns.current.stopped();
           } else handsFns.current.stopped();
           rearm();
         },

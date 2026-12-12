@@ -34,28 +34,32 @@ const PHRASES = [
   "सुनना बंद",
   "सुनना बंद करो",
 ];
-const STOPS: ReadonlySet<string> = new Set(PHRASES);
+const STOPS: ReadonlySet<string> = new Set(PHRASES.map((p) => p.normalize("NFC")));
 const LONGEST = Math.max(...PHRASES.map((p) => p.split(" ").length));
 const MAX_WORDS = 4;
 
-/** Lower case, punctuation dropped, spaces collapsed; a leading ok/okay/अच्छा and a trailing please/na dropped. */
+/** Lower case, one written form (NFC), everything but letters, marks and digits dropped (punctuation, joiners and
+ * other unseen characters, as the browser's matcher does), spaces collapsed; a leading ok/okay/अच्छा dropped. */
 function words(text: string): string[] {
   let w = text
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[\p{P}\p{S}]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .split(/\s+/u)
     .filter((x) => x !== "");
   if (w.length > 1 && /^(ok|okay|अच्छा)$/u.test(w[0] as string)) w = w.slice(1);
   return w;
 }
 
-const TAIL = /^(please|प्लीज़|प्लीज|na|ना)$/u;
+const TAILS: ReadonlySet<string> = new Set(
+  ["please", "प्लीज़", "प्लीज", "na", "ना"].map((t) => t.normalize("NFC")),
+);
 
 /** The whole utterance is a stop phrase (at most 4 words, no digit). */
 export function isStopListening(text: string): boolean {
   if (/[\p{Nd}]/u.test(text)) return false;
   let w = words(text);
-  if (w.length > 1 && TAIL.test(w[w.length - 1] as string)) w = w.slice(0, -1);
+  if (w.length > 1 && TAILS.has(w[w.length - 1] as string)) w = w.slice(0, -1);
   if (w.length === 0 || w.length > MAX_WORDS) return false;
   return STOPS.has(w.join(" "));
 }

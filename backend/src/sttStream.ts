@@ -31,6 +31,12 @@ export const openBuiltin: OpenSocket = (url, headers) =>
 
 export const OPEN = 1;
 
+/** STT_STREAM_SILENCE_MS when it is a whole number from 100 to 2000, else 400: a bad value must not break the stream. */
+export function silenceMs(raw: string | undefined): number {
+  const ms = Number(raw);
+  return Number.isInteger(ms) && ms >= 100 && ms <= 2000 ? ms : 400;
+}
+
 export function streamUrl(lang: SpeechLang | null): string {
   const q = new URLSearchParams({
     language_code: lang ? SPEECH_LANGS[lang] : "auto",
@@ -42,12 +48,11 @@ export function streamUrl(lang: SpeechLang | null): string {
     sample_rate: "16000",
     // An utterance is finished (and read by the careful model) after this much quiet: at natural clause pauses the
     // shown words become the real ones, and the last final comes sooner after the person stops. The default is 1000.
-    silence_duration_ms: process.env.STT_STREAM_SILENCE_MS || "400",
+    silence_duration_ms: String(silenceMs(process.env.STT_STREAM_SILENCE_MS)),
   });
   return `${STT_STREAM_URL}?${q}`;
 }
 
-/** The text of a whole turn: each utterance's final in order, then the one still being spoken. */
 /** A partial with its immediate repeats dropped: one, two or three words said twice in a row are kept once. */
 export function steady(text: string): string {
   const words = text.trim().split(/\s+/).filter(Boolean);
@@ -79,11 +84,20 @@ export function grow(shown: string, guess: string): string {
   // is a replay; running past the end, it continues.
   for (let at = 0; at < a.length; at++) {
     const shared = Math.min(a.length - at, b.length);
-    if (!a.slice(at, at + shared).every((w, i) => w === b[i])) continue;
-    return b.length <= a.length - at ? shown : steady([...a.slice(0, at), ...b].join(" "));
+    const inside = b.length <= a.length - at;
+    // A replay is often cut off inside its last word ("पं" for "पंखा"): that still counts as the same words.
+    const agrees = a
+      .slice(at, at + shared)
+      .every(
+        (w, i) => w === b[i] || (inside && i === b.length - 1 && w.startsWith(b[i] as string)),
+      );
+    if (!agrees) continue;
+    return inside ? shown : steady([...a.slice(0, at), ...b].join(" "));
   }
-  // A different guess: taken once it is about as long as what is shown, so the line does not jump back to one word.
-  return b.length >= a.length - 1 ? next : shown;
+  // A different guess. From the same first word it is a revision: taken once it is about as long as what is shown,
+  // so the line does not jump back to one word. With another first word it may be only the tail of a long sentence:
+  // taken only when it is at least as long, so a short tail does not wipe out the head.
+  return b.length >= (a[0] === b[0] ? a.length - 1 : a.length) ? next : shown;
 }
 
 type Said = { text: string; final: boolean };

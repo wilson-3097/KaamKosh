@@ -1180,6 +1180,26 @@ describe("hands-free", () => {
       expect(hook.result.current.phase).toBe("idle");
     });
 
+    it("a stop phrase while the cancel answers 'saved' shows no 'Nothing saved' note", async () => {
+      const { hook, wakes } = setup();
+      apiMock.say.mockResolvedValue(HELD);
+      apiMock.cancelHeld.mockResolvedValue({
+        outcome: "saved",
+        response: { ...HELD, held: null, receipt: { status: "saved", saved: true } },
+      });
+      await turnOn(hook);
+      await act(async () => {
+        wakes[0].opts.onWake("Sharma ji ka fan badla 500 liye");
+        await later(450);
+      });
+      await act(async () => {
+        wakes.at(-1).opts.onStop();
+        await later(0);
+      });
+      expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+      expect(document.querySelector("[data-voice-stopped]")).toBeNull();
+    });
+
     it("a spoken change on a read-back that asked for a check is not saved first, even with recognition only", async () => {
       const { hook, wakes } = setup();
       apiMock.say.mockResolvedValue({

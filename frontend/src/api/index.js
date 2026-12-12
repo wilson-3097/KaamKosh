@@ -63,10 +63,10 @@ announceMock(API_KIND, import.meta.env);
 let adapter = defaultAdapter;
 let token = null;
 
-/** Tell the seam which session to use. Null logs it out. */
 /** The session token the HTTP client sends now, for a channel that cannot send a header (the live-words socket). */
 export const currentToken = () => token;
 
+/** Tell the seam which session to use. Null logs it out. */
 export function setToken(next) {
   if ((next || null) !== token) clearUndo();
   token = next || null;

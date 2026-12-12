@@ -517,3 +517,237 @@ describe("fixing what was heard", () => {
     expect(apiMock.commitHeld).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a sentence is never saved without the person's yes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    apiMock.say.mockReset();
+    apiMock.commitHeld.mockReset();
+    apiMock.cancelHeld.mockReset();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** A cancel that fails on the network every time it is tried. */
+  async function failedCancel(hook) {
+    apiMock.cancelHeld.mockRejectedValue({ code: "network", status: 0 });
+    await act(async () => {
+      hook.result.current.cancelHeld();
+    });
+    for (let step = 0; step < 4; step += 1) await ahead(1600);
+    expect(apiMock.cancelHeld).toHaveBeenCalledTimes(4);
+    expect(hook.result.current.localError).toBe("network");
+    apiMock.cancelHeld.mockReset();
+  }
+
+  it("a cancel that failed on the network is still a cancel when the card is closed", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await failedCancel(hook);
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    act(() => hook.result.current.dismiss());
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("a cancel that failed on the network is finished before the next sentence is sent", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await failedCancel(hook);
+    const order = [];
+    apiMock.cancelHeld.mockImplementation(async () => {
+      order.push("cancel");
+      return { outcome: "cancelled", response: null };
+    });
+    apiMock.say.mockImplementation(async () => {
+      order.push("say");
+      return SAVED;
+    });
+    await act(async () => {
+      hook.result.current.submitText("gupta ji teen sau");
+    });
+    await act(async () => {});
+    expect(order).toEqual(["cancel", "say"]);
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("the corrected sentence is not sent when the cancel answers that the old one was saved", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.cancelHeld.mockResolvedValueOnce({ outcome: "saved", response: SAVED });
+    await act(async () => {
+      await hook.result.current.resendHeard("sharma ji pandrah sau liye");
+    });
+    await act(async () => {});
+    expect(apiMock.cancelHeld).toHaveBeenCalledTimes(1);
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.response).toBe(SAVED);
+  });
+
+  it("a failed cancel, then cancel() on the error card, cancels the row and never saves it", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await failedCancel(hook);
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    act(() => hook.result.current.cancel());
+    await ahead(8000);
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("a failed cancel, then a mic turn that is thrown away, still cancels the row", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await failedCancel(hook);
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => sessions[1].opts.onStart());
+    act(() => hook.result.current.cancel());
+    await ahead(8000);
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("a failed cancel that fails again before the next sentence: nothing is sent, the draft stays", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await failedCancel(hook);
+    apiMock.cancelHeld.mockRejectedValue({ code: "network", status: 0 });
+    let outcome;
+    await act(async () => {
+      outcome = await hook.result.current.submitText("gupta ji teen sau");
+    });
+    expect(outcome).toMatchObject({ ok: false });
+    expect(apiMock.say).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.draft).toMatchObject({ text: "gupta ji teen sau" });
+    expect(hook.result.current.localError).toBe("network");
+    // the row is still one to cancel, never one to save
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    act(() => hook.result.current.dismiss());
+    expect(apiMock.cancelHeld).toHaveBeenLastCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("a cancel still being retried when the card is closed goes on trying", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.cancelHeld.mockRejectedValue({ code: "network", status: 0 });
+    await act(async () => {
+      hook.result.current.cancelHeld();
+    });
+    expect(apiMock.cancelHeld).toHaveBeenCalledTimes(1);
+    act(() => hook.result.current.dismiss());
+    for (let step = 0; step < 4; step += 1) await ahead(1600);
+    expect(apiMock.cancelHeld).toHaveBeenCalledTimes(4);
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("Esc over a mic turn opened on a waiting read-back brings the read-back back, not a save", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => sessions[1].opts.onStart());
+    expect(hook.result.current.phase).toBe("listening");
+    act(() => hook.result.current.cancel());
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+    expect(hook.result.current.phase).toBe("held");
+    expect(hook.result.current.held).toMatchObject({ id: "h1", status: "waiting", secondsLeft: 4 });
+    // the countdown runs again, and the person's silence then saves it as usual
+    apiMock.commitHeld.mockResolvedValueOnce({ outcome: "saved", response: SAVED });
+    await ahead(4500);
+    await act(async () => {});
+    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+  });
+
+  it("closing a read-back that is itself on show keeps today's behaviour: the sentence is kept", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.commitHeld.mockResolvedValueOnce({ outcome: "saved", response: SAVED });
+    act(() => hook.result.current.cancel());
+    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    expect(hook.result.current.phase).toBe("idle");
+  });
+
+  it("closing a read-back that asks for a review cancels it on the server, never commits", async () => {
+    const { hook, sessions } = setup();
+    apiMock.say.mockResolvedValueOnce({
+      ...HELD,
+      held: { ...HELD.held, review: { required: true, reasons: ["amount"] } },
+    });
+    await act(async () => {
+      await hook.result.current.startListening();
+    });
+    act(() => sessions[0].opts.onStart());
+    act(() => hook.result.current.stopListening());
+    await act(async () => {
+      sessions[0].resolve({ text: "sharma ji pandrah sau" });
+      await Promise.resolve();
+    });
+    await act(async () => {});
+    expect(hook.result.current.held?.review?.required).toBe(true);
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    act(() => hook.result.current.dismiss());
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+  });
+
+  it("a reply shown by present() drops a waiting read-back as dismiss does", async () => {
+    const { hook, sessions } = setup();
+    await speakHeld(hook, sessions);
+    apiMock.commitHeld.mockResolvedValueOnce({ outcome: "saved", response: SAVED });
+    act(() => hook.result.current.present(ANSWER));
+    expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    await ahead(8000);
+    // the countdown is gone: nothing is committed a second time
+    expect(apiMock.commitHeld).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.response).toBe(ANSWER);
+  });
+
+  it("a held answer still on its way when present() shows a reply is cancelled", async () => {
+    const { hook } = setup();
+    let answer;
+    apiMock.say.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    await act(async () => {
+      hook.result.current.submitText("sharma ji pandrah sau");
+    });
+    act(() => hook.result.current.present(ANSWER));
+    await act(async () => {
+      answer(HELD);
+    });
+    await act(async () => {});
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+    expect(apiMock.commitHeld).not.toHaveBeenCalled();
+    expect(hook.result.current.response).toBe(ANSWER);
+  });
+
+  it("a held answer that comes after the wait was given up is cancelled", async () => {
+    const { hook } = setup();
+    let answer;
+    apiMock.say.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
+    await act(async () => {
+      hook.result.current.submitText("sharma ji pandrah sau");
+    });
+    await ahead(31000);
+    expect(hook.result.current.localError).toBe("network");
+    await act(async () => {
+      answer(HELD);
+    });
+    expect(apiMock.cancelHeld).toHaveBeenCalledWith("h1");
+  });
+});

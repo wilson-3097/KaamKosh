@@ -396,6 +396,76 @@ describe("the countdown and the read-back", () => {
     expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
   });
 
+  describe("a line the browser refused (Tap to hear)", () => {
+    let warn;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => warn.mockRestore());
+
+    it("holds the clock, but only for 7 s of the 12", async () => {
+      const { hook, sessions, handles } = setup();
+      apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+      await turn(hook, sessions, held());
+      await act(async () => handles[0].reject(coded("not-allowed")));
+      expect(hook.result.current.readback.state).toBe("blocked");
+      const before = hook.result.current.held.msLeft;
+      await ahead(3000);
+      expect(hook.result.current.held.msLeft).toBe(before);
+      expect(apiMock.commitHeld).not.toHaveBeenCalled();
+      await ahead(3000);
+      expect(apiMock.commitHeld).not.toHaveBeenCalled();
+      // 7 s of pause, then the 4 s of the clock
+      await ahead(6000);
+      expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    });
+
+    it("Play after a long wait gets its own time for the line", async () => {
+      const { hook, sessions, handles } = setup();
+      apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+      await turn(hook, sessions, held());
+      await act(async () => handles[0].reject(coded("not-allowed")));
+      await ahead(6500);
+      await act(async () => {
+        hook.result.current.readback.retry();
+      });
+      expect(hook.result.current.readback.state).toBe("preparing");
+      await ahead(10000);
+      expect(apiMock.commitHeld).not.toHaveBeenCalled();
+    });
+
+    it("repeated taps on Play never hold the clock past the server's sweep", async () => {
+      const { hook, sessions, handles } = setup();
+      apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+      await turn(hook, sessions, held());
+      for (let tap = 0; tap < 3; tap += 1) {
+        await act(async () => handles[handles.length - 1].reject(coded("not-allowed")));
+        await ahead(6000);
+        await act(async () => {
+          hook.result.current.readback.retry();
+        });
+      }
+      // 18 s in: the pauses are used up, the clock has run out and saved (the server sweeps at 20 s)
+      await act(async () => handles[handles.length - 1].reject(coded("not-allowed")));
+      await ahead(1000);
+      expect(apiMock.commitHeld).toHaveBeenCalledWith("h1");
+    });
+
+    it("a save while blocked ends the read-back state", async () => {
+      const { hook, sessions, handles } = setup();
+      apiMock.commitHeld.mockResolvedValue({ outcome: "saved", response: SAVED });
+      await turn(hook, sessions, held());
+      await act(async () => handles[0].reject(coded("not-allowed")));
+      expect(hook.result.current.readback.state).toBe("blocked");
+      await act(async () => {
+        hook.result.current.saveHeld();
+      });
+      await act(async () => {});
+      expect(hook.result.current.response).toBe(SAVED);
+      expect(hook.result.current.readback.state).toBe("idle");
+    });
+  });
+
   it("closing the card with Cancel stops the voice", async () => {
     const { hook, sessions, speech } = setup();
     apiMock.cancelHeld.mockResolvedValue({ outcome: "cancelled", response: null });
