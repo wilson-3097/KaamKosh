@@ -2279,7 +2279,9 @@ export async function applyCorrectFigure(
       u.correct = { field: "amount", value: String(value) };
       return applyCorrect(u, { kind: "job", job_id: jobId, chosen_by: "page" }, req, shop, now);
     }
-    // one note: the figure said is only a hint of it; several: it must be one of them
+    // one note: the figure said is only a hint of it; several: it must be one of them, and with none said the whole
+    // bill is set (never the newest line alone)
+    if (old === null && rows.length > 1) return applySetBill(jobId, value, req, shop, now);
     const target = old === null || rows.length === 1 ? rows[0] : rows.find((r) => r.amount === old);
     if (!target) return unknown(old as number);
     return applyBillNote(facts, target, value, req, shop, now);
@@ -2403,7 +2405,10 @@ async function applyBillNote(
     req.userId,
     now,
   );
-  return changed(shop, facts, "amount", String(before), String(value), [logId], now, true);
+  // the reply states the job's new total: with several lines the line's own figure is not the bill
+  await shop.recompute(facts.id);
+  const total = (await shop.summary(facts.id)).total;
+  return changed(shop, facts, "amount", String(before), String(total), [logId], now, true);
 }
 
 /** POST /api/jobs/:id/assign: the manager gives a job that is not done to a technician, or takes it back (null). */

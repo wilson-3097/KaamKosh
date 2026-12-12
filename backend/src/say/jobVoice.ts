@@ -76,6 +76,8 @@ export type Correction = {
   value: number;
   /** What the words say it is about (amount, received, cost); null when they do not say. */
   about: About | null;
+  /** True when no change of mind was said ("set amount to 100"): the figure is the whole of the field, never a fix of one row. */
+  set: boolean;
 };
 
 const INDIC = /^[\u0980-\u09FF\u0B80-\u0BFF\u0C80-\u0CFF]/;
@@ -113,7 +115,74 @@ export function readCorrection(text: string): Correction | null {
   const value = last.value;
   if (value < 1 || value > MAX_AMOUNT) return null;
   const old = nums.length === 2 ? first.value : null;
-  return { old, value, about: [...about][0] ?? null };
+  return { old, value, about: [...about][0] ?? null, set: !neg };
+}
+
+/** "kar do": the "do" is the word, not the number 2. */
+const numsOf = (tokens: Tok[]) =>
+  findNumbers(tokens).filter(
+    (n) =>
+      !(
+        n.end - n.start === 1 &&
+        /^(do|दो)$/.test(tokens[n.start]?.norm ?? "") &&
+        MAKE.has(tokens[n.start - 1]?.norm ?? "")
+      ),
+  );
+
+/** Words that put a figure on top of the bill: "2000 aur lagao", "500 upar se". */
+const ADDISH = set(
+  "aur और more extra also bhi भी add jodo jod joda जोड़ो जोड़ plus upar ऊपर zyada ज़्यादा ज्यादा",
+);
+/** Words of setting a figure: "amount 2000 kar do", "make it 2000", "2000 hona chahiye". */
+const SETV = set(
+  `kar karo kardo kijiye rakho likho badal badlo update change set make should be hona hone chahiye
+  करो रखो लिखो बदल बदलो होना चाहिए`,
+);
+const BADAL = set("badal badlo बदल बदलो");
+
+export type SetFigure = { about: "amount" | "cost"; value: number };
+
+/**
+ * One figure set on the open job, never added: "amount 2000", "bill 2000 kar do", "2000 kar do", "cost 800 kar do",
+ * "parts 800 hai". The bill by a bill word or a verb of setting alone, the parts cost by a cost or parts word. Strict:
+ * any word of adding, receiving, asking or a change of mind, or any other word, and it is not this reader's.
+ */
+export function readSetFigure(text: string): SetFigure | null {
+  const { tokens } = tokenize(text);
+  const nums = numsOf(tokens);
+  const num = nums[0];
+  if (nums.length !== 1 || !num || num.value < 1 || num.value > MAX_AMOUNT) return null;
+  const nouns = new Set<"amount" | "cost">();
+  let verb = false;
+  let badal = false;
+  for (let i = 0; i < tokens.length; i++) {
+    if (isNumTok(nums, i)) continue;
+    const w = (tokens[i] as Tok).norm;
+    if (ADDISH.has(w) || NEG.has(w) || stemOf(w, RECEIVED_W)) return null;
+    if (REQUEST.has(w)) {
+      if (!/^(hona|hone|होना)$/.test(tokens[i - 1]?.norm ?? "")) return null;
+      verb = true;
+    } else if (AMOUNT_W.has(w)) nouns.add("amount");
+    else if (COST_W.has(w) || PART_W.has(w)) nouns.add("cost");
+    else if (SETV.has(w)) {
+      verb = true;
+      if (BADAL.has(w)) badal = true;
+    } else if (!FILL.has(w)) return null;
+  }
+  if (nouns.size > 1 || (badal && nouns.size === 0)) return null;
+  const noun = [...nouns][0];
+  if (!noun && !verb) return null;
+  return { about: noun ?? "amount", value: num.value };
+}
+
+/** A number and nothing else ("2000", "2000 rupaye"): neither set nor added, so the speaker is asked. */
+export function readBare(text: string): number | null {
+  const { tokens } = tokenize(text);
+  const nums = findNumbers(tokens);
+  const num = nums[0];
+  if (nums.length !== 1 || !num || num.value < 1 || num.value > MAX_AMOUNT) return null;
+  const money = set("rupaye rupay rupees rupee rs ₹ रुपये रुपए");
+  return tokens.every((t, i) => isNumTok(nums, i) || money.has(t.norm)) ? num.value : null;
 }
 
 export type PartLine = { description: string; amount: number };
@@ -185,15 +254,7 @@ const MORE = set("aur और more extra also bhi भी");
 export function readFromTo(text: string): FromTo | null {
   const { tokens } = tokenize(inNahiOrder(text));
   const w = tokens.map((t) => t.norm);
-  // "kar do": the "do" is the word, not the number 2
-  const nums = findNumbers(tokens).filter(
-    (n) =>
-      !(
-        n.end - n.start === 1 &&
-        /^(do|दो)$/.test(w[n.start] ?? "") &&
-        MAKE.has(w[n.start - 1] ?? "")
-      ),
-  );
+  const nums = numsOf(tokens);
   if (nums.length !== 2) return null;
   const [a, b] = nums as [(typeof nums)[0], (typeof nums)[0]];
   const at = (s: Set<string>, from: number, to: number) =>

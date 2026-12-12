@@ -353,8 +353,8 @@ export const FINDING_WORDS = phrases(
 );
 // "yeh job", "Swift wala job": words that only point at the job are never work (voice-first plan, Phase 1a).
 export const LEFTOVER_WORDS = phrases(
-  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala, last, latest, newest, pichla, pichhla, aakhri",
-  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला",
+  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala, last, latest, newest, pichla, pichhla, aakhri, add, bhi, extra, lagao, jodo, upar se",
+  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला, भी, जोड़ो",
 );
 
 // Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.

@@ -1,12 +1,16 @@
 // kn, bn, ta: draft, needs native review.
 // Voice with a job open: what a spoken edit does when it must change only that job (see jobVoice.ts for the words).
 import type { Line } from "@kaamkosh/shared/strings";
+import { NAHI_UNDO_MS } from "../config.ts";
+import { grouped } from "../display.ts";
 import type { ShopDb } from "../shopdb.ts";
 import { amountSense, type Sense } from "./amountSense.ts";
 import {
   applyAddCost,
   applyCorrectFigure,
   applyRaiseBillAndReceived,
+  applySetBill,
+  applySetCost,
   type LangReq,
   type LastChange,
 } from "./apply.ts";
@@ -14,9 +18,11 @@ import {
   type About,
   type Correction,
   type FromTo,
+  readBare,
   readCorrection,
   readFromTo,
   readPart,
+  readSetFigure,
 } from "./jobVoice.ts";
 import { KEEP, raiseBill } from "./raiseBill.ts";
 import * as reply from "./reply.ts";
@@ -149,6 +155,66 @@ async function overBill(paid: number, jobId: number, req: LangReq, shop: ShopDb,
   return { intent: "correct", outcome: raiseBill(paid, j.total, jobId), last: undefined };
 }
 
+/** A bare figure on the job page: neither set nor added, so the speaker picks (the tap is read by the rules exactly). */
+function bareOutcome(value: number, jobId: number): Outcome {
+  const n = `₹${grouped(value)}`;
+  const line: Line = {
+    en: `${n}: is that the bill, or more to add?`,
+    hi: `${n}: यह बिल है या और जोड़ना है?`,
+    kn: `${n}: ಇದು ಬಿಲ್ ಅಥವಾ ಇನ್ನೂ ಸೇರಿಸಬೇಕೇ?`,
+    bn: `${n}: এটা বিল, নাকি আরও যোগ করবেন?`,
+    ta: `${n}: இது பில்லா, அல்லது மேலும் சேர்க்கவா?`,
+  };
+  const set: Line = {
+    en: `Set the bill to ${n}`,
+    hi: `बिल ${n} करें`,
+    kn: `ಬಿಲ್ ${n} ಮಾಡಿ`,
+    bn: `বিল ${n} করুন`,
+    ta: `பில் ${n} ஆக்கு`,
+  };
+  const add: Line = {
+    en: `Add ${n} more`,
+    hi: `${n} और जोड़ें`,
+    kn: `${n} ಇನ್ನೂ ಸೇರಿಸಿ`,
+    bn: `আরও ${n} যোগ করুন`,
+    ta: `மேலும் ${n} சேர்`,
+  };
+  return {
+    reply: line,
+    card: {
+      kind: "question",
+      about: "money",
+      choices: [
+        { title: set.en, title_t: set, subtitle: "", text: `bill ${value}`, job_id: jobId },
+        { title: add.en, title_t: add, subtitle: "", text: `${value} aur lagao`, job_id: jobId },
+      ],
+    },
+  };
+}
+
+/** The last change of this session when it was a charge, payment or cost saved just now on this job: its kind, and
+ * the figure it holds ("nahi 1200" corrects that one). Null when there is none, or it was a different job or old. */
+async function lastFigure(
+  last: LastChange | null,
+  jobId: number,
+  shop: ShopDb,
+  now: Date,
+): Promise<{ about: About; old: number } | null> {
+  if (!last?.job_ids.includes(jobId)) return null;
+  if (now.getTime() - new Date(last.at).getTime() >= NAHI_UNDO_MS) return null;
+  // a parts cost set from the page is a correction (badlav) that holds its cost row
+  const costId = last.kind === "update" ? last.update_id : last.cost_id;
+  const costs = await shop.costUpdates(jobId);
+  if (costs.some((l) => l.id === costId))
+    return { about: "cost", old: costs.reduce((n, l) => n + l.amount, 0) };
+  if (last.kind !== "update") return null;
+  const bill = (await shop.billNotes(jobId)).find((r) => r.id === last.update_id);
+  if (bill) return { about: "amount", old: bill.amount };
+  const paid = (await shop.receivedNotes(jobId)).find((r) => r.id === last.update_id);
+  if (paid) return { about: "received", old: paid.amount };
+  return null;
+}
+
 /** The sentences the two choices of "Raise the bill too?" send back. */
 const RAISE = /^raise bill and received to (\d+)$/;
 
@@ -181,6 +247,8 @@ export async function applyJobSpeech(
   window: boolean,
   /** A tapped choice: the speaker picked the field, so an old figure that is none of its figures is not an error. */
   choice = false,
+  /** The session's last change: "nahi 1200" with no old figure corrects the figure just said. */
+  last: LastChange | null = null,
 ): Promise<JobDone | null> {
   const tech = req.role === "technician";
   // the answer to "Raise the bill too?"
@@ -200,9 +268,21 @@ export async function applyJobSpeech(
   // read below, where the field is the one picked
   const ft = tech || choice ? null : readFromTo(text);
   if (ft) return applyFromTo(ft, jobId, req, shop, now);
-  const c = tech ? null : readCorrection(text);
-  if (c) {
-    const about = await aboutOf(c, jobId, shop);
+  const read = tech ? null : readCorrection(text);
+  if (read) {
+    let c = read;
+    let about = await aboutOf(c, jobId, shop);
+    if (about === "amount" && c.old === null) {
+      // "nahi 1200": the figure just said, else the whole bill; "set amount to 1200": the whole bill
+      const was = c.set || c.about ? null : await lastFigure(last, jobId, shop, now);
+      if (was) {
+        about = was.about;
+        c = { ...c, old: was.old };
+      } else {
+        const out = await applySetBill(jobId, c.value, req, shop, now);
+        return { intent: "correct", outcome: out, last: out.change ?? undefined, touched: jobId };
+      }
+    }
     if (Array.isArray(about))
       return {
         intent: "correct",
@@ -220,6 +300,16 @@ export async function applyJobSpeech(
     const out = await applyCorrectFigure(jobId, about, c.old, c.value, req, shop, now, !choice);
     return { intent: "correct", outcome: out, last: out.change ?? undefined, touched: jobId };
   }
+  const set = tech ? null : readSetFigure(text);
+  if (set) {
+    const out =
+      set.about === "cost"
+        ? await applySetCost(jobId, set.value, req, shop, now)
+        : await applySetBill(jobId, set.value, req, shop, now);
+    return { intent: "correct", outcome: out, last: out.change ?? undefined, touched: jobId };
+  }
+  const bare = tech || choice || window ? null : readBare(text);
+  if (bare) return { intent: "correct", outcome: bareOutcome(bare, jobId), last: undefined };
   const p = window ? null : readPart(text);
   if (p && tech)
     return { intent: "update_job", outcome: errorOutcome(reply.r33()), last: undefined };
@@ -237,12 +327,18 @@ export async function senseOfJobSpeech(
   shop: ShopDb,
 ): Promise<Sense | null> {
   const c = readCorrection(text);
-  const p = c ? null : readPart(text);
-  if (!c && !p) return null;
+  const set = c ? null : readSetFigure(text);
+  const p = c || set ? null : readPart(text);
+  if (!c && !set && !p) return null;
   const j = await shop.summary(jobId);
+  if (set)
+    return set.about === "cost"
+      ? amountSense({ bill: j.total, cost: set.value })
+      : amountSense({ bill: set.value, cost: j.cost, paid: j.paid });
   if (c) {
     const about = await aboutOf(c, jobId, shop);
-    if (about === "amount") return amountSense({ bill: c.value, cost: j.cost });
+    if (about === "amount")
+      return amountSense({ bill: c.value, cost: j.cost, ...(c.set && { paid: j.paid }) });
     if (about === "cost") return amountSense({ bill: j.total, cost: c.value });
     return null;
   }

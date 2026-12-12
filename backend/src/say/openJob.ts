@@ -18,17 +18,34 @@ export type OpenJob = {
   due: number;
   parts_cost: number;
   cost_lines: { what: string; amount: number }[];
-  recent_updates: { work: string | null; amount: number | null }[];
+  /** The bill's lines, newest first: a figure said about one of them changes that line, never the payment. */
+  bill_lines: { id: number; amount: number }[];
+  received_notes: { id: number; amount: number }[];
+  recent_updates: { work: string | null; amount: number | null; kind: string }[];
+  /** The newest figure saved on this job, when there is one. */
+  last_change: { what: "bill" | "received" | "cost"; amount: number } | null;
 };
 
 export async function openJobFacts(shop: ShopDb, jobId: number): Promise<OpenJob | null> {
   const f = await shop.jobFacts(jobId);
   if (!f) return null;
-  const [s, lines, updates] = await Promise.all([
+  const [s, lines, updates, bill, received, costs] = await Promise.all([
     shop.summary(jobId),
     shop.costLines(jobId),
     shop.liveUpdates(jobId),
+    shop.billNotes(jobId),
+    shop.receivedNotes(jobId),
+    shop.costUpdates(jobId),
   ]);
+  const kindOf = (id: number) =>
+    bill.some((r) => r.id === id)
+      ? "bill"
+      : received.some((r) => r.id === id)
+        ? "received"
+        : costs.some((r) => r.id === id)
+          ? "cost"
+          : "other";
+  const newest = updates.findLast((u) => u.amount !== null && kindOf(u.id) !== "other");
   return {
     job_number: f.number,
     customer: f.customer,
@@ -40,10 +57,17 @@ export async function openJobFacts(shop: ShopDb, jobId: number): Promise<OpenJob
     due: s.due_amount,
     parts_cost: s.cost,
     cost_lines: lines.map((l) => ({ what: l.description, amount: l.amount })),
+    bill_lines: bill,
+    received_notes: received,
     recent_updates: updates.slice(-5).map((u) => ({
       work: u.work_done ?? u.diagnosis ?? u.needs ?? u.transcript,
       amount: u.amount,
+      kind: kindOf(u.id),
     })),
+    last_change:
+      newest && newest.amount !== null
+        ? { what: kindOf(newest.id) as "bill" | "received" | "cost", amount: newest.amount }
+        : null,
   };
 }
 

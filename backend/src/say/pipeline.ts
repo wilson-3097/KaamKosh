@@ -1433,7 +1433,7 @@ async function decide(
         ? await senseOfJobSpeech(input.text, pageJobId, shop)
         : null;
     if (sense?.severity === "ask") return askSense(sense, "correct");
-    const said = await applyJobSpeech(input.text, pageJobId, req, shop, now, window, choice);
+    const said = await applyJobSpeech(input.text, pageJobId, req, shop, now, window, choice, last);
     if (said) return said;
   }
   // "nahi, Verma ji" after a save: the same sentence, for that customer's job. Not from an open job's page.

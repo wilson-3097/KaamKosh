@@ -22,7 +22,7 @@ export const SENSE_TINY_BILL = 20;
 export const SENSE_USUAL_FACTOR = 5;
 
 export type Sense = {
-  kind: "bill_high" | "bill_low" | "bill_huge" | "bill_tiny" | "off_usual";
+  kind: "bill_below_paid" | "bill_high" | "bill_low" | "bill_huge" | "bill_tiny" | "off_usual";
   severity: "ask" | "warn";
   line: Line;
   /** A code-side reason, for logs and tests. */
@@ -43,12 +43,27 @@ export function amountSense(a: {
   bill: number | null;
   cost: number | null;
   received?: number | null;
+  /** Money already received on the job: a bill set below it is asked about, never cut silently. */
+  paid?: number | null;
   usual?: { total: number; usual: number } | null;
   charge?: boolean;
 }): Sense | null {
   const { bill, cost } = a;
   if (bill === null || bill <= 0) return null;
   const [b, c] = [rs(bill), rs(cost ?? 0)];
+  if (a.paid && a.paid > bill)
+    return {
+      kind: "bill_below_paid",
+      severity: "ask",
+      why: `bill ${bill} is below the ${a.paid} already paid`,
+      line: {
+        en: `Paid ${rs(a.paid)} but the bill would be ${b}: is that right?`,
+        hi: `${rs(a.paid)} मिल चुके हैं पर बिल ${b} होगा: क्या यह सही है?`,
+        kn: `${rs(a.paid)} ಬಂದಿದೆ ಆದರೆ ಬಿಲ್ ${b} ಆಗುತ್ತದೆ: ಇದು ಸರಿಯೇ?`,
+        bn: `${rs(a.paid)} পাওয়া গেছে কিন্তু বিল হবে ${b}: এটা কি ঠিক?`,
+        ta: `${rs(a.paid)} வந்துள்ளது ஆனால் பில் ${b} ஆகும்: இது சரியா?`,
+      },
+    };
   if (cost !== null && cost > 0) {
     if (bill >= cost * SENSE_HIGH_RATIO && bill - cost >= SENSE_HIGH_EXTRA)
       return {
