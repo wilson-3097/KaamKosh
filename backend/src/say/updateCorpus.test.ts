@@ -114,6 +114,13 @@ const ROWS: [string, string][] = [
   ["Rane ji ka poora paisa mil gaya", "PAY 5500"],
   ["राणे जी से 500 मिले", "PAY 500"],
   // the parts cost
+  ["Rane ji ka baaki 3000 mil gaya", "PAY 3000"],
+  ["Rane ji ka purana paisa mil gaya, 1000", "PAY 1000"],
+  ["Rane ji ke 7500 mein se 1000 mil gaye", "PAY 1000"],
+  ["Rane ji paid another 1500", "PAY 1500"],
+  ["Rane ji paid 500 towards the old bill", "PAY 500"],
+  ["Rane ji ka wiring ka saman 4000 ka aaya", "COST 4000"],
+  ["Rane ji's parts cost was 3000", "COST 3000"],
   ["Rane ji ka parts 400 the", "COST 400"],
   ["Rane ji ka cost 800 kar do", "COST 800"],
   ["Rane ji ka parts cost 800 hai", "COST 800"],

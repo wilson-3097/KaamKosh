@@ -38,6 +38,7 @@ import {
   FULL_PAID,
   findPhrase,
   GAADI,
+  HALF_PAID,
   HISTORY,
   HONORIFICS,
   IN_PROGRESS,
@@ -1785,6 +1786,13 @@ function read(raw: string, ctx: ParseCtx) {
       }
     : readPayment(tokens, spoken);
   let split = ledger ? ledger.split : readSplit(tokens, amounts);
+  // "barah sau, aadhe mile", "two thousand, half paid": half of the one amount said came in
+  const half = amounts.length === 1 && split === null ? findPhrase(tokens, HALF_PAID) : null;
+  if (half && amounts[0]) {
+    const paid = Math.floor(amounts[0].value / 2);
+    split = { paid, due: amounts[0].value - paid };
+    pay = null;
+  }
   // "100 kam kiye", or "bill 1000 tha, 100 kam kiye": the last amount, when the discount words follow it
   // "100 kam kiye, bill 900 tha" too: the amount the discount words follow, wherever it stands
   const discountAmount =
@@ -1968,6 +1976,23 @@ function read(raw: string, ctx: ParseCtx) {
       at: { start: only.start - 1, end: only.start },
       context: [] as number[],
     };
+  // "geyser theek kiya, 1500, abhi baaki hai": the one amount with a pending word anywhere and no received word
+  if (
+    pay === null &&
+    split === null &&
+    amounts.length === 1 &&
+    !tokens.some((_, i) => matchAt(tokens, i, RECEIVED) > 0)
+  ) {
+    const at = tokens.findIndex((_, i) => matchAt(tokens, i, PENDING) > 0);
+    if (at >= 0) {
+      let start = at;
+      let end = at + matchAt(tokens, at, PENDING);
+      // the filler words of the cue go with it ("abhi", "hai")
+      if (["abhi", "ab", "अभी"].includes(tokens[start - 1]?.norm ?? "")) start--;
+      if (["hai", "hain", "है", "हैं"].includes(tokens[end]?.norm ?? "")) end++;
+      pay = { payment: "pending" as const, at: { start, end }, context: [] as number[] };
+    }
+  }
   const visit = readVisitTime(tokens);
   let due = readDue(tokens);
   // "kal subah 10 baje": the day before the clock time is the visit's day
@@ -2012,6 +2037,16 @@ function read(raw: string, ctx: ParseCtx) {
     drop(n);
     drop({ start: n.end, end: n.end + matchAt(tokens, n.end, MONEY_WORDS) });
     if (matchAt(tokens, n.start - 1, PENDING) === 1) drop({ start: n.start - 1, end: n.start });
+    // "liye 1000", "mile 500": the received word said before its amount is not work ("ke liye 500" is "for")
+    for (let k = 1; k <= 3; k++)
+      if (
+        matchAt(tokens, n.start - k, RECEIVED) === k &&
+        !(
+          LIYE.has(tokens[n.start - k]?.norm ?? "") &&
+          ["ke", "के"].includes(tokens[n.start - k - 1]?.norm ?? "")
+        )
+      )
+        drop({ start: n.start - k, end: n.start });
     // "1000 abhi diye", "200 baaki": a split's received and pending words are not work
     if (split) {
       const after = n.end + matchAt(tokens, n.end, CURRENCY);
@@ -2058,6 +2093,16 @@ function read(raw: string, ctx: ParseCtx) {
     }
   for (const i of roles?.drop ?? []) remove.add(i);
   drop(due?.span);
+  drop(half);
+  // "500 kam kiye", "discount 300": the discount and its words are money, not work
+  if (discountAmount) {
+    drop(discountAmount);
+    const after = discountAmount.end + matchAt(tokens, discountAmount.end, CURRENCY);
+    const at = discountAt(tokens, after);
+    drop({ start: after, end: at + matchAt(tokens, at, DISCOUNT) });
+    if (DISCOUNT_NOUNS.has(tokens[discountAmount.start - 1]?.norm ?? ""))
+      drop({ start: discountAmount.start - 1, end: discountAmount.start });
+  }
   drop(visit?.span);
   drop(who?.span);
   drop(newJob);
@@ -2432,7 +2477,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
       )
     )
       f.payment = "received";
-    f.status = r.st.status;
+    f.status = statusOf(r);
     if (resolved === "correct") {
       if (first) u.correct = { field: "amount", value: first.value };
       else if (r.costSet) u.correct = { field: "parts_cost", value: r.costSet.value };
@@ -2485,6 +2530,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.amount = null;
         f.amount_kind = null;
         f.payment = null;
+        f.status ??= "in_progress";
       }
       // "Tiwari ji ka kaam ho gaya, baaki 1200 kal denge": only the amount still due is said, with no other work.
       // Marked for the apply step, which knows whether the customer already owes (then it is a note, not a bill).
@@ -2556,6 +2602,11 @@ export function findCosts(text: string, ctx: ParseCtx): number[] {
   return read(text, ctx).costs.map((c) => c.num.value);
 }
 
+/** The status said. */
+function statusOf(r: ReturnType<typeof read>): Fields["status"] {
+  return r.st.status;
+}
+
 /** What the rules read as said: the checks keep a model's status, payment, kind and due only where these agree. */
 export function saidFacts(
   text: string,
@@ -2563,7 +2614,8 @@ export function saidFacts(
 ): Pick<Understood["fields"], "status" | "payment" | "amount_kind" | "due"> {
   const r = read(text, ctx);
   return {
-    status: r.st.status,
+    // an advance taken ("2000 advance mila") says the job is under way when no other status was said
+    status: statusOf(r) ?? (r.advanceOnly ? "in_progress" : null),
     payment: r.pay?.payment ?? null,
     amount_kind: r.amounts[0] ? r.kind : null,
     due: r.due?.due ?? null,

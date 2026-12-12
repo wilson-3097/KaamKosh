@@ -546,7 +546,12 @@ export function nearNames(said: string, known: readonly string[], max = 2): stri
     if (other === "" || other === key) continue;
     const d = distance(key, other);
     const limit = Math.min(key.length, other.length) >= 6 ? 2 : 1;
-    const alike = heard.length >= 2 && heard === sound(name);
+    // The sound merges s, sh, ch and j for the Tamil, Kannada and Bengali letters that cannot tell them apart; a name in
+    // Devanagari or Latin tells them apart, so the first letter must match ("सिंह" is not "Jain").
+    const alike =
+      heard.length >= 2 &&
+      heard === sound(name) &&
+      (indicScript(said) !== null || key[0] === other[0]);
     if (d <= limit || alike) scored.push({ name, d });
   }
   return scored

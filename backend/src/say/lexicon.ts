@@ -115,7 +115,11 @@ export const OTHER_ONE = phrases(
   "doosra wala, dusra wala, doosra job, dusra job, doosra, dusra, doosri wali, doosri, other one, the other one, next one",
   "दूसरा वाला, दूसरा जॉब, दूसरा, दूसरी वाली, दूसरी",
 );
-export const CORRECTION_START = phrases("nahi, nahin, nhi, galat", "नहीं, नही, गलत");
+// English: "sorry, make it 750", "change it to 750" correct the job just saved.
+export const CORRECTION_START = phrases(
+  "nahi, nahin, nhi, galat, sorry, oh sorry, make it, change it to",
+  "नहीं, नही, गलत",
+);
 export const NEW_JOB = phrases(
   "naya job, new job, job banao, job bana do, job card banao",
   "नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ",
@@ -203,8 +207,8 @@ export const PAY_MODE = phrases(
   "जीपे से, जीपे, फोनपे से, फोनपे, पेटीएम से, पेटीएम, यूपीआई से, यूपीआई, ऑनलाइन, कैश में, कैश से, कैश, नकद, नकदी",
 );
 export const PENDING = phrases(
-  "not paid, not paid yet, unpaid, will pay later, pay later, will pay, baad mein denge, baad mein dega, baad mein degi, baad me denge, baad mein dene, nahi diye, nahi diya, nahi mile, nahi mila, baaki, baki, udhaar, udhar, later, baad mein, baad me, paise kal denge, paisa kal denge, paise denge, paisa denge, payment denge, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
-  "बाद में, बाद मे, बाद में देंगे, बाद में देगा, बाद में देगी, नहीं दिए, नहीं दिया, नहीं मिले, नहीं मिला, बाकी, उधार, बकाया, बचा है, बचे हैं, ಬಾಕಿ, বাকি, பாக்கி, மீதி",
+  "not paid, not paid yet, unpaid, will pay later, pay later, will pay, he'll pay tomorrow, he'll pay later, he'll pay, he will pay tomorrow, pay tomorrow, kal dega, kal degi, kal denge, abhi nahi mila, abhi nahi mile, abhi baaki hai, baad mein denge, baad mein dega, baad mein degi, baad me denge, baad mein dene, nahi diye, nahi diya, nahi mile, nahi mila, baaki, baki, udhaar, udhar, later, baad mein, baad me, paise kal denge, paisa kal denge, paise denge, paisa denge, payment denge, pending, balance, bakaya, bacha hai, bache hain, outstanding, remaining",
+  "कल देगा, कल देंगे, कल देगी, अभी नहीं मिला, अभी नहीं मिले, अभी बाकी है, बाद में, बाद मे, बाद में देंगे, बाद में देगा, बाद में देगी, नहीं दिए, नहीं दिया, नहीं मिले, नहीं मिला, बाकी, उधार, बकाया, बचा है, बचे हैं, ಬಾಕಿ, বাকি, பாக்கி, மீதி",
 );
 /** "kharcha 600 hua": the expense word counts as a cost only with the verb that says it was spent ("chain set ka
  * kharcha 1800" is what the job will cost the customer). */
@@ -212,8 +216,13 @@ export const SPENT_LEAD = phrases("kharcha, kharch", "खर्चा, खर्
 export const SPENT_TAIL = phrases("hua, hue, hui, laga, lage, aaya", "हुआ, हुए, हुई, लगा, लगे, आया");
 /** Pending phrases that say money by themselves, wherever they stand: "he will pay later", "not paid yet". */
 export const PENDING_SELF = phrases(
-  "not paid, not paid yet, unpaid, will pay later, pay later, will pay, baad mein denge, baad me denge, baad mein dega, baad mein degi, baad mein dene",
-  "बाद में देंगे, बाद में देगा, बाद में देगी",
+  "not paid, not paid yet, unpaid, will pay later, pay later, will pay, he'll pay tomorrow, he'll pay later, he'll pay, he will pay tomorrow, pay tomorrow, kal dega, kal degi, kal denge, abhi nahi mila, abhi nahi mile, abhi baaki hai, baad mein denge, baad me denge, baad mein dega, baad mein degi, baad mein dene",
+  "कल देगा, कल देंगे, कल देगी, अभी नहीं मिला, अभी नहीं मिले, अभी बाकी है, बाद में देंगे, बाद में देगा, बाद में देगी",
+);
+/** "aadhe mile", "half paid": half of the bill came in. */
+export const HALF_PAID = phrases(
+  "aadhe mile, aadha mila, aadhe mil gaye, aadha mil gaya, aadhe diye, aadha diya, aadhe de diye, aadhe paise mile, aadhe paise diye, adhe mile, half paid, half received, half payment, paid half, got half, half mila, half mile",
+  "आधे मिले, आधा मिला, आधे मिल गए, आधा मिल गया, आधे दिए, आधा दिया",
 );
 export const PAYMENT_CONTEXT = phrases("paise, paisa, payment, advance, money", "पैसे, पैसा, एडवांस");
 
@@ -245,8 +254,17 @@ export const STATED_BEFORE = phrases(
   "charged, charge, received, got, paid, took, collected, advance",
   "लिया, मिला",
 );
+// "400 ka naya pankha laga": a part fitted for that much is the parts cost. One word between "naya" and the verb, so
+// the part is listed (shortcut: common parts only, add a word when a real sentence misses).
+const FITTED_PARTS =
+  "pankha, fan, capacitor, motor, switch, bulb, battery, tyre, tube, wire, regulator, plug, holder, mcb, starter, pump, filter, pad, chain, lock, valve, tap, pipe, meter, socket, board, light, tubelight";
+const FITTED = FITTED_PARTS.split(", ")
+  .flatMap((x) => [
+    `ka naya ${x} laga, ka naya ${x} lagaya, ka naya ${x} aaya, ka new ${x} laga, ka new ${x} lagaya, ki nayi ${x} lagi, ki nayi ${x} lagayi, ke naye ${x} lage, ke naye ${x} lagaye`,
+  ])
+  .join(", ");
 export const COST_AFTER = phrases(
-  "on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought",
+  `${FITTED}, on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought`,
   "का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया",
 );
 export const COST_BEFORE = phrases(
@@ -456,6 +474,7 @@ addIndic("RECEIVED_NE", RECEIVED_NE as Phrase[]);
 addIndic("DISCOUNT", DISCOUNT as Phrase[]);
 addIndic("PAY_MODE", PAY_MODE as Phrase[]);
 addIndic("PENDING", PENDING as Phrase[]);
+addIndic("HALF_PAID", HALF_PAID as Phrase[]);
 addIndic("PAYMENT_CONTEXT", PAYMENT_CONTEXT as Phrase[]);
 addIndic("COMPLETED", COMPLETED as Phrase[]);
 addIndic("DE_DI", DE_DI as Phrase[]);

@@ -155,7 +155,8 @@ export function withRulesFill(model: Understood, rules: Understood, text = ""): 
         ...model.fields,
         amount: r.amount,
         amount_kind: r.amount_kind ?? model.fields.amount_kind,
-        payment: r.payment,
+        // the rules' payment word, else the model's "pending" (the checks hold it to a pending cue in the sentence)
+        payment: r.payment ?? (model.fields.payment === "pending" ? "pending" : null),
         parts_cost: r.parts_cost,
       },
     };

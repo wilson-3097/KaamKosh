@@ -73,3 +73,33 @@ test("a cost or purchase word beside each item: parts cost and bill, no question
     assert.deepEqual([d.job.total, d.job.cost, d.job.profit], [800, 450, 350], text);
   }
 });
+
+test("a part fitted for N after 'liye' is the parts cost, not a second bill", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  const r = await kit.say(token, {
+    text: "Malik ji ka pankha badla, 1500 liye, 400 ka naya pankha laga",
+    source: "voice",
+    hold: "true",
+  });
+  const j = r.card?.kind === "saved" ? r.card.job : null;
+  assert.deepEqual([j?.total, j?.paid, j?.cost], [1500, 1500, 400]);
+});
+
+test("an advance with work and no bill keeps the job in progress; 'make it N' corrects the saved job", async () => {
+  const kit = await makeKit();
+  const token = await kit.login("9000000001", "111111");
+  const a = await kit.say(token, {
+    text: "Started the new flat wiring for Chopra ji, took 3000 advance",
+    source: "voice",
+  });
+  assert.equal(a.card?.kind === "saved" ? a.card.job.status : null, "in_progress");
+  for (const fix of ["sorry, make it 750", "change it to 750", "actually 750", "sorry 750"]) {
+    const k = await makeKit();
+    const t = await k.login(...IMRAN);
+    await k.say(t, { text: "Bose ji fan repair, 700 received", source: "voice" });
+    const b = await k.say(t, { text: fix, source: "voice", correction: "true" });
+    const j = b.card?.kind === "saved" ? b.card.job : null;
+    assert.deepEqual([j?.customer, j?.total, j?.paid], ["Bose ji", 750, 750], fix);
+  }
+});

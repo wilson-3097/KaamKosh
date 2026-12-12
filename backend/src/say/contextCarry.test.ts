@@ -109,19 +109,18 @@ test("'Did you mean Rane ji?': the name said again, or a tap after a new amount,
   assert.match(d.reply?.en ?? "", /₹600/);
 });
 
-test("saved with no amount ('Amount not understood'): the figure said next is that job's bill, no new job", async () => {
+test("an amount not understood saves nothing (no job of 0): the figure said next makes the job with that bill", async () => {
   const kit = await makeKit({ seed: "all" });
   const t = await kit.login(...IMRAN);
-  const a = await voice(kit, t, "Dutta ji ke yahan fan ke 500 lage, TV ke 1000, mixer ke 100 lage");
-  assert.match(a.reply?.en ?? "", /Amount not understood/);
-  const id = (await newest(kit))?.id;
   const count = await jobCount(kit);
+  const a = await voice(kit, t, "Dutta ji ke yahan fan ke 500 lage, TV ke 1000, mixer ke 100 lage");
+  assert.equal(a.card?.kind, "error");
+  assert.equal(await jobCount(kit), count, "no job with a bill of 0");
   const b = await voice(kit, t, "1600 liye");
   saved(b);
   const j = await newest(kit);
-  assert.equal(j?.id, id);
   assert.equal(Number(j?.total), 1600);
-  assert.equal(await jobCount(kit), count);
+  assert.equal(await jobCount(kit), count + 1);
 });
 
 test("held read-back of a follow-up commits with the same context", async () => {

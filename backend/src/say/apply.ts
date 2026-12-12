@@ -24,8 +24,10 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay, moneyMonthFrom } from "../time.ts";
+import { devaEnglish } from "./devaEnglish.ts";
 import { type MoneyFix, readMoneyFix } from "./moneyFix.ts";
 import { costCheck } from "./moneyGuard.ts";
+import { moneyWords } from "./moneyWords.ts";
 import {
   aliasWorthKeeping,
   indicScript,
@@ -34,7 +36,6 @@ import {
   nameKey,
   nearNames,
   sameStrict,
-  toLatin,
 } from "./names.ts";
 import { raiseBill } from "./raiseBill.ts";
 import * as reply from "./reply.ts";
@@ -133,7 +134,8 @@ function customerName(said: string): { name: string; spoken: string | null } {
   const text = said.trim();
   if (!isIndic(text)) return { name: text, spoken: null };
   if (indicScript(text) !== null) return { name: latinName(text), spoken: null };
-  const latin = toLatin(text)
+  // a common name has its usual Latin spelling ("सिंह जी" is "Singh ji", not "Sinh Ji")
+  const latin = latinName(text)
     .split(" ")
     .map((w) => (w ? w[0]?.toUpperCase() + w.slice(1) : w))
     .join(" ");
@@ -517,6 +519,27 @@ async function applyNamedMoney(
   };
 }
 
+/** "Rane ji ka wiring ka saman 4000 ka aaya": a parts cost with a work word but no done verb is a cost sentence, so the
+ * work word is left out when the words are read. */
+function withoutWorkFragment(text: string, u: Understood): string {
+  const f = u.fields;
+  const work = f.work_done ?? "";
+  const words = work
+    .split(/\s+/)
+    .filter((x) => /^[\p{L}\p{M}]+$/u.test(x) && !/^(?:ka|ke|ki)$/i.test(x));
+  if (
+    f.parts_cost === null ||
+    f.amount !== null ||
+    words.length === 0 ||
+    work.split(/\s+/).length > 2
+  )
+    return text;
+  if (DONE_VERB.test(work)) return text;
+  return text.replace(new RegExp(`(?<![\\p{L}])(?:${words.join("|")})(?![\\p{L}])`, "giu"), "");
+}
+const DONE_VERB =
+  /laga|kiya|kiye|badl|theek|thik|fix|replac|install|chang|repair|fit|ठीक|लगा|बदल|किया|किये/iu;
+
 /** A named solo customer's money sentence (see applyNamedMoney): done, or the sentence (a payment made plain) to go on with. */
 export async function namedMoney(
   u: Understood,
@@ -535,7 +558,7 @@ export async function namedMoney(
   )
     return { u };
   const e = (await shop.entries()).find((x) => x.ref === `c${found.customer_id}`);
-  const fix = readMoneyFix(req.transcript ?? "", [
+  const fix = readMoneyFix(withoutWorkFragment(req.transcript ?? "", u), [
     u.target.customer_said,
     e?.customer ?? null,
     e?.customer_spoken ?? null,
@@ -578,6 +601,23 @@ export async function applyLastFix(
 }
 
 /** Repeat: the vehicle (else the customer) has earlier live jobs, all completed (design 5.4). */
+const LABOUR = /(?<![\p{L}])(?:labou?r|ma[zj]d(?:oo|u)ri)(?![\p{L}])|लेबर|मज़दूरी|मजदूरी/iu;
+/** The sentence with the name said replaced by the name meant ("Shalma ji ke yahan" to "Sharma ji ke yahan"). */
+function withName(text: string, said: string, meant: string): string {
+  const at = text.toLowerCase().indexOf(said.toLowerCase());
+  return at < 0 ? text : `${text.slice(0, at)}${meant}${text.slice(at + said.length)}`;
+}
+/** The bill said beside a discount ("fan 500 me 100 discount"): the biggest other figure; null when it only restates
+ * the old bill ("bill 1000 tha, 100 kam kiye"). */
+function billWithDiscount(text: string, discount: number): number | null {
+  const plain = moneyWords(devaEnglish(text));
+  if (/(?<![\p{L}])(?:tha|thi|banta|banti)(?![\p{L}])|था|थी|बनता/iu.test(plain)) return null;
+  const figures = (plain.match(/\d[\d,]*/g) ?? []).map((x) => Number(x.replace(/,/g, "")));
+  const at = figures.indexOf(discount);
+  if (at >= 0) figures.splice(at, 1);
+  const bill = Math.max(0, ...figures);
+  return bill > discount ? bill : null;
+}
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
 const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
 
@@ -802,7 +842,14 @@ export async function applyUpdate(
     found = { kind: "job", job_id: opts.page, chosen_by: "page" };
   }
   // A lone "baaki 1200" for a solo customer who already owes: a note on that debt, never a second bill
-  if (solo && u.due_only && found.kind === "customer" && FEATURES.includes("money")) {
+  // ("baaki 5500 mil gaya" is money received, not a note)
+  if (
+    solo &&
+    u.due_only &&
+    u.paid_now === undefined &&
+    found.kind === "customer" &&
+    FEATURES.includes("money")
+  ) {
     const owed = await unpaidOf(found, shop);
     const newest = owed.at(-1);
     if (newest) {
@@ -837,7 +884,27 @@ export async function applyUpdate(
   // A loss said ("500 ka nuksan") is a cost of the bill plus the loss; the bill said here, else the job's own below.
   if (u.loss !== undefined && u.fields.parts_cost === null)
     u = { ...u, fields: { ...u.fields, parts_cost: (u.fields.amount ?? 0) + u.loss } };
-  let paymentNote = isPaymentNote(u);
+  // "fan 500 me 100 discount": a discount said with its own bill is a new bill of the rest, never a cut on an old job
+  const own = u.discount === undefined ? null : billWithDiscount(req.transcript ?? "", u.discount);
+  if (own !== null && u.discount !== undefined && req.role !== "technician")
+    u = {
+      ...u,
+      discount: undefined,
+      fields: { ...u.fields, amount: own - u.discount, amount_kind: "total", payment: null },
+    };
+  // A bill with an advance ("12000, 6000 advance mila"): the work is still going on
+  if (
+    u.paid_now !== undefined &&
+    u.fields.amount !== null &&
+    u.fields.status === null &&
+    found.kind === "customer" &&
+    /advance|एडवांस/i.test(req.transcript ?? "")
+  )
+    u = { ...u, fields: { ...u.fields, status: "in_progress" } };
+  // Labour or parts said with the money received is a job of its own ("labour 500, parts 300, received 1000"), not a
+  // payment on an old pending job.
+  let paymentNote =
+    isPaymentNote(u) && u.fields.parts_cost === null && !LABOUR.test(req.transcript ?? "");
   const costOnly = isCostOnly(u);
   // A payment for an old job (design 5.4, P1 item 5): a shop's entry with no active job takes its newest completed
   // job and never asks question 25; a solo customer's newest job with payment pending. Else the usual rules.
@@ -923,6 +990,7 @@ export async function applyUpdate(
     );
     const jobs: JobSummary[] = [];
     const names: string[] = [];
+    const heardName = found.new_name;
     for (const name of near) {
       const entry = entries.find((e) => e.customer === name);
       const newest =
@@ -935,7 +1003,13 @@ export async function applyUpdate(
     if (jobs.length > 0)
       return {
         ...question(reply.didYouMean(names[0] as string, names[1] ?? null), [
-          ...jobs.map((j) => pickJob(j, req.transcript)),
+          // a yes saves what was said as a new job for the name meant, never on that customer's old job
+          ...jobs.map((j, i) => {
+            const text = withName(req.transcript ?? "", heardName, names[i] as string);
+            return text === req.transcript
+              ? pickJob(j, req.transcript)
+              : { title: names[i] as string, subtitle: "New job", text, create: true as const };
+          }),
           makeNew([found.new_name], req.transcript),
         ]),
         change: null,
@@ -2444,6 +2518,78 @@ export async function applySetReceived(
   // money received said another way ("paise mil gaye") still holds the job paid: nothing is half-done, all is undone
   if ((await shop.summary(jobId)).paid !== value) throw badRequest();
   return changed(shop, facts, "received", String(j.paid), String(value), logIds, now, true);
+}
+
+/**
+ * "1000 hi diye", "he paid only 1000" right after a save that took the whole bill as received: the job's money
+ * received becomes `value`. The save's bill line is set aside and written again with `value` as the payment, so
+ * nothing is added to the bill. One undo takes back both. Null: nothing to do here, the sentence goes on.
+ */
+export async function applyOnlyPaid(
+  jobId: number,
+  value: number,
+  req: Req,
+  shop: ShopDb,
+  now: Date,
+): Promise<(Outcome & { change: LastChange | null }) | null> {
+  const facts = await shop.jobFacts(jobId);
+  const j = await shop.summary(jobId);
+  if (!facts || req.role === "technician" || isLocked(facts, req) || value >= j.total) return null;
+  if (value > j.paid) return applySetReceived(jobId, value, req, shop, now);
+  if (facts.customer_id === null) return null;
+  const job = (await shop.historyJobs({ customerId: facts.customer_id })).find(
+    (x) => x.id === jobId,
+  );
+  const row = job?.updates
+    .filter(
+      (x) =>
+        x.payment === "received" &&
+        (x.amount_kind === "charged" || x.amount_kind === "total") &&
+        x.amount !== null,
+    )
+    .at(-1);
+  if (!row || row.amount === null) return null;
+  const set = await shop.setField(
+    "update",
+    row.id,
+    "deleted_at",
+    now.toISOString(),
+    req.userId,
+    now,
+  );
+  const redo = emptyUnderstood("update_job");
+  Object.assign(redo.fields, {
+    amount: row.amount,
+    amount_kind: row.amount_kind,
+    work_done: row.work_done,
+    diagnosis: row.diagnosis,
+    needs: row.needs,
+    status: row.status,
+  });
+  redo.paid_now = value;
+  redo.translations = row.translations;
+  const out = await applyUpdate(
+    redo,
+    { kind: "job", job_id: jobId, chosen_by: "named" },
+    req,
+    [],
+    shop,
+    now,
+  );
+  if (out.card.kind !== "saved" || !out.change) {
+    await shop.setField("update", row.id, "deleted_at", null, req.userId, now);
+    await shop.recompute(jobId);
+    return null;
+  }
+  const first: LastChange = {
+    kind: "badlav",
+    job_ids: [jobId],
+    update_id: row.id,
+    at: now.toISOString(),
+    made_job: false,
+    log_ids: [set.logId],
+  };
+  return { ...out, change: await joinChanges(first, out.change, shop, jobId) };
 }
 
 /**

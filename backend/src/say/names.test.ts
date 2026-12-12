@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nameKey, normDeva, sameLoose, sameStrict, toLatin } from "./names.ts";
+import { nameKey, nearNames, normDeva, sameLoose, sameStrict, toLatin } from "./names.ts";
 
 test("nameKey drops honorifics, spaces and case", () => {
   for (const s of ["Sharma ji", "sharma", "SHARMA JI "]) assert.equal(nameKey(s), "sharma");
@@ -127,4 +127,13 @@ test("sameStrict: a name in Devanagari is the same customer typed in Latin, eith
     assert.equal(sameStrict(said, latin(name)), false, `${said} / ${name}`);
   assert.equal(sameStrict("Rathod ji", { name: "Rathi ji", spoken: "राठी जी" }), false);
   assert.equal(sameStrict("Sinha", { name: "Singh", spoken: "सिंह" }), false);
+});
+
+test("near names: true near-misses ask, clearly different names do not", () => {
+  assert.deepEqual(nearNames("Shalma", ["Sharma", "Jain"]), ["Sharma"]);
+  assert.deepEqual(nearNames("Mehtaa", ["Mehta"]), ["Mehta"]);
+  assert.deepEqual(nearNames("Rana", ["Rane"]), ["Rane"]);
+  // Singh and Jain share a coarse sound, but their first letters differ: a new customer, not "Did you mean Jain ji?"
+  assert.deepEqual(nearNames("सिंह", ["Jain", "Sharma"]), []);
+  assert.deepEqual(nearNames("Singh", ["Jain"]), []);
 });

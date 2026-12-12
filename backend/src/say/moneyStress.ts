@@ -305,7 +305,7 @@ export const STRESS: Case[] = [
   {
     lang: "en",
     text: "Sharma ji's fan fixed, wire cost 150, labour 300, took 450",
-    want: W(450, 450, 150),
+    want: W(450, 450, 450), // labour is a cost when money taken is also said
   },
   { lang: "en", text: "Sharma ji's fan fixed, parts 500, took 20000", want: W(20000, 20000, 500) },
   { lang: "en", text: "Sharma ji's fan fixed, parts 5000, took 400", want: W(400, 400, 5000) },

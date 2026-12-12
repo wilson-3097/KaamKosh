@@ -16,6 +16,7 @@ import {
   DISCOUNT,
   FULL_PAID,
   findPhrase,
+  HALF_PAID,
   matchAt,
   PENDING,
   type Phrase,
@@ -38,6 +39,8 @@ export type Said = {
   each: boolean;
   /** "400, nahi nahi 450": the 400 is taken back. */
   retracted: boolean;
+  /** "labour 600", "mazdoori 600": the speaker's labour. */
+  labour?: boolean;
   start: number;
   end: number;
 };
@@ -139,7 +142,7 @@ const BEFORE: [Role, Phrase[]][] = [
   [
     "due",
     phrases(
-      "baaki, baki, balance, remaining, pending, due, rest, the rest, udhaar, udhar",
+      "baaki, baki, balance, remaining, pending, due, rest, the rest, owes, owe, owed, udhaar, udhar",
       "बाकी, बाक़ी, बचा, उधार, बैलेंस, பேலன்ஸ், ಬ್ಯಾಲೆನ್ಸ್, ব্যালেন্স, ಬಾಕಿ, বাকি, பாக்கி, மீதி",
     ),
   ],
@@ -338,6 +341,11 @@ export function moneySaid(
       label: afterLabel(tokens, n.end, clause) ?? lab.at(-1)?.text ?? "",
       each: matchAt(tokens, n.end, EACH) > 0,
       retracted: (backAfter && !notAfterNext(tokens, n.end, next?.start)) || notBefore,
+      ...(lead === "line" &&
+      !["charge", "charged", "charges"].includes(tokens[n.end]?.norm ?? "") &&
+      [1, 2].some((d) => LABOUR_WORD.test(tokens[n.start - d]?.norm ?? ""))
+        ? { labour: true }
+        : {}),
       start: n.start,
       end: n.end,
     };
@@ -413,6 +421,8 @@ export function moneySaid(
   return out;
 }
 
+const LABOUR_WORD = /^(labou?r|mazdoori|majdoori|majduri|majdoor|mazdoor|मज़दूरी|मजदूरी|लेबर)$/iu;
+
 export type CueReading = {
   bill: number;
   received: number;
@@ -422,8 +432,12 @@ export type CueReading = {
 
 /** The money as the role words alone give it, when every amount has exactly one place and the sums hold; else null. */
 export function cueReading(said: Said[]): CueReading | null {
-  const live = said.filter((s) => !s.retracted);
+  let live = said.filter((s) => !s.retracted);
   if (live.length === 0) return null;
+  // "labour 600, saman 900, 1500 liye": labour is a cost when a bill or money received is also said (alone it is the
+  // income, a line of the bill, below)
+  if (live.some((s) => s.role === "bill" || s.role === "received" || s.role === "advance"))
+    live = live.map((s) => (s.role === "line" && s.labour === true ? { ...s, role: "cost" } : s));
   const of = (r: Role | null) => live.filter((s) => s.role === r);
   const one = (l: Said[]) =>
     new Set(l.map((s) => s.value)).size <= 1 ? (l[0]?.value ?? null) : undefined;
@@ -437,7 +451,7 @@ export function cueReading(said: Said[]): CueReading | null {
   // a loss said is the readers' (the cost is worked out from the job's bill)
   if (of("loss").length > 0) return null;
   const costs = of("cost").map((s, i) => ({
-    description: s.label || `item ${i + 1}`,
+    description: s.label || (s.labour ? "labour" : `item ${i + 1}`),
     amount: s.value,
   }));
   // the bill's lines: prices said as such ("uske 2200", "1550 ka kaam", "labour 600") and item amounts with no role
@@ -707,6 +721,28 @@ export function readingsOf(said: Said[], who: string, work: string): MoneyReadin
   // the item amounts (with any priced tasks) make the bill or the money taken: they are the bill's lines, as always
   if ([anchor.value, bills[0]?.value].some((v) => v === bareSum || v === bareSum + costSum))
     return [];
+  // "fan 400, mixer 250, 2500 lunga": item prices that fall short of the one bill said, with no money taken, are what
+  // the things cost him; they cannot be lines of that bill
+  if (
+    costs.length === 0 &&
+    bills.length === 1 &&
+    got.length === 0 &&
+    bare.length >= 2 &&
+    bareSum < anchor.value
+  )
+    return [];
+  // "fan 1200, parts 700, MCB 450, parts 250, unhone 900 diye": prices with their costs and no bill said: the prices
+  // are the bill's lines, and the money taken is part of it
+  if (
+    costs.length >= 2 &&
+    bills.length === 0 &&
+    bare.length >= 2 &&
+    got.length === 1 &&
+    got[0]?.role === "received" &&
+    got[0].value < bareSum &&
+    costSum < bareSum
+  )
+    return [];
   const asCost = costs.map((s, i) => ({ description: label(s, i), amount: s.value }));
   const bareRows = bare.map((s, i) => ({ description: label(s, i), amount: s.value }));
   // "TV repair 1000, fan 500, advance 300": an advance is a part of the items' bill
@@ -718,9 +754,10 @@ export function readingsOf(said: Said[], who: string, work: string): MoneyReadin
   )
     return [];
   // "1.2 lakh ka solar panel lagaya, 50000 advance mila": one thing's price and a part of it paid
+  // (an advance said beside a cost: "inverter 12000, battery 9000 laga, 6000 advance mila")
   if (
     bare.length === 1 &&
-    costs.length === 0 &&
+    (costs.length === 0 || got[0]?.role === "advance") &&
     bills.length === 0 &&
     got[0] &&
     bare[0] &&
@@ -921,7 +958,13 @@ function guardRaw(
     (out.cost_items !== undefined && sum(out.cost_items) === v) ||
     [...sums].some((a) => values.has(v - a) || values.has(v + a));
   const unplaced = values.size >= 2 && [...values].some((v) => !used.has(v));
-  if (unplaced || !madeOf(amount) || !madeOf(f.parts_cost) || !madeOf(paid)) {
+  // "1200, aadhe mile": half the bill is a sum no one said, but its words were
+  const halfPaid =
+    paid !== undefined &&
+    amount !== null &&
+    paid === Math.floor(amount / 2) &&
+    findPhrase(tokenize(text).tokens, HALF_PAID) !== null;
+  if (unplaced || !madeOf(amount) || !madeOf(f.parts_cost) || (!madeOf(paid) && !halfPaid)) {
     clear();
     // the readers left an amount out, or used one not said: the role words, when they settle it, give the reading
     if (cue && !twoNames(text)) {

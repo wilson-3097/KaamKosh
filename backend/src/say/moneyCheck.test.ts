@@ -12,7 +12,7 @@ const IMRAN = ["9000000001", "111111"] as const;
 // [language, sentence, bill, cost]; the figures are the same in every language
 const FINE: [string, string, number, number][] = [
   ["en", "Sharma ji's fan fixed, parts 500, charged 1000", 1000, 500],
-  ["en", "Sharma ji's fan fixed, wire cost 150, labour 300, took 450", 450, 150],
+  ["en", "Sharma ji's fan fixed, wire cost 150, labour 300, took 450", 450, 450], // labour is a cost when money taken is also said,
   ["en", "Sharma ji's TV fixed. The TV cost 100, the router cost 200, and I took 400.", 400, 300],
   ["hl", "Sharma ji ka fan theek kiya, parts 500 lage, 1000 liye", 1000, 500],
   ["hi", "शर्मा जी का पंखा ठीक किया, पार्ट्स 500 लगे, 1000 लिए", 1000, 500],

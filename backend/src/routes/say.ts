@@ -14,6 +14,7 @@ import {
   MAX_TEXT_CHARS,
   SPEECH_LANGS,
   type SpeechLang,
+  STT_MAX_KEYTERMS,
 } from "../config.ts";
 import { ApiException, badRequest, textOk } from "../errors.ts";
 import { countModel, countSpeech, modeFor } from "../mode.ts";
@@ -112,6 +113,26 @@ function plain(
   return receipt ? { ...res, receipt } : res;
 }
 
+const TRADE_TERMS = [
+  "baaki",
+  "udhaar",
+  "hazaar",
+  "saadhe",
+  "dedh",
+  "dhai",
+  "MCB",
+  "inverter",
+  "geyser",
+  "wiring",
+  "mazdoori",
+  "advance",
+  "saman",
+  "parts",
+  "labour",
+  "discount",
+  "pending",
+];
+
 /** The shop's names for the speech service: members first, then customers and vehicles, most recent first. */
 async function keyTerms(shop: ShopDb): Promise<string[]> {
   const [members, entries] = await Promise.all([shop.members(), shop.entries()]);
@@ -119,7 +140,7 @@ async function keyTerms(shop: ShopDb): Promise<string[]> {
   const hard = entries
     .filter((e) => e.customer_aliases.length > 0 || e.vehicle_aliases.length > 0)
     .flatMap((e) => [e.customer, e.vehicle]);
-  return [
+  const names = [
     ...new Set(
       [
         ...hard,
@@ -127,7 +148,9 @@ async function keyTerms(shop: ShopDb): Promise<string[]> {
         ...entries.flatMap((e) => [e.customer, e.vehicle]),
       ].filter((x): x is string => typeof x === "string"),
     ),
-  ].slice(0, 200);
+  ];
+  // the trade and money words go after the names, inside the speech service's limit
+  return [...names.slice(0, STT_MAX_KEYTERMS - TRADE_TERMS.length), ...TRADE_TERMS];
 }
 
 /** The entry of the open job page, for the model. */
@@ -470,21 +493,24 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
         await commitPending(deps, auth.sessionId);
       }
       // The conversation this sentence goes on with (say/carry.ts): Home and Jobs only, a job page keeps its own.
-      input.carry =
+      [input.carry, input.focus] = await Promise.all([
         input.screen !== "job" && !inWindow
-          ? await carryFor(deps.db, auth.sessionId, deps.now(), fields.prev_turn)
-          : null;
-      // Who a pronoun or a bare follow-up is about (say/focus.ts): read once, so a held save commits the same way.
-      input.focus =
+          ? carryFor(deps.db, auth.sessionId, deps.now(), fields.prev_turn)
+          : null,
+        // Who a pronoun or a bare follow-up is about (say/focus.ts): read once, so a held save commits the same way.
         input.jobId === null && !input.create && !inWindow
-          ? await readFocus(deps.db, shop, auth.sessionId, deps.now())
-          : null;
+          ? readFocus(deps.db, shop, auth.sessionId, deps.now())
+          : null,
+      ]);
       let understood: Understood | null = null;
       if (mode.nlu === "model" && !inWindow && !input.declined && fastRule(input.text) === null) {
         // only an undo or a correction counts in the window, and the rules read both
-        const page = input.jobId === null ? null : await shop.jobFacts(input.jobId);
+        const [page, ctx, openJob] = await Promise.all([
+          input.jobId === null ? null : shop.jobFacts(input.jobId),
+          buildCtx(shop, input.jobId !== null),
+          input.jobId === null ? null : openJobFacts(shop, input.jobId),
+        ]);
         if (input.jobId === null || page) {
-          const ctx = await buildCtx(shop, input.jobId !== null);
           // the rules read the words as decide() reads them: number words, Devanagari and speech slips made plain
           const plain = moneyWords(devaEnglish(input.text));
           const rules = parse(plain, ctx);
@@ -499,7 +525,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
                 role: auth.role,
                 today: istDay(deps.now()),
                 pageEntry: pageEntry(page),
-                openJob: input.jobId === null ? null : await openJobFacts(shop, input.jobId),
+                openJob,
                 ...(input.carry && {
                   earlier: input.carry.texts.filter((t) => t !== input.text),
                   asked: input.carry.asked,
@@ -509,6 +535,7 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
               deps,
             );
             timing.nlu = Math.round(performance.now() - started);
+            req.log.info({ nlu: { ms: timing.nlu, why: m.why, via: m.via } }, "model understood");
             understood = m.u === null ? null : withRulesFill(m.u, rules, plain);
             // Only an answered call counts. A provider that refused us is switched off inside llm.ts.
             if (m.why === "ok") await countModel(deps.db, auth.userId, deps.now());

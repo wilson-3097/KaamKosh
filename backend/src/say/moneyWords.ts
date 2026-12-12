@@ -108,6 +108,27 @@ const slips = (text: string) =>
     NUMBER_WORDS.has(w.toLowerCase()) || TWICE_MEANT.has(w.toLowerCase()) ? m : w,
   );
 
+// "400 each", "400 per fan", "400 ke hisaab se", "400 ka rate": a price for one piece
+const RATE_EACH =
+  /(?<![\d,.])(\d[\d,]*)(\s*(?:rs|rupees|rupaye|rupaiye|₹))?\s+(?:each|per\s+[a-z]+|har\s+ek|ek\s+ka|ke\s+hisaab\s+se|ke\s+hisab\s+se|ke\s+rate\s+se)(?![\p{L}])/giu;
+const COUNT_WORD: Record<string, number> = {
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  do: 2,
+  teen: 3,
+  char: 4,
+  paanch: 5,
+};
+// a count of two to forty-nine pieces: a number followed by the thing counted, not by money
+const COUNT_BEFORE =
+  /(?<![\d,.₹])\b([2-9]|[1-4]\d|two|three|four|five|six|seven|eight|nine|do|teen|char|paanch)\s+(?!(?:rs|rupees|rupaye|rupaiye|liye|mile|baaki|sau|hazaar|hazar|lakh|hundred|thousand)\b)[A-Za-z\u0900-\u097F]/g;
+
 export function moneyWords(text: string): string {
   let out = wordsToDigits(
     // "he paid eight hundred fifty four hundred is pending": two amounts, each with its own hundred
@@ -127,6 +148,32 @@ export function moneyWords(text: string): string {
   )
     // a recogniser's split hundreds: "2 00", "2,00" (no Indian grouping ends in two digits) are 200
     .replace(/(?<![\d,.])([1-9])(?:\s|,)(00|000)(?![\d,])/g, "$1$2")
+    // "4 50 liye": a lone digit and a two-digit number the recogniser split are one amount (450), only where a money
+    // word or the end of the clause follows
+    .replace(
+      /(?<![\d,.])([1-9])\s([1-9]\d)(?![\d,])(?=\s*(?:rs\b|rupees|rupaye|rupaiye|₹|liye|liya|diye|diya|mile|mila|le\s+liye)|\s*[,.;]|\s*$)/giu,
+      "$1$2",
+    )
+    // "2 fans at 400 each", "2 fan lagaye, 400 per fan": the count before the rate, times the rate, is the amount
+    .replace(RATE_EACH, (m, rate: string, rs: string | undefined, at: number, whole: string) => {
+      const count = [...whole.slice(0, at).matchAll(COUNT_BEFORE)].at(-1);
+      const n = count ? Number(count[1]) || COUNT_WORD[(count[1] ?? "").toLowerCase()] : undefined;
+      return n ? `${n * Number(rate.replace(/,/g, ""))}${rs ?? ""}` : m;
+    })
+    // "800, 700 nahi": a number said and then taken back at the end of the sentence goes
+    .replace(
+      /(\d[\d,]*)(\s*(?:rs|rupees|rupaye)?)\s*,\s*\d[\d,]*\s*(?:rs|rupees|rupaye)?\s+(?:nahi|nahin|nhi)\s*[.!]?\s*$/i,
+      "$1$2",
+    )
+    // "200, cash received, plus 100 for the plug": an extra amount said with "plus ... for" adds to the first
+    .replace(
+      /(?<![\d,.])(\d{2,6})((?:\s*,?\s*(?:cash|upi|online|received|paid|rs|rupees)){0,3}),\s*plus\s+(?:rs\s*)?(\d{2,6})(\s+for\b[^,.\d]*)/gi,
+      (_, a: string, mid: string, b: string, rest: string) =>
+        `${Number(a) + Number(b)}${mid}, and${rest}`,
+    )
+    // "liye hazaar", "diye hazaar": a bare thousand said after the verb is 1000
+    .replace(/\b(liye|liya|diye|diya|mile|mila)\s+(?:hazaar|hazar|hajaar)\b/gi, "$1 1000")
+    .replace(/(लिए|लिये|लिया|दिए|दिये|दिया|मिले|मिला)\s+(?:हज़ार|हजार)(?![\p{L}\p{M}])/gu, "$1 1000")
     // "1k taken", "250 rupees taken": money taken
     .replace(/(\d[\d,]*k?)(\s*(?:rs|rupees|rupaye)?)\s+taken\b/gi, "$1$2 liye")
     // the dot of "Rs. 300" is an abbreviation's, not the end of a sentence

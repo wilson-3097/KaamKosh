@@ -37,7 +37,7 @@ const WORDS: [number, string, string][] = [
   [22, "baais, baaees, bais", "बाईस"],
   [23, "teis, teees", "तेईस"],
   [24, "chaubis, chaubees", "चौबीस"],
-  [25, "pachchis, pacchis, pachis, pachees", "पच्चीस"],
+  [25, "pachchis, pacchis, pachis, pachees, pachchees, pachhis, pachchhis", "पच्चीस"],
   [26, "chhabbis, chabbis", "छब्बीस"],
   [27, "sattais, sattaees", "सत्ताईस"],
   [28, "atthais, atthaees, atthaais", "अट्ठाईस, अठाईस"],
@@ -385,6 +385,8 @@ function readTerm(toks: Tok[], i: number): Term | null {
     // "saath" is 60 and also "with" ("ke saath", "saath hi", "saath mein"). It is a number only where one can stand: a
     // currency mark or word follows, a unit follows ("saath hazaar"), or a unit comes before it ("ek sau saath").
     if (t.norm === "saath" || t.norm === "sath") {
+      // "saath sau": no one says sixty hundred; a recogniser heard "saat sau" (700)
+      if (at(k + 1)?.norm === "sau" || at(k + 1)?.norm === "सौ") return 7;
       const near = (x: Tok | undefined) =>
         x !== undefined && (UNIT.has(x.norm) || RUPEES.has(x.norm));
       if (

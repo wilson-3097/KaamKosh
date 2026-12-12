@@ -40,7 +40,11 @@ export type OpenQuestion = {
   }[];
 };
 
-export type Answer = { job_id: number; text?: string } | { create: true } | "yes" | "no";
+export type Answer =
+  | { job_id: number; text?: string }
+  | { create: true; text?: string }
+  | "yes"
+  | "no";
 
 type Choice = Extract<Card, { kind: "question" }>["choices"][number];
 export function questionOf(
@@ -61,7 +65,7 @@ export function questionOf(
         (x): x is string => !!x,
       ),
       plate: c.job?.plate_last4 ?? null,
-      ...(c.says && { says: c.says, text: c.text }),
+      ...((c.says || c.create) && { ...(c.says && { says: c.says }), text: c.text }),
     })),
   };
 }
@@ -80,7 +84,7 @@ const pick = (c: OpenQuestion["choices"][number] | undefined): Answer | null =>
     ? null
     : c.job_id !== undefined
       ? { job_id: c.job_id, ...(c.text !== undefined && c.says && { text: c.text }) }
-      : { create: true };
+      : { create: true, ...(c.text !== undefined && { text: c.text }) };
 
 // "haan, set kar do": what is said around the choice's own words
 const ANSWER_FILLER = new Set([

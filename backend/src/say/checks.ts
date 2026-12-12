@@ -3,7 +3,7 @@
 // with P1 item 3 (plan decision 13), so it is never returned here.
 
 import { MAX_TRANSLATION_CHARS } from "../config.ts";
-import { NEGATIONS } from "./lexicon.ts";
+import { findPhrase, HALF_PAID, NEGATIONS, PENDING } from "./lexicon.ts";
 import { guardMoney } from "./moneyGuard.ts";
 import { forms, indicScript, nameKey, sameLoose, sameStrict, sound } from "./names.ts";
 import { findNumbers, tokenize } from "./numbers.ts";
@@ -16,6 +16,11 @@ import {
   TEXT_KEYS,
   type Understood,
 } from "./types.ts";
+
+const PENDING_CUE = /\b(kal|parso|tomorrow|later|udhaar|udhar|baad)\b|कल|बाद|उधार/iu;
+/** The sentence says the money is still to come (a pending word, or "kal", "later"). */
+const saysPending = (text: string) =>
+  findPhrase(tokenize(text).tokens, PENDING) !== null || PENDING_CUE.test(text);
 
 const TEXT_FIELDS = ["complaint", "diagnosis", "work_done", "needs"] as const;
 
@@ -130,6 +135,13 @@ export function check(
     f.amount !== null &&
     out.paid_now <= f.amount &&
     was(out.paid_now);
+  // "barah sau, aadhe mile": half of the bill said is the money received
+  const halfPaid =
+    out.paid_now !== undefined &&
+    f.amount !== null &&
+    out.paid_now === Math.floor(f.amount / 2) &&
+    found0.includes(f.amount) &&
+    findPhrase(tokenize(text).tokens, HALF_PAID) !== null;
   // "bache 1500 de diye" is an incremental payment on the active job; there is no new bill to use for the split
   // arithmetic. Keep the amount as paid_now so the job-page context can apply it safely.
   const remainingPayment =
@@ -143,7 +155,8 @@ export function check(
     !split &&
     !advance &&
     !coherent &&
-    !itemsPaid
+    !itemsPaid &&
+    !halfPaid
   )
     delete out.paid_now;
   if (out.discount !== undefined && !found0.includes(out.discount) && !was(out.discount))
@@ -182,7 +195,11 @@ export function check(
   }
 
   f.status = agree(f.status, rules.status);
-  f.payment = agree(f.payment, rules.payment);
+  // a model's "pending" stands when the rules read no payment word and the sentence has a pending cue of its own
+  f.payment =
+    f.payment === "pending" && rules.payment === null && saysPending(text)
+      ? "pending"
+      : agree(f.payment, rules.payment);
   // "charged" is the rules' default, not an opinion: a model's "total" (the bill is set, not added) stays
   if (f.amount !== null)
     f.amount_kind =
@@ -264,7 +281,7 @@ export function check(
     f.payment,
     f.status,
   ].some((v) => v !== null);
-  return something || out.money_ask
+  return something || out.money_ask || out.discount !== undefined || out.paid_now !== undefined
     ? { u: pairsFollow(negativePairs(out, text)), notes }
     : { reject: 19 };
 }

@@ -11,6 +11,7 @@
     "test:coverage": "node --test --experimental-test-coverage",
     "seed:reset": "node --env-file-if-exists=../.env src/seed.ts --reset",
     "accuracy": "node scripts/accuracy/run.ts --n 5000 --out scripts/accuracy/report.quick.md",
+    "acc:e2e": "node scripts/accuracy/e2e.ts",
     "accuracy:full": "node scripts/accuracy/run.ts --n 500000",
     "stt:stream:check": "node --env-file-if-exists=../.env scripts/stt-stream-check.ts",
     "demo:check": "node scripts/demo/check.ts",

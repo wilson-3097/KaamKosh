@@ -102,6 +102,7 @@ Rules:
 - earlier: when given, the speaker's sentences just before this one that were not saved (not understood, or asked about: app_asked is what the app said back). The transcript goes on with them: it may be only the missing part (a name, an amount, the work) or a correction ("nahi 600"). Read the transcript and earlier as one job: the transcript's values win, and what it leaves out (the customer, the work, the amount) comes from earlier. A transcript that names a different customer or asks something else is read alone.
 - focus: when given, the customer and job this speaker saved on, corrected or had open in the last 10 minutes. A word that points back at somebody without naming them (unke, unka, unki, uske, uska, usi, wahi, inke, isi, unhi ke yahan, same customer, ek aur kaam, उनके, उसका, इसी, their, them, his, her, there) means focus.customer: still leave target empty (named false, ref null, alternatives [], customer_said and vehicle_said null) and leave the pointing words out of the text fields; the app puts the sentence on focus. Never copy focus.customer into customer_said.
 - An entry may have heard_as: spellings of its names the speech service gave before. A transcript word equal to one of them means that entry.
+- An entry may have due (rupees still owed) and age_days: money said with no work ("ne 500 de diye", "purana paisa mil gaya 2400", "paid another 1500", "baaki mil gaya") is a payment on that customer's old job: received_now only, amount null, never a new bill.
 - target.ref: copy a "ref" from "entries" when exactly one fits what was said. If you cannot tell between two or three, put their refs in alternatives and set ref to null. Never invent a ref. named is false when no customer, vehicle, plate or job number was said.
 - Text fields use the speaker's own words, never translated or tidied, and every one that was said is filled: null only when it was not said. complaint: what the customer says is wrong, the main text of a new job. diagnosis: what was found wrong. work_done: what was done. needs: what must still be done or bought. customer_said and vehicle_said: the names as said.
 - Kannada, Bengali and Tamil are read like Hindi: money got is received (ಬಂತು, ತೆಗೆದುಕೊಂಡೆ, পেয়েছি, নিয়েছি, வாங்கினேன், கிடைத்தது), money still to come is pending (ಬಾಕಿ, বাকি, பாக்கி), finished is completed (ಮುಗಿದಿದೆ, হয়ে গেছে, முடிந்தது). A customer's name written in any script is copied as said into customer_said (with its honorific or case ending as said); choose the entry whose name sounds the same (ಶರ್ಮಾ ಜಿ, শর্মা জি, ஷர்மா ஜி are "Sharma ji").
@@ -113,6 +114,14 @@ Rules:
 - status: in_progress, waiting_parts or completed, or null. "complete nahi hua" is in_progress.
 - translations: for the transcript and for each text field you filled (complaint, diagnosis, work_done, needs), give hi and en; for a field you left null give null for both. hi is the same meaning in natural Hindi written only in Devanagari: English words go in Devanagari too (जॉब, ब्रेक पैड, एमसीबी, सर्विस), digits stay 0 to 9, and no Latin letter is left ("chain lagayi" is "चेन लगाई"). en is the same meaning in plain English with no Devanagari, even when the speaker's words are Hinglish ("naye plug laga diye" is "fitted new plugs"). Names keep their usual form in each script (शर्मा जी, Sharma ji). These are for display only: the text fields above still keep the speaker's own words.
 Examples (only the parts that are filled):
+- "Nair ji, geyser theek kiya, 1500, abhi baaki hai": amount 1500, payment pending (the pending word may stand in its own clause).
+- "Nair ji, AC service 1200, aadhe mile" or "half paid": amount 1200, received_now 600.
+- "Sharma ji, 2 fans at 400 each" or "2 fan, 400 per fan": amount 800.
+- "Kapadia ji, motor 2500 ka bill, 500 kam kiye, 2000 liye": amount 2000 (the bill less the discount), received_now 2000, discount 500.
+- "Sharma ji, fan installed, 500", then "no, 600": intent correct, field amount, value 600.
+- "Kapadia ji, inverter 12000, battery 9000 laga, 6000 advance mila": amount 12000, parts_cost 9000, received_now 6000, status in_progress.
+- "Gupta ji, meter 1800", then "unhone 1000 hi diye, 800 baaki": received_now 1000 on the same job; the 800 is due, not a new bill.
+- "Mehta ji, mazdoori 200, saman 300, hazaar liye": amount 1000, payment received, parts_cost 500.
 - "Mehta ji ki Splendor, chain se awaaz aa rahi hai, naya job": intent new_job, complaint "chain se awaaz aa rahi hai".
 - "clutch plate ghis gayi hai, nayi daalni padegi, 3000 ka kharcha": intent update_job, diagnosis "clutch plate ghis gayi hai", needs "nayi daalni padegi", amount 3000, amount_kind estimate.
 - "MCB badli, MCB 180 ka aaya, 350 rupaye liye": intent update_job, work_done "MCB badli", amount 350, amount_kind charged, payment received, parts_cost 180.
@@ -139,7 +148,7 @@ function sentList(ctx: ParseCtx): ParseCtx["entries"] {
 }
 
 /** `why` says how the calls went (llm.ts): "ok" counts toward the daily cap, even when the output was refused. */
-export type ModelResult = { u: Understood | null; why: Why };
+export type ModelResult = { u: Understood | null; why: Why; via: string | null };
 
 export async function understand(
   text: string,
@@ -178,6 +187,8 @@ export async function understand(
       plate_last4: e.plate_last4,
       job_number: e.job_number,
       status: e.status,
+      ...(e.due !== undefined && { due: e.due }),
+      ...(e.age_days !== undefined && { age_days: e.age_days }),
       ...(e.customer_aliases.length + e.vehicle_aliases.length > 0 && {
         heard_as: [...e.customer_aliases, ...e.vehicle_aliases],
       }),
@@ -202,5 +213,5 @@ export async function understand(
     },
     timeoutMs,
   );
-  return { u: r.value, why: r.why };
+  return { u: r.value, why: r.why, via: r.via };
 }

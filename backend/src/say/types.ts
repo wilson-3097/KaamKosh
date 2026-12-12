@@ -16,6 +16,9 @@ export type RefEntry = {
   plate_last4: string | null;
   job_number: number | null;
   status: JobStatus | null;
+  /** Rupees still owed on the job, and its age in days: told to the model so a payment finds the old job. */
+  due?: number;
+  age_days?: number;
 };
 
 /** entries: every entry of the shop, most recently active first. */

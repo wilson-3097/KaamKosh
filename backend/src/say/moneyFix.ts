@@ -35,7 +35,12 @@ const RECV = w(
 const FILLER = w(
   "ka ke ki ko se ne mein me par pe upar yahan wahan wala wale de ji sahab bhai hisaab paisa paise payment kaam job kar do dena dijiye den hona isme usme woh wo yeh ye it is was baaki baki bacha remaining pending due advance poora pura puri sab saara to ek कर दो देना दीजिए का के की को से ने में पर ऊपर यहाँ यहां वाला वाले जी हिसाब पैसा पैसे पेमेंट काम जॉब बाकी बचा पूरा सब सारा वो यह",
 );
+// "purana paisa", "paid another 1500", "towards the old bill", "cleared the full balance": a payment on the old bill
+const OLD_BILL = w("purana puraana purane old towards another the full balance पुराना पुराने");
+const CLEARED = w("cleared settled clear");
 const VOCAB = new Set([
+  ...OLD_BILL,
+  ...CLEARED,
   ...NEG,
   ...CURRENCY,
   ...COSTW,
@@ -48,7 +53,7 @@ const VOCAB = new Set([
   ...RECV,
   ...FILLER,
 ]);
-const COST_GLUE = w("ka ke ki mein me ko का के की में को");
+const COST_GLUE = w("ka ke ki mein me ko was is का के की में को");
 const NUM = /^\d[\d,]*$/;
 
 /** The words of a sentence in order, figures as "#" with their value on the side. */
@@ -57,6 +62,8 @@ function words(text: string): { t: string[]; n: Map<number, number> } {
     normHeard(moneyWords(devaEnglish(text)))
       .normalize("NFC")
       .toLowerCase()
+      // "2400 mein se 1000 mil gaye": the bill said before "mein se" is not a figure of this sentence
+      .replace(/\d[\d,]*\s+(?:mein|me|में)\s+(?:se|से)\s+(?=\d)/giu, "")
       .match(/\d[\d,]*|[\p{L}\p{M}]+|₹/gu) ?? [];
   const t: string[] = [];
   const n = new Map<number, number>();
@@ -123,7 +130,8 @@ export function readMoneyFix(text: string, names: (string | null)[]): MoneyFix |
   if (!setHard && !addStrong && has(RECV) && !has(COSTW)) return { kind: "pay" };
   const billAt = bills[0];
   const costAt = costs[0];
-  if (billAt === undefined && costAt === undefined) return null;
+  if (billAt === undefined && costAt === undefined)
+    return at.length === 0 && has(CLEARED) ? { kind: "pay" } : null;
   const noun = billAt !== undefined && [1, 2, 3].some((d) => BILLN.has(t[billAt - d] ?? ""));
   const setSoft =
     noun ||

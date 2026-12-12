@@ -774,7 +774,9 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
 
     async entries() {
       const since = new Date(now().getTime() - ACTIVE_HOURS * 3_600_000).toISOString();
-      const rows = await db.query<RefEntry & { activity: string }>(
+      const rows = await db.query<
+        RefEntry & { activity: string; due_sum: number | null; due_since: Date | string | null }
+      >(
         `SELECT 'v' || m.id AS ref, c.name AS customer, c.name_spoken AS customer_spoken, c.place,
                 m.label AS vehicle, m.label_spoken AS vehicle_spoken, c.aliases AS customer_aliases,
                 m.aliases AS vehicle_aliases, m.plate_last4,
@@ -782,7 +784,11 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.machine_id = m.id AND u.deleted_at IS NULL),
                          (SELECT max(j.created_at) FROM job j WHERE j.machine_id = m.id),
-                         '1970-01-01') AS activity
+                         '1970-01-01') AS activity,
+                (SELECT sum(j.total - j.paid)::int FROM job j
+                  WHERE j.machine_id = m.id AND j.deleted_at IS NULL AND j.total > j.paid) AS due_sum,
+                (SELECT min(j.created_at) FROM job j
+                  WHERE j.machine_id = m.id AND j.deleted_at IS NULL AND j.total > j.paid) AS due_since
            FROM machine m
            JOIN customer c ON c.id = m.customer_id AND c.shop_id = m.shop_id
            LEFT JOIN LATERAL (
@@ -796,13 +802,28 @@ export function shopDb(db: Db, shopId: number, now: () => Date): ShopDb {
                 coalesce((SELECT max(u.created_at) FROM job_update u JOIN job j ON j.id = u.job_id
                            WHERE j.customer_id = c.id AND u.deleted_at IS NULL),
                          (SELECT max(j.created_at) FROM job j WHERE j.customer_id = c.id),
-                         '1970-01-01')
+                         '1970-01-01'),
+                (SELECT sum(j.total - j.paid)::int FROM job j
+                  WHERE j.customer_id = c.id AND j.deleted_at IS NULL AND j.total > j.paid),
+                (SELECT min(j.created_at) FROM job j
+                  WHERE j.customer_id = c.id AND j.deleted_at IS NULL AND j.total > j.paid)
            FROM customer c
           WHERE c.shop_id = $1 AND NOT EXISTS (SELECT 1 FROM machine m WHERE m.customer_id = c.id)
          ORDER BY activity DESC, ref`,
         [shopId, since],
       );
-      return rows.map(({ activity: _activity, ...entry }) => entry);
+      // what is still owed and for how long: told to the model, so a payment finds the old job
+      return rows.map(({ activity: _activity, due_sum, due_since, ...entry }) => ({
+        ...entry,
+        ...(due_sum !== null &&
+          due_since !== null && {
+            due: due_sum,
+            age_days: Math.max(
+              0,
+              Math.floor((now().getTime() - new Date(due_since).getTime()) / 86_400_000),
+            ),
+          }),
+      }));
     },
 
     async members() {

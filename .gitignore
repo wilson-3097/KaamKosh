@@ -38,3 +38,4 @@ infra/gcp/deploy.env
 # a stray copy of the deploy settings in the repo root (the real one is infra/gcp/deploy.env)
 /deploy.env
 docs/local/
+backend/scripts/accuracy/out/

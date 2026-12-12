@@ -29,6 +29,7 @@ import { insightAnswer } from "../insights/sayAnswer.ts";
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
+import { istDay } from "../time.ts";
 import { amountSense, type Sense, senseOutcome } from "./amountSense.ts";
 import { type OpenQuestion, questionOf } from "./answer.ts";
 import {
@@ -44,6 +45,7 @@ import {
   applyLastFix,
   applyMine,
   applyNewJob,
+  applyOnlyPaid,
   applyPayment,
   applyRemove,
   applyRemoveUpdate,
@@ -79,6 +81,7 @@ import {
   senseOfJobSpeech,
 } from "./jobVoiceApply.ts";
 import { CORRECTION_START, findPhrase, matchAt, QUESTION_WORDS } from "./lexicon.ts";
+import { readMoneyFix } from "./moneyFix.ts";
 import { askOutcome, COST_CHECK_ASK, costCheck } from "./moneyGuard.ts";
 import { moneyWords } from "./moneyWords.ts";
 import { tokenize } from "./numbers.ts";
@@ -766,6 +769,22 @@ export function reviewOf(
   return { required: reasons.length > 0, reasons };
 }
 
+const oldJobReview = (r: { required: boolean; reasons: string[] }, oldJob: number | null) =>
+  oldJob === null ? r : { required: true, reasons: [...r.reasons, "old_job"] };
+
+/** "purane job 3 par": the read-back of a change to a finished job of another day names that job. */
+function oldJobReadBack(r: SayResponse["reply"], n: number | null): SayResponse["reply"] {
+  if (!r || n === null) return r;
+  return {
+    ...r,
+    hi: `पुराने जॉब ${n} पर: ${r.hi}`,
+    en: `On old job ${n}: ${r.en}`,
+    ...(r.kn !== undefined && { kn: `old job ${n}: ${r.kn}` }),
+    ...(r.bn !== undefined && { bn: `old job ${n}: ${r.bn}` }),
+    ...(r.ta !== undefined && { ta: `old job ${n}: ${r.ta}` }),
+  };
+}
+
 async function hold_(
   deps: Deps,
   auth: Auth,
@@ -779,17 +798,33 @@ async function hold_(
     jobId === null
       ? null
       : (
-          await deps.db.query<{ paid: number | string }>(
-            `SELECT paid FROM job WHERE id = $1 AND shop_id = $2`,
-            [jobId, auth.shopId],
-          )
+          await deps.db.query<{
+            paid: number | string;
+            status: string;
+            completed_at: Date | string | null;
+          }>(`SELECT paid, status, completed_at FROM job WHERE id = $1 AND shop_id = $2`, [
+            jobId,
+            auth.shopId,
+          ])
         )[0];
+  // A change to a completed job from another day is the person's to confirm, and the read-back names the job.
+  const oldJob =
+    res.card?.kind === "saved" &&
+    !res.card.is_new &&
+    prior?.status === "completed" &&
+    prior.completed_at !== null &&
+    istDay(new Date(prior.completed_at)) !== istDay(deps.now())
+      ? res.card.job.number
+      : null;
   const held: SayResponse = {
     ...res,
-    reply: REMOVALS.includes(res.intent) ? removeReadBack(res.reply) : readBack(res.reply),
+    reply: oldJobReadBack(
+      REMOVALS.includes(res.intent) ? removeReadBack(res.reply) : readBack(res.reply),
+      oldJob,
+    ),
     card: res.card && "can_undo" in res.card ? { ...res.card, can_undo: false } : res.card,
     held: { id, commit_after_ms: HELD_COMMIT_MS },
-    review: reviewOf(res, input, prior ? Number(prior.paid) : null),
+    review: oldJobReview(reviewOf(res, input, prior ? Number(prior.paid) : null), oldJob),
     ...(res.receipt && { receipt: heldReceipt(res.receipt, id) }),
   };
   // The held row and the claim's response go in together, so a retry that takes the claim over never meets a
@@ -1562,7 +1597,19 @@ async function decide(
     if (moved) return moved;
   }
   // Step 6: understand.
-  let u = given ?? parse(input.text, ctx);
+  // "no, 600" is said like "nahi 600": the correction of the save just made
+  // "Gupta ji ke yahan, sorry, Mehta ji ke yahan fan lagaya 500": what follows the slip is the sentence
+  let u =
+    given ??
+    parse(
+      input.text
+        .replace(/^\s*(?:no|actually)(?=[\s,.!]+\d)/i, "nahi") // "actually 750" is a correction, "actually Mehta ji" is not
+        .replace(
+          /^.*?(?<![\p{L}])(?:sorry|i mean|matlab)(?![\p{L}])[\s,.]*(?=\S{3})(?!(?:₹|rs\.?\s*)?\d)/iu,
+          "",
+        ), // "sorry 750" stays: a correction
+      ctx,
+    );
   // An open job: its own customer said any way, or nobody, is that job; never "Which job?" (openJob.ts)
   if (pageJobId !== null && !input.create && !choice) {
     const page = await shop.jobFacts(pageJobId);
@@ -1932,6 +1979,23 @@ async function decide(
   // alone is (design 5.4).
   const lastJobId = last?.kind !== "confirm" ? last?.job_ids[0] : undefined;
   const cf = checked.u.fields;
+  // "unhone 1000 hi diye, 800 baaki" / "he paid only 1000" right after a save: that job's money received is exactly
+  // that, never another charge or payment on top.
+  const onlyPaid = checked.u.paid_now ?? (cf.payment === "received" ? cf.amount : null);
+  if (
+    checked.u.intent === "update_job" &&
+    pageJobId === null &&
+    lastJobId !== undefined &&
+    onlyPaid !== null &&
+    ONLY_PAID.test(checkText) &&
+    [cf.diagnosis, cf.work_done, cf.needs, cf.status].every((v) => v === null || v === "hi") &&
+    // nobody named, or the customer of that job ("unhone" is read as the customer just touched)
+    (checked.u.target.ref === null ||
+      checked.u.target.ref === `c${(await shop.jobFacts(lastJobId))?.customer_id}`)
+  ) {
+    const out = await applyOnlyPaid(lastJobId, onlyPaid, req, shop, now);
+    if (out?.card.kind === "saved") return saved("correct", out);
+  }
   if (
     checked.u.intent === "update_job" &&
     pageJobId === null &&
@@ -1963,7 +2027,11 @@ async function decide(
     checked.u.intent === "update_job"
   ) {
     const f = checked.u.fields;
-    if (onFocus || [f.complaint, f.diagnosis, f.work_done, f.needs].every((v) => v === null))
+    if (
+      onFocus ||
+      ADDS_TO.test(input.text) ||
+      [f.complaint, f.diagnosis, f.work_done, f.needs].every((v) => v === null)
+    )
       recent = focus.job_id;
     else {
       const job = await shop.jobFacts(focus.job_id);
@@ -2004,7 +2072,24 @@ async function decide(
       found.customer_id === null
         ? found.new_name !== null
         : (await shop.todayJobOf(found.customer_id)) === null;
-    if (f.work_done !== null && f.status === null && isNew && (moneyless || twoBare))
+    // "cleared the full balance" is a payment on the old bill (moneyFix.ts), not work
+    const sayFix = readMoneyFix(checkText, [checked.u.target.customer_said]);
+    const clears = sayFix?.kind === "pay";
+    // an amount said but not understood: no job with a bill of 0 is made, the amount is asked for first
+    const dropped =
+      checked.notes.includes("amount_dropped") &&
+      sayFix === null &&
+      f.amount === null &&
+      f.parts_cost === null &&
+      checked.u.paid_now === undefined &&
+      f.payment === null;
+    if (
+      f.work_done !== null &&
+      f.status === null &&
+      isNew &&
+      !clears &&
+      (moneyless || twoBare || dropped)
+    )
       return {
         intent: "update_job",
         outcome: {
@@ -2030,6 +2115,10 @@ async function decide(
   }
   return done;
 }
+
+// "aur 200 ka switch bhi lagaya": more work for the same visit
+const ADDS_TO = /(?<![\p{L}])(?:bhi|aur|also)(?![\p{L}])|भी|और/iu;
+const ONLY_PAID = /(?<![\p{L}])(?:hi|only|sirf|bas)(?![\p{L}])|ही|सिर्फ़?/iu;
 
 // "motor theek kiya 500 600": two figures with nothing but a space or a comma between them
 const SIDE_BY_SIDE = /(?<![\d,.])\d+\s+\d+(?![\d,.])/u;
