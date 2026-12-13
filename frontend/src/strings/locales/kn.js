@@ -955,6 +955,9 @@ export default {
   "m.voice.permission.body":
     "ಟೈಪ್ ಮಾಡುವ ಬದಲು ಕೆಲಸವನ್ನು ಹೇಳಲು. ನೀವು ಒತ್ತಿದ ಮೇಲೆ ಮಾತ್ರ ಕೇಳುತ್ತದೆ, ಕೇಳುತ್ತಿರುವಾಗ ಪರದೆಯಲ್ಲಿ ತೋರಿಸುತ್ತದೆ.",
   "m.voice.permission.note": "ಮುಂದೆ ನಿಮ್ಮ ಬ್ರೌಸರ್ ಕೇಳುತ್ತದೆ.",
+  "m.voice.permission.waitTitle": "ಬ್ರೌಸರ್‌ನಲ್ಲಿ Allow ಒತ್ತಿ",
+  "m.voice.permission.waitBody": "ಪರದೆಯ ಮೇಲ್ಭಾಗದಲ್ಲಿ ಬ್ರೌಸರ್ ಮೈಕ್ ಕೇಳುತ್ತಿದೆ. “Allow” ಒತ್ತಿ. ಕಾಣುತ್ತಿಲ್ಲವೇ? ವಿಳಾಸ ಪಟ್ಟಿಯಲ್ಲಿನ ಮೈಕ್ ಚಿಹ್ನೆಯನ್ನು ಒತ್ತಿ.",
+  "m.voice.permission.waiting": "ಕಾಯುತ್ತಿದೆ…",
   "m.voice.permission.allow": "ಮೈಕ್ ಆನ್ ಮಾಡಿ",
   "m.voice.permission.typeInstead": "ಟೈಪ್ ಮಾಡಿ",
   "m.voice.listening": "ಕೇಳುತ್ತಿದ್ದೇನೆ",

@@ -955,6 +955,9 @@ export default {
   "m.voice.permission.body":
     "লেখার বদলে কাজ বলতে পারবেন বলে। আপনি ট্যাপ করার পরেই শোনে, শোনার সময় পর্দায় সবসময় দেখায়।",
   "m.voice.permission.note": "এরপর আপনার ব্রাউজার জিজ্ঞেস করবে।",
+  "m.voice.permission.waitTitle": "ব্রাউজারে Allow চাপুন",
+  "m.voice.permission.waitBody": "স্ক্রিনের উপরে ব্রাউজার মাইক চাইছে। “Allow” চাপুন। দেখতে পাচ্ছেন না? অ্যাড্রেস বারের মাইক চিহ্নে চাপুন।",
+  "m.voice.permission.waiting": "অপেক্ষা…",
   "m.voice.permission.allow": "মাইক চালু করুন",
   "m.voice.permission.typeInstead": "লিখুন",
   "m.voice.listening": "শুনছি",

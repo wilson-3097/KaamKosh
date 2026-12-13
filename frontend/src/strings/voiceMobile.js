@@ -9,6 +9,10 @@ export default {
     "m.voice.permission.note": "अब browser पूछेगा।",
     "m.voice.permission.allow": "Mic चालू करें",
     "m.voice.permission.typeInstead": "लिखें",
+    "m.voice.permission.waitTitle": "Browser में Allow दबाइए",
+    "m.voice.permission.waitBody":
+      "ऊपर browser ने mic के लिए पूछा है। “Allow” दबाइए। नहीं दिख रहा? Address bar में mic के निशान पर tap करें।",
+    "m.voice.permission.waiting": "इंतज़ार…",
     "m.voice.listening": "सुन रहा है",
     "m.voice.listening.left": "{n} सेकंड बाकी · 30 पर अपने-आप रुकेगा",
     "m.voice.listening.stop": "Recording रोकें",
@@ -26,6 +30,10 @@ export default {
     "m.voice.permission.note": "Your browser will ask next.",
     "m.voice.permission.allow": "Allow mic",
     "m.voice.permission.typeInstead": "Type instead",
+    "m.voice.permission.waitTitle": "Tap Allow in your browser",
+    "m.voice.permission.waitBody":
+      "Your browser is asking for the mic at the top of the screen. Tap “Allow”. Don't see it? Tap the mic icon in the address bar.",
+    "m.voice.permission.waiting": "Waiting…",
     "m.voice.listening": "Listening",
     "m.voice.listening.left": "{n} seconds left · stops by itself at 30",
     "m.voice.listening.stop": "Stop recording",

@@ -964,6 +964,9 @@ export default {
   "m.voice.permission.body":
     "தட்டச்சுக்குப் பதிலாக வேலையைச் சொல்ல. நீங்கள் தட்டிய பிறகே கேட்கும், கேட்கும்போது திரையில் எப்போதும் காட்டும்.",
   "m.voice.permission.note": "அடுத்து உங்கள் பிரௌசர் கேட்கும்.",
+  "m.voice.permission.waitTitle": "பிரௌசரில் Allow அழுத்துங்கள்",
+  "m.voice.permission.waitBody": "திரையின் மேலே பிரௌசர் மைக் அனுமதி கேட்கிறது. “Allow” அழுத்துங்கள். தெரியவில்லையா? முகவரிப் பட்டியில் உள்ள மைக் குறியைத் தட்டுங்கள்.",
+  "m.voice.permission.waiting": "காத்திருக்கிறது…",
   "m.voice.permission.allow": "மைக்கை இயக்குங்கள்",
   "m.voice.permission.typeInstead": "தட்டச்சு செய்யுங்கள்",
   "m.voice.listening": "கேட்கிறேன்",

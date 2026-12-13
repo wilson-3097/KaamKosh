@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { Modal } from "@/components/ts/Modal.jsx";
 import { DARK_VARS } from "@/components/ts/w/dark/Panel.jsx";
@@ -64,6 +64,16 @@ export default function MicPermissionDialog() {
   const host = useColumnHost();
   const open = voice.phase === "permission";
   const typing = useRef(false);
+  // After Allow the browser's own prompt is up (often a small chip by the address bar): say so, or it looks stuck.
+  const [clicked, setAsked] = useState(false);
+  const asked = clicked || Boolean(voice.micWaiting);
+  useEffect(() => {
+    if (!open) setAsked(false);
+  }, [open]);
+  function allow() {
+    setAsked(true);
+    voice.allowMic();
+  }
 
   function typeInstead() {
     typing.current = true;
@@ -92,17 +102,19 @@ export default function MicPermissionDialog() {
           <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={1.75} />
         </span>
         <h2 id={TITLE_ID} style={TITLE}>
-          {t("w.voice.mic.title")}
+          {t(asked ? "m.voice.permission.waitTitle" : "w.voice.mic.title")}
         </h2>
-        <p style={BODY}>{t("w.voice.mic.body")}</p>
+        <p style={BODY} aria-live="polite">
+          {t(asked ? "m.voice.permission.waitBody" : "w.voice.mic.body")}
+        </p>
         <div style={ROW}>
           <button type="button" style={BTN_48} onClick={typeInstead}>
             <Icon name="keyboard" size={18} stroke="currentColor" strokeWidth={2} />
             {t("w.voice.mic.type")}
           </button>
-          <button type="button" style={GO_48} onClick={voice.allowMic}>
+          <button type="button" style={GO_48} onClick={allow} disabled={asked} aria-busy={asked}>
             <Icon name="mic" size={18} stroke="currentColor" strokeWidth={2} />
-            {t("w.voice.mic.allow")}
+            {t(asked ? "m.voice.permission.waiting" : "w.voice.mic.allow")}
           </button>
         </div>
       </div>

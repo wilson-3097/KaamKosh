@@ -312,6 +312,8 @@ export function VoiceProvider({
   const [wakeLive, setWakeLive] = useState(false); // the wake listener is really listening
   const [wakeHeard, setWakeHeard] = useState(""); // the last words the wake listener heard, shown small so a mishearing is seen
   const [dockCount, setDockCount] = useState(0);
+  // The browser's own mic prompt is up (often only a small chip): the explainer says "tap Allow in your browser".
+  const [micWaiting, setMicWaiting] = useState(false);
   // The signed-in shells (web and phone) that are on screen: hands-free listens on every screen, with or without a dock.
   const [shellCount, setShellCount] = useState(0);
   // The Ask box (or another recorder of its own) holds the microphone: the wake listener stands aside.
@@ -1205,6 +1207,11 @@ export function VoiceProvider({
       dispatch({ type: "permission" });
       return;
     }
+    // Asked before but the browser will ask again: show the waiting screen until the mic opens (listen replaces it).
+    if (permission === "prompt") {
+      dispatch({ type: "permission" });
+      setMicWaiting(true);
+    }
     open(undefined, { tap: true });
   }, [open, blockMic, unlock]);
 
@@ -1232,8 +1239,13 @@ export function VoiceProvider({
       caller.onAllow?.();
       return;
     }
+    setMicWaiting(true);
     open(undefined, { tap: true });
   }, [open, unlock]);
+  // The waiting flag ends with the explainer.
+  useEffect(() => {
+    if (state.phase !== "permission") setMicWaiting(false);
+  }, [state.phase]);
 
   // True while the explainer was asked for by a caller that has its own text box (the Ask page).
   const canTypeInstead = useCallback(() => Boolean(explainFor.current?.onType), []);
@@ -2336,6 +2348,7 @@ export function VoiceProvider({
       allowMic,
       explainMic,
       canTypeInstead,
+      micWaiting,
       typeInstead,
       openTyping,
       closeTyping,
@@ -2348,6 +2361,7 @@ export function VoiceProvider({
       stopSpeaking: stopVoice,
     }),
     [
+      micWaiting,
       handsAvailable,
       handsOn,
       handsMode,

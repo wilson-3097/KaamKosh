@@ -23,15 +23,24 @@ export default function PermissionSheet({
   onAllow,
   onClose,
   onType,
+  waiting = false,
 }: {
   onAllow: () => void;
   onClose: () => void;
   onType?: () => void;
+  waiting?: boolean;
 }) {
   const t0 = useT();
   const t = (key: string) => t0(key, {});
   // Opens with the same reveal as the voice screen; reduced motion starts open.
   const [open, setOpen] = useState(prefersReduced());
+  // After Allow the browser's own prompt is up (often a small chip): say so, or the screen looks stuck.
+  const [clicked, setAsked] = useState(false);
+  const asked = clicked || waiting;
+  const allow = () => {
+    setAsked(true);
+    onAllow();
+  };
   useEffect(() => {
     const id = requestAnimationFrame(() => setOpen(true));
     return () => cancelAnimationFrame(id);
@@ -51,10 +60,12 @@ export default function PermissionSheet({
           </span>
         </div>
         <h2 id={TITLE_ID} style={TITLE}>
-          {t("m.voice.permission.title")}
+          {t(asked ? "m.voice.permission.waitTitle" : "m.voice.permission.title")}
         </h2>
-        <p style={BODY}>{t("m.voice.permission.body")}</p>
-        <p style={NOTE}>{t("m.voice.permission.note")}</p>
+        <p style={BODY} aria-live="polite">
+          {t(asked ? "m.voice.permission.waitBody" : "m.voice.permission.body")}
+        </p>
+        {asked ? null : <p style={NOTE}>{t("m.voice.permission.note")}</p>}
       </div>
       <div className="kkp-foot">
         <div className="kkp-btns" data-on={open ? "true" : "false"}>
@@ -62,9 +73,9 @@ export default function PermissionSheet({
             <Ic name={onType ? "keyboard" : "x"} size={18} strokeWidth={2} />
             {onType ? t("m.voice.permission.typeInstead") : t("install.no")}
           </button>
-          <button type="button" className="kkp-vb go" onClick={onAllow}>
+          <button type="button" className="kkp-vb go" onClick={allow} disabled={asked} aria-busy={asked}>
             <Ic name="mic" size={18} strokeWidth={2} />
-            {t("m.voice.permission.allow")}
+            {t(asked ? "m.voice.permission.waiting" : "m.voice.permission.allow")}
           </button>
         </div>
       </div>

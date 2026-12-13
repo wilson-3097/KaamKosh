@@ -89,6 +89,7 @@ export default function VoiceOverlay() {
           onAllow={voice.allowMic}
           onClose={() => closeSurface(voice)}
           onType={voice.canTypeInstead?.() ? voice.typeInstead : undefined}
+          waiting={Boolean(voice.micWaiting)}
         />
       </Modal>
     </>
