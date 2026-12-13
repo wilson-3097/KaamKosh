@@ -125,7 +125,8 @@ export function readMoneyFix(text: string, names: (string | null)[]): MoneyFix |
   const kar = / kar (?:do|dena|dijiye|den) | कर (?:दो|देना|दीजिए|दीजिये) /.test(padded);
   const addStrong = has(ADD_STRONG) || padded.includes(" upar se ") || padded.includes(" ऊपर से ");
   const addWeak = has(ADD_WEAK);
-  const setHard = retracted.size > 0 || has(SET_HARD);
+  // a sentence that opens with "nahi" corrects the figure said before it ("nahi nahi 900 liye, 300 parts ke the")
+  const setHard = retracted.size > 0 || has(SET_HARD) || NEG.has(t[0] ?? "");
   // a lone figure before a retracted one is the old bill ("7500 nahi 2000"): never read as received
   if (!setHard && !addStrong && has(RECV) && !has(COSTW)) return { kind: "pay" };
   const billAt = bills[0];

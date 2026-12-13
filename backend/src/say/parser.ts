@@ -152,7 +152,9 @@ const KNOWN_WORDS: Phrase[][] = [
   COST_BEFORE,
 ];
 // A clause left with only these (and status phrases) carries no text
-const NO_TEXT: Phrase[][] = [LEFTOVER_WORDS, CONNECTORS, HONORIFICS];
+// "no, he paid 1000" and "he paid 2000 today": the "no" and the day are not work (a lone one would ask "For Fernandes ji?")
+const SPOKEN_ASIDE = phrases("no, today");
+const NO_TEXT: Phrase[][] = [LEFTOVER_WORDS, CONNECTORS, HONORIFICS, SPOKEN_ASIDE];
 
 const longest = (tokens: Tok[], i: number, lists: Phrase[][]) =>
   Math.max(0, ...lists.map((list) => matchAt(tokens, i, list)));
@@ -1900,7 +1902,9 @@ function read(raw: string, ctx: ParseCtx) {
       (roles.paid < roles.bill || (both && roles.priceNums.length === 0));
     split = part
       ? { paid: roles.paid as number, due: (roles.bill as number) - (roles.paid as number) }
-      : null;
+      : half // "3000 ka kaam kiya, aadha mila": the roles name no payment, the half stands
+        ? split
+        : null;
     // a part payment keeps the older readers' payment word for the checks (saidFacts); parse() clears it with the split
     if (!part && roles.paid !== null)
       pay = {

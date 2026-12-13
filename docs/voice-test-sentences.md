@@ -101,6 +101,50 @@ Run in this order on a fresh seed. Imran first, then Raju, then Meena.
 | M-9 who owes | Meena | Kiska paisa baaki hai? | किसका पैसा बाकी है |
 | M-9 who owes (Jobs mic) | Meena | Kiska paisa baaki hai? | किसका पैसा बाकी है |
 
+## 7. Gemini batch (13 Dec 2026, checked by `LLM_ORDER=gemini npm run acc:e2e`)
+
+New customers, Imran, fresh seed. "Did you mean" rows: tap the new-customer choice.
+
+### Simple
+
+| Say | Expected |
+|---|---|
+| Arora ji ka switch board badla, 350 liye | Bill 350, paid 350 |
+| Kapoor ji ke yahan geyser theek kiya, 900 baaki | Bill 900, due 900 |
+| Changed the MCB at Sethi ji's house, got 450 | Bill 450, paid 450 |
+| ग्रोवर जी का कूलर ठीक किया, छह सौ मिले | Bill 600, paid 600 |
+| Ghosh ji ka motor rewinding kiya, do hazaar paanch sau liye | Bill 2500, paid 2500 |
+| Sinha ji ka AC service kiya, 1200 payment done | Did you mean Singh ji? Tap new: bill 1200, paid 1200 |
+| Pandey ji ka pankha theek kiya, 500 kal dega | Bill 500, due 500 |
+| नेगी जी का इन्वर्टर ठीक किया, 1800 उधार | Bill 1800, due 1800 |
+| Bhosle ji, ceiling fan installed, 700, he'll pay tomorrow | Bill 700, due 700 |
+
+### Complex
+
+| Say | Expected |
+|---|---|
+| Mishra ji ke yahan wiring ki, saman 1200 ka laga, mazdoori 800, 2000 mile | Bill 2000, paid 2000, cost 2000 (labour counts as cost when a received amount is said) |
+| Yadav ji inverter battery replaced, battery cost 4000, charged 5500, got 3000, rest next week | Bill 5500, paid 3000, due 2500, cost 4000 |
+| Chauhan ji ke yahan fan 300, light 150, switch 50, sab mil gaye | Bill 500, paid 500 |
+| भल्ला जी के यहाँ गीज़र लगाया, पार्ट्स 1500, बिल 2500, 1000 मिले बाकी बाद में | Bill 2500, paid 1000, due 1500, cost 1500 |
+| Ahuja ji ke ghar poori wiring ka kaam shuru kiya, 5000 advance liya | Paid 5000, in progress |
+| Bajaj ji ka 3000 ka kaam kiya, aadha mila | Bill 3000, paid 1500, due 1500 |
+| Goyal ji, installed 4 lights at 250 each, paid in full | Bill 1000, paid 1000 |
+| Rawat ji ka MCB aur 2 socket lagaye, 650 ka bill, 400 mile, 250 baaki | Bill 650, paid 400, due 250 |
+| Shetty ji ke office mein 6 tube light lagayi aur 2 fan regulator, total 1500, payment baad mein | Did you mean Sethi ji? Tap new: bill 1500, due 1500 |
+| Mathur ji ka bill 1500 tha, 100 kam kiye, 1400 mile | Bill 1400, paid 1400 |
+
+### Corrections, follow-ups, "he/unhone"
+
+| Say | Then say | Expected |
+|---|---|---|
+| Ansari ji ka pump theek kiya, 700 liye | nahi nahi 900 liye, 300 parts ke the (while it reads back) | Bill 900, paid 900, cost 300 |
+| Fernandes ji fridge repair, 1500 pending | no, he paid 1000, 500 pending (while it reads back) | Bill 1500, paid 1000, due 500 |
+| Fixed the doorbell at Lobo ji's place | 250 | Asks amount, then bill 250, paid 250 |
+| कामत जी के यहाँ मोटर ठीक की | आठ सौ मिले | Asks amount, then Kamat ji, bill 800 |
+| Bedi ji ka geyser lagaya, 2000 ka bill, 1000 mile (tap new on Did you mean) | unhone baaki 1000 bhi de diye | One job, bill 2000, paid 2000 |
+| Rewired the hall for Saini ji, 3000 bill, 3000 pending (tap new on Did you mean) | he paid 2000 today | One job, bill 3000, paid 2000, due 1000 |
+
 The automated sets behind these checks (hundreds of rows, all five languages): `backend/src/say/paidDefault.test.ts`, `updateCorpus.test.ts`, `contextCarry.test.ts`, `setVsAdd.test.ts`.
 
 Known gap: a bare "hazaar" ("liye hazaar") is not yet read as 1000; say "ek hazaar".
