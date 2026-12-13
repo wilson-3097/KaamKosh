@@ -93,6 +93,8 @@ const BUSY_TRIES = 10;
 // The server refuses a recording over this many bytes (MAX_AUDIO_BYTES of @/api).
 const MAX_CLIP_BYTES = 800000;
 const HOLD_TICK_MS = 200;
+const HEARD_PAUSE_MS = 1500; // after the last word heard while a read-back waits
+const HEARD_PAUSE_MAX_MS = 6000; // one read-back is never held longer than this by speech
 const SERVER_SWEEP_MS = 20000;
 const HOLD_BLOCKED_MAX_MS = 7000; // of that, a refused line ("Tap to hear") may use this much
 const HOLD_VOICE_MAX_MS = 45000; // the countdown stands still for the read-back this long at most; past 15 s the server is asked to keep the draft (it sweeps at 20 s)
@@ -1488,6 +1490,9 @@ export function VoiceProvider({
   const holdBlocked = useRef(false);
   // The heard-text editor is open: the countdown stands still until it closes.
   const editingHeard = useRef(false);
+  // A spoken yes, no or change that has begun: the countdown waits for its last word, for HEARD_PAUSE_MAX_MS at most.
+  const heardUntil = useRef(0);
+  const heardSince = useRef(0);
   const editId = useRef(null); // the read-back Edit was pressed on
   const heldId = state.held?.id;
   const heldStatus = state.held?.status;
@@ -1498,6 +1503,8 @@ export function VoiceProvider({
   useEffect(() => {
     voiceHeldMs.current = 0;
     pausedMs.current = 0;
+    heardUntil.current = 0;
+    heardSince.current = 0;
     setEditAsked(false);
   }, [heldId]);
   useEffect(() => {
@@ -1517,7 +1524,7 @@ export function VoiceProvider({
       dispatch({
         type: "holdTick",
         now: Date.now(),
-        paused: editingHeard.current || voicePause,
+        paused: editingHeard.current || voicePause || heardUntil.current > Date.now(),
       });
     }, HOLD_TICK_MS);
     return () => clearInterval(timer);
@@ -1927,7 +1934,16 @@ export function VoiceProvider({
           setFirstStart(false);
           setWakeLive(true);
         },
-        onHeard: (text) => setWakeHeard(text.slice(-70)),
+        onHeard: (text) => {
+          setWakeHeard(text.slice(-70));
+          // While a read-back waits, words being heard hold its countdown: a "nahi" begun in time is never cut off.
+          if (handsMode === "cancel" && text.trim()) {
+            const at = Date.now();
+            if (!heardSince.current) heardSince.current = at;
+            if (at - heardSince.current < HEARD_PAUSE_MAX_MS)
+              heardUntil.current = at + HEARD_PAUSE_MS;
+          }
+        },
         // Felt the instant the phrase is matched, so the wait that follows is not dead air.
         onMatch: () => {
           navigator.vibrate?.(60);

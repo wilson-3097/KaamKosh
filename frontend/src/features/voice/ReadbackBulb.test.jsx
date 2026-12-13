@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import ReadbackBulb from "./ReadbackBulb.jsx";
 
-const NAME = "Say 'haan' to save now, 'nahi' to cancel. It saves by itself in 5 s.";
+const NAME = "Say 'haan' to save now, 'nahi' to cancel. It saves by itself in 2.5 s.";
 const readback = () =>
   render(
     <LanguageProvider initial="en">
