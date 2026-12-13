@@ -15,6 +15,7 @@ import type {
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
 import { MAX_ID } from "../config.ts";
+import type { Db } from "../db.ts";
 import { ApiException, badRequest, notAllowed, notFound, textOk } from "../errors.ts";
 import { addDays, istDay } from "../time.ts";
 import type { Auth, AuthHook } from "./auth.ts";
@@ -78,6 +79,163 @@ type PostRow = {
   customer: string | null;
 };
 
+/** The area's rates, each with the caller's own latest price for it (parts bought, work charged); no price when `withMoney` is false. */
+export async function ratesOf(
+  q: Db,
+  shopId: number,
+  withMoney: boolean,
+): Promise<{ parts: CommunityRate[]; labour: CommunityRate[] }> {
+  const costs: Line[] = [];
+  const charges: Line[] = [];
+  if (withMoney) {
+    costs.push(
+      ...(await q.query<Line>(
+        `SELECT i.description AS text, i.amount FROM job_item i JOIN job j ON j.id = i.job_id
+           LEFT JOIN job_update u ON u.id = i.update_id
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'cost'
+          ORDER BY coalesce(u.created_at, i.created_at) DESC, i.id DESC`,
+        [shopId],
+      )),
+    );
+    charges.push(
+      ...(await q.query<Line>(
+        `SELECT text, amount FROM (
+           SELECT i.description AS text, i.amount, coalesce(u.created_at, i.created_at) AS at
+             FROM job_item i JOIN job j ON j.id = i.job_id LEFT JOIN job_update u ON u.id = i.update_id
+            WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'charge'
+           UNION ALL
+           SELECT u.work_done, u.amount, u.created_at
+             FROM job_update u JOIN job j ON j.id = u.job_id
+            WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL
+              AND u.amount_kind = 'charged' AND u.work_done IS NOT NULL) x
+          ORDER BY at DESC`,
+        [shopId],
+      )),
+    );
+  }
+  const rateRows = await q.query<{ kind: string; item: string; low: number; high: number }>(
+    "SELECT kind, item, low, high FROM community_rate WHERE area = $1 AND reports >= 3 ORDER BY item",
+    [DEMO_AREA],
+  );
+  return {
+    parts: rateRows.filter((r) => r.kind === "part").map((r) => rateOf(r, yoursOf(r.item, costs))),
+    labour: rateRows
+      .filter((r) => r.kind === "labour")
+      .map((r) => rateOf(r, yoursOf(r.item, charges))),
+  };
+}
+
+/** The caller's own open jobs that are not offered yet: what they can offer. */
+export const openJobsOf = (q: Db, shopId: number) =>
+  q.query<{ job_id: number; work: string; customer: string }>(
+    `SELECT j.id AS job_id, coalesce(c.name, '') AS customer,
+            coalesce((SELECT work_done FROM job_update WHERE job_id = j.id AND work_done IS NOT NULL
+                        AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1),
+                     j.complaint, 'Job ' || j.number) AS work
+       FROM job j LEFT JOIN customer c ON c.id = j.customer_id
+      WHERE j.shop_id = $1 AND j.status <> 'completed' AND j.deleted_at IS NULL
+        AND j.id NOT IN (SELECT job_id FROM community_post WHERE job_id IS NOT NULL)
+      ORDER BY j.number DESC`,
+    [shopId],
+  );
+
+export const ensureMember = (q: Db, userId: number) =>
+  q.query(
+    "INSERT INTO community_member (user_id, area) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
+    [userId, DEMO_AREA],
+  );
+
+/** Free today (`today` an IST day) or not free; the route and the spoken command share it. */
+export async function setFree(q: Db, userId: number, free: boolean, today: string): Promise<void> {
+  await ensureMember(q, userId);
+  await q.query("UPDATE community_member SET free_on = $2::date WHERE user_id = $1", [
+    userId,
+    free ? today : null,
+  ]);
+}
+
+type NewPost = { kind: string; text?: string; price_text?: string; job_id?: number };
+/** Writes one post (kind already checked) with every permission and privacy check; returns its id. */
+export async function addPost(
+  q: Db,
+  auth: { userId: number; shopId: number; role: string },
+  b: NewPost,
+): Promise<number> {
+  let text = (b.text ?? "").trim();
+  const price = b.kind === "part_have" ? (b.price_text ?? "").trim() || null : null;
+  if (text.length > 200 || (price?.length ?? 0) > 40) throw badRequest();
+  await ensureMember(q, auth.userId);
+  const openNow = (
+    await q.query<{ n: number }>(
+      "SELECT count(*) AS n FROM community_post WHERE user_id = $1 AND status = 'open'",
+      [auth.userId],
+    )
+  )[0]?.n;
+  if ((openNow ?? 0) >= 20) throw new ApiException(429, "slow_down"); // at most 20 open posts a member
+  const trade =
+    (await q.query<{ trade: string }>("SELECT trade FROM shop WHERE id = $1", [auth.shopId]))[0]
+      ?.trade ?? null;
+  let jobId: number | null = null;
+  if (b.kind === "job_offer") {
+    if (auth.role === "technician") throw notAllowed();
+    if (typeof b.job_id !== "number" || !Number.isInteger(b.job_id)) throw badRequest();
+    const job = (await openJobsOf(q, auth.shopId)).find((j) => j.job_id === b.job_id); // own shop, open, not offered yet
+    if (!job) throw notFound();
+    text ||= job.work;
+    if (text.length > 200) throw badRequest();
+    const names = (
+      await q.query<{ names: string[] }>(
+        `SELECT array_remove(ARRAY[c.name, c.name_spoken] || c.aliases, NULL) AS names
+           FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.id = $1`,
+        [job.job_id],
+      )
+    )[0]?.names;
+    if ((names ?? []).some((n) => n !== "" && text.toLowerCase().includes(n.toLowerCase())))
+      throw badRequest();
+    jobId = job.job_id;
+  } else if (text === "") throw badRequest();
+  try {
+    return (
+      await q.query<{ id: number }>(
+        `INSERT INTO community_post (user_id, kind, text, price_text, trade, job_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [auth.userId, b.kind, textOk(text), price, trade && cap(trade), jobId],
+      )
+    )[0]?.id as number;
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") throw taken(); // the same job offered twice at once
+    throw err;
+  }
+}
+
+/** A manager or solo owner takes an open offer; 403 for a technician or their own offer, 404 none, 409 already taken. */
+export async function takePost(
+  q: Db,
+  auth: { userId: number; role: string },
+  id: number,
+): Promise<void> {
+  if (auth.role === "technician") throw notAllowed();
+  await ensureMember(q, auth.userId);
+  const won = await q.query(
+    `UPDATE community_post SET status = 'taken', taker_user_id = $2
+      WHERE id = $1 AND kind = 'job_offer' AND status = 'open' AND user_id <> $2
+        AND NOT EXISTS (SELECT 1 FROM job WHERE id = community_post.job_id AND deleted_at IS NOT NULL)
+      RETURNING id`,
+    [id, auth.userId],
+  );
+  if (won.length === 1) return;
+  const p = (
+    await q.query<{ user_id: number }>(
+      `SELECT p.user_id FROM community_post p LEFT JOIN job j ON j.id = p.job_id
+        WHERE p.id = $1 AND p.kind = 'job_offer' AND j.deleted_at IS NULL`,
+      [id],
+    )
+  )[0];
+  if (!p) throw notFound();
+  if (p.user_id === auth.userId) throw notAllowed();
+  throw taken();
+}
+
 export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: AuthHook): void {
   const { db } = deps;
   const opts = { onRequest: authHook };
@@ -88,11 +246,6 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
     if (Number(raw) > MAX_ID) throw notFound();
     return Number(raw);
   };
-  const ensureMember = (userId: number) =>
-    db.query(
-      "INSERT INTO community_member (user_id, area) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING",
-      [userId, DEMO_AREA],
-    );
 
   async function build(auth: Auth): Promise<Community> {
     const me = auth.userId;
@@ -127,47 +280,7 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
     }
     const person = (id: number) => people.get(id) as CommunityPerson;
 
-    // Money: never for a technician (they see no amounts anywhere in the app).
-    const costs: Line[] = [];
-    const charges: Line[] = [];
-    if (!tech) {
-      costs.push(
-        ...(await db.query<Line>(
-          `SELECT i.description AS text, i.amount FROM job_item i JOIN job j ON j.id = i.job_id
-             LEFT JOIN job_update u ON u.id = i.update_id
-            WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'cost'
-            ORDER BY coalesce(u.created_at, i.created_at) DESC, i.id DESC`,
-          [auth.shopId],
-        )),
-      );
-      charges.push(
-        ...(await db.query<Line>(
-          `SELECT text, amount FROM (
-             SELECT i.description AS text, i.amount, coalesce(u.created_at, i.created_at) AS at
-               FROM job_item i JOIN job j ON j.id = i.job_id LEFT JOIN job_update u ON u.id = i.update_id
-              WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'charge'
-             UNION ALL
-             SELECT u.work_done, u.amount, u.created_at
-               FROM job_update u JOIN job j ON j.id = u.job_id
-              WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL
-                AND u.amount_kind = 'charged' AND u.work_done IS NOT NULL) x
-            ORDER BY at DESC`,
-          [auth.shopId],
-        )),
-      );
-    }
-    const rateRows = await db.query<{ kind: string; item: string; low: number; high: number }>(
-      "SELECT kind, item, low, high FROM community_rate WHERE area = $1 AND reports >= 3 ORDER BY item",
-      [DEMO_AREA],
-    );
-    const rates = {
-      parts: rateRows
-        .filter((r) => r.kind === "part")
-        .map((r) => rateOf(r, yoursOf(r.item, costs))),
-      labour: rateRows
-        .filter((r) => r.kind === "labour")
-        .map((r) => rateOf(r, yoursOf(r.item, charges))),
-    };
+    const rates = await ratesOf(db, auth.shopId, !tech); // money: never for a technician (they see no amounts anywhere in the app)
 
     const jobsToday =
       (
@@ -248,19 +361,7 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
         mine: p.user_id === me,
       }));
 
-    const openJobs = tech
-      ? []
-      : await db.query<{ job_id: number; work: string; customer: string }>(
-          `SELECT j.id AS job_id, coalesce(c.name, '') AS customer,
-                  coalesce((SELECT work_done FROM job_update WHERE job_id = j.id AND work_done IS NOT NULL
-                              AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1),
-                           j.complaint, 'Job ' || j.number) AS work
-             FROM job j LEFT JOIN customer c ON c.id = j.customer_id
-            WHERE j.shop_id = $1 AND j.status <> 'completed' AND j.deleted_at IS NULL
-              AND j.id NOT IN (SELECT job_id FROM community_post WHERE job_id IS NOT NULL)
-            ORDER BY j.number DESC`,
-          [auth.shopId],
-        );
+    const openJobs = tech ? [] : await openJobsOf(db, auth.shopId);
 
     const mePerson = person(me);
     return {
@@ -288,7 +389,7 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
   }
 
   app.get("/api/community", opts, async (req): Promise<Community> => {
-    await ensureMember(req.auth.userId); // the app shows the visibility notice on this first look
+    await ensureMember(db, req.auth.userId); // the app shows the visibility notice on this first look
     return build(req.auth);
   });
 
@@ -333,18 +434,14 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
   app.post("/api/community/free", opts, async (req) => {
     const b = req.body as { free?: unknown } | undefined;
     if (typeof b?.free !== "boolean") throw badRequest();
-    await ensureMember(req.auth.userId);
-    await db.query("UPDATE community_member SET free_on = $2::date WHERE user_id = $1", [
-      req.auth.userId,
-      b.free ? istDay(deps.now()) : null,
-    ]);
+    await setFree(db, req.auth.userId, b.free, istDay(deps.now()));
     return { free: b.free };
   });
 
   app.post("/api/community/phone", opts, async (req) => {
     const b = req.body as { show?: unknown } | undefined;
     if (typeof b?.show !== "boolean") throw badRequest();
-    await ensureMember(req.auth.userId);
+    await ensureMember(db, req.auth.userId);
     await db.query("UPDATE community_member SET show_phone = $2 WHERE user_id = $1", [
       req.auth.userId,
       b.show,
@@ -359,52 +456,7 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
     if (typeof b.kind !== "string" || !kinds.includes(b.kind)) throw badRequest();
     if (b.text !== undefined && typeof b.text !== "string") throw badRequest();
     if (b.price_text !== undefined && typeof b.price_text !== "string") throw badRequest();
-    let text = (b.text ?? "").trim();
-    const price = b.kind === "part_have" ? (b.price_text ?? "").trim() || null : null;
-    if (text.length > 200 || (price?.length ?? 0) > 40) throw badRequest();
-    await ensureMember(auth.userId);
-    const openNow = (
-      await db.query<{ n: number }>(
-        "SELECT count(*) AS n FROM community_post WHERE user_id = $1 AND status = 'open'",
-        [auth.userId],
-      )
-    )[0]?.n;
-    if ((openNow ?? 0) >= 20) throw new ApiException(429, "slow_down"); // at most 20 open posts a member
-    const trade =
-      (await db.query<{ trade: string }>("SELECT trade FROM shop WHERE id = $1", [auth.shopId]))[0]
-        ?.trade ?? null;
-    let jobId: number | null = null;
-    if (b.kind === "job_offer") {
-      if (auth.role === "technician") throw notAllowed();
-      if (typeof b.job_id !== "number" || !Number.isInteger(b.job_id)) throw badRequest();
-      const job = (await build(auth)).my_open_jobs.find((j) => j.job_id === b.job_id); // own shop, open, not offered yet
-      if (!job) throw notFound();
-      text ||= job.work;
-      if (text.length > 200) throw badRequest();
-      const names = (
-        await db.query<{ names: string[] }>(
-          `SELECT array_remove(ARRAY[c.name, c.name_spoken] || c.aliases, NULL) AS names
-             FROM job j JOIN customer c ON c.id = j.customer_id WHERE j.id = $1`,
-          [job.job_id],
-        )
-      )[0]?.names;
-      if ((names ?? []).some((n) => n !== "" && text.toLowerCase().includes(n.toLowerCase())))
-        throw badRequest();
-      jobId = job.job_id;
-    } else if (text === "") throw badRequest();
-    let id: number;
-    try {
-      id = (
-        await db.query<{ id: number }>(
-          `INSERT INTO community_post (user_id, kind, text, price_text, trade, job_id)
-           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [auth.userId, b.kind, textOk(text), price, trade && cap(trade), jobId],
-        )
-      )[0]?.id as number;
-    } catch (err) {
-      if ((err as { code?: string }).code === "23505") throw taken(); // the same job offered twice at once
-      throw err;
-    }
+    const id = await addPost(db, auth, b as NewPost);
     const c = await build(auth);
     return b.kind === "job_offer"
       ? c.my_offers.find((o) => o.id === id)
@@ -415,31 +467,13 @@ export function registerCommunity(app: FastifyInstance, deps: Deps, authHook: Au
 
   app.post("/api/community/posts/:id/take", opts, async (req) => {
     if (req.auth.role === "technician") throw notAllowed();
-    const id = pathId((req.params as { id: string }).id);
-    await ensureMember(req.auth.userId);
-    const won = await db.query(
-      `UPDATE community_post SET status = 'taken', taker_user_id = $2
-        WHERE id = $1 AND kind = 'job_offer' AND status = 'open' AND user_id <> $2
-          AND NOT EXISTS (SELECT 1 FROM job WHERE id = community_post.job_id AND deleted_at IS NOT NULL)
-        RETURNING id`,
-      [id, req.auth.userId],
-    );
-    if (won.length === 1) return { ok: true };
-    const p = (
-      await db.query<{ user_id: number }>(
-        `SELECT p.user_id FROM community_post p LEFT JOIN job j ON j.id = p.job_id
-          WHERE p.id = $1 AND p.kind = 'job_offer' AND j.deleted_at IS NULL`,
-        [id],
-      )
-    )[0];
-    if (!p) throw notFound();
-    if (p.user_id === req.auth.userId) throw notAllowed();
-    throw taken();
+    await takePost(db, req.auth, pathId((req.params as { id: string }).id));
+    return { ok: true };
   });
 
   app.post("/api/community/posts/:id/have", opts, async (req) => {
     const id = pathId((req.params as { id: string }).id);
-    await ensureMember(req.auth.userId);
+    await ensureMember(db, req.auth.userId);
     const p = (
       await db.query<{ user_id: number }>(
         "SELECT user_id FROM community_post WHERE id = $1 AND kind = 'part_ask'",

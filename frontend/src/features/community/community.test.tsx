@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import ActionsCard from "./ActionsCard.tsx";
 import CommunityPage from "./CommunityPage.tsx";
@@ -111,6 +112,19 @@ describe("Community", () => {
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByText(/visible to other/)).toBeNull();
     expect(localStorage.getItem("kk-community-notice")).toBe("1");
+  });
+
+  it("on the phone the voice context is the Community screen, and is cleared on leaving", async () => {
+    const setContext = vi.fn();
+    const { unmount } = show(
+      <VoiceContext.Provider value={{ setContext } as never}>
+        <CommunityPage />
+      </VoiceContext.Provider>,
+    );
+    await screen.findByText("MCB 32A");
+    expect(setContext).toHaveBeenCalledWith({ screen: "community", jobId: null });
+    unmount();
+    expect(setContext).toHaveBeenLastCalledWith({ screen: "jobs", jobId: null });
   });
 
   it("takes an open job and offers one of mine", async () => {

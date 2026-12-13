@@ -393,8 +393,8 @@ export type Receipt = {
   } | null;
 };
 
-/** `screen` of POST /api/say: where the sentence was said. Only `job` changes what the server does (it needs `job_id`). */
-export type SayScreen = "jobs" | "job" | "home" | "summary" | "mywork";
+/** `screen` of POST /api/say: where the sentence was said. `job` needs `job_id`; `community` also reads the Community commands (backend/src/say/communityVoice.ts). */
+export type SayScreen = "jobs" | "job" | "home" | "summary" | "mywork" | "community";
 export type SayResponse = {
   mode: Mode;
   transcript: string | null;
@@ -814,7 +814,12 @@ export type AskCommunity =
         diff: number;
       } | null;
     }
-  | { kind: "jobs" | "parts"; rows: AskCommunityRow[] }; // jobs: extra is the day; parts: extra is the price text
+  | { kind: "jobs" | "parts" | "people" | "mine"; rows: AskCommunityRow[] } // jobs: extra is the day; parts: the price text (an ask: none); mine: extra is "waiting" or "taken", by the taker
+  // where the caller's own price is over (parts) or under (labour) the area range
+  | {
+      kind: "over" | "under";
+      rows: { item: string; low: number; high: number; yours: number; diff: number }[];
+    };
 /** POST /api/ask: multipart like /api/say (client_id, and text or the file field audio), or JSON
  * { client_id, text }. Solo and manager only; a technician gets 403 not_allowed. */
 export type AskResponse = {

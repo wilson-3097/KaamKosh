@@ -14,6 +14,7 @@ import type {
   SayScreen,
 } from "@kaamkosh/shared/types";
 import type { Deps } from "../app.ts";
+import { communityAnswer, communityKind } from "../ask/community.ts";
 import {
   FEATURES,
   NAHI_UNDO_MS,
@@ -24,12 +25,13 @@ import {
 } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
-import { communityAnswer, communityKind } from "../ask/community.ts";
 import { hasMeasure as hasMoneyMeasure } from "../insights/askRules.ts";
 import { insightAnswer } from "../insights/sayAnswer.ts";
+import { communityVoice } from "./communityVoice.ts";
 
 /** A question for Ask: about the books (a measure), or about the community (a rate, open jobs, who has a part). */
 const hasMeasure = (text: string): boolean => hasMoneyMeasure(text) || communityKind(text) !== null;
+
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
@@ -1525,6 +1527,16 @@ async function decide(
     return pageJobId !== null
       ? { intent: "unknown", outcome: await otherJobOutcome(pageJobId, shop), last: undefined }
       : otherOne(last, req, shop, q, auth.sessionId, now, trace);
+  // The Community screen reads its own commands and questions first (communityVoice.ts); anything else is a job sentence.
+  if (input.screen === "community" && !window && !choice) {
+    const out = await communityVoice(
+      q,
+      { userId: auth.userId, shopId: auth.shopId, role: auth.role },
+      input.text,
+      istDay(now),
+    );
+    if (out) return { intent: "community", outcome: out, last: undefined };
+  }
   // The money question is kept for a spoken yes/no like the other questions; a yes runs the sentence again as said.
   const askSense = (sense: Sense, intent: string, said?: Line | null): Done => {
     const out = senseOutcome(sense, input.text, pageJobId);

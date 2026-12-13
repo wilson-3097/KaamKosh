@@ -19,6 +19,8 @@ export default {
     "ask.cm.in": "In range",
     "ask.cm.today": "today",
     "ask.cm.tomorrow": "tomorrow",
+    "ask.cm.waiting": "Waiting",
+    "ask.cm.taken": "Taken",
   },
   hi: {
     ...Q,
@@ -34,6 +36,8 @@ export default {
     "ask.cm.in": "रेंज में",
     "ask.cm.today": "आज",
     "ask.cm.tomorrow": "कल",
+    "ask.cm.waiting": "इंतज़ार में",
+    "ask.cm.taken": "ले लिया गया",
   },
   kn: {
     "ask.ex.community.rate.title": "MCB ದರ ಎಷ್ಟು?",
@@ -48,6 +52,8 @@ export default {
     "ask.cm.in": "ವ್ಯಾಪ್ತಿಯಲ್ಲಿ",
     "ask.cm.today": "ಇಂದು",
     "ask.cm.tomorrow": "ನಾಳೆ",
+    "ask.cm.waiting": "ಕಾಯುತ್ತಿದೆ",
+    "ask.cm.taken": "ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ",
   },
   bn: {
     "ask.ex.community.rate.title": "MCB-র দাম কত?",
@@ -62,6 +68,8 @@ export default {
     "ask.cm.in": "সীমার মধ্যে",
     "ask.cm.today": "আজ",
     "ask.cm.tomorrow": "কাল",
+    "ask.cm.waiting": "অপেক্ষায়",
+    "ask.cm.taken": "নেওয়া হয়েছে",
   },
   ta: {
     "ask.ex.community.rate.title": "MCB விலை என்ன?",
@@ -76,5 +84,7 @@ export default {
     "ask.cm.in": "வரம்பிற்குள்",
     "ask.cm.today": "இன்று",
     "ask.cm.tomorrow": "நாளை",
+    "ask.cm.waiting": "காத்திருக்கிறது",
+    "ask.cm.taken": "எடுக்கப்பட்டது",
   },
 };

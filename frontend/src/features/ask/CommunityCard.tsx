@@ -26,7 +26,15 @@ const LINK = {
 };
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
-const TARGET = { rate: "s=rates", jobs: "s=work", parts: "s=parts" } as const;
+const TARGET = {
+  rate: "s=rates",
+  over: "s=rates&r=parts",
+  under: "s=rates&r=labour",
+  jobs: "s=work",
+  mine: "s=work",
+  parts: "s=parts",
+  people: "s=people",
+} as const;
 
 function RateBar({ low, high, yours }: { low: number; high: number; yours: number | null }) {
   const lo = Math.min(low, yours ?? low);
@@ -74,10 +82,12 @@ function Person({
   row,
   day,
   price,
+  taker = true,
 }: {
   row: AskCommunityRow;
   day?: string | null;
   price?: string | null;
+  taker?: boolean;
 }) {
   const t = useT() as Tr;
   return (
@@ -86,7 +96,7 @@ function Person({
         <b>{row.text}</b>
         <br />
         <span style={SUB}>
-          {row.by} · {row.area}
+          {taker ? `${row.by} · ${row.area}` : null}
           {day ? ` · ${day}` : ""}
         </span>
       </span>
@@ -113,6 +123,8 @@ export function CommunityCard({ community, line }: { community: AskCommunity; li
     community.kind === "rate"
       ? `/community?${TARGET.rate}&r=${community.group}`
       : `/community?${TARGET[community.kind]}`;
+  const tag = (extra: string | null) =>
+    extra === "taken" || extra === "waiting" ? t(`ask.cm.${extra}`) : null;
   const r = community.kind === "rate" ? community.rate : null;
   const day = (d: string | null) => (d === "today" || d === "tomorrow" ? t(`ask.cm.${d}`) : d);
   return (
@@ -143,6 +155,34 @@ export function CommunityCard({ community, line }: { community: AskCommunity; li
       {community.kind === "parts"
         ? community.rows.map((row) => (
             <Person key={`${row.by}${row.text}`} row={row} price={row.extra} />
+          ))
+        : null}
+      {community.kind === "people"
+        ? community.rows.map((row) => <Person key={row.by} row={row} />)
+        : null}
+      {community.kind === "mine"
+        ? community.rows.map((row) => (
+            <Person
+              key={`${row.by}${row.text}`}
+              row={row}
+              price={tag(row.extra)}
+              taker={row.by !== ""}
+            />
+          ))
+        : null}
+      {community.kind === "over" || community.kind === "under"
+        ? community.rows.map((row) => (
+            <div key={row.item} style={ROW} data-part="community-row">
+              <span>
+                <b>{row.item}</b>
+                <br />
+                <span style={SUB}>
+                  {money(row.low)}–{money(row.high)} ·{" "}
+                  {t("ask.cm.yours", { amount: money(row.yours) })}
+                </span>
+              </span>
+              <b>{t(`ask.cm.${community.kind}`, { amount: money(row.diff) })}</b>
+            </div>
           ))
         : null}
       <Link to={to} style={LINK}>

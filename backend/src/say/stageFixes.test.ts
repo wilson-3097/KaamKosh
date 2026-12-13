@@ -11,7 +11,10 @@ test("manager: a new job names its customer mid-sentence or with 's", async () =
   const tk = await kit.login("9000000002", "222222");
   for (const [text, who] of [
     ["Raju ko do, Dhingra ji ki Hector, self start nahi ho raha, naya job", "Dhingra ji"],
-    ["New job, Faisal ji's Venue, self start not working, give it to Raju, due tomorrow", "Faisal ji"],
+    [
+      "New job, Faisal ji's Venue, self start not working, give it to Raju, due tomorrow",
+      "Faisal ji",
+    ],
   ] as const) {
     const r = await kit.say(tk, { text, screen: "home" });
     assert.equal(r.card?.kind, "saved", text);

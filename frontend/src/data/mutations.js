@@ -16,6 +16,7 @@ export const SAVED_KEYS = [
   ["customer"],
   KEYS.brief,
   KEYS.today,
+  KEYS.community, // a spoken Community command (free, a post, an offer) changes it
 ];
 
 /** Whether a reply wrote something (a save, an undo, the OK): then the reads are stale. */

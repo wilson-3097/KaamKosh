@@ -1604,8 +1604,22 @@ export function VoiceProvider({
   holdPaused.current = heldWaiting && (readbackBusy || rbState === "blocked");
   holdBlocked.current = rbState === "blocked" && !readbackBusy;
   // While a read-back waits the listener hears a spoken "hata do" or "haan"; at rest it hears the wake phrase.
+  // With hands-free off too, a spoken read-back is listened under: "haan", "nahi" or a change needs no tap. Only after
+  // a spoken turn (the mic is already allowed; a typed turn must never raise a permission prompt).
+  const overReadback =
+    heldWaiting &&
+    !handsActive &&
+    handsAvailable &&
+    signedIn &&
+    pageVisible &&
+    !state.micBlocked &&
+    !micHeldNow &&
+    lastSource.current !== "typed" &&
+    lastSource.current !== "choice";
   const handsMode = !handsActive
-    ? null
+    ? overReadback
+      ? "cancel"
+      : null
     : heldWaiting
       ? "cancel"
       : state.phase === "idle" || state.phase === "reply"
@@ -2045,15 +2059,6 @@ export function VoiceProvider({
             handsFns.current.runHeld("cancel");
             return;
           }
-          if (live.current.engineKind === "recorder" && !onPhone()) {
-            // The browser's words are not trusted, but the read-back stays held: the follow-up listen opens the
-            // recorder (no tap) and the server hears the correction against the draft.
-            followCount.current = 0;
-            followForced.current = true;
-            setFollowNudge((n) => n + 1);
-            rearm();
-            return;
-          }
           const turnContext = live.current.state.context;
           // A sentence the server asked to be checked is never saved by a spoken change: cancel it, then send the change.
           if (heldRef.current?.review) {
@@ -2075,6 +2080,8 @@ export function VoiceProvider({
         },
         onError: async (code, detail) => {
           ended();
+          // Hands-free is off (only a read-back was listened under): the buttons still work, nothing is reported.
+          if (!live.current.handsOn) return;
           if (code === "unsupported") {
             setRecUnsupported(true);
             return;
@@ -2101,6 +2108,8 @@ export function VoiceProvider({
         if (started || !wakeAlive.current) return;
         handle?.stop();
         wakeAlive.current = false;
+        // Hands-free is off (only a read-back was listened under): no hands-free error is shown for it.
+        if (!live.current.handsOn) return;
         if (permission === "prompt") setPermGate("needs");
         else handsFns.current.failed("no_start");
       }, WAKE_START_MS);

@@ -21,6 +21,7 @@ import { countModel, countSpeech, modeFor } from "../mode.ts";
 import { hideMoney } from "../noMoney.ts";
 import { answerOf } from "../say/answer.ts";
 import { carryFor } from "../say/carry.ts";
+import { isCommunityLine } from "../say/communityVoice.ts";
 import { devaEnglish } from "../say/devaEnglish.ts";
 import { fastRule } from "../say/fastRules.ts";
 import { focusBrief, readFocus } from "../say/focus.ts";
@@ -57,7 +58,7 @@ import { switchOff } from "../switches.ts";
 import { istDay } from "../time.ts";
 import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
 
-const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
+const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork", "community"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
 const YES =
   /^(haan|han|ha|haa|ji haan|haan ji|ji|theek hai|thik hai|sahi hai|haan ji sahi hai|haan sahi hai|haan save kar do|haan save karo|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
@@ -510,7 +511,13 @@ export function registerSay(app: FastifyInstance, deps: Deps, authHook: AuthHook
           : null,
       ]);
       let understood: Understood | null = null;
-      if (mode.nlu === "model" && !inWindow && !input.declined && fastRule(input.text) === null) {
+      if (
+        mode.nlu === "model" &&
+        !inWindow &&
+        !input.declined &&
+        fastRule(input.text) === null &&
+        !(input.screen === "community" && isCommunityLine(moneyWords(devaEnglish(input.text))))
+      ) {
         // only an undo or a correction counts in the window, and the rules read both
         const [page, ctx, openJob] = await Promise.all([
           input.jobId === null ? null : shop.jobFacts(input.jobId),

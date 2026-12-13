@@ -1,8 +1,10 @@
 // /community: rates, work, parts, people. Phone: one section at a time behind a sliding switch.
 // Web: all sections as cards in two columns. `?s=` picks the section and `?r=` the rates chip.
-import { type ComponentType, type ReactNode, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { loadFailedKey } from "@/api/errors.js";
+import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
+import VoicePanelJsx from "@/features/voice/web/VoicePanel.jsx";
 import MobileShellJsx from "@/layouts/MobileShell.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import WebShell from "@/layouts/WebShell.jsx";
@@ -15,6 +17,7 @@ const MobileShell = MobileShellJsx as ComponentType<{
   body?: Record<string, string>;
   children?: ReactNode;
 }>;
+const VoicePanel = VoicePanelJsx as ComponentType<{ screen: string }>;
 const NOTICE_KEY = "kk-community-notice";
 const SECTIONS: Section[] = ["rates", "work", "parts", "people"];
 const MOBILE_BODY = { padding: "0 16px 24px", gap: "14px" };
@@ -95,6 +98,20 @@ function Switch({
   );
 }
 
+/** What is said here is read as a Community command or question (the say screen "community"): phone through the tab bar's mic, web through the voice panel. No voice loop (a test): nothing. */
+function CommunityVoice({ wide }: { wide: boolean }) {
+  const voice = useContext(VoiceContext) as {
+    setContext?: (c: { screen: string; jobId: null }) => void;
+  } | null;
+  const setContext = voice?.setContext;
+  useEffect(() => {
+    if (wide || !setContext) return;
+    setContext({ screen: "community", jobId: null });
+    return () => setContext({ screen: "jobs", jobId: null });
+  }, [wide, setContext]);
+  return wide && voice ? <VoicePanel screen="community" /> : null;
+}
+
 function Body({ wide }: { wide: boolean }) {
   const t = useTx();
   const [params, setParams] = useSearchParams();
@@ -162,12 +179,14 @@ function Body({ wide }: { wide: boolean }) {
             {view.parts}
           </div>
           <div className="kk-cm-col">
+            <CommunityVoice wide />
             {data.me.can_offer ? view.work : null}
             {view.people}
           </div>
         </div>
       ) : (
         <>
+          <CommunityVoice wide={false} />
           <Switch sections={sections} at={at} onPick={(s) => set("s", s)} />
           {view[at]}
         </>

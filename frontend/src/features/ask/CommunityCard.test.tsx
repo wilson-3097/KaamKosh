@@ -80,4 +80,40 @@ describe("Ask community cards", () => {
     expect(screen.getByText("Call Ravi Kadam").getAttribute("href")).toBe("tel:9999900002");
     expect(href()).toBe("/community?s=parts");
   });
+
+  it("over and under: the amount beside each item, link to the matching rates", () => {
+    show({
+      kind: "over",
+      rows: [{ item: "Copper wire", low: 1500, high: 1750, yours: 2000, diff: 250 }],
+    });
+    expect(screen.getByText("₹250 over")).toBeTruthy();
+    expect(href()).toBe("/community?s=rates&r=parts");
+    cleanup();
+    show({
+      kind: "under",
+      rows: [{ item: "Fan repair", low: 300, high: 500, yours: 250, diff: 50 }],
+    });
+    expect(screen.getByText("₹50 under")).toBeTruthy();
+    expect(href()).toBe("/community?s=rates&r=labour");
+  });
+
+  it("people: trade and area, link to people; mine: taken and waiting", () => {
+    show({
+      kind: "people",
+      rows: [{ text: "Electrician", by: "Salim Shaikh", area: "Marol", phone: null, extra: null }],
+    });
+    expect(screen.getByText("Salim Shaikh · Marol")).toBeTruthy();
+    expect(href()).toBe("/community?s=people");
+    cleanup();
+    show({
+      kind: "mine",
+      rows: [
+        { text: "Fan fitting", by: "Meena", area: "Andheri East", phone: null, extra: "taken" },
+        { text: "Geyser", by: "", area: "", phone: null, extra: "waiting" },
+      ],
+    });
+    expect(screen.getByText("Taken")).toBeTruthy();
+    expect(screen.getByText("Waiting")).toBeTruthy();
+    expect(href()).toBe("/community?s=work");
+  });
 });

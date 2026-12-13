@@ -94,8 +94,8 @@ export default {
     "w.ask.can.5": "इस महीने और पिछले महीने की तुलना",
     "w.ask.cannot.title": "दायरे से बाहर",
     "w.ask.cannot.1": "सलाह और अंदाज़ा",
-    "w.ask.cannot.2": "बाज़ार के दाम",
-    "w.ask.cannot.3": "किसी और का data",
+    "w.ask.cannot.2": "टैक्स या क़ानूनी सलाह",
+    "w.ask.cannot.3": "किसी और के काम या पैसे",
     // Not drawn: the other measures a figures answer can carry, the stop button, loading, empty
     // thread, the line while an answer is on its way.
     "w.ask.measure.pending": "बाक़ी",
@@ -201,8 +201,8 @@ export default {
     "w.ask.can.5": "This month against last month",
     "w.ask.cannot.title": "Not in scope",
     "w.ask.cannot.1": "Advice and forecasts",
-    "w.ask.cannot.2": "Market prices",
-    "w.ask.cannot.3": "Anyone else’s data",
+    "w.ask.cannot.2": "Tax or legal advice",
+    "w.ask.cannot.3": "Anyone else’s jobs or money",
     "w.ask.measure.pending": "Pending",
     "w.ask.measure.jobs": "Jobs",
     "w.ask.measure.average": "Average",

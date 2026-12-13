@@ -23,7 +23,10 @@ function rowOf(a: Action, t: ReturnType<typeof useTx>): Row | null {
       };
     case "rate_under":
       return {
-        title: t("cm.next.under", { item: a.item ?? "", amount: money(a.diff ?? Math.max(0, (a.low ?? 0) - (a.yours ?? 0))) }),
+        title: t("cm.next.under", {
+          item: a.item ?? "",
+          amount: money(a.diff ?? Math.max(0, (a.low ?? 0) - (a.yours ?? 0))),
+        }),
         sub: t("cm.next.underSub", {
           yours: money(a.yours ?? 0),
           low: money(a.low ?? 0),
