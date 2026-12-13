@@ -5,7 +5,6 @@
 // two recorders run on one stream, half a segment apart, and each starts over when its segment is done. At any moment
 // the older one began between half a segment and a whole segment ago: enough to hold the first word, never much more.
 // `mark()` (the first words were noticed) stops the starting over; `take()` ends the older one and returns its clip.
-import { clipFile } from "@/speech/recorder.js";
 
 const BITS_PER_SECOND = 24000;
 const SEGMENT_MS = 1800;
@@ -13,6 +12,18 @@ const SEGMENT_MS = 1800;
 const MARK_MAX_MS = 9000;
 const STOP_WAIT_MS = 1500;
 const MIME_CHOICES = ["audio/webm;codecs=opus", "audio/mp4"];
+
+// The file name and plain type the API expects (as recorder.js names its clips). Kept here, not imported: this file is
+// loaded with the app, and the recorder is not.
+function clipFile(mime) {
+  const base = String(mime || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (base.includes("mp4") || base.includes("m4a") || base.includes("aac"))
+    return { filename: "speech.m4a", type: "audio/mp4" };
+  return { filename: "speech.webm", type: "audio/webm" };
+}
 
 function pickMime() {
   const supports = window.MediaRecorder?.isTypeSupported;
