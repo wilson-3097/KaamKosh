@@ -196,7 +196,7 @@ export async function connectTest(): Promise<Db> {
 }
 
 const TABLES =
-  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, signup_pending, otp_request';
+  'shop, "user", customer, machine, job, job_update, change_log, session, request_log, usage, chat_message, signup_pending, otp_request, community_member, community_post, community_reply, community_rate';
 
 /** Deletes every row of every table and restarts the ids. Used by the reseed and by tests. */
 export async function clearAll(db: Db): Promise<void> {

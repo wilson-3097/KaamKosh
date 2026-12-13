@@ -8,9 +8,11 @@ import { useSession } from "@/session/index.jsx";
 
 // the words are ask.ex.<kind>.<id>.title and .q
 const SETS = {
-  solo: ["earned", "owed", "profit", "customers"],
-  team: ["earned", "techs", "owed", "profit"],
+  solo: ["solo.earned", "solo.owed", "solo.profit", "solo.customers"],
+  team: ["team.earned", "team.techs", "team.owed", "team.profit"],
 };
+// the Community questions (strings/askCommunity.js), the same for everyone
+const COMMUNITY = ["community.rate", "community.jobs", "community.parts"];
 
 const ROW = { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" };
 // one 44px row that scrolls sideways on the phone (ScrollRow bleeds 16px to the edge)
@@ -65,9 +67,9 @@ export default function Examples({ onPick, busy = false, scroll = false, asked =
   const kind = me?.shop?.kind === "team" ? "team" : "solo";
   const chips = (
     <>
-      {SETS[kind].map((id) => {
-        const question = t(`ask.ex.${kind}.${id}.q`);
-        const title = t(`ask.ex.${kind}.${id}.title`);
+      {[...SETS[kind], ...COMMUNITY].map((id) => {
+        const question = t(`ask.ex.${id}.q`);
+        const title = t(`ask.ex.${id}.title`);
         if (needs?.has(question)) {
           return (
             <span key={id} aria-disabled="true" title={question} style={CHIP_NEEDS}>

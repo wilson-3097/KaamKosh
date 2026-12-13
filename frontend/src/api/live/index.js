@@ -274,6 +274,19 @@ const CALLS = {
   // Public: the page behind a shared link is opened by people who are not signed in.
   passport: async (_ctx, passportToken) =>
     normalizePassport(await request("GET", `/api/passport/${part(passportToken)}`)),
+  community: ({ token }) => request("GET", "/api/community", { token }),
+  communityActions: ({ token }) => request("GET", "/api/community/actions", { token }),
+  communityPerson: ({ token }, userId) =>
+    request("GET", `/api/community/people/${part(userId)}`, { token }),
+  communityFree: ({ token }, body) => request("POST", "/api/community/free", { token, json: body }),
+  communityPhone: ({ token }, body) =>
+    request("POST", "/api/community/phone", { token, json: body }),
+  communityPost: ({ token }, body) =>
+    request("POST", "/api/community/posts", { token, json: body }),
+  communityTake: ({ token }, id) =>
+    request("POST", `/api/community/posts/${part(id)}/take`, { token, json: {} }),
+  communityHave: ({ token }, id) =>
+    request("POST", `/api/community/posts/${part(id)}/have`, { token, json: {} }),
   hisaab: async ({ token }, options) => {
     const { month, from, to } = options ?? {};
     const path =

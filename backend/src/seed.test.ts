@@ -27,12 +27,16 @@ const one = async <T>(sql: string, params: unknown[] = []): Promise<T> => {
 const n = async (sql: string, params: unknown[] = []) => (await one<{ n: number }>(sql, params)).n;
 
 async function teamShops(): Promise<number[]> {
-  const r = await db.query<{ id: number }>("SELECT id FROM shop WHERE kind = 'team' ORDER BY id");
+  const r = await db.query<{ id: number }>(
+    "SELECT id FROM shop WHERE kind = 'team' AND name NOT LIKE '% (sample)' ORDER BY id",
+  );
   assert.equal(r.length, 5, "the loops below would pass with no shop at all");
   return r.map((x) => x.id);
 }
 async function soloShops(): Promise<number[]> {
-  const r = await db.query<{ id: number }>("SELECT id FROM shop WHERE kind = 'solo' ORDER BY id");
+  const r = await db.query<{ id: number }>(
+    "SELECT id FROM shop WHERE kind = 'solo' AND name NOT LIKE '% (sample)' ORDER BY id",
+  );
   assert.equal(r.length, 5, "the loops below would pass with no shop at all");
   return r.map((x) => x.id);
 }
@@ -45,9 +49,9 @@ for (const [label, at] of Object.entries(CLOCKS)) {
     assert.equal(await seedIfEmpty(db, now, 5), true);
 
     await t.test("shops, users and logins", async () => {
-      assert.equal(await n("SELECT count(*) AS n FROM shop"), 10);
-      assert.equal(await n('SELECT count(*) AS n FROM "user"'), 25);
-      assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone IS NOT NULL'), 17);
+      assert.equal(await n("SELECT count(*) AS n FROM shop"), 13);
+      assert.equal(await n('SELECT count(*) AS n FROM "user"'), 28);
+      assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone IS NOT NULL'), 20);
       assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE no_voice_cap'), 20);
     });
 
@@ -458,11 +462,13 @@ test("a seeded transcript with an amount is built from its work line, and a text
 test("the default seed is the team world only: no data for any other login", async () => {
   await clearAll(db);
   assert.equal(await seedIfEmpty(db, NOW), true);
-  assert.equal(await n("SELECT count(*) AS n FROM shop"), 2);
-  assert.equal(await n('SELECT count(*) AS n FROM "user"'), 5);
+  assert.equal(await n("SELECT count(*) AS n FROM shop"), 5); // two worlds' shops and the 3 Community sample members'
+  assert.equal(await n('SELECT count(*) AS n FROM "user"'), 8);
   assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE no_voice_cap'), 0);
   const phones = (
-    await db.query<{ phone: string }>('SELECT phone FROM "user" WHERE phone IS NOT NULL')
+    await db.query<{ phone: string }>(
+      'SELECT phone FROM "user" WHERE phone IS NOT NULL AND otp IS NOT NULL', // the sample members have no code
+    )
   ).map((r) => r.phone);
   assert.deepEqual(phones.sort(), TEAM_LOGINS.map((l) => l.phone).sort());
   for (const k of JUDGE_KITS)
@@ -470,7 +476,7 @@ test("the default seed is the team world only: no data for any other login", asy
       assert.equal(await n('SELECT count(*) AS n FROM "user" WHERE phone = $1', [l.phone]), 0);
   await clearAll(db);
   await resetAndSeed(db, NOW);
-  assert.equal(await n("SELECT count(*) AS n FROM shop"), 2);
+  assert.equal(await n("SELECT count(*) AS n FROM shop"), 5);
 });
 
 test("Imran's shop shows every state of the redesigned screens, and Meena's shop does too", async () => {

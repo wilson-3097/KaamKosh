@@ -497,6 +497,7 @@ describe("sections", () => {
       "home",
       "jobs",
       "hisaab",
+      "community",
       "ask",
       "mywork",
       "pending",
@@ -506,6 +507,7 @@ describe("sections", () => {
       "home",
       "jobs",
       "hisaab",
+      "community",
       "ask",
       "team",
       "mywork",
@@ -531,8 +533,8 @@ describe("sections", () => {
       sectionsFor(me)
         .filter((item) => item.nav)
         .map((item) => item.key);
-    expect(nav(person("solo"))).toEqual(["home", "jobs", "hisaab", "ask", "mywork"]);
-    expect(nav(person("manager"))).toEqual(["home", "jobs", "hisaab", "ask", "team"]);
+    expect(nav(person("solo"))).toEqual(["home", "jobs", "hisaab", "community", "ask", "mywork"]);
+    expect(nav(person("manager"))).toEqual(["home", "jobs", "hisaab", "community", "ask", "team"]);
     expect(nav(person("technician"))).toEqual(["jobs", "mywork"]);
   });
 
@@ -565,6 +567,7 @@ describe("sections", () => {
     expect(sectionAt("/my-work")).toBe("mywork");
     expect(sectionAt("/team")).toBe("team");
     expect(sectionAt("/hisaab")).toBe("hisaab");
+    expect(sectionAt("/community")).toBe("community");
     expect(sectionAt("/jobsx")).toBeNull();
     expect(sectionAt("/p/abc")).toBeNull();
   });

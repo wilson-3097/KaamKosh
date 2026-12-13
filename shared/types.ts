@@ -578,6 +578,7 @@ export type ApiError = {
     | "otp_expired" // 401, no open code for the number, or the code ran out
     | "otp_cap" // 429, too many SMS codes today (the app's cap, a number's cap or the provider's)
     | "otp_failed" // 503, the SMS provider could not be reached
+    | "already_taken" // 409, a Community job offer someone else took first
     | "not_allowed"; // 403, a technician asks for Hisaab or the chat (P1 items 10 and 11)
 };
 
@@ -790,6 +791,30 @@ export type InsightResult = (
       before: { period: Period; value: number };
     }
 ) & { detail?: AskDetail };
+/** A Community answer in the chat (backend/src/ask/community.ts): a rate, the open job offers, or who has a part.
+ * Never a customer name, amount or job id of another shop; phone only when the member shows it. */
+export type AskCommunityRow = {
+  text: string;
+  by: string;
+  area: string;
+  phone: string | null;
+  extra: string | null;
+};
+export type AskCommunity =
+  | {
+      kind: "rate";
+      group: "parts" | "labour";
+      rate: {
+        item: string;
+        low: number;
+        high: number;
+        reports: number;
+        yours: number | null;
+        verdict: "over" | "under" | "in" | null;
+        diff: number;
+      } | null;
+    }
+  | { kind: "jobs" | "parts"; rows: AskCommunityRow[] }; // jobs: extra is the day; parts: extra is the price text
 /** POST /api/ask: multipart like /api/say (client_id, and text or the file field audio), or JSON
  * { client_id, text }. Solo and manager only; a technician gets 403 not_allowed. */
 export type AskResponse = {
@@ -797,6 +822,7 @@ export type AskResponse = {
   transcript: string | null;
   reply: Line;
   result: InsightResult | null;
+  community?: AskCommunity;
   ms: { stt: number; nlu: number; total: number };
 };
 /** GET /api/ask: { messages: ChatMessage[] }, the user's last 50, oldest first. An app message carries its reply
@@ -807,6 +833,7 @@ export type ChatMessage = {
   text: string;
   reply: Line | null;
   result: InsightResult | null;
+  community?: AskCommunity;
   at: string;
 };
 
@@ -1051,4 +1078,95 @@ export type TechRequests = {
     decided_by: string | null;
     decided_by_hi: string | null;
   }[];
+};
+
+/** Community (docs/design/community-proposal-2026-12-13.html). A member as others see them; phone is null when they hide it. */
+export type CommunityPerson = {
+  user_id: number;
+  name: string;
+  trade: string;
+  area: string;
+  phone: string | null;
+  free: boolean;
+};
+export type CommunityRate = {
+  item: string;
+  low: number;
+  high: number;
+  yours: number | null;
+  verdict: "over" | "under" | "in" | null;
+  diff: number;
+};
+/** customer: only for the taker (taken_by_me) and the owner (my_offers); never in `text`. taker: my_offers only. */
+export type CommunityOffer = {
+  id: number;
+  text: string;
+  trade: string;
+  area: string;
+  day: string; // "today", "tomorrow" or a date
+  by: CommunityPerson;
+  status: "open" | "taken";
+  mine: boolean;
+  taken_by_me: boolean;
+  customer: string | null;
+  taker?: CommunityPerson | null;
+};
+export type CommunityPart = {
+  id: number;
+  text: string;
+  price_text: string | null;
+  by: CommunityPerson;
+  mine: boolean;
+};
+export type CommunityAsk = {
+  id: number;
+  text: string;
+  by: CommunityPerson;
+  mine: boolean;
+  have: CommunityPerson[];
+  i_have: boolean;
+};
+export type Community = {
+  area: string;
+  members: number;
+  sample: true;
+  me: {
+    user_id: number;
+    name: string;
+    trade: string;
+    area: string;
+    free: boolean;
+    show_phone: boolean;
+    can_offer: boolean;
+  };
+  jobs_today: number;
+  rates: { parts: CommunityRate[]; labour: CommunityRate[] };
+  offers: CommunityOffer[];
+  my_offers: CommunityOffer[];
+  my_open_jobs: { job_id: number; work: string; customer: string }[];
+  parts: CommunityPart[];
+  asks: CommunityAsk[];
+  people: CommunityPerson[];
+};
+export type CommunityProfile = CommunityPerson & {
+  does: string | null;
+  since: string;
+  shared: { taken: number; given: number };
+  parts: { id: number; text: string; price_text: string | null }[];
+};
+export type CommunityPostRequest = {
+  kind: "job_offer" | "part_have" | "part_ask";
+  text?: string;
+  price_text?: string;
+  job_id?: number;
+};
+/** share_work: count = jobs today, amount = other members free today. */
+export type CommunityAction = {
+  id: "service_due" | "parts_over" | "rate_under" | "share_work";
+  count?: number;
+  amount?: number;
+  item?: string;
+  low?: number;
+  high?: number;
+  yours?: number;
 };

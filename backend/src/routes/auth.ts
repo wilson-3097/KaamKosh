@@ -469,6 +469,14 @@ export function registerAuth(
   // account's own code (a signed-up person's, or a seeded one), so what is typed is still checked by /api/login.
   // SHOW_OTP=false switches the hint off.
   const takeHint = loginLimit(deps.env, triesLimiter(now, 600, 60 * 60_000));
+  /** A sample member of Community (a made-up demo person) has no login by any path: answered as an unknown number. */
+  const isSample = async (mobile: string) =>
+    (
+      await db.query(
+        `SELECT 1 FROM "user" u JOIN community_member m ON m.user_id = u.id WHERE u.phone = $1 AND m.sample`,
+        [mobile],
+      )
+    ).length > 0;
   app.post("/api/login/otp", async (req, reply) => {
     authCeiling(deps)(req.ip, reply);
     const body = req.body as { mobile?: unknown } | null;
@@ -476,6 +484,7 @@ export function registerAuth(
     const mobile = normaliseMobile(body.mobile);
     if (!mobile) throw badRequest();
     takeHint(req.ip, reply);
+    if (await isSample(mobile)) throw notFound();
     // Under a real provider the code goes by SMS and no account is made here (it is made by the verify). A published
     // number never reaches the provider: it keeps its fixed code, which the screen never asks for.
     const provider = otpProviderOf(deps);
@@ -532,6 +541,7 @@ export function registerAuth(
     if (!body || typeof body.mobile !== "string" || typeof body.otp !== "string")
       throw badRequest();
     const mobile = normaliseMobile(body.mobile);
+    if (mobile && (await isSample(mobile))) throw new ApiException(401, "bad_login");
     const provider = otpProviderOf(deps);
     if (provider && mobile && !PUBLISHED_PHONES.has(mobile)) {
       // A real provider: a stored user.otp is never accepted here. The request's own try cap (5) bounds guesses, so

@@ -315,3 +315,49 @@ CREATE TABLE IF NOT EXISTS otp_request (
 );
 CREATE INDEX IF NOT EXISTS otp_request_phone ON otp_request (phone, created_at);
 ALTER TABLE otp_request ENABLE ROW LEVEL SECURITY;
+
+-- Community (docs/design/community-proposal-2026-12-13.html): members, what they post, and the pooled sample rates.
+-- Additive: an older revision of the app ignores these tables.
+CREATE TABLE IF NOT EXISTS community_member (
+  user_id integer PRIMARY KEY REFERENCES "user" (id) ON DELETE CASCADE,
+  area text NOT NULL,
+  does text,
+  show_phone boolean NOT NULL DEFAULT true,
+  free_on date,
+  joined_on date NOT NULL DEFAULT current_date
+);
+-- sample: a made-up member of the demo (seed.ts). Its user row can never log in, by any path (routes/auth.ts).
+ALTER TABLE community_member ADD COLUMN IF NOT EXISTS sample boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS community_post (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id integer NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('job_offer', 'part_have', 'part_ask')),
+  text text NOT NULL,
+  price_text text,
+  trade text,
+  job_id integer REFERENCES job (id) ON DELETE SET NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'taken')),
+  taker_user_id integer REFERENCES "user" (id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS community_post_job ON community_post (job_id) WHERE job_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS community_post_kind ON community_post (kind, status);
+CREATE TABLE IF NOT EXISTS community_reply (
+  post_id integer NOT NULL REFERENCES community_post (id) ON DELETE CASCADE,
+  user_id integer NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS community_rate (
+  area text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('part', 'labour')),
+  item text NOT NULL,
+  low integer NOT NULL,
+  high integer NOT NULL,
+  reports integer NOT NULL,
+  PRIMARY KEY (area, kind, item)
+);
+ALTER TABLE community_member ENABLE ROW LEVEL SECURITY;
+ALTER TABLE community_post ENABLE ROW LEVEL SECURITY;
+ALTER TABLE community_reply ENABLE ROW LEVEL SECURITY;
+ALTER TABLE community_rate ENABLE ROW LEVEL SECURITY;

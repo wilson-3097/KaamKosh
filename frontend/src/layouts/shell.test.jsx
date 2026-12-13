@@ -139,7 +139,7 @@ describe("MobileShell", () => {
   it("marks the open page's tab and keeps My work and Team behind the avatar", () => {
     show(phone(), { me: IMRAN, path: "/hisaab" });
     const tabs = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Home", "Jobs", "Insights", "Ask"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Home", "Jobs", "Community", "Insights"]);
     expect(
       tabs
         .filter((tab) => tab.getAttribute("aria-current") === "page")
@@ -155,8 +155,8 @@ describe("MobileShell", () => {
       "Home",
       "Job cards",
       "Speak",
+      "Community",
       "Insights",
-      "Ask",
     ]);
     expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
     cleanup();
@@ -242,13 +242,13 @@ describe("WebShell", () => {
   it.each([
     [
       IMRAN,
-      ["Home", "Jobs", "Insights", "Ask", "My work"],
-      ["/home", "/jobs", "/hisaab", "/ask", "/my-work"],
+      ["Home", "Jobs", "Insights", "Community", "Ask", "My work"],
+      ["/home", "/jobs", "/hisaab", "/community", "/ask", "/my-work"],
     ],
     [
       MEENA,
-      ["Home", "Job cards", "Insights", "Ask", "Team"],
-      ["/home", "/jobs", "/hisaab", "/ask", "/team"],
+      ["Home", "Job cards", "Insights", "Community", "Ask", "Team"],
+      ["/home", "/jobs", "/hisaab", "/community", "/ask", "/team"],
     ],
     [RAJU, ["Job cards", "My work"], ["/jobs", "/my-work"]],
   ])("names the nav links of %#", (me, labels, hrefs) => {
@@ -265,14 +265,14 @@ describe("WebShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["होम", "काम", "हिसाब", "पूछिए", "मेरा काम"]);
+    ).toEqual(["होम", "काम", "हिसाब", "कम्युनिटी", "पूछिए", "मेरा काम"]);
     cleanup();
     show(web(), { me: MEENA, lang: "hi" });
     expect(
       within(screen.getByRole("navigation", { name: "मुख्य" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["होम", "Job card", "हिसाब", "पूछिए", "टीम"]);
+    ).toEqual(["होम", "Job card", "हिसाब", "कम्युनिटी", "पूछिए", "टीम"]);
   });
 
   it.each([

@@ -3,6 +3,7 @@
 import { IconButton } from "@/components/ts/r3/index.ts";
 import { VisuallyHidden } from "@/components/ts/VisuallyHidden.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { CommunityCard } from "../CommunityCard.tsx";
 import { AskReport } from "../report/AskReport.tsx";
 
 const USER = {
@@ -46,6 +47,8 @@ export function AnswerCard({ message, onAsk = null, busy = false }) {
   const t = useT();
   const result = message.result;
   const line = pickLine(lang, message.reply) || message.text;
+  if (message.community)
+    return <CommunityCard community={message.community} line={message.reply} />;
   const rows =
     result?.kind === "table" || result?.kind === "series" ? result.rows.length > 0 : true;
   if (!result || !rows) {

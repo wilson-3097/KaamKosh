@@ -9,6 +9,7 @@ import { WTable, WTableFrame, WTd, WTHead, WTh } from "@/components/ts/w/WTable.
 import { barPct } from "@/data/derive.js";
 import { useSummary } from "@/data/queries.js";
 import BillDialog from "@/features/bill/web/BillDialog.jsx";
+import ActionsCard from "@/features/community/ActionsCard.tsx";
 import { translate, useLang, useT } from "@/i18n/index.jsx";
 import WebShell from "@/layouts/WebShell.jsx";
 import { jobsCount, money } from "@/lib/format.js";
@@ -92,6 +93,7 @@ export default function WebHisaab() {
       <WebShell>
         {/* Same slots as the loaded page, so Still to collect and Ask keep their place when the data lands. */}
         <div style={PAGE}>
+          <ActionsCard />
           <div style={ROW}>
             <div style={{ flex: "3 1 520px", minWidth: "0" }}>
               {ins.view.isError || ins.chart.isError ? (
@@ -131,6 +133,7 @@ export default function WebHisaab() {
   return (
     <WebShell>
       <div aria-busy={ins.view.isPlaceholderData ? "true" : undefined} style={PAGE}>
+        <ActionsCard />
         <div style={ROW}>
           <div style={{ flex: "3 1 520px", minWidth: "0" }}>
             <p style={{ margin: 0, fontSize: "var(--t15)", color: "var(--ink-muted)" }}>{range}</p>

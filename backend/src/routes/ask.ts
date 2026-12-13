@@ -4,9 +4,16 @@
 // awaited, and nothing but chat_message and request_log is ever written.
 
 import type { Line } from "@kaamkosh/shared/strings";
-import type { AskResponse, ChatMessage, InsightQuery, Mode } from "@kaamkosh/shared/types";
+import type {
+  AskCommunity,
+  AskResponse,
+  ChatMessage,
+  InsightQuery,
+  Mode,
+} from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
+import { communityAnswer } from "../ask/community.ts";
 import { LIMITS } from "../config.ts";
 import type { Db } from "../db.ts";
 import { badRequest, notAllowed } from "../errors.ts";
@@ -68,7 +75,7 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
       id: number;
       role: "user" | "app";
       text: string;
-      result: { reply: Line; result: ChatMessage["result"] } | null;
+      result: { reply: Line; result: ChatMessage["result"]; community?: AskCommunity } | null;
       created_at: string;
     }>(
       `SELECT * FROM (SELECT id, role, text, result, created_at FROM chat_message WHERE user_id = $1
@@ -81,6 +88,7 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
       text: r.text,
       reply: r.result?.reply ?? null,
       result: r.result?.result ?? null,
+      ...(r.result?.community && { community: r.result.community }),
       at: r.created_at,
     }));
     return { messages };
@@ -165,6 +173,59 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
         }
       }
 
+      // Step 6: keep the question and the answer, the newest 50 per user, and the response for a replay.
+      // `query`: the model reads follow-ups from it.
+      const keep = async (a: Answer, query: InsightQuery | null, community?: AskCommunity) => {
+        const spent = Math.max(0, Math.round(performance.now() - started));
+        const res: AskResponse = {
+          mode,
+          transcript: text,
+          reply: a.reply,
+          result: a.result,
+          ...(community && { community }),
+          ms: { ...timing, total: Math.max(spent, timing.stt + timing.nlu) },
+        };
+        await deps.db.tx(null, async (q) => {
+          const at = deps.now().toISOString();
+          await q.query(
+            `INSERT INTO chat_message (user_id, role, text, created_at) VALUES ($1, 'user', $2, $3)`,
+            [auth.userId, text, at],
+          );
+          await q.query(
+            `INSERT INTO chat_message (user_id, role, text, query, result, created_at)
+             VALUES ($1, 'app', $2, $3, $4, $5)`,
+            [
+              auth.userId,
+              a.reply.en,
+              query === null ? null : JSON.stringify(query),
+              JSON.stringify({ reply: a.reply, result: a.result, ...(community && { community }) }),
+              at,
+            ],
+          );
+          await q.query(
+            `DELETE FROM chat_message WHERE user_id = $1 AND id NOT IN
+               (SELECT id FROM chat_message WHERE user_id = $1 ORDER BY id DESC LIMIT ${KEEP})`,
+            [auth.userId],
+          );
+          await store(
+            q,
+            auth,
+            clientId,
+            token,
+            res,
+            a.result?.kind ?? (community ? `community_${community.kind}` : "reply"),
+          );
+        });
+        return res;
+      };
+
+      // Community questions (rates, open jobs, who has a part) are read by rules first, no model.
+      const cm = await deps.db.tx(null, async (q) => {
+        await q.query("SET TRANSACTION READ ONLY");
+        return communityAnswer(q, auth, text, today);
+      });
+      if (cm) return keep({ reply: cm.reply, result: null }, null, cm.community);
+
       // Step 1: read the question. A model that fails to answer leaves it to the rules; a model that answers
       // with output that fails the checks gets reply 47.
       let read: Read | null = null;
@@ -236,41 +297,7 @@ export function registerAsk(app: FastifyInstance, deps: Deps, authHook: AuthHook
         a = { reply: r47(), result: null };
       }
 
-      // Step 6: keep the question and the answer, the newest 50 per user, and the response for a replay.
-      const spent = Math.max(0, Math.round(performance.now() - started));
-      const res: AskResponse = {
-        mode,
-        transcript: text,
-        reply: a.reply,
-        result: a.result,
-        ms: { ...timing, total: Math.max(spent, timing.stt + timing.nlu) },
-      };
-      const query = read?.kind === "insight" ? read.query : null; // the model reads follow-ups from it
-      await deps.db.tx(null, async (q) => {
-        const at = deps.now().toISOString();
-        await q.query(
-          `INSERT INTO chat_message (user_id, role, text, created_at) VALUES ($1, 'user', $2, $3)`,
-          [auth.userId, text, at],
-        );
-        await q.query(
-          `INSERT INTO chat_message (user_id, role, text, query, result, created_at)
-           VALUES ($1, 'app', $2, $3, $4, $5)`,
-          [
-            auth.userId,
-            a.reply.en,
-            query === null ? null : JSON.stringify(query),
-            JSON.stringify({ reply: a.reply, result: a.result }),
-            at,
-          ],
-        );
-        await q.query(
-          `DELETE FROM chat_message WHERE user_id = $1 AND id NOT IN
-             (SELECT id FROM chat_message WHERE user_id = $1 ORDER BY id DESC LIMIT ${KEEP})`,
-          [auth.userId],
-        );
-        await store(q, auth, clientId, token, res, a.result?.kind ?? "reply");
-      });
-      return res;
+      return keep(a, read?.kind === "insight" ? read.query : null);
     });
   });
 }

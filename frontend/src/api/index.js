@@ -304,6 +304,18 @@ export const api = {
   myWork: () => call("myWork", []),
   /** @returns {Promise<import("./types.js").Passport>} */
   passport: (passportToken) => call("passport", [passportToken]),
+  /** The Community tab: area, rates, offers, parts, asks, people. Shapes: features/community/types.ts. */
+  community: () => call("community", []),
+  /** What to do next (Insights card): `{ actions: [...] }`. */
+  communityActions: () => call("communityActions", []),
+  communityPerson: (userId) => call("communityPerson", [userId]),
+  communityFree: (free) => call("communityFree", [{ free }]),
+  communityPhone: (show) => call("communityPhone", [{ show }]),
+  /** `{ kind: "job_offer" | "part_have" | "part_ask", text, price_text?, job_id? }` */
+  communityPost: (post) => call("communityPost", [post]),
+  /** Rejects with status 409 when someone took it first. */
+  communityTake: (id) => call("communityTake", [id]),
+  communityHave: (id) => call("communityHave", [id]),
   /**
    * The accounts: a month ("YYYY-MM", this India month by default). Not for a technician.
    * @param {{ month?: string, from?: string, to?: string }} [options] `from`/`to`: the days to total (the last six months when none)

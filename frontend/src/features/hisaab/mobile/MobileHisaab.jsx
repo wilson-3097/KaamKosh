@@ -7,6 +7,7 @@ import { MCard } from "@/components/ts/m/MCard.jsx";
 import { CardHead } from "@/components/ts/m/MTitles.jsx";
 import { barPct } from "@/data/derive.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
+import ActionsCard from "@/features/community/ActionsCard.tsx";
 import { LoadFailed, Loading } from "@/features/home/mobile/homeParts.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
@@ -127,15 +128,18 @@ export default function MobileHisaab() {
             ))}
           </MCard>
         ) : null}
-        <MButton variant="primary" size="56" icon="mic" to="/ask">
-          {t("m.hisaab.ask")}
-        </MButton>
       </>
     );
   }
 
   return (
     <MobileShell body={BODY}>
+      <div style={{ paddingTop: 16 }}>
+        <MButton variant="primary" size="56" icon="mic" to="/ask">
+          {t("m.hisaab.ask")}
+        </MButton>
+      </div>
+      <ActionsCard />
       {body}
       <BillSheet
         open={remindFor !== null}

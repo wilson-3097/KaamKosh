@@ -107,11 +107,12 @@ export default function MobileAsk() {
             text: response.reply?.en ?? "",
             reply: response.reply,
             result: response.result,
+            community: response.community,
             at,
           },
         ],
       }));
-      if (input.text !== undefined && !response.result)
+      if (input.text !== undefined && !response.result && !response.community)
         setNeeds((old) => new Set(old).add(input.text));
       if (input.text !== undefined && input.text === draft.trim()) setDraft("");
       queryClient.invalidateQueries({ queryKey: KEYS.chat });

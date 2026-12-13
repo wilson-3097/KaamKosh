@@ -6,6 +6,7 @@ const PREFIXES = [
   ["/home", "home"],
   ["/jobs", "jobs"],
   ["/hisaab", "hisaab"],
+  ["/community", "community"],
   ["/ask", "ask"],
   ["/my-work", "mywork"],
   ["/pending", "pending"],
@@ -38,6 +39,15 @@ export function sectionsFor(me, wide = false) {
       to: "/hisaab",
       label: "nav.hisaab",
       icon: "chart-column",
+      nav: true,
+    });
+  }
+  if (owner && has("hisaab")) {
+    list.push({
+      key: "community",
+      to: "/community",
+      label: "nav.community",
+      icon: "users",
       nav: true,
     });
   }

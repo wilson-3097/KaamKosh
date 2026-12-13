@@ -35,14 +35,14 @@ Slides are named by topic, because a teammate is building the deck. Match each t
 
 | Time | Say | Expected on screen | A says |
 |---|---|---|---|
-| 0:55-1:15 | **"Iqbal ji ke ghar ceiling fan lagaya, 700 liye"** | Read-back, 4 s, saved: bill 700, paid 700 | "Speak, hear it back, saved. No form." |
+| 0:55-1:15 | **"Iqbal ji ke ghar ceiling fan lagaya, 700 liye"** | Read-back, 2.5 s, saved: bill 700, paid 700 | "Speak, hear it back, saved. No form." |
 | 1:15-1:45 | Tap the mic: **"nahi, barah sau"** | Bill 700 becomes 1,200 | "Wrong amount? Correct it by voice." |
 | 1:45-2:15 | **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 | "One breath: two tasks, parts, bill, payment. Code does the sum." |
 | 2:15-2:35 | **"kiska paisa baaki hai?"** | Who owes, with Remind | "And he asks by voice who owes him." |
 
 **Path B, not reseeded (Round 1 already used Iqbal and Rathi).** Section 7 lines (Gemini batch, fresh seed). Same clock.
 - **"Arora ji ka switch board badla, 350 liye"**: bill 350, paid 350.
-- **"Ansari ji ka pump theek kiya, 700 liye"**; during the read-back tap **Edit** (stops the 4 s clock, opens the mic) and say **"nahi nahi 900 liye, 300 parts ke the"**: bill 900, paid 900, cost 300.
+- **"Ansari ji ka pump theek kiya, 700 liye"**; during the read-back tap **Edit** (stops the 2.5 s clock, opens the mic) and say **"nahi nahi 900 liye, 300 parts ke the"**: bill 900, paid 900, cost 300.
 - **"Bhalla ji ke yahan geyser lagaya, parts 1500, bill 2500, 1000 mile, baaki baad mein"**: bill 2,500, paid 1,000, due 1,500, cost 1,500, so profit 1,000. The checked row is the Devanagari form (Sarvam on the Hindi screen writes Devanagari); the spoken Latin form is **[not checked]**, so rehearse it once on a throwaway name.
 - **"kiska paisa baaki hai?"**
 
@@ -52,7 +52,7 @@ A new name can still prompt "Did you mean ...?" for a similar customer. Tap the 
 - "We use Sarvam for speech to text, a voice service for the spoken reply, Chrome's recognition for the wake phrase, an SMS provider, Cloud Run and Supabase. The understanding, the money logic and the checks are ours."
 - Rules engine first: reads most sentences in about 40 ms with no model. A model only when it is unsure: Gemini flash-lite first, Groq as fallback, about 2 s.
 - A money check refuses any amount that is not in your words; it asks instead of guessing.
-- Read-back, auto-save after 4 s, Undo. Arithmetic (profit, dues, insights) by code, never by the model.
+- Read-back, auto-save after 2.5 s, Undo. Arithmetic (profit, dues, insights) by code, never by the model.
 - Three roles enforced by the server: a technician never sees shop money.
 - Accuracy sets: 205 multi-turn conversations end to end (195 passing this morning, being fixed), a 127-sentence rules check, a 33-step demo check in Latin and Devanagari.
 - Real SMS OTP login, five screen languages, PWA on Cloud Run in Mumbai with Supabase Postgres. Lighthouse 100/100/100 on the login page.
@@ -76,7 +76,7 @@ A new name can still prompt "Did you mean ...?" for a similar customer. Tap the 
 | Failure | Do this | Say |
 |---|---|---|
 | Mic or speech | Type the same sentence, Enter. Same pipeline. | "Typing is the built-in fallback." |
-| Wrong amount heard | "nahi" plus the amount, or Edit before 4 s | "That is why it reads back." |
+| Wrong amount heard | "nahi" plus the amount, or Edit before 2.5 s | "That is why it reads back." |
 | Model slow | Wait 3 s: Gemini, then Groq, then rules alone | "Rules read it even with no model." |
 | Network | Backup hotspot, reload, tap once for sound | "Speech needs the network." |
 | App asks "Did you mean ...?" | Tap the new-customer choice | "It asks instead of guessing." |

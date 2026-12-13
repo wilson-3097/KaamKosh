@@ -15,6 +15,9 @@ export const KEYS = {
   hisaab: (month, span) =>
     span ? ["hisaab", month ?? "now", span.from, span.to] : ["hisaab", month ?? "now"],
   chat: ["chat"],
+  community: ["community"],
+  communityActions: ["communityActions"],
+  communityPerson: (id) => ["community", "person", id],
   customer: (id) => ["customer", id],
   health: ["health"],
   trade: ["trade"],

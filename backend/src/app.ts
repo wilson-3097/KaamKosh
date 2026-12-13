@@ -13,6 +13,7 @@ import type { OtpProvider } from "./otp/provider.ts";
 import { registerAsk } from "./routes/ask.ts";
 import { registerAssist } from "./routes/assist.ts";
 import { limiterOf, registerAuth } from "./routes/auth.ts";
+import { registerCommunity } from "./routes/community.ts";
 import { registerHisaab } from "./routes/hisaab.ts";
 import { registerJobs } from "./routes/jobs.ts";
 import { registerProfile } from "./routes/profile.ts";
@@ -204,6 +205,7 @@ export function buildApp(
   registerAssist(app, deps, authHook);
   registerWords(app, deps, authHook);
   registerProfile(app, deps, authHook);
+  registerCommunity(app, deps, authHook);
   registerTts(app, deps, authHook);
   // Only /api/say reads multipart. The file limit is the audio limit; text fields are small.
   app.register(multipart, {

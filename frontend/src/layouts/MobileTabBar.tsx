@@ -9,9 +9,15 @@ export default function MobileTabBar() {
   const t = useT();
   const here = sectionAt(useLocation().pathname);
   const all = useSections();
-  // Owners: Home, Jobs | Insights, Ask (My work and Team sit behind the avatar). A technician keeps the tabs the role has.
+  // Owners: Home, Jobs | Community, Insights (Ask opens from Insights; My work and Team sit behind the avatar). A technician keeps the tabs the role has.
   const owner = all.some((s) => s.key === "home");
-  const tabs = all.filter((s) => s.nav && (!owner || (s.key !== "mywork" && s.key !== "team")));
+  const shown = all.filter((s) => s.nav && (!owner || !["mywork", "team", "ask"].includes(s.key)));
+  // Community sits left of Insights on the phone; the web nav has it right of Insights.
+  const tabs = [...shown.filter((s) => s.key !== "hisaab" && s.key !== "community")];
+  const community = shown.find((s) => s.key === "community");
+  const insights = shown.find((s) => s.key === "hisaab");
+  if (community) tabs.push(community);
+  if (insights) tabs.push(insights);
   const left = Math.ceil(tabs.length / 2);
   const tab = (item: (typeof tabs)[number]) => {
     const on = item.key === here;

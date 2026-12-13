@@ -979,12 +979,149 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     ]);
 }
 
+// Community (docs/design/community-proposal-2026-12-13.html): one area, the demo logins as members, a few sample members
+// who are real user rows with no login code (otp null: /api/login refuses them), their open jobs offered, parts and an ask.
+const AREA = "Andheri East";
+const MEMBER_DOES: Record<string, string> = {
+  Imran: "Wiring, fans, geysers",
+  Meena: "Car and bike service",
+  Raju: "Bike and car repair",
+};
+// Part and labour items are matched to Imran's seeded jobs (copper wire, switches and sockets, the fan regulator
+// bill...) by their key words; Imran is over on copper wire and switches and sockets, under on the regulator work.
+const RATES: [string, string, number, number, number][] = [
+  ["part", "Copper wire", 1500, 1750, 14],
+  ["part", "Switches and sockets", 700, 900, 12],
+  ["part", "Fan regulator", 400, 520, 9],
+  ["part", "Modular plates", 90, 130, 11],
+  ["part", "Geyser", 1700, 2200, 8],
+  ["part", "MCB 32A", 280, 340, 14],
+  ["part", "LED bulb 9 W", 85, 110, 15],
+  ["part", "Anchor 6 A switch", 15, 25, 7],
+  ["labour", "Regulator replacement", 400, 600, 10],
+  ["labour", "Kitchen wiring", 2200, 3000, 9],
+  ["labour", "Switch board wiring", 1200, 1800, 8],
+  ["labour", "Meter board repair", 1500, 2200, 6],
+  ["labour", "Ceiling fan repair", 300, 500, 13],
+  ["labour", "Inverter installation", 800, 1200, 7],
+];
+// name, trade, area, does, phone (obviously a sample), free today, the job they offer [work, customer, days from today]
+type Sample = [
+  string,
+  string,
+  string,
+  string,
+  string,
+  boolean,
+  [string, string, number, string] | null,
+];
+const SAMPLE_MEMBERS: Sample[] = [
+  [
+    "Salim Shaikh",
+    "Electrician",
+    "Marol",
+    "Wiring, inverter, fans",
+    "9999900001",
+    true,
+    ["Geyser not heating", "Kapoor ji", 0, "गीज़र गरम नहीं हो रहा"],
+  ],
+  [
+    "Ravi Kadam",
+    "AC and fridge",
+    "Saki Naka",
+    "AC service, fridge, compressors",
+    "9999900002",
+    true,
+    ["Split AC gas refill", "Nair ji", 1, "स्प्लिट एसी में गैस भरनी है"],
+  ],
+  ["Anil Pawar", "Plumber", "JB Nagar", "Pipes, taps, tank cleaning", "9999900003", false, null],
+];
+
+/** Seeds Community once: nothing happens when the rates are already there (so the live database can add it without a reset). */
+export async function seedCommunity(q: Db, now: Date, worldCount: number): Promise<void> {
+  if (((await q.query<{ n: number }>("SELECT count(*) AS n FROM community_rate"))[0]?.n ?? 0) > 0)
+    return;
+  const today = istDay(now);
+  const joined = "2026-10-12";
+  const idOf = async (phone: string | null) =>
+    phone === null
+      ? undefined
+      : (await q.query<{ id: number }>('SELECT id FROM "user" WHERE phone = $1', [phone]))[0]?.id;
+  for (const w of worlds().slice(0, worldCount))
+    for (const p of [w.imran, w.meena, w.raju]) {
+      const id = await idOf(p.phone);
+      if (id !== undefined)
+        await q.query(
+          "INSERT INTO community_member (user_id, area, does, joined_on) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+          [id, AREA, MEMBER_DOES[p.name] ?? null, joined],
+        );
+    }
+  for (const [kind, item, low, high, reports] of RATES)
+    await q.query(
+      "INSERT INTO community_rate (area, kind, item, low, high, reports) VALUES ($1, $2, $3, $4, $5, $6)",
+      [AREA, kind, item, low, high, reports],
+    );
+  const sample = new Map<string, number>();
+  for (const [name, trade, area, does, phone, free, offer] of SAMPLE_MEMBERS) {
+    const shop = await insertId(q, "INSERT INTO shop (name, kind, trade) VALUES ($1, 'solo', $2)", [
+      `${name} (sample)`,
+      trade,
+    ]);
+    const user = await insertId(
+      q,
+      `INSERT INTO "user" (shop_id, name, phone, otp, role) VALUES ($1, $2, $3, NULL, 'solo')`,
+      [shop, name, phone],
+    );
+    sample.set(name, user);
+    await q.query(
+      "INSERT INTO community_member (user_id, area, does, free_on, joined_on, sample) VALUES ($1, $2, $3, $4, $5, true) ON CONFLICT DO NOTHING",
+      [user, area, does, free ? today : null, joined],
+    );
+    if (offer) {
+      const [work, customer, plus, hi] = offer;
+      const cust = await insertId(q, "INSERT INTO customer (shop_id, name) VALUES ($1, $2)", [
+        shop,
+        customer,
+      ]);
+      const job = await insertId(
+        q,
+        `INSERT INTO job (shop_id, number, customer_id, complaint, complaint_t, status, due_date, created_by, created_at)
+         VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM job WHERE shop_id = $1), $2, $3, $4, 'in_progress', $5, $6, $7)`,
+        [
+          shop,
+          cust,
+          work,
+          JSON.stringify({ hi, en: work }),
+          addDays(today, plus),
+          user,
+          iso(new Date(now.getTime() - 3_600_000)),
+        ],
+      );
+      await q.query(
+        "INSERT INTO community_post (user_id, kind, text, trade, job_id) VALUES ($1, 'job_offer', $2, $3, $4)",
+        [user, work, trade, job],
+      );
+    }
+  }
+  const meena = await idOf(worlds()[0]?.meena.phone ?? null);
+  const post = (user: number | undefined, kind: string, text: string, price: string | null) =>
+    q.query(
+      "INSERT INTO community_post (user_id, kind, text, price_text) VALUES ($1, $2, $3, $4)",
+      [user, kind, text, price],
+    );
+  await post(sample.get("Ravi Kadam"), "part_have", "1.5 ton compressor", "₹6,200");
+  await post(sample.get("Salim Shaikh"), "part_have", "Havells 16 A socket ×10", "₹95 each");
+  await post(meena, "part_have", "MCB 32A ×6", "₹290 each");
+  await post(meena, "part_ask", "Inverter battery 150 Ah, aaj chahiye", null);
+}
+
 async function seedAll(q: Db, now: Date, worldCount: number): Promise<void> {
   for (const w of worlds().slice(0, worldCount)) {
     await seedSolo(q, now, w);
     await seedTeam(q, now, w);
     await seedHistory(q, now); // P1 item 10: six months for Hisaab, on this world's two shops
   }
+  await seedCommunity(q, now, worldCount);
 }
 
 /** Seeds the team world (or the first `worldCount` worlds; tests pass 5 to get judge-kit copies) in one transaction. False, and nothing written, when the database has data. */
@@ -1003,9 +1140,10 @@ export async function resetAndSeed(db: Db, now: Date): Promise<void> {
 }
 
 if (import.meta.main) {
-  if (!process.argv.includes("--reset")) {
+  const communityOnly = !process.argv.includes("--reset") && process.argv.includes("--community");
+  if (!communityOnly && !process.argv.includes("--reset")) {
     console.error(
-      "usage: node src/seed.ts --reset   (deletes all data, then seeds the sample world)",
+      "usage: node src/seed.ts --reset   (deletes all data, then seeds the sample world)\n       node src/seed.ts --community   (adds only Community to a seeded database, once; nothing else is touched)",
     );
     process.exit(1);
   }
@@ -1022,8 +1160,13 @@ if (import.meta.main) {
   }
   const db = await connect(url);
   try {
-    await resetAndSeed(db, at);
-    console.log("Seeded: the team world only (Imran, Meena's shop). Every session has ended.");
+    if (communityOnly) {
+      await db.tx(null, (q) => seedCommunity(q, at, 1));
+      console.log("Community seeded (it does nothing when it is already there).");
+    } else {
+      await resetAndSeed(db, at);
+      console.log("Seeded: the team world only (Imran, Meena's shop). Every session has ended.");
+    }
   } finally {
     await db.close();
   }

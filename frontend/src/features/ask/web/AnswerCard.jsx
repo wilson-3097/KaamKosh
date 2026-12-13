@@ -3,6 +3,7 @@
 import { Icon } from "@/components/ts/Icon.jsx";
 import { WCard } from "@/components/ts/w/WCard.jsx";
 import { pickLine, useLang, useT } from "@/i18n/index.jsx";
+import { CommunityCard } from "../CommunityCard.tsx";
 import { AskReport } from "../report/AskReport.tsx";
 
 const BUBBLE = {
@@ -36,6 +37,8 @@ export function AnswerCard({ message, onAsk = null, busy = false }) {
   const t = useT();
   const result = message.result;
   const line = pickLine(lang, message.reply) || message.text;
+  if (message.community)
+    return <CommunityCard community={message.community} line={message.reply} />;
   const drawn =
     result &&
     (result.kind === "figures" ||

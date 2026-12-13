@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Community prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2ed;--bg:oklch(95.5% .008 150);
+  --paper:#f6f8f5;--paper:oklch(97.4% .006 150);
+  --card:#fff;
+  --ink:#14201a;--ink:oklch(23% .02 160);
+  --mute:#5d6b63;--mute:oklch(51% .02 160);
+  --line:rgba(20,32,26,.11);--line:oklch(23% .02 160 / .11);
+  --neem:#2f7d5b;--neem:oklch(53% .1 160);
+  --neem-s:#e3f1e9;--neem-s:oklch(94.5% .03 160);
+  --warn:#9a5b08;--warn:oklch(52% .12 70);
+  --warn-s:#fbefdc;--warn-s:oklch(95.5% .04 80);
+  --shell:#121614;--shell:oklch(19% .008 160);
+  --shell-2:#1c221f;--shell-2:oklch(24% .01 160);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --body:"Hanken Grotesk",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.42 var(--body);-webkit-font-smoothing:antialiased}
+main{max-width:1200px;margin:auto;padding:32px 16px 72px}
+h1{font:800 34px/1.05 var(--display);letter-spacing:-.025em;margin:0 0 6px}
+h2{font:800 21px/1.1 var(--display);letter-spacing:-.02em;margin:44px 0 4px}
+.lede,.cap{color:var(--mute);margin:0}
+.cap{font-size:13px;margin:0 0 14px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--neem);outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+
+/* frames */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:26px;align-items:start}
+.phone{width:100%;max-width:356px;margin:auto;background:var(--shell);border-radius:40px;padding:10px;box-shadow:0 30px 50px -30px oklch(20% .02 160 / .55),inset 0 1px 0 oklch(100% 0 0 / .08)}
+.top{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:8px 12px 12px;font-weight:600;font-size:13.5px}
+.top small{display:block;color:oklch(80% .01 160);font-weight:500;font-size:11.5px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--neem-s);color:var(--ink);display:grid;place-items:center;font-weight:700}
+.scr{background:var(--paper);border-radius:30px;min-height:640px;display:flex;flex-direction:column;overflow:hidden}
+.pad{padding:18px 16px 10px;flex:1}
+.t{font:800 24px/1.1 var(--display);letter-spacing:-.02em;margin:0}
+.sub{font-size:12.5px;color:var(--mute)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--card);border-top:1px solid var(--line);padding:8px 4px 12px;font-size:11px;font-weight:600;color:var(--mute);text-align:center}
+.tabs span{display:grid;justify-items:center;gap:3px}.tabs .on{color:var(--neem)}
+.mic{width:54px;height:54px;border-radius:50%;background:var(--neem);color:#fff;display:grid;place-items:center;margin-top:-26px;box-shadow:0 0 0 6px var(--neem-s)}
+.mic svg{width:22px;height:22px}
+
+/* parts */
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:oklch(23% .02 160 / .06);border-radius:999px;padding:4px;margin:14px 0 4px;font-weight:600;font-size:13px}
+.seg button{position:relative;z-index:1;padding:9px 0;border-radius:999px;color:var(--mute);min-height:40px;transition:color 120ms var(--ease)}
+.seg button[aria-selected=true]{color:var(--ink)}
+.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/var(--n));border-radius:999px;background:var(--card);box-shadow:0 1px 2px oklch(20% .02 160 / .14),0 6px 12px -8px oklch(20% .02 160 / .3);transform:translateX(calc(var(--at)*100%));transition:transform 220ms var(--ease)}
+.pane{display:none}.pane.on{display:block;animation:in 220ms var(--ease) both}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px}
+.card.hi{border-color:oklch(53% .1 160 / .32);background:linear-gradient(in oklch,var(--neem-s),var(--card) 70%)}
+.hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14.5px;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.row:first-of-type{border-top:0;padding-top:8px}.row:last-child{padding-bottom:2px}
+.row .wide{grid-column:1/-1}
+.bar{grid-column:1/-1;position:relative;height:6px;border-radius:9px;background:oklch(23% .02 160 / .08);margin-top:6px}
+.bar i{position:absolute;inset-block:0;border-radius:9px;background:var(--neem);opacity:.55}
+.bar u{position:absolute;top:-4px;width:4px;height:14px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.w{background:var(--warn-s);color:var(--warn)}.pill.g{background:var(--neem-s);color:var(--neem)}.pill.n{background:oklch(23% .02 160 / .06);color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:10px;font-weight:700;font-size:13.5px;background:var(--ink);color:#fff;transition:transform 100ms var(--ease)}
+.btn.s{background:var(--neem-s);color:var(--neem)}.btn.q{min-height:32px;padding:0 12px;font-size:12.5px;border-radius:8px}
+.btn:active{transform:scale(.97)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid oklch(23% .02 160 / .22);border-radius:14px;padding:0 12px;min-height:46px;color:var(--mute);margin-top:12px;font-size:14px}
+.chips{display:flex;gap:8px;overflow:auto;margin-top:10px;padding-bottom:2px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.chip{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:12.5px}
+.chip.on{background:var(--ink);color:#fff;border-color:transparent}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--neem-s);color:var(--neem);flex:none}
+.ico.w{background:var(--warn-s);color:var(--warn)}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0}.act b{display:block;font-size:14px}.act small{color:var(--mute);font-size:12.5px}
+.who{display:flex;align-items:center;gap:10px}.who .av{width:36px;height:36px;font-size:13px}
+.bubble{background:var(--ink);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 13px;margin:12px 0 0 auto;width:fit-content;max-width:85%;font-weight:600;font-size:14px}
+
+/* web */
+.web{background:var(--shell);border-radius:22px;padding:10px;box-shadow:0 30px 50px -30px oklch(20% .02 160 / .55),inset 0 1px 0 oklch(100% 0 0 / .08)}
+.nav{display:flex;gap:4px;align-items:center;color:oklch(82% .01 160);font-size:13.5px;font-weight:600;padding:4px 8px 10px;flex-wrap:wrap}
+.nav b{background:oklch(74% .12 160);color:var(--shell);border-radius:999px;padding:8px 16px}.nav span{padding:8px 12px}
+.wb{background:var(--paper);border-radius:14px;padding:22px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px}
+.col{display:grid;gap:16px;align-content:start}.wb .card{margin-top:0}
+.tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1.5fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.tr.h{border-top:0;color:var(--mute);font-size:12px;font-weight:600;padding-bottom:4px}.tr .bar{grid-column:auto;margin:0}
+@media(max-width:780px){.wb{grid-template-columns:minmax(0,1fr)}}
+
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+td,th{padding:10px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:12.5px;color:var(--mute);font-weight:600}tr:last-child td{border-bottom:0}
+.note{background:var(--warn-s);color:oklch(38% .09 70);border-radius:14px;padding:12px 14px;margin-top:14px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.pane.on{animation:none}.seg i,.seg button,.btn{transition:none}}
+</style><style>
+.stage{display:grid;grid-template-columns:minmax(0,356px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.as{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 18px}
+.as button{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;min-height:40px}
+.as button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:transparent}
+.tabs button{display:grid;justify-items:center;gap:3px;font:inherit;font-size:11px;font-weight:600;color:var(--mute);min-height:44px}
+.tabs button.on{color:var(--neem)}
+.scr{height:660px}.pad{overflow:auto}
+.steps{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 16px}
+.steps li{padding:10px 0;border-top:1px solid var(--line);list-style:none;display:grid;grid-template-columns:28px 1fr;gap:10px}
+.steps li:first-child{border-top:0}.steps ol{margin:0;padding:0}
+.steps i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--neem-s);color:var(--neem);display:grid;place-items:center;font-weight:700;font-size:13px}
+.steps li.done i{background:var(--neem);color:#fff}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;background:var(--ink);color:#fff;border-radius:14px;padding:11px 14px;font-weight:600;font-size:13.5px;opacity:0;transform:translateY(8px);transition:opacity 160ms var(--ease),transform 160ms var(--ease);pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.scr{position:relative}
+input.f{width:100%;min-height:46px;border-radius:14px;border:1px solid oklch(23% .02 160 / .22);padding:0 12px;font:inherit;background:var(--card);margin-top:12px}
+.back{font-weight:600;color:var(--neem);font-size:14px;min-height:36px}
+.chip{cursor:pointer}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style><svg style="display:none">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M3 13l4-4 5 2 4-3 5 5-7 6-4-1-3 1z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
+</svg>
+<main>
+<h1>Community: play it</h1>
+<p class="lede">A working prototype. Tap anything in the phone. Switch person to see the other side. Sample data, nothing saved.</p>
+<div class="as" id="as"></div>
+<div class="stage">
+  <div class="phone"><div class="top"><span id="who"></span><span class="av" id="av"></span></div>
+    <div class="scr"><div class="pad" id="view"></div><div class="toast" id="toast"></div>
+    <div class="tabs" id="tabs"></div></div></div>
+  <div>
+    <h2 style="margin-top:0">Try this</h2><p class="cap">Steps tick themselves as you do them.</p>
+    <div class="steps"><ol id="steps"></ol></div>
+    <div class="note" style="margin-top:16px">Prototype only: the real build keeps your approved sections and wording; data here is made up.</div>
+  </div>
+</div>
+</main>
+<script>
+const U={imran:{n:"Imran",full:"Imran Khan",trade:"Electrician",area:"Andheri East",phone:"90000 00001",does:"Wiring, fans, geysers",jobs:5},
+ salim:{n:"Salim",full:"Salim Shaikh",trade:"Electrician",area:"Marol",phone:"98765 43210",does:"Wiring, inverter, fans",jobs:0,free:true},
+ ravi:{n:"Ravi",full:"Ravi Kadam",trade:"AC and fridge",area:"Saki Naka",phone:"98200 11223",does:"AC service, fridge, compressors",jobs:1,free:true},
+ meena:{n:"Meena",full:"Meena's shop",trade:"Auto service",area:"Andheri East",phone:"99300 44556",does:"Car and bike service",jobs:7}};
+const S={seq:100,me:"imran",tab:"community",sec:"rates",rate:"parts",q:"",profile:null,picking:false,asking:null,ask:null,done:new Set(),
+ jobsOf:{imran:[{w:"Inverter fitting",c:"Deshmukh ji"},{w:"House rewiring",c:"Rane ji"},{w:"Fan and geyser",c:"Dalal ji"}],salim:[],ravi:[{w:"Fridge not cooling",c:"Pinto ji"}],meena:[{w:"Activa service",c:"Verma ji"},{w:"Alto clutch",c:"Patel ji"}]},
+ offers:[{id:1,w:"Geyser not heating",area:"Marol",km:2,day:"today",by:"salim",trade:"Electrician",c:"Kapoor ji",taker:null},
+         {id:2,w:"Split AC gas refill",area:"Saki Naka",km:4,day:"tomorrow",by:"ravi",trade:"AC and fridge",c:"Nair ji",taker:null}],
+ parts:[{p:"1.5 ton compressor",price:"₹6,200",by:"ravi"},{p:"Havells 16 A socket ×10",price:"₹95 each",by:"salim"},{p:"MCB 32A ×6",price:"₹290 each",by:"meena"}],
+ asks:[{id:1,t:"Inverter battery 150 Ah, aaj chahiye",by:"meena",have:[]}]};
+const RATES={parts:[["MCB 32A","₹280–340","You paid ₹340","w","₹40 over",20,25,74],["LED bulb 9 W","₹85–110","You paid ₹90","g","Good price",15,30,28],["Copper wire 1.5 mm","₹1,750–1,900","You paid ₹1,900","w","₹90 over",25,15,83]],
+ labour:[["Fan repair","₹300–500","You charge ₹250","w","₹150 under",30,15,18],["Geyser install","₹600–900","You charge ₹800","g","In range",20,20,62],["Kitchen rewiring","₹2,200–3,000","You charge ₹2,400","g","In range",22,18,38]]};
+const STEPS=[["rates","Open Rates; switch to “Work you do”"],["offer","Work: tap “Offer a job”, pick one"],["switch","Switch to Salim (top of page)"],["take","As Salim: Work, tap “I can take it”"],["back","Switch back to Imran: see who took it"],["search","Parts: search “comp”"],["askpart","Parts: “Ask for a part”, then answer it as Ravi"],["profile","People: open a profile"],["insight","Insights: tap “See rates” or “Offer”"],["ask","Insights: open Ask, tap a question"]];
+const $=(id)=>document.getElementById(id), ic=(n)=>`<svg><use href="#i-${n}"/></svg>`;
+const mark=(k)=>{S.done.add(k)};
+let tt;const toast=(m)=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1800)};
+const bar=(l,r,u)=>`<div class="bar"><i style="left:${l}%;right:${r}%"></i><u style="left:${u}%"></u></div>`;
+const who=(k,extra="")=>`<span class="who"><span class="av">${U[k].n[0]}</span><span><b>${U[k].full}</b><br><span class="sub">${U[k].trade} · ${U[k].area}${extra}</span></span></span>`;
+function seg(){const a=["rates","work","parts","people"],i=a.indexOf(S.sec);return `<div class="seg" style="--n:4;--at:${i}"><i></i>${a.map(x=>`<button data-a="sec" data-v="${x}" aria-selected="${x===S.sec}">${x[0].toUpperCase()+x.slice(1)}</button>`).join("")}</div>`}
+function vRates(){const me=S.me==="imran";return `<div class="chips"><span class="chip ${S.rate==="parts"?"on":""}" data-a="rate" data-v="parts">Parts you buy</span><span class="chip ${S.rate==="labour"?"on":""}" data-a="rate" data-v="labour">Work you do</span></div>
+<div class="card">${RATES[S.rate].map(r=>`<div class="row"><span>${r[0]}</span><b class="num">${r[1]}</b>${me?`<span class="sub">${r[2]}</span><span class="pill ${r[3]}">${r[4]}</span>`:""}${bar(r[5],r[6],me?r[7]:-20)}</div>`).join("")}</div>
+<p class="sub" style="margin-top:10px">Green band: technicians near you. Black mark: you. Needs 3 or more reports.</p>`}
+function vWork(){const me=U[S.me];const mine=S.offers.filter(o=>o.by===S.me),open=S.offers.filter(o=>o.by!==S.me&&(!o.taker||o.taker===S.me));
+ if(S.picking)return `<button class="back" data-a="pick" data-v="0">‹ Work</button><div class="card"><div class="hd">Pick a job to offer</div>${S.jobsOf[S.me].map((j,i)=>`<div class="row"><span><b>${j.w}</b><br><span class="sub">${j.c} · hidden from others until taken</span></span><button class="btn q" data-a="offer" data-v="${i}">Offer</button></div>`).join("")||'<p class="sub">No open jobs left.</p>'}</div>`;
+ return `<div class="card hi"><div class="hd">${me.jobs?`You have ${me.jobs} jobs today`:"No jobs today"}</div><span class="sub">${me.jobs>3?"Salim and Ravi are free nearby.":me.free?"You are marked free: offers come to you first.":"Mark yourself free to get offers."}</span>
+ <div class="acts">${S.jobsOf[S.me].length?`<button class="btn" data-a="pick" data-v="1">Offer a job</button>`:""}<button class="btn s" data-a="free">${me.free?"Free today ✓":"I am free today"}</button></div></div>
+ <div class="card"><div class="hd">Open jobs near you <span class="pill n">${me.trade}</span></div>${open.map(o=>`<div class="row"><span><b>${o.w}</b><br><span class="sub">${o.area} · ${o.km} km · ${o.day} · from ${U[o.by].n}${o.trade!==me.trade?" · "+o.trade:""}</span>${o.taker===S.me?`<br><span class="sub">Customer: <b>${o.c}</b></span>`:""}</span>${o.taker===S.me?`<span class="pill g">You took it</span><span class="wide acts" style="margin-top:6px"><button class="btn q" data-a="call" data-v="${o.by}">${ic("phone")}Call ${U[o.by].n}</button>${o.added?'<span class="pill g" style="align-self:center">In your jobs</span>':'<button class="btn q s" data-a="add">Add to my jobs</button>'}</span>`:`<button class="btn q" data-a="take" data-v="${o.id}">I can take it</button>`}</div>`).join("")||'<p class="sub" style="margin:8px 0 0">Nothing open right now.</p>'}</div>
+ ${mine.length?`<div class="card"><div class="hd">Your offers</div>${mine.map(o=>`<div class="row"><span><b>${o.w}</b><br><span class="sub">${o.c}</span></span>${o.taker?`<span class="pill g">Taken by ${U[o.taker].n}</span><span class="wide acts" style="margin-top:6px"><button class="btn q" data-a="call" data-v="${o.taker}">${ic("phone")}Call ${U[o.taker].n}</button><button class="btn q s" data-a="wa">WhatsApp job details</button></span>`:`<span class="pill n">Waiting</span>`}</div>`).join("")}</div>`:""}`}
+function vParts(){const q=S.q.toLowerCase(),list=S.parts.filter(p=>p.p.toLowerCase().includes(q));
+ if(S.asking)return `<button class="back" data-a="asking" data-v="">‹ Parts</button><div class="card"><div class="hd">${S.asking==="ask"?"Ask for a part":"List a part you have"}</div><input class="f" id="pf" placeholder="${S.asking==="ask"?"e.g. 2 ton stabiliser, aaj chahiye":"e.g. Anchor 6 A switch ×20, ₹18 each"}"><div class="acts"><button class="btn" data-a="post">${S.asking==="ask"?"Post to members nearby":"List it"}</button></div></div>`;
+ return `<input class="f" id="q" placeholder="Search a part: compressor, MCB…" value="${S.q}">
+ <div class="card"><div class="hd">Available near you <button class="btn q s" data-a="asking" data-v="list">List a part</button></div>${list.map(p=>`<div class="row"><span><b>${p.p}</b><br><span class="sub">${U[p.by].n} · ${U[p.by].area}</span></span><b class="num">${p.price}</b>${p.by!==S.me?`<span class="wide acts" style="margin-top:6px"><button class="btn q" data-a="call" data-v="${p.by}">${ic("phone")}Call</button><button class="btn q s" data-a="profile" data-v="${p.by}">View ${U[p.by].n}</button></span>`:'<span class="wide sub">Your listing</span>'}</div>`).join("")||`<p class="sub" style="margin:8px 0 0">Nobody has “${S.q}”. Ask for it below.</p>`}</div>
+ <div class="card"><div class="hd">Asks <button class="btn q s" data-a="asking" data-v="ask">Ask for a part</button></div>${S.asks.map(a=>`<div class="row"><span>“${a.t}”<br><span class="sub">${U[a.by].n}${a.have.length?" · "+a.have.map(h=>U[h].n).join(", ")+" has it":""}</span></span>${a.by===S.me?(a.have.length?`<button class="btn q" data-a="call" data-v="${a.have[0]}">${ic("phone")}Call ${U[a.have[0]].n}</button>`:'<span class="pill n">Waiting</span>'):a.have.includes(S.me)?'<span class="pill g">You have it</span>':`<button class="btn q" data-a="have" data-v="${a.id}">I have it</button>`}</div>`).join("")}</div>`}
+function vPeople(){if(S.profile){const k=S.profile,u=U[k],ps=S.parts.filter(p=>p.by===k);return `<button class="back" data-a="profile" data-v="">‹ People</button>
+ <div class="who" style="margin-top:6px"><span class="av" style="width:56px;height:56px;font-size:20px">${u.n[0]}</span><span><p class="t">${u.full}</p><span class="sub">${u.trade} · on KaamKosh since Oct 2026</span></span></div>
+ <div class="acts"><button class="btn" data-a="call" data-v="${k}">${ic("phone")}Call</button><button class="btn s" data-a="wa">WhatsApp</button><span class="pill ${u.free?"g":"n"}" style="align-self:center">${u.free?"Free today":"Busy"}</span></div>
+ <div class="card"><div class="row"><span class="sub">Mobile</span><b class="num">${u.phone}</b></div><div class="row"><span class="sub">Works in</span><b>${u.area}</b></div><div class="row"><span class="sub">Does</span><b>${u.does}</b></div></div>
+ ${ps.length?`<div class="card"><div class="hd">Has parts</div>${ps.map(p=>`<div class="row"><span>${p.p}</span><b class="num">${p.price}</b></div>`).join("")}</div>`:""}`}
+ return `<div class="card">${Object.keys(U).filter(k=>k!==S.me).map(k=>`<div class="row" data-a="profile" data-v="${k}" style="cursor:pointer">${who(k)}<span class="pill ${U[k].free?"g":"n"}">${U[k].free?"Free today":"Busy"}</span></div>`).join("")}</div><p class="sub" style="margin-top:10px">Open to every member. No requests. Tap a name.</p>`}
+function vCommunity(){return `<p class="t">Community</p><span class="sub">Andheri East · 14 technicians · sample data</span>${seg()}<div class="pane on">${({rates:vRates,work:vWork,parts:vParts,people:vPeople})[S.sec]()}</div>`}
+function vInsights(){if(S.ask!==null)return vAsk();return `<p class="t">Insights</p><span class="sub">Insights for December</span>
+ <div class="acts" style="margin-top:8px"><button class="btn s" data-a="openask">Ask a question</button></div>
+ <div class="card hi"><div class="hd">Do this next <span class="pill g">4</span></div>
+ <div class="act"><span class="ico">${ic("bell")}</span><span><b>3 customers are due for service</b><small>Last visit over 3 months ago</small></span><button class="btn q" data-a="remind">Remind</button></div>
+ <div class="act"><span class="ico w">${ic("tag")}</span><span><b>You paid ₹130 over on parts</b><small>MCB and wire, this month</small></span><button class="btn q s" data-a="go" data-v="rates:parts">See rates</button></div>
+ <div class="act"><span class="ico w">${ic("up")}</span><span><b>Fan repair: ₹150 under the area</b><small>You ₹250 · area ₹300–500</small></span><button class="btn q s" data-a="go" data-v="rates:labour">See rates</button></div>
+ <div class="act"><span class="ico">${ic("hand")}</span><span><b>5 jobs today, 2 people free</b><small>Offer one and finish on time</small></span><button class="btn q s" data-a="go" data-v="work">Offer</button></div></div>
+ <div class="card" style="opacity:.45"><div class="hd">Earned, spent, kept</div><span class="sub">Existing cards, untouched</span></div>`}
+const QA=[["MCB ka bhaav kya hai?",()=>`<div class="card"><div class="hd">MCB 32A near you</div><div class="row"><span class="sub">14 technicians, last 30 days</span><b class="num">₹280–340</b>${bar(20,25,74)}</div><span class="sub">You paid ₹340 last week. ₹40 over the usual.</span><div class="acts"><button class="btn q s" data-a="go" data-v="rates:parts">Open in Community</button></div></div>`],
+ ["Mere paas ke khule kaam?",()=>`<div class="card">${S.offers.filter(o=>!o.taker&&o.by!==S.me).map(o=>`<div class="row"><span><b>${o.w}</b><br><span class="sub">${o.area} · ${o.km} km · ${o.day}</span></span></div>`).join("")||'<span class="sub">Nothing open near you right now.</span>'}<div class="acts"><button class="btn q s" data-a="go" data-v="work">Open in Community</button></div></div>`],
+ ["Compressor kiske paas hai?",()=>`<div class="card"><div class="row"><span><b>1.5 ton compressor</b><br><span class="sub">Ravi · Saki Naka · 4 km</span></span><b class="num">₹6,200</b></div><div class="acts"><button class="btn q" data-a="call" data-v="ravi">${ic("phone")}Call Ravi</button><button class="btn q s" data-a="go" data-v="parts">Open in Community</button></div></div>`]];
+function vAsk(){return `<button class="back" data-a="closeask">‹ Insights</button><p class="t">Ask</p><div class="chips">${QA.map((q,i)=>`<span class="chip" data-a="q" data-v="${i}">${q[0]}</span>`).join("")}</div>${S.ask>=0?`<div class="bubble">${QA[S.ask][0]}</div>${QA[S.ask][1]()}`:'<p class="sub" style="margin-top:14px">Tap a question, or in the real app, say it.</p>'}`}
+function render(){const u=U[S.me];$("who").innerHTML=`${u.n}<small>${u.trade} · ${u.area}</small>`;$("av").textContent=u.n[0];
+ $("as").innerHTML="<span class='sub' style='align-self:center'>You are:</span>"+Object.keys(U).map(k=>`<button data-me="${k}" aria-pressed="${k===S.me}">${U[k].n}</button>`).join("");
+ $("view").innerHTML=S.tab==="community"?vCommunity():S.tab==="insights"?vInsights():`<p class="t">${S.tab[0].toUpperCase()+S.tab.slice(1)}</p><div class="card"><span class="sub">Existing screen, unchanged. Open Community or Insights.</span></div>`;
+ $("tabs").innerHTML=["home","jobs"].map(t=>`<button data-tab="${t}" class="${S.tab===t?"on":""}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")+`<span><span class="mic">${ic("mic")}</span></span>`+["community","insights"].map(t=>`<button data-tab="${t}" class="${S.tab===t?"on":""}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("");
+ $("steps").innerHTML=STEPS.map((s,i)=>`<li class="${S.done.has(s[0])?"done":""}"><i>${S.done.has(s[0])?"✓":i+1}</i><span>${s[1]}</span></li>`).join("");
+ const q=$("q");if(q){q.oninput=()=>{S.q=q.value;if(S.q.length>2)mark("search");render();const n=$("q");n.focus();n.setSelectionRange(n.value.length,n.value.length)}}}
+document.addEventListener("click",(e)=>{
+ const m=e.target.closest("[data-me]");if(m){const was=S.me;S.me=m.dataset.me;S.picking=false;S.asking=null;S.profile=null;if(S.me==="salim")mark("switch");if(S.me==="imran"&&was!=="imran"&&S.offers.some(o=>o.by==="imran"&&o.taker)){mark("back");S.tab="community";S.sec="work"}return render()}
+ const t=e.target.closest("[data-tab]");if(t){S.tab=t.dataset.tab;S.ask=null;return render()}
+ const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+ if(a==="sec"){S.sec=v;S.profile=null;S.picking=false;S.asking=null}
+ if(a==="rate"){S.rate=v;if(v==="labour")mark("rates")}
+ if(a==="pick")S.picking=v==="1";
+ if(a==="offer"){const j=S.jobsOf[S.me].splice(+v,1)[0];if(!j)return render();U[S.me].jobs=Math.max(0,U[S.me].jobs-1);S.offers.push({id:++S.seq,w:j.w,area:U[S.me].area,km:2,day:"today",by:S.me,trade:U[S.me].trade,c:j.c,taker:null});S.picking=false;mark("offer");toast("Offered to members nearby")}
+ if(a==="free"){U[S.me].free=!U[S.me].free;toast(U[S.me].free?"You are marked free today":"Marked busy")}
+ if(a==="take"){const o=S.offers.find(o=>o.id==v);if(!o||o.taker)return render();o.taker=S.me;U[S.me].jobs++;mark("take");toast(`Matched: ${U[o.by].n} has your number`)}
+ if(a==="have"){const k=S.asks.find(x=>x.id==v);if(!k||k.have.includes(S.me))return render();k.have.push(S.me);if(S.done.has("askposted"))mark("askpart");toast("They can call you now")}
+ if(a==="asking")S.asking=v||null;
+ if(a==="post"){const val=$("pf").value.trim();if(!val)return toast("Type the part first");if(S.asking==="ask"){S.asks.unshift({id:++S.seq,t:val,by:S.me,have:[]});S.done.add("askposted");toast("Posted. Switch to Ravi to answer it")}else{S.parts.unshift({p:val,price:"",by:S.me});toast("Listed for members nearby")}S.asking=null}
+ if(a==="profile"){S.profile=v||null;S.sec="people";if(v)mark("profile")}
+ if(a==="call")toast(`Calling ${U[v].n}: ${U[v].phone}`);
+ if(a==="wa")toast("WhatsApp opens with the details");
+ if(a==="add"){const o=S.offers.find(o=>o.taker===S.me&&!o.added);if(o){o.added=true;S.jobsOf[S.me].push({w:o.w,c:o.c})}toast("Added to your jobs")}
+ if(a==="remind")toast("3 WhatsApp reminders ready to send");
+ if(a==="go"){const [s,r]=v.split(":");S.tab="community";S.sec=s;if(r)S.rate=r;S.ask=null;mark("insight")}
+ if(a==="openask")S.ask=-1; if(a==="closeask")S.ask=null;
+ if(a==="q"){S.ask=+v;mark("ask")}
+ render()});
+render();
+</script>
+</html>

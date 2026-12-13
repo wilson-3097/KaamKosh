@@ -24,8 +24,12 @@ import {
 } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notFound } from "../errors.ts";
-import { hasMeasure } from "../insights/askRules.ts";
+import { communityAnswer, communityKind } from "../ask/community.ts";
+import { hasMeasure as hasMoneyMeasure } from "../insights/askRules.ts";
 import { insightAnswer } from "../insights/sayAnswer.ts";
+
+/** A question for Ask: about the books (a measure), or about the community (a rate, open jobs, who has a part). */
+const hasMeasure = (text: string): boolean => hasMoneyMeasure(text) || communityKind(text) !== null;
 import { modeFor } from "../mode.ts";
 import type { Auth } from "../routes/auth.ts";
 import { lineOf, type ShopDb, shopDb } from "../shopdb.ts";
@@ -1713,6 +1717,21 @@ async function decide(
   if (!built(u)) return { intent: u.intent, outcome: errorOutcome(reply.r21()), last: undefined };
   if (u.intent === "unknown") {
     // P1 item 11: a Hisaab question on the Jobs mic opens the chat with it asked (design 6.7). Not for a technician.
+    // A community question is answered by rules, and opens the chat with it asked, like a Hisaab question.
+    if (on("chat") && auth.role !== "technician" && communityKind(input.text) !== null) {
+      const cm = await communityAnswer(
+        q,
+        { userId: auth.userId, shopId: auth.shopId, role: auth.role },
+        input.text,
+        istDay(now),
+      );
+      if (cm)
+        return {
+          intent: "ask_hisaab",
+          outcome: { card: { kind: "open_chat", text: input.text }, reply: cm.reply },
+          last: undefined,
+        };
+    }
     if (on("chat") && auth.role !== "technician" && hasMeasure(input.text)) {
       // Answered here, with the same chart-ready result the chat gets; the open_chat card stays for older apps.
       const a = await insightAnswer(q, auth.shopId, auth.role, input.text, now);

@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import AskPage from "@/features/ask/AskPage.jsx";
+import CommunityPage from "@/features/community/CommunityPage.tsx";
 import CustomerPage from "@/features/customer/CustomerPage.jsx";
 import HisaabPage from "@/features/hisaab/HisaabPage.jsx";
 import HomePage from "@/features/home/HomePage.jsx";
@@ -166,6 +167,14 @@ export default function AppRoutes({ wrap = Fragment }) {
             element={
               <Section name="hisaab">
                 <HisaabPage />
+              </Section>
+            }
+          />
+          <Route
+            path="/community"
+            element={
+              <Section name="community">
+                <CommunityPage />
               </Section>
             }
           />

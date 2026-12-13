@@ -121,7 +121,7 @@ test("joining by team code makes a technician of that shop, who sees only the jo
   assert.equal(jobs.length, 0);
   // The team code joins nothing else: a technician here is not a manager anywhere.
   const shops = await kit.db.query<{ n: number }>("SELECT count(*) AS n FROM shop");
-  assert.equal(shops[0]?.n, 10);
+  assert.equal(shops[0]?.n, 13);
 });
 
 test("'team' with no code starts a new team: its person is the manager, and a teammate joins it by the code", async () => {
