@@ -63,6 +63,7 @@ vi.mock("@/features/start/mobile/MobileSignupKind.jsx", () => ({
 vi.mock("@/features/start/web/WebLanguage.jsx", () => ({ default: () => "WebLanguage" }));
 vi.mock("@/features/start/web/WebLogin.jsx", () => ({ default: () => "WebLogin" }));
 vi.mock("@/features/home/solo/SoloHomePage.tsx", () => ({ default: () => "SoloHomePage" }));
+vi.mock("@/features/landing/LandingPage.tsx", () => ({ default: () => "LandingPage" }));
 vi.mock("@/features/team/TeamPage.tsx", () => ({ default: () => "TeamPage" }));
 vi.mock("@/features/settings/LanguageSettingsPage.tsx", () => ({
   default: () => "LanguageSettingsPage",
@@ -162,8 +163,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("route guards", () => {
-  it("sends a device with no language straight to /login: the language is asked at sign-up", async () => {
+  it("shows the landing page at / to a device with no language: the language is asked at sign-up", async () => {
     open("/", { lang: null });
+    expect(await screen.findByText("LandingPage")).toBeTruthy();
+    expect(path()).toBe("/");
+  });
+
+  it("still sends a signed-out unknown path to /login", async () => {
+    open("/nope");
     await waitFor(() => expect(path()).toBe("/login"));
   });
 
@@ -172,10 +179,10 @@ describe("route guards", () => {
     await waitFor(() => expect(path()).toBe("/login"));
   });
 
-  it("sends someone signed out to /login", async () => {
+  it("shows the landing page to someone signed out at /", async () => {
     open("/");
-    await waitFor(() => expect(path()).toBe("/login"));
-    expect(await screen.findByText("MobileLogin")).toBeTruthy();
+    expect(await screen.findByText("LandingPage")).toBeTruthy();
+    expect(path()).toBe("/");
     expect(api.me).not.toHaveBeenCalled();
   });
 

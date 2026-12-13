@@ -35,11 +35,16 @@ const KitGallery = import.meta.env.DEV
 // The other DEV galleries (/dev/*), also lazy and outside every guard.
 const DevRoutes = import.meta.env.DEV ? lazy(() => import("@/features/dev/DevRoutes.jsx")) : null;
 
-/** "/" and unknown paths. */
+// Lazy: its scene code is only needed by a signed-out visitor at "/".
+const LandingPage = lazy(() => import("@/features/landing/LandingPage.tsx"));
+
+/** "/" and unknown paths. Signed out at "/" shows the landing page. */
 function Home() {
   const { status, me } = useSession();
+  const { pathname } = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
+  if (status !== "in" && pathname === "/") return <LandingPage />;
   return <Navigate to={status === "in" ? landingFor(me) : "/login"} replace />;
 }
 
