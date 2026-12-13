@@ -225,7 +225,15 @@ export function start({
   async function open() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        // Gain control off: it turns up a quiet, far voice until it is as loud as the speaker's. Voice isolation, where
+        // the browser has it, keeps the nearest voice. Both are preferences: a browser without them ignores them.
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: false,
+          voiceIsolation: true,
+        },
       });
     } catch (error) {
       const blocked = error?.name === "NotAllowedError" || error?.name === "SecurityError";
