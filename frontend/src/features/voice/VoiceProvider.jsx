@@ -1947,10 +1947,11 @@ export function VoiceProvider({
       wakeStartedAt.current = 0;
       handle = live.current.engines.wake?.listen({
         mode: handsMode,
-        // A sentence just heard in Hindi is answered in Hindi ("nahi, 500"), whatever the screen language: an English
-        // recogniser cannot write those words.
+        // A sentence just heard in Hindi is answered in Hindi ("nahi, 500"), whatever the screen language, and an English
+        // screen is answered in Hinglish too: the English recogniser writes "nahi nahi" as "9 9".
         lang:
-          handsMode === "cancel" && /[\u0900-\u097F]/u.test(live.current.state.heard ?? "")
+          handsMode === "cancel" &&
+          (live.current.lang === "en" || /[\u0900-\u097F]/u.test(live.current.state.heard ?? ""))
             ? "hi-IN"
             : recognitionTag(live.current.lang),
         onStart: () => {

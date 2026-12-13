@@ -89,7 +89,7 @@ const CANCEL_WORDS = new Set(
 );
 // "ओके" is how the Hindi recogniser writes "ok" (see HEY).
 const CONFIRM_WORDS = new Set(
-  "haan han haa ha yes save theek thik sahi ok okay हाँ हां हा सेव ठीक सही जी ओके ಹೌದು ಸರಿ ಸೇವ್ হ্যাঁ হাঁ ঠিক সেভ ஆம் சரி சேவ்".split(
+  "haan han haa ha yes save theek thik sahi ok okay हाँ हां हा सेव यस ठीक सही जी ओके ಹೌದು ಸರಿ ಸೇವ್ হ্যাঁ হাঁ ঠিক সেভ ஆம் சரி சேவ்".split(
     " ",
   ),
 );
