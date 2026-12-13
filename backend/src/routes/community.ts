@@ -54,7 +54,7 @@ function yoursOf(item: string, lines: Line[]): number | null {
 }
 
 function rateOf(
-  r: { item: string; low: number; high: number },
+  r: { item: string; low: number; high: number; reports: number },
   yours: number | null,
 ): CommunityRate {
   const verdict = yours === null ? null : yours > r.high ? "over" : yours < r.low ? "under" : "in";
@@ -81,62 +81,96 @@ type PostRow = {
 };
 
 /** The area's rates, each with the caller's own latest price for it (parts bought, work charged); no price when `withMoney` is false. */
+/** One shop's own prices, newest first: what it paid for parts and what it charged for work. */
+async function linesOf(q: Db, shopId: number): Promise<{ costs: Line[]; charges: Line[] }> {
+  const costs = await q.query<Line>(
+    `SELECT i.description AS text, i.amount FROM job_item i JOIN job j ON j.id = i.job_id
+       LEFT JOIN job_update u ON u.id = i.update_id
+      WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'cost'
+      ORDER BY coalesce(u.created_at, i.created_at) DESC, i.id DESC`,
+    [shopId],
+  );
+  // A spoken cost has no item line: the sentence that carried it names the part ("MCB 32A 400 ka"). Only a turn
+  // with one cost is read this way, and after the itemised lines, so an itemised price always wins.
+  costs.push(
+    ...(await q.query<Line>(
+      `SELECT t.transcript AS text, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
+         JOIN job_update t ON t.job_id = u.job_id AND t.created_at = u.created_at AND t.transcript <> ''
+          AND t.deleted_at IS NULL
+        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL AND u.amount_kind = 'cost'
+          AND (SELECT count(*) FROM job_update c WHERE c.job_id = u.job_id AND c.created_at = u.created_at
+                AND c.amount_kind = 'cost' AND c.deleted_at IS NULL) = 1
+        ORDER BY u.created_at DESC, u.id DESC`,
+      [shopId],
+    )),
+  );
+  const charges = await q.query<Line>(
+    `SELECT text, amount FROM (
+       SELECT i.description AS text, i.amount, coalesce(u.created_at, i.created_at) AS at
+         FROM job_item i JOIN job j ON j.id = i.job_id LEFT JOIN job_update u ON u.id = i.update_id
+        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'charge'
+       UNION ALL
+       SELECT u.work_done, u.amount, u.created_at
+         FROM job_update u JOIN job j ON j.id = u.job_id
+        WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL
+          AND u.amount_kind = 'charged' AND u.work_done IS NOT NULL) x
+      ORDER BY at DESC`,
+    [shopId],
+  );
+  return { costs, charges };
+}
+
+/**
+ * The area rates as this shop sees them. The pool is the seeded area range plus what real members paid and charged
+ * in their own jobs: each member's latest price for an item is one more report, and another member's price can widen
+ * the range. The caller's own price never moves the range it is measured against. No names leave this function.
+ */
 export async function ratesOf(
   q: Db,
   shopId: number,
   withMoney: boolean,
 ): Promise<{ parts: CommunityRate[]; labour: CommunityRate[] }> {
-  const costs: Line[] = [];
-  const charges: Line[] = [];
-  if (withMoney) {
-    costs.push(
-      ...(await q.query<Line>(
-        `SELECT i.description AS text, i.amount FROM job_item i JOIN job j ON j.id = i.job_id
-           LEFT JOIN job_update u ON u.id = i.update_id
-          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'cost'
-          ORDER BY coalesce(u.created_at, i.created_at) DESC, i.id DESC`,
-        [shopId],
-      )),
-    );
-    // A spoken cost has no item line: the sentence that carried it names the part ("MCB 32A 400 ka"). Only a turn
-    // with one cost is read this way, and after the itemised lines, so an itemised price always wins.
-    costs.push(
-      ...(await q.query<Line>(
-        `SELECT t.transcript AS text, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
-           JOIN job_update t ON t.job_id = u.job_id AND t.created_at = u.created_at AND t.transcript <> ''
-            AND t.deleted_at IS NULL
-          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL AND u.amount_kind = 'cost'
-            AND (SELECT count(*) FROM job_update c WHERE c.job_id = u.job_id AND c.created_at = u.created_at
-                  AND c.amount_kind = 'cost' AND c.deleted_at IS NULL) = 1
-          ORDER BY u.created_at DESC, u.id DESC`,
-        [shopId],
-      )),
-    );
-    charges.push(
-      ...(await q.query<Line>(
-        `SELECT text, amount FROM (
-           SELECT i.description AS text, i.amount, coalesce(u.created_at, i.created_at) AS at
-             FROM job_item i JOIN job j ON j.id = i.job_id LEFT JOIN job_update u ON u.id = i.update_id
-            WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'charge'
-           UNION ALL
-           SELECT u.work_done, u.amount, u.created_at
-             FROM job_update u JOIN job j ON j.id = u.job_id
-            WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL
-              AND u.amount_kind = 'charged' AND u.work_done IS NOT NULL) x
-          ORDER BY at DESC`,
-        [shopId],
-      )),
-    );
-  }
-  const rateRows = await q.query<{ kind: string; item: string; low: number; high: number }>(
-    "SELECT kind, item, low, high FROM community_rate WHERE area = $1 AND reports >= 3 ORDER BY item",
+  const own = withMoney ? await linesOf(q, shopId) : { costs: [], charges: [] };
+  // shortcut: reads every member shop's lines on each call (20 shops at most), move to a stored report table when real areas fill
+  // Judge-kit logins (no_voice_cap) are copies of the demo shop: a copy's prices are not another member's report.
+  const shops = await q.query<{ shop_id: number }>(
+    `SELECT DISTINCT u.shop_id FROM community_member m JOIN "user" u ON u.id = m.user_id
+      WHERE m.sample = false AND m.area = $2 AND u.shop_id <> $1 AND NOT u.no_voice_cap LIMIT 20`,
+    [shopId, DEMO_AREA],
+  );
+  const others: { costs: Line[]; charges: Line[] }[] = [];
+  for (const s of shops) others.push(await linesOf(q, s.shop_id));
+  const rateRows = await q.query<{
+    kind: string;
+    item: string;
+    low: number;
+    high: number;
+    reports: number;
+  }>(
+    "SELECT kind, item, low, high, reports FROM community_rate WHERE area = $1 AND reports >= 3 ORDER BY item",
     [DEMO_AREA],
   );
+  const pooled = (r: (typeof rateRows)[number]) => {
+    const pick = (l: { costs: Line[]; charges: Line[] }) =>
+      yoursOf(r.item, r.kind === "part" ? l.costs : l.charges);
+    const yours = pick(own);
+    // A price far outside the range is a different thing with the same name (or a slip), not a report.
+    const theirs = others
+      .map(pick)
+      .filter((v): v is number => v !== null && v >= r.low / 2 && v <= r.high * 2);
+    return rateOf(
+      {
+        item: r.item,
+        low: Math.min(r.low, ...theirs),
+        high: Math.max(r.high, ...theirs),
+        reports: r.reports + theirs.length + (yours === null ? 0 : 1),
+      },
+      yours,
+    );
+  };
   return {
-    parts: rateRows.filter((r) => r.kind === "part").map((r) => rateOf(r, yoursOf(r.item, costs))),
-    labour: rateRows
-      .filter((r) => r.kind === "labour")
-      .map((r) => rateOf(r, yoursOf(r.item, charges))),
+    parts: rateRows.filter((r) => r.kind === "part").map(pooled),
+    labour: rateRows.filter((r) => r.kind === "labour").map(pooled),
   };
 }
 

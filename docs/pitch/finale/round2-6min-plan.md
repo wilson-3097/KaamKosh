@@ -37,7 +37,7 @@ Slides are named by topic, because a teammate is building the deck. Match each t
 
 | Time | Say or do | Expected on screen | A says |
 |---|---|---|---|
-| 0:50-1:20 | Tap the mic: **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Read-back, 2.5 s, saved: parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 | "One breath: two tasks, parts, bill, payment. Code does the sum." |
+| 0:50-1:20 | Tap the mic: **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Read-back, 4 s, saved: parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 | "One breath: two tasks, parts, bill, payment. Code does the sum." |
 | 1:20-1:35 | Tap **Insights** | "Do this next": customers due for service 1; you paid ₹250 over on parts; regulator replacement ₹100 under the area; 2 open jobs, 2 people are free | "Not a report. Four things to do today." |
 | 1:35-1:55 | Tap **See rates** on "₹250 over" | Community, Rates near you: copper wire area ₹1,500-1,750, you paid ₹1,900, ₹150 over. Regulator replacement: you ₹300, area ₹400-600 | "Sample data for one area. He overpays on parts and undercharges for work. No names, only the range. No marketplace shows a worker this." |
 | 1:55-2:20 | Tap the mic: **"MCB ka bhaav kya hai?"** | "MCB 32A: ₹280-₹340 near you" | "Answered by rules from the pooled rates. No model." |
@@ -52,7 +52,7 @@ A new name can still prompt "Did you mean ...?" for a similar customer. Tap the 
 **2:20 What we built beyond the APIs (B).**
 - "We use Sarvam for speech to text, a voice service for the spoken reply, Chrome's recognition for the wake phrase, an SMS provider, Cloud Run and Supabase. The understanding, the money logic, the pooled rates and the checks are ours."
 - Rules engine first: reads most sentences in about 40 ms with no model. A model only when it is unsure: Gemini flash-lite first, Groq as fallback, about 2 s.
-- A money check refuses any amount that is not in your words. Read-back, auto-save after 2.5 s, Undo. Arithmetic by code, never by the model.
+- A money check refuses any amount that is not in your words. Read-back, auto-save after 4 s, Undo. Arithmetic by code, never by the model.
 - Pooled rates: an area range shows only when 3 or more people reported that item in that area. No names.
 - Ask answers price, open-job and who-has-a-part questions by rules over that data. No model.
 - Tenancy: customer names never cross shops. The only exception is the technician who takes an offered job, and only after he takes it. Three roles enforced by the server: a technician never sees shop money.
@@ -84,7 +84,7 @@ A new name can still prompt "Did you mean ...?" for a similar customer. Tap the 
 |---|---|---|
 | Mic or speech | Type the same sentence, Enter. Same pipeline. | "Typing is the built-in fallback." |
 | Voice fails twice | Go straight to Insights and Community: taps only, no mic. Type the Ask question. | "Voice is the input; this is what the data gives back." |
-| Wrong amount heard | Tap Edit before 2.5 s, or let it save and say "nahi" plus the amount | "That is why it reads back." |
+| Wrong amount heard | Tap Edit before 4 s, or let it save and say "nahi" plus the amount | "That is why it reads back." |
 | Model slow | Wait 3 s: Gemini, then Groq, then rules alone | "Rules read it even with no model." |
 | Network | Backup hotspot, reload, tap once for sound | "Speech needs the network." |
 | App asks "Did you mean ...?" | Tap the new-customer choice | "It asks instead of guessing." |

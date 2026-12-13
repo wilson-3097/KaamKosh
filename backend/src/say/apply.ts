@@ -1,6 +1,7 @@
 // kn, bn, ta: draft, needs native review.
 // Saving, history and undo (design 5.4, 6.1 to 6.5). Every function runs on a ShopDb built inside the caller's
 // transaction. Nothing here touches the session or request_log: the pipeline does that.
+
 import type { Line } from "@kaamkosh/shared/strings";
 import type {
   Card,
@@ -24,6 +25,7 @@ import {
   whatLine,
 } from "../shopdb.ts";
 import { addDays, istDay, moneyMonthFrom } from "../time.ts";
+import { costName, padiCost } from "./costName.ts";
 import { devaEnglish } from "./devaEnglish.ts";
 import { type MoneyFix, readMoneyFix } from "./moneyFix.ts";
 import { costCheck } from "./moneyGuard.ts";
@@ -190,7 +192,7 @@ const question = (line: Line, choices: Choice[]): Outcome => ({
 // "labour 500" with no parts word: the cost is the speaker's labour, and the read-back says so
 const LABOUR_ONLY = (text: string) =>
   /(?<![\p{L}])(?:labou?r|ma[zj]d(?:oo|u)ri|ma[zj]door)(?![\p{L}])|लेबर|मज़दूरी|मजदूरी/iu.test(text) &&
-  !/(?<![\p{L}])(?:parts?|saman|samaan|material|kharcha|cost|lage|laga|lagi)(?![\p{L}])|सामान|पार्ट्स|खर्च|लगे/iu.test(
+  !/(?<![\p{L}])(?:parts?|saman|samaan|material|kharcha|cost|lage|laga|lagi|padi|pada|pade)(?![\p{L}])|सामान|पार्ट्स|खर्च|लगे|पड़ी|पड़ा|पड़े/iu.test(
     text,
   );
 export const pickJob = (j: JobSummary, text: string): Choice => ({
@@ -908,6 +910,13 @@ export async function applyUpdate(
     u = { ...u, fields: { ...u.fields, status: "in_progress" } };
   // Labour or parts said with the money received is a job of its own ("labour 500, parts 300, received 1000"), not a
   // payment on an old pending job.
+  // "MCB 150 ki padi, mere labour ke 100 hue": the 150 is in the bill (a line of it) and is also what the part cost
+  // the speaker. The bill stays as it was read; the cost is added, so the job shows its parts and its profit.
+  if (u.fields.parts_cost === null && !u.cost_items?.length && req.role !== "technician") {
+    const paid = padiCost(req.transcript ?? "");
+    if (paid !== null && u.fields.amount !== null && paid < u.fields.amount)
+      u.fields.parts_cost = paid;
+  }
   let paymentNote =
     isPaymentNote(u) && u.fields.parts_cost === null && !LABOUR.test(req.transcript ?? "");
   const costOnly = isCostOnly(u);
@@ -1408,6 +1417,13 @@ export async function applyUpdate(
   if (u.cost_items && u.cost_items.length > 0 && f.parts_cost !== null) {
     const owner = costOnly ? updateId : costId;
     if (owner !== undefined) await shop.insertItems(jobId, owner, u.cost_items, "cost");
+  } else if (f.parts_cost !== null) {
+    // One cost with its part named ("MCB 32A 400 ka"): it is a line too, so the job page shows the part and the
+    // area rates can compare it. A bare "parts 700" names nothing and stays a plain cost.
+    const owner = costOnly ? updateId : costId;
+    const part = costName(row.transcript, f.parts_cost);
+    if (owner !== undefined && part)
+      await shop.insertItems(jobId, owner, [{ description: part, amount: f.parts_cost }], "cost");
   }
   if (u.visit_time && !costOnly) await shop.setVisitTime(jobId, u.visit_time);
   await shop.recompute(jobId);

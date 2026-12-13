@@ -50,9 +50,9 @@ test("rate, with the caller's own price; no match; jobs without customers; parts
   assert.ok(rate.community?.kind === "rate" && rate.community.rate);
   assert.equal(rate.community.rate.item, "Copper wire");
   assert.equal(rate.community.rate.low, 1500);
-  assert.equal(rate.community.rate.reports, 14);
+  assert.equal(rate.community.rate.reports, 15); // the seeded 14 and Imran's own job
   assert.equal(rate.community.rate.verdict, "over"); // Imran paid more than the area high
-  assert.ok(rate.reply.en.startsWith("Copper wire: ₹1,500-₹1,750 near you, 14 reports."));
+  assert.ok(rate.reply.en.startsWith("Copper wire: ₹1,500-₹1,750 near you, 15 reports."));
 
   const labour = await ask(kit, t, "fan repair ka rate kya chal raha hai");
   assert.ok(

@@ -1098,6 +1098,8 @@ export type CommunityRate = {
   item: string;
   low: number;
   high: number;
+  /** How many prices stand behind the range: the seeded pool plus members' own jobs. */
+  reports?: number;
   yours: number | null;
   verdict: "over" | "under" | "in" | null;
   diff: number;

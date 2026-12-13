@@ -41,7 +41,7 @@ Full clock and scripts: [round1-4min-plan.md](round1-4min-plan.md).
 | Time | Say or do | Point at |
 |---|---|---|
 | 0:00-0:20 | Opener: ladder, "tonight never comes", then "Urban Company owns the customer; here he owns his customers". Add the quote from your calls. | |
-| 0:20-0:50 | Tap the mic: "Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." | Read-back, 2.5 s, saved |
+| 0:20-0:50 | Tap the mic: "Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." | Read-back, 4 s, saved |
 | 0:50-1:05 | Point at the numbers | Parts 1,000, due 1,500, profit 2,000 |
 | 1:05-1:25 | Community, Rates: copper wire (sample data) | Area ₹1,500-1,750, you paid ₹1,900, ₹150 over |
 | 1:25-1:45 | Work: "I can take it" | "You took it", customer name only now |
@@ -129,7 +129,7 @@ Numbers to use, all on **typed text**, none on audio:
 | Claim | Where | Problem | Say instead |
 |---|---|---|---|
 | "Typed, mostly in English" / "No, typed" for ledger apps | Old deck, README | OkCredit lists Hindi and Hinglish. Voice entry there is **[unverified]**. | "Typing first, one entry at a time. Job, parts and profit are not their model." |
-| "Saves after 5 seconds" | Old deck, README | It is 2.5 s. | "2.5 seconds" |
+| "Saves after 5 seconds" | Old deck, README | It is 4 s. | "4 seconds" |
 | "72 sentences" | Old deck | Superseded. | 205 conversations, 127 sentences, 33 demo steps |
 | "70 lakh" as a market | Old deck | Workers, not buyers. | "A pool. We start with 100." |
 | "About 160,000 lines of our own code" | README | Counts tests; written with AI tools. | "Written with AI coding tools, designed by us." |
@@ -148,7 +148,7 @@ Numbers to use, all on **typed text**, none on audio:
 | Failure | Do | Say |
 |---|---|---|
 | Mic gives nothing | Type the same sentence, Enter | "The hall is the variable. Same sentence, typed, same pipeline." |
-| Wrong amount in the read-back | Tap Edit before 2.5 s, or let it save and say "nahi" plus the amount | "This is why it reads back before it saves." |
+| Wrong amount in the read-back | Tap Edit before 4 s, or let it save and say "nahi" plus the amount | "This is why it reads back before it saves." |
 | Voice fails twice | Go to Community: taps only, no mic | "Voice is the input; this is what the data gives back." |
 | No open job for "I can take it" | Show Rates or People instead | "Sample data; someone took it." |
 | Wrong save already done | Say "hata do" at once | "Undo keeps the old value." |

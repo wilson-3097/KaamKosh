@@ -1,10 +1,13 @@
-// A job row's own delete: a small x, then "Yes, delete" / "Keep" in the same cell. The server soft-deletes the job and
-// the voice panel shows the reply with its Undo. Only the owner of a solo shop and a manager may delete (as DeleteJob).
-import { useState } from "react";
+// A job row's own delete: a small x; a first click turns it into a small red "Delete" in the same place, a second
+// click deletes. It goes back to the x by itself after a few seconds. No dialog before and none after: the row just
+// leaves, and Undo (the key, the voice panel, or saying "undo") still brings it back. Only the owner of a solo shop and
+// a manager may delete (as DeleteJob).
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { WButton } from "@/components/ts/w/WButton.jsx";
-import { useJobWrite } from "@/features/job/web/useJobWrite.js";
+import { refresh } from "@/data/mutations.js";
+import { failedWords } from "@/features/jobs/web/soloTable.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
 
@@ -20,14 +23,20 @@ const ICON_BUTTON = {
   color: "var(--ink-muted)",
   cursor: "pointer",
 };
-const ASK = {
-  display: "flex",
-  gap: "6px",
-  justifyContent: "flex-end",
-  alignItems: "center",
+const SURE = {
+  ...ICON_BUTTON,
+  width: "auto",
+  padding: "0 10px",
+  gap: "4px",
+  background: "var(--danger-soft, #fde8e6)",
+  color: "var(--danger-text)",
+  font: "inherit",
+  fontSize: "13px",
+  fontWeight: 600,
   whiteSpace: "nowrap",
 };
-const ALERT = { fontSize: "12px", color: "var(--danger-text)" };
+const SURE_MS = 3000;
+const ALERT = { display: "block", fontSize: "12px", color: "var(--danger-text)" };
 
 /** True when this person may delete jobs here. */
 export function useCanDelete() {
@@ -38,10 +47,15 @@ export function useCanDelete() {
 /** RowDelete({ job }): nothing for a confirmed job. */
 export default function RowDelete({ job }) {
   const t = useT();
-  const write = useJobWrite();
+  const client = useQueryClient();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
+  useEffect(() => {
+    if (!asking || busy) return undefined;
+    const timer = setTimeout(() => setAsking(false), SURE_MS);
+    return () => clearTimeout(timer);
+  }, [asking, busy]);
   if (job.confirmed) return null;
 
   async function remove() {
@@ -49,42 +63,37 @@ export default function RowDelete({ job }) {
     setBusy(true);
     setProblem(null);
     try {
-      await write(() => api.removeJob(job.id));
+      const response = await api.removeJob(job.id);
+      if (response?.refused) throw new Error("refused");
+      refresh(client);
     } catch (error) {
-      setProblem(error.message);
+      setProblem(failedWords(error, t));
       setBusy(false);
+      setAsking(false);
     }
   }
 
-  if (!asking) {
-    return (
+  return (
+    <>
       <button
         type="button"
         aria-label={`${t("bw.delete")}: ${job.customer ?? job.id}`}
         title={t("bw.delete")}
         className="kk-row-del"
-        style={ICON_BUTTON}
-        onClick={() => setAsking(true)}
+        style={asking ? SURE : ICON_BUTTON}
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => (asking ? remove() : setAsking(true))}
+        onBlur={() => setAsking(false)}
       >
         <Icon name="x" size={16} />
+        {asking ? t("bw.delete") : null}
       </button>
-    );
-  }
-  return (
-    <div>
-      <div style={ASK}>
-        <WButton variant="primary" size={32} busy={busy} onClick={remove}>
-          {t("bw.deleteYes")}
-        </WButton>
-        <WButton variant="secondary" size={32} onClick={() => setAsking(false)}>
-          {t("bw.keep")}
-        </WButton>
-      </div>
       {problem ? (
         <span role="alert" style={ALERT}>
           {problem}
         </span>
       ) : null}
-    </div>
+    </>
   );
 }

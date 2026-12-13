@@ -188,6 +188,13 @@ async function rateAnswer(q: Db, userId: number, shopId: number, text: string): 
     [area, likeAll(words)],
   );
   const r = rows[0];
+  // The range and the count as the Community page shows them: the seeded pool plus members' own jobs.
+  if (r) {
+    const all = await ratesOf(q, shopId, true);
+    const live = [...all.parts, ...all.labour].find((x) => x.item === r.item);
+    if (live)
+      Object.assign(r, { low: live.low, high: live.high, reports: live.reports ?? r.reports });
+  }
   if (!r)
     return {
       reply: { en: "No rate for that yet.", hi: "इसका रेट अभी नहीं है।" },

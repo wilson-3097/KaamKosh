@@ -717,7 +717,7 @@ const endCarry = (db: Db, sessionId: string) => setContext(db, sessionId, { carr
 
 // ---------------------------------------------------------------- read back, then save (voice-first plan, Phase 1b)
 
-export const HELD_COMMIT_MS = 2_500;
+export const HELD_COMMIT_MS = 4_000;
 /** The server saves a held sentence whose app never called back after this long. */
 export const HELD_SWEEP_MS = 20_000;
 

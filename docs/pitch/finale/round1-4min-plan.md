@@ -14,14 +14,14 @@ The Rathi line is from `docs/voice-test-sentences.md` section 6 (scripted demo c
 | Time | Who | Say or do | Screen shows |
 |---|---|---|---|
 | 0:00-0:20 | Presenter | Opener with the ownership line (script below) | Home, Imran logged in, Hindi screen |
-| 0:20-0:50 | Operator | Tap the mic: **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Read-back, 2.5 s, saved: 2 tasks, parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 |
+| 0:20-0:50 | Operator | Tap the mic: **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Read-back, 4 s, saved: 2 tasks, parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 |
 | 0:50-1:05 | Presenter | Point at parts, still due, profit. "The app did the sum, not the model." | Job card |
 | 1:05-1:25 | Operator | Tap **Community**. Rates near you: Copper wire. | Area ₹1,500-1,750; you paid ₹1,900; ₹150 over |
 | 1:25-1:45 | Operator | Work: Open jobs near you, tap **I can take it** | "You took it", customer name shown only now |
 | 1:45-2:05 | Presenter | Closing line (below). Offer the phone to the mentor. | |
 | 2:05-4:00 | Both | Q&A reserve (115 s). Answers in `qa-prep.md`: questions 16, 24, 25, 26 first (marketplaces and "why us"), then 1, 2. | |
 
-Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, read-back, 2.5 s auto-save.
+Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, read-back, 4 s auto-save.
 
 **Behind the clock?** Cut the Work tap first (keep Rates). Never cut Rathi. Q&A never under 80 s.
 
@@ -43,7 +43,7 @@ Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, rea
 | Step | Failure | Do this (under 10 s) | Say |
 |---|---|---|---|
 | Rathi | Mic gives nothing, or permission blocked | Type the same sentence in the box, press Enter | "The room mic is the variable. Typing is the built-in fallback; same pipeline." |
-| Rathi | Speech heard wrong (wrong amount in the read-back) | Tap Edit before 2.5 s ends, or let it save and then say "nahi" plus the right amount. Do not say "haan"/"nahi" during the read-back. | "This is why it reads back before it saves." |
+| Rathi | Speech heard wrong (wrong amount in the read-back) | Tap Edit before 4 s ends, or let it save and then say "nahi" plus the right amount. Do not say "haan"/"nahi" during the read-back. | "This is why it reads back before it saves." |
 | Rathi | The app asks a question ("Amount?", "Did you mean ...?") | Answer it; on "Did you mean", tap the right choice | "It asks instead of guessing money." |
 | Rathi | Model slow (over 3 s) or fails | Wait 3 s; it falls from Gemini to Groq, then rules alone. Then type it. | "If every model is down, the rules engine still reads it." |
 | Rathi | Voice fails twice in the hall | Skip to Community. It is plain taps and needs no mic. | "Voice is the input; here is what the data gives back." |
@@ -68,7 +68,7 @@ Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, rea
 - [ ] Screen language: **Hindi** (Hinglish lines on the English screen come out in the wrong script).
 - [ ] Tap once anywhere after every reload, or the read-back has no sound.
 - [ ] Allow the microphone. **Tap the mic.** No hands-free and no "Hey KaamKosh" in the hall. Never type "Hey KaamKosh" into the box.
-- [ ] Auto-save is 2.5 s. Corrections: tap Edit, or say them after the save.
+- [ ] Auto-save is 4 s. Corrections: tap Edit, or say them after the save.
 - [ ] Rehearse on the live link with throwaway names (for example Kapoor ji, Chauhan ji), never the stage names.
 - [ ] Backup hotspot on and paired. Screenshots of the job card and Community Rates ready on the laptop.
 - [ ] Phone screen mirrored or held up close; zoom the browser if the mentor is more than a metre away.
