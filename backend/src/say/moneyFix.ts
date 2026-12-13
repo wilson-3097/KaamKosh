@@ -28,7 +28,9 @@ const ADD_STRONG = w(
 const ADD_WEAK = w("aur bhi और भी laga lagao lagana lagado लगा लगाओ");
 const SET_HARD = w("rakho rakhna likho likhna set change chahiye सेट चेंज रखो लिखो चाहिए");
 // "bill badal ke 9000 ho gaya", "naya bill 9000", "bill changed to 9000": the bill itself changed, so it is set
-const CHANGED = w("badal badla badli badle badal changed change naya naye nayi बदल बदला बदली बदले नया नए नई");
+const CHANGED = w(
+  "badal badla badli badle badal changed change naya naye nayi बदल बदला बदली बदले नया नए नई",
+);
 const SET_VERB = w("kardo karo karna करदो करो करना");
 const SET_SOFT = w("hai tha thi the hue hua hui banao bana है था थी थे हुए हुआ हुई बनाओ");
 const RECV = w(
@@ -129,10 +131,20 @@ export function readMoneyFix(text: string, names: (string | null)[]): MoneyFix |
   const addStrong = has(ADD_STRONG) || padded.includes(" upar se ") || padded.includes(" ऊपर से ");
   const addWeak = has(ADD_WEAK);
   // a sentence that opens with "nahi" corrects the figure said before it ("nahi nahi 900 liye, 300 parts ke the")
-  const setHard = retracted.size > 0 || has(SET_HARD) ||
+  const setHard =
+    retracted.size > 0 ||
+    has(SET_HARD) ||
     t.some((x, i) => CHANGED.has(x) && [-2, -1, 1, 2].some((d) => BILLN.has(t[i + d] ?? ""))) ||
     NEG.has(t[0] ?? "");
   // a lone figure before a retracted one is the old bill ("7500 nahi 2000"): never read as received
+  // "Rane ji ka kaam ho gaya, paisa baaki hai": a status or pending sentence with no figure is not a receipt
+  if (
+    at.length === 0 &&
+    /\b(?:ho gaya|ho gayi|ho gaye|khatam|complete|completed|baaki|baki|udhaar|pending)\b|हो गया|हो गई|खत्म|बाकी|उधार/.test(
+      padded,
+    )
+  )
+    return null;
   if (!setHard && !addStrong && has(RECV) && !has(COSTW)) return { kind: "pay" };
   const billAt = bills[0];
   const costAt = costs[0];

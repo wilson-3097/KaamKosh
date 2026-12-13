@@ -275,6 +275,12 @@ const SHIFT = new Map([
   ["saarhe", 0.5],
   ["sarhe", 0.5],
   ["साढे", 0.5],
+  ["साड़े", 0.5],
+  ["साडे", 0.5],
+  ["सादे", 0.5],
+  ["saadey", 0.5],
+  ["sadey", 0.5],
+  ["saare", 0.5], // also "all": only a shift when a number word follows (see below)
   ["sava", 0.25],
   ["sawa", 0.25],
   ["savaa", 0.25],
@@ -431,6 +437,8 @@ function readTerm(toks: Tok[], i: number): Term | null {
       j = i + 2;
     } else if (shift !== 0.5 && UNIT.has(at(i + 1)?.norm ?? "")) {
       q = 1 + shift; // "sava sau", "paune sau"
+    } else if (w === "saare") {
+      return null; // "saare kaam": all, not a half
     } else {
       return { value: 0, unit: 1, next: i + 1, ok: false };
     }
@@ -559,7 +567,10 @@ export function findNumbers(tokens: Tok[]): Num[] {
       continue;
     }
     // "kar do", "कर दो": the order, never the number 2
-    if (/^(?:do|दो)$/.test(tokens[i]?.norm ?? "") && /^(?:kar|कर)$/.test(tokens[i - 1]?.norm ?? "")) {
+    if (
+      /^(?:do|दो)$/.test(tokens[i]?.norm ?? "") &&
+      /^(?:kar|कर)$/.test(tokens[i - 1]?.norm ?? "")
+    ) {
       i++;
       continue;
     }

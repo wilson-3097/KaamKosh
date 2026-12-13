@@ -2180,12 +2180,7 @@ export async function applyCorrect(
 
   // "bill 900 kar do" on a job with several charges sets the whole bill, never the newest line alone
   const said = req.transcript ?? "";
-  if (
-    c.field === "amount" &&
-    BILL_WORD.test(said) &&
-    !FIX_NEG.test(said) &&
-    (await shop.billNotes(facts.id)).length > 1
-  )
+  if (c.field === "amount" && BILL_WORD.test(said) && !FIX_NEG.test(said))
     return applySetBill(facts.id, Number(value), req, shop, now);
   const target =
     (await shop.updateWith(facts.id, c.field, req.userId)) ??

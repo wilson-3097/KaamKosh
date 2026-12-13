@@ -60,7 +60,7 @@ import { type Auth, type AuthHook, limiterOf } from "./auth.ts";
 const SCREENS: readonly SayScreen[] = ["jobs", "job", "home", "summary", "mywork"];
 /** "haan" or "nahi" alone, said while a sentence is held: the answer to its read-back. */
 const YES =
-  /^(haan|han|ha|haa|ji haan|ji|theek hai|thik hai|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
+  /^(haan|han|ha|haa|ji haan|haan ji|ji|theek hai|thik hai|sahi hai|haan ji sahi hai|haan sahi hai|haan save kar do|haan save karo|ok|okay|yes|save karo|save kar do|kar do|हाँ|हां|हा|ठीक है|सेव करो)$/u;
 // "nahi nahi", "nahi ji", "galat hai": a refusal in other words is still a refusal, never a save
 const NO =
   /^((nahi|nahin|nhi|na|no|नहीं|नही)( (nahi|nahin|nhi|na|no|नहीं|नही))*( ji| जी)?|cancel|cancel karo|rehne do|mat karo|galat hai|galat|wrong|रहने दो|कैंसिल|गलत है)$/u;
@@ -70,7 +70,14 @@ const verdictOf = (text: string): "yes" | "no" | null => {
     .replace(/[.,!?।]/gu, "")
     .replace(/\s+/gu, " ")
     .trim();
-  return YES.test(t) ? "yes" : NO.test(t) ? "no" : null;
+  if (YES.test(t)) return "yes";
+  if (NO.test(t)) return "no";
+  // "nahi yeh galat hai", "save mat karo", "ek minute": a refusal or a pause with no figure is still a no, never a save
+  if (/\d/u.test(t)) return null;
+  return /^(nahi|nahin|nhi|no|नहीं|नही)( \S+){0,3}$/u.test(t) ||
+    /\b(galat|wrong|cancel|mat karo|ek minute|ruko|wait)\b|गलत|मत करो/u.test(t)
+    ? "no"
+    : null;
 };
 
 // kept for older importers: the matcher now lives in say/stopListening.ts

@@ -83,10 +83,17 @@ function wordsToDigits(text: string): string {
 }
 
 /** Words a speech service splits or runs together ("pay ment", "milgaye", "theekkiya"), put back as they are said. */
-const SLIPS: [RegExp, string][] = [
+const SLIPS: [RegExp, string | ((...a: string[]) => string)][] = [
   [/\bpay\s+ment\b/gi, "payment"],
   // "18 सो रुपए": the recogniser's spelling of सौ (hundred) after a number
   [/(\d)\s+सो(?![\p{L}\p{M}])/gu, "$1 सौ"],
+  // "5 so", "12 so": a one or two digit figure before so/sao is that many hundred (a longer figure keeps "1150 so serviced")
+  [/(?<![\d,.])(\d{1,2})\s+(?:so|sao)(?![\p{L}\p{M}])/giu, "$1 सौ"],
+  // "पांच सो", "पंद्रह सो": सो after a number word is सौ; "वो सो गया" is left alone
+  [
+    /([\p{L}\p{M}]+)\s+सो(?![\p{L}\p{M}])/gu,
+    (m: string, w: string) => (NUMBER_WORDS.has(w) ? `${w} सौ` : m),
+  ],
   [/\bmil(gaye|gaya|gayi)\b/gi, "mil $1"],
   [/\bho(gaya|gayi|gaye)\b/gi, "ho $1"],
   [/\bkar(diya|diye|di|do)\b/gi, "kar $1"],
@@ -104,8 +111,10 @@ const TWICE_MEANT = new Set(
   ),
 );
 const slips = (text: string) =>
-  SLIPS.reduce((t, [re, to]) => t.replace(re, to), text).replace(STUTTER, (m, w: string) =>
-    NUMBER_WORDS.has(w.toLowerCase()) || TWICE_MEANT.has(w.toLowerCase()) ? m : w,
+  SLIPS.reduce((t, [re, to]) => t.replace(re, to as string), text).replace(
+    STUTTER,
+    (m, w: string) =>
+      NUMBER_WORDS.has(w.toLowerCase()) || TWICE_MEANT.has(w.toLowerCase()) ? m : w,
   );
 
 // "400 each", "400 per fan", "400 ke hisaab se", "400 ka rate": a price for one piece

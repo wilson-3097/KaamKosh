@@ -640,6 +640,7 @@ export async function runSentence(
         done.touched !== undefined &&
         done.touched !== input.focus.job_id &&
         read?.intent === "update_job" &&
+        !read.target.customer_said && // a sentence that named the customer moves the focus to them
         read.fields.payment === "received" &&
         done.outcome.card.kind === "saved" &&
         !done.outcome.card.is_new &&

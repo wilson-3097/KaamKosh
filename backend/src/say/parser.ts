@@ -483,7 +483,7 @@ function spokenName(
 
 // Common vehicle models: one word is the vehicle ("Swift brake pad" is the Swift, not "Swift brake").
 const MODELS = new Set(
-  "activa splendor pulsar shine jupiter bullet alto swift wagonr bolero i10 i20 creta innova dzire baleno scorpio fortuner city verna ertiga nexon harrier access passion hero apache unicorn dio ntorq".split(
+  "activa splendor pulsar shine jupiter bullet alto swift xuv300 xuv500 xuv700 wagonr bolero i10 i20 creta innova dzire baleno scorpio fortuner city verna ertiga nexon harrier access passion hero apache unicorn dio ntorq".split(
     " ",
   ),
 );
@@ -2410,7 +2410,15 @@ const SLIP =
  * words) then reads the same text. Idempotent.
  */
 export function normHeard(input: string): string {
-  const text = input.replace(SAATH_LAGE, "$1 60 ").replace(/\bbil\b/gi, "bill"); // "bil": a speech-service slip
+  const text = input
+    .replace(SAATH_LAGE, "$1 60 ")
+    .replace(/\bbil\b/gi, "bill") // "bil": a speech-service slip
+    // "XUV 700", "i 20", "एक्सयूवी 700": a model's digits are part of its name, not money
+    .replace(
+      /(?<![\p{L}\p{N}])(xuv|एक्सयूवी)\s+(300|500|700)(?!\d)/giu,
+      (_m, a: string, n: string) => `${/^xuv$/i.test(a) ? a : "XUV"}${n}`,
+    )
+    .replace(/(?<![\p{L}\p{N}])i\s+(10|20)(?![\d,.])/giu, "i$1");
   return (
     text
       .replace(SLIP, (all, n: string, rest: string) => {
