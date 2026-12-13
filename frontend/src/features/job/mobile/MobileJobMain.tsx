@@ -129,6 +129,8 @@ export interface MobileJobMainProps {
   onRemind?: () => void;
   /** Bill PDF (shown under the tiles when there is a bill). */
   onPdf?: () => void;
+  /** Send the bill PDF through the phone's share sheet (WhatsApp); absent where the browser cannot. */
+  onSendPdf?: () => void;
   /** Delete job: a quiet danger row at the end of the page. */
   onDelete?: () => void;
   /** Right after Work and parts (the Changes). */
@@ -145,6 +147,7 @@ export default function MobileJobMain({
   onShare,
   onRemind,
   onPdf,
+  onSendPdf,
   onDelete,
   now,
 }: MobileJobMainProps) {
@@ -530,6 +533,13 @@ export default function MobileJobMain({
         {t("jd.billPdf")}
       </button>
     ) : null;
+  const sendButton =
+    viewer.money && m.billed && onSendPdf ? (
+      <button type="button" style={{ ...WIDE, marginTop: 10 }} onClick={onSendPdf}>
+        <Icon name="send" size={20} strokeWidth={2} style={undefined} />
+        {t("jd.sendPdf")}
+      </button>
+    ) : null;
   const deleteRow = onDelete ? <HoldDelete onDone={onDelete} /> : null;
 
   return (
@@ -548,6 +558,7 @@ export default function MobileJobMain({
       ) : null}
       {tiles}
       {pdfButton}
+      {sendButton}
       {split}
       {partsView}
       {changes}

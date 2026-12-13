@@ -6,7 +6,7 @@ import { DeleteConfirm } from "@/features/customer/list/DeleteConfirm.tsx";
 import { useJobWrite } from "@/features/job/web/useJobWrite.js";
 import { pickField, useLang, useT } from "@/i18n/index.jsx";
 import { useSession } from "@/session/index.jsx";
-import { type BillWho, downloadBill } from "./billPdf.ts";
+import { type BillWho, canShareBill, downloadBill, shareBill } from "./billPdf.ts";
 import { Ico } from "./Ico.tsx";
 import { JobMenu, type MenuItem } from "./JobMenu.tsx";
 import type { Detail, T } from "./types.ts";
@@ -83,7 +83,11 @@ export function useBillActions(detail: Detail, work: string, phone: string | nul
   // a failed PDF says so instead of doing nothing
   const pdf = () =>
     void downloadBill(detail, work, who, t).catch(() => window.alert(t("wa.pdf.failed")));
-  return { who, pdf };
+  // the phone's share sheet, with the PDF attached; offered only where the browser can share a file
+  const send = canShareBill()
+    ? () => void shareBill(detail, work, who, t).catch(() => window.alert(t("wa.pdf.failed")))
+    : undefined;
+  return { who, pdf, send };
 }
 
 /** The quiet actions of the right rail: Share, Bill PDF and the three-dot menu with Delete job. */

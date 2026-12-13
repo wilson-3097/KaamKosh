@@ -247,3 +247,41 @@ export async function downloadBill(
   const { filename, blob } = await billPdf(detail, work, who, t);
   saveBlob(filename, blob);
 }
+
+type ShareNavigator = Navigator & { canShare?: (data: ShareData) => boolean };
+
+/** True where the browser can hand a PDF file to the phone's share sheet (WhatsApp and the rest). */
+export function canShareBill(): boolean {
+  const nav = globalThis.navigator as ShareNavigator | undefined;
+  if (!nav || typeof nav.share !== "function" || typeof nav.canShare !== "function") return false;
+  try {
+    return nav.canShare({ files: [new File([""], "bill.pdf", { type: "application/pdf" })] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hands the bill PDF to the share sheet. "saved": the browser refused (no file sharing, or the tap
+ * was too long ago), so the file is downloaded instead and nothing is lost.
+ */
+export async function shareBill(
+  detail: Detail,
+  work: string,
+  who: BillWho,
+  t: T,
+): Promise<"shared" | "cancelled" | "saved"> {
+  const { filename, blob } = await billPdf(detail, work, who, t);
+  const file = new File([blob], filename, { type: "application/pdf" });
+  if (canShareBill()) {
+    try {
+      // files only: some apps drop the attachment when a text comes with it
+      await navigator.share({ files: [file], title: filename });
+      return "shared";
+    } catch (error) {
+      if ((error as { name?: string }).name === "AbortError") return "cancelled";
+    }
+  }
+  saveBlob(filename, blob);
+  return "saved";
+}

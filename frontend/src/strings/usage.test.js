@@ -13,7 +13,8 @@ const walk = (dir) =>
 const files = walk(ROOT).filter(
   (f) =>
     /\.(jsx|tsx|js|ts)$/.test(f) &&
-    !/\.test\.|\/dev\/|\/i18n\/|\/strings\/|\/node_modules\//.test(f),
+    // /landing/: the public landing page is English only for now (decided 13 Dec 2026).
+    !/\.test\.|\/dev\/|\/i18n\/|\/strings\/|\/landing\/|\/node_modules\//.test(f),
 );
 const read = (f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 

@@ -176,6 +176,18 @@ describe("MobileJobMain", () => {
     expect(del).toHaveBeenCalledOnce();
   });
 
+  it("offers to send the bill PDF only where the phone can share a file", () => {
+    const send = vi.fn();
+    const { unmount } = view(
+      <MobileJobMain detail={detail()} viewer={OWNER} onPdf={() => {}} onSendPdf={send} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send bill PDF on WhatsApp" }));
+    expect(send).toHaveBeenCalledOnce();
+    unmount();
+    view(<MobileJobMain detail={detail()} viewer={OWNER} onPdf={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Send bill PDF on WhatsApp" })).toBeNull();
+  });
+
   it("no bill: no Bill PDF", () => {
     view(
       <MobileJobMain

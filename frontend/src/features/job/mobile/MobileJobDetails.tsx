@@ -34,7 +34,7 @@ export default function MobileJobDetails({
 }: MobileJobDetailsProps) {
   const { lang } = useLang();
   const { job } = detail;
-  const { pdf } = useBillActions(detail, pickLine(lang, job.work));
+  const { pdf, send } = useBillActions(detail, pickLine(lang, job.work));
   const [ask, setAsk] = useState(false);
   const write = useJobWrite() as (call: () => Promise<unknown>) => Promise<unknown>;
   // The hold is the confirmation: delete at once; if the server refuses, the dialog opens and shows why.
@@ -50,6 +50,7 @@ export default function MobileJobDetails({
           changes={changes}
           extras={extras}
           onPdf={viewer.money && billed ? pdf : undefined}
+          onSendPdf={viewer.money && billed ? send : undefined}
           onDelete={mayDelete ? removeNow : undefined}
           onShare={viewer.money && billed ? () => onBill("bill") : undefined}
           onRemind={viewer.money && billed ? () => onBill("remind") : undefined}

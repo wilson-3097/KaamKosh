@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildPdf, helveticaMeasure, type Op } from "@/lib/pdfInvoice.ts";
-import { billFilename, billModel, billOps, makeBillPdf } from "./billPdf.ts";
+import { billFilename, billModel, billOps, canShareBill, makeBillPdf } from "./billPdf.ts";
 
 const t = (key: string) => key;
 // the shop's cost and profit are distinctive numbers: they must not appear anywhere in the bill
@@ -109,5 +109,30 @@ describe("a big balance", () => {
     const amount = ops.find((o) => o.size === 16 && /1,50,000/.test(o.text));
     const label = ops.find((o) => o.size === 16 && o !== amount);
     expect(amount && label && amount.y > label.y).toBe(true);
+  });
+});
+
+describe("sharing the bill", () => {
+  const nav = navigator as Navigator & { share?: unknown; canShare?: unknown };
+  const before = { share: nav.share, canShare: nav.canShare };
+  const set = (share: unknown, canShare: unknown) => {
+    Object.defineProperty(nav, "share", { value: share, configurable: true });
+    Object.defineProperty(nav, "canShare", { value: canShare, configurable: true });
+  };
+  afterEach(() => set(before.share, before.canShare));
+
+  it("is offered only where the browser can share a PDF file", () => {
+    set(undefined, undefined);
+    expect(canShareBill()).toBe(false);
+    set(
+      async () => {},
+      () => false,
+    );
+    expect(canShareBill()).toBe(false);
+    set(
+      async () => {},
+      (data: ShareData) => data.files?.[0]?.type === "application/pdf",
+    );
+    expect(canShareBill()).toBe(true);
   });
 });
