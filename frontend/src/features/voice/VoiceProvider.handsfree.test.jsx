@@ -1115,7 +1115,7 @@ describe("hands-free", () => {
         expect(recs).toHaveLength(0);
       });
 
-      it("the wake phrase alone opens the recorder with no spoken prompt", async () => {
+      it("silence after the wake phrase alone falls back to the spoken prompt and the recorder", async () => {
         const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
         said(speech);
         await turnOn(hook);
@@ -1124,7 +1124,7 @@ describe("hands-free", () => {
           wakes[0].opts.onWake("");
           await later(450);
         });
-        expect(speech.speak).not.toHaveBeenCalled();
+        expect(speech.speak).toHaveBeenCalled();
         expect(recs).toHaveLength(1);
         expect(apiMock.say).not.toHaveBeenCalled();
       });

@@ -213,7 +213,9 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 const gate = createWakeGate();
 const QUIET_MS = 2000; // after the phrase and some words, this much silence ends the sentence (as the recorder)
 const WAKE_ONLY_MS = 1200; // after the phrase alone, a shorter wait before it answers
-const WAKE_ONLY_PHONE_MS = 500; // a phone already took a second or two to finalise the phrase
+// A phone keeps hearing the sentence itself after the phrase alone: handing the mic to the recorder cost seconds
+// there, and failed when the phone had not let go of it. Only this much silence falls back to the prompt.
+const WAKE_ONLY_PHONE_MS = 5000;
 const wakeOnlyMs = () =>
   globalThis.matchMedia?.("(pointer: coarse)")?.matches === true
     ? WAKE_ONLY_PHONE_MS
