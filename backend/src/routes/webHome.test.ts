@@ -51,6 +51,8 @@ async function moneyJob(kit: Kit, manager: string): Promise<number> {
 test("home/day: the feed, the totals, who owes, jobs with no bill", async () => {
   const kit = await makeKit();
   const meena = await kit.login(...MEENA);
+  // the seeded world already has money in and out today: the new job adds to it
+  const before = (await json<HomeDay>(kit, meena, "/api/home/day")).totals;
   const jobId = await moneyJob(kit, meena);
   // the bill said "paid"; make it owed, so it shows under who owes
   await kit.db.query(`UPDATE job SET payment = 'pending', paid = 0 WHERE id = $1`, [jobId]);
@@ -61,8 +63,8 @@ test("home/day: the feed, the totals, who owes, jobs with no bill", async () => 
   for (const k of ["job_new", "bill", "cost", "payment"] as const)
     assert.ok(kinds.has(k), `feed has ${k}: ${[...kinds]}`);
   assert.equal(mine.find((f) => f.kind === "bill")?.amount, 7771);
-  assert.equal(d.totals.money_in, 1119);
-  assert.equal(d.totals.money_out, 3331);
+  assert.equal(d.totals.money_in, before.money_in + 1119);
+  assert.equal(d.totals.money_out, before.money_out + 3331);
   assert.ok(d.totals.jobs_new >= 1);
   assert.deepEqual(
     d.feed.map((f) => f.at),

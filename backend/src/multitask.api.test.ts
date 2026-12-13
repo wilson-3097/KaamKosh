@@ -86,9 +86,9 @@ test("amounts that cannot be told apart are asked about, and no total is guessed
   const said = await kit.say(t, {
     text: "Gupta ji ke yahan fan ke 500 lage, TV ke 1000, mixer ke 100 lage",
   });
-  const d = await detailOf(kit, t, said);
-  assert.deepEqual([d.job.total, d.job.cost, d.cost_items, d.breakdown], [0, 0, [], []]);
-  assert.match(said.reply?.en ?? "", /Amount not understood/);
+  // Part costs only, no bill: nothing is saved and the amount is asked for (the follow-up keeps the sentence).
+  assert.notEqual(said.card?.kind, "saved", JSON.stringify(said.reply));
+  assert.match(said.reply?.en ?? "", /Amount not understood|How much for this work/);
 });
 
 test("the manager sees the breakdown; a technician sees none of it, on the page or in the answer", async () => {

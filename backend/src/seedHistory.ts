@@ -60,13 +60,6 @@ const IMRAN_RECENT_COSTS: [number, Lines][] = [
       ["Switches and sockets", 1000],
     ],
   ], // Mehta ji, kitchen wiring: billed 2,400, still unpaid, and a loss (October runs at a loss)
-  [
-    4,
-    [
-      ["Switch board", 200],
-      ["Modular plates", 100],
-    ],
-  ], // Sharma ji, switch board wiring billed 1,500: a healthy profit
 ];
 const SHOP_RECENT_COSTS: [number, Lines][] = [
   [129, [["Ignition coil", 300]]],

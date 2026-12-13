@@ -392,10 +392,10 @@ const SHOP_RECENT: Rec[] = [
   recent(44, 1100, "engine_oil", "Raju"),
   recent(30, 750, "battery_electrical", "Salim"),
   recent(17, 3600, "clutch_gears", "Deepak"),
-  recent(14, 1200, "engine_oil", "Raju", 300),
+  recent(14, 1200, "engine_oil", "Salim", 300),
   recent(10, 700, "other", "Salim", 1400),
-  { ...recent(0, 1500, "engine_oil", "Salim"), done: NOW.toISOString() }, // 133, completed at the seed's now
-  { ...recent(0, 600, "brakes", "Deepak"), done: NOW.toISOString() }, // 134
+  recent(0, 1500, "engine_oil", "Raju"), // 133, completed earlier today
+  recent(0, 600, "brakes", "Deepak"), // 134
 ];
 
 /** Hisaab computed in plain JS from the records: the hand count the endpoint must equal. */
@@ -562,8 +562,8 @@ test("W17: Meena's Hisaab on the seeded world equals the count from the seed lis
     h.people.rows.map((r) => [r.name, r.jobs, r.value]),
     [
       ["Deepak", 2, 4200],
-      ["Salim", 2, 2200],
-      ["Raju", 1, 1200],
+      ["Salim", 2, 1900],
+      ["Raju", 1, 1500],
     ],
   );
 });

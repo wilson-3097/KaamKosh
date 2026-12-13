@@ -39,6 +39,8 @@ type UpdateSeed = {
   kind?: "charged" | "estimate" | "total" | "payment";
   payment?: "received" | "pending";
   status?: "in_progress" | "waiting_parts" | "completed";
+  // a cost request the manager already answered (the Home feed shows the answer)
+  decided?: { by: string; at: Date; decision: "approved" | "sent_back" };
 };
 
 const SPOKEN: Record<string, string> = {
@@ -161,6 +163,12 @@ const TEXT: Record<string, { hi: string; en: string }> = {
     en: "Started rewiring the house, bill 7,500 rupees",
   },
   "do hazaar advance mile": { hi: "दो हज़ार एडवांस मिले", en: "2,000 rupees advance received" },
+  "pandrah sau mile": { hi: "पंद्रह सौ मिले", en: "1,500 rupees received" },
+  "oil filter": { hi: "ऑयल फ़िल्टर चाहिए", en: "Needs an oil filter" },
+  "oil filter chahiye, chaar sau ka kharcha hai": {
+    hi: "ऑयल फ़िल्टर चाहिए, चार सौ का खर्चा है",
+    en: "Needs an oil filter, it will cost 400 rupees",
+  },
   // the playbook's pre-done jobs: a job of three tasks that ran at a loss, and two new team jobs
   "fan, geyser aur switch ka kaam kiya": {
     hi: "पंखा, गीज़र और स्विच का काम किया",
@@ -213,8 +221,8 @@ async function insertUpdates(
   const sorted = [...ups].sort((a, b) => a.at.getTime() - b.at.getTime());
   for (const u of sorted) {
     await q.query(
-      `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind, payment, status, source, created_at, translations)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12)`,
+      `INSERT INTO job_update (job_id, user_id, transcript, diagnosis, work_done, needs, amount, amount_kind, payment, status, source, created_at, translations, decision, decided_by, decided_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12, $13, $14, $15)`,
       [
         jobIds.get(u.job),
         userIds.get(u.by),
@@ -228,6 +236,9 @@ async function insertUpdates(
         u.status ?? null,
         iso(u.at),
         JSON.stringify(seedPairs(u)),
+        u.decided?.decision ?? null,
+        u.decided ? userIds.get(u.decided.by) : null,
+        u.decided ? iso(u.decided.at) : null,
       ],
     );
   }
@@ -240,6 +251,28 @@ async function recomputeAll(q: Db, jobIds: Map<number, number>) {
 /** The UTC instant of 11:00 India time, `daysAgo` days before the seed day. */
 function daysAgoAt(now: Date, daysAgo: number): Date {
   return new Date(istDayStartUtc(addDays(istDay(now), -daysAgo)).getTime() + 11 * 3_600_000);
+}
+
+/**
+ * An instant earlier today (India time): `f` of the way from midnight to `now`, so every "earlier today" event is
+ * today and before the seed moment, whatever the hour the seed runs (at 00:01 they all fall in that first minute).
+ */
+function todayAt(now: Date, f: number): Date {
+  const start = istDayStartUtc(istDay(now)).getTime();
+  return new Date(start + Math.floor((now.getTime() - start) * f));
+}
+
+/** `hours` before `now`, but not before the start of today's first stretch: an event that is "today" at any hour of the seed. */
+function recentAgo(now: Date, hours: number): Date {
+  return new Date(Math.max(now.getTime() - hours * 3_600_000, todayAt(now, 0.05).getTime()));
+}
+
+/** "HH:MM" India time for a visit later today: about two hours on, on the half hour, never after 21:30. */
+function laterToday(now: Date, plusMinutes = 0): string {
+  const start = istDayStartUtc(istDay(now)).getTime();
+  const mins = Math.ceil((now.getTime() - start) / 60_000 + 105 + plusMinutes);
+  const m = Math.min(Math.ceil(mins / 30) * 30, 21 * 60 + 30);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
 type Cust = { name: string; spoken: string; place?: string };
@@ -378,7 +411,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     [120, { c: sharma, m: sharmaSwift }, "oil aur filter badla", 1100, 44, "Raju", false],
     [124, named.verma ?? { c: 0, m: 0 }, "self start theek kiya", 750, 30, "Salim", false],
     [128, { c: sharma, m: sharmaSwift }, "clutch plate badli", 3600, 17, "Deepak", true],
-    [129, owed[0] ?? { c: 0, m: 0 }, "engine tuning ki", 1200, 14, "Raju", false],
+    [129, owed[0] ?? { c: 0, m: 0 }, "engine tuning ki", 1200, 14, "Salim", false],
     [130, owed[1] ?? { c: 0, m: 0 }, "silencer theek kiya", 700, 10, "Salim", false],
   ];
   for (const [n, cm, work, amount, daysAgo, tech, repeat] of done) {
@@ -419,10 +452,10 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       });
   }
 
-  // Jobs 133 and 134: completed today, awaiting the OK. Stamped at `now` itself so they stay "today" at 00:01.
-  for (const [n, key, tech, work, amount] of [
-    [133, "dubey", "Salim", "service aur wash kiya", 1500],
-    [134, "thomas", "Deepak", "brake oil badla", 600],
+  // Jobs 133 and 134: completed earlier today, awaiting the OK (Raju's and Deepak's), at two points of the day.
+  for (const [n, key, tech, work, amount, f] of [
+    [133, "dubey", "Raju", "service aur wash kiya", 1500, 0.4],
+    [134, "thomas", "Deepak", "brake oil badla", 600, 0.55],
   ] as const) {
     const ids = named[key];
     jobs.push({
@@ -439,7 +472,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     ups.push({
       job: n,
       by: tech,
-      at: now,
+      at: todayAt(now, f),
       transcript: `${work}, ${amount} rupaye`,
       work,
       amount,
@@ -447,6 +480,28 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       status: "completed",
     });
   }
+  // Job 133 had a cost request answered today (approved by Meena), job 136 took an advance: the feed's decision and payment.
+  ups.push(
+    {
+      job: 133,
+      by: "Raju",
+      at: todayAt(now, 0.3),
+      transcript: "oil filter chahiye, chaar sau ka kharcha hai",
+      needs: "oil filter",
+      amount: 400,
+      kind: "estimate",
+      decided: { by: "Meena", at: todayAt(now, 0.6), decision: "approved" },
+    },
+    {
+      job: 136,
+      by: "Deepak",
+      at: todayAt(now, 0.62),
+      transcript: "do hazaar advance mile",
+      amount: 2000,
+      kind: "payment",
+      payment: "received",
+    },
+  );
 
   // Jobs 135 to 141: the open ones.
   const open: {
@@ -520,7 +575,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       complaint: "brake se awaaz aa rahi hai",
       due: addDays(today, 1),
       to: "Raju",
-      created: hoursAgo(2),
+      created: recentAgo(now, 2),
       repeat: true,
     },
   ];
@@ -533,7 +588,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       complaint: "engine garam ho jaata hai",
       due: addDays(today, 1),
       to: null,
-      created: hoursAgo(1),
+      created: recentAgo(now, 1),
     },
     {
       n: 143,
@@ -591,7 +646,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     {
       job: 136,
       by: "Deepak",
-      at: hoursAgo(4),
+      at: recentAgo(now, 4),
       transcript: "kaam chalu hai",
       status: "in_progress",
     },
@@ -629,7 +684,7 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     {
       job: 138,
       by: "Raju",
-      at: hoursAgo(10),
+      at: todayAt(now, 0.7),
       transcript: "battery chahiye, saadhe chaar hazaar ka kharcha hai",
       needs: "battery",
       amount: 4500,
@@ -649,14 +704,14 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
     {
       job: 140,
       by: "Salim",
-      at: hoursAgo(5),
+      at: recentAgo(now, 5),
       transcript: "WagonR ka kaam chalu hai",
       status: "in_progress",
     },
     {
       job: 143,
       by: "Raju",
-      at: hoursAgo(3),
+      at: recentAgo(now, 3),
       transcript: "XUV700 ka kaam chalu hai",
       status: "in_progress",
     },
@@ -695,11 +750,24 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       [jobIds.get(j.n), meena],
     );
   }
+  // Naik ji's job (130) was OK'd by Meena late today: the feed's "confirmed". Visits: two today, two tomorrow.
+  await q.query("UPDATE job SET confirmed_at = $2 WHERE id = $1", [
+    jobIds.get(130),
+    iso(todayAt(now, 0.85)),
+  ]);
+  for (const [num, time] of [
+    [135, laterToday(now)],
+    [140, laterToday(now, 60)],
+    [138, "11:30"],
+    [143, "15:00"],
+  ] as const)
+    await q.query("UPDATE job SET visit_time = $2 WHERE id = $1", [jobIds.get(num), time]);
 }
 
 // Imran's seven jobs, oldest first (numbers 1 to 7 follow time): the four finished ones here (customer key, the work, the
 // amount, days ago, payment), then Dalal ji's three tasks, Rane ji's advance and Deshmukh ji's open job below. Parts
-// costs are in seedHistory.ts, by these numbers.
+// costs are in seedHistory.ts, by these numbers. Today's events (the Home feed) are on the open jobs: Rane ji's bill and
+// advance, Deshmukh ji's work; no job is finished today, so the day's counts stay as the tests pin them.
 const IMRAN_JOBS: [string, string, number, number, "received" | "pending"][] = [
   ["sharma", "pankhe ka regulator badla", 300, 165, "received"],
   ["gupta", "dukaan ka meter board theek kiya", 1800, 100, "received"],
@@ -746,7 +814,6 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
   const jobIds = new Map<number, number>();
   const ups: UpdateSeed[] = [];
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
-  const minute = (d: Date) => new Date(d.getTime() + 60_000);
   const addJob = async (n: number, key: string, created: Date) => {
     jobIds.set(
       n,
@@ -781,35 +848,37 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
   const dalalAt = daysAgoAt(now, 5);
   const dalalJob = n;
   await addJob(n, "dalal", new Date(dalalAt.getTime() - 3_600_000));
-  const dalalCosts: [string, number][] = [
+  const addCost = async (job: number, at: Date, lines: [string, number][]) => {
+    const cost = lines.reduce((sum, [, c]) => sum + c, 0);
+    const update = await insertId(
+      q,
+      `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, source, created_at, translations)
+       VALUES ($1, $2, $3, $4, 'cost', 'seed', $5, $6)`,
+      [
+        jobIds.get(job),
+        imran,
+        `saamaan ${cost} ka aaya`,
+        cost,
+        iso(at),
+        JSON.stringify({
+          transcript: {
+            hi: `सामान ${cost} का आया`,
+            en: `Parts cost ${cost.toLocaleString("en-IN")} rupees`,
+          },
+        }),
+      ],
+    );
+    for (const [description, amount] of lines)
+      await q.query(
+        "INSERT INTO job_item (job_id, update_id, description, amount, kind) VALUES ($1, $2, $3, $4, 'cost')",
+        [jobIds.get(job), update, description, amount],
+      );
+  };
+  await addCost(dalalJob, new Date(dalalAt.getTime() - 30 * 60_000), [
     ["Fan", 400],
     ["Geyser", 1800],
     ["Switch", 60],
-  ];
-  const dalalCost = dalalCosts.reduce((sum, [, c]) => sum + c, 0);
-  const costUpdate = await insertId(
-    q,
-    `INSERT INTO job_update (job_id, user_id, transcript, amount, amount_kind, source, created_at, translations)
-     VALUES ($1, $2, $3, $4, 'cost', 'seed', $5, $6)`,
-    [
-      jobIds.get(dalalJob),
-      imran,
-      `saamaan ${dalalCost} ka aaya`,
-      dalalCost,
-      iso(new Date(dalalAt.getTime() - 30 * 60_000)),
-      JSON.stringify({
-        transcript: {
-          hi: `सामान ${dalalCost} का आया`,
-          en: `Parts cost ${dalalCost.toLocaleString("en-IN")} rupees`,
-        },
-      }),
-    ],
-  );
-  for (const [description, amount] of dalalCosts)
-    await q.query(
-      "INSERT INTO job_item (job_id, update_id, description, amount, kind) VALUES ($1, $2, $3, $4, 'cost')",
-      [jobIds.get(dalalJob), costUpdate, description, amount],
-    );
+  ]);
   ups.push({
     job: n,
     by: "Imran",
@@ -822,6 +891,12 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     status: "completed",
   });
 
+  // Job 4's parts bill (Sharma ji, switch board wiring billed 1,500: a healthy profit) came in today: the feed's "cost".
+  await addCost(4, todayAt(now, 0.4), [
+    ["Switch board", 200],
+    ["Modular plates", 100],
+  ]);
+
   // Job 6, Rane ji: an advance taken on a job still going (7,500 billed, 2,000 received): the part payment the video
   // adds to. Job 7, Deshmukh ji: open, no bill yet, an estimate waiting and a long timeline of five changes in two days.
   const rane = daysAgoAt(now, 5);
@@ -833,7 +908,7 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     {
       job: raneJob,
       by: "Imran",
-      at: rane,
+      at: todayAt(now, 0.3),
       transcript: "ghar ki wiring shuru ki, bill saadhe saat hazaar",
       work: "ghar ki wiring shuru ki",
       amount: 7500,
@@ -843,7 +918,7 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     {
       job: raneJob,
       by: "Imran",
-      at: minute(rane),
+      at: todayAt(now, 0.5),
       transcript: "do hazaar advance mile",
       amount: 2000,
       kind: "payment",
@@ -885,13 +960,23 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
     {
       job: deshmukh,
       by: "Imran",
-      at: hoursAgo(2),
+      at: recentAgo(now, 2),
       transcript: "kaam chalu hai",
       status: "in_progress",
     },
   );
   await insertUpdates(q, jobIds, new Map([["Imran", imran]]), ups);
   await recomputeAll(q, jobIds);
+  // Visits: Deshmukh ji's later today, Rane ji's tomorrow morning (the Home timeline's "later today" and "tomorrow").
+  for (const [num, due, time] of [
+    [deshmukh, istDay(now), laterToday(now)],
+    [raneJob, addDays(istDay(now), 1), "10:30"],
+  ] as const)
+    await q.query("UPDATE job SET due_date = $2, visit_time = $3 WHERE id = $1", [
+      jobIds.get(num),
+      due,
+      time,
+    ]);
 }
 
 async function seedAll(q: Db, now: Date, worldCount: number): Promise<void> {
@@ -929,9 +1014,15 @@ if (import.meta.main) {
     console.error("DATABASE_URL is not set");
     process.exit(1);
   }
+  // SEED_NOW (ISO, with offset) stands in for the clock: every relative stamp is built from it, e.g. to seed tonight for a demo tomorrow morning.
+  const at = process.env.SEED_NOW ? new Date(process.env.SEED_NOW) : new Date();
+  if (Number.isNaN(at.getTime())) {
+    console.error(`SEED_NOW="${process.env.SEED_NOW}" is not a date`);
+    process.exit(1);
+  }
   const db = await connect(url);
   try {
-    await resetAndSeed(db, new Date());
+    await resetAndSeed(db, at);
     console.log("Seeded: the team world only (Imran, Meena's shop). Every session has ended.");
   } finally {
     await db.close();

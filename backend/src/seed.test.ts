@@ -6,7 +6,7 @@ import { JUDGE_KITS, TEAM_LOGINS } from "./config.ts";
 import { clearAll, connectTest, type Db } from "./db.ts";
 import { englishOk, hindiOk } from "./say/checks.ts";
 import { resetAndSeed, seedIfEmpty, seedPair } from "./seed.ts";
-import { addDays, istDay } from "./time.ts";
+import { addDays, istDay, istDayStartUtc } from "./time.ts";
 
 const CLOCKS = {
   IST_NOON: "2026-11-28T06:30:00.000Z",
@@ -178,6 +178,31 @@ for (const [label, at] of Object.entries(CLOCKS)) {
         }
       },
     );
+
+    await t.test("today's events are today and never later than the seed moment", async () => {
+      const from = istDayStartUtc(today).toISOString();
+      const edge = (shopKind: string) => [from, now.toISOString(), shopKind];
+      const upsToday = (shopKind: string) =>
+        n(
+          `SELECT count(*) AS n FROM job_update u JOIN job j ON j.id = u.job_id JOIN shop s ON s.id = j.shop_id
+            WHERE u.created_at >= $1 AND u.created_at <= $2 AND s.kind = $3`,
+          edge(shopKind),
+        );
+      assert.ok(
+        (await upsToday("solo")) >= 5 * 3,
+        "Imran has earlier-today updates in every world",
+      );
+      assert.ok((await upsToday("team")) >= 7 * 5, "Meena's shop has earlier-today updates");
+      assert.equal(
+        await n(
+          `SELECT (SELECT count(*) FROM job_update WHERE created_at > $1)
+                + (SELECT count(*) FROM job WHERE created_at > $1) AS n`,
+          [now.toISOString()],
+        ),
+        0,
+        "nothing is stamped after the seed moment",
+      );
+    });
 
     await t.test("Sharma ji, Verma ji and the rest in a team shop", async () => {
       for (const shop of await teamShops()) {
@@ -488,7 +513,7 @@ test("Imran's shop shows every state of the redesigned screens, and Meena's shop
   );
   const todayUpdates = await n(
     "SELECT count(*) AS n FROM job_update u JOIN job j ON j.id = u.job_id WHERE j.shop_id = $1 AND j.status = 'in_progress' AND u.created_at >= $2",
-    [imran, new Date(NOW.getTime() - 6 * 3_600_000).toISOString()],
+    [imran, istDayStartUtc(istDay(NOW)).toISOString()],
   );
   const shows: Record<string, boolean> = {
     "repeat customer over two months":
