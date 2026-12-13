@@ -109,7 +109,12 @@ function CommunityVoice({ wide }: { wide: boolean }) {
     setContext({ screen: "community", jobId: null });
     return () => setContext({ screen: "jobs", jobId: null });
   }, [wide, setContext]);
-  return wide && voice ? <VoicePanel screen="community" /> : null;
+  // The wrapper is only as tall as the panel, so the panel's own sticky rule does nothing here: it scrolls with the page.
+  return wide && voice ? (
+    <div>
+      <VoicePanel screen="community" />
+    </div>
+  ) : null;
 }
 
 function Body({ wide }: { wide: boolean }) {
