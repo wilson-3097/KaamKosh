@@ -28,6 +28,7 @@ import { ApiException, badRequest, notFound } from "../errors.ts";
 import { hasMeasure as hasMoneyMeasure } from "../insights/askRules.ts";
 import { insightAnswer } from "../insights/sayAnswer.ts";
 import { communityVoice } from "./communityVoice.ts";
+import { notThis } from "./notThis.ts";
 
 /** A question for Ask: about the books (a measure), or about the community (a rate, open jobs, who has a part). */
 const hasMeasure = (text: string): boolean => hasMoneyMeasure(text) || communityKind(text) !== null;
@@ -1495,7 +1496,7 @@ async function decide(
   now: Date,
   trace: Trace = {},
 ): Promise<Done> {
-  input = { ...input, text: moneyWords(devaEnglish(input.text)) };
+  input = { ...input, text: notThis(moneyWords(devaEnglish(input.text))) };
   const pageJobId = input.jobId;
   const choice = input.source === "choice";
   if (input.declined)

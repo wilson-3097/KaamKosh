@@ -83,6 +83,7 @@ const LISTENING_PHASES = ["idle", "reply", "held"]; // the wake listener may ope
 const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
 // The mic listens in the screen's language. An English screen listens in en-IN, so spoken English is written in
 // English letters, not Devanagari. A Hinglish speaker picks the Hindi screen.
+const ENGLISH_NO = new Set(["sorry", "not", "no", "सॉरी", "नॉट", "नो"]);
 const recognitionTag = (lang) => SPEECH_TAGS[lang] ?? SPEECH_TAGS.hi;
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
 // with a second call, so the wait is longer than any of those together.
@@ -1069,7 +1070,10 @@ export function VoiceProvider({
         ...(follow ? { notHeardMs: FOLLOW_SILENCE_MS } : {}),
         // The browser's own recognition needs a language: the screen's. A recording is sent without one and the
         // server hears whichever language was spoken.
-        lang: options?.lang ?? recognitionTag(live.current.lang),
+        // An answer or a change after a read-back on an English screen is Hinglish ("nahi, 500"): heard in Hindi.
+        lang:
+          options?.lang ??
+          (follow && live.current.lang === "en" ? "hi-IN" : recognitionTag(live.current.lang)),
         onStart: () => {
           if (session.current !== current) return;
           current.started = true;
@@ -1990,7 +1994,10 @@ export function VoiceProvider({
           // Over the voice only a clear yes, a clear no, or a change that starts with a no ("nahi, 1200").
           // The open mic hears the app with the person: its own words are dropped before the first words are read.
           const mine = said.filter((w) => !own.has(w));
-          if (!isConfirm(heard) && !isCancel(mine.slice(0, 2).join(" "))) return false;
+          // "sorry not 400 500" is a change too: an English no-word first, then the amounts.
+          const lead = mine.slice(0, 2);
+          const englishNo = lead.some((w) => ENGLISH_NO.has(w)) && /\d/u.test(heard);
+          if (!isConfirm(heard) && !isCancel(lead.join(" ")) && !englishNo) return false;
           voice.stopSpeaking?.();
           return true;
         },

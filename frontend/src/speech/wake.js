@@ -411,6 +411,9 @@ export function listen({
         // A change ("nahi, 1600", "parts 300", "nahi barah sau") is a sentence of its own: it waits for the final
         // words and goes on as said. Otherwise a no in any of the recogniser's guesses wins over a yes, and both wait
         // for the final words, so "theek" cannot save before "nahi hai" is heard.
+        // Digits with no word are never a change: an English recogniser writes "nahi nahi 400 nahi 500" as "94500",
+        // and a bare number would be added to the bill. Nothing is taken; the read-back and its buttons stand.
+        if (!/\p{L}/u.test(heard)) return;
         if (isEdit(heard)) {
           if (isFinal) {
             quit();
