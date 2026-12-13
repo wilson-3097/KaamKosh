@@ -545,6 +545,7 @@ export default {
   "gap.hold.cancel": "থাক",
   "gap.hold.saveNow": "এখনই সেভ করুন",
   "gap.hold.saving": "সেভ হচ্ছে…",
+  "gap.hold.updating": "বদল শুনেছি, আপডেট হচ্ছে",
   "gap.hold.cancelling": "বাতিল হচ্ছে…",
   "gap.held.cancelled": "বাতিল হয়েছে। কিছু সেভ হয়নি।",
   "gap.held.gaveUp": "সেভ করা গেল না, আবার বলুন।",

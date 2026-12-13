@@ -157,14 +157,12 @@ describe("Community", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(3);
   });
 
-  it("draws all four sections in two columns on the web", async () => {
+  it("shows one section at a time on the web, behind the same switch", async () => {
     wide.on = true;
     show(<CommunityPage />);
     expect(await screen.findByText("MCB 32A")).toBeTruthy();
-    expect(screen.getByText("Open jobs near you")).toBeTruthy();
-    expect(screen.getByText("Available near you")).toBeTruthy();
-    expect(screen.getAllByText("Salim").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByRole("tablist")).toBeTruthy();
+    expect(screen.queryByText("Open jobs near you")).toBeNull();
   });
 
   it("shows one quiet line and Retry when the read fails", async () => {

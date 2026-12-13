@@ -24,7 +24,7 @@ test("a profile is read, edited in part, and shows in /api/me", async () => {
     (await kit.app.inject({ method: "GET", url: "/api/profile", headers: auth(t) })).body,
   ) as Profile;
   assert.equal(first.mobile, "9000000001");
-  assert.equal(first.expertise, "");
+  assert.equal(first.expertise, "House wiring, inverters, fans, meter boards");
   assert.equal(first.photo, null);
   const res = await put(kit, t, {
     address: "12 Gali 3, Rohini",

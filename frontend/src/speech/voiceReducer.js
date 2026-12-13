@@ -160,7 +160,7 @@ export function voiceReducer(state, action) {
         return {
           ...state,
           heard: action.heard === undefined ? state.heard : action.heard,
-          held: { ...state.held, status: "saving" },
+          held: { ...state.held, status: "saving", updating: true },
         };
       return {
         ...state,

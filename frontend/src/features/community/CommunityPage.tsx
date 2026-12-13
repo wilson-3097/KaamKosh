@@ -109,9 +109,9 @@ function CommunityVoice({ wide }: { wide: boolean }) {
     setContext({ screen: "community", jobId: null });
     return () => setContext({ screen: "jobs", jobId: null });
   }, [wide, setContext]);
-  // The wrapper is only as tall as the panel, so the panel's own sticky rule does nothing here: it scrolls with the page.
+  // Here the panel scrolls away with the page (community.css turns its sticky rule off).
   return wide && voice ? (
-    <div>
+    <div className="kk-cm-voice">
       <VoicePanel screen="community" />
     </div>
   ) : null;
@@ -176,15 +176,13 @@ function Body({ wide }: { wide: boolean }) {
       <p className="kk-cm-sub">{t("cm.sub", { area: data.area, members: data.members })}</p>
       <Notice />
       {wide ? (
-        <div className="kk-cm-cols">
+        <div className="kk-cm-cols" data-web>
           <div className="kk-cm-col">
-            {view.rates}
-            {view.parts}
+            <Switch sections={sections} at={at} onPick={(s) => set("s", s)} />
+            {view[at]}
           </div>
           <div className="kk-cm-col">
             <CommunityVoice wide />
-            {data.me.can_offer ? view.work : null}
-            {view.people}
           </div>
         </div>
       ) : (

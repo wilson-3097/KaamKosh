@@ -548,6 +548,7 @@ export default {
   "gap.hold.cancel": "வேண்டாம்",
   "gap.hold.saveNow": "இப்போதே சேமி",
   "gap.hold.saving": "சேமிக்கிறது…",
+  "gap.hold.updating": "மாற்றம் கேட்டது, புதுப்பிக்கிறது",
   "gap.hold.cancelling": "ரத்தாகிறது…",
   "gap.held.cancelled": "ரத்தானது. எதுவும் சேமிக்கப்படவில்லை.",
   "gap.held.gaveUp": "சேமிக்க முடியவில்லை, மீண்டும் சொல்லுங்கள்.",

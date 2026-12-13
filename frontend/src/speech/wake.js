@@ -413,7 +413,14 @@ export function listen({
         // for the final words, so "theek" cannot save before "nahi hai" is heard.
         // Digits with no word are never a change: an English recogniser writes "nahi nahi 400 nahi 500" as "94500",
         // and a bare number would be added to the bill. Nothing is taken; the read-back and its buttons stand.
-        if (!/\p{L}/u.test(heard)) return;
+        // The caller may still have a recording of what was really said: it is told, and marks it as bare digits.
+        if (!/\p{L}/u.test(heard)) {
+          if (isFinal && /\d/u.test(heard)) {
+            quit();
+            onEdit?.(heard, { bare: true });
+          }
+          return;
+        }
         if (isEdit(heard)) {
           if (isFinal) {
             quit();

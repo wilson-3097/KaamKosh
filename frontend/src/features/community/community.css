@@ -255,6 +255,14 @@
   gap: 16px;
   align-items: start;
 }
+/* Web: one section at a time on the left, the voice panel beside it. */
+.kk-cm-cols[data-web] {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+}
+/* The panel pins itself on other pages; here it leaves with the scroll. */
+.kk-cm-voice > * {
+  position: static !important;
+}
 .kk-cm-col {
   display: flex;
   flex-direction: column;
@@ -292,7 +300,96 @@
   flex-direction: column;
   gap: 2px;
 }
+/* Insights "Do this next": tiles. Each is one link: figure, meaning, where it goes. */
+.kk-cm-next {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.kk-cm-next-hd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.kk-cm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.kk-cm-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid oklch(0.25 0.01 180 / 0.1);
+  box-shadow:
+    0 1px 2px oklch(0.25 0.01 180 / 0.06),
+    0 6px 16px -8px oklch(0.25 0.01 180 / 0.14);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 110ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+.kk-cm-tile:hover {
+  transform: translateY(-2px);
+}
+.kk-cm-tile:active {
+  transform: scale(0.98);
+}
+.kk-cm-tile:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.kk-cm-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kk-cm-tile-ic {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-mist);
+  color: var(--primary);
+}
+.kk-cm-tile[data-tone="watch"] .kk-cm-tile-ic {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+.kk-cm-tile-fig {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.kk-cm-tile[data-tone="watch"] .kk-cm-tile-fig {
+  color: var(--warning-text);
+}
+.kk-cm-tile-txt {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.kk-cm-tile-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
 @media (prefers-reduced-motion: reduce) {
+  .kk-cm-tile,
   .kk-cm-seg > i,
   .kk-cm-btn,
   .kk-cm-chip {

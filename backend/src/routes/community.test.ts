@@ -149,7 +149,7 @@ test("a phone is hidden when the member hides it", async () => {
     does: string;
   };
   assert.equal(profile.phone, null);
-  assert.equal(profile.does, "Wiring, fans, geysers");
+  assert.equal(profile.does, "Wiring, inverters, fans, meter boards");
   assert.deepEqual((await call(kit, imran, "POST", "/api/community/free", { free: true })).body, {
     free: true,
   });

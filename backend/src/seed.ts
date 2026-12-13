@@ -290,6 +290,31 @@ const MONEY_OWED: { c: Cust; v: Vehicle }[] = [
   },
 ];
 
+// Profile fields of the three demo logins (Andheri East, Mumbai), kept in line with the Community member rows below.
+const PROFILES: Record<
+  string,
+  [address: string, profession: string, expertise: string, areas: string]
+> = {
+  Imran: [
+    "Shop 4, Chakala Road, Andheri East, Mumbai 400099",
+    "Electrician",
+    "House wiring, inverters, fans, meter boards",
+    "Andheri East, Marol, Chakala",
+  ],
+  Meena: [
+    "Gala 12, MIDC Central Road, Andheri East, Mumbai 400093",
+    "Vehicle mechanic",
+    "Two-wheeler and car service, tyres, batteries",
+    "Andheri East, Saki Naka, MIDC",
+  ],
+  Raju: [
+    "Gala 12, MIDC Central Road, Andheri East, Mumbai 400093",
+    "Vehicle mechanic",
+    "Two-wheeler service, brakes, tyres",
+    "Andheri East, Saki Naka, JB Nagar",
+  ],
+};
+
 async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
   const shopId = await insertId(
     q,
@@ -302,8 +327,17 @@ async function seedTeam(q: Db, now: Date, w: World): Promise<void> {
       p.name,
       await insertId(
         q,
-        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [shopId, p.name, p.spoken, p.phone, p.otp, p.role, w.kit],
+        `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap, address, profession, expertise, areas) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [
+          shopId,
+          p.name,
+          p.spoken,
+          p.phone,
+          p.otp,
+          p.role,
+          w.kit,
+          ...(PROFILES[p.name] ?? [null, null, null, null]),
+        ],
       ),
     );
   }
@@ -797,8 +831,16 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
   );
   const imran = await insertId(
     q,
-    `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap) VALUES ($1, $2, $3, $4, $5, 'solo', $6)`,
-    [shopId, w.imran.name, w.imran.spoken, w.imran.phone, w.imran.otp, w.kit],
+    `INSERT INTO "user" (shop_id, name, name_spoken, phone, otp, role, no_voice_cap, address, profession, expertise, areas) VALUES ($1, $2, $3, $4, $5, 'solo', $6, $7, $8, $9, $10)`,
+    [
+      shopId,
+      w.imran.name,
+      w.imran.spoken,
+      w.imran.phone,
+      w.imran.otp,
+      w.kit,
+      ...(PROFILES.Imran as string[]),
+    ],
   );
   const customers = new Map<string, number>();
   for (const [key, c] of Object.entries(IMRAN_PEOPLE)) {
@@ -983,9 +1025,9 @@ async function seedSolo(q: Db, now: Date, w: World): Promise<void> {
 // who are real user rows with no login code (otp null: /api/login refuses them), their open jobs offered, parts and an ask.
 const AREA = "Andheri East";
 const MEMBER_DOES: Record<string, string> = {
-  Imran: "Wiring, fans, geysers",
-  Meena: "Car and bike service",
-  Raju: "Bike and car repair",
+  Imran: "Wiring, inverters, fans, meter boards",
+  Meena: "Two-wheeler and car service, tyres",
+  Raju: "Two-wheeler service, brakes, tyres",
 };
 // Part and labour items are matched to Imran's seeded jobs (copper wire, switches and sockets, the fan regulator
 // bill...) by their key words; Imran is over on copper wire and switches and sockets, under on the regulator work.

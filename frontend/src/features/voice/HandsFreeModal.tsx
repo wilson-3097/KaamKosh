@@ -381,6 +381,15 @@ export default function HandsFreeModal({ voice }: { voice: Voice }) {
                 {step === 4 && held ? (
                   held.review ? (
                     t("voice.review.check")
+                  ) : held.updating ? (
+                    <span className="hfm-working hfm-fade">
+                      {t("gap.hold.updating")}
+                      <i className="hfm-dots" aria-hidden="true">
+                        <i className="hfm-dot" />
+                        <i className="hfm-dot" />
+                        <i className="hfm-dot" />
+                      </i>
+                    </span>
                   ) : (
                     <span
                       role="progressbar"

@@ -544,6 +544,7 @@ export default {
   "gap.hold.cancel": "ಬೇಡ",
   "gap.hold.saveNow": "ಈಗಲೇ ಸೇವ್ ಮಾಡಿ",
   "gap.hold.saving": "ಸೇವ್ ಆಗುತ್ತಿದೆ…",
+  "gap.hold.updating": "ಬದಲಾವಣೆ ಕೇಳಿಸಿತು, ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತಿದೆ",
   "gap.hold.cancelling": "ನಿಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…",
   "gap.held.cancelled": "ರದ್ದಾಯಿತು. ಏನೂ ಸೇವ್ ಆಗಿಲ್ಲ.",
   "gap.held.gaveUp": "ಸೇವ್ ಆಗಲಿಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ.",

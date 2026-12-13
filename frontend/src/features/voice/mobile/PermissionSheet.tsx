@@ -73,7 +73,13 @@ export default function PermissionSheet({
             <Ic name={onType ? "keyboard" : "x"} size={18} strokeWidth={2} />
             {onType ? t("m.voice.permission.typeInstead") : t("install.no")}
           </button>
-          <button type="button" className="kkp-vb go" onClick={allow} disabled={asked} aria-busy={asked}>
+          <button
+            type="button"
+            className="kkp-vb go"
+            onClick={allow}
+            disabled={asked}
+            aria-busy={asked}
+          >
             <Ic name="mic" size={18} strokeWidth={2} />
             {t(asked ? "m.voice.permission.waiting" : "m.voice.permission.allow")}
           </button>

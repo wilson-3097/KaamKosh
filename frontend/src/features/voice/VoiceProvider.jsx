@@ -50,6 +50,7 @@ import {
 } from "@/speech/speak.js";
 import { SPEECH_TAGS, useSpeechLang } from "@/speech/speechLang.js";
 import { isStopCommand, stopWordCount } from "@/speech/stopCommand.js";
+import { canRecordUnder, openUnder } from "@/speech/underClip.js";
 import {
   changesData,
   initialVoiceState,
@@ -83,6 +84,8 @@ const LISTENING_PHASES = ["idle", "reply", "held"]; // the wake listener may ope
 const HEARD_CLEARS_MS = 6000; // what hands-free heard is shown this long
 // The mic listens in the screen's language. An English screen listens in en-IN, so spoken English is written in
 // English letters, not Devanagari. A Hinglish speaker picks the Hindi screen.
+// A clip this small holds no sentence: the browser's own words are used instead.
+const UNDER_MIN_BYTES = 3000;
 const ENGLISH_NO = new Set(["sorry", "not", "no", "सॉरी", "नॉट", "नो"]);
 const recognitionTag = (lang) => SPEECH_TAGS[lang] ?? SPEECH_TAGS.hi;
 // The real API may listen (6 s), ask the model (4 s a try) and then answer an accounts question
@@ -1932,6 +1935,13 @@ export function VoiceProvider({
     let handle = null;
     let startTimer = null;
     let started = false;
+    // On a laptop a change said over a read-back is also recorded, and the recording (not the browser's words) goes to
+    // the server's speech path. A phone cannot hold the recogniser and a recording at once.
+    let under = null;
+    const dropUnder = () => {
+      under?.close();
+      under = null;
+    };
     // The listener is one-shot: whichever way it ends, the next one must be asked for.
     const ended = () => {
       clearTimeout(startTimer);
@@ -1949,6 +1959,13 @@ export function VoiceProvider({
         return;
       }
       wakeStartedAt.current = 0;
+      if (
+        handsMode === "cancel" &&
+        !onPhone() &&
+        live.current.engineKind === "recorder" &&
+        canRecordUnder()
+      )
+        under = openUnder();
       handle = live.current.engines.wake?.listen({
         mode: handsMode,
         // A sentence just heard in Hindi is answered in Hindi ("nahi, 500"), whatever the screen language, and an English
@@ -1970,6 +1987,7 @@ export function VoiceProvider({
           setWakeHeard(text.slice(-70));
           // While a read-back waits, words being heard hold its countdown: a "nahi" begun in time is never cut off.
           if (handsMode === "cancel" && text.trim()) {
+            under?.mark();
             const at = Date.now();
             if (!heardSince.current) heardSince.current = at;
             if (at - heardSince.current < HEARD_PAUSE_MAX_MS)
@@ -2047,6 +2065,7 @@ export function VoiceProvider({
         },
         onCancel: () => {
           ended();
+          dropUnder();
           handsFns.current.runHeld("cancel");
         },
         // "stop listening": the read-back is cancelled (never saved), or nothing starts. Nothing goes to /api/say.
@@ -2065,11 +2084,35 @@ export function VoiceProvider({
         },
         // "nahi, 1600" or "parts 300" while the read-back waits. With the recorder the browser's words are not trusted:
         // the save is cancelled and the sentence is heard again by the server. Without it, the browser's text is sent.
-        onEdit: async (text) => {
+        onEdit: async (text, meta) => {
           ended();
           // The stop check comes before send(): a stop phrase is never a change.
           if (isStopCommand(text)) {
+            dropUnder();
             handsFns.current.runHeld("cancel");
+            return;
+          }
+          // The recording of the change, when there is one: the server hears it, as it heard the sentence itself.
+          const taken = under;
+          under = null;
+          const clip = heldRef.current?.review ? (taken?.close(), null) : await taken?.take();
+          if (clip && clip.blob.size >= UNDER_MIN_BYTES && clip.blob.size <= MAX_CLIP_BYTES) {
+            const audio =
+              typeof File === "function"
+                ? new File([clip.blob], clip.filename, { type: clip.type })
+                : clip.blob;
+            handsFns.current.send(
+              { source: "voice", audio },
+              undefined,
+              live.current.state.context,
+              { inPlace: true },
+            );
+            rearm();
+            return;
+          }
+          // Bare digits and no recording: not a change (an English recogniser writes "nahi nahi" as "9 9").
+          if (meta?.bare) {
+            rearm();
             return;
           }
           const turnContext = live.current.state.context;
@@ -2133,6 +2176,7 @@ export function VoiceProvider({
       wakeAlive.current = false;
       wakeHandle.current = null;
       handle?.stop();
+      dropUnder();
       setWakeLive(false);
     };
   }, [handsMode, wakeBlocked, lang, wakeKick]);
