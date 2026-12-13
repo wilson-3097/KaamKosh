@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Community web layouts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f6f4; --surface:#ffffff; --surface-2:#f7faf8;
+  --ink:#101212; --ink-muted:#5f6666; --ink-soft:#8b9291;
+  --line:#1012121a; --line-2:#10121224;
+  --primary:#0f875f; --primary-strong:#0b6b4b; --primary-mist:#f1f8f5; --primary-soft:#dcefe6; --primary-line:#b6dccb;
+  --warn-soft:#fff1dc; --warn-text:#9a5b00; --warn-solid:#e39a1c;
+  --ok-soft:#e3f4ea; --ok-text:#0a7a48;
+  --shell:#101212; --shell-2:#1b1f1e; --shell-3:#262b2a; --on-shell:#eef2f0; --on-shell-muted:#9aa3a0;
+  --edge:#ffffff14;
+}
+@supports (color: oklch(0 0 0)){
+  :root{
+    --bg:oklch(0.968 0.007 163); --surface:oklch(1 0 0); --surface-2:oklch(0.983 0.005 163);
+    --ink:oklch(0.18 0.004 180); --ink-muted:oklch(0.49 0.01 180); --ink-soft:oklch(0.65 0.01 180);
+    --line:oklch(0.18 0.004 180 / 0.1); --line-2:oklch(0.18 0.004 180 / 0.14);
+    --primary:oklch(0.54 0.114 163); --primary-strong:oklch(0.45 0.1 163); --primary-mist:oklch(0.975 0.012 163); --primary-soft:oklch(0.935 0.035 163); --primary-line:oklch(0.88 0.05 163);
+    --warn-soft:oklch(0.965 0.035 75); --warn-text:oklch(0.52 0.12 65); --warn-solid:oklch(0.76 0.15 72);
+    --ok-soft:oklch(0.95 0.03 155); --ok-text:oklch(0.5 0.12 155);
+    --shell:oklch(0.18 0.004 180); --shell-2:oklch(0.225 0.007 180); --shell-3:oklch(0.27 0.009 180); --on-shell:oklch(0.95 0.006 163); --on-shell-muted:oklch(0.7 0.012 170);
+    --edge:oklch(1 0 0 / 0.08);
+  }
+}
+:root{
+  --r-card:28px; --pad:16px; --r-in:12px;
+  --depth:0 1px 2px oklch(0.2 0.03 165 / 0.06), 0 12px 32px -16px oklch(0.2 0.03 165 / 0.22);
+  --font:"Bricolage Grotesque", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+svg.i{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--ink-muted)} .soft{color:var(--ink-soft)}
+b{font-weight:650}
+
+/* viewer chrome */
+.picker{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;padding:12px 24px;background:color-mix(in oklch, var(--bg) 88%, transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.picker h1{font-size:15px;font-weight:700;margin:0 16px 0 0;letter-spacing:-0.01em}
+.tab{position:relative;min-height:48px;padding:0 18px;border-radius:999px;display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink-muted);transition:transform 90ms ease}
+.tab .k{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line-2);font-size:13px;color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--on-shell)}
+.tab[aria-selected="true"] .k{background:var(--primary);border-color:transparent;color:#fff}
+.tab:active{transform:scale(.97)}
+.stage{overflow-x:auto;padding:24px}
+.opt{display:none;min-width:1280px;max-width:1440px;margin:0 auto}
+.opt.on{display:block;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.caption{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 4px 40px;max-width:760px;font-size:13px;color:var(--ink-muted)}
+.caption b{color:var(--ink);font-weight:600}
+
+/* mock frame */
+.frame{position:relative;background:var(--bg);border-radius:20px;overflow:clip;box-shadow:0 0 0 1px var(--line), 0 30px 60px -30px oklch(0.2 0.03 165 / 0.35)}
+.nav{height:64px;background:var(--shell);color:var(--on-shell);display:flex;align-items:center;gap:6px;padding:0 28px;border-bottom:1px solid var(--edge)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-0.02em;margin-right:28px}
+.brand i{width:28px;height:28px;border-radius:9px;background:linear-gradient(in oklch 140deg, var(--primary), var(--primary-strong));display:grid;place-items:center}
+.nav a{min-height:48px;display:flex;align-items:center;padding:0 14px;border-radius:12px;color:var(--on-shell-muted);text-decoration:none;font-weight:550;font-size:14.5px}
+.nav a.on{color:var(--on-shell);background:var(--shell-3);box-shadow:inset 0 1px 0 var(--edge)}
+.nav .me{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--on-shell-muted)}
+.nav .me span.av{width:36px;height:36px}
+.body{padding:28px 32px 36px}
+.head{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
+.head h2{font-size:34px;line-height:1;margin:0;letter-spacing:-0.035em;font-weight:760}
+.head p{margin:0 0 3px;color:var(--ink-muted)}
+.head .grow{flex:1}
+
+/* primitives */
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--pad);box-shadow:var(--depth);border:1px solid var(--line);min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;padding:6px 8px 12px}
+.card-h h3{margin:0;font-size:18px;letter-spacing:-0.02em;font-weight:700}
+.card-h .grow{flex:1}
+.count{min-width:24px;height:24px;padding:0 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary-strong);font-size:12.5px;font-weight:700;display:inline-grid;place-items:center}
+.in{border-radius:var(--r-in);background:var(--surface-2);border:1px solid var(--line);padding:12px 14px}
+.btn{position:relative;min-height:48px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:620;font-size:14.5px;white-space:nowrap;transition:transform 90ms ease;isolation:isolate}
+.btn::after{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:0;transition:opacity 110ms ease;z-index:-1}
+.btn:hover::after{opacity:.07}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.primary::after{background:#fff}
+.btn.primary:hover::after{opacity:.12}
+.btn.ghost{border:1px solid var(--line-2);background:var(--surface)}
+.btn.icon{width:48px;padding:0}
+.btn.dark{background:var(--ink);color:var(--on-shell)}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.switch:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{position:relative;min-height:48px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);font-size:13.5px;font-weight:580;display:inline-flex;align-items:center;gap:6px;transition:transform 90ms ease}
+.chip:active{transform:scale(.96)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--on-shell);border-color:transparent}
+.chip .n{font-size:12px;opacity:.7}
+.seg{display:inline-flex;padding:4px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+.seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:600;font-size:14px;color:var(--ink-muted);position:relative}
+.seg button::before{content:"";position:absolute;inset:-4px 0}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px oklch(0.2 0.03 165 / 0.14), 0 0 0 1px var(--line)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.pill.over,.pill.under{background:var(--warn-soft);color:var(--warn-text)}
+.pill.in{background:var(--ok-soft);color:var(--ok-text)}
+.pill.none{color:var(--ink-soft);padding:0 4px}
+.pill.free{background:var(--ok-soft);color:var(--ok-text)}
+.pill.free::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok-text)}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:var(--ink)}
+.av.t0{background:oklch(0.9 0.05 163)} .av.t1{background:oklch(0.9 0.06 75)} .av.t2{background:oklch(0.9 0.04 200)} .av.t3{background:oklch(0.89 0.05 35)} .av.t4{background:oklch(0.9 0.05 120)}
+.av.me{background:var(--primary);color:#fff}
+.search{position:relative;flex:1;min-width:0}
+.search input{width:100%;min-height:48px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);padding:0 16px 0 44px;outline:none}
+.search input:focus{border-color:var(--primary)}
+.search svg{position:absolute;left:16px;top:15px;color:var(--ink-soft)}
+
+/* privacy strip */
+.notice{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;margin-bottom:18px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13.5px;color:var(--ink-muted);transition:opacity .2s ease, transform .2s ease}
+.notice svg{color:var(--primary)}
+.notice span{flex:1}
+.notice .btn{min-height:40px;padding:0 16px;position:relative}
+.notice .btn::before{content:"";position:absolute;inset:-4px}
+.notice.bye{opacity:0;transform:translateY(-6px)}
+
+/* switch */
+.switch{min-height:48px;display:inline-flex;align-items:center;gap:12px;font-weight:620;padding:0 4px}
+.switch .sw{width:46px;height:28px;border-radius:999px;background:var(--line-2);position:relative;flex:none}
+.switch .sw::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--primary);opacity:0;transition:opacity .15s ease}
+.switch .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px oklch(0.2 0.03 165 / 0.3);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.switch[aria-checked="true"] .sw::before{opacity:1}
+.switch[aria-checked="true"] .sw::after{transform:translateX(18px)}
+.switch .st{font-size:12.5px;font-weight:500;color:var(--ink-muted)}
+
+/* rate rows */
+.rates{display:flex;flex-direction:column}
+.rate{display:grid;grid-template-columns:minmax(150px,1.05fr) 1.3fr 108px;align-items:center;gap:16px;padding:10px 8px;border-radius:var(--r-in)}
+.rate+.rate{border-top:1px solid var(--line)}
+.rate .nm b{display:block;font-size:14.5px}
+.rate .nm small{font-size:12.5px;color:var(--ink-muted)}
+.rate .pill{justify-self:end}
+.track{position:relative;height:28px}
+.track::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;border-radius:2px;background:var(--line)}
+.band{position:absolute;top:7px;height:14px}
+.band i{position:absolute;inset:0;border-radius:999px;background:linear-gradient(in oklch 90deg, var(--primary-line), var(--primary));transform-origin:left;transform:scaleX(0)}
+.mark{position:absolute;top:0;width:0;height:28px;opacity:0;transform:translateY(4px)}
+.mark::before{content:"";position:absolute;left:-2px;top:2px;width:4px;height:24px;border-radius:2px;background:var(--ink)}
+.rate[data-status="over"] .mark::before,.rate[data-status="under"] .mark::before{background:var(--warn-solid);box-shadow:0 0 0 2px var(--surface)}
+.track.go .band i{transform:scaleX(1);transition:transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0ms)}
+.track.go .mark{opacity:1;transform:none;transition:opacity .3s ease calc(var(--d,0ms) + 450ms), transform .3s ease calc(var(--d,0ms) + 450ms)}
+.rates.big .rate{grid-template-columns:220px 1fr 118px;padding:12px 10px}
+.rates.big .track{height:34px}
+.rates.big .track::before{top:16px}
+.rates.big .band{top:9px;height:16px}
+.rates.big .mark{height:34px}
+.rates.big .mark::before{height:30px}
+.mark em{position:absolute;bottom:100%;left:0;transform:translate(-50%,-2px);font-style:normal;font-size:11.5px;font-weight:650;white-space:nowrap;opacity:0;transition:opacity .12s ease;background:var(--ink);color:var(--on-shell);padding:2px 7px;border-radius:6px}
+.rate:hover .mark em{opacity:1}
+.rate:hover{background:var(--surface-2)}
+.legend{display:flex;gap:16px;align-items:center;font-size:12.5px;color:var(--ink-muted);padding:10px 8px 2px}
+.legend i{display:inline-block;width:18px;height:8px;border-radius:4px;background:var(--primary);margin-right:6px;vertical-align:middle}
+.legend i.y{width:4px;height:14px;background:var(--ink);border-radius:2px}
+
+/* jobs, parts, people */
+.job,.part,.ask{position:relative;border-radius:var(--r-in);background:var(--surface-2);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px;transition:transform .14s ease}
+.job:hover,.part:hover,.ask:hover{transform:translateY(-2px)}
+.job .top,.part .top{display:flex;gap:10px;align-items:flex-start}
+.job .top b,.part .top b{font-size:15.5px;display:block;letter-spacing:-0.01em}
+.job .meta,.part .meta{font-size:13px;color:var(--ink-muted)}
+.when{margin-left:auto;font-size:12px;font-weight:650;padding:4px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);white-space:nowrap}
+.when.today{background:var(--primary-soft);color:var(--primary-strong);border-color:transparent}
+.ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--primary-strong);flex:none}
+.cust{font-size:13px;display:flex;align-items:center;gap:6px;color:var(--ink-muted)}
+.cust .lock{display:inline-block;width:72px;height:10px;border-radius:5px;background:var(--line-2)}
+.act{display:flex;gap:8px;align-items:center}
+.act .btn{flex:1}
+.took{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.took b{color:var(--ok-text);display:block;font-size:14.5px}
+.took small{display:block;font-size:13px;color:var(--ink);font-weight:600;animation:fadein .4s ease .25s both}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}}
+.job.taken{background:var(--ok-soft);border-color:oklch(0.5 0.12 155 / 0.2)}
+.tick{width:34px;height:34px;flex:none}
+.tick circle{fill:var(--ok-text);transform-origin:center;animation:pop .35s cubic-bezier(.3,1.5,.5,1) both}
+.tick path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:16;stroke-dashoffset:16;animation:draw .35s ease .2s forwards}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.part .price{font-size:20px;font-weight:720;letter-spacing:-0.02em}
+.part .price small{font-size:13px;font-weight:500;color:var(--ink-muted)}
+.qty{font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.ask{background:var(--warn-soft);border-color:oklch(0.52 0.12 65 / 0.18)}
+.ask .q{font-size:15.5px;font-weight:650}
+.ask .q em{font-style:normal;color:var(--warn-text)}
+.person{display:flex;align-items:center;gap:12px;padding:8px 6px 8px 8px;border-radius:var(--r-in)}
+.person:hover{background:var(--surface-2)}
+.person .w{flex:1;min-width:0}
+.person .w b{display:block;font-size:14.5px}
+.person .w small{font-size:13px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.person+.person{border-top:1px solid var(--line)}
+.hide{display:none!important}
+
+/* voice */
+.voice{background:var(--shell-2);color:var(--on-shell);border-radius:var(--r-card);padding:var(--pad);box-shadow:inset 0 1px 0 var(--edge);position:relative;overflow:hidden}
+.voice::before{content:"";position:absolute;inset:auto -40% -60% 30%;height:220px;background:radial-gradient(closest-side, oklch(0.54 0.114 163 / 0.35), transparent);pointer-events:none}
+.voice .vh{display:flex;align-items:center;gap:14px;padding:4px 4px 12px;position:relative}
+.voice .vh b{font-size:18px;letter-spacing:-0.02em;display:block}
+.voice .vh small{color:var(--on-shell-muted);font-size:13px}
+.mic{position:relative;width:64px;height:64px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;flex:none;transition:transform 90ms ease;box-shadow:0 8px 20px -8px oklch(0.54 0.114 163 / 0.8)}
+.mic:active{transform:scale(.94)}
+.mic svg{position:absolute;transition:opacity .15s ease, transform .15s ease}
+.mic .s2{opacity:0;transform:scale(.6)}
+.mic.live .s1{opacity:0;transform:scale(.6)} .mic.live .s2{opacity:1;transform:none}
+.mic::before,.mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--primary);opacity:0}
+.mic.live::before{animation:ring 1.4s ease-out infinite}
+.mic.live::after{animation:ring 1.4s ease-out .7s infinite}
+@keyframes ring{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(1.7)}}
+.vin{position:relative;display:flex;gap:8px;align-items:center;background:var(--shell-3);border-radius:calc(var(--r-card) - var(--pad));padding:4px 4px 4px 16px;box-shadow:inset 0 1px 0 var(--edge)}
+.vin input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--on-shell);min-height:48px}
+.vin input::placeholder{color:var(--on-shell-muted)}
+.vin .btn{background:var(--on-shell);color:var(--shell)}
+.vchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.vchip{min-height:40px;padding:0 13px;border-radius:999px;background:transparent;border:1px solid oklch(1 0 0 / 0.14);color:var(--on-shell);font-size:13px;position:relative;transition:transform 90ms ease}
+.vchip::before{content:"";position:absolute;inset:-4px 0}
+.vchip:hover{border-color:oklch(1 0 0 / 0.3)}
+.vchip:active{transform:scale(.96)}
+.listen-note{font-size:13px;color:var(--on-shell-muted);opacity:0;transition:opacity .2s ease}
+.voice.live .listen-note{opacity:1}
+.frame.listening .dimmable{opacity:.35;transition:opacity .2s ease}
+.dimmable{transition:opacity .2s ease}
+
+/* ===== Option A: bento ===== */
+.hero{display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:12px;margin-bottom:16px}
+.hero .intro{border-radius:var(--r-card);padding:20px 22px;background:linear-gradient(in oklch 135deg, var(--primary-strong), oklch(0.36 0.07 170));color:#fff;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--depth)}
+.hero .intro b{font-size:21px;letter-spacing:-0.02em;line-height:1.15}
+.hero .intro small{opacity:.8;font-size:13px}
+.stat{border-radius:var(--r-card);padding:18px 20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--depth);transition:transform .14s ease;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:112px}
+.stat:hover{transform:translateY(-3px)}
+.stat .v{font-size:34px;font-weight:760;letter-spacing:-0.04em;line-height:1}
+.stat .v.warn{color:var(--warn-text)} .stat .v.go{color:var(--primary-strong)}
+.stat .l{font-size:13.5px;color:var(--ink-muted)}
+.stat .bar{margin-top:auto;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.stat .bar i{display:block;height:100%;background:var(--warn-solid);transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) .2s both}
+.stat .bar.g i{background:var(--primary)}
+@keyframes grow{from{transform:scaleX(0)}}
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.a-rates{grid-column:span 7;grid-row:span 2}
+.a-work{grid-column:span 5}
+.a-voice{grid-column:span 5}
+.a-parts{grid-column:span 7}
+.a-people{grid-column:span 5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.rowbar{display:flex;gap:10px;align-items:center;padding:0 0 12px}
+
+/* ===== Option B: rail ===== */
+.b-grid{display:grid;grid-template-columns:236px 1fr 336px;gap:20px;align-items:start}
+.rail{display:flex;flex-direction:column;gap:4px;padding:10px}
+.rail button{min-height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;border-radius:calc(var(--r-card) - 10px);font-weight:620;color:var(--ink-muted);text-align:left;transition:transform 90ms ease}
+.rail button .ic{width:36px;height:36px;border-radius:10px}
+.rail button .count{margin-left:auto}
+.rail button:hover{background:var(--surface-2)}
+.rail button:active{transform:scale(.98)}
+.rail button[aria-current="true"]{background:var(--ink);color:var(--on-shell)}
+.rail button[aria-current="true"] .ic{background:var(--shell-3);border-color:transparent;color:var(--on-shell)}
+.rail button[aria-current="true"] .count{background:var(--primary);color:#fff}
+.rail hr{border:0;border-top:1px solid var(--line);margin:8px 6px}
+.areabox{padding:8px 10px 4px;font-size:13px;color:var(--ink-muted)}
+.areabox b{display:block;color:var(--ink);font-size:15px}
+.minimap{margin-top:10px;height:96px;border-radius:var(--r-in);background:
+  radial-gradient(circle at 30% 40%, oklch(0.54 0.114 163 / 0.5) 0 5px, transparent 6px),
+  radial-gradient(circle at 62% 30%, oklch(0.54 0.114 163 / 0.5) 0 5px, transparent 6px),
+  radial-gradient(circle at 48% 66%, oklch(0.76 0.15 72 / 0.8) 0 6px, transparent 7px),
+  radial-gradient(circle at 78% 70%, oklch(0.54 0.114 163 / 0.5) 0 5px, transparent 6px),
+  repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 16px),
+  repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 16px), var(--primary-mist);border:1px solid var(--line)}
+.pane{display:none}
+.pane.on{display:block;animation:wipe .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes wipe{from{opacity:0;transform:translateX(10px)}}
+.paneh{display:flex;align-items:center;gap:12px;padding:6px 8px 14px}
+.paneh h3{margin:0;font-size:24px;letter-spacing:-0.03em}
+.paneh .grow{flex:1}
+.ctx{display:flex;flex-direction:column;gap:16px}
+
+/* ===== Option C: rate first ===== */
+.vbar{display:flex;align-items:center;gap:16px;padding:12px 12px 12px 14px;margin-bottom:16px;border-radius:999px}
+.vbar .mic{width:64px;height:64px}
+.vbar .vin{flex:1;border-radius:999px}
+.vbar .vchips{margin:0;flex-wrap:nowrap}
+.c-grid{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:16px;align-items:start}
+.chart-top{display:flex;align-items:center;gap:12px;padding:4px 8px 6px;flex-wrap:wrap}
+.chart-top h3{margin:0;font-size:22px;letter-spacing:-0.03em}
+.chart-top .grow{flex:1}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 8px 12px}
+.sum .in b{font-size:22px;letter-spacing:-0.03em;display:block}
+.sum .in small{color:var(--ink-muted);font-size:13px}
+.sum .in.w b{color:var(--warn-text)}
+.feed{position:relative;display:flex;flex-direction:column;gap:12px;padding-left:22px}
+.feed::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--line)}
+.fi{position:relative}
+.fi::before{content:"";position:absolute;left:-20px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--primary)}
+.fi.w::before{border-color:var(--warn-solid)}
+.fi .ago{font-size:12px;color:var(--ink-soft);margin:0 0 4px 2px}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.pchip{display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--r-in);background:var(--surface-2);border:1px solid var(--line);min-width:0}
+.pchip .w{flex:1;min-width:0}
+.pchip b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pchip small{display:block;font-size:12.5px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Option D: board ===== */
+.d-rates{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding:12px}
+.d-rates .lbl{padding-left:8px;flex:none}
+.d-rates .lbl b{display:block;font-size:16px}
+.d-rates .lbl small{color:var(--ink-muted);font-size:12.5px}
+.scroller{flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 48px), transparent);padding:2px 24px}
+.scroller::-webkit-scrollbar{display:none}
+.rt{flex:none;width:196px;padding:10px 12px;border-radius:var(--r-in);background:var(--surface-2);border:1px solid var(--line)}
+.rt .h{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.rt b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .r{font-size:12.5px;color:var(--ink-muted)}
+.rt .track{height:20px}
+.rt .track::before{top:9px}
+.rt .band{top:5px;height:10px}
+.rt .mark{height:20px}
+.rt .mark::before{height:18px;top:1px}
+.rt .pill{height:22px;font-size:11.5px;padding:0 8px}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
+.col{background:oklch(0.18 0.004 180 / 0.035);border:1px solid var(--line);border-radius:var(--r-card);padding:10px;min-height:440px}
+.col-h{display:flex;align-items:center;gap:8px;padding:8px 8px 12px}
+.col-h b{font-size:16px}
+.col-h .grow{flex:1}
+.col .stack{gap:10px}
+.col .job,.col .part,.col .ask{background:var(--surface);box-shadow:var(--depth)}
+.col .job.taken{background:var(--ok-soft)}
+.col .ask{background:var(--warn-soft)}
+.empty{border:1.5px dashed var(--line-2);border-radius:var(--r-in);padding:22px 14px;text-align:center;color:var(--ink-muted);font-size:13.5px}
+.landed{animation:land .45s cubic-bezier(.2,1.3,.4,1)}
+@keyframes land{from{opacity:0;transform:translateY(-14px) scale(.97)}}
+.people-row{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 16px}
+.people-row .p{display:flex;align-items:center;gap:10px;padding:4px 14px 4px 4px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line)}
+.people-row .p b{font-size:13.5px;display:block}
+.people-row .p small{font-size:12px;color:var(--ink-muted)}
+.people-row .p .btn{min-height:40px;width:40px;position:relative}
+.people-row .p .btn::before{content:"";position:absolute;inset:-4px}
+.dock{position:sticky;bottom:20px;margin:-84px 20px 20px auto;width:max-content;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 20px;border-radius:999px;background:var(--shell-2);color:var(--on-shell);box-shadow:inset 0 1px 0 var(--edge), 0 20px 40px -16px oklch(0.18 0.004 180 / 0.6);z-index:5}
+.dock .t b{display:block;font-size:14.5px}
+.dock .t small{color:var(--on-shell-muted);font-size:12.5px}
+.dock .vchips{margin:0;flex-wrap:nowrap;max-width:0;overflow:hidden;opacity:0;transition:opacity .2s ease}
+.dock.open .vchips{max-width:640px;opacity:1}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="picker" role="tablist" aria-label="Layout options">
+  <h1>Community, web layouts</h1>
+  <button class="tab" role="tab" aria-selected="true" data-opt="A"><span class="k">A</span>Today in your area</button>
+  <button class="tab" role="tab" aria-selected="false" data-opt="B"><span class="k">B</span>Section rail</button>
+  <button class="tab" role="tab" aria-selected="false" data-opt="C"><span class="k">C</span>Rates first</button>
+  <button class="tab" role="tab" aria-selected="false" data-opt="D"><span class="k">D</span>Work board</button>
+</div>
+
+<div class="stage">
+
+<!-- ================= A ================= -->
+<section class="opt on" id="opt-A">
+  <div class="frame">
+    <div data-nav></div>
+    <div class="body">
+      <div class="head dimmable"><div><h2>Community</h2></div><p>Andheri East, 6 technicians</p><span class="grow"></span><div data-free-switch></div></div>
+      <div data-notice></div>
+      <div class="hero dimmable">
+        <div class="intro"><small>Today in your area</small><b>2 prices to fix and a job you can take now</b></div>
+        <div class="stat"><span class="v warn">₹250</span><span class="l">you overpay on 2 parts</span><span class="bar"><i style="width:62%"></i></span></div>
+        <div class="stat"><span class="v warn">₹100</span><span class="l">under on regulator replacement</span><span class="bar"><i style="width:30%"></i></span></div>
+        <div class="stat"><span class="v go">2</span><span class="l">open jobs near you</span><span class="bar g"><i style="width:50%"></i></span></div>
+        <div class="stat"><span class="v go" data-free-count>2</span><span class="l">people free today</span><span class="bar g"><i style="width:40%"></i></span></div>
+      </div>
+      <div class="bento">
+        <div class="card a-rates dimmable" data-rscope data-kind="parts" data-f="all" data-sort="name">
+          <div class="card-h"><h3>Rates</h3><span class="grow"></span><div data-kindseg></div></div>
+          <div class="rowbar" style="padding-left:8px" data-fchips></div>
+          <div class="rates" data-list></div>
+          <div class="legend"><span><i></i>Technicians near you</span><span><i class="y"></i>You</span></div>
+        </div>
+        <div class="card a-work dimmable">
+          <div class="card-h"><h3>Open jobs near you</h3><span class="count">2</span><span class="grow"></span><button class="btn ghost">Offer a job</button></div>
+          <div class="stack" data-open></div>
+        </div>
+        <div class="a-voice" data-voice="card"></div>
+        <div class="card a-parts dimmable" data-pscope>
+          <div class="card-h"><h3>Parts</h3><span class="count">4</span><span class="grow"></span><div class="search" style="max-width:280px" data-searchbox></div><button class="btn primary">List a part</button></div>
+          <div class="three" data-parts></div>
+          <div style="margin-top:10px" data-asks></div>
+        </div>
+        <div class="card a-people dimmable">
+          <div class="card-h"><h3>People</h3><span class="count">5</span><span class="grow"></span><span class="pill free"><span data-free-count>2</span>&nbsp;free today</span></div>
+          <div data-people></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>Best for</b><span>A first look: the whole area, and what to act on, in one screen.</span><b>Build</b><span>Medium. Reuses current sections as cards, adds the summary strip.</span><b>Risk</b><span>Four sections load at once, so the page needs one combined summary call.</span></div>
+</section>
+
+<!-- ================= B ================= -->
+<section class="opt" id="opt-B">
+  <div class="frame">
+    <div data-nav></div>
+    <div class="body">
+      <div class="head dimmable"><div><h2>Community</h2></div><p>Andheri East, 6 technicians</p></div>
+      <div data-notice></div>
+      <div class="b-grid">
+        <div class="card rail dimmable" role="tablist" aria-label="Sections">
+          <button data-sec="rates" aria-current="true"><span class="ic" data-i="chart"></span>Rates<span class="count">14</span></button>
+          <button data-sec="work" aria-current="false"><span class="ic" data-i="bolt"></span>Work<span class="count">4</span></button>
+          <button data-sec="parts" aria-current="false"><span class="ic" data-i="box"></span>Parts<span class="count">4</span></button>
+          <button data-sec="people" aria-current="false"><span class="ic" data-i="users"></span>People<span class="count">5</span></button>
+          <hr>
+          <div class="areabox"><b>Andheri East</b>6 technicians, 2 jobs open<div class="minimap"></div></div>
+        </div>
+        <div class="card dimmable" style="padding:20px">
+          <div class="pane on" data-pane="rates" data-rscope data-kind="parts" data-f="all" data-sort="name">
+            <div class="paneh"><h3>Rates</h3><span class="grow"></span><div data-kindseg></div></div>
+            <div class="rowbar" style="padding-left:8px" data-fchips></div>
+            <div class="rates" data-list></div>
+            <div class="legend"><span><i></i>Technicians near you</span><span><i class="y"></i>You</span></div>
+          </div>
+          <div class="pane" data-pane="work">
+            <div class="paneh"><h3>Work</h3><span class="grow"></span><div data-free-switch></div></div>
+            <div style="padding:0 8px 8px" class="muted">Open jobs you can offer: 2</div>
+            <div class="two" data-offer></div>
+            <div class="paneh" style="padding-top:22px"><h3 style="font-size:18px">Open jobs near you</h3></div>
+            <div class="two" data-open></div>
+          </div>
+          <div class="pane" data-pane="parts" data-pscope>
+            <div class="paneh"><h3>Parts</h3><span class="grow"></span><button class="btn ghost">Ask for a part</button><button class="btn primary">List a part</button></div>
+            <div class="rowbar" data-searchbox></div>
+            <div class="two" data-parts></div>
+            <div style="margin-top:10px" data-asks></div>
+          </div>
+          <div class="pane" data-pane="people">
+            <div class="paneh"><h3>People</h3><span class="grow"></span><span class="pill free"><span data-free-count>2</span>&nbsp;free today</span></div>
+            <div data-people></div>
+          </div>
+        </div>
+        <div class="ctx">
+          <div data-voice="card"></div>
+          <div class="card dimmable">
+            <div class="card-h"><h3>Free now</h3><span class="grow"></span><span class="count" data-free-count>2</span></div>
+            <div data-people-free></div>
+          </div>
+          <div class="card dimmable">
+            <div class="card-h"><h3>Needs you</h3></div>
+            <div data-asks></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>Best for</b><span>Daily, deep use of one section, and room for more sections later.</span><b>Build</b><span>Small. Today's four sections drop into the main pane unchanged.</span><b>Risk</b><span>Three sections are always one click away, so the page feels less alive.</span></div>
+</section>
+
+<!-- ================= C ================= -->
+<section class="opt" id="opt-C">
+  <div class="frame">
+    <div data-nav></div>
+    <div class="body">
+      <div class="head dimmable"><div><h2>Community</h2></div><p>Andheri East, 6 technicians</p></div>
+      <div data-notice></div>
+      <div data-voice="bar"></div>
+      <div class="c-grid">
+        <div class="stack" style="gap:16px">
+          <div class="card dimmable" style="padding:20px" data-rscope data-kind="parts" data-f="all" data-sort="gap">
+            <div class="chart-top"><h3>Your prices against the area</h3><span class="grow"></span><div data-kindseg></div></div>
+            <div class="sum"><div class="in w"><b>₹250</b><small>over on 2 parts</small></div><div class="in w"><b>₹100</b><small>under on 1 job</small></div><div class="in"><b style="color:var(--ok-text)">5</b><small>prices in range</small></div></div>
+            <div class="chart-top" style="padding-bottom:10px"><div data-fchips></div><span class="grow"></span><div class="seg" data-sortseg><button aria-pressed="true" data-s="gap">Biggest gap</button><button aria-pressed="false" data-s="name">A to Z</button></div></div>
+            <div class="rates big" data-list></div>
+            <div class="legend"><span><i></i>Technicians near you</span><span><i class="y"></i>You</span></div>
+          </div>
+          <div class="card dimmable">
+            <div class="card-h"><h3>People</h3><span class="count">5</span><span class="grow"></span><span class="pill free"><span data-free-count>2</span>&nbsp;free today</span></div>
+            <div class="strip" data-pstrip></div>
+          </div>
+        </div>
+        <div class="card dimmable" style="padding:18px">
+          <div class="card-h"><h3>Area feed</h3><span class="grow"></span><div data-free-switch></div></div>
+          <div class="feed" data-feed></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>Best for</b><span>The money story: shows where Imran loses money at a glance, strong for a pitch.</span><b>Build</b><span>Medium. New chart rows and a merged feed of jobs, parts and asks.</span><b>Risk</b><span>People and parts become secondary; the feed needs a time on every item.</span></div>
+</section>
+
+<!-- ================= D ================= -->
+<section class="opt" id="opt-D">
+  <div class="frame">
+    <div data-nav></div>
+    <div class="body" style="padding-bottom:112px">
+      <div class="head dimmable"><div><h2>Community</h2></div><p>Andheri East, 6 technicians</p><span class="grow"></span><div data-free-switch></div></div>
+      <div data-notice></div>
+      <div class="card d-rates dimmable" data-rscope data-kind="parts" data-f="all" data-sort="name" data-compact>
+        <div class="lbl"><b>Rates</b><small>Area band, your mark</small></div>
+        <div data-kindseg></div>
+        <div class="scroller" data-list></div>
+      </div>
+      <div class="board dimmable">
+        <div class="col"><div class="col-h"><b>Your offers</b><span class="count">2</span></div><div class="stack" data-offer></div></div>
+        <div class="col"><div class="col-h"><b>Open near you</b><span class="count" data-opencount>2</span></div><div class="stack" data-open data-move="took-D"></div></div>
+        <div class="col"><div class="col-h"><b>You took</b><span class="count" data-tookcount>0</span></div><div class="stack" id="took-D"><div class="empty" data-empty>Take a job and it lands here</div></div></div>
+        <div class="col" data-pscope><div class="col-h"><b>Parts</b><span class="count">4</span><span class="grow"></span><button class="btn icon ghost" aria-label="List a part" data-i="plus"></button></div><div class="stack"><div class="search" data-searchbox></div><div data-asks></div><div class="stack" data-parts></div></div></div>
+      </div>
+      <div class="card people-row dimmable"><b style="flex:none;margin-right:4px">People</b><div style="display:flex;gap:8px;flex-wrap:wrap" data-pdots></div></div>
+    </div>
+    <div data-voice="dock"></div>
+  </div>
+  <div class="caption"><b>Best for</b><span>Moving work between people: take and offer feel physical as cards move.</span><b>Build</b><span>Large. New board states, card moves, and a floating voice dock.</span><b>Risk</b><span>Rates shrink to a strip, and the board looks empty on quiet days.</span></div>
+</section>
+
+</div>
+
+<script>
+"use strict";
+const P = {
+  mic:'<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/>',
+  stop:'<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  phone:'<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  chart:'<path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="1.5"/><circle cx="14" cy="17" r="1.5"/>',
+  bolt:'<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>',
+  box:'<path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+  pin:'<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12Z"/><circle cx="12" cy="9" r="2.5"/>',
+  shield:'<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/>',
+  send:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  ask:'<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/><circle cx="12" cy="12" r="9"/>'
+};
+const ic = (n, s=18, w=2) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" style="stroke-width:${w}" aria-hidden="true">${P[n]}</svg>`;
+const fmt = n => "₹" + n.toLocaleString("en-IN");
+const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>';
+
+const RATES = {
+  parts:[
+    {n:"Anchor 6 A switch",lo:15,hi:25},{n:"Copper wire",lo:1500,hi:1750,you:1900},{n:"Fan regulator",lo:400,hi:520,you:450},
+    {n:"Geyser",lo:1700,hi:2200,you:1800},{n:"LED bulb 9 W",lo:85,hi:110},{n:"MCB 32A",lo:280,hi:340},
+    {n:"Modular plates",lo:90,hi:130,you:100},{n:"Switches and sockets",lo:700,hi:900,you:1000}],
+  work:[
+    {n:"Ceiling fan repair",lo:300,hi:500},{n:"Inverter installation",lo:800,hi:1200},{n:"Kitchen wiring",lo:2200,hi:3000,you:2400},
+    {n:"Meter board repair",lo:1500,hi:2200,you:1800},{n:"Regulator replacement",lo:400,hi:600,you:300},{n:"Switch board wiring",lo:1200,hi:1800,you:1500}]
+};
+const OPEN = [
+  {id:"gy",t:"Geyser not heating",place:"Marol",when:"Today",by:"Salim Shaikh",trade:"Electrician",cust:"Kapoor ji",take:true},
+  {id:"ac",t:"Split AC gas refill",place:"Saki Naka",when:"Tomorrow",by:"Ravi Kadam",trade:"AC and fridge"}
+];
+const OFFER = [{t:"Ghar ki wiring",cust:"Rane ji",when:"Today"},{t:"Naye flat ki wiring",cust:"Deshmukh ji",when:"This week"}];
+const PARTS = [
+  {n:"MCB 32A",qty:"×6",price:290,each:true,by:"Meena",tag:"In area range"},
+  {n:"Havells 16 A socket",qty:"×10",price:95,each:true,by:"Salim Shaikh"},
+  {n:"1.5 ton compressor",qty:"×1",price:6200,by:"Ravi Kadam"}
+];
+const PEOPLE = [
+  {n:"Salim Shaikh",tr:"Electrician",a:"Marol",free:true},{n:"Ravi Kadam",tr:"AC and fridge",a:"Saki Naka",free:true},
+  {n:"Anil Pawar",tr:"Plumber",a:"JB Nagar"},{n:"Meena",tr:"Vehicle mechanic",a:"Andheri East"},{n:"Raju",tr:"Vehicle mechanic"}
+];
+const VCHIPS = ["main aaj free hoon","MCB ka bhaav kya hai","geyser wala kaam main le lunga"];
+
+const status = r => r.you == null ? "none" : r.you > r.hi ? "over" : r.you < r.lo ? "under" : "in";
+const gap = r => r.you == null ? 0 : r.you > r.hi ? r.you - r.hi : r.you < r.lo ? r.lo - r.you : 0;
+const pillTxt = r => ({over:`${fmt(gap(r))} over`, under:`${fmt(gap(r))} under`, in:"In range", none:"No price yet"})[status(r)];
+const initials = n => n.split(" ").map(w => w[0]).join("").slice(0,2);
+const avatar = (n, i) => `<span class="av t${i % 5}">${initials(n)}</span>`;
+
+function geom(r){
+  const a = Math.min(r.lo, r.you ?? r.lo), b = Math.max(r.hi, r.you ?? r.hi);
+  const pad = (b - a) * 0.45, min = a - pad, max = b + pad, pct = v => ((v - min) / (max - min) * 100).toFixed(1);
+  return {l:pct(r.lo), w:(pct(r.hi) - pct(r.lo)).toFixed(1), m:r.you != null ? pct(r.you) : null};
+}
+function track(r, kind){
+  const g = geom(r), lab = (kind === "parts" ? "You paid " : "You charge ") + (r.you != null ? fmt(r.you) : "");
+  return `<div class="track"><span class="band" style="left:${g.l}%;width:${g.w}%"><i></i></span>${g.m != null ? `<span class="mark" style="left:${g.m}%"><em>${lab}</em></span>` : ""}</div>`;
+}
+function rateRow(r, kind){
+  const s = status(r), sub = r.you != null ? `${fmt(r.lo)} to ${fmt(r.hi)}, ${kind === "parts" ? "you paid" : "you charge"} ${fmt(r.you)}` : `${fmt(r.lo)} to ${fmt(r.hi)}`;
+  return `<div class="rate" data-status="${s}"><div class="nm"><b>${r.n}</b><small>${sub}</small></div>${track(r, kind)}<span class="pill ${s}">${pillTxt(r)}</span></div>`;
+}
+function rateTile(r, kind){
+  const s = status(r);
+  return `<div class="rt rate" data-status="${s}" style="display:block;padding:10px 12px"><div class="h"><b>${r.n}</b>${s !== "none" ? `<span class="pill ${s}">${pillTxt(r)}</span>` : ""}</div>${track(r, kind)}<div class="r">${fmt(r.lo)} to ${fmt(r.hi)}</div></div>`;
+}
+function animate(root){
+  root.querySelectorAll(".track").forEach((t, i) => {
+    t.classList.remove("go"); t.style.setProperty("--d", (i * 45) + "ms");
+    void t.offsetWidth; t.classList.add("go");
+  });
+}
+function renderScope(sc){
+  const kind = sc.dataset.kind, f = sc.dataset.f, list = sc.querySelector("[data-list]");
+  let rows = RATES[kind].slice();
+  if (f !== "all") rows = rows.filter(r => f === "off" ? ["over","under"].includes(status(r)) : status(r) === f);
+  rows.sort(sc.dataset.sort === "gap" ? (a, b) => gap(b) - gap(a) || (b.you != null) - (a.you != null) : (a, b) => a.n.localeCompare(b.n));
+  list.innerHTML = rows.length ? rows.map(r => sc.hasAttribute("data-compact") ? rateTile(r, kind) : rateRow(r, kind)).join("")
+    : `<div class="empty">No ${f === "in" ? "prices in range" : "gaps"} here</div>`;
+  const fc = sc.querySelector("[data-fchips]");
+  if (fc){
+    const all = RATES[kind], n = s => all.filter(r => status(r) === s).length;
+    const opts = [["all","All",all.length],["off","Over or under",n("over") + n("under")],["in","In range",n("in")]];
+    fc.innerHTML = `<div class="chips">${opts.map(([k, l, c]) => `<button class="chip" data-fc="${k}" aria-pressed="${f === k}">${l}<span class="n">${c}</span></button>`).join("")}</div>`;
+  }
+  animate(list);
+}
+function kindSeg(sc){
+  const el = sc.querySelector("[data-kindseg]"); if (!el) return;
+  el.outerHTML = `<div class="seg" role="group" aria-label="Rate type"><button data-k="parts" aria-pressed="true">Parts you buy</button><button data-k="work" aria-pressed="false">Work you do</button></div>`;
+}
+
+function jobOpen(j){
+  const act = j.take
+    ? `<div class="cust">Customer<span class="lock"></span><span class="soft">shown after you take it</span></div><div class="act"><button class="btn primary" data-take="${j.id}">I can take it</button></div>`
+    : `<div class="cust">Posted by ${j.by}, ${j.trade}</div><div class="act"><button class="btn ghost">${ic("phone",16)} Call ${j.by}</button></div>`;
+  return `<div class="job" data-job="${j.id}"><div class="top"><span class="ic">${ic(j.take ? "bolt" : "box")}</span><div><b>${j.t}</b><span class="meta">${j.place}${j.take ? `, from ${j.by}` : ""}</span></div><span class="when ${j.when === "Today" ? "today" : ""}">${j.when}</span></div>${act}</div>`;
+}
+function jobOffer(j){
+  return `<div class="job"><div class="top"><span class="ic">${ic("pin")}</span><div><b>${j.t}</b><span class="meta">${j.cust}, your job</span></div><span class="when">${j.when}</span></div><div class="act"><button class="btn ghost" data-offerbtn>Offer to members nearby</button></div></div>`;
+}
+function part(p){
+  return `<div class="part" data-name="${p.n.toLowerCase()} ${p.by.toLowerCase()}"><div class="top"><div style="flex:1;min-width:0"><b>${p.n}</b><span class="meta">${p.by}</span></div><span class="qty">${p.qty}</span></div><div class="top" style="align-items:center"><span class="price">${fmt(p.price)}${p.each ? " <small>each</small>" : ""}</span>${p.tag ? `<span class="pill in" style="margin-left:auto">${p.tag}</span>` : ""}</div><div class="act"><button class="btn ghost">${ic("phone",16)} Call ${p.by.split(" ")[0]}</button></div></div>`;
+}
+const ASK = `<div class="ask" data-name="inverter battery 150 ah meena"><div class="top" style="display:flex;gap:10px;align-items:center"><span class="ic" style="color:var(--warn-text)">${ic("ask")}</span><div style="flex:1"><div class="q">Inverter battery 150 Ah, <em>aaj chahiye</em></div><span class="meta" style="font-size:13px;color:var(--ink-muted)">Meena asks</span></div></div><div class="act"><button class="btn dark" data-have>I have it</button></div></div>`;
+function person(p, i){
+  return `<div class="person">${avatar(p.n, i)}<div class="w"><b>${p.n}</b><small>${[p.tr, p.a].filter(Boolean).join(", ")}</small></div>${p.free ? '<span class="pill free">Free</span>' : ""}<button class="btn icon ghost" aria-label="Call ${p.n}">${ic("phone",17)}</button></div>`;
+}
+function freeSwitch(){
+  return `<button class="switch" role="switch" aria-checked="false" data-free><span class="sw"></span><span>I am free today<br><span class="st" data-freest>Members see you as busy</span></span></button>`;
+}
+function voice(kind){
+  const chips = `<div class="vchips">${VCHIPS.map(c => `<button class="vchip" data-vchip>${c}</button>`).join("")}</div>`;
+  const mic = `<button class="mic" data-mic aria-label="Speak">${ic("mic",26,2.25).replace('class="i"','class="i s1"')}${ic("stop",22,2.25).replace('class="i"','class="i s2"')}</button>`;
+  if (kind === "bar") return `<div class="voice vbar" data-vroot>${mic}<div style="flex:none"><b style="display:block;font-size:17px">Speak or type</b><span class="listen-note">Listening, say it in your words</span></div><div class="vin"><input placeholder="Ask the area, offer work, check a rate" aria-label="Speak or type"><button class="btn icon" aria-label="Send">${ic("send")}</button></div>${chips}</div>`;
+  if (kind === "dock") return `<div class="dock" data-vroot data-dock>${mic.replace('class="mic"','class="mic" style="order:3"')}<div class="t"><b>Speak or type</b><small class="listen-note" style="opacity:1">Ask the area anything</small></div>${chips}</div>`;
+  return `<div class="voice" data-vroot><div class="vh">${mic}<div><b>Speak or type</b><small>Rates, work, parts, people</small><div class="listen-note">Listening, say it in your words</div></div></div><div class="vin"><input placeholder="Ask the area, offer work, check a rate" aria-label="Speak or type"><button class="btn icon" aria-label="Send">${ic("send")}</button></div>${chips}</div>`;
+}
+function feed(){
+  const it = (ago, cls, html) => `<div class="fi ${cls}"><div class="ago">${ago}</div>${html}</div>`;
+  return it("10 min ago", "", jobOpen(OPEN[0])) + it("25 min ago", "w", ASK) + it("1 hour ago", "", part(PARTS[0]))
+       + it("2 hours ago", "", jobOpen(OPEN[1])) + it("Yesterday", "", part(PARTS[1]));
+}
+
+const NAV = `<nav class="nav dimmable"><div class="brand"><i>${ic("bolt",16,2.25).replace('class="i"','class="i" style="color:#fff"')}</i>KaamKosh</div>${["Home","Jobs","Insights","Community","Ask","My work"].map(n => `<a href="#" class="${n === "Community" ? "on" : ""}">${n}</a>`).join("")}<div class="me">Imran, electrician<span class="av me">IM</span></div></nav>`;
+const NOTICE = `<div class="notice dimmable" data-noticebar>${ic("shield",18)}<span>Your name, trade, area and number are visible to other KaamKosh technicians.</span><button class="btn dark" data-ok>OK</button></div>`;
+
+/* fill slots */
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+$$("[data-nav]").forEach(e => e.outerHTML = NAV);
+$$("[data-notice]").forEach(e => e.outerHTML = NOTICE);
+$$("[data-free-switch]").forEach(e => e.outerHTML = freeSwitch());
+$$("[data-open]").forEach(e => e.innerHTML = OPEN.map(jobOpen).join(""));
+$$("[data-offer]").forEach(e => e.innerHTML = OFFER.map(jobOffer).join(""));
+$$("[data-parts]").forEach(e => e.innerHTML = PARTS.map(part).join(""));
+$$("[data-asks]").forEach(e => e.innerHTML = ASK);
+$$("[data-people]").forEach(e => e.innerHTML = PEOPLE.map(person).join(""));
+$$("[data-people-free]").forEach(e => e.innerHTML = PEOPLE.filter(p => p.free).map(person).join(""));
+$$("[data-searchbox]").forEach(e => e.innerHTML = `<div class="search">${ic("search")}<input data-search placeholder="Search a part" aria-label="Search parts"></div>`);
+$$("[data-voice]").forEach(e => e.outerHTML = voice(e.dataset.voice).replace('class="', `class="${e.className} `));
+$$("[data-feed]").forEach(e => e.innerHTML = feed());
+$$("[data-pstrip]").forEach(e => e.innerHTML = PEOPLE.map((p, i) => `<div class="pchip">${avatar(p.n, i)}<div class="w"><b>${p.n}</b><small>${p.free ? "Free today" : p.tr}</small></div><button class="btn icon ghost" aria-label="Call ${p.n}">${ic("phone",16)}</button></div>`).join(""));
+$$("[data-pdots]").forEach(e => e.innerHTML = PEOPLE.map((p, i) => `<div class="p">${avatar(p.n, i)}<div><b>${p.n}</b><small>${p.free ? "Free today" : p.tr}</small></div><button class="btn icon ghost" aria-label="Call ${p.n}">${ic("phone",15)}</button></div>`).join(""));
+$$("[data-i]").forEach(e => e.innerHTML = ic(e.dataset.i));
+$$("[data-rscope]").forEach(sc => { kindSeg(sc); renderScope(sc); });
+
+/* interactions */
+let freeCount = 2;
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.opt){
+    $$(".tab").forEach(b => b.setAttribute("aria-selected", b === t));
+    $$(".opt").forEach(o => o.classList.toggle("on", o.id === "opt-" + t.dataset.opt));
+    $$("#opt-" + t.dataset.opt + " [data-list]").forEach(animate);
+    return;
+  }
+  const sc = t.closest("[data-rscope]");
+  if (t.dataset.k && sc){
+    $$("[data-k]", sc).forEach(b => b.setAttribute("aria-pressed", b === t));
+    sc.dataset.kind = t.dataset.k; sc.dataset.f = "all"; renderScope(sc); return;
+  }
+  if (t.dataset.fc && sc){ sc.dataset.f = t.dataset.fc; renderScope(sc); return; }
+  if (t.dataset.s && sc){
+    $$("[data-s]", sc).forEach(b => b.setAttribute("aria-pressed", b === t));
+    sc.dataset.sort = t.dataset.s; renderScope(sc); return;
+  }
+  if (t.dataset.sec){
+    const opt = t.closest(".opt");
+    $$("[data-sec]", opt).forEach(b => b.setAttribute("aria-current", b === t));
+    $$("[data-pane]", opt).forEach(p => p.classList.toggle("on", p.dataset.pane === t.dataset.sec));
+    if (t.dataset.sec === "rates") animate(opt.querySelector("[data-pane=rates] [data-list]"));
+    return;
+  }
+  if (t.dataset.take){
+    const card = t.closest(".job"), j = OPEN.find(o => o.id === t.dataset.take);
+    card.classList.add("taken");
+    card.querySelector(".cust").outerHTML = "";
+    card.querySelector(".act").innerHTML = `<div class="took">${TICK}<span><b>You took it</b><small>Customer: ${j.cust}</small></span></div><button class="btn primary">${ic("phone",16)} Call ${j.by}</button>`;
+    const mv = card.parentElement.dataset.move;
+    if (mv){
+      const dest = document.getElementById(mv), opt = card.closest(".opt");
+      dest.querySelector("[data-empty]")?.remove();
+      dest.prepend(card); card.classList.add("landed");
+      opt.querySelector("[data-tookcount]").textContent = dest.querySelectorAll(".job").length;
+      opt.querySelector("[data-opencount]").textContent = opt.querySelector("[data-move]").querySelectorAll(".job").length;
+    }
+    return;
+  }
+  if (t.hasAttribute("data-offerbtn")){
+    t.parentElement.innerHTML = `<div class="took">${TICK}<span><b>Offered</b><small>Waiting, members nearby can take it</small></span></div>`;
+    return;
+  }
+  if (t.hasAttribute("data-have")){
+    t.parentElement.innerHTML = `<div class="took">${TICK}<span><b style="color:var(--warn-text)">You have it</b><small>Meena will call you</small></span></div>`;
+    return;
+  }
+  if (t.hasAttribute("data-free")){
+    const on = t.getAttribute("aria-checked") !== "true";
+    freeCount = on ? 3 : 2;
+    $$("[data-free]").forEach(s => {
+      s.setAttribute("aria-checked", on);
+      s.querySelector("[data-freest]").textContent = on ? "You are marked free today" : "Members see you as busy";
+    });
+    $$("[data-free-count]").forEach(c => c.textContent = freeCount);
+    return;
+  }
+  if (t.hasAttribute("data-ok")){
+    $$("[data-noticebar]").forEach(n => { n.classList.add("bye"); setTimeout(() => n.remove(), 220); });
+    return;
+  }
+  if (t.hasAttribute("data-mic")){
+    const v = t.closest("[data-vroot]"), frame = t.closest(".frame"), live = !t.classList.contains("live");
+    t.classList.toggle("live", live); v.classList.toggle("live", live); frame.classList.toggle("listening", live);
+    t.setAttribute("aria-label", live ? "Stop" : "Speak");
+    if (v.hasAttribute("data-dock")) v.classList.toggle("open", live);
+    return;
+  }
+  if (t.hasAttribute("data-vchip")){
+    const v = t.closest("[data-vroot]"), inp = v.querySelector("input");
+    if (inp){ inp.value = t.textContent; inp.focus(); }
+    else { const s = v.querySelector(".t small"); s.textContent = "“" + t.textContent + "”"; }
+  }
+});
+document.addEventListener("mouseover", e => {
+  const d = e.target.closest("[data-dock]"); if (d) d.classList.add("open");
+});
+document.addEventListener("mouseout", e => {
+  const d = e.target.closest("[data-dock]");
+  if (d && !d.contains(e.relatedTarget) && !d.querySelector(".mic.live")) d.classList.remove("open");
+});
+document.addEventListener("input", e => {
+  if (!e.target.hasAttribute("data-search")) return;
+  const q = e.target.value.trim().toLowerCase(), sc = e.target.closest("[data-pscope]");
+  $$(".part, .ask", sc).forEach(p => p.classList.toggle("hide", !!q && !p.dataset.name.includes(q)));
+});
+</script>
+</body>
+</html>

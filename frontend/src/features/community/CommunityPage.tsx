@@ -1,5 +1,5 @@
 // /community: rates, work, parts, people. Phone: one section at a time behind a sliding switch.
-// Web: all sections as cards in two columns. `?s=` picks the section and `?r=` the rates chip.
+// Web: figures strip, then all sections as a bento grid. `?s=` picks the section and `?r=` the rates chip.
 import { type ComponentType, type ReactNode, useContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { loadFailedKey } from "@/api/errors.js";
@@ -8,6 +8,7 @@ import VoicePanelJsx from "@/features/voice/web/VoicePanel.jsx";
 import MobileShellJsx from "@/layouts/MobileShell.jsx";
 import { useIsWide } from "@/layouts/useIsWide.js";
 import WebShell from "@/layouts/WebShell.jsx";
+import { money } from "@/lib/format.js";
 import { Parts, People, Rates, Work } from "./Sections.tsx";
 import type { Community, Section } from "./types.ts";
 import { useActions, useCommunity, useNote, useTx } from "./useCommunity.ts";
@@ -117,6 +118,109 @@ function CommunityVoice({ wide }: { wide: boolean }) {
   ) : null;
 }
 
+type Acts = ReturnType<typeof useActions>;
+
+/** Web: four live figures, then every section as a card. Figures scroll to their card (button twin). */
+function WebGrid({
+  data,
+  sections,
+  acts,
+  kind,
+  onKind,
+}: {
+  data: Community;
+  sections: Section[];
+  acts: Acts;
+  kind: "parts" | "labour";
+  onKind: (r: "parts" | "labour") => void;
+}) {
+  const t = useTx();
+  const [params] = useSearchParams();
+  const go = (s: Section) => {
+    const el = document.getElementById(`kk-cm-${s}`);
+    if (!el) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView?.({ behavior: calm ? "auto" : "smooth", block: "start" });
+    el.focus({ preventScroll: true });
+  };
+  const deep = params.get("s");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deep link scrolls once, on load
+  useEffect(() => {
+    if (deep) go(deep as Section);
+  }, []);
+  const over = data.rates.parts.filter((r) => r.verdict === "over");
+  const overSum = over.reduce((a, r) => a + Math.abs(r.diff), 0);
+  const under = data.rates.labour
+    .filter((r) => r.verdict === "under")
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+  const jobs = data.offers.filter((o) => !o.taken_by_me).length;
+  const free = data.people.filter((p) => p.free).length;
+  const tiles: {
+    s: Section;
+    r?: "parts" | "labour";
+    fig: string;
+    label: string;
+    warn?: boolean;
+  }[] = [
+    {
+      s: "rates",
+      r: "parts",
+      fig: over.length ? money(overSum) : "0",
+      label: t(over.length ? "cm.hero.over" : "cm.hero.overZero"),
+      warn: over.length > 0,
+    },
+    {
+      s: "rates",
+      r: "labour",
+      fig: under ? money(Math.abs(under.diff)) : "0",
+      label: under ? t("cm.hero.under", { item: under.item }) : t("cm.hero.underZero"),
+      warn: !!under,
+    },
+    {
+      s: "work",
+      fig: String(jobs),
+      label: t(jobs ? "cm.hero.jobs" : "cm.hero.jobsZero"),
+    },
+    { s: "people", fig: String(free), label: t(free ? "cm.hero.free" : "cm.hero.freeZero") },
+  ];
+  const card = (s: Section, node: ReactNode) =>
+    sections.includes(s) ? (
+      <div id={`kk-cm-${s}`} tabIndex={-1} className={`kk-cm-bento-${s}`}>
+        {node}
+      </div>
+    ) : null;
+  return (
+    <>
+      <div className="kk-cm-hero">
+        {tiles.map((x) => (
+          <button
+            key={x.label}
+            type="button"
+            className="kk-cm-stat"
+            data-warn={x.warn || undefined}
+            onClick={() => {
+              if (x.r) onKind(x.r);
+              go(x.s);
+            }}
+          >
+            <b>{x.fig}</b>
+            <span>{x.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="kk-cm-bento">
+        {card("rates", <Rates data={data} kind={kind} onKind={onKind} />)}
+        {card("work", <Work data={data} acts={acts} />)}
+        <div className="kk-cm-bento-voice">
+          <CommunityVoice wide />
+        </div>
+        {card("parts", <Parts data={data} acts={acts} />)}
+        {card("people", <People data={data} acts={acts} />)}
+      </div>
+    </>
+  );
+}
+
 function Body({ wide }: { wide: boolean }) {
   const t = useTx();
   const [params, setParams] = useSearchParams();
@@ -162,9 +266,8 @@ function Body({ wide }: { wide: boolean }) {
     next.set(key, value);
     setParams(next, { replace: true });
   };
-  const rates = <Rates data={data} kind={kind} onKind={(r) => set("r", r)} />;
   const view = {
-    rates,
+    rates: <Rates data={data} kind={kind} onKind={(r) => set("r", r)} />,
     work: <Work data={data} acts={acts} />,
     parts: <Parts data={data} acts={acts} />,
     people: <People data={data} acts={acts} />,
@@ -176,15 +279,13 @@ function Body({ wide }: { wide: boolean }) {
       <p className="kk-cm-sub">{t("cm.sub", { area: data.area, members: data.members })}</p>
       <Notice />
       {wide ? (
-        <div className="kk-cm-cols" data-web>
-          <div className="kk-cm-col">
-            <Switch sections={sections} at={at} onPick={(s) => set("s", s)} />
-            {view[at]}
-          </div>
-          <div className="kk-cm-col">
-            <CommunityVoice wide />
-          </div>
-        </div>
+        <WebGrid
+          data={data}
+          sections={sections}
+          acts={acts}
+          kind={kind}
+          onKind={(r) => set("r", r)}
+        />
       ) : (
         <>
           <CommunityVoice wide={false} />

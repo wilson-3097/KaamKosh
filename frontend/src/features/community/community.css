@@ -255,10 +255,6 @@
   gap: 16px;
   align-items: start;
 }
-/* Web: one section at a time on the left, the voice panel beside it. */
-.kk-cm-cols[data-web] {
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-}
 /* The panel pins itself on other pages; here it leaves with the scroll. */
 .kk-cm-voice > * {
   position: static !important;
@@ -388,7 +384,73 @@
   font-weight: 600;
   color: var(--primary);
 }
+.kk-cm-hero {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.kk-cm-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 16px 18px;
+  text-align: left;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid oklch(0.25 0.01 180 / 0.12);
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease);
+}
+.kk-cm-stat:hover {
+  transform: translateY(-2px);
+}
+.kk-cm-stat:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.kk-cm-stat b {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--primary);
+}
+.kk-cm-stat[data-warn] b {
+  color: var(--warning-text);
+}
+.kk-cm-stat span {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+.kk-cm-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.kk-cm-bento > * {
+  min-width: 0;
+  scroll-margin-top: 16px;
+  outline: none;
+}
+.kk-cm-bento-rates {
+  grid-column: span 7;
+  grid-row: span 2;
+}
+.kk-cm-bento-work,
+.kk-cm-bento-voice,
+.kk-cm-bento-people {
+  grid-column: span 5;
+}
+.kk-cm-bento-parts {
+  grid-column: span 7;
+}
 @media (prefers-reduced-motion: reduce) {
+  .kk-cm-stat {
+    transition: none;
+  }
   .kk-cm-tile,
   .kk-cm-seg > i,
   .kk-cm-btn,
