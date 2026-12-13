@@ -155,6 +155,13 @@ export function voiceReducer(state, action) {
     }
     // A sentence, a recording or a tap is on its way to the API.
     case "think":
+      // A spoken change to a read-back that waits: its card stays on screen while the change is read (no thinking view).
+      if (action.inPlace && state.phase === "held" && state.held)
+        return {
+          ...state,
+          heard: action.heard === undefined ? state.heard : action.heard,
+          held: { ...state.held, status: "saving" },
+        };
       return {
         ...state,
         phase: "thinking",

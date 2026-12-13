@@ -13,7 +13,7 @@ Two practice judges scored today's material. Both landed near 5.5 of 10. Top 15 
 | Criterion (25% each) | Mentor lens | Investor lens | Weak spot | One fix today |
 |---|---|---|---|---|
 | Problem and market | 6 | 5 | No interviews. Pain has no rupee figure. "70 lakh" counts workers, not buyers. | Call 3 to 5 technicians. Open with one quote and one number. |
-| Edge and adoption | 4 | 4 | No channel named. "Khatabook adds voice in a month." Our competitor claim is wrong. | Say "one sentence against N taps" (count N yourself). Fix the competitor line (section 6). |
+| Edge and adoption | 4 | 4 | Real jury feedback today: "feels like Urban Company or Snabbit with voice". No channel named. "Khatabook adds voice in a month." | Ownership line in the opener ("Urban Company owns the customer; here he owns his customers"). Show Community live: Rates, then "I can take it". Voice is the wedge, community is the moat. |
 | Technical depth | 7 | 7 | Every accuracy number is typed text, not audio. | Show the money check asking a question live. Say "typed text" with every number. |
 | Risks and fallbacks | 6 | 6 | Cost per user and the data-protection law are missing. | One cost line, one privacy line that names Google. |
 
@@ -22,14 +22,15 @@ Two practice judges scored today's material. Both landed near 5.5 of 10. Top 15 
 | # | Do | Why |
 |---|---|---|
 | 1 | Call 3 to 5 electricians or mechanics. Ask: notebook or memory? How much is owed to you now? | Cheapest point on the problem score. Only quote what they said. |
-| 2 | Demo on your **own number**, logged in before the slot. Not the shared Imran role. | Anyone can write into the public demo account. A "Rathi ji" job made by someone else merges with yours. |
+| 2 | Demo as **Imran (solo)** right after a reseed, logged in before the slot. Rehearse on your own number. | Community sample data is for Imran's area (Andheri East). Your own number may show an empty Community **[unverified]**. Anyone can still write into the shared Imran account, so reseed close to the slot. |
 | 3 | Allow the microphone on the demo phone. | The Chrome prompt is small and easy to miss. |
 | 4 | Screen language Hindi. Tap to talk. Hands-free off. | The wake phrase breaks first in hall noise. |
 | 5 | Own hotspot, plus a second phone on another network. | Worst case with no network is about 16 s of silence. |
 | 6 | Record the screen once while the demo works. | Round 1 fallback only. Round 2 does not accept a video. |
 | 7 | Rehearse every stage line on the live link, with throwaway names. | The demo check runs in memory, not on live. |
-| 8 | Ask Wilson to reseed before each round. | Used names add to this morning's job. |
+| 8 | Ask Wilson to reseed before each round. Clear nothing else. | Used names add to this morning's job. "I can take it" needs an open job; Round 1 takes it. |
 | 9 | Fill presenter names and the ask. | Still blank in the Round 2 plan. |
+| 10 | Open Community once on each demo phone in rehearsal. Do not tap "I can take it" after the reseed. | Dismisses the one-time visibility notice before the stage. |
 
 Note: on your own number the seeded customers (Rane ji, Mehta ji) are absent. "Kiska paisa baaki hai?" then lists only jobs you made. Make one due job first, or keep that line for the Imran role after a reseed.
 
@@ -39,35 +40,38 @@ Full clock and scripts: [round1-4min-plan.md](round1-4min-plan.md).
 
 | Time | Say or do | Point at |
 |---|---|---|
-| 0:00-0:20 | Opener: ladder, wire in hand, "tonight never comes". Add the quote from your calls. | |
-| 0:20-0:40 | "Iqbal ji ke ghar ceiling fan lagaya, 700 liye" | Read-back, 2.5 s countdown, saved |
-| 0:40-1:05 | "nahi, barah sau" | 700 becomes 1,200 |
-| 1:05-1:50 | "Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." | Parts 1,000, due 1,500, profit 2,000 |
-| 1:50-2:10 | Money check: "TV 200, fan 400, 1000 liye" **[unverified on live; rehearse first]** | It asks, two taps, instead of guessing |
-| 2:10-2:30 | Bridge: "Rules read first. A model is the backup. Nothing saves without a read-back." | |
-| 2:30-4:00 | Q&A. Hand the phone over. | |
+| 0:00-0:20 | Opener: ladder, "tonight never comes", then "Urban Company owns the customer; here he owns his customers". Add the quote from your calls. | |
+| 0:20-0:50 | Tap the mic: "Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile." | Read-back, 2.5 s, saved |
+| 0:50-1:05 | Point at the numbers | Parts 1,000, due 1,500, profit 2,000 |
+| 1:05-1:25 | Community, Rates: copper wire (sample data) | Area ₹1,500-1,750, you paid ₹1,900, ₹150 over |
+| 1:25-1:45 | Work: "I can take it" | "You took it", customer name only now |
+| 1:45-2:05 | Close: "Voice is the wedge; the community is the moat. Namma Yatri, not Uber." | |
+| 2:05-4:00 | Q&A. Hand the phone over. | |
 
-- Behind the clock: drop the Iqbal correction, then the money check. Never drop Rathi.
-- If the money check fails in rehearsal: use "kiska paisa baaki hai?" in that slot.
+- Cut today: Iqbal, "nahi, barah sau", the money check, "kiska paisa baaki hai?".
+- Behind the clock: drop the Work tap. Never drop Rathi.
+- Voice fails in the hall: go straight to Community. Taps only, no mic.
 - Jurors trying the phone: steer them to **new-job** sentences. Edit sentences are our weak spot (6 of the 9 failing rows).
 
-**Do not show:** hands-free, Kannada, Bengali or Tamil speech, Insights, PDF, Work Passport, the manager role, test counts, line counts.
+**Show:** one spoken job, Community (Rates, Work). Round 2 adds Insights "Do this next" and a spoken Ask.
+
+**Do not show:** hands-free or "Hey KaamKosh" in the hall, Kannada, Bengali or Tamil speech, "haan"/"nahi" during the read-back, PDF, Work Passport, the manager role, Raju's view (no Community for a shop technician), test counts, line counts.
 
 ## 4. Round 2: jury of 7, 6 minutes including Q&A
 
-Scripts and both demo paths: [round2-6min-plan.md](round2-6min-plan.md). That plan keeps 80 s for Q&A. Use this tighter clock: 4:00 of pitch and demo, 2:00 of questions.
+Scripts and both demo paths: [round2-6min-plan.md](round2-6min-plan.md). Same clock: 4:00 of pitch and demo, 2:00 of questions.
 
 | Time | Beat | Criterion | Must land |
 |---|---|---|---|
-| 0:00-0:35 | Hook, user, pain with your call numbers | Problem and market | Who he is. What he loses, in rupees. |
-| 0:35-2:15 | Live demo: Iqbal, "nahi, barah sau", Rathi, "kiska paisa baaki hai?" | Technical depth | Profit 2,000 from one breath |
-| 2:15-2:45 | What we built: rules first, money check, read-back, numbers on typed text | Technical depth | "18 of 363 turns needed a model" |
-| 2:45-3:15 | Why they switch, first 100, what is hard to copy | Edge and adoption | One sentence against N taps. Shop is the unit. |
-| 3:15-3:50 | Risks: speech, model, cost, privacy, three unknowns | Risks and fallbacks | A fallback for each. Name Google. |
-| 3:50-4:00 | Pilot and ask | Adoption | 100 technicians, targets not results |
+| 0:00-0:50 | Hook with the ownership line, user, pain with your call numbers | Problem and market | Who he is. Dues lost, parts overpaid, work undercharged. |
+| 0:50-2:20 | Live demo: Rathi, Insights "Do this next", See rates, Community Rates, spoken "MCB ka bhaav kya hai?" | Technical depth, Problem | Profit 2,000 from one breath. ₹150 over on copper wire (sample data). |
+| 2:20-2:50 | What we built: rules first, money check, pooled rates (3+ reporters), rules-first Ask, tenancy | Technical depth | "18 of 363 turns needed a model". Customer names never cross shops. |
+| 2:50-3:20 | Owned, not a marketplace; network effect; shop is the unit | Edge and adoption | "Namma Yatri, not Uber. No commission, no job selling." |
+| 3:20-3:50 | Risks: speech, model, cost, sample data, cold start, phone privacy | Risks and fallbacks | A fallback for each. Name Google. |
+| 3:50-4:00 | Pilot and ask | Adoption | 100 technicians, one area first, targets not results |
 | 4:00-6:00 | Q&A | all | Short answers. One number each. |
 
-- Behind the clock: drop "kiska paisa baaki hai?", then the "why they switch" beat to one line. Never drop risks.
+- Behind the clock: drop the spoken Ask, then the "owned, not a marketplace" beat to one line. Never drop risks.
 - No total-market slide. Say the pool, then "we start with 100".
 
 ## 5. Questions, hardest first
@@ -105,12 +109,20 @@ Numbers to use, all on **typed text**, none on audio:
 | 17 | Noisy workshop? Offline? | "Noise accuracy is not measured; the read-back is the net. Offline it opens but cannot save." | "Works offline" |
 | 18 | Who exactly is the user? | "An owner-worker electrician or mechanic, own Android phone, Chrome, Hindi or Hinglish." | "22 languages" |
 | 19 | How fast? | "The server answers in about 40 to 60 ms on text when rules read it. Speech-to-text is on top and not measured." | 40 ms as end to end |
-| 20 | Is this data real? | "Seeded sample data." | "Usage" |
+| 20 | Is this data real? | "Seeded sample data, jobs and Community both." | "Usage" |
 | 21 | Five languages? | "Five screen languages. Speech in Hindi, Hinglish and English. Kannada, Bengali and Tamil speech is a draft." | "Voice in five languages" |
 | 22 | Why a web app, not native? | "Installs from the browser, no store. Hands-free needs Chrome on Android." | "Native app" |
 | 23 | Show me Hinglish numbers. | Say "dedh hazaar" or "pandrah sau" live. | |
 | 24 | Biggest risk? | "Accuracy in a noisy shop, and whether he comes back daily. Read-back and Undo limit the damage. The pilot measures both." | |
 | 25 | What do you not know yet? | The three in section 8. | "Nothing" |
+| 26 | How is this different from Urban Company or Snabbit? (real jury feedback today) | "Urban Company owns the customer. With KaamKosh the technician owns his customers, his record and his reputation. No commission, no job selling. Namma Yatri, not Uber." | "Marketplace", "we send him jobs" |
+| 27 | Is the community data real? | "Sample data for one area, Andheri East, labelled as sample. The pilot fills it." | "Our users report", "live prices" |
+| 28 | Cold start? | "A rate shows only with 3 or more reporters per item per area. We start with one area and one trade." | "Network effect from day one" |
+| 29 | Why would he share his prices? | "He gives one number and gets the whole area range. No names. Whether enough share is a pilot question." | "They love sharing" |
+| 30 | Privacy and DPDP for open profiles? | "Members only. One visibility notice on first open, a hide-number switch. Customers are never shown." | "We are compliant", "fully anonymous" |
+| 31 | What stops poaching customers? | "The customer's name shows only to the one who takes the job, after he takes it. The job stays in the giver's book." | "Impossible to poach" |
+| 32 | How does the community make money? | "Now: retention and the network effect. Group buying of parts is later, not built." | "Commission", "lead fees" |
+| 33 | What if a marketplace copies it? | "They earn from the opposite: owning the customer. Handing it to the technician breaks their model." | "No one can copy it" |
 
 ## 6. Stale or overstated claims
 
@@ -128,6 +140,7 @@ Numbers to use, all on **typed text**, none on audio:
 | Old run.app link | Old deck | Superseded. | `https://kaamkosh.cloud.run` |
 | "98.9% accurate" with no label | anywhere | Generated typed sentences. | "On 500,000 generated typed sentences." |
 | "Every line passed the demo check" | Old stage plan | The check runs in memory, not on live. | "Passed our scripted check; rehearsed on live today." |
+| Ask as a phone tab | Older screenshots **[unverified]** | Phone tabs are now Home, Jobs, mic, Community, Insights. | "Ask is at the top of Insights, or just say it to the mic." |
 | "TypeScript strict" badge | README | Much of the frontend is JavaScript. | Drop it on stage. |
 
 ## 7. When something fails (10 s at most)
@@ -135,7 +148,9 @@ Numbers to use, all on **typed text**, none on audio:
 | Failure | Do | Say |
 |---|---|---|
 | Mic gives nothing | Type the same sentence, Enter | "The hall is the variable. Same sentence, typed, same pipeline." |
-| Wrong amount in the read-back | "nahi" plus the amount, or Edit before 2.5 s | "This is why it reads back before it saves." |
+| Wrong amount in the read-back | Tap Edit before 2.5 s, or let it save and say "nahi" plus the amount | "This is why it reads back before it saves." |
+| Voice fails twice | Go to Community: taps only, no mic | "Voice is the input; this is what the data gives back." |
+| No open job for "I can take it" | Show Rates or People instead | "Sample data; someone took it." |
 | Wrong save already done | Say "hata do" at once | "Undo keeps the old value." |
 | App asks a question | Answer by voice or tap | "It asks instead of guessing money." |
 | Model slow | Wait 3 s, then type | "With no model, the rules still read it." |

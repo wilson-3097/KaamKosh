@@ -113,6 +113,10 @@ const WAKE_RETRY_MS = 1000;
 const WAKE_HEALTHY_MS = 30000; // a listener that lived this long before failing starts the count again
 const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser to end
 const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
+/** A turn is on its way: thinking, or a read-back being saved, cancelled or changed in place. */
+const inFlight = (st) =>
+  st.phase === "thinking" ||
+  (st.phase === "held" && st.held != null && st.held.status !== "waiting");
 const onPhone = () => globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
 const FOLLOW_MAX = 2; // follow-up listens in a row after one thing the person did, then the buttons stay
 const FOLLOW_SILENCE_MS = 6000; // no speech this long ends a follow-up listen, the screen as it was
@@ -844,7 +848,7 @@ export function VoiceProvider({
       const cancelFirst = waiting?.wanted === "cancel" ? waiting : null;
       const sweeping = waiting !== null && cancelFirst === null;
       heldRef.current = null;
-      dispatch({ type: "think", heard });
+      dispatch({ type: "think", heard, inPlace: options?.inPlace === true });
       // A sentence, spoken or typed, is read back before it is saved (hold); a tap on a choice is deliberate.
       const spoken =
         fields.source === "voice" || fields.source === "device_speech" || fields.source === "typed";
@@ -1197,7 +1201,7 @@ export function VoiceProvider({
     unlock(true); // still inside the tap: unlocks the voice (on iPhones too)
     const { state: now, engineKind: kind, capabilities: caps } = live.current;
     if (!kind || session.current) return;
-    if (now.phase === "listening" || now.phase === "thinking") return;
+    if (now.phase === "listening" || inFlight(now)) return;
     setHandsTurnOn(false);
     const permission = await caps.micPermission();
     if (session.current) return;
@@ -1327,7 +1331,7 @@ export function VoiceProvider({
   const submitText = useCallback(
     (raw) => {
       const text = String(raw ?? "").trim();
-      if (!text || live.current.state.phase === "thinking")
+      if (!text || inFlight(live.current.state))
         return Promise.resolve({ ok: false, skipped: true });
       unlock();
       followCount.current = 0;
@@ -1340,7 +1344,7 @@ export function VoiceProvider({
 
   const choose = useCallback(
     (choice) => {
-      if (!choice || live.current.state.phase === "thinking") return;
+      if (!choice || inFlight(live.current.state)) return;
       unlock();
       followCount.current = 0;
       setHandsTurnOn(false);
@@ -1360,7 +1364,7 @@ export function VoiceProvider({
   );
 
   const undo = useCallback(() => {
-    if (live.current.state.phase === "thinking") return;
+    if (inFlight(live.current.state)) return;
     followCount.current = 0;
     setHandsTurnOn(false);
     closeOpenMic();
@@ -1955,7 +1959,7 @@ export function VoiceProvider({
           const words = (text) =>
             String(text ?? "")
               .toLowerCase()
-              .split(/[^\p{L}\p{N}]+/u)
+              .split(/[^\p{L}\p{M}\p{N}]+/u)
               .filter(Boolean);
           const line = live.current.state.held?.line;
           const own = new Set([...words(line?.hi), ...words(line?.en)]);
@@ -1964,7 +1968,9 @@ export function VoiceProvider({
           if (!said.length || said.every((w) => own.has(w))) return false;
           if ([...own].some((w) => isCancel(w))) return false;
           // Over the voice only a clear yes, a clear no, or a change that starts with a no ("nahi, 1200").
-          if (!isConfirm(heard) && !isCancel(said.slice(0, 2).join(" "))) return false;
+          // The open mic hears the app with the person: its own words are dropped before the first words are read.
+          const mine = said.filter((w) => !own.has(w));
+          if (!isConfirm(heard) && !isCancel(mine.slice(0, 2).join(" "))) return false;
           voice.stopSpeaking?.();
           return true;
         },
@@ -2056,8 +2062,15 @@ export function VoiceProvider({
               rearm();
               return;
             }
-          } else await handsFns.current.runHeld("commit");
-          handsFns.current.send({ source: "device_speech", text }, text, turnContext);
+            handsFns.current.send({ source: "device_speech", text }, text, turnContext);
+            rearm();
+            return;
+          }
+          // The change goes with the card still on screen: the server saves the waiting sentence first, then applies
+          // the change, and the new read-back takes the card's place. No thinking view, no second recording.
+          handsFns.current.send({ source: "device_speech", text }, text, turnContext, {
+            inPlace: true,
+          });
           rearm();
         },
         onError: async (code, detail) => {
