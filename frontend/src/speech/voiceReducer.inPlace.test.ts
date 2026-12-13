@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-// @ts-expect-error a JS module with JSDoc types
 import { initialVoiceState, voiceReducer } from "./voiceReducer.js";
 
 const HELD = { held: { id: "h1", line: { en: "Sharma ji, ₹500." }, commit_after_ms: 2500 } };
