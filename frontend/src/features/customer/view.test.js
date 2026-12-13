@@ -30,9 +30,9 @@ describe("comingUpDay", () => {
   it("leads with the server's word for today and tomorrow, else the date alone", () => {
     const tomorrow = { due: "2026-11-29", labels: { due: { en: "Tomorrow", hi: "कल" } } };
     const later = { due: "2026-12-03", labels: { due: { en: "Thu" } } };
-    expect(comingUpDay("en", tomorrow, NOW)).toBe("Tomorrow, Sun, Nov 29");
+    expect(comingUpDay("en", tomorrow, NOW)).toBe("Tomorrow, Sun, 29 Nov");
     expect(comingUpDay("hi", tomorrow, NOW)).toMatch(/^कल, /);
-    expect(comingUpDay("en", later, NOW)).toBe("Thu, Dec 3");
+    expect(comingUpDay("en", later, NOW)).toBe("Thu, 3 Dec");
   });
 });
 
@@ -110,7 +110,7 @@ describe("bestWorst", () => {
 describe("payState", () => {
   it("has no state without a bill, and reads paid, part paid, pending and late", () => {
     expect(payState({ total: 0 })).toBeNull();
-    expect(payState({ total: 500, payment: "received", due_amount: 0 }).key).toBe("pay.received");
+    expect(payState({ total: 500, payment: "received", due_amount: 0 }).key).toBe("pay.paid");
     expect(payState({ total: 500, payment: "partial", due_amount: 200 }).key).toBe("pay.partial");
     expect(payState({ total: 500, payment: "pending", due_amount: 500 }).key).toBe("pay.pending");
     expect(payState({ total: 500, payment: "pending", due_amount: 500, overdue: true }).key).toBe(

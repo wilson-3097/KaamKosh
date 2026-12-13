@@ -25,8 +25,8 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <SessionProvider>
-          <InstallPrompt />
           <BrowserRouter>
+            <InstallPrompt />
             <PrivateRouteSeo />
             <AppRoutes wrap={VoiceProvider} />
           </BrowserRouter>

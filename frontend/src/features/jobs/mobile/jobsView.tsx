@@ -49,7 +49,7 @@ export function JobsTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/** Compact two-icon Cards / List toggle: a 72x32 track, a sliding thumb, 48px tap areas, no text. */
+/** Compact two-icon Cards / List toggle: a 88x32 track, a sliding thumb, 48px tap areas, no text. */
 export function JobsViewSwitch({
   view,
   onChange,
@@ -67,7 +67,7 @@ export function JobsViewSwitch({
         position: "relative",
         display: "grid",
         gridTemplateColumns: "1fr 1fr",
-        width: 72,
+        width: 88,
         height: 48,
         margin: "0 2px",
         flex: "none",
@@ -91,13 +91,13 @@ export function JobsViewSwitch({
         style={{
           position: "absolute",
           top: 11,
-          left: 3,
+          left: 6,
           width: 32,
           height: 26,
           borderRadius: 13,
           background: "var(--card)",
           boxShadow: "0 1px 3px oklch(0.2 0.02 180 / 0.18)",
-          transform: `translateX(${at * 34}px)`,
+          transform: `translateX(${at * 44}px)`,
           transition: "transform 0.12s var(--ease)",
         }}
       />
@@ -115,6 +115,7 @@ export function JobsViewSwitch({
             style={{
               position: "relative",
               height: 48,
+              minWidth: 44,
               padding: 0,
               border: 0,
               background: "transparent",

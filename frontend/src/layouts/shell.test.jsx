@@ -265,14 +265,14 @@ describe("WebShell", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "काम", "हिसाब", "पूछिए", "मेरा काम"]);
+    ).toEqual(["होम", "काम", "हिसाब", "पूछिए", "मेरा काम"]);
     cleanup();
     show(web(), { me: MEENA, lang: "hi" });
     expect(
       within(screen.getByRole("navigation", { name: "मुख्य" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Job card", "हिसाब", "पूछिए", "टीम"]);
+    ).toEqual(["होम", "Job card", "हिसाब", "पूछिए", "टीम"]);
   });
 
   it.each([

@@ -731,6 +731,17 @@ export function readingsOf(said: Said[], who: string, work: string): MoneyReadin
     bareSum < anchor.value
   )
     return [];
+  // "fan parts 400, mixer 250, switch 60, geyser 900, I will charge 2500, pending": four or more things, one marked
+  // parts, all of them short of the one bill said: what the things cost him
+  if (
+    costs.length >= 1 &&
+    bills.length === 1 &&
+    got.length === 0 &&
+    bare.length >= 2 &&
+    bare.length + costs.length >= 4 &&
+    bareSum + costSum < anchor.value
+  )
+    return [];
   // "fan 1200, parts 700, MCB 450, parts 250, unhone 900 diye": prices with their costs and no bill said: the prices
   // are the bill's lines, and the money taken is part of it
   if (

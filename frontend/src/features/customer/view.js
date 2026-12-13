@@ -102,7 +102,7 @@ const BAD = { bg: "var(--danger-soft)", fg: "var(--danger-text)" };
 export function payState(job) {
   if (!(job.total > 0)) return null;
   if (job.payment === "received" || !(job.due_amount > 0)) {
-    return { key: "pay.received", tone: GOOD };
+    return { key: "pay.paid", tone: GOOD };
   }
   if (job.overdue) return { key: "status.late", tone: BAD };
   const part = job.payment === "partial";

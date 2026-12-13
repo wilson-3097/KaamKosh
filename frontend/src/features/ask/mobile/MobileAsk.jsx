@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
-import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { PageTitle24 } from "@/components/ts/m/MTitles.jsx";
 import { VoiceBar } from "@/components/ts/r3/index.ts";
@@ -228,7 +227,6 @@ export default function MobileAsk() {
         </div>
       }
     >
-      <MBackLink to="/hisaab">{t("nav.hisaab")}</MBackLink>
       <PageTitle24>{t("nav.ask")}</PageTitle24>
       <Examples
         scroll

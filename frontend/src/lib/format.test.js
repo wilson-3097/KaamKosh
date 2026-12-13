@@ -86,24 +86,24 @@ describe("format: the redesign's formats", () => {
   });
 
   it("writes weekday dates in both languages", () => {
-    expect(weekdayDate("en", at)).toBe("Sat, Nov 28");
+    expect(weekdayDate("en", at)).toBe("Sat, 28 Nov");
     expect(weekdayDate("hi", at)).toBe("शनि, 28 नवंबर");
-    expect(dateTime("en", at)).toBe("Sat, Nov 28 · 11:40");
+    expect(dateTime("en", at)).toBe("Sat, 28 Nov · 11:40");
     expect(dateTime("hi", at)).toBe("शनि, 28 नवंबर · 11:40");
-    expect(dateTime("en", at, { joiner: ", " })).toBe("Sat, Nov 28, 11:40");
+    expect(dateTime("en", at, { joiner: ", " })).toBe("Sat, 28 Nov, 11:40");
     expect(dateTime("hi", at, { joiner: ", " })).toBe("शनि, 28 नवंबर, 11:40");
   });
 
   it("heads a day", () => {
-    expect(dayHeader("en", at, now)).toBe("Today · Sat, Nov 28");
+    expect(dayHeader("en", at, now)).toBe("Today · Sat, 28 Nov");
     expect(dayHeader("hi", at, now)).toBe("आज · शनि, 28 नवंबर");
-    expect(dayHeader("en", "2026-11-27T06:00:00.000Z", now)).toBe("Yesterday · Fri, Nov 27");
+    expect(dayHeader("en", "2026-11-27T06:00:00.000Z", now)).toBe("Yesterday · Fri, 27 Nov");
     expect(dayHeader("hi", "2026-11-27T06:00:00.000Z", now)).toBe("कल · शुक्र, 27 नवंबर");
-    expect(dayHeader("en", "2026-11-25T06:00:00.000Z", now)).toBe("Wed, Nov 25");
+    expect(dayHeader("en", "2026-11-25T06:00:00.000Z", now)).toBe("Wed, 25 Nov");
   });
 
   it("writes month and day, long and short", () => {
-    expect(monthDay("en", "2026-11-27")).toBe("Nov 27");
+    expect(monthDay("en", "2026-11-27")).toBe("27 Nov");
     expect(monthDay("hi", "2026-11-27")).toBe("27 नवंबर");
     expect(monthDay("hi", "2026-11-27", { short: true })).toBe("27 नवं");
   });
@@ -147,11 +147,11 @@ describe("format: the redesign's formats", () => {
     expect(dueText("en", "2026-11-28", now)).toBe("Today");
     expect(dueText("en", "2026-11-29", now)).toBe("Tomorrow");
     expect(dueText("en", "2026-11-30", now)).toBe("Mon");
-    expect(dueText("en", "2026-11-26", now)).toBe("Nov 26");
+    expect(dueText("en", "2026-11-26", now)).toBe("26 Nov");
     expect(dueText("en", "2026-11-28", now, { phrase: true })).toBe("Due today");
     expect(dueText("en", "2026-11-29", now, { phrase: true })).toBe("Due tomorrow");
     expect(dueText("en", "2026-11-30", now, { phrase: true })).toBe("Due Mon");
-    expect(dueText("en", "2026-11-26", now, { phrase: true })).toBe("Due Nov 26");
+    expect(dueText("en", "2026-11-26", now, { phrase: true })).toBe("Due 26 Nov");
     expect(dueText("hi", "2026-11-28", now)).toBe("आज");
     expect(dueText("hi", "2026-11-29", now)).toBe("कल");
     expect(dueText("hi", "2026-11-28", now, { phrase: true })).toBe("आज तक");
@@ -192,10 +192,10 @@ describe("format: the redesign's formats", () => {
   });
 
   it("writes the web artboards' short-month formats", () => {
-    expect(weekdayDateShort("en", "2026-11-29")).toBe("Sun, Nov 29");
+    expect(weekdayDateShort("en", "2026-11-29")).toBe("Sun, 29 Nov");
     expect(weekdayDateShort("hi", "2026-11-29")).toBe("रवि, 29 नवं");
     const now = "2026-11-28T10:00:00+05:30";
-    expect(dueInline("en", "2026-11-26", now)).toBe("due Nov 26");
+    expect(dueInline("en", "2026-11-26", now)).toBe("due 26 Nov");
     expect(dueInline("hi", "2026-11-27", now)).toBe("27 नवं तक");
     expect(monthYearLong("en", "2026-11-28")).toBe("November 2026");
     expect(monthYearLong("hi", "2026-10-05")).toBe("अक्टूबर 2026");

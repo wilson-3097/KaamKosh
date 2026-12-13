@@ -275,7 +275,7 @@ export function WebMoney({
           ) : null}
           {money$ && !m.billed ? (
             <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--on-shell-muted)" }}>
-              <b>{t("rd.job.sayBillTitle")}</b> {t("rd.job.sayBillHint")}{" "}
+              {t("rd.job.sayBillHint")}{" "}
               <q style={{ fontStyle: "normal", fontWeight: 700 }}>{t("rd.job.sayBill")}</q>
             </p>
           ) : null}

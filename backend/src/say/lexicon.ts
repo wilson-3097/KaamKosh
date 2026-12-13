@@ -235,7 +235,7 @@ export const COMPLETED = phrases(
 export const DE_DI = phrases("de di, de diya", "दे दी, दे दिया");
 export const GAADI = phrases("gaadi, gadi", "गाड़ी");
 export const WAITING_PARTS = phrases(
-  "waiting for the part, waiting for the parts, part aana baaki hai, part aana baaki, parts aana baaki, part nahi aaya, part aayega, part ka intazaar, order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, waiting for parts, waiting for part, parts ka intezaar, part ka intezaar, parts ka intazaar, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
+  "waiting parts, waiting part, parts waiting, waiting for the part, waiting for the parts, part aana baaki hai, part aana baaki, parts aana baaki, part nahi aaya, part aayega, part ka intazaar, order kiya, order kiye, order kar diya, order kar diye, part ka wait, part ke wait, parts ka wait, parts ke wait, waiting for parts, waiting for part, parts ka intezaar, part ka intezaar, parts ka intazaar, mangaya, mangaye, mangayi, mangwaya, mangwaye, mangwayi",
   "part का इंतज़ार, part का इंतजार, part आना बाकी है, part आना बाकी, पार्ट आना बाकी है, पार्ट आना बाकी, order किया, order किए, order किये, order कर दिया, order कर दिए, parts का wait, parts के wait, पार्ट्स का इंतज़ार, पार्ट्स का इंतजार, पार्ट का इंतज़ार, पार्ट का इंतजार, मंगाया, मंगाए, मंगाई, मंगवाया, मंगवाए, मंगवाई, ऑर्डर",
 );
 export const IN_PROGRESS = phrases(

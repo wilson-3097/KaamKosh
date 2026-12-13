@@ -37,7 +37,7 @@ describe("the job's change log as a person reads it", () => {
     expect(changeValue(t, "en", "parts_cost", 400)).toBe("₹400");
     expect(changeValue(t, "en", "status", "completed")).toBe("Completed");
     expect(changeValue(t, "en", "payment", "received")).toBe("Paid");
-    expect(changeValue(t, "en", "due_date", "2026-12-01")).toBe("Dec 1");
+    expect(changeValue(t, "en", "due_date", "2026-12-01")).toBe("1 Dec");
     expect(changeValue(t, "en", "assigned_to", 4)).toBeNull();
     expect(changeValue(t, "en", "diagnosis", null)).toBeNull();
   });

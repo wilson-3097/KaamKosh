@@ -14,6 +14,8 @@ const NOTE = {
 /** BrowserNote({ variant: "mobile"|"web" }): the phone pages use 15px, the web card 14px. */
 export default function BrowserNote({ variant = "mobile" }) {
   const t = useT();
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  if (/Chrome\//.test(ua) && !/Edg|OPR|SamsungBrowser/.test(ua)) return null;
   return (
     <p
       data-part="browser-note"

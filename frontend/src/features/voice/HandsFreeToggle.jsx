@@ -1,7 +1,7 @@
 // The Hands-free switch of the voice area, on the phone dock (light) and the web panel (dark): on, the app
 // listens for "Hey KaamKosh" and takes the next sentence with no tap. Draws nothing where the voice context
 // has no hands-free (a screen without a voice loop).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { HelpBulb } from "@/components/ts/HelpTip.jsx";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { handsNeedsAction, handsStatusKey } from "@/features/voice/handsWords.js";
@@ -211,6 +211,7 @@ export function HandsFreeStatus({ style, fallback }) {
 export default function HandsFreeToggle({ tone = "light", compact = false }) {
   const t = useT();
   const hf = useVoice().handsFree;
+  const switchId = useId();
   if (!hf) return null;
   if (compact) {
     return (
@@ -231,6 +232,7 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
       title={hf.on && hf.disclosure ? t("voice.hf.disclosure") : undefined}
     >
       <button
+        id={switchId}
         type="button"
         role="switch"
         aria-checked={hf.on}
@@ -250,7 +252,15 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
           style={{ ...KNOB, transform: hf.on ? "translateX(16px)" : "none" }}
         />
       </button>
-      <span style={{ fontSize: "14px", fontWeight: "600", color: c.ink }}>
+      <label
+        htmlFor={switchId}
+        style={{
+          fontSize: "14px",
+          fontWeight: "600",
+          color: c.ink,
+          cursor: hf.available || hf.on ? "pointer" : "not-allowed",
+        }}
+      >
         {t("voice.hf.label")}
         {live ? (
           <span
@@ -264,7 +274,7 @@ export default function HandsFreeToggle({ tone = "light", compact = false }) {
             }}
           />
         ) : null}
-      </span>
+      </label>
       {hf.on && (hf.error === "denied" || hf.state === "needs_permission") ? (
         // The browser needs a tap before it opens the microphone.
         <button

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { TechHome, TechHomeJob } from "@/api/types.js";
 import { Skeleton } from "@/components/ts/r3/index.ts";
 import { greetKey, istHour } from "@/features/home/gapShared.js";
@@ -53,7 +53,6 @@ export default function TechnicianWebHome() {
   const t = useT() as T;
   const { lang } = useLang();
   const { me } = useSession() as { me: { user?: Record<string, unknown> } | null };
-  const go = useNavigate();
   const voice = useVoice() as Voice;
   const homeQ = useMeHome();
   const reqQ = useMeRequests();
@@ -242,16 +241,6 @@ export default function TechnicianWebHome() {
           <div>
             <h1 className="sh-h1">{t(greetKey(istHour()), { name })}</h1>
             <p className="sh-sub">{sub}</p>
-          </div>
-          <div className="sh-btns">
-            <button type="button" className="sh-btn w" onClick={() => go("/jobs")}>
-              <RIc n="file" s={15} w={2.25} />
-              {t("rh.btn.jobCards")}
-            </button>
-            <button type="button" className="sh-btn w" onClick={() => go("/my-work")}>
-              <RIc n="user" s={15} w={2.25} />
-              {t("nav.mywork")}
-            </button>
           </div>
         </div>
         <CommandBar say={SAY} />

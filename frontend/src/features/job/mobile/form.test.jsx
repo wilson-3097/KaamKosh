@@ -231,7 +231,7 @@ describe("ChangesCard", () => {
     expect(rows[0].textContent).toContain("Meena · Amount ₹3,000 → ₹2,800");
     expect(rows[0].textContent).toContain("“do sau kam kar do”");
     expect(rows[1].textContent).toContain("Salim · Status In progress → Completed");
-    expect(rows[1].textContent).toContain("Jan 1");
+    expect(rows[1].textContent).toContain("1 Jan");
   });
 
   it("draws nothing without a log; a new value has no arrow", () => {
@@ -263,7 +263,7 @@ describe("ChangesCard", () => {
     const rows = [...container.querySelectorAll("[data-change]")].map((el) => el.textContent);
     expect(rows).toHaveLength(4);
     expect(rows[0]).toContain("Meena · Finding tyre mein hawa kam");
-    expect(rows[1]).toContain("Meena · Due Jan 2 → Jan 5");
+    expect(rows[1]).toContain("Meena · Due 2 Jan → 5 Jan");
     expect(rows[2]).toContain("Meena · With");
     expect(rows[3]).toContain("Meena · Removed");
     const text = container.textContent;

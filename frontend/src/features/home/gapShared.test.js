@@ -23,6 +23,6 @@ describe("sinceText", () => {
       completed_at: "2026-11-25T05:00:00Z",
       payment: "pending",
     };
-    expect(sinceText(t, "en", job, now)).toBe("Nov 25");
+    expect(sinceText(t, "en", job, now)).toBe("25 Nov");
   });
 });

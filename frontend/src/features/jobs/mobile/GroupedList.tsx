@@ -89,6 +89,19 @@ const SMALL = {
   overflow: "hidden",
   textOverflow: "ellipsis",
 } as const;
+const SMALL_ROW = {
+  display: "flex",
+  minWidth: 0,
+  fontSize: "13px",
+  color: "var(--muted)",
+} as const;
+const WORK = {
+  minWidth: 0,
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+} as const;
+const DATE = { flex: "none", whiteSpace: "pre" } as const;
 const SIDE = {
   display: "flex",
   flexDirection: "column",
@@ -157,7 +170,7 @@ export default function GroupedList({
   const side = (bill: number, left: number, kind: string) => {
     if (!showMoney) return <div style={SIDE} />;
     const line =
-      kind === "owed"
+      kind === "owed" && left > 0
         ? { text: t("rd.jobs.due", { amount: money(left) }), color: "var(--warn)" }
         : kind === "paid"
           ? { text: t("pay.paid"), color: "var(--ok)" }
@@ -173,7 +186,12 @@ export default function GroupedList({
   };
   // Cards only: the thin paid-of-bill meter along the card's bottom (an empty track with no payment yet).
   const meter = (bill: number, left: number, kind: string) => {
-    const share = kind === "paid" ? 1 : kind === "owed" && bill > 0 ? 1 - left / bill : 0;
+    const share =
+      kind === "paid" || (kind === "owed" && left <= 0)
+        ? 1
+        : kind === "owed" && bill > 0
+          ? 1 - left / bill
+          : 0;
     if (!cards || !showMoney) return null;
     return (
       <span aria-hidden="true" data-meter="" style={METER}>
@@ -246,10 +264,12 @@ export default function GroupedList({
           <Link to={`/jobs/${job.id}`} style={listName}>
             {job.customer || t("reply.noCustomer")}
           </Link>
-          <span style={SMALL}>
-            {[pick.line(job.work), monthDay(lang, job.created_at || job.at)]
-              .filter(Boolean)
-              .join(" · ")}
+          <span style={SMALL_ROW}>
+            <span style={WORK}>{pick.line(job.work)}</span>
+            <span style={DATE}>
+              {pick.line(job.work) ? " · " : ""}
+              {monthDay(lang, job.created_at || job.at)}
+            </span>
           </span>
         </div>
         {jobSide(job)}
@@ -315,13 +335,12 @@ export default function GroupedList({
                     />
                   </span>
                 </span>
-                <span style={SMALL}>
-                  {[
-                    pick.line(row.latest.work),
-                    monthDay(lang, row.latest.created_at || row.latest.at),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                <span style={SMALL_ROW}>
+                  <span style={WORK}>{pick.line(row.latest.work)}</span>
+                  <span style={DATE}>
+                    {pick.line(row.latest.work) ? " · " : ""}
+                    {monthDay(lang, row.latest.created_at || row.latest.at)}
+                  </span>
                 </span>
               </div>
               {side(row.bill, row.left, kindOf(row.jobs, row.bill))}

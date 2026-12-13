@@ -558,6 +558,11 @@ export function findNumbers(tokens: Tok[]): Num[] {
       i = run.end;
       continue;
     }
+    // "kar do", "कर दो": the order, never the number 2
+    if (/^(?:do|दो)$/.test(tokens[i]?.norm ?? "") && /^(?:kar|कर)$/.test(tokens[i - 1]?.norm ?? "")) {
+      i++;
+      continue;
+    }
     const t = readTerm(tokens, i);
     if (!t) {
       i++;

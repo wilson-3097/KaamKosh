@@ -272,7 +272,7 @@ describe("WebShopJob on the canvas job", () => {
     const confirmed = screen.getByText("Meena gave the OK, Sat 18:05").closest("[data-card]");
     expect(confirmed.textContent).toContain("Only Meena can change this job now.");
     const earlier = screen.getByText("Earlier visits").closest("[data-card]");
-    expect(within(earlier).getByText("Aug 12")).toBeTruthy();
+    expect(within(earlier).getByText("12 Aug")).toBeTruthy();
     expect(within(earlier).getByText("₹3,400")).toBeTruthy();
   });
 

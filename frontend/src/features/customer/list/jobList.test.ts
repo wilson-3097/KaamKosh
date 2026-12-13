@@ -42,7 +42,7 @@ describe("rowChip", () => {
     );
     expect(
       rowChip(job(1, "2026-12-01", { total: 100, paid: 100, payment: "received" }), true).key,
-    ).toBe("pay.received");
+    ).toBe("pay.paid");
     expect(
       rowChip(
         job(1, "2026-12-01", { total: 100, paid: 40, due_amount: 60, payment: "partial" }),

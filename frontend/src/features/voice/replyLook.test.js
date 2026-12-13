@@ -340,7 +340,7 @@ describe("replyLook", () => {
       "Verma ji · Activa",
       "self start nahi ho raha",
       "Raju",
-      "Sun, Nov 29",
+      "Sun, 29 Nov",
     ]);
     expect(web.chips).toEqual([]);
     for (const l of [phone, web]) {
@@ -356,8 +356,8 @@ describe("replyLook", () => {
     expect(shop.note).toEqual({ icon: "wrench", text: "Raju · 10:42 · estimate ₹1,500" });
     expect(look("history-shop", "phone", "hi").note.text).toBe("Raju · 10:42 · खर्चा ₹1,500");
     expect(shop.visits.map((v) => [v.date, v.work, v.amount])).toEqual([
-      ["Aug 12", "clutch plate badli", "₹3,400"],
-      ["Mar 3", "general service", "₹2,100"],
+      ["12 Aug", "clutch plate badli", "₹3,400"],
+      ["3 Mar", "general service", "₹2,100"],
     ]);
     expect(look("history-shop", "phone", "hi").visits.map((v) => v.date)).toEqual([
       "12 अगस्त",
@@ -372,8 +372,8 @@ describe("replyLook", () => {
     expect(solo.note).toBeNull();
     expect(solo.job).toBeNull();
     expect(solo.visits.map((v) => [v.date, v.work, v.amount])).toEqual([
-      ["Oct 14", "pankhe ka regulator badla", "₹250"],
-      ["Aug 22", "switchboard theek kiya", "₹350"],
+      ["14 Oct", "pankhe ka regulator badla", "₹250"],
+      ["22 Aug", "switchboard theek kiya", "₹350"],
     ]);
     const cost = clone("history-solo");
     cost.card.list[0].amount_kind = "cost";
@@ -398,8 +398,8 @@ describe("replyLook", () => {
       "Clutch wire",
     ]);
     expect(look("count-late").rows.map((row) => row.subtitle)).toEqual([
-      "Deepak · due Nov 26",
-      "Raju · due Nov 27",
+      "Deepak · due 26 Nov",
+      "Raju · due 27 Nov",
     ]);
     expect(look("count-late", "phone", "hi").rows[0].subtitle).toBe("Deepak · 26 नवं तक");
 
@@ -434,7 +434,7 @@ describe("replyLook", () => {
 
     const pending = look("pending_answer");
     expect(pending.rows.map((row) => row.title)).toEqual(["Khanna ji", "Mehra ji"]);
-    expect(pending.rows.map((row) => row.subtitle)).toEqual(["₹650 · Nov 27", "₹800 · Nov 25"]);
+    expect(pending.rows.map((row) => row.subtitle)).toEqual(["₹650 · 27 Nov", "₹800 · 25 Nov"]);
   });
 
   it("tells which count it is", () => {

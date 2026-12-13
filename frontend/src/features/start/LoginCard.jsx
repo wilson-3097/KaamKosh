@@ -32,7 +32,6 @@ const CARD = {
   display: "flex",
   flexDirection: "column",
   gap: "16px",
-  minHeight: "306px",
 };
 const H2 = { margin: "0", fontFamily: "var(--font-display)", fontSize: "24px", fontWeight: "600" };
 const SUB = { margin: "4px 0 0", fontSize: "14px", color: "var(--muted)" };
@@ -254,7 +253,7 @@ export default function LoginCard({ atCode = false }) {
         aria-label={t("r3.login.title")}
         className="rise"
         key={stage}
-        style={CARD}
+        style={stage === "code" ? { ...CARD, minHeight: "306px" } : CARD}
         onSubmit={(event) => {
           event.preventDefault();
           if (stage === "number") toCode();

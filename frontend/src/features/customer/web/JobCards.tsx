@@ -187,10 +187,12 @@ export default function JobCards({
                   <i style={{ transform: `scaleX(${pct(m.paid, m.total) / 100})` }} />
                 </div>
                 <div className="wa-acts">
-                  <button type="button" className="wa-btn" onClick={() => setDialog("pay")}>
-                    {ic("coin", 18)}
-                    {t("rd.job.gotPayment")}
-                  </button>
+                  {m.left > 0 ? (
+                    <button type="button" className="wa-btn" onClick={() => setDialog("pay")}>
+                      {ic("coin", 18)}
+                      {t("rd.job.gotPayment")}
+                    </button>
+                  ) : null}
                   {m.left > 0 ? (
                     <button
                       type="button"
@@ -205,7 +207,7 @@ export default function JobCards({
               </>
             ) : (
               <small>
-                {t("rd.job.sayBillTitle")} {t("rd.job.sayBillHint")} “{t("rd.job.sayBill")}”
+                {t("rd.job.sayBillHint")} “{t("rd.job.sayBill")}”
               </small>
             )}
           </section>

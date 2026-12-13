@@ -126,6 +126,23 @@ function PaymentChip({ tone, label }) {
   );
 }
 
+const CONFIRM_ALL = {
+  position: "relative",
+  display: "inline-flex",
+  alignItems: "center",
+  gap: "6px",
+  height: "40px",
+  padding: "0 12px",
+  borderRadius: "12px",
+  border: "1px solid var(--neem, #12a373)",
+  background: "var(--neem, #12a373)",
+  color: "var(--neem-ink, #fff)",
+  font: "inherit",
+  fontSize: "var(--t13)",
+  fontWeight: "600",
+  whiteSpace: "nowrap",
+};
+
 /**
  * WaitingCard({ rows, busy, failed, onConfirmAll }): the finished jobs that wait for the manager's
  * OK. `rows` are `{ id, number, title, sub, payment: { key, label } | null }`.
@@ -136,14 +153,17 @@ export function WaitingCard({ rows, count, busy, failed, onConfirmAll, onConfirm
     <div data-part="awaiting" style={{ ...CARD, gap: "10px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span style={CARD_TITLE}>{t("gap.home.awaiting.phone", { n: count })}</span>
-        <IconButton
-          pri
-          icon="check-check"
-          aria-label={t("r3.team.confirmAll", { n: count })}
+        <button
+          type="button"
           aria-busy={busy}
           disabled={busy}
           onClick={onConfirmAll}
-        />
+          style={CONFIRM_ALL}
+        >
+          <span aria-hidden="true" style={{ position: "absolute", inset: -4 }} />
+          <Icon name="check-check" size={16} strokeWidth={1.8} style={{}} />
+          {t("r3.team.confirmAll", { n: count })}
+        </button>
       </div>
       {rows.map((row) => (
         <div key={row.id} data-job={row.id} style={JOB}>

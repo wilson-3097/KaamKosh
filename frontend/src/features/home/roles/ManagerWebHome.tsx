@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { type ComponentType, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "@/api/index.js";
 import type { DayFeedItem, HomeDay, JobSummary, ManagerSummary } from "@/api/types.js";
 import { Skeleton } from "@/components/ts/r3/index.ts";
@@ -57,7 +57,6 @@ export default function ManagerWebHome() {
   const t = useT() as T;
   const { lang } = useLang();
   const { me } = useSession() as { me: { user?: Record<string, unknown> } | null };
-  const go = useNavigate();
   const voice = useVoice() as Say;
   const summaryQ = useSummary();
   const dayQ = useHomeDay();
@@ -402,10 +401,6 @@ export default function ManagerWebHome() {
             <button type="button" className="sh-btn w" onClick={voice.startListening}>
               <RIc n="plus" s={15} w={2.25} />
               {t("w.home.newJob")}
-            </button>
-            <button type="button" className="sh-btn w" onClick={() => go("/jobs")}>
-              <RIc n="file" s={15} w={2.25} />
-              {t("rh.btn.jobCards")}
             </button>
           </div>
         </div>

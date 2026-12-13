@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/i18n/index.jsx";
 import InstallPrompt from "./InstallPrompt.tsx";
@@ -26,9 +27,11 @@ const wait = (ms = 3000) =>
   });
 const mount = () =>
   render(
-    <LanguageProvider initial="en">
-      <InstallPrompt />
-    </LanguageProvider>,
+    <MemoryRouter initialEntries={["/home"]}>
+      <LanguageProvider initial="en">
+        <InstallPrompt />
+      </LanguageProvider>
+    </MemoryRouter>,
   );
 
 beforeEach(() => {

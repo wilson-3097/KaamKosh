@@ -479,7 +479,7 @@ describe("MJobCard", () => {
     expect(tones).toEqual(["warning", "danger"]);
     expect(card.dataset.late).toBe("true");
     expect(within(card).getByText("Late")).toBeTruthy();
-    expect(within(card).getByText("Due Nov 26")).toBeTruthy();
+    expect(within(card).getByText("Due 26 Nov")).toBeTruthy();
     expect(iconsIn(card)).toEqual(["user", "calendar", "package", "triangle-alert"]);
   });
 

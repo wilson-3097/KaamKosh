@@ -11,7 +11,7 @@ export interface IconButtonProps
   pri?: boolean;
 }
 
-/** 40px (sm 32px) icon button. A 44px hit area is kept on the phone through the inset span. */
+/** 40px (sm 32px) icon button. A 48px hit area is kept on the phone through the inset span. */
 export function IconButton({ icon, sm = false, pri = false, style, ...rest }: IconButtonProps) {
   const size = sm ? 32 : 40;
   return (
@@ -35,7 +35,7 @@ export function IconButton({ icon, sm = false, pri = false, style, ...rest }: Ic
           ...style,
         }}
       >
-        <span aria-hidden="true" style={{ position: "absolute", inset: sm ? -6 : -2 }} />
+        <span aria-hidden="true" style={{ position: "absolute", inset: sm ? -8 : -4 }} />
         <Icon name={icon} size={sm ? 16 : 20} strokeWidth={1.8} style={{}} />
       </button>
     </Tip>

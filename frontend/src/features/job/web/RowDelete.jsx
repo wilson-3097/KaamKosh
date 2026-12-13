@@ -62,6 +62,7 @@ export default function RowDelete({ job }) {
         type="button"
         aria-label={`${t("bw.delete")}: ${job.customer ?? job.id}`}
         title={t("bw.delete")}
+        className="kk-row-del"
         style={ICON_BUTTON}
         onClick={() => setAsking(true)}
       >

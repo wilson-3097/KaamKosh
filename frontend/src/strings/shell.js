@@ -6,7 +6,7 @@
 // "Account menu" stays English in hi, as the hi artboards draw it.
 export default {
   hi: {
-    "nav.home": "Home",
+    "nav.home": "होम",
     "profile.title": "मेरी प्रोफ़ाइल",
     "profile.section.about": "आपके बारे में",
     "profile.profession.choose": "पेशा चुनिए",

@@ -643,7 +643,7 @@ export function jobsSay(t: T, lang: string, jobs: PageJob[], owner: boolean): st
     const work = pickLine(lang, job.work as never) as string;
     if (!owner || !((job.total ?? 0) > 0)) return work;
     const base = t("rd.customer.say.job", { work, amount: money(job.total) });
-    const left = payState(job)?.key === "pay.received" ? 0 : (job.due_amount ?? 0);
+    const left = payState(job)?.key === "pay.paid" ? 0 : (job.due_amount ?? 0);
     return left > 0 ? `${base}, ${t("rd.customer.say.due", { amount: money(left) })}` : base;
   });
   const count = t(jobs.length === 1 ? "r3.customer.oneJob" : "r3.customer.nJobs", {

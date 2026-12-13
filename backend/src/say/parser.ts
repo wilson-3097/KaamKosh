@@ -271,6 +271,22 @@ function possessiveName(tokens: Tok[]): { name: Span; conn: Span; home: boolean 
   return null;
 }
 
+/** A new job's customer said mid-sentence: "Raju ko do, Dhingra ji ki Hector ...", "New job, Faisal ji's Venue ...". */
+function newJobNameAnywhere(tokens: Tok[]) {
+  for (let i = 1; i < tokens.length; i++) {
+    const hit = newName(tokens, i);
+    if (hit && !hit.home) return hit;
+    const first = tokens[i];
+    if (!first || !/^\p{Lu}\p{L}+$/u.test(first.text) || isKnownWord(tokens, i)) continue;
+    const hon = matchAt(tokens, i + 1, HONORIFICS) === 1 ? 1 : 0;
+    const at = i + 1 + hon;
+    // the tokenizer drops the 's: "Faisal ji Venue"
+    if (hon && /^\p{Lu}/u.test(tokens[at]?.text ?? ""))
+      return { name: { start: i, end: i + 1 + hon }, conn: { start: at, end: at }, home: false };
+  }
+  return null;
+}
+
 /** "{name} (ji, sahab, bhai) ki, ka or ke" at a position: a customer the shop has not seen. */
 function newName(tokens: Tok[], start: number): { name: Span; conn: Span; home: boolean } | null {
   // "Michael ke ghar ...": a capitalised name with no honorific, said with a home phrase, is a new customer too.
@@ -606,6 +622,7 @@ function findTarget(
     : ((newJobEnd !== null ? newName(tokens, newJobEnd) : null) ??
       newName(tokens, 0) ??
       possessiveName(tokens) ??
+      (isNewJob ? newJobNameAnywhere(tokens) : null) ??
       // a solo worker's customer is named straight; a shop names the vehicle, and a new one is a new job
       (ctx.shopKind === "solo" ? spokenName(tokens, ctx) : null));
   // a new customer is not another customer's vehicle, unless the name only sounds like the vehicle's customer
@@ -2293,7 +2310,13 @@ function pickIntent(r: Read, ctx: ParseCtx): { intent: Intent; count: Understood
   if (has(HISTORY) || (has(PAST_WORDS) && has(QUESTION_WORDS) && !has(COUNT_WORDS)))
     return pick("ask_history"); // 4
   if (has(TODAY_Q)) return pick("ask_today"); // 5
-  if (has(STATUS_Q) && (r.tg.known || ctx.onJobPage) && r.amounts.length === 0)
+  // "uska status waiting parts kar do": a set-verb with a status value is an update, not a question
+  if (
+    has(STATUS_Q) &&
+    (r.tg.known || ctx.onJobPage) &&
+    r.amounts.length === 0 &&
+    !(r.st.status !== null && has(COMMAND_WORDS))
+  )
     return pick("ask_status");
   // A money question about a named customer, or "kitna aaya": the accounts chat answers it, not a count of jobs.
   if (has(COUNT_WORDS) && (has(EARNED_Q) || (r.tg.known && has(COUNT_BAAKI))))

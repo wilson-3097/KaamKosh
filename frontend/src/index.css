@@ -377,6 +377,20 @@ a,
   }
 }
 /* A whole table row that opens a job. */
+/* Row delete x: shown on row hover or focus; always visible where there is no hover (touch). */
+.kk-row-del {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+tr:hover .kk-row-del,
+tr:focus-within .kk-row-del {
+  opacity: 1;
+}
+@media (hover: none) {
+  .kk-row-del {
+    opacity: 1;
+  }
+}
 .kk-row-link {
   cursor: pointer;
 }

@@ -78,7 +78,7 @@ describe("WebHisaab", () => {
     expect(hero.textContent).toBe(
       `You kept ${money(data.earned.value - data.spent.value)} this month`,
     );
-    expect(screen.getByText("Hisaab for November 2026")).toBeTruthy();
+    expect(screen.getByText("Insights for November 2026")).toBeTruthy();
     expect(bar("November").getAttribute("aria-pressed")).toBe("true");
     expect(bar("October").getAttribute("aria-pressed")).toBe("false");
   });
@@ -100,7 +100,7 @@ describe("WebHisaab", () => {
     );
     expect(bar("October").getAttribute("aria-pressed")).toBe("true");
     expect(bar("November")).toBeTruthy();
-    expect(screen.getByText("Hisaab for October 2026")).toBeTruthy();
+    expect(screen.getByText("Insights for October 2026")).toBeTruthy();
   });
 
   it("the headline equals the picked bar for every month", async () => {
@@ -179,7 +179,7 @@ describe("WebHisaab", () => {
     await as("meena");
     show();
     expect(await screen.findByText("Jobs by technician")).toBeTruthy();
-    expect(screen.getByText(/^Hisaab for /)).toBeTruthy();
+    expect(screen.getByText(/^Insights for /)).toBeTruthy();
     expect(screen.queryByText("Regular customers")).toBeNull();
     expect(screen.getByRole("button", { name: "Is mahine kisne kitne job kiye?" })).toBeTruthy();
   });

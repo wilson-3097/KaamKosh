@@ -227,26 +227,25 @@ export function clock24(value) {
   return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 
-/** "Sat, Nov 28" or "शनि, 28 नवंबर". */
+/** "Sat, 28 Nov" or "शनि, 28 नवंबर". */
 export function weekdayDate(lang, value) {
   const d = istParts(value);
   const wd = WEEKDAYS[lang][d.getUTCDay()];
   const day = d.getUTCDate();
   const month = MONTHS[lang][d.getUTCMonth()];
-  return lang === "en" ? `${wd}, ${month} ${day}` : `${wd}, ${day} ${month}`;
+  return `${wd}, ${day} ${month}`;
 }
 
-/** "Sun, Nov 29" or "रवि, 29 नवं": the weekday and the date with the short Hindi month (web board due column). */
+/** "Sun, 29 Nov" or "रवि, 29 नवं": the weekday and the date with the short Hindi month (web board due column). */
 export function weekdayDateShort(lang, value) {
   const d = istParts(value);
   const wd = WEEKDAYS[lang][d.getUTCDay()];
   const day = d.getUTCDate();
   if (lang === "hi") return `${wd}, ${day} ${MONTHS_SHORT_HI[d.getUTCMonth()]}`;
-  if (lang !== "en") return `${wd}, ${day} ${MONTHS[lang][d.getUTCMonth()]}`;
-  return `${wd}, ${MONTHS.en[d.getUTCMonth()]} ${day}`;
+  return `${wd}, ${day} ${MONTHS[lang][d.getUTCMonth()]}`;
 }
 
-/** "Today · Sat, Nov 28", "Yesterday · Fri, Nov 27", else "Wed, Nov 25". */
+/** "Today · Sat, 28 Nov", "Yesterday · Fri, 27 Nov", else "Wed, 25 Nov". */
 export function dayHeader(lang, value, now = new Date()) {
   const diff = dayDiff(value, now);
   const date = weekdayDate(lang, value);
@@ -255,7 +254,7 @@ export function dayHeader(lang, value, now = new Date()) {
   return date;
 }
 
-/** "Nov 27" or "27 नवंबर"; `short` gives "27 नवं" in Hindi (web tables). */
+/** "27 Nov" or "27 नवंबर"; `short` gives "27 नवं" in Hindi (web tables). */
 export function monthDay(lang, value, { short = false } = {}) {
   const d = istParts(value);
   const day = d.getUTCDate();
@@ -263,11 +262,10 @@ export function monthDay(lang, value, { short = false } = {}) {
     const names = short ? MONTHS_SHORT_HI : MONTHS.hi;
     return `${day} ${names[d.getUTCMonth()]}`;
   }
-  if (lang !== "en") return `${day} ${MONTHS[lang][d.getUTCMonth()]}`;
-  return `${MONTHS.en[d.getUTCMonth()]} ${day}`;
+  return `${day} ${MONTHS[lang][d.getUTCMonth()]}`;
 }
 
-/** "Sat, Nov 28 · 11:40" (web customer page); pass { joiner: ", " } for the phone solo job page. */
+/** "Sat, 28 Nov · 11:40" (web customer page); pass { joiner: ", " } for the phone solo job page. */
 export function dateTime(lang, value, { joiner = " · " } = {}) {
   return `${weekdayDate(lang, value)}${joiner}${clock24(value)}`;
 }

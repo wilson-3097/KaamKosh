@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useT } from "@/i18n/index.jsx";
 import { useInstallPrompt } from "./useInstallPrompt.ts";
 
@@ -34,7 +35,8 @@ const BTN = {
 export default function InstallPrompt() {
   const t = useT();
   const { visible, install, dismiss } = useInstallPrompt();
-  if (!visible) return null;
+  const { pathname } = useLocation();
+  if (!visible || !/^\/(home|jobs)\/?$/.test(pathname)) return null;
   return (
     <section className="kk-install" style={CARD} aria-label={t("install.title", undefined)}>
       <img

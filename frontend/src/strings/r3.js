@@ -232,7 +232,7 @@ export default {
     "r3.home.stillToCollect": "अभी वसूलना बाकी पैसा",
     "r3.home.oldest": "{n} jobs, सबसे पुरानी {who} की, {date} से",
     "r3.home.collected": "इस महीने अब तक वसूला {amount}",
-    "r3.home.noBillYet": "अभी bill नहीं",
+    "r3.home.noBillYet": "अभी बिल नहीं",
     "r3.home.greeting": "शुभ संध्या, {name}",
     // states
     "r3.states.loading": "लोड हो रहा है",
@@ -414,7 +414,7 @@ export default {
     "r3.ask.noisy": "It was too noisy to hear you. Hold the button and say it again, or type it.",
     "r3.ask.retry": "Say it again",
     // insights
-    "r3.insights.hisaabFor": "Hisaab for",
+    "r3.insights.hisaabFor": "Insights for",
     "r3.insights.earned": "Earned",
     "r3.insights.spent": "Spent",
     "r3.insights.kept": "Kept",

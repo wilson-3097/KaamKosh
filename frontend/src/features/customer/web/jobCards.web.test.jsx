@@ -104,16 +104,12 @@ describe("the selected job's cards", () => {
     expect(screen.getByRole("region", { name: "Money" }).textContent).toContain("Add parts to see");
   });
 
-  it("shows Paid and received in full on a paid job, and Got payment says Nothing due", async () => {
+  it("shows Paid and received in full on a paid job, and hides Got payment", async () => {
     await openJob({ paid: 3000, due_amount: 0, payment: "received" });
     const hero = screen.getByRole("region", { name: "Status" });
     expect(hero.textContent).toContain("Paid");
     expect(hero.textContent).toContain("₹3,000 received in full");
-    fireEvent.click(screen.getByRole("button", { name: "Got payment" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Nothing due")).toBeTruthy();
-    fireEvent.keyDown(document.activeElement, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Got payment" })).toBeNull();
   });
 
   it("a technician sees no money, parts, profit or loss", async () => {

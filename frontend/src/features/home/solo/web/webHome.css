@@ -296,9 +296,11 @@
   font-size: 25px;
   font-weight: 700;
   letter-spacing: -0.03em;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
   transition: opacity 0.3s;
 }
 .sh-phrase.out {

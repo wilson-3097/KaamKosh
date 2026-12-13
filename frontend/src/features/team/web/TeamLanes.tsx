@@ -119,7 +119,7 @@ const CHIP: CSSProperties = {
   color: "var(--warn)",
 };
 const SELECT: CSSProperties = {
-  minHeight: 36,
+  minHeight: 44,
   maxWidth: "100%",
   padding: "4px 10px",
   border: "1px solid var(--rule)",

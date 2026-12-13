@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KaamKosh minor UI fixes</title>
+<style>
+  :root { --bg:#f3f6f4; --card:#fff; --ink:#111413; --muted:#5d6964; --line:#dfe6e2; --green:#2f8a63; --soft:#e4f2eb; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p.lede { color:var(--muted); margin:0 0 16px; }
+  .bar { position:sticky; top:0; background:var(--ink); color:#fff; border-radius:12px; padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  .bar span { flex:1; min-width:160px; }
+  button { font:600 14px system-ui; border:0; border-radius:999px; padding:9px 14px; cursor:pointer; background:var(--green); color:#fff; }
+  button.q { background:transparent; border:1px solid #ffffff55; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; vertical-align:top; padding:10px 12px; border-bottom:1px solid var(--line); }
+  th { font-size:13px; color:var(--muted); background:var(--soft); }
+  tr:last-child td { border-bottom:0; }
+  tr.on td { background:#f3faf6; }
+  td.n { font-weight:700; color:var(--green); width:28px; }
+  td.ok { width:44px; text-align:center; }
+  td.ok input { width:20px; height:20px; accent-color:var(--green); }
+  .where { color:var(--muted); font-size:13px; }
+  .now { color:#a23a2f; }
+  .new { color:#1f6e4d; font-weight:600; }
+  tr.grp td { background:var(--bg); font-weight:700; font-size:13px; color:var(--muted); }
+  .wrap { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>19 minor UI fixes</h1>
+  <p class="lede">No layout or design is redone. Tick what you approve, press Copy, and send me the list. Nothing changes until then.</p>
+  <div class="bar"><span id="tally">0 of 19 approved</span><button class="q" id="all" type="button">Tick all</button><button id="copy" type="button">Copy approved list</button></div>
+  <div class="wrap">
+  <table>
+    <thead><tr><th>#</th><th>Where</th><th>Now</th><th>Proposed</th><th>OK</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+</main>
+<script>
+const rows = [
+  ["Wrong or confusing content"],
+  [1, "Customer page, web", "A fully paid job still shows the “Got payment” button", "Hide the button when nothing is due"],
+  [2, "Job details and customer page, web", "Hint reads “Say the bill Tell the amount. bill 4500” (two lines run together)", "“Tell the amount. bill 4500” only"],
+  [4, "Jobs list, mobile", "“₹0 due” in warning orange (Patel ji)", "Shows “Paid” in green"],
+  [10, "Customer page", "Pill says “Received”, the card beside it says “Paid”", "Both say “Paid”"],
+  [9, "Insights, web and mobile", "Heading “Hisaab for December 2026”; “- Spent” uses a hyphen", "“Insights for December 2026”; a real minus sign “− Spent”"],
+  [7, "All screens", "Dates written three ways: “Dec 12”, “8 Dec”, “Sat, Dec 12”", "Day first everywhere: “12 Dec”, “Sat, 12 Dec” (touches 11 test files)"],
+  [15, "Mobile, Hindi", "Tab “Home” and chip “bill नहीं” stay English", "“होम” and “बिल नहीं” (your call: the Hindi artboards drew it in English)"],
+  ["Clutter and extra choices"],
+  [3, "Login and Ask, mobile", "Install banner covers the logo, language button and headline", "Banner shows only on Home and Jobs, after login"],
+  [6, "Login", "“For the best experience use Google Chrome” shown to people already on Chrome", "Hidden on Chrome; still shown on Safari, Firefox and others"],
+  [8, "Ask, mobile", "Back link “‹ Insights” above the title, though Ask is its own tab", "No back link when opened from the tab bar"],
+  [16, "Web Home, Meena and Raju", "Header buttons “Job cards” and “My work” repeat the tabs above them", "Only “New job” stays"],
+  [11, "Login card", "About 90 px of empty card under “Get code”", "Card ends after the button"],
+  ["Text that gets cut"],
+  [5, "Job cards, mobile (worst in Hindi)", "The date is the part that gets cut: “… · 8 दि…”", "The work text shortens; the date always shows in full"],
+  [17, "Web Home, Raju", "Example sentence cut: “Kohli ji ki XUV, brake pad laga...”", "Wraps to two lines"],
+  ["Easier to tap, harder to mis-tap"],
+  [13, "Mobile: Send reminder, Confirm, Confirm all", "Buttons are 32 to 40 px; “Confirm all” is an icon only", "Same look, 48 px tap area; “Confirm all” gets a label (“Confirm 2”)"],
+  [12, "Team page, manager", "Assign dropdown is 36 px tall", "44 px tall"],
+  [14, "Jobs, mobile", "Cards / List switch: each side is 36 px wide", "44 px wide"],
+  [18, "Hands-free switch, web", "Only the small track is clickable, not the words “Hands-free”", "Clicking the words toggles it too"],
+  [19, "Jobs table, web", "A delete “×” on every row, next to the row link", "“×” appears only on the row you hover or focus"],
+];
+const body = document.getElementById("rows");
+for (const r of rows) {
+  const tr = document.createElement("tr");
+  if (r.length === 1) { tr.className = "grp"; tr.innerHTML = `<td colspan="5">${r[0]}</td>`; }
+  else tr.innerHTML = `<td class="n">${r[0]}</td><td class="where">${r[1]}</td><td class="now">${r[2]}</td><td class="new">${r[3]}</td><td class="ok"><input type="checkbox" value="${r[0]}" aria-label="Approve fix ${r[0]}"></td>`;
+  body.append(tr);
+}
+const boxes = [...document.querySelectorAll("input[type=checkbox]")];
+const picked = () => boxes.filter(b => b.checked).map(b => +b.value).sort((a, b) => a - b);
+function sync() {
+  boxes.forEach(b => b.closest("tr").classList.toggle("on", b.checked));
+  const p = picked();
+  document.getElementById("tally").textContent = `${p.length} of 19 approved` + (p.length ? `: ${p.join(", ")}` : "");
+}
+boxes.forEach(b => b.addEventListener("change", sync));
+document.getElementById("all").onclick = () => { const any = boxes.some(b => !b.checked); boxes.forEach(b => b.checked = any); sync(); };
+document.getElementById("copy").onclick = async (e) => {
+  const p = picked(); const text = p.length ? "Approved UI fixes: " + p.join(", ") : "No UI fixes approved";
+  try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; } catch { prompt("Copy this:", text); }
+  setTimeout(() => e.target.textContent = "Copy approved list", 1400);
+};
+</script>
+</body>
+</html>

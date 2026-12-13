@@ -35,8 +35,8 @@ const show = (money) =>
 describe("job rows on the phone", () => {
   it("keep the job's own date, not the last update's", () => {
     const text = show(true);
-    expect(text).toContain("Nov 20");
-    expect(text).not.toContain("Dec 2");
+    expect(text).toContain("20 Nov");
+    expect(text).not.toContain("2 Dec");
   });
 
   it("show no loss or profit line, with money or without", () => {
