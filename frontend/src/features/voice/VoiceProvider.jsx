@@ -111,6 +111,7 @@ const WAKE_RETRY_MS = 1000;
 const WAKE_HEALTHY_MS = 30000; // a listener that lived this long before failing starts the count again
 const WAKE_STOP_WAIT_MS = 500; // the most the mic waits for the wake recogniser to end
 const AUDIBLE_WAIT_MS = 1000; // the most the mic waits for the voice to be really gone
+const onPhone = () => globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
 const FOLLOW_MAX = 2; // follow-up listens in a row after one thing the person did, then the buttons stay
 const FOLLOW_SILENCE_MS = 6000; // no speech this long ends a follow-up listen, the screen as it was
 // A refusal that is a question in disguise ("who is this job for?"): the mic opens for the answer.
@@ -1853,12 +1854,13 @@ export function VoiceProvider({
       const voice = live.current.speech;
       const began = Date.now();
       prompting.current = true;
-      const done = soundLockedRef.current
-        ? null
-        : voice.speak?.(translate(now, lineKey), keyLang(now, lineKey), {
-            alt: { text: translate("en", lineKey), lang: "en" },
-            serverWaitMs: WAKE_PROMPT_SERVER_MS,
-          })?.done;
+      const done =
+        soundLockedRef.current || !lineKey
+          ? null
+          : voice.speak?.(translate(now, lineKey), keyLang(now, lineKey), {
+              alt: { text: translate("en", lineKey), lang: "en" },
+              serverWaitMs: WAKE_PROMPT_SERVER_MS,
+            })?.done;
       let ended = !done;
       Promise.race([
         Promise.resolve(done)
@@ -1927,6 +1929,8 @@ export function VoiceProvider({
           setWakeLive(true);
         },
         onHeard: (text) => setWakeHeard(text.slice(-70)),
+        // Felt the instant the phrase is matched, so the wait that follows is not dead air.
+        onMatch: () => navigator.vibrate?.(40),
         // The sentence after the wake phrase: said in the same breath, or the next one up to a pause.
         onWake: (rest) => {
           ended();
@@ -1952,14 +1956,24 @@ export function VoiceProvider({
           navigator.vibrate?.(80);
           // The browser's words are not the server's: with the recorder they are never sent as the sentence.
           // Only a device with no recorder (recognition alone) sends them.
-          if (rest && live.current.engineKind === "recognition") {
+          // A phone also sends them when a whole sentence came in the same breath: asking for it twice is the pain there.
+          // The read-back and its countdown still guard a mishearing.
+          if (
+            rest &&
+            (live.current.engineKind === "recognition" ||
+              (onPhone() && rest.trim().split(/\s+/).length >= 3))
+          ) {
             handsFns.current.send({ source: "device_speech", text: rest }, rest);
             rearm();
             return;
           }
           // One path for the wake phrase alone and with words: the spoken prompt, then the normal engine. When words were
           // said in the same breath the prompt asks for them again.
-          acknowledge(rest ? "voice.wakePromptAgain" : "voice.wakePrompt", handle);
+          // A phone gets the cue and the buzz only for the phrase alone: the spoken prompt cost over a second.
+          acknowledge(
+            rest ? "voice.wakePromptAgain" : onPhone() ? null : "voice.wakePrompt",
+            handle,
+          );
         },
         onCancel: () => {
           ended();
