@@ -44,7 +44,7 @@
   ["G03", "hinglish", ["Mehta ji labour 500, parts 300, received 1000"], "Mehta ji", "new", 1000, 1000, 800],
   ["G04", "hinglish", ["Mehta ji labour 500, parts 300, billed 2000, 500 pending"], "Mehta ji", "new", 2000, 1500, 800],
   ["G05", "hinglish", ["Nair ji ka bill 3000, parts 1000, 2000 pending"], "Nair ji", "new", 3000, 1000, 1000],
-  ["G06", "hinglish", ["Rane ji bill 3000, 1500 mile"], "Rane ji", "new", 3000, 1500, 0],
+  ["G06", "hinglish", ["Rane ji bill 3000, 1500 mile"], "Rane ji", 6, 7500, 3500, null, "policy"],
   ["G07", "hinglish", ["Verma ji fan 400, mixer 250, 2500 lunga"], "Verma ji", "new", 2500, 2500, null],
   ["G08", "hinglish", ["Verma ji fan 400, mixer 250, 2500 lunga, abhi nahi mila"], "Verma ji", "new", 2500, 0, null],
   ["G09", "hinglish", ["Kapadia ji ke yahan AC gas refill, gas 800 lagi, filter 150, bill 2500, 2000 mile, 500 baaki"], "Kapadia ji", "new", 2500, 2000, 950],

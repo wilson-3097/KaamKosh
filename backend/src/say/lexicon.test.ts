@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { TEAM_CTX } from "./fixtures.ts";
 import * as lex from "./lexicon.ts";
 import {
   ASSIGNEE,
@@ -49,6 +50,7 @@ import {
   YES,
 } from "./lexicon.ts";
 import { tokenize } from "./numbers.ts";
+import { findCosts } from "./parser.ts";
 
 const toks = (text: string) => tokenize(text).tokens;
 const found = (text: string, list: Phrase[]) => findPhrase(toks(text), list);
@@ -292,4 +294,33 @@ test("GAADI and DE_DI", () => {
   assert.ok(found("गाडी", lex.GAADI));
   assert.equal(found("de di", COMPLETED), null, "de di is a status only after gaadi or a label");
   assert.equal(found("दे दी", COMPLETED), null);
+});
+
+test("part cost list: new parts, Latin and Devanagari, match longest-first and leave names and work words alone", () => {
+  const len = (text: string) => lex.matchAt(tokenize(text).tokens, 0, COST_AFTER);
+  assert.equal(len("ka naya brake shoe lagaya"), 5);
+  assert.equal(len("ka naya inverter battery laga"), 5);
+  assert.equal(len("ka naya spark plug lagaya"), 5);
+  assert.equal(len("ki nayi condenser lagi"), 4);
+  assert.equal(len("ke naye rccb lage"), 4);
+  assert.equal(len("का नया ब्रेक शू लगाया"), 5);
+  assert.equal(len("की नई कैपेसिटर लगी"), 4);
+  // a customer name or work word after "ka naya" is not a part
+  assert.equal(len("ka naya Sharma ji laga"), 0);
+  assert.equal(len("ka naya kaam kiya"), 0);
+});
+
+test("part cost list: a new part's cost is read as the parts cost", () => {
+  assert.deepEqual(
+    findCosts("Malik ji ka kaam kiya, 1500 liye, 400 ka naya starter laga", TEAM_CTX),
+    [400],
+  );
+  assert.deepEqual(
+    findCosts("Malik ji ka kaam kiya, 1500 liye, 350 ka naya brake shoe lagaya", TEAM_CTX),
+    [350],
+  );
+  assert.deepEqual(
+    findCosts("मलिक जी का काम किया, 1500 लिए, 350 का नया स्पार्क प्लग लगाया", TEAM_CTX),
+    [350],
+  );
 });

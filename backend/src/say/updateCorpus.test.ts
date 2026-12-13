@@ -99,10 +99,10 @@ const ROWS: [string, string][] = [
   ["Rane ji ke 500 plus kar do", "ADD 500"],
   ["add 500 more to Rane ji bill", "ADD 500"],
   ["राणे जी के बिल में 500 और जोड़ दो", "ADD 500"],
-  // new work with its own price: a new job, as before
-  ["Rane ji ka switch bhi badla 500", "NEW"],
-  ["Rane ji ke yahan fan bhi lagaya 500 aur", "NEW"],
-  ["Rane ji ke yahan wiring ki 800 liye", "NEW"],
+  // new work with its own price: added to the open job (policy: never a second job while one is open)
+  ["Rane ji ka switch bhi badla 500", "ADD 500"],
+  ["Rane ji ke yahan fan bhi lagaya 500 aur", "ADD 500"],
+  ["Rane ji ke yahan wiring ki 800 liye", "ADD 800"],
   // received: a payment on the job
   ["Rane ji ke 500 aur mile", "PAY 500"],
   ["Rane ji se 500 mile", "PAY 500"],

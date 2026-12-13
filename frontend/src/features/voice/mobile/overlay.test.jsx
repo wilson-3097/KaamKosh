@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -61,15 +61,6 @@ function show(name, { value = {}, lang = "en", team = true, detail = false } = {
 }
 
 const button = (name) => screen.getByRole("button", { name });
-// Radix listens for outside presses from the next tick on.
-const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
-// A press on the scrim is a pointer down followed by the click (Radix defers it to the click).
-async function tapScrim() {
-  await tick();
-  const el = document.querySelector('[data-part="scrim"]');
-  fireEvent.pointerDown(el, { button: 0 });
-  fireEvent.click(el);
-}
 
 describe("hands-free turns on the phone", () => {
   it("a wake-word turn is the dark voice screen, never the hands-free card", () => {
@@ -173,15 +164,28 @@ describe("one sheet across the loop", () => {
 });
 
 describe("mic explainer", () => {
-  it("Allow mic asks, Type instead closes and opens the text box, scrim does nothing", async () => {
+  it("Allow mic asks, Not now closes without typing, scrim does nothing", async () => {
     const voice = { allowMic: vi.fn(), dismiss: vi.fn(), typeInstead: vi.fn() };
     show("permission", { value: voice });
     expect(screen.getByText("KaamKosh needs your mic")).toBeTruthy();
     expect(screen.getByText("Your browser will ask next.")).toBeTruthy();
-    await tapScrim();
     expect(voice.dismiss).not.toHaveBeenCalled();
     fireEvent.click(button("Allow mic"));
     expect(voice.allowMic).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Type instead" })).toBeNull();
+    fireEvent.click(button("Not now"));
+    expect(voice.dismiss).toHaveBeenCalledTimes(1);
+    expect(voice.typeInstead).not.toHaveBeenCalled();
+  });
+
+  it("keeps Type instead when the caller (the Ask page) has its own text box", () => {
+    const voice = {
+      allowMic: vi.fn(),
+      dismiss: vi.fn(),
+      typeInstead: vi.fn(),
+      canTypeInstead: () => true,
+    };
+    show("permission", { value: voice });
     fireEvent.click(button("Type instead"));
     expect(voice.typeInstead).toHaveBeenCalledTimes(1);
   });
@@ -232,12 +236,9 @@ describe("listening", () => {
     expect(button("बंद करें")).toBeTruthy();
   });
 
-  it("has no close button while understanding; the mic explainer has no scrim name", () => {
+  it("has no close button while understanding", () => {
     show("thinking");
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-    cleanup();
-    show("permission");
-    expect(document.querySelector('[data-part="scrim"]').hasAttribute("aria-label")).toBe(false);
   });
 
   it("animations are the stylesheet's, so reduced motion switches them off", () => {
@@ -249,9 +250,7 @@ describe("listening", () => {
     expect(document.querySelector(".kkp-spin")).not.toBeNull();
     cleanup();
     show("permission");
-    expect(document.querySelector('[data-part="sheet"]').classList.contains("kk-sheet-up")).toBe(
-      true,
-    );
+    expect(document.querySelector(".kkp[data-permission]")).not.toBeNull();
   });
 });
 

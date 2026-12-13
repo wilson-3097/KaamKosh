@@ -1235,6 +1235,9 @@ export function VoiceProvider({
     open(undefined, { tap: true });
   }, [open, unlock]);
 
+  // True while the explainer was asked for by a caller that has its own text box (the Ask page).
+  const canTypeInstead = useCallback(() => Boolean(explainFor.current?.onType), []);
+
   // `openTyping: false` (the web dialog) leaves the phone's typing flag alone when no caller is pending.
   const typeInstead = useCallback((opts) => {
     const caller = explainFor.current;
@@ -2332,6 +2335,7 @@ export function VoiceProvider({
       cancel,
       allowMic,
       explainMic,
+      canTypeInstead,
       typeInstead,
       openTyping,
       closeTyping,
@@ -2377,6 +2381,7 @@ export function VoiceProvider({
       cancel,
       allowMic,
       explainMic,
+      canTypeInstead,
       typeInstead,
       openTyping,
       closeTyping,

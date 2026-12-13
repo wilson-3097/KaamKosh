@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { MBottomSheet, useColumnHost } from "@/components/ts/m/MSheet.jsx";
+import { Modal } from "@/components/ts/Modal.jsx";
+import { useColumnHost } from "@/components/ts/m/MSheet.jsx";
 import { TITLE_ID, useReplyLook } from "@/features/voice/shared.js";
 import { closeSurface, phoneSurface, surfaceKind } from "@/features/voice/surface.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { cardDrawsTurn, isMissLook } from "./missLook.ts";
-import PermissionSheet from "./PermissionSheet.jsx";
+import PermissionSheet from "./PermissionSheet.tsx";
 import PhoneFlow from "./PhoneFlow.tsx";
 import "./PhoneFlow.css";
 
@@ -13,7 +14,7 @@ const SAVED_TICK_MS = 800; // the tick stays this long before the page shows aga
 /**
  * The voice loop of the phone, rendered by MobileShell inside the phone column. Listening, understanding, the
  * read-back and the save are ONE full-screen dark view (VoiceFlow) that grows from the mic. Questions, answers and the full
- * view that Details asks for are the same dark screen. Only the mic explainer is a bottom sheet; a short reply is
+ * view that Details asks for are the same dark screen. The mic explainer is its own dark screen; a short reply is
  * VoiceNote's, above the mic row (see phoneSurface). A scrim tap closes a reply and does nothing while the mic is
  * being asked for.
  */
@@ -66,25 +67,30 @@ export default function VoiceOverlay() {
   else if (kind === null && voice.handsTurn) flow = "listening";
   const screen = <PhoneFlow kind={flow} />;
   if (cardTurn || flow !== null) return screen;
-  // Only the mic explainer is left on the light sheet: it comes before the first recording.
+  // Only the mic explainer is left: the same dark screen, on its own: it comes before the first recording.
   if (kind !== "permission") return screen;
   return (
     <>
       {screen}
-      <MBottomSheet
+      <Modal
         open
+        host={column}
         onClose={() => closeSurface(voice)}
-        scrimTap="none"
-        gap="16px"
         labelledBy={TITLE_ID}
+        scrim={{ display: "none" }}
+        scrimTap="none"
         fallbackFocus={() =>
           (column ?? document).querySelector(
             "button[data-dock-primary], textarea[data-dock-primary], [data-dock-primary] button",
           )
         }
       >
-        <PermissionSheet onAllow={voice.allowMic} onType={voice.typeInstead} />
-      </MBottomSheet>
+        <PermissionSheet
+          onAllow={voice.allowMic}
+          onClose={() => closeSurface(voice)}
+          onType={voice.canTypeInstead?.() ? voice.typeInstead : undefined}
+        />
+      </Modal>
     </>
   );
 }

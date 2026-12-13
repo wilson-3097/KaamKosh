@@ -256,16 +256,29 @@ export const STATED_BEFORE = phrases(
 );
 // "400 ka naya pankha laga": a part fitted for that much is the parts cost. One word between "naya" and the verb, so
 // the part is listed (shortcut: common parts only, add a word when a real sentence misses).
-const FITTED_PARTS =
-  "pankha, fan, capacitor, motor, switch, bulb, battery, tyre, tube, wire, regulator, plug, holder, mcb, starter, pump, filter, pad, chain, lock, valve, tap, pipe, meter, socket, board, light, tubelight";
+const FITTED_PARTS = [
+  "pankha, fan, capacitor, motor, switch, bulb, battery, tyre, tube, wire, regulator, plug, holder, mcb, starter, pump, filter, pad, chain, lock, valve, tap, pipe, meter, socket, board, light, tubelight",
+  // electrician and appliance
+  "condenser, choke, rccb, elcb, fuse, switch board, switchboard, cable, coil, relay, bearing, winding, pcb, led, led bulb, tube light, inverter battery, stabilizer, stabiliser, thermostat, element, pump seal, impeller, compressor, gas, fan blade, blade, patti",
+  // mechanic and two-wheeler
+  "brake shoe, brake pad, brake, clutch plate, clutch, chain sprocket, chain set, sprocket, spark plug, oil, engine oil, clutch cable, accelerator cable, cable, headlight, head light, indicator, horn, mirror, silencer, piston, gasket, shocker, shock absorber, radiator, fan belt, belt, self motor, carburettor, carburetor, steering rack",
+].join(", ");
+// the same in Devanagari: a gendered noun takes its own "nayi/naye" and verb ending, so every ending is listed
+const FITTED_PARTS_DEVA =
+  "पंखा, फैन, कैपेसिटर, कंडेंसर, मोटर, स्विच, बल्ब, बैटरी, टायर, ट्यूब, वायर, रेगुलेटर, प्लग, होल्डर, एमसीबी, स्टार्टर, पंप, फिल्टर, चेन, लॉक, वाल्व, मीटर, सॉकेट, बोर्ड, लाइट, ट्यूबलाइट, चोक, फ्यूज, कॉइल, रिले, बेयरिंग, बियरिंग, वाइंडिंग, एलईडी, इन्वर्टर बैटरी, स्टेबलाइज़र, स्टेबलाइजर, थर्मोस्टेट, एलिमेंट, पंप सील, इम्पेलर, कंप्रेसर, गैस, ब्रेक शू, ब्रेक पैड, क्लच प्लेट, चेन सेट, स्पार्क प्लग, ऑयल, इंजन ऑयल, क्लच केबल, एक्सीलरेटर केबल, केबल, हेडलाइट, इंडिकेटर, हॉर्न, शीशा, साइलेंसर, पिस्टन, गैसकेट, शॉकर, रेडिएटर, फैन बेल्ट, सेल्फ मोटर, कार्बोरेटर, स्टीयरिंग रैक";
 const FITTED = FITTED_PARTS.split(", ")
   .flatMap((x) => [
     `ka naya ${x} laga, ka naya ${x} lagaya, ka naya ${x} aaya, ka new ${x} laga, ka new ${x} lagaya, ki nayi ${x} lagi, ki nayi ${x} lagayi, ke naye ${x} lage, ke naye ${x} lagaye`,
   ])
   .join(", ");
+const FITTED_DEVA = FITTED_PARTS_DEVA.split(", ")
+  .flatMap((x) => [
+    `का नया ${x} लगा, का नया ${x} लगाया, का नया ${x} आया, की नई ${x} लगी, की नई ${x} लगाई, के नए ${x} लगे, के नए ${x} लगाए`,
+  ])
+  .join(", ");
 export const COST_AFTER = phrases(
   `${FITTED}, on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought`,
-  "का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया",
+  `${FITTED_DEVA}, का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया`,
 );
 export const COST_BEFORE = phrases(
   "saamaan, samaan, saman, maal, material, materials, parts, part, kharida, kharide, kharidi, laya, laye, layi, mangaya, mangwaya, mangvaya, bought, purchased",

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/ts/Icon.jsx";
 import { Modal } from "@/components/ts/Modal.jsx";
-import { SCRIM_WEB } from "@/components/ts/tokens.js";
-import { WButton } from "@/components/ts/w/WButton.jsx";
+import { DARK_VARS } from "@/components/ts/w/dark/Panel.jsx";
+import { BTN, GO } from "@/features/voice/mobile/VoiceFlow.tsx";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useT } from "@/i18n/index.jsx";
 import { useColumnHost } from "@/layouts/columnHost.js";
@@ -10,7 +10,7 @@ import { focusComposer } from "./composerFocus.js";
 
 // web-mic-permission: the scrim and the dialog over the page. `fixed` where the artboard says
 // `absolute`, so they hold while the page scrolls.
-const SCRIM = { position: "fixed", inset: "0", background: SCRIM_WEB };
+const SCRIM = { position: "fixed", inset: "0", background: "rgba(6,14,11,0.62)" };
 const DIALOG = {
   position: "fixed",
   top: "180px",
@@ -18,11 +18,14 @@ const DIALOG = {
   right: "0",
   margin: "0 auto",
   width: "min(480px, calc(100% - 32px))",
-  background: "var(--surface)",
-  borderRadius: "16px",
+  ...DARK_VARS,
+  background: "var(--shell)",
+  color: "var(--on-shell)",
+  border: "1px solid var(--line-a-dark)",
+  borderRadius: "24px",
   padding: "28px",
   boxSizing: "border-box",
-  boxShadow: "var(--shadow-md)",
+  boxShadow: "inset 0 1px 0 var(--line-a-dark)",
   display: "flex",
   flexDirection: "column",
   gap: "16px",
@@ -35,17 +38,19 @@ const CHIP = {
   width: "56px",
   height: "56px",
   borderRadius: "999px",
-  background: "var(--primary-soft)",
-  border: "1px solid var(--primary-line)",
+  background: "var(--primary)",
+  color: "#ffffff",
 };
 const TITLE = { margin: "0", fontSize: "20px", fontWeight: "600" };
 const BODY = {
   margin: "0",
   fontSize: "15px",
   lineHeight: "1.55",
-  color: "var(--ink-muted)",
+  color: "var(--on-shell-muted)",
 };
 const ROW = { display: "flex", justifyContent: "flex-end", gap: "8px" };
+const BTN_48 = { ...BTN, height: 48, borderRadius: 24, flex: "1 1 0", fontSize: 15 };
+const GO_48 = { ...GO, height: 48, borderRadius: 24, flex: "1 1 0", fontSize: 15 };
 const TITLE_ID = "voice-mic-title";
 
 /**
@@ -84,19 +89,21 @@ export default function MicPermissionDialog() {
     >
       <div style={DIALOG}>
         <span aria-hidden="true" style={CHIP}>
-          <Icon name="mic" size={28} stroke="var(--primary-text)" strokeWidth={1.75} />
+          <Icon name="mic" size={28} stroke="#ffffff" strokeWidth={1.75} />
         </span>
         <h2 id={TITLE_ID} style={TITLE}>
           {t("w.voice.mic.title")}
         </h2>
         <p style={BODY}>{t("w.voice.mic.body")}</p>
         <div style={ROW}>
-          <WButton variant="secondary" size={40} icon="keyboard" onClick={typeInstead}>
+          <button type="button" style={BTN_48} onClick={typeInstead}>
+            <Icon name="keyboard" size={18} stroke="currentColor" strokeWidth={2} />
             {t("w.voice.mic.type")}
-          </WButton>
-          <WButton variant="primary" size={40} icon="mic" onClick={voice.allowMic}>
+          </button>
+          <button type="button" style={GO_48} onClick={voice.allowMic}>
+            <Icon name="mic" size={18} stroke="currentColor" strokeWidth={2} />
             {t("w.voice.mic.allow")}
-          </WButton>
+          </button>
         </div>
       </div>
     </Modal>

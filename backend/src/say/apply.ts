@@ -1080,6 +1080,29 @@ export async function applyUpdate(
       if (fix && (await shop.hasPricedUpdate(today.id)))
         return correctToday(today.id, fix, u, req, shop, now);
     } else if (facts) confirmedNumber = facts.number;
+    else {
+      // Policy: a customer whose job is still open from an earlier day gets this sentence on that job, never a new job.
+      // Several open jobs are asked about. Completed jobs do not count: they leave a new sentence a new job.
+      const open = (await shop.activeJobsOf(`c${found.customer_id}`)).filter(
+        (j) => j.status !== "completed",
+      );
+      if (open.length === 1)
+        found = { kind: "job", job_id: (open[0] as { id: number }).id, chosen_by: "named" };
+      else if (open.length > 1) {
+        const said = u.target.customer_said;
+        const jobs = await severalJobs(
+          shop,
+          open.map((j) => j.id),
+        );
+        return {
+          ...question(reply.r28(), [
+            ...jobs.slice(0, 3).map((j) => pickJob(j, req.transcript)),
+            ...(said ? [makeNew([said, u.target.vehicle_said], req.transcript)] : []),
+          ]),
+          change: null,
+        };
+      }
+    }
   }
 
   // Money that restates or lowers the bill is saved as the bill itself, so it never adds up: "100 kam kiye" is the
