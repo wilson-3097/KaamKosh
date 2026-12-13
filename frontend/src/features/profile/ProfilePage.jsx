@@ -94,6 +94,12 @@ function ProfileForm({ wide }) {
   const [draft, setDraft] = useState(null);
   const [touched, setTouched] = useState(() => new Set());
   const [state, setState] = useState("idle");
+  // "Saved." is a moment, not a label: it leaves by itself.
+  useEffect(() => {
+    if (state !== "saved") return undefined;
+    const timer = setTimeout(() => setState("idle"), 2500);
+    return () => clearTimeout(timer);
+  }, [state]);
   const file = useRef(null);
   // The form starts from what the server has, once. Whatever is missing, or if the read failed, the form
   // still opens, with empty fields and the name and number the person logged in with.

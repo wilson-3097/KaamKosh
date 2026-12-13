@@ -14,6 +14,7 @@ import type {
 } from "@kaamkosh/shared/types";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.ts";
+import { canon } from "../ask/community.ts"; // spoken sentences may be in Devanagari
 import { MAX_ID } from "../config.ts";
 import type { Db } from "../db.ts";
 import { ApiException, badRequest, notAllowed, notFound, textOk } from "../errors.ts";
@@ -49,7 +50,7 @@ type Line = { text: string; amount: number };
 function yoursOf(item: string, lines: Line[]): number | null {
   const words = keyWords(item);
   if (words.length === 0) return null;
-  return lines.find((l) => words.every((w) => l.text.toLowerCase().includes(w)))?.amount ?? null; // lines are newest first
+  return lines.find((l) => words.every((w) => canon(l.text).includes(w)))?.amount ?? null; // lines are newest first
 }
 
 function rateOf(
@@ -94,6 +95,20 @@ export async function ratesOf(
            LEFT JOIN job_update u ON u.id = i.update_id
           WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND i.deleted_at IS NULL AND i.kind = 'cost'
           ORDER BY coalesce(u.created_at, i.created_at) DESC, i.id DESC`,
+        [shopId],
+      )),
+    );
+    // A spoken cost has no item line: the sentence that carried it names the part ("MCB 32A 400 ka"). Only a turn
+    // with one cost is read this way, and after the itemised lines, so an itemised price always wins.
+    costs.push(
+      ...(await q.query<Line>(
+        `SELECT t.transcript AS text, u.amount FROM job_update u JOIN job j ON j.id = u.job_id
+           JOIN job_update t ON t.job_id = u.job_id AND t.created_at = u.created_at AND t.transcript <> ''
+            AND t.deleted_at IS NULL
+          WHERE j.shop_id = $1 AND j.deleted_at IS NULL AND u.deleted_at IS NULL AND u.amount_kind = 'cost'
+            AND (SELECT count(*) FROM job_update c WHERE c.job_id = u.job_id AND c.created_at = u.created_at
+                  AND c.amount_kind = 'cost' AND c.deleted_at IS NULL) = 1
+          ORDER BY u.created_at DESC, u.id DESC`,
         [shopId],
       )),
     );
