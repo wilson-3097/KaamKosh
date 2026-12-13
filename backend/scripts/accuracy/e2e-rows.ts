@@ -6,13 +6,15 @@
 // lang  "hi-latin" (Hindi in Roman letters) | "hi-deva" (Devanagari) | "hinglish" (Hindi/English mixed) | "en".
 // cat   free text, one word: paid, pending, advance, parts, multi, correction, set-add, followup, pronoun,
 //       did-you-mean, numwords, status, ... (the summary is grouped by it).
-// user  "imran" (solo electrician, 9000000001) or "meena" (team shop, 9000000002; her jobs are owned by Meena's shop).
+// user  "imran" (solo electrician, 9000000001), "meena" (team shop manager, 9000000002; her jobs are owned by
+//       Meena's shop) or "raju" (her technician, 9000000003).
 //
 // turns, in order, each one a thing said to the phone (POST /api/say, source device_speech, hold=true like a spoken
 // sentence). The harness commits a held draft (the 4 s countdown is client-side) before the next turn, unless that
 // next turn has `correction: true` (said while the draft is still on screen: the server saves it first, then reads the
 // correction). The last held draft is always committed.
 //   say          the words (Roman, Devanagari or English).
+//   as           another login says this turn: "meena" | "raju" | "imran" (default: the row's user).
 //   page         true: said on the job page of expect.target (screen "job" + job_id) instead of the Jobs screen.
 //   follow       true: a follow-up to the unclear turn before it (sends prev_turn).
 //   correction   see above.
@@ -36,6 +38,8 @@
 // New jobs: use a customer no other row uses (the harness reseeds the database once per run, not per row).
 // Imran's customers: Sharma ji, Gupta ji, Mehta ji, Rane ji (open, total 7500, paid 2000), Deshmukh ji (open, no
 // amount), Dalal ji, Kapadia ji and Nair ji (no job yet). Anyone else is a new customer.
+import { STAGE_ROWS } from "./e2e-rows-stage.ts";
+import { UPDATE_ROWS } from "./e2e-rows-updates.ts";
 import type { PayState, Status } from "./generate.ts";
 
 export type E2ELang = "hi-latin" | "hi-deva" | "hinglish" | "en";
@@ -45,6 +49,8 @@ export type Turn = {
   page?: true;
   follow?: true;
   correction?: true;
+  /** said by another login than the row's user (the manager approving what the technician asked) */
+  as?: "imran" | "meena" | "raju";
   choose?: number | string;
   kind?: Kind;
 };
@@ -59,6 +65,15 @@ export type E2EExpect = {
   cost?: number;
   pay?: PayState;
   status?: Exclude<Status, null>;
+  assignee?: string;
+  others?: {
+    customer: string;
+    total?: number;
+    paid?: number;
+    due?: number;
+    cost?: number;
+    status?: Exclude<Status, null>;
+  }[];
   kind?: Kind;
   speak?: number[];
 };
@@ -66,7 +81,7 @@ export type E2ERow = {
   id: string;
   lang: E2ELang;
   cat: string;
-  user: "imran" | "meena";
+  user: "imran" | "meena" | "raju";
   turns: Turn[];
   expect: E2EExpect;
 };
@@ -605,4 +620,6 @@ export const ROWS: E2ERow[] = [
     ],
     expect: { jobs: 1, customer: "Saini ji", total: 3000, paid: 2000, due: 1000, pay: "part" },
   },
+  ...UPDATE_ROWS,
+  ...STAGE_ROWS,
 ];

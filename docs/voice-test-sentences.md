@@ -148,3 +148,57 @@ New customers, Imran, fresh seed. "Did you mean" rows: tap the new-customer choi
 The automated sets behind these checks (hundreds of rows, all five languages): `backend/src/say/paidDefault.test.ts`, `updateCorpus.test.ts`, `contextCarry.test.ts`, `setVsAdd.test.ts`.
 
 Known gap: a bare "hazaar" ("liye hazaar") is not yet read as 1000; say "ek hazaar".
+
+## 8. Updates, edits and stage variants (13 Dec 2026, rows in `backend/scripts/accuracy/e2e-rows-updates.ts` and `e2e-rows-stage.ts`)
+
+Each row first makes its own job (base A: bill 1000 pending; B: bill 1000 received; C: advance 2000, work running; D: bill 2000, parts 800, 1000 received), then says the sentence. Imran unless noted.
+
+### Bill: set, add work, discount
+| Say | Expected |
+|---|---|
+| (B) Anand ji ka bill 1500 kar do | Bill 1500 (said with the bill word, it is billed and received: paid 1500) |
+| (A) Trivedi ji ka bill ab 1200 ho gaya, woh kal denge | Bill 1200, due 1200 |
+| (B) Dwivedi ji ke yahan 500 ka aur kaam kiya | Bill 1500, paid 1500 |
+| (A) Mittal ji ke 500 kam karo / Kashyap ji ka bill 200 kam kar do | Bill 500 / 800 |
+| (A) Thakur ji ko 200 ka discount diya / Gave Vyas ji a discount of 300 | Bill 800 / 700 |
+| (A) bill 1800 kar do (job page), aur 400 (job page) | Bill 1800 / 1400 |
+
+### Payments
+| Say | Expected |
+|---|---|
+| (A) Sawant ji ne 400 diye / Qureshi ji paid 600 today | Paid 400 / 600, rest due |
+| (A) Narang ji ka poora paisa mil gaya / Bagchi ji ne baaki bhi de diya / Luthra ji settled the full amount / Dongre ji ne paise diye | Paid in full |
+| (A) Zaveri ji ne aaj subah 700 rupaye de diye / haan toh Barot ji ke 250 rs aaye / Talwar G ne 400 diye | Payment note, bill unchanged |
+| (D) Kakkar ji ne baaki 1000 bhi de diye | Paid 2000, due 0 |
+| (C) Oberoi ji ne 1000 aur diye | Paid 3000 |
+
+### Costs
+| Say | Expected |
+|---|---|
+| (D) Lakhani ji ke parts 800 nahi 600 the / parts 800 nahi 600 the (job page) | Cost 600 |
+| (A) Srivastava ji ke parts ke 400 lage / Venkat ji ke yahan kharcha 350 hua | Cost added, bill unchanged |
+| (A) Bakshi ji ke job mein 500 ka material aur laga, bill wahi hai | Cost 500, bill 1000 |
+
+### Status, undo, corrections, pronouns
+| Say | Expected |
+|---|---|
+| (C) kaam ho gaya / kaam khatam / parts ka wait hai / kaam chalu hai | completed / completed / waiting parts / in progress |
+| (A) Jindal ji ne 500 diye, then undo | Paid 0 |
+| (A) Garg ji ne 500 diye, then (held) nahi 600 diye | Paid 600 |
+| (A) unhone 500 diye / he paid 400 / उन्होंने 500 दे दिए | Paid 500 / 400 / 500 |
+| Two customers alternating (payments, bills, parts, statuses) | Each job changes only its own figures |
+
+### Manager and technician (Meena, Raju)
+| Say | Expected |
+|---|---|
+| Naya job, Brar ji ki Swift, brake kharab, Raju ko do | New job given to Raju |
+| Rathod ji ki Ecosport Salim ko do / Assign Singh ji's Bolero to Deepak | Assigned |
+| Raju: Kohli ji ... saadhe teen hazaar ka kharcha hai; Meena: Kohli ji ka 3500 manzoor hai, kar do | Cost request, then approved |
+
+### Stage sentences, said other ways (all expect the same result as section 6)
+Iqbal: "matlab Imtiaz ji ke yahan ceiling fan lagaya, saat sau rupaye mile", Devanagari, English, "700 rs". Correction: "nahi nahi bara sau", "galat tha, 1200 hai", "no, twelve hundred". Deck sentence: "teen hazaar ka bil, dedh hazaar mile", Devanagari, English, "haan toh ... total bill 3000 rupaye". Hero: Devanagari, English, "woh Yogesh ji ke yahan ...". Waiting parts: "parts ka intezaar hai ...". Delete: "galti se ban gaya, delete kar do", "this job was a mistake, remove this job".
+
+### Known gaps and rules to know
+- A "naya kaam" said for a customer with a job of today is more work on that job (same-day rule); only "naya job" / "alag job" opens a second one.
+- "Aadha de diya" with no amount, "parts cost hata do" (remove a cost), "Cyrus ji gave another 1500" (English, same day) and a bill set on a job with only an advance (paid moves with the bill) are not right yet. Say the amount, or edit on the job page.
+

@@ -623,7 +623,8 @@ function billWithDiscount(text: string, discount: number): number | null {
   return bill > discount ? bill : null;
 }
 /** "phir se", "dobara", "again": the speaker means a second payment of the same amount. */
-const AGAIN = /\b(phir se|fir se|dobara|again|ek aur)\b|फिर से|दोबारा/i;
+const AGAIN =
+  /\b(phir se|fir se|dobara|again|ek aur|aur (de )?(diye|diya|mile|mila)|another|more)\b|फिर से|दोबारा|और (दे )?(दिए|दिया|मिले|मिला)/i;
 
 /** The jobs with money due of the entry or customer a payment was said for, oldest first. */
 async function unpaidOf(found: Found, shop: ShopDb): Promise<{ id: number; due: number }[]> {

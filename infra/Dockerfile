@@ -5,6 +5,9 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY . .
+# The public origin: fills the canonical link, the social image URL and the sitemap (frontend/vite.config.js).
+ARG VITE_SITE_URL=https://kaamkosh.cloud.run
+ENV VITE_SITE_URL=$VITE_SITE_URL
 RUN npm ci --no-audit --no-fund \
  && npm run build --workspaces --if-present \
  && mkdir -p /out/web \

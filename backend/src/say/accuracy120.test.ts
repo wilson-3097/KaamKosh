@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { closeTestDb, makeKit } from "../testkit.ts";
 
-const MIN_PASS = 120;
+const MIN_PASS = 127;
 after(closeTestDb);
 
 type Case = [

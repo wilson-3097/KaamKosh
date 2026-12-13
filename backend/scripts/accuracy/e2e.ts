@@ -1,4 +1,4 @@
-// Run: npm run acc:e2e -- [--rules] [--lang hi-latin] [--cat paid] [--id paid-hl-1] [--pause 0]
+// Run: npm run acc:e2e -- [--rules] [--match regex-of-id] [--lang hi-latin] [--cat paid] [--id paid-hl-1] [--pause 0]
 // The real backend, a real database (kk_acc, own scratch Postgres on localhost:5443, never the live one), the phone's
 // own calls (POST /api/say as the app sends it, the commit endpoint after the countdown, a tapped choice). Rows are in
 // e2e-rows.ts (format at its top). Model mode = the providers named in ../../.env (LLM_ORDER); --rules removes their
@@ -119,17 +119,13 @@ async function api<T>(
     return { status: res.status, json: (await res.json().catch(() => null)) as T, ms };
   }
 }
-const login = async (who: "imran" | "meena") =>
-  (
-    await api<{ token: string }>(
-      "POST",
-      "/api/login",
-      null,
-      who === "imran"
-        ? { mobile: "9000000001", otp: "111111" }
-        : { mobile: "9000000002", otp: "222222" },
-    )
-  ).json.token;
+const LOGINS = {
+  imran: { mobile: "9000000001", otp: "111111" },
+  meena: { mobile: "9000000002", otp: "222222" },
+  raju: { mobile: "9000000003", otp: "333333" },
+};
+const login = async (who: keyof typeof LOGINS) =>
+  (await api<{ token: string }>("POST", "/api/login", null, LOGINS[who])).json.token;
 const jobsOf = async (token: string): Promise<JobSummary[]> =>
   (await api<JobList>("GET", "/api/jobs", token)).json.jobs;
 const newest = (jobs: JobSummary[], customer: string) =>
@@ -167,7 +163,14 @@ type Result = {
 };
 
 async function runRow(row: E2ERow): Promise<Result> {
-  const token = await login(row.user);
+  const tokens = new Map<string, string>();
+  const tokenOf = async (w: keyof typeof LOGINS) => {
+    const have = tokens.get(w) ?? (await login(w));
+    tokens.set(w, have);
+    return have;
+  };
+  // the job list is read as the manager when a technician speaks (a technician sees only his own jobs)
+  const token = await tokenOf(row.user === "raju" ? "meena" : row.user);
   const before = await jobsOf(token);
   const x = row.expect;
   const pageJob = x.target ? newest(before, x.target) : undefined;
@@ -176,6 +179,7 @@ async function runRow(row: E2ERow): Promise<Result> {
   let prev: {
     id: string;
     held: string | null;
+    tk: string;
     response: SayResponse;
     screen: string;
     jobId: number | null;
@@ -187,13 +191,14 @@ async function runRow(row: E2ERow): Promise<Result> {
     const out = await api<{ response: SayResponse | null }>(
       "POST",
       `/api/held/${prev.held}/commit`,
-      token,
+      prev.tk,
     );
     if (out.json?.response) last = out.json.response;
     prev.held = null;
   };
   for (const [i, turn] of row.turns.entries()) {
     if (!turn.correction) await commit();
+    const tk = await tokenOf(turn.as ?? row.user);
     const form = new FormData();
     const id = randomUUID();
     form.append("client_id", id);
@@ -216,7 +221,9 @@ async function runRow(row: E2ERow): Promise<Result> {
       if (c.create) form.append("create", "true");
     } else {
       screen = turn.page ? "job" : "jobs";
-      jobId = turn.page ? (pageJob?.id ?? null) : null;
+      // a job made by an earlier turn of the row is the job page too
+      const pj = pageJob ?? (x.customer ? newest(await jobsOf(token), x.customer) : undefined);
+      jobId = turn.page ? (pj?.id ?? null) : null;
       form.append("source", "device_speech");
       form.append("hold", "true");
       if (turn.follow && prev) form.append("prev_turn", prev.id);
@@ -226,7 +233,7 @@ async function runRow(row: E2ERow): Promise<Result> {
     form.append("screen", screen);
     form.append("text", text);
     if (jobId !== null) form.append("job_id", String(jobId));
-    const res = await api<SayResponse>("POST", "/api/say", token, form);
+    const res = await api<SayResponse>("POST", "/api/say", tk, form);
     const r = res.json;
     if (res.status !== 200 || !r?.card) {
       fails.push(`turn ${i + 1}: HTTP ${res.status}`);
@@ -240,7 +247,7 @@ async function runRow(row: E2ERow): Promise<Result> {
       });
       break;
     }
-    prev = { id, held: r.held?.id ?? null, response: r, screen, jobId };
+    prev = { id, held: r.held?.id ?? null, tk, response: r, screen, jobId };
     last = r;
     if (r.held) readBack = r;
     if (turn.kind && !r.held && kindOf(r) !== turn.kind)
@@ -267,15 +274,25 @@ async function runRow(row: E2ERow): Promise<Result> {
   const made = after.filter((j) => !before.some((b) => b.id === j.id));
   const wantJobs = x.jobs ?? (x.target ? 0 : 1);
   if (made.length !== wantJobs) fails.push(`jobs created: want ${wantJobs}, got ${made.length}`);
-  const job = x.target ? newest(after, x.target) : made.sort((a, b) => b.number - a.number)[0];
+  const job = x.target
+    ? newest(after, x.target)
+    : (x.customer && newest(made, x.customer)) || made.sort((a, b) => b.number - a.number)[0];
   const got: Record<string, unknown> = { jobs: made.length, kind };
   const has = (field: string, want: unknown, have: unknown) => {
     got[field] = have;
     if (want !== undefined && want !== have) fails.push(`${field}: want ${want}, got ${have}`);
   };
-  const needsJob = ["customer", "work", "total", "paid", "due", "cost", "pay", "status"].some(
-    (k) => (x as Record<string, unknown>)[k] !== undefined,
-  );
+  const needsJob = [
+    "customer",
+    "work",
+    "total",
+    "paid",
+    "due",
+    "cost",
+    "pay",
+    "status",
+    "assignee",
+  ].some((k) => (x as Record<string, unknown>)[k] !== undefined);
   if (!job) {
     if (needsJob) fails.push("no job found to compare");
   } else {
@@ -298,6 +315,25 @@ async function runRow(row: E2ERow): Promise<Result> {
     has("cost", x.cost, job.cost);
     has("pay", x.pay, payOf(job.payment));
     has("status", x.status, job.status);
+    has("assignee", x.assignee, job.assignee);
+  }
+  for (const o of x.others ?? []) {
+    const j = newest(after, o.customer);
+    if (!j) {
+      fails.push(`${o.customer}: no job found`);
+      continue;
+    }
+    for (const [f, have] of [
+      ["total", j.total],
+      ["paid", j.paid],
+      ["due", j.due_amount],
+      ["cost", j.cost],
+      ["status", j.status],
+    ] as const) {
+      const want = o[f];
+      if (want !== undefined && want !== have)
+        fails.push(`${o.customer} ${f}: want ${want}, got ${have}`);
+    }
   }
   // the read-back must say the right amounts
   readBack ??= last;
@@ -323,7 +359,8 @@ const rows = ROWS.filter(
   (r) =>
     (!flag("--lang") || r.lang === flag("--lang")) &&
     (!flag("--cat") || r.cat === flag("--cat")) &&
-    (!flag("--id") || r.id === flag("--id")),
+    (!flag("--id") || r.id === flag("--id")) &&
+    (!flag("--match") || new RegExp(flag("--match") as string).test(r.id)),
 );
 const pause = Number(flag("--pause") ?? (rules ? 0 : 1500));
 console.log(

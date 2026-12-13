@@ -1809,7 +1809,10 @@ function read(raw: string, ctx: ParseCtx) {
             ) > 0 &&
               tokens[n.end]?.clause === tokens[n.start]?.clause) ||
             // "discount 500", "rebate 200": the noun before the number
-            DISCOUNT_NOUNS.has(tokens[n.start - 1]?.norm ?? ""),
+            DISCOUNT_NOUNS.has(tokens[n.start - 1]?.norm ?? "") ||
+            // "a discount of 300"
+            (tokens[n.start - 1]?.norm === "of" &&
+              DISCOUNT_NOUNS.has(tokens[n.start - 2]?.norm ?? "")),
         )
       : undefined;
   const discount = discountAmount ? discountAmount.value : null;
@@ -2383,7 +2386,7 @@ const SLIP =
  * words) then reads the same text. Idempotent.
  */
 export function normHeard(input: string): string {
-  const text = input.replace(SAATH_LAGE, "$1 60 ");
+  const text = input.replace(SAATH_LAGE, "$1 60 ").replace(/\bbil\b/gi, "bill"); // "bil": a speech-service slip
   return (
     text
       .replace(SLIP, (all, n: string, rest: string) => {
@@ -2400,8 +2403,15 @@ export function normHeard(input: string): string {
   );
 }
 
+// "parts 800 nahi 600 the", "the parts were 600, not 800": the parts cost is set to the figure meant, like "parts cost 600"
+const COST_FROM_TO = [
+  /\b(parts?|saman|samaan|saaman|material|kharcha)(?:\s+(?:ke|ka|ki))?\s+\d+\s*(?:rs|rupaye|rupees)?\s*,?\s*(?:nahi|nhi|nahin)\s*,?\s*(\d+)/i,
+  /\b(parts?|material)\s+(?:were|was|cost|is)\s+(\d+)\s*(?:rs|rupees)?\s*,?\s*not\s+\d+/i,
+  /\b(parts?|saman|samaan|saaman|material)(?:\s+(?:ke|ka|ki))?\s+(\d+)\s+(?:the|tha|thi)\b/i,
+];
 export function parse(text: string, ctx: ParseCtx): Understood {
   text = inNahiOrder(normHeard(text));
+  for (const re of COST_FROM_TO) text = text.replace(re, "$1 cost $2");
   const r = read(text, ctx);
   if (r.tokens.length === 0) return emptyUnderstood("unknown");
   if (REFUND.test(text) && /\d|[०-९]/.test(text)) return emptyUnderstood("unknown");

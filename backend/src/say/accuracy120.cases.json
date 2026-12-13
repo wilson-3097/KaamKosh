@@ -118,5 +118,12 @@
   ["E37", "en", ["Dalal ji, geyser element replaced, element cost 650, charged 1100, he still owes 600"], "Dalal ji", "new", 1100, 500, 650],
   ["E38", "en", ["Gupta ji, socket repair, 200, cash received, plus 100 for the plug"], "Gupta ji", "new", 300, 300, 0],
   ["E39", "en", ["Kapadia ji, fan installed, 800", "undo"], "Kapadia ji", "none", 0, 0, 0],
-  ["E40", "en", ["Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500."], "Rathi ji", "new", 2550, 1500, 1250]
+  ["E40", "en", ["Rathi ji. Fan swapped, 1,200, parts 700. New MCB, 450, parts 250. Switchboard rewired, 900, parts 300. He paid 1,500."], "Rathi ji", "new", 2550, 1500, 1250],
+  ["U01", "hi", ["Bagchi ji ka pankha theek kiya, 1000 ka bill, baaki hai", "Bagchi ji ne baaki bhi de diya"], "Bagchi ji", "new", 1000, 1000, 0],
+  ["U02", "hi", ["Jasbir ji ke ghar ceiling fan lagaya, 700 liye", "nahi nahi bara sau"], "Jasbir ji", "new", 1200, 1200, 0],
+  ["U03", "hi", ["Ubaid ji ka pankha theek kiya, 1000 ka bill, baaki hai", "Ubaid G ne 100 diye"], "Ubaid ji", "new", 1000, 100, 0],
+  ["U04", "hi", ["Lakhani ji ka geyser badla, 2000 ka bill, 800 ka parts, 1000 mile", "Lakhani ji ke parts 800 nahi 600 the"], "Lakhani ji", "new", 2000, 1000, 600],
+  ["U05", "hi", ["Seth ji ka pankha theek kiya, 1000 ka bill, baaki hai", "Seth ji ke job mein 500 ka material aur laga, bill wahi hai"], "Seth ji", "new", 1000, 0, 500],
+  ["U06", "hi", ["woh Yogesh ji ke yahan fan ka 400, mixer ka 250, switch ka 60 aur geyser ka 900 laga, 2500 rupaye bill hai, baaki hai abhi"], "Yogesh ji", "new", 2500, 0, 1610],
+  ["U07", "hi", ["Zaveri ji ka pankha theek kiya, 1000 ka bill, baaki hai", "Zaveri ji ne aaj subah 300 rupaye de diye"], "Zaveri ji", "new", 1000, 300, 0]
 ]

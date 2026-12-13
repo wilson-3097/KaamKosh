@@ -375,6 +375,8 @@ type Done = {
   carry?: Carry | null;
   /** The job the next sentence's pronouns point at (focus.ts): the one touched, else the one open on screen. */
   focus?: number;
+  /** A payment on an older owed job leaves the 2-minute rule's job where it was. */
+  keepTouched?: number;
   /** The next choices a quiet "nahi, doosra wala" takes from; kept in the session until the next save. */
   bank?: Bank | null;
   trace?: Trace;
@@ -478,7 +480,7 @@ async function execute(
     await setContext(q, auth.sessionId, {
       ...(stacked && { last: stack[0] ?? null, undo_stack: stack }),
       ...(done.touched !== undefined && {
-        touched: { job_id: done.touched, at: deps.now().toISOString() },
+        touched: { job_id: done.keepTouched ?? done.touched, at: deps.now().toISOString() },
       }),
       ...(done.question !== undefined && { question: done.question }),
       ...(done.carry !== undefined && { carry: done.carry }),
@@ -631,6 +633,20 @@ export async function runSentence(
     if (done.outcome !== null) {
       const page = input.create ? undefined : (input.jobId ?? undefined);
       done.focus = done.touched ?? page;
+      // a payment that lands on an older owed job ("unhone 300 diye") leaves the focus on the job being talked about
+      const read = trace.read;
+      if (
+        input.focus &&
+        done.touched !== undefined &&
+        done.touched !== input.focus.job_id &&
+        read?.intent === "update_job" &&
+        read.fields.payment === "received" &&
+        done.outcome.card.kind === "saved" &&
+        !done.outcome.card.is_new &&
+        !read.fields.status &&
+        read.fields.parts_cost === null
+      )
+        done.focus = done.keepTouched = input.focus.job_id;
     }
     return done;
   };

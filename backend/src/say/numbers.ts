@@ -24,7 +24,7 @@ const WORDS: [number, string, string][] = [
   [9, "nau, nao", "नौ"],
   [10, "das, dus", "दस"],
   [11, "gyarah, gyaarah", "ग्यारह"],
-  [12, "barah, baarah", "बारह"],
+  [12, "barah, baarah, bara, baara, bahrah", "बारह"],
   [13, "terah", "तेरह"],
   [14, "chaudah", "चौदह"],
   [15, "pandrah, pandraah, pandra", "पंद्रह, पन्द्रह"],

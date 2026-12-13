@@ -122,7 +122,7 @@ export const CORRECTION_START = phrases(
 );
 export const NEW_JOB = phrases(
   "naya job, new job, job banao, job bana do, job card banao",
-  "नया job, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ",
+  "नया job, नया काम, नया जॉब, न्यू जॉब, जॉब बनाओ, जॉब बना दो, job card बनाओ",
 );
 
 export const HISTORY = phrases("history");
@@ -186,13 +186,13 @@ export const TOTAL_WORDS = phrases(
 );
 // "liye" counts only when it does not come after "ke": the parser checks that
 export const RECEIVED = phrases(
-  "upi se mile, upi se mila, upi se diye, upi se diya, gpay se mile, gpay se mila, gpay se diye, gpay se diya, phonepe se mile, phonepe se mila, paytm se mile, paytm se mila, cash se mile, cash se mila, cash se diye, cash se diya, cash mile, cash liye, liya, lia, cash liya, upi mile, upi mila, upi diye, upi diya, online mile, online mila, online diye, online diya, poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya, he paid, she paid, they paid, paid in full, paid full, got the money, got money, payment done, payment received, payment mil gaya, liye, mile, mila, paid in cash, paid by cash, paid cash, paid by upi, paid via upi, paid upi, paid online, paid by gpay, paid via gpay, gpay se aaya, gpay se aaye, phonepe se aaya, phonepe se aaye, paytm se aaya, upi se aaya, upi se aaye, online aaya, online aaye, gpay kar diya, phonepe kar diya, paytm kar diya, upi kar diya, online kar diya, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, mil gayi, jama kiya, jama kiye, jama kar diye, jama kar diya, le liye, le liya, abhi diye, abhi diya, abhi mile, abhi mila, abhi liye, abhi liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi, mil chuke, mil chuka, mil chuki, mil chuke hain, mil chuka hai, de chuke, de chuka, le chuka, le chuke",
-  "मिल चुके, मिल चुका, मिल चुकी, मिल चुके हैं, मिल चुका है, दे चुके, दे चुका, ले चुका, ले चुके, पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया, लिए, लिये, लिया, मिले, अभी दिए, अभी दिया, अभी मिले, अभी लिए, आए, आए हैं, आ गए, मिल गए, मिल गया, मिल गई, जमा किया, जमा किए, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
+  "upi se mile, upi se mila, upi se diye, upi se diya, gpay se mile, gpay se mila, gpay se diye, gpay se diya, phonepe se mile, phonepe se mila, paytm se mile, paytm se mila, cash se mile, cash se mila, cash se diye, cash se diya, cash mile, cash liye, liya, lia, cash liya, upi mile, upi mila, upi diye, upi diya, online mile, online mila, online diye, online diya, poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya, he paid, she paid, they paid, paid in full, paid full, got the money, got money, payment done, payment received, payment mil gaya, liye, mile, mila, paid in cash, paid by cash, paid cash, paid by upi, paid via upi, paid upi, paid online, paid by gpay, paid via gpay, gpay se aaya, gpay se aaye, phonepe se aaya, phonepe se aaye, paytm se aaya, upi se aaya, upi se aaye, online aaya, online aaye, gpay kar diya, phonepe kar diya, paytm kar diya, upi kar diya, online kar diya, wasool, collect kiye, collect kiya, payment ho gaya, payment aa gaya, cash diya, cash diye, cash mila, aaye, aaye hain, aa gaye, mil gaye, mil gaya, mil gayi, jama kiya, jama kiye, jama kar diye, jama kar diya, le liye, le liya, abhi diye, abhi diya, abhi mile, abhi mila, abhi liye, abhi liya, de diye, received, paid, advance diye, advance diya, advance mila, advance liya, aur diye, aur diya, aur de diye, aur de diya, aur mile, aur mila, bheje, bheja, bhej diye, bhej diya, transfer kiye, transfer kiya, de gaye, de gaya, de gayi, mil chuke, mil chuka, mil chuki, mil chuke hain, mil chuka hai, de chuke, de chuka, le chuka, le chuke, paid the rest, paid the remaining, paid the balance, paid everything, paid the full amount, gave another, gave me another, gave us another, gave me, gave us, paid me, paid us, paid another, baaki bhi de diya, baaki bhi de diye, baaki de diya, baaki de diye, baaki bhi mil gaya, baaki mil gaya, baaki ke paise de diye, baaki ke paise bhi de diye, baaki ke paise mil gaye, baaki paise de diye, baki bhi de diya, baki de diya, settled, all settled, settled up, hisaab settled, hisaab clear, hisab clear, clear kar diya",
+  "मिल चुके, मिल चुका, मिल चुकी, मिल चुके हैं, मिल चुका है, दे चुके, दे चुका, ले चुका, ले चुके, बाकी भी दे दिया, बाकी भी दे दिए, बाकी दे दिया, बाकी भी मिल गया, बाकी के पैसे दे दिए, बाकी के पैसे भी दे दिए, पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया, लिए, लिये, लिया, मिले, अभी दिए, अभी दिया, अभी मिले, अभी लिए, आए, आए हैं, आ गए, मिल गए, मिल गया, मिल गई, जमा किया, जमा किए, ले लिए, ले लिया, दे दिए, दे दिये, एडवांस दिया, एडवांस दिए, एडवांस मिला, और दिए, और दिया, और दे दिए, और दे दिया, और मिले, भेजे, भेजा, भेज दिए, भेज दिया, दे गए, दे गया, दे गई, ಬಂತು, ಸಿಕ್ಕಿತು, ಸಿಕ್ಕಿದೆ, পেয়েছি, পেলাম, নিয়েছি, கிடைத்தது, வாங்கினேன், வந்தது",
 );
 /** "poora mil gaya": the whole bill, so it needs no amount before it. */
 export const FULL_PAID = phrases(
-  "poore mil gaye, pure mil gaye, poori mil gayi, saare mil gaye, sab mil gaye, poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya, he paid, she paid, they paid, paid in full, paid full, got the money, got money, payment done, payment received, payment ho gaya, payment mil gaya",
-  "पूरे मिल गए, पूरी मिल गई, सारे मिल गए, पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया",
+  "poore mil gaye, pure mil gaye, poori mil gayi, saare mil gaye, sab mil gaye, poora mil gaya, pura mil gaya, poora mila, pura mila, poore mile, pure mile, poora de diya, pura de diya, sab mil gaya, saara mil gaya, sab de diya, he paid, she paid, they paid, paid in full, paid full, got the money, got money, payment done, payment received, payment ho gaya, payment mil gaya, paid us, paid me, paid the rest, paid the remaining, paid the balance, paid everything, paid the full amount, baaki bhi de diya, baaki bhi de diye, baaki de diya, baaki de diye, baaki bhi mil gaya, baaki mil gaya, baaki ke paise de diye, baaki ke paise bhi de diye, baaki ke paise mil gaye, baaki paise de diye, baki bhi de diya, baki de diya, settled, all settled, settled up, hisaab settled, hisaab clear, hisab clear, clear kar diya",
+  "पूरे मिल गए, बाकी भी दे दिया, बाकी भी दे दिए, बाकी दे दिया, बाकी भी मिल गया, बाकी के पैसे दे दिए, बाकी के पैसे भी दे दिए, पूरी मिल गई, सारे मिल गए, पूरा मिल गया, पूरा मिला, पूरे मिले, पूरा दे दिया, सब मिल गया",
 );
 /** "Gupta ji ne 300 diye": "diye" alone is received only when someone paid ("ne"); "laga diye" is work. */
 export const RECEIVED_NE = phrases("diye, diya", "दिए, दिया, दिये");
@@ -277,8 +277,8 @@ const FITTED_DEVA = FITTED_PARTS_DEVA.split(", ")
   ])
   .join(", ");
 export const COST_AFTER = phrases(
-  `${FITTED}, on parts, on the parts, on it, on that, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought`,
-  `${FITTED_DEVA}, का सामान लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया`,
+  `${FITTED}, on parts, on the parts, on it, on that, ka saaman aur laga, ka samaan aur laga, ka saman aur laga, ka saamaan aur laga, ka saman aur aaya, ka samaan aur aaya, ka material laga, ka material aur laga, ka material aaya, ka material aur aaya, ka saamaan laga, ka samaan laga, ka saman laga, ka saamaan aaya, ka samaan aaya, ka maal laga, ka maal aaya, ka part laga, ka parts laga, ka part aaya, ka parts aaya, ke part lage, ke parts lage, ka part, ka parts, ke part, ke parts, ka aaya, ka aya, ki aayi, ki ayi, ke aaye, ke aye, ka laga, ki lagi, ke lage, lagey, mein laga, mein lage, ka liya, kharch hua, kharida, kharidi, kharide, laya, laye, layi, ka laya, ke laye, ki layi, ka mangaya, ke mangaye, ki mangayi, mangaya, mangwaya, mangvaya, bought`,
+  `${FITTED_DEVA}, का सामान लगा, का सामान और लगा, का सामान आया, का माल लगा, का माल आया, का part लगा, के parts लगे, का पार्ट लगा, के पार्ट्स लगे, का आया, की आई, की आयी, के आए, के आये, का लगा, की लगी, के लगे, में लगा, में लगे, का लिया, खरीदा, खरीदी, खरीदे, लाया, लाए, लाये, का लाया, के लाए, की लाई, का मंगाया, मंगाया, मंगवाया`,
 );
 export const COST_BEFORE = phrases(
   "saamaan, samaan, saman, maal, material, materials, parts, part, kharida, kharide, kharidi, laya, laye, layi, mangaya, mangwaya, mangvaya, bought, purchased",
@@ -381,7 +381,7 @@ export const CONNECTORS = phrases(
 );
 // "Went to Rane ji house, ...": the words that come before a new customer's name.
 export const NAME_LEAD = phrases("went to, i went to, visited, i visited");
-export const HONORIFICS = phrases("ji, jee, sahab, bhai", "जी, साहब, भाई");
+export const HONORIFICS = phrases("ji, jee, g, sahab, bhai", "जी, साहब, भाई");
 /** Things a repair worker fixes: never a customer's name ("fan ka kaam kiya"). */
 export const THINGS = phrases(
   "fan, pankha, pankhe, tv, fridge, washing machine, machine, ac, cooler, mixer, geyser, scooter, scooty, bike, car, motor, pump, inverter, chain, brake, clutch, clutch plate, compressor, capacitor, wiring, switch, battery, tyre, tire, pipe, tap, light, tubelight, cooler, heater, iron, oven, phone, mobile, laptop, gaadi, gadi",
@@ -389,8 +389,8 @@ export const THINGS = phrases(
 );
 /** Words a speaker opens with before the name ("aaj Khan sahab ke ghar gaya", "um Verma ji ka kaam"). */
 export const OPENERS = phrases(
-  "aaj, today, um, uh, umm, hmm, achha, acha, haan, haan toh, han, toh, to, so, dekho, you know, know, like, well, ok, okay, then, phir, fir, and, aur, i, main, maine, at",
-  "आज, अच्छा, हाँ, हां, हाँ तो, तो, देखो, फिर, और, मैं, मैंने",
+  "aaj, today, um, uh, umm, hmm, achha, acha, haan, haan toh, han, toh, to, so, woh, wo, matlab, arre, dekho, you know, know, like, well, ok, okay, then, phir, fir, and, aur, i, main, maine, at",
+  "आज, अच्छा, हाँ, हां, हाँ तो, तो, वो, वह, मतलब, अरे, देखो, फिर, और, मैं, मैंने",
 );
 export const FINDING_WORDS = phrases(
   "kharab, toota, tooti, ghis, leak, awaaz, trip, band, nahi chal",
@@ -398,13 +398,13 @@ export const FINDING_WORDS = phrases(
 );
 // "yeh job", "Swift wala job": words that only point at the job are never work (voice-first plan, Phase 1a).
 export const LEFTOVER_WORDS = phrases(
-  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala, last, latest, newest, pichla, pichhla, aakhri, add, bhi, extra, lagao, jodo, upar se",
-  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला, भी, जोड़ो",
+  "hai, hain, tha, thi, the, thin, ho, hoon, gaadi, gadi, kaam, yeh, ye, yah, is, isko, iska, iski, iske, job, wala, last, latest, newest, pichla, pichhla, aakhri, add, bhi, extra, lagao, jodo, upar se, haan toh, haan, toh, matlab, woh, wo, arre, ne, aaj, subah, shaam, today, morning, gave, another, again",
+  "है, हैं, था, थी, थे, थीं, हो, हूँ, गाड़ी, काम, यह, ये, इस, इसको, इसका, इसकी, इसके, जॉब, वाला, भी, जोड़ो, हाँ तो, तो, मतलब, ने, आज, सुबह, शाम",
 );
 
 // Commands that act on a job instead of adding work to it (voice-first plan, Phase 1a). Their words are never work.
 export const REMOVE_JOB = phrases(
-  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai, delete, remove, delete job, remove job, job remove, remove karo, remove kar do, job remove karo, job remove kar do, job hata de, job hata dijiye",
+  "galti se bana, galti se bani, galti se banaya, galti se ban gaya, galti se likha, galti se likh diya, job hata do, job hatao, job delete, delete kar do, delete karo, job cancel, job cancel karo, job cancel kar do, entry hata do, is job ko hata do, job ko hata do, is entry ko hata do, remove this job, delete this job, yeh entry galat hai, entry galat hai, delete, remove, delete job, remove job, this job was a mistake, job was a mistake, cancel this job, job remove, remove karo, remove kar do, job remove karo, job remove kar do, job hata de, job hata dijiye",
   "job हटा दो, job हटाओ, job हटा दीजिए, job हटा दे, job डिलीट, delete कर दो, delete करो, remove कर दो, remove करो, जॉब डिलीट, गलती से बना, गलती से बनी, गलती से बनाया, गलती से बन गया, गलती से लिखा, जॉब हटा दो, जॉब हटाओ, डिलीट कर दो, डिलीट करो, जॉब कैंसल",
 );
 /** A manager's no to a cost request, in one word ("namanzoor"). A "nahi" beside "manzoor" says the same (parser). */
