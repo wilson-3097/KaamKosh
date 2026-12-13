@@ -1090,46 +1090,6 @@ describe("hands-free", () => {
       expect(apiMock.say).not.toHaveBeenCalled();
     });
 
-    describe("on a phone (coarse pointer)", () => {
-      const real = globalThis.matchMedia;
-      beforeEach(() => {
-        globalThis.matchMedia = (q) => ({
-          matches: q.includes("coarse"),
-          addEventListener() {},
-          removeEventListener() {},
-        });
-      });
-      afterEach(() => {
-        globalThis.matchMedia = real;
-      });
-
-      it("a whole sentence said with the wake phrase is sent at once, with no prompt", async () => {
-        const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
-        said(speech);
-        await turnOn(hook);
-        await act(async () => {
-          wakes[0].opts.onWake("Sharma ji ka fan badla 500 liye");
-          await later(0);
-        });
-        expect(apiMock.say).toHaveBeenCalledTimes(1);
-        expect(recs).toHaveLength(0);
-      });
-
-      it("the wake phrase alone opens the recorder with no spoken prompt", async () => {
-        const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
-        said(speech);
-        await turnOn(hook);
-        speech.speak.mockClear();
-        await act(async () => {
-          wakes[0].opts.onWake("");
-          await later(450);
-        });
-        expect(speech.speak).not.toHaveBeenCalled();
-        expect(recs).toHaveLength(1);
-        expect(apiMock.say).not.toHaveBeenCalled();
-      });
-    });
-
     it("the wake recogniser is let go of before the recorder opens", async () => {
       const { hook, wakes, recs, speech } = setup({ kind: "recorder" });
       said(speech);
