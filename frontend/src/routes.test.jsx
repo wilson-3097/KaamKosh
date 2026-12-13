@@ -202,10 +202,22 @@ describe("route guards", () => {
     ["solo", "/home"],
     ["manager", "/home"],
     ["technician", "/jobs"],
-  ])("lands a %s on %s from /", async (role, expected) => {
-    open("/", { me: person(role) });
-    await waitFor(() => expect(path()).toBe(expected));
-    expect(setToken).toHaveBeenCalledWith("t1");
+  ])("lands a %s on %s from / in the installed app", async (role, expected) => {
+    const before = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: query.includes("standalone") });
+    try {
+      open("/", { me: person(role) });
+      await waitFor(() => expect(path()).toBe(expected));
+      expect(setToken).toHaveBeenCalledWith("t1");
+    } finally {
+      window.matchMedia = before;
+    }
+  });
+
+  it("shows the landing page at / to someone signed in on the website", async () => {
+    open("/", { me: person("solo") });
+    expect(await screen.findByText("LandingPage")).toBeTruthy();
+    expect(path()).toBe("/");
   });
 
   it.each([
@@ -264,7 +276,12 @@ describe("route guards", () => {
       expect(localStorage.getItem("kk.token")).toBe(JSON.stringify("kept"));
       // Retry reaches the server: the person is where they were going, still signed in.
       fireEvent.click(screen.getByRole("button", { name: translate(lang, "action.retry") }));
-      const landed = at === "/jobs" ? ["MobileSoloJobs", "/jobs"] : ["SoloHomePage", "/home"];
+      // "/" is the landing page for everyone on the website, signed in or not.
+      const landed = {
+        "/jobs": ["MobileSoloJobs", "/jobs"],
+        "/": ["LandingPage", "/"],
+        "/login": ["SoloHomePage", "/home"],
+      }[at];
       await waitFor(() => expect(screen.getByText(landed[0])).toBeTruthy());
       expect(path()).toBe(landed[1]);
     },

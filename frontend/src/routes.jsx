@@ -44,7 +44,12 @@ function Home() {
   const { pathname } = useLocation();
   if (status === "loading") return <Quiet />;
   if (status === "unreachable") return <Unreachable />;
-  if (status !== "in" && pathname === "/") return <LandingPage />;
+  // The site's front door is the landing page, for everyone. The installed app has no use for it
+  // and opens straight on the person's home.
+  const installed =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(display-mode: standalone)").matches;
+  if (pathname === "/" && !(status === "in" && installed)) return <LandingPage />;
   return <Navigate to={status === "in" ? landingFor(me) : "/login"} replace />;
 }
 

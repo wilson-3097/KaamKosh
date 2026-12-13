@@ -18,6 +18,7 @@ import WebShell from "@/layouts/WebShell.jsx";
 import { readMobile } from "@/lib/device.js";
 import { phoneLabel } from "@/lib/format.js";
 import { useSession } from "@/session/index.jsx";
+import { landingFor } from "@/session/sections.js";
 import { smallPhoto } from "./photo.js";
 import { PROFESSIONS, professionKey } from "./professions.js";
 
@@ -319,6 +320,7 @@ function ProfileForm({ wide }) {
 /** The profile page, on a wide screen and on the phone. */
 export default function ProfilePage() {
   const t = useT();
+  const { me } = useSession();
   const wide = useIsWide();
   if (wide) {
     return (
@@ -332,7 +334,7 @@ export default function ProfilePage() {
   }
   return (
     <MobileShell body={{ padding: "20px", gap: "16px" }}>
-      <MBackLink to="/">{t("nav.home")}</MBackLink>
+      <MBackLink to={landingFor(me)}>{t("nav.home")}</MBackLink>
       <PageTitle24>{t("profile.title")}</PageTitle24>
       <ProfileForm wide={false} />
     </MobileShell>
