@@ -18,7 +18,9 @@ Say one sentence in Hindi, Hinglish or English. The job, the tasks, the bill, th
 ![Languages](https://img.shields.io/badge/languages-5-0f766e)
 ![Voice](https://img.shields.io/badge/voice-Sarvam%20%2B%20Web%20Speech-0b1110)
 
-**[Try it live: kaamkosh.cloud.run](https://kaamkosh.cloud.run)** · **[Watch the demo video](https://youtu.be/kybiRj7Eo4A)** · Sign up with your mobile number (a real SMS code is sent), or use a demo login to explore all three roles with sample data.
+**[Try it live: kaamkosh.cloud.run](https://kaamkosh.cloud.run)** · **[Watch the demo video](https://youtu.be/kybiRj7Eo4A)**
+
+The link opens the **landing page**: scroll it to see one spoken job, Insights and Community explained in a 3D story. **Log in** or **Try the demo** at the top takes you into the app: sign up with your mobile number (a real SMS code is sent), or tap a demo login to explore all three roles with sample data.
 
 [Judge checklist](#judge-checklist) · [Run it](#run-it-in-one-command) · [Keys](#keys-all-optional) · [Why](#why) · [Features](#what-it-does) · [Voice](#how-one-sentence-becomes-a-job) · [Architecture](#architecture) · [Use it well](#using-it-well) · [Deploy](#deploy) · [Docs](#documentation)
 
@@ -38,7 +40,7 @@ It also shows what each job earned and who still owes money. Team Shard Spartans
 
 | What                               | Where                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Live link** (optional bonus)     | **[https://kaamkosh.cloud.run](https://kaamkosh.cloud.run)**. Health check: [`/api/health`](https://kaamkosh.cloud.run/api/health). Sign up with your mobile number (real SMS code), or tap a demo login                                                                                                      |
+| **Live link** (optional bonus)     | **[https://kaamkosh.cloud.run](https://kaamkosh.cloud.run)**. Health check: [`/api/health`](https://kaamkosh.cloud.run/api/health). It opens on the landing page; **Log in** or **Try the demo** leads to the app. Sign up with your mobile number (real SMS code), or tap a demo login                                                                                                      |
 | **Pitch deck (PDF)**               | [`docs/pitch/KaamKosh-pitch-deck.pdf`](docs/pitch/KaamKosh-pitch-deck.pdf), or on GitHub: [github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf](https://github.com/wilson-3097/KaamKosh/blob/main/docs/pitch/KaamKosh-pitch-deck.pdf). Its slides are labelled (a) problem and solution, (b) who it is for and how many, (c) what it depends on, (d) launch plan |
 | **Demo video (3 minutes or less)** | **[Watch on YouTube: youtu.be/kybiRj7Eo4A](https://youtu.be/kybiRj7Eo4A)**                                                                                                                                                                                                                                                                                                                |
 | **Code**                           | This repository, public. About 160,000 lines of our own code (tests included), see [By the numbers](#by-the-numbers)                                                                                                                                                                                                                                                                      |
@@ -54,7 +56,7 @@ cd KaamKosh
 docker compose up -d --build     # starts Postgres 17, the API and the web app; the first build takes a few minutes
 ```
 
-You are done when `docker compose ps` shows `db`, `api` and `web` as `healthy`. Then open **http://localhost:8080**: the KaamKosh login screen is the app, not a server page.
+You are done when `docker compose ps` shows `db`, `api` and `web` as `healthy`. Then open **http://localhost:8080**: the KaamKosh landing page shows, and **Log in** at the top opens the app.
 Check it from a terminal with `curl http://localhost:8080/api/health`: it answers `{"mode":{"speech":"none","nlu":"rules",...}}`, which says no keys are set and the rules parser is reading sentences.
 
 - **Demo logins** (a fresh start loads sample shops, so these exist with no setup): mobile number and OTP, no SMS is sent.
@@ -62,7 +64,7 @@ Check it from a terminal with `curl http://localhost:8080/api/health`: it answer
   - **Meena**, manager of a garage team: `9000000002` / `222222`. Team jobs, cost requests, pending money.
   - **Raju**, technician: `9000000003` / `333333`. Own jobs only, no shop money.
   - Or sign up with any 10-digit number: the sign-up screen shows the OTP on screen.
-- **Try a sentence**: type `Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila` in the box and press Enter. You get a read-back, then it saves itself after 5 seconds (**Save now** or "haan" saves at once, **Cancel** or "nahi" cancels).
+- **Try a sentence**: type `Sharma ji ki Swift, brake pad badle, 1500, 500 advance mila` in the box and press Enter. You get a read-back, then it saves itself after 4 seconds (**Save now** or "haan" saves at once, **Cancel** or "nahi" cancels).
 - **A port is taken?** Change it for one run: `WEB_PORT=8090 API_PORT=8091 DB_PORT=5543 docker compose up -d --build` and open `http://localhost:8090`.
 - **Stop**: `docker compose down`. Add `-v` to also delete the local database.
 - Dev mode with hot reload (Node 24): see [Run it locally](#run-it-locally).
@@ -122,11 +124,24 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 - **Say a job, it is saved.** Customer, tasks with prices, parts cost, advance, discount, visit day.
 - **Charge, cost, profit or loss** on every job card and in every list.
 - **Pending money**: who owes what, a bill or a reminder ready for WhatsApp, a UPI link.
-- **Ask your books** in your own language: "kiska paisa baaki hai?", "is mahine kitna kamaya?". Early in the month, "this month" answers use the last 30 days so the answer is never an empty page.
+- **Bill PDF, sent from the phone**: on a job page, **Send bill PDF on WhatsApp** opens the phone's share sheet with the PDF attached. He picks WhatsApp and the customer, so the bill goes from his own number. Where a browser cannot share files, the PDF downloads instead.
+- **Parts named in the sentence show on the job**: "MCB 150 ki padi, labour 100" saves the MCB as a parts line with its cost, and the profit follows.
+- **Ask your books** in your own language: "kiska paisa baaki hai?", "is mahine kitna kamaya?". The page reopens on your last four questions. Early in the month, "this month" answers use the last 30 days so the answer is never an empty page.
 - **Insights**: earned, spent, kept and pending, month by month; PDF and CSV export.
 - **Fix or undo by voice**: "nahi, 1200" corrects the amount; "hata do" takes back what was just saved, or, said alone, removes the last update of a job.
 - **One job per customer per day**: a second sentence for a customer who already has a job today is added to that job, and the read-back says so. Say "naya job" to start another.
 - **Many amounts, one sentence**: "fan 1200, MCB 450, parts 700, bill 2550, 1500 mila" is read by the rules and the model together: cost per task, the bill, what was received, what is due.
+
+### Community: his trade, his area
+
+A marketplace is the customer's app. Community is the part of KaamKosh that belongs to the worker: no commission, no job selling, and his customers stay his. It is for shop owners and solo workers. The data shown today is sample data for one area (Andheri East).
+
+- **Today in your area**: four figures at the top: what he overpays on parts, his biggest undercharge, open jobs near him, people free today.
+- **Rates near you**: the range others in his area pay for a part, or charge for a job, beside what he paid or charged. Every saved job adds a price; no names are shown, only the range.
+- **Work**: a job he cannot take is offered to technicians nearby. Whoever taps **I can take it** gets it, and the customer's name shows only then. **I am free today** tells the area he can take work.
+- **Parts**: ask for a part he is short of, or say he has one to spare.
+- **People**: technicians nearby with their trade, and one tap to call or message.
+- **By voice too**: saying he is free or busy, asking for a part, offering one and taking a job all work by voice from the Community page.
 
 ### Manager of a service centre
 
@@ -142,6 +157,7 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 
 ### Everyone
 
+- **A landing page at `/`** for anyone who opens the link: a scroll-driven 3D walk through speaking a job, the read-back, Insights and Community. The installed app skips it and opens on Home. English only for now.
 - **Five languages** in the app: हिन्दी, English, ಕನ್ನಡ, বাংলা, தமிழ். Hindi is the default.
 - **Installs from the browser** on a phone, works full screen, updates itself.
 - **Safe to retry**: the same sentence sent twice saves once.
@@ -153,7 +169,7 @@ Notebooks and WhatsApp voice notes give no totals. Ledger apps (Khatabook, OkCre
 1. **Hands-free**: say "Hey KaamKosh" and keep talking, or press the mic once.
 2. **Speak the job**, in one breath. Names, amounts, how it was paid, a change of mind inside the sentence all work: _"1200, matlab 1500"_ saves 1500.
 3. **Hear it read back.** The reply comes in the script you spoke, and the sentence is shown with the amounts, names and numbers it heard marked, so a wrong one is caught at a glance.
-4. **It saves itself after 5 seconds.** The read-back is a compact card that does not block the screen. **Save now** or "haan" saves at once; **Cancel** or "nahi" cancels; "hata do" takes a saved update back.
+4. **It saves itself after 4 seconds.** The read-back is a compact card that does not block the screen. **Save now** or "haan" saves at once; **Cancel** or "nahi" cancels; "hata do" takes a saved update back.
 
 The model never saves a rupee you did not say. A code check compares every amount, status and name against what the rules found in your words, and refuses what is not there. With no key at all the rules parser answers alone, so the app still works.
 
@@ -209,7 +225,7 @@ sequenceDiagram
   S->>D: preview inside BEGIN ... ROLLBACK
   S-->>A: held: read-back, heard spans, receipt
   A-->>U: reads it back aloud
-  U-->>A: nothing for 5 s (or "haan", Save now)
+  U-->>A: nothing for 4 s (or "haan", Save now)
   A->>S: commit the held save
   S->>D: save: one transaction under the shop's advisory lock
   S-->>A: saved card, receipt, Undo
@@ -304,7 +320,7 @@ The app also shows a "Try saying" line for the screen you are on.
 
 ### Hands-free
 
-Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for **"Hey KaamKosh"**, takes the sentence that follows in the same breath, reads it back and saves it. While a read-back waits, say **"nahi"** to cancel it, or **"haan"** to save it now; it saves itself after 5 seconds. It works in Chrome on Android and on desktop, and keeps listening only while the app is open. Notes for demoing it: [`docs/demo/hands-free-demo.md`](docs/demo/hands-free-demo.md).
+Turn on **Hands-free** (the switch next to the mic). KaamKosh then listens for **"Hey KaamKosh"**, takes the sentence that follows in the same breath, reads it back and saves it. While a read-back waits, say **"nahi"** to cancel it, or **"haan"** to save it now; it saves itself after 4 seconds. It works in Chrome on Android and on desktop, and keeps listening only while the app is open. Notes for demoing it: [`docs/demo/hands-free-demo.md`](docs/demo/hands-free-demo.md).
 
 ### Undo
 
