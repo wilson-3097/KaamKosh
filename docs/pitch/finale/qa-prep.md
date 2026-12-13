@@ -68,7 +68,7 @@ Urban Company owns the customer. With KaamKosh the technician owns his customers
 - Never say: "We are a marketplace", "we send him jobs", "Urban Company for small shops".
 
 **17. Is the community data real?**
-No. It is seeded sample data for one area, Andheri East, and it is labelled as sample. The pilot fills it with real reports from real jobs.
+No. It is seeded sample data for one area, Andheri East. The screen does not label it, so say "sample data" aloud every time. The pilot fills it with real reports from real jobs.
 - Never say: "Our users report", "live prices", any member count beyond the 6 sample members.
 
 **18. Cold start: an area with no one in it shows nothing?**

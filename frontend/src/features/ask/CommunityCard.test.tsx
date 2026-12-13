@@ -33,7 +33,7 @@ describe("Ask community cards", () => {
     });
     expect(screen.getByText("MCB 32A")).toBeTruthy();
     expect(screen.getByText("₹280–₹340")).toBeTruthy();
-    expect(screen.getByText(/14 reports · You: ₹380, ₹40 over/)).toBeTruthy();
+    expect(screen.getByText(/14 reports, You: ₹380, ₹40 over/)).toBeTruthy();
     expect(container.querySelector('[data-part="mark"]')).not.toBeNull();
     expect(href()).toBe("/community?s=rates&r=parts");
   });
@@ -58,7 +58,7 @@ describe("Ask community cards", () => {
       ],
     });
     expect(screen.getByText("Geyser not heating")).toBeTruthy();
-    expect(screen.getByText(/Salim Shaikh · Marol · today/)).toBeTruthy();
+    expect(screen.getByText(/Salim Shaikh, Marol, today/)).toBeTruthy();
     expect(screen.queryByText(/^Call/)).toBeNull();
     expect(href()).toBe("/community?s=work");
   });
@@ -102,7 +102,7 @@ describe("Ask community cards", () => {
       kind: "people",
       rows: [{ text: "Electrician", by: "Salim Shaikh", area: "Marol", phone: null, extra: null }],
     });
-    expect(screen.getByText("Salim Shaikh · Marol")).toBeTruthy();
+    expect(screen.getByText("Salim Shaikh, Marol")).toBeTruthy();
     expect(href()).toBe("/community?s=people");
     cleanup();
     show({

@@ -92,7 +92,7 @@ afterEach(cleanup);
 describe("Community", () => {
   it("draws the header, the notice once, and each section behind the switch", async () => {
     show(<CommunityPage />);
-    expect(await screen.findByText("Andheri East · 14 technicians · sample data")).toBeTruthy();
+    expect(await screen.findByText("Andheri East, 14 technicians")).toBeTruthy();
     expect(screen.getByText(/visible to other KaamKosh technicians/)).toBeTruthy();
     expect(screen.getByText("MCB 32A")).toBeTruthy();
     expect(screen.getByText("₹280–₹340")).toBeTruthy();
@@ -192,7 +192,7 @@ describe("Do this next", () => {
     expect(screen.getByText("You paid ₹130 over on parts")).toBeTruthy();
     expect(screen.getByText("Fan repair: ₹150 under the area")).toBeTruthy();
     expect(screen.getByText("5 open jobs, 2 people are free")).toBeTruthy();
-    expect(screen.getByText("You ₹250 · area ₹300–₹500")).toBeTruthy();
+    expect(screen.getByText("You ₹250, area ₹300–₹500")).toBeTruthy();
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "/pending",
       "/community?s=rates&r=parts",

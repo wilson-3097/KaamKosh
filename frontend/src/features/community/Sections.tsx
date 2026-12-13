@@ -103,7 +103,7 @@ function OpenOffer({ o, acts }: { o: Offer; acts: Acts }) {
     <div className="kk-cm-row">
       <span className="kk-cm-main">
         <b>{o.text}</b>
-        <span className="kk-cm-small">{`${o.area} · ${o.day} · ${o.by.name} · ${o.trade}`}</span>
+        <span className="kk-cm-small">{`${o.area}, ${o.day}, ${o.by.name}, ${o.trade}`}</span>
         {o.taken_by_me && o.customer ? (
           <span className="kk-cm-small">{t("cm.work.customer", { name: o.customer })}</span>
         ) : null}
@@ -310,7 +310,7 @@ function AskRow({ a, acts }: { a: Ask; acts: Acts }) {
       <span className="kk-cm-main">
         <span>{`“${a.text}”`}</span>
         <span className="kk-cm-small">
-          {[a.by.name, ...a.have.map((p) => t("cm.parts.hasIt", { name: p.name }))].join(" · ")}
+          {[a.by.name, ...a.have.map((p) => t("cm.parts.hasIt", { name: p.name }))].join(", ")}
         </span>
       </span>
       {action}
@@ -349,7 +349,7 @@ export function Parts({ data, acts }: Props) {
           <div className="kk-cm-row" key={p.id}>
             <span className="kk-cm-main">
               <b>{p.text}</b>
-              <span className="kk-cm-small">{`${p.by.name} · ${p.by.area}`}</span>
+              <span className="kk-cm-small">{`${p.by.name}, ${p.by.area}`}</span>
             </span>
             {p.price_text ? <b className="kk-cm-num">{p.price_text}</b> : null}
             {p.mine ? (
@@ -392,7 +392,7 @@ function ProfileView({ id, onBack }: { id: number; onBack: () => void }) {
       {p ? (
         <>
           <span className="kk-cm-small">
-            {`${p.trade} · ${t("cm.people.since", { since: p.since })}`}
+            {`${p.trade}, ${t("cm.people.since", { since: p.since })}`}
           </span>
           <div className="kk-cm-chips">
             {p.phone ? (
@@ -463,7 +463,7 @@ export function People({ data, acts }: Props) {
             >
               <b>{p.name}</b>
               <br />
-              <span className="kk-cm-small">{`${p.trade} · ${p.area}`}</span>
+              <span className="kk-cm-small">{`${p.trade}, ${p.area}`}</span>
             </button>
             <Pill tone={p.free ? "good" : undefined}>
               {t(p.free ? "cm.people.free" : "cm.people.busy")}

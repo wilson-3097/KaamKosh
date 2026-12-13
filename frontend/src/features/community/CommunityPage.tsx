@@ -168,9 +168,7 @@ function Body({ wide }: { wide: boolean }) {
   return (
     <div className="kk-cm" style={wide ? WEB_PAGE : undefined}>
       <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 600 }}>{t("nav.community")}</h1>
-      <p className="kk-cm-sub">
-        {t(data.sample ? "cm.subSample" : "cm.sub", { area: data.area, members: data.members })}
-      </p>
+      <p className="kk-cm-sub">{t("cm.sub", { area: data.area, members: data.members })}</p>
       <Notice />
       {wide ? (
         <div className="kk-cm-cols">

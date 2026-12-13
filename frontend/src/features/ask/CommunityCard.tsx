@@ -96,8 +96,8 @@ function Person({
         <b>{row.text}</b>
         <br />
         <span style={SUB}>
-          {taker ? `${row.by} · ${row.area}` : null}
-          {day ? ` · ${day}` : ""}
+          {taker ? `${row.by}, ${row.area}` : null}
+          {day ? `, ${day}` : ""}
         </span>
       </span>
       <span style={{ textAlign: "right" }}>
@@ -143,7 +143,7 @@ export function CommunityCard({ community, line }: { community: AskCommunity; li
             {t("ask.cm.reports", { n: r.reports })}
             {r.yours === null || r.verdict === null
               ? ""
-              : ` · ${t("ask.cm.yours", { amount: money(r.yours) })}, ${t(`ask.cm.${r.verdict}`, { amount: money(r.diff) })}`}
+              : `, ${t("ask.cm.yours", { amount: money(r.yours) })}, ${t(`ask.cm.${r.verdict}`, { amount: money(r.diff) })}`}
           </span>
         </>
       ) : null}
@@ -177,7 +177,7 @@ export function CommunityCard({ community, line }: { community: AskCommunity; li
                 <b>{row.item}</b>
                 <br />
                 <span style={SUB}>
-                  {money(row.low)}–{money(row.high)} ·{" "}
+                  {money(row.low)}–{money(row.high)},{" "}
                   {t("ask.cm.yours", { amount: money(row.yours) })}
                 </span>
               </span>
