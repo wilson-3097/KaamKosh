@@ -72,3 +72,41 @@ test("a change to a finished job of another day is held with old_job and names t
   assert.ok(r.review?.reasons.includes("old_job"));
   assert.match(r.reply?.en ?? "", /^On old job 6:/);
 });
+
+// An amount for an open job is a payment; said as the bill changed, the bill is set and the paid amount stays.
+for (const [text, total, paid] of [
+  ["Rane ji ka bill badal ke 9000 ho gaya", 9000, 2000],
+  ["Rane ji ka bill badla, ab 9000", 9000, 2000],
+  ["राणे जी का बिल बदल के 9000 हो गया", 9000, 2000],
+  ["Rane ji's bill changed to 9000", 9000, 2000],
+  ["Rane ji ka naya bill 9000", 9000, 2000],
+  ["Rane ji ka bill badal ke 9000 ho gaya, 1000 aur mile", 9000, 3000],
+  ["Rane ji ka switch badla 500", 8000, 2500],
+] as const) {
+  test(`bill changed wording sets the bill: ${text}`, async () => {
+    const { kit, token, jobs } = await setup();
+    await kit.say(token, { text, source: "voice", screen: "home" });
+    const j = (await jobs("Rane")).find((x) => x.number === 6);
+    assert.equal(Number(j?.total), total);
+    assert.equal(Number(j?.paid), paid);
+  });
+}
+
+// A new-work cue starts a new job and leaves the open one alone; "naya job" with a bill keeps the bill.
+for (const [text, name, old, total] of [
+  ["Rane ji ka naya kaam, bill 500", "Rane", [6, 7500, 2000], 500],
+  ["Rane ji ka dusra kaam, bill 500", "Rane", [6, 7500, 2000], 500],
+  ["Naya job, Rane ji ka fan lagaya 500", "Rane", [6, 7500, 2000], 500],
+  ["Naya job, Mehta ji ka fan lagaya 500", "Mehta", [3, 2400, 0], 500],
+  ["Naya job, Arora ji ka fan lagaya 500", "Arora", null, 500],
+] as const) {
+  test(`new job cue keeps the open job and saves the bill: ${text}`, async () => {
+    const { kit, token, jobs } = await setup();
+    await kit.say(token, { text, source: "voice", screen: "home" });
+    const all = (await jobs(name)).map((x) => [x.number, Number(x.total), Number(x.paid)]);
+    const fresh = all.at(-1);
+    assert.deepEqual(fresh?.slice(1), [total, total]);
+    if (old) assert.deepEqual(all[0], old);
+    assert.equal(all.length, old ? 2 : 1);
+  });
+}

@@ -1970,6 +1970,19 @@ async function decide(
   }
   if (checked.u.intent === "new_job") {
     const found = await resolve(checked.u, ctx, pageJobId, shop, { choice });
+    // "naya job, Rane ji ka fan lagaya 500": a new job that also says its bill is saved with it, not an empty card
+    const nf = checked.u.fields;
+    if (nf.amount !== null && found.kind === "customer") {
+      const t = checked.u.translations;
+      const u2 = {
+        ...checked.u,
+        intent: "update_job" as const,
+        fields: { ...nf, work_done: nf.complaint, complaint: null },
+        ...(t?.complaint && { translations: { ...t, work_done: t.complaint } }),
+      };
+      const opts = { asks: on("new_job"), create: true, page: pageJobId };
+      return saved("update_job", await applyUpdate(u2, found, req, checked.notes, shop, now, opts));
+    }
     return saved(
       "new_job",
       await applyNewJob(checked.u, found, req, shop, now, { create: input.create }),

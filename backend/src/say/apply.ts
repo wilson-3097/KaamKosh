@@ -251,6 +251,9 @@ async function placeFor(found: Found, u: Understood, shop: ShopDb): Promise<Plac
 /** "alag job", "dusra job", "another job", "new job": the speaker wants a job of its own, not today's one. */
 const SEPARATE_JOB =
   /(?<![\p{L}\p{N}])(?:(?:alag|dusra|doosra|dusri|doosri|naya|naye|separate|another|new|ek aur|अलग|दूसरा|दूसरी|नया|नई)\s+(?:job|jobs|जॉब))(?![\p{L}\p{N}])/iu;
+/** "naya kaam", "ek aur kaam": new work, a new job beside an open older one (a job of today takes it as more work). */
+const NEW_WORK =
+  /(?<![\p{L}\p{N}])(?:alag|dusra|doosra|dusri|doosri|naya|naye|nayi|ek aur|अलग|दूसरा|दूसरी|नया|नई|एक और)\s+(?:kaam|काम)(?![\p{L}\p{N}])/iu;
 
 /** "new job" in kn, bn and ta, beside SEPARATE_JOB's English and Hindi. */
 const NEW_JOB_INDIC = /(?:ಹೊಸ|নতুন|புதிய)\s*(?:job|jobs|ಜಾಬ್|ಜಾಬ|ಕೆಲಸ|জব|কাজ|ஜாப்|வேலை)/iu;
@@ -554,6 +557,7 @@ export async function namedMoney(
     req.role === "technician" ||
     !FEATURES.includes("money") ||
     SEPARATE_JOB.test(req.transcript ?? "") ||
+    NEW_WORK.test(req.transcript ?? "") ||
     (await shop.todayJobOf(found.customer_id))
   )
     return { u };
@@ -1086,9 +1090,9 @@ export async function applyUpdate(
       const open = (await shop.activeJobsOf(`c${found.customer_id}`)).filter(
         (j) => j.status !== "completed",
       );
-      if (open.length === 1)
+      if (open.length === 1 && !NEW_WORK.test(req.transcript ?? ""))
         found = { kind: "job", job_id: (open[0] as { id: number }).id, chosen_by: "named" };
-      else if (open.length > 1) {
+      else if (open.length > 1 && !NEW_WORK.test(req.transcript ?? "")) {
         const said = u.target.customer_said;
         const jobs = await severalJobs(
           shop,

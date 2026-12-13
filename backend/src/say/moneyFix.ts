@@ -27,13 +27,15 @@ const ADD_STRONG = w(
 );
 const ADD_WEAK = w("aur bhi और भी laga lagao lagana lagado लगा लगाओ");
 const SET_HARD = w("rakho rakhna likho likhna set change chahiye सेट चेंज रखो लिखो चाहिए");
+// "bill badal ke 9000 ho gaya", "naya bill 9000", "bill changed to 9000": the bill itself changed, so it is set
+const CHANGED = w("badal badla badli badle badal changed change naya naye nayi बदल बदला बदली बदले नया नए नई");
 const SET_VERB = w("kardo karo karna करदो करो करना");
 const SET_SOFT = w("hai tha thi the hue hua hui banao bana है था थी थे हुए हुआ हुई बनाओ");
 const RECV = w(
   "mile mila mili mil gaya gaye gayi aaya aaye aa diye diya liye liya lia paid received मिले मिला मिल गया गए गई आया आए आ दिए दिया लिए लिया",
 );
 const FILLER = w(
-  "ka ke ki ko se ne mein me par pe upar yahan wahan wala wale de ji sahab bhai hisaab paisa paise payment kaam job kar do dena dijiye den hona isme usme woh wo yeh ye it is was baaki baki bacha remaining pending due advance poora pura puri sab saara to ek कर दो देना दीजिए का के की को से ने में पर ऊपर यहाँ यहां वाला वाले जी हिसाब पैसा पैसे पेमेंट काम जॉब बाकी बचा पूरा सब सारा वो यह",
+  "ab ho ka ke ki ko se ne mein me par pe upar yahan wahan wala wale de ji sahab bhai hisaab paisa paise payment kaam job kar do dena dijiye den hona isme usme woh wo yeh ye it is was baaki baki bacha remaining pending due advance poora pura puri sab saara to ek कर दो देना दीजिए का के की को से ने में पर ऊपर यहाँ यहां वाला वाले जी हिसाब पैसा पैसे पेमेंट काम जॉब बाकी बचा पूरा सब सारा वो यह अब हो",
 );
 // "purana paisa", "paid another 1500", "towards the old bill", "cleared the full balance": a payment on the old bill
 const OLD_BILL = w("purana puraana purane old towards another the full balance पुराना पुराने");
@@ -48,6 +50,7 @@ const VOCAB = new Set([
   ...ADD_STRONG,
   ...ADD_WEAK,
   ...SET_HARD,
+  ...CHANGED,
   ...SET_VERB,
   ...SET_SOFT,
   ...RECV,
@@ -126,7 +129,9 @@ export function readMoneyFix(text: string, names: (string | null)[]): MoneyFix |
   const addStrong = has(ADD_STRONG) || padded.includes(" upar se ") || padded.includes(" ऊपर से ");
   const addWeak = has(ADD_WEAK);
   // a sentence that opens with "nahi" corrects the figure said before it ("nahi nahi 900 liye, 300 parts ke the")
-  const setHard = retracted.size > 0 || has(SET_HARD) || NEG.has(t[0] ?? "");
+  const setHard = retracted.size > 0 || has(SET_HARD) ||
+    t.some((x, i) => CHANGED.has(x) && [-2, -1, 1, 2].some((d) => BILLN.has(t[i + d] ?? ""))) ||
+    NEG.has(t[0] ?? "");
   // a lone figure before a retracted one is the old bill ("7500 nahi 2000"): never read as received
   if (!setHard && !addStrong && has(RECV) && !has(COSTW)) return { kind: "pay" };
   const billAt = bills[0];
