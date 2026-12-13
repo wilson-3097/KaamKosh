@@ -1982,6 +1982,18 @@ async function decide(
       const both = await applyLastFix(found.job_id, input.text, checked.u, req, shop, now);
       if (both) return saved("correct", both);
     }
+    // "parts 300 the" then "nahi 400 the": the last save was a parts cost, so the bare figure fixes the cost, not the bill
+    if (
+      found.kind === "job" &&
+      pageJobId === null &&
+      checked.u.correct?.field === "amount" &&
+      last?.kind === "update" &&
+      last.job_ids.includes(found.job_id) &&
+      now.getTime() - new Date(last.at).getTime() < NAHI_UNDO_MS &&
+      !/(?<![\p{L}])(?:amount|total|bill|charge)(?![\p{L}])/iu.test(input.text) &&
+      (await shop.costUpdates(found.job_id)).some((l) => l.id === last.update_id)
+    )
+      checked.u.correct = { field: "parts_cost", value: checked.u.correct.value };
     return saved("correct", await applyCorrect(checked.u, found, req, shop, now));
   }
   if (checked.u.intent === "new_job") {
@@ -1997,7 +2009,12 @@ async function decide(
         ...(t?.complaint && { translations: { ...t, work_done: t.complaint } }),
       };
       const opts = { asks: on("new_job"), create: true, page: pageJobId };
-      return saved("update_job", await applyUpdate(u2, found, req, checked.notes, shop, now, opts));
+      const out = await applyUpdate(u2, found, req, checked.notes, shop, now, opts);
+      const done = saved("update_job", out);
+      // banked, so "nahi, Gupta ji" right after can move this sale to the right customer
+      if (out.card.kind === "saved")
+        done.bank = { u: u2, notes: checked.notes, jobs: [], at: now.toISOString() };
+      return done;
     }
     return saved(
       "new_job",
@@ -2081,6 +2098,37 @@ async function decide(
       });
     }
   }
+  // "Sharma ji ka 300 aur laga do": more for a named customer who has open jobs is added to one, never a new job;
+  // with several open jobs the speaker is asked which
+  if (
+    ctx.shopKind === "solo" &&
+    pageJobId === null &&
+    !choice &&
+    !input.create &&
+    recent === null &&
+    checked.u.intent === "update_job" &&
+    checked.u.target.ref !== null &&
+    checked.u.target.job_number === null &&
+    ADDS_TO.test(input.text)
+  ) {
+    const open = await shop.activeJobsOf(checked.u.target.ref);
+    if (open.length === 1) recent = open[0]?.id ?? null;
+    // several open jobs: a job of today is taken as before (the newest, named); none of today, so the speaker is asked
+    else if (
+      open.length > 1 &&
+      (checked.u.target.ref[0] !== "c" ||
+        (await shop.todayJobOf(Number(checked.u.target.ref.slice(1)))) === null)
+    ) {
+      const choices = await Promise.all(
+        open.map(async (j) => pickJob(await shop.summary(j.id), input.text)),
+      );
+      return saved("update_job", {
+        reply: reply.r28(),
+        card: { kind: "question", choices },
+        change: null,
+      });
+    }
+  }
   const found = await resolve(checked.u, ctx, pageJobId, shop, { choice, recent });
   // Solo: a new job with work done is not saved without its bill. With no amount, or two figures side by side and no
   // money word ("500 600"), the amount is asked for; the figure said next completes the job (carry.ts). Work added to
@@ -2135,10 +2183,12 @@ async function decide(
   const ref = checked.u.target.ref;
   // A discount or a part payment is worked out from the job it was said on, so it is never said again on another.
   const relative = checked.u.discount !== undefined || checked.u.paid_now !== undefined;
-  if (out.card.kind === "saved" && found.kind === "job" && !relative) {
+  // a save that made its job ("Mehta ji ka naya job ... 500") is banked too, so "nahi, Gupta ji" can move it
+  const savedId = found.kind === "job" ? found.job_id : out.change?.job_ids[0];
+  if (out.card.kind === "saved" && savedId !== undefined && !relative) {
     const others =
-      ref && found.chosen_by === "named"
-        ? (await shop.activeJobsOf(ref)).map((j) => j.id).filter((id) => id !== found.job_id)
+      ref && found.kind === "job" && found.chosen_by === "named"
+        ? (await shop.activeJobsOf(ref)).map((j) => j.id).filter((id) => id !== savedId)
         : [];
     done.bank = { u: checked.u, notes: checked.notes, jobs: others, at: now.toISOString() };
   }
@@ -2237,8 +2287,9 @@ async function moveSave(
   shop: ShopDb,
   q: Db,
   now: Date,
+  newFor: Found | null = null,
 ): Promise<Done | null> {
-  const target = await firstOpen(shop, req, ids);
+  const target = newFor ? { id: -1, rest: [] as number[] } : await firstOpen(shop, req, ids);
   if (!target) return null;
   const from = last?.job_ids[0];
   // All or nothing: when the second job refuses the sentence (a payment just saved there, say), the first save stays.
@@ -2250,12 +2301,12 @@ async function moveSave(
   }
   const out = await applyUpdate(
     bank.u,
-    { kind: "job", job_id: target.id, chosen_by: "named" },
+    newFor ?? { kind: "job", job_id: target.id, chosen_by: "named" },
     req,
     bank.notes,
     shop,
     now,
-    { asks: false, create: false, page: null },
+    { asks: false, create: !!newFor, page: null },
   );
   if (out.card.kind !== "saved") {
     await q.query("ROLLBACK TO SAVEPOINT move_save");
@@ -2266,8 +2317,8 @@ async function moveSave(
     outcome: out,
     last: out.change ?? null,
     undone: 0,
-    touched: target.id,
-    bank: { ...bank, jobs: from === undefined ? target.rest : [...target.rest, from] },
+    touched: out.change?.job_ids[0] ?? target.id,
+    bank: { ...bank, jobs: from === undefined || newFor ? target.rest : [...target.rest, from] },
   };
 }
 
@@ -2307,7 +2358,10 @@ async function otherName(
   const tokens = tokenize(text).tokens;
   const skip = matchAt(tokens, 0, CORRECTION_START);
   if (skip === 0 || skip >= tokens.length) return null;
-  const rest = text.slice(tokens[skip]?.start);
+  // "nahi Gupta ji ka tha": the name only, without the "ka tha / ke yahan tha"
+  const rest = text
+    .slice(tokens[skip]?.start)
+    .replace(/\s+(?:ka|ki|ke)(?:\s+yahan)?\s+(?:tha|thi|the)\s*[.!?]*\s*$/iu, "");
   const bank = await readBank(q, sessionId, last, now);
   if (!bank) return null;
   const u = parse(rest, ctx);
@@ -2326,6 +2380,10 @@ async function otherName(
     shop,
     q,
     now,
+    // the save made its own job and the right customer has no open one: the sale starts a job for them
+    ids.length === 0 && last?.made_job && ref.startsWith("c")
+      ? { kind: "customer", customer_id: Number(ref.slice(1)), new_name: null }
+      : null,
   );
   if (!moved) return null;
   trace.bank = bank;

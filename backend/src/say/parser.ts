@@ -799,7 +799,8 @@ function readPayment(tokens: Tok[], amounts: Num[]) {
         (Array.from({ length: rec }, (_, k) => matchAt(tokens, i + k, PAY_MODE)).some(
           (m) => m > 0,
         ) ||
-          matchAt(tokens, i, FULL_PAID) > 0);
+          matchAt(tokens, i, FULL_PAID) > 0 ||
+          tokens[i]?.norm === "gave"); // "Cyrus ji gave another 1500": English money said before its amount
       const selfPending = pen > 0 && matchAt(tokens, i, PENDING_SELF) > 0;
       if (selfPending)
         return { payment: "pending" as const, at: { start: i, end: i + len }, context };
@@ -2506,7 +2507,7 @@ export function parse(text: string, ctx: ParseCtx): Understood {
         f.needs = null;
         f.payment = null;
       }
-      if (resolved === "update_job" || resolved === "decide" || r.multi)
+      if (resolved === "update_job" || resolved === "decide" || resolved === "new_job" || r.multi)
         f.parts_cost = r.costs.length > 0 ? r.costs.reduce((n, c) => n + c.num.value, 0) : null;
       // several tasks said, their amounts not to be told apart: nothing is totalled, the speaker is asked
       if (r.multi?.hold) u.amount_unclear = true;

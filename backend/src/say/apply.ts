@@ -2190,6 +2190,15 @@ export async function applyCorrect(
   const target =
     (await shop.updateWith(facts.id, c.field, req.userId)) ??
     (req.role === "manager" ? await shop.updateWith(facts.id, c.field, null) : null);
+  // only money received so far (an advance): "bill 5000 kar do" sets the bill, it must not rewrite what was paid
+  if (
+    c.field === "amount" &&
+    target &&
+    req.role !== "technician" &&
+    (await shop.billNotes(facts.id)).length === 0 &&
+    (await shop.receivedNotes(facts.id)).some((r) => r.id === target.id)
+  )
+    return applySetBill(facts.id, Number(value), req, shop, now);
   if (!target) {
     const anyone = await shop.updateWith(facts.id, c.field, null);
     if (anyone) return { ...errorCard(reply.r33()), change: null };
