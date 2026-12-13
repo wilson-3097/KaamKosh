@@ -39,7 +39,7 @@ Slides are named by topic, because a teammate is building the deck. Match each t
 |---|---|---|---|
 | 0:50-1:20 | Tap the mic: **"Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile."** | Read-back, 2.5 s, saved: parts 1,000, bill 3,000, paid 1,500, due 1,500, profit 2,000 | "One breath: two tasks, parts, bill, payment. Code does the sum." |
 | 1:20-1:35 | Tap **Insights** | "Do this next": customers due for service 1; you paid ₹250 over on parts; regulator replacement ₹100 under the area; 2 open jobs, 2 people are free | "Not a report. Four things to do today." |
-| 1:35-1:55 | Tap **See rates** on "₹250 over" | Community, Rates near you: copper wire area ₹1,500-1,750, you paid ₹1,900, ₹150 over. Regulator replacement: you ₹300, area ₹400-600 | "Sample data for one area. He overpays on parts and undercharges for work. No names, only the range." |
+| 1:35-1:55 | Tap **See rates** on "₹250 over" | Community, Rates near you: copper wire area ₹1,500-1,750, you paid ₹1,900, ₹150 over. Regulator replacement: you ₹300, area ₹400-600 | "Sample data for one area. He overpays on parts and undercharges for work. No names, only the range. No marketplace shows a worker this." |
 | 1:55-2:20 | Tap the mic: **"MCB ka bhaav kya hai?"** | "MCB 32A: ₹280-₹340 near you" | "Answered by rules from the pooled rates. No model." |
 
 **Path B, not reseeded (Round 1 already used Rathi).** Same clock; Insights and Community beats do not change.
@@ -59,11 +59,13 @@ A new name can still prompt "Did you mean ...?" for a similar customer. Tap the 
 - Accuracy sets (typed text, not audio): 205 multi-turn conversations end to end, a 127-sentence rules check, a 33-step demo check in Latin and Devanagari.
 
 **2:50 Owned, not a marketplace (A).**
+- Concede first: "A work log is not new. Ledger apps have one, and a marketplace partner app logs the platform's jobs. What none of them gives the worker is a community: area rates, shared work, parts."
 - "Urban Company and Snabbit own the customer and take a commission. KaamKosh is Namma Yatri, not Uber: the technician keeps his customers, his record and his reputation. No commission, no job selling."
 - Voice is the wedge; the community is the moat. Every spoken job is a data point; pooled, it is a local price list and a work-sharing network.
 - Network effect: each new member in an area adds rates and free hands; the area gets more useful for everyone in it.
 - Adoption: the shop is the unit (one owner brings several technicians). Every WhatsApp bill carries the shop's name; nothing is sent without a tap.
-- A marketplace cannot copy this without giving up what it earns from: owning the customer.
+- A marketplace cannot copy this without giving up what it earns from: owning the customer. A job passed between two workers is a job the platform does not bill.
+- He does not have to leave a marketplace. KaamKosh is for the customers that are already his.
 
 **3:20 Risks (B).** One line each, risk then fallback:
 - Speech fails or mishears: read-back, Edit, Undo; typing always saves. Community is plain taps and works without the mic.

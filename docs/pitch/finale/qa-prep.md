@@ -1,6 +1,6 @@
-# Finale Q&A prep: the 23 likely questions
+# Finale Q&A prep: the 30 likely questions
 
-Each answer is 2-3 sentences to say aloud. Questions 16-23 (Community and positioning) are new today; 16 answers real jury feedback, so take it first. **[est]** marks an estimate or assumption; say the word "estimate" when you use it. Never invent users, revenue, quotes or traction: we have none, and we say so.
+Each answer is 2-3 sentences to say aloud. Questions 16-30 (Community, positioning, marketplaces) are new today; 16 and 24-30 answer real jury feedback, so know them best. **[est]** marks an estimate or assumption; say the word "estimate" when you use it. Never invent users, revenue, quotes or traction: we have none, and we say so.
 
 ## The three named questions (Round 1)
 
@@ -94,6 +94,36 @@ Today it is retention and the network effect: the app gets more useful as the ar
 **23. What if a marketplace copies it?**
 They earn from the opposite: owning the customer and taking a cut. Giving the technician his customers and his prices undercuts their own model.
 - Never say: "No one can copy it".
+
+## Marketplaces and "why us" (added 1:45 pm)
+
+Take these with question 16. The rule for all of them: concede what exists, then name what does not. **[check]** means we read it from public material, not from inside those apps; say "as far as we know".
+
+**24. Job logs and ledgers exist in many apps. What is new here?**
+True, and we do not claim the log. Khatabook and Vyapar keep a ledger; a marketplace partner app keeps the platform's own jobs. Two things are new: he fills it by speaking one sentence, and his entries pool into a community: area rates for parts and work, open jobs passed between technicians, and who has a part. No marketplace gives its workers that **[check]**.
+- Never say: "No one else has a work log", "first job app".
+
+**25. Why would an independent technician choose you over joining Urban Company or Snabbit?**
+He does not have to choose. A marketplace sends him its customers and keeps a cut and the customer. KaamKosh is for the customers that are already his: the lane, the society, the repeat calls. There he keeps the full bill, the phone number and the history, and he pays no commission.
+- Never say: "He will leave Urban Company", "we replace them".
+
+**26. They give him jobs. You do not. Why would he open the app daily?**
+Three things he gets on day one, alone: a job saved in one breath, dues he would have forgotten, and profit per job. Then the community adds what a single notebook cannot: is he overpaying for copper wire, is he undercharging for a regulator, and an open job a busy neighbour could not take. We do not promise leads; passed jobs come from other technicians, with no fee.
+- Never say: "We bring him customers", "guaranteed work".
+
+**27. Do Urban Company or Snabbit not have a community for their partners?**
+As far as we know **[check]**, their partner apps manage the platform's bookings, training and payouts. A peer price list and peer job passing work against a commission model: a job passed between two partners is a job the platform does not bill. That is why it fits us and not them.
+- Never say: "They have nothing for workers", any claim about their internal features as fact.
+
+**28. So are you competing with them?**
+No. Different customer: they serve the household that wants a booking; we serve the technician who already has his own customers. A technician can be on both. We compete with the notebook and with memory.
+
+**29. A WhatsApp group of local electricians already shares rates and jobs. Why an app?**
+A group is chat: the rate from last month is lost, and nobody knows the range. Here the rate comes from real spoken jobs, pooled into a range with no names, set against what he himself paid. An open job is a structured post one person takes, and the customer's name shows only to him.
+- Never say: "WhatsApp groups do not work".
+
+**30. What is the one-line difference?**
+A marketplace is the customer's app; the worker is supply. KaamKosh is the worker's app: his book, his customers, and a community of his own trade in his own area.
 
 ## Never say
 

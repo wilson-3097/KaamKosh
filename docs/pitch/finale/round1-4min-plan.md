@@ -19,7 +19,7 @@ The Rathi line is from `docs/voice-test-sentences.md` section 6 (scripted demo c
 | 1:05-1:25 | Operator | Tap **Community**. Rates near you: Copper wire. | Area ₹1,500-1,750; you paid ₹1,900; ₹150 over |
 | 1:25-1:45 | Operator | Work: Open jobs near you, tap **I can take it** | "You took it", customer name shown only now |
 | 1:45-2:05 | Presenter | Closing line (below). Offer the phone to the mentor. | |
-| 2:05-4:00 | Both | Q&A reserve (115 s). Answers in `qa-prep.md`: questions 16, 1, 2 first. | |
+| 2:05-4:00 | Both | Q&A reserve (115 s). Answers in `qa-prep.md`: questions 16, 24, 25, 26 first (marketplaces and "why us"), then 1, 2. | |
 
 Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, read-back, 2.5 s auto-save.
 
@@ -28,7 +28,7 @@ Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, rea
 ## Presenter script
 
 **Opener (20 s).**
-"An electrician finishes a job on a ladder, hands in wire. The bill, the parts and who owes him wait for 'tonight', and tonight does not come. KaamKosh is his job and money register by voice. Urban Company owns the customer. Here the technician owns his customers, his record and his reputation. No commission, no job selling. Let me show you, live."
+"An electrician finishes a job on a ladder, hands in wire. The bill, the parts and who owes him wait for 'tonight', and tonight does not come. KaamKosh is his job and money register by voice. A job log is not new; many apps have one. What no marketplace gives him is a community of his own trade. Urban Company owns the customer. Here the technician owns his customers, his record and his reputation. No commission, no job selling. Let me show you, live."
 
 **During the demo (one line each, only while the read-back is not speaking).**
 - After Rathi: "Two tasks, 1,000 in parts, a 3,000 bill, 1,500 paid, 1,500 still due, profit 2,000. Code does the arithmetic."
@@ -36,7 +36,7 @@ Budget about 30 s for the Rathi sentence: speaking, about 2 s to understand, rea
 - On Work: "A job another technician could not take. The customer's name appears only after he takes it."
 
 **Closing line (20 s).**
-"Voice is the wedge; the community is the moat. Every spoken job is a data point. Pooled, it becomes a local price list and a work-sharing network no marketplace gives a worker. Think Namma Yatri, not Uber. Try a sentence yourself."
+"Voice is the wedge; the community is the moat. Every spoken job is a data point. Pooled, it becomes a local price list and a work-sharing network no marketplace gives a worker: Urban Company and Snabbit are the customer's app, this is the worker's app. Think Namma Yatri, not Uber. Try a sentence yourself."
 
 ## If something fails
 
