@@ -56,7 +56,7 @@ import {
   inputModeOf,
   voiceReducer,
 } from "@/speech/voiceReducer.js";
-import { listen as listenForWake, wakeStats } from "@/speech/wake.js";
+import { isCancel, isConfirm, listen as listenForWake, wakeStats } from "@/speech/wake.js";
 
 export {
   changesData,
@@ -1608,6 +1608,10 @@ export function VoiceProvider({
         ? "wake"
         : null;
 
+  // The wake phrase is never listened for under the app's own voice. A read-back is: a spoken yes, no or change may
+  // come over it (the guard below keeps the app from answering itself).
+  const wakeBlocked = audible && handsMode !== "cancel";
+
   // The one truthful state: "listening" only once the browser's listener has really started.
   const handsState =
     !handsOn || !handsAvailable
@@ -1902,7 +1906,7 @@ export function VoiceProvider({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `lang` restarts the listener in the new language
   useEffect(() => {
-    if (!handsMode || audible) return;
+    if (!handsMode || wakeBlocked) return;
     let handle = null;
     let startTimer = null;
     let started = false;
@@ -1945,6 +1949,25 @@ export function VoiceProvider({
           }
         },
         // Felt the instant the phrase is matched, so the wait that follows is not dead air.
+        guard: (heard) => {
+          const voice = live.current.speech;
+          if (!voice.isAudible?.()) return true;
+          const words = (text) =>
+            String(text ?? "")
+              .toLowerCase()
+              .split(/[^\p{L}\p{N}]+/u)
+              .filter(Boolean);
+          const line = live.current.state.held?.line;
+          const own = new Set([...words(line?.hi), ...words(line?.en)]);
+          const said = words(heard);
+          // Its own voice coming back, or a read-back that itself holds a "no" word: nothing is taken over the voice.
+          if (!said.length || said.every((w) => own.has(w))) return false;
+          if ([...own].some((w) => isCancel(w))) return false;
+          // Over the voice only a clear yes, a clear no, or a change that starts with a no ("nahi, 1200").
+          if (!isConfirm(heard) && !isCancel(said.slice(0, 2).join(" "))) return false;
+          voice.stopSpeaking?.();
+          return true;
+        },
         onMatch: () => {
           navigator.vibrate?.(60);
           if (onPhone()) live.current.speech.cue?.("wake");
@@ -2016,7 +2039,7 @@ export function VoiceProvider({
             handsFns.current.runHeld("cancel");
             return;
           }
-          if (live.current.engineKind === "recorder") {
+          if (live.current.engineKind === "recorder" && !onPhone()) {
             // The browser's words are not trusted, but the read-back stays held: the follow-up listen opens the
             // recorder (no tap) and the server hears the correction against the draft.
             followCount.current = 0;
@@ -2077,7 +2100,7 @@ export function VoiceProvider({
       handle?.stop();
       setWakeLive(false);
     };
-  }, [handsMode, audible, lang, wakeKick]);
+  }, [handsMode, wakeBlocked, lang, wakeKick]);
 
   // Follow-up listen: after the app has said something that needs an answer, the mic opens by itself (no tap, with or
   // without hands-free): a read-back that waits (a correction, "haan", "nahi"), a question, a miss. It opens only once the

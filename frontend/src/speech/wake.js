@@ -279,7 +279,7 @@ function trace(event, detail = null, timing = false) {
  * @param {{ mode: "wake" | "cancel", lang?: string, onWake?: (rest: string) => void, onCancel?: () => void,
  *   onStop?: () => void, onConfirm?: () => void,
  *   onError?: (code: "denied" | "unsupported" | "needs_permission" | "failed", detail?: string) => void,
- *   onStart?: () => void, onHeard?: (text: string) => void, onMatch?: () => void, Recognition?: Function }} options
+ *   onStart?: () => void, onHeard?: (text: string) => void, onMatch?: () => void, guard?: (heard: string) => boolean, Recognition?: Function }} options
  * @returns {{ stop: () => void, stopped: Promise<void> }}
  */
 export function listen({
@@ -294,6 +294,7 @@ export function listen({
   onStart,
   onHeard,
   onMatch,
+  guard,
   Recognition = recognitionCtor(),
 }) {
   let done = false;
@@ -396,6 +397,8 @@ export function listen({
       const first = results[0] ? Array.from(results[0], (a) => a.transcript) : [];
       const variants = first.length ? first.map((a) => `${a} ${tail}`.trim()) : [heard];
       const isFinal = Boolean(results.at(-1)?.isFinal);
+      // While the app itself is speaking the caller may refuse what was heard (its own voice): as if nothing was said.
+      if (mode === "cancel" && guard && !guard(heard)) return;
       onHeard?.(heard);
       if (isFinal) trace("heard", variants);
       if (mode === "cancel") {

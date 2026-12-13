@@ -494,6 +494,30 @@ describe("hands-free", () => {
     expect(wakes.length).toBeGreaterThan(1);
   });
 
+  it("over its own read-back voice it takes a clear yes or no, never its own words", async () => {
+    const { hook, wakes, speech } = setup();
+    apiMock.say.mockResolvedValue(HELD);
+    await turnOn(hook);
+    await act(async () => {
+      wakes[0].opts.onWake("Sharma ji ka fan badla 500 liye");
+      await later(0);
+    });
+    await act(async () => {
+      await later(450);
+    });
+    const { guard } = wakes.at(-1).opts;
+    speech.isAudible = () => true;
+    speech.stopSpeaking.mockClear();
+    expect(guard("sharma ji 500")).toBe(false); // its own voice coming back
+    expect(guard("pankha 300")).toBe(false); // a change with no "nahi" waits for the voice to end
+    expect(speech.stopSpeaking).not.toHaveBeenCalled();
+    expect(guard("nahi 1200")).toBe(true);
+    expect(guard("haan save kar do")).toBe(true);
+    expect(speech.stopSpeaking).toHaveBeenCalledTimes(2); // the voice gives way at once
+    speech.isAudible = () => false;
+    expect(guard("pankha 300")).toBe(true); // silence: everything is heard as before
+  });
+
   it("while a read-back waits it listens for a spoken hata do, and that cancels it", async () => {
     const { hook, wakes } = setup();
     apiMock.say.mockResolvedValue(HELD);
