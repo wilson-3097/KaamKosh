@@ -238,7 +238,11 @@ export async function takePost(
       RETURNING id`,
     [id, auth.userId],
   );
-  if (won.length === 1) return;
+  if (won.length === 1) {
+    // Someone who has just taken a job is not free today any more.
+    await q.query("UPDATE community_member SET free_on = NULL WHERE user_id = $1", [auth.userId]);
+    return;
+  }
   const p = (
     await q.query<{ user_id: number }>(
       `SELECT p.user_id FROM community_post p LEFT JOIN job j ON j.id = p.job_id

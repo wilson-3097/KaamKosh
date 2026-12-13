@@ -100,7 +100,7 @@ describe("Community", () => {
     fireEvent.click(screen.getByRole("button", { name: "Work you do" }));
     expect(screen.getByText("₹150 under")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Work" }));
-    expect(screen.getByText("You have 5 open jobs")).toBeTruthy();
+    expect(screen.getByText("Open jobs you can offer: 1")).toBeTruthy();
     expect(screen.getByText("Geyser not heating")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Parts" }));
     expect(screen.getByText("1.5 ton compressor")).toBeTruthy();

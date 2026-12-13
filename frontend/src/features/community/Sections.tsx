@@ -133,6 +133,9 @@ export function Work({ data, acts }: Props) {
   const t = useTx();
   const [picking, setPicking] = useState(false);
   const { me } = data;
+  const took = data.offers.filter((o) => o.taken_by_me);
+  const open = data.offers.filter((o) => !o.taken_by_me);
+  const toOffer = data.my_open_jobs.length; // open jobs of mine that are not offered yet
   if (picking) {
     return (
       <section className="kk-cm-card" aria-label={t("cm.sec.work")}>
@@ -173,7 +176,11 @@ export function Work({ data, acts }: Props) {
     <>
       <section className="kk-cm-card" data-hi aria-label={t("cm.sec.work")}>
         <div className="kk-cm-hd">
-          {data.jobs_today > 0 ? t("cm.work.today", { n: data.jobs_today }) : t("cm.work.none")}
+          {toOffer > 0
+            ? t("cm.work.today", { n: toOffer })
+            : data.my_offers.some((o) => o.status !== "taken")
+              ? t("cm.work.offered")
+              : t("cm.work.none")}
         </div>
         <div className="kk-cm-chips">
           {data.my_open_jobs.length > 0 ? (
@@ -181,25 +188,36 @@ export function Work({ data, acts }: Props) {
               {t("cm.work.offer")}
             </button>
           ) : null}
-          <button
-            type="button"
-            className="kk-cm-btn"
-            data-quiet
-            aria-pressed={me.free}
-            disabled={acts.free.isPending}
-            onClick={() => acts.free.mutate(!me.free)}
-          >
-            {me.free ? t("cm.work.freeOn") : t("cm.work.free")}
-          </button>
+          {/* Someone who took a job today is busy: the "free today" offer is not made. */}
+          {took.length === 0 || me.free ? (
+            <button
+              type="button"
+              className="kk-cm-btn"
+              data-quiet
+              aria-pressed={me.free}
+              disabled={acts.free.isPending}
+              onClick={() => acts.free.mutate(!me.free)}
+            >
+              {me.free ? t("cm.work.freeOn") : t("cm.work.free")}
+            </button>
+          ) : null}
         </div>
       </section>
+      {took.length > 0 ? (
+        <section className="kk-cm-card">
+          <div className="kk-cm-hd">{t("cm.work.tookTitle")}</div>
+          {took.map((o) => (
+            <OpenOffer key={o.id} o={o} acts={acts} />
+          ))}
+        </section>
+      ) : null}
       <section className="kk-cm-card">
         <div className="kk-cm-hd">
           <span>{t("cm.work.open")}</span>
           <Pill>{me.trade}</Pill>
         </div>
-        {data.offers.length === 0 ? <p className="kk-cm-small">{t("cm.work.noneOpen")}</p> : null}
-        {data.offers.map((o) => (
+        {open.length === 0 ? <p className="kk-cm-small">{t("cm.work.noneOpen")}</p> : null}
+        {open.map((o) => (
           <OpenOffer key={o.id} o={o} acts={acts} />
         ))}
       </section>
