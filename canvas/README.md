@@ -1,143 +1,449 @@
-# KaamKosh webapp design — entire project
+# KaamKosh screens
 
-This project’s pages, files, and uploads as this browser tab had them at export.
-Anything left out is listed below.
+Screenshots of every phone and web screen of the app, in English and Hindi, taken from `main` with the
+built-in sample data (Imran solo, Meena manager, Raju technician).
 
 ## Contents
 
-### Overview
+### Phone · English
 
-- `Main.dc.html` — KaamKosh · overview
+- `en-signup-teamcode.png` — Sign up · team code
+- `en-signup-teamcode-wrong.png` — Sign up · wrong team code
+- `en-login-code-loading.png` — Log in · getting the code
+- `en-language.png` — Choose language
+- `en-login.png` — Log in · number
+- `en-login-code.png` — Log in · code
+- `en-login-code-wrong.png` — Log in · wrong code
+- `en-signup-name.png` — Sign up · name
+- `en-signup-name-filled.png` — Sign up · name filled
+- `en-signup-role.png` — Sign up · role (solo, manager, technician)
+- `en-signup-number.png` — Sign up · mobile number
+- `en-signup-code.png` — Sign up · code
+- `en-new-technician-jobs.png` — Jobs · new technician joined a shop
+- `en-new-manager-home.png` — Home · new manager, empty
+- `en-new-manager-menu.png` — Account menu · new manager, team code to share
+- `en-new-account-home.png` — Home · new account, empty
+- `en-new-account-jobs.png` — Jobs · new account, empty
+- `en-voice-handsfree-listening.png` — Voice · hands-free, listening for the wake word
+- `en-voice-handsfree-wake.png` — Voice · hands-free, wake word heard
+- `en-voice-handsfree-hearing.png` — Voice · hands-free, hearing the job
+- `en-voice-handsfree-live-words.png` — Voice · hands-free, live words as you speak
+- `en-voice-handsfree-reading.png` — Voice · hands-free, reading the fields
+- `en-voice-handsfree-readback.png` — Voice · hands-free, read back with countdown
+- `en-voice-handsfree-saved.png` — Voice · hands-free, saved
+- `en-voice-readback-saving.png` — Voice · read-back, saving
+- `en-voice-readback-cancelling.png` — Voice · read-back, cancelling
+- `en-voice-language-heard.png` — Voice · language heard, switch chip
+- `en-voice-readback-edit.png` — Voice · read-back, editing what was heard
+- `en-voice-language-picker.png` — Voice · language picker
+- `en-voice-ready.png` — Voice · ready
+- `en-voice-mic-permission.png` — Voice · mic permission
+- `en-voice-listening.png` — Voice · listening
+- `en-voice-understanding.png` — Voice · understanding
+- `en-voice-readback-confirm.png` — Voice · read-back, auto-save countdown
+- `en-voice-cancelled.png` — Voice · cancelled before saving
+- `en-voice-changed-meanwhile.png` — Voice · job changed, not saved
+- `en-voice-saved.png` — Voice · saved
+- `en-voice-check-amount.png` — Voice · saved, check the amount
+- `en-voice-no-amount.png` — Voice · saved, amount not clear
+- `en-voice-two-amounts.png` — Voice · two amounts heard
+- `en-voice-not-heard.png` — Voice · did not catch that (nothing heard or not understood)
+- `en-voice-nothing-saved.png` — Voice · nothing to save
+- `en-voice-no-network.png` — Voice · no network
+- `en-voice-no-mic.png` — Voice · no microphone, type instead
+- `en-voice-type.png` — Voice · typing
+- `en-voice-hints.png` — Voice · example sentences
+- `en-imran-home.png` — Home · solo
+- `en-imran-home-reminder.png` — Home · send reminder
+- `en-imran-jobs.png` — Jobs · cards
+- `en-imran-jobs-list.png` — Jobs · list view
+- `en-imran-jobs-filter.png` — Jobs · filter
+- `en-imran-jobs-pending.png` — Jobs · pending only
+- `en-imran-jobs-nomatch.png` — Jobs · no match
+- `en-imran-job-paid.png` — Job · paid
+- `en-imran-job-open.png` — Job · open, money due
+- `en-imran-job-open-lower.png` — Job · open, lower part
+- `en-imran-job-edit.png` — Job · edit amount
+- `en-imran-job-paymenu.png` — Job · payment status menu
+- `en-imran-job-addpart.png` — Job · add a part
+- `en-imran-job-profit.png` — Job · money and profit
+- `en-imran-job-gotpayment.png` — Job · after payment received
+- `en-imran-bill-pdf.png` — Bill PDF · preview
+- `en-imran-job-delete.png` — Job · delete confirmation
+- `en-imran-send-bill.png` — Send bill · Bill tab
+- `en-imran-job-partpaid-ask.png` — Job · part paid, amount received
+- `en-imran-customer.png` — Customer · all paid
+- `en-imran-customer-owes.png` — Customer · money pending
+- `en-imran-customer-jobsheet.png` — Customer · job sheet
+- `en-imran-pending.png` — Pending money
+- `en-imran-hisaab.png` — Insights · hisaab
+- `en-imran-pending-marked.png` — Pending money · all received
+- `en-imran-hisaab-lower.png` — Insights · lower part
+- `en-imran-ask.png` — Ask · empty
+- `en-imran-ask-answer.png` — Ask · answer, last month
+- `en-imran-ask-answer2.png` — Ask · answer, month by month
+- `en-imran-ask-owes.png` — Ask · could not answer
+- `en-imran-account-menu.png` — Account menu
+- `en-imran-language-menu.png` — Language menu
+- `en-imran-profile.png` — Profile
+- `en-imran-language-settings.png` — Language settings
+- `en-imran-mywork.png` — My work
+- `en-imran-public-page.png` — Public work page
+- `en-meena-home.png` — Home · manager
+- `en-meena-home-requests.png` — Home · cost requests and pending money
+- `en-meena-late.png` — Tile list · late
+- `en-meena-awaiting.png` — Tile list · waiting for OK
+- `en-meena-parts.png` — Tile list · waiting for parts
+- `en-meena-pending.png` — Pending money
+- `en-meena-team.png` — Team today
+- `en-meena-jobs.png` — Job cards
+- `en-meena-job-cost.png` — Job · cost request
+- `en-meena-job-cost-decide.png` — Job · cost request, approve or say no
+- `en-meena-job-approve.png` — Job · finished, to approve
+- `en-meena-job-approve-end.png` — Job · finished, to approve (lower part)
+- `en-meena-say-no.png` — Cost request · say no (reason)
+- `en-meena-hisaab.png` — Hisaab · shop
+- `en-meena-hisaab-end.png` — Hisaab · shop (lower part)
+- `en-meena-ask.png` — Ask
+- `en-meena-my-work.png` — My work · manager
+- `en-meena-team-requests.png` — Team today (lower part, cost requests)
+- `en-meena-customer.png` — Customer · manager
+- `en-meena-account-menu.png` — Account menu · manager
+- `en-meena-open.png` — Tile list · open
+- `en-meena-assign.png` — Job · give to a technician
+- `en-raju-my-work.png` — My work
+- `en-raju-jobs.png` — Jobs
+- `en-raju-job.png` — Job · new
+- `en-raju-job-before.png` — Job · cost request raised (closed)
+- `en-raju-job-cost.png` — Job · cost request he raised
+- `en-raju-profile.png` — Profile
+- `en-raju-account-menu.png` — Account menu · technician
+- `en-passport.png` — Work Passport · public page
+- `en-passport-missing.png` — Work Passport · link not found
 
-### English
+### Phone · हिंदी
 
-- `en-login.dc.html` — Login · mobile number (P0)
-- `en-otp.dc.html` — Login · wrong OTP (P0)
-- `en-signup-name.dc.html` — Sign-up 1 · name and number (P1.9)
-- `en-signup-otp.dc.html` — Sign-up 2 · pretend OTP (P1.9)
-- `en-signup-kind.dc.html` — Sign-up 3 · alone or team (P1.9)
-- `en-empty-jobs.dc.html` — Sign-up 4 · empty Jobs (P1.9)
-- `en-mic-permission.dc.html` — Why the mic, before the browser asks (P0)
-- `en-listening.dc.html` — Listening with countdown (P0)
-- `en-thinking.dc.html` — Heard, saving (P0)
-- `en-reply-saved.dc.html` — Reply sheet · saved (P0)
-- `en-type-mode.dc.html` — Type instead (P0)
-- `en-no-mic.dc.html` — No mic here: text box (P0)
-- `en-network.dc.html` — No network: retry (P0)
-- `en-imran-jobs.dc.html` — Jobs · solo (P0)
-- `en-imran-saved.dc.html` — Reply sheet · finished job saved (P0)
-- `en-imran-history.dc.html` — History answer · customer (P0)
-- `en-imran-job.dc.html` — Job page · solo (P0, edit P1.2)
-- `en-imran-pending.dc.html` — Pending money (P1.5)
-- `en-imran-menu.dc.html` — Account menu · language, logout (P0)
-- `en-imran-hisaab.dc.html` — Hisaab · solo (P1.10)
-- `en-imran-chat.dc.html` — Ask · chat (P1.11)
-- `en-raju-jobs.dc.html` — Job cards · shop (P0)
-- `en-raju-job141.dc.html` — Job page 141 · timeline (P0, P1.2, P1.3, P1.6)
-- `en-salim-history.dc.html` — History answer · vehicle, Salim (P0)
-- `en-raju-mera-kaam.dc.html` — My work (P1.8)
-- `en-raju-passport.dc.html` — Public work page (P1.8, last)
-- `en-meena-home.dc.html` — Manager home (P1.3, P1.5, P1.6)
-- `en-meena-overdue.dc.html` — Tile list · Late (P1.3)
-- `en-meena-job137.dc.html` — Cost request · say no (P1.6)
-- `en-meena-hisaab.dc.html` — Hisaab · shop (P1.10)
-- `en-replies.dc.html` — Reply sheet states
-- `en-laptop.dc.html` — Laptop · same column, silent
-
-### हिंदी
-
-- `hi-login.dc.html` — Login · mobile number (P0) · हिं
-- `hi-otp.dc.html` — Login · wrong OTP (P0) · हिं
-- `hi-signup-name.dc.html` — Sign-up 1 · name and number (P1.9) · हिं
-- `hi-signup-otp.dc.html` — Sign-up 2 · pretend OTP (P1.9) · हिं
-- `hi-signup-kind.dc.html` — Sign-up 3 · alone or team (P1.9) · हिं
-- `hi-empty-jobs.dc.html` — Sign-up 4 · empty Jobs (P1.9) · हिं
-- `hi-mic-permission.dc.html` — Why the mic, before the browser asks (P0) · हिं
-- `hi-listening.dc.html` — Listening with countdown (P0) · हिं
-- `hi-thinking.dc.html` — Heard, saving (P0) · हिं
-- `hi-reply-saved.dc.html` — Reply sheet · saved (P0) · हिं
-- `hi-type-mode.dc.html` — Type instead (P0) · हिं
-- `hi-no-mic.dc.html` — No mic here: text box (P0) · हिं
-- `hi-network.dc.html` — No network: retry (P0) · हिं
-- `hi-imran-jobs.dc.html` — Jobs · solo (P0) · हिं
-- `hi-imran-saved.dc.html` — Reply sheet · finished job saved (P0) · हिं
-- `hi-imran-history.dc.html` — History answer · customer (P0) · हिं
-- `hi-imran-job.dc.html` — Job page · solo (P0, edit P1.2) · हिं
-- `hi-imran-pending.dc.html` — Pending money (P1.5) · हिं
-- `hi-imran-menu.dc.html` — Account menu · language, logout (P0) · हिं
-- `hi-imran-hisaab.dc.html` — Hisaab · solo (P1.10) · हिं
-- `hi-imran-chat.dc.html` — Ask · chat (P1.11) · हिं
-- `hi-raju-jobs.dc.html` — Job cards · shop (P0) · हिं
-- `hi-raju-job141.dc.html` — Job page 141 · timeline (P0, P1.2, P1.3, P1.6) · हिं
-- `hi-salim-history.dc.html` — History answer · vehicle, Salim (P0) · हिं
-- `hi-raju-mera-kaam.dc.html` — My work (P1.8) · हिं
-- `hi-raju-passport.dc.html` — Public work page (P1.8, last) · हिं
-- `hi-meena-home.dc.html` — Manager home (P1.3, P1.5, P1.6) · हिं
-- `hi-meena-overdue.dc.html` — Tile list · Late (P1.3) · हिं
-- `hi-meena-job137.dc.html` — Cost request · say no (P1.6) · हिं
-- `hi-meena-hisaab.dc.html` — Hisaab · shop (P1.10) · हिं
-- `hi-replies.dc.html` — Reply sheet states · हिं
-- `hi-laptop.dc.html` — Laptop · same column, silent · हिं
+- `hi-signup-teamcode.png` — Sign up · team code
+- `hi-signup-teamcode-wrong.png` — Sign up · wrong team code
+- `hi-login-code-loading.png` — Log in · getting the code
+- `hi-language.png` — Choose language
+- `hi-login.png` — Log in · number
+- `hi-login-code.png` — Log in · code
+- `hi-login-code-wrong.png` — Log in · wrong code
+- `hi-signup-name.png` — Sign up · name
+- `hi-signup-name-filled.png` — Sign up · name filled
+- `hi-signup-role.png` — Sign up · role (solo, manager, technician)
+- `hi-signup-number.png` — Sign up · mobile number
+- `hi-signup-code.png` — Sign up · code
+- `hi-new-technician-jobs.png` — Jobs · new technician joined a shop
+- `hi-new-manager-home.png` — Home · new manager, empty
+- `hi-new-manager-menu.png` — Account menu · new manager, team code to share
+- `hi-new-account-home.png` — Home · new account, empty
+- `hi-new-account-jobs.png` — Jobs · new account, empty
+- `hi-voice-handsfree-listening.png` — Voice · hands-free, listening for the wake word
+- `hi-voice-handsfree-wake.png` — Voice · hands-free, wake word heard
+- `hi-voice-handsfree-hearing.png` — Voice · hands-free, hearing the job
+- `hi-voice-handsfree-live-words.png` — Voice · hands-free, live words as you speak
+- `hi-voice-handsfree-reading.png` — Voice · hands-free, reading the fields
+- `hi-voice-handsfree-readback.png` — Voice · hands-free, read back with countdown
+- `hi-voice-handsfree-saved.png` — Voice · hands-free, saved
+- `hi-voice-readback-saving.png` — Voice · read-back, saving
+- `hi-voice-readback-cancelling.png` — Voice · read-back, cancelling
+- `hi-voice-language-heard.png` — Voice · language heard, switch chip
+- `hi-voice-readback-edit.png` — Voice · read-back, editing what was heard
+- `hi-voice-language-picker.png` — Voice · language picker
+- `hi-voice-ready.png` — Voice · ready
+- `hi-voice-mic-permission.png` — Voice · mic permission
+- `hi-voice-listening.png` — Voice · listening
+- `hi-voice-understanding.png` — Voice · understanding
+- `hi-voice-readback-confirm.png` — Voice · read-back, auto-save countdown
+- `hi-voice-cancelled.png` — Voice · cancelled before saving
+- `hi-voice-changed-meanwhile.png` — Voice · job changed, not saved
+- `hi-voice-saved.png` — Voice · saved
+- `hi-voice-check-amount.png` — Voice · saved, check the amount
+- `hi-voice-no-amount.png` — Voice · saved, amount not clear
+- `hi-voice-two-amounts.png` — Voice · two amounts heard
+- `hi-voice-not-heard.png` — Voice · did not catch that (nothing heard or not understood)
+- `hi-voice-nothing-saved.png` — Voice · nothing to save
+- `hi-voice-no-network.png` — Voice · no network
+- `hi-voice-no-mic.png` — Voice · no microphone, type instead
+- `hi-voice-type.png` — Voice · typing
+- `hi-voice-hints.png` — Voice · example sentences
+- `hi-imran-home.png` — Home · solo
+- `hi-imran-home-reminder.png` — Home · send reminder
+- `hi-imran-jobs.png` — Jobs · cards
+- `hi-imran-jobs-list.png` — Jobs · list view
+- `hi-imran-jobs-filter.png` — Jobs · filter
+- `hi-imran-jobs-pending.png` — Jobs · pending only
+- `hi-imran-jobs-nomatch.png` — Jobs · no match
+- `hi-imran-job-paid.png` — Job · paid
+- `hi-imran-job-open.png` — Job · open, money due
+- `hi-imran-job-open-lower.png` — Job · open, lower part
+- `hi-imran-job-edit.png` — Job · edit amount
+- `hi-imran-job-paymenu.png` — Job · payment status menu
+- `hi-imran-job-addpart.png` — Job · add a part
+- `hi-imran-job-profit.png` — Job · money and profit
+- `hi-imran-job-gotpayment.png` — Job · after payment received
+- `hi-imran-bill-pdf.png` — Bill PDF · preview
+- `hi-imran-job-delete.png` — Job · delete confirmation
+- `hi-imran-send-bill.png` — Send bill · Bill tab
+- `hi-imran-job-partpaid-ask.png` — Job · part paid, amount received
+- `hi-imran-customer.png` — Customer · all paid
+- `hi-imran-customer-owes.png` — Customer · money pending
+- `hi-imran-customer-jobsheet.png` — Customer · job sheet
+- `hi-imran-pending.png` — Pending money
+- `hi-imran-hisaab.png` — Insights · hisaab
+- `hi-imran-pending-marked.png` — Pending money · all received
+- `hi-imran-hisaab-lower.png` — Insights · lower part
+- `hi-imran-ask.png` — Ask · empty
+- `hi-imran-ask-answer.png` — Ask · answer, last month
+- `hi-imran-ask-answer2.png` — Ask · answer, month by month
+- `hi-imran-ask-owes.png` — Ask · could not answer
+- `hi-imran-account-menu.png` — Account menu
+- `hi-imran-language-menu.png` — Language menu
+- `hi-imran-profile.png` — Profile
+- `hi-imran-language-settings.png` — Language settings
+- `hi-imran-mywork.png` — My work
+- `hi-imran-public-page.png` — Public work page
+- `hi-meena-home.png` — Home · manager
+- `hi-meena-home-requests.png` — Home · cost requests and pending money
+- `hi-meena-late.png` — Tile list · late
+- `hi-meena-awaiting.png` — Tile list · waiting for OK
+- `hi-meena-parts.png` — Tile list · waiting for parts
+- `hi-meena-pending.png` — Pending money
+- `hi-meena-team.png` — Team today
+- `hi-meena-jobs.png` — Job cards
+- `hi-meena-job-cost.png` — Job · cost request
+- `hi-meena-job-cost-decide.png` — Job · cost request, approve or say no
+- `hi-meena-job-approve.png` — Job · finished, to approve
+- `hi-meena-job-approve-end.png` — Job · finished, to approve (lower part)
+- `hi-meena-say-no.png` — Cost request · say no (reason)
+- `hi-meena-hisaab.png` — Hisaab · shop
+- `hi-meena-hisaab-end.png` — Hisaab · shop (lower part)
+- `hi-meena-ask.png` — Ask
+- `hi-meena-my-work.png` — My work · manager
+- `hi-meena-team-requests.png` — Team today (lower part, cost requests)
+- `hi-meena-customer.png` — Customer · manager
+- `hi-meena-account-menu.png` — Account menu · manager
+- `hi-meena-open.png` — Tile list · open
+- `hi-meena-assign.png` — Job · give to a technician
+- `hi-raju-my-work.png` — My work
+- `hi-raju-jobs.png` — Jobs
+- `hi-raju-job.png` — Job · new
+- `hi-raju-job-before.png` — Job · cost request raised (closed)
+- `hi-raju-job-cost.png` — Job · cost request he raised
+- `hi-raju-profile.png` — Profile
+- `hi-raju-account-menu.png` — Account menu · technician
+- `hi-passport.png` — Work Passport · public page
+- `hi-passport-missing.png` — Work Passport · link not found
 
 ### Web · English
 
-- `en-web-login.dc.html` — Web · Login with OTP error (P0)
-- `en-web-signup.dc.html` — Web · Sign-up, step 3 of 3 (P1.9)
-- `en-web-empty.dc.html` — Web · First run, no jobs yet (P1.9)
-- `en-web-mic-permission.dc.html` — Web · Why the mic, before the browser asks (P0)
-- `en-web-listening.dc.html` — Web · Listening in the side panel (P0)
-- `en-web-voice-states.dc.html` — Web · Voice panel, every state
-- `en-web-imran-jobs.dc.html` — Web · Jobs table, just saved (P0, P1.5)
-- `en-web-imran-customer.dc.html` — Web · Customer page and history answer (P0, P1.2)
-- `en-web-imran-menu.dc.html` — Web · Account menu, language, logout (P0)
-- `en-web-imran-hisaab.dc.html` — Web · Hisaab dashboard (P1.10)
-- `en-web-imran-ask.dc.html` — Web · Ask (P1.11)
-- `en-web-raju-jobs.dc.html` — Web · Job cards table (P0)
-- `en-web-raju-job141.dc.html` — Web · Job 141, timeline and money (P0, P1.2, P1.3, P1.6)
-- `en-web-salim-history.dc.html` — Web · Vehicle history answer, Salim (P0)
-- `en-web-raju-mywork.dc.html` — Web · My work (P1.8)
-- `en-web-passport.dc.html` — Web · Public work page (P1.8, last)
-- `en-web-meena-home.dc.html` — Web · Manager home (P1.3, P1.5, P1.6)
-- `en-web-meena-cost.dc.html` — Web · Cost request, reasons for no (P1.6)
-- `en-web-meena-board.dc.html` — Web · Board, new job by voice (P1.1)
-- `en-web-meena-late.dc.html` — Web · Late list and spoken count (P1.3)
-- `en-web-meena-hisaab.dc.html` — Web · Hisaab, shop (P1.10)
+- `en-web-signup-teamcode.png` — Sign up · team code
+- `en-web-signup-teamcode-wrong.png` — Sign up · wrong team code
+- `en-web-login-code-loading.png` — Log in · getting the code
+- `en-web-language.png` — Choose language
+- `en-web-login.png` — Log in · number
+- `en-web-login-code.png` — Log in · code
+- `en-web-login-code-wrong.png` — Log in · wrong code
+- `en-web-signup-name.png` — Sign up · name
+- `en-web-signup-name-filled.png` — Sign up · name filled
+- `en-web-signup-role.png` — Sign up · role (solo, manager, technician)
+- `en-web-signup-number.png` — Sign up · mobile number
+- `en-web-signup-code.png` — Sign up · code
+- `en-web-new-technician-jobs.png` — Jobs · new technician joined a shop
+- `en-web-new-manager-home.png` — Home · new manager, empty
+- `en-web-new-manager-menu.png` — Account menu · new manager, team code to share
+- `en-web-new-account-home.png` — Home · new account, empty
+- `en-web-new-account-jobs.png` — Jobs · new account, empty
+- `en-web-voice-handsfree-listening.png` — Voice · hands-free, listening for the wake word
+- `en-web-voice-handsfree-wake.png` — Voice · hands-free, wake word heard
+- `en-web-voice-handsfree-hearing.png` — Voice · hands-free, hearing the job
+- `en-web-voice-handsfree-live-words.png` — Voice · hands-free, live words as you speak
+- `en-web-voice-handsfree-reading.png` — Voice · hands-free, reading the fields
+- `en-web-voice-handsfree-readback.png` — Voice · hands-free, read back with countdown
+- `en-web-voice-handsfree-saved.png` — Voice · hands-free, saved
+- `en-web-voice-readback-saving.png` — Voice · read-back, saving
+- `en-web-voice-readback-cancelling.png` — Voice · read-back, cancelling
+- `en-web-voice-language-heard.png` — Voice · language heard, switch chip
+- `en-web-voice-readback-edit.png` — Voice · read-back, editing what was heard
+- `en-web-voice-language-picker.png` — Voice · language picker
+- `en-web-voice-ready.png` — Voice · ready
+- `en-web-voice-mic-permission.png` — Voice · mic permission
+- `en-web-voice-listening.png` — Voice · listening
+- `en-web-voice-understanding.png` — Voice · understanding
+- `en-web-voice-readback-confirm.png` — Voice · read-back, auto-save countdown
+- `en-web-voice-cancelled.png` — Voice · cancelled before saving
+- `en-web-voice-changed-meanwhile.png` — Voice · job changed, not saved
+- `en-web-voice-saved.png` — Voice · saved
+- `en-web-voice-check-amount.png` — Voice · saved, check the amount
+- `en-web-voice-no-amount.png` — Voice · saved, amount not clear
+- `en-web-voice-two-amounts.png` — Voice · two amounts heard
+- `en-web-voice-not-understood.png` — Voice · not understood
+- `en-web-voice-not-heard.png` — Voice · nothing heard
+- `en-web-voice-nothing-saved.png` — Voice · nothing to save
+- `en-web-voice-no-network.png` — Voice · no network
+- `en-web-voice-no-mic.png` — Voice · no microphone, type instead
+- `en-web-imran-home.png` — Home · solo
+- `en-web-imran-jobs.png` — Jobs · table
+- `en-web-imran-jobs-filter.png` — Jobs · filter
+- `en-web-imran-jobs-pending.png` — Jobs · pending only
+- `en-web-imran-jobs-nomatch.png` — Jobs · no match
+- `en-web-imran-jobs-expanded.png` — Jobs · customer expanded
+- `en-web-imran-job-paid.png` — Job · paid
+- `en-web-imran-job-open.png` — Job · open, money due
+- `en-web-imran-job-edit.png` — Job · edit amount
+- `en-web-imran-job-menu.png` — Job · more actions menu
+- `en-web-imran-job-paymenu.png` — Job · payment status menu
+- `en-web-imran-job-addpart.png` — Job · add a part
+- `en-web-imran-job-bill-ready.png` — Bill PDF · ready
+- `en-web-imran-job-profit.png` — Job · money and profit
+- `en-web-imran-job-gotpayment-dialog.png` — Job · got payment dialog
+- `en-web-imran-job-gotpayment.png` — Job · after payment received
+- `en-web-imran-send-bill.png` — Send bill · Bill tab
+- `en-web-imran-job-delete.png` — Job · delete confirmation
+- `en-web-imran-job-partpaid-ask.png` — Job · part paid, amount received
+- `en-web-imran-customer.png` — Customer · all paid
+- `en-web-imran-customer-owes.png` — Customer · money pending
+- `en-web-imran-hisaab.png` — Insights · hisaab
+- `en-web-imran-hisaab-reminder.png` — Insights · send reminder
+- `en-web-imran-ask.png` — Ask · empty
+- `en-web-imran-ask-answer.png` — Ask · answer, last month
+- `en-web-imran-ask-answer2.png` — Ask · answer, month by month
+- `en-web-imran-ask-owes.png` — Ask · could not answer
+- `en-web-imran-account-menu.png` — Account menu
+- `en-web-imran-language-menu.png` — Language menu
+- `en-web-imran-profile.png` — Profile
+- `en-web-imran-language-settings.png` — Language settings
+- `en-web-imran-mywork.png` — My work
+- `en-web-imran-public-page.png` — Public work page
+- `en-web-meena-home.png` — Home · manager
+- `en-web-meena-late.png` — Jobs table · late filter
+- `en-web-meena-parts.png` — Job cards · table, filtered to waiting for parts
+- `en-web-meena-team.png` — Team today
+- `en-web-meena-jobs-board.png` — Job cards · board
+- `en-web-meena-jobs-table.png` — Job cards · table
+- `en-web-meena-job-cost.png` — Job · cost request
+- `en-web-meena-say-no.png` — Cost request · say no, reason menu
+- `en-web-meena-job-approve.png` — Job · finished, to approve
+- `en-web-meena-hisaab.png` — Hisaab · shop
+- `en-web-meena-ask.png` — Ask
+- `en-web-meena-my-work.png` — My work · manager
+- `en-web-meena-customer.png` — Customer · manager
+- `en-web-meena-account-menu.png` — Account menu · manager
+- `en-web-raju-my-work.png` — My work
+- `en-web-raju-jobs.png` — Jobs
+- `en-web-raju-job.png` — Job · new
+- `en-web-raju-job-cost.png` — Job · waiting for parts (technician)
+- `en-web-raju-profile.png` — Profile
+- `en-web-raju-account-menu.png` — Account menu · technician
+- `en-web-passport.png` — Work Passport · public page
+- `en-web-passport-missing.png` — Work Passport · link not found
 
 ### Web · हिंदी
 
-- `hi-web-login.dc.html` — Web · Login with OTP error (P0) · हिं
-- `hi-web-signup.dc.html` — Web · Sign-up, step 3 of 3 (P1.9) · हिं
-- `hi-web-empty.dc.html` — Web · First run, no jobs yet (P1.9) · हिं
-- `hi-web-mic-permission.dc.html` — Web · Why the mic, before the browser asks (P0) · हिं
-- `hi-web-listening.dc.html` — Web · Listening in the side panel (P0) · हिं
-- `hi-web-voice-states.dc.html` — Web · Voice panel, every state · हिं
-- `hi-web-imran-jobs.dc.html` — Web · Jobs table, just saved (P0, P1.5) · हिं
-- `hi-web-imran-customer.dc.html` — Web · Customer page and history answer (P0, P1.2) · हिं
-- `hi-web-imran-menu.dc.html` — Web · Account menu, language, logout (P0) · हिं
-- `hi-web-imran-hisaab.dc.html` — Web · Hisaab dashboard (P1.10) · हिं
-- `hi-web-imran-ask.dc.html` — Web · Ask (P1.11) · हिं
-- `hi-web-raju-jobs.dc.html` — Web · Job cards table (P0) · हिं
-- `hi-web-raju-job141.dc.html` — Web · Job 141, timeline and money (P0, P1.2, P1.3, P1.6) · हिं
-- `hi-web-salim-history.dc.html` — Web · Vehicle history answer, Salim (P0) · हिं
-- `hi-web-raju-mywork.dc.html` — Web · My work (P1.8) · हिं
-- `hi-web-passport.dc.html` — Web · Public work page (P1.8, last) · हिं
-- `hi-web-meena-home.dc.html` — Web · Manager home (P1.3, P1.5, P1.6) · हिं
-- `hi-web-meena-cost.dc.html` — Web · Cost request, reasons for no (P1.6) · हिं
-- `hi-web-meena-board.dc.html` — Web · Board, new job by voice (P1.1) · हिं
-- `hi-web-meena-late.dc.html` — Web · Late list and spoken count (P1.3) · हिं
-- `hi-web-meena-hisaab.dc.html` — Web · Hisaab, shop (P1.10) · हिं
+- `hi-web-signup-teamcode.png` — Sign up · team code
+- `hi-web-signup-teamcode-wrong.png` — Sign up · wrong team code
+- `hi-web-login-code-loading.png` — Log in · getting the code
+- `hi-web-language.png` — Choose language
+- `hi-web-login.png` — Log in · number
+- `hi-web-login-code.png` — Log in · code
+- `hi-web-login-code-wrong.png` — Log in · wrong code
+- `hi-web-signup-name.png` — Sign up · name
+- `hi-web-signup-name-filled.png` — Sign up · name filled
+- `hi-web-signup-role.png` — Sign up · role (solo, manager, technician)
+- `hi-web-signup-number.png` — Sign up · mobile number
+- `hi-web-signup-code.png` — Sign up · code
+- `hi-web-new-technician-jobs.png` — Jobs · new technician joined a shop
+- `hi-web-new-manager-home.png` — Home · new manager, empty
+- `hi-web-new-manager-menu.png` — Account menu · new manager, team code to share
+- `hi-web-new-account-home.png` — Home · new account, empty
+- `hi-web-new-account-jobs.png` — Jobs · new account, empty
+- `hi-web-voice-handsfree-listening.png` — Voice · hands-free, listening for the wake word
+- `hi-web-voice-handsfree-wake.png` — Voice · hands-free, wake word heard
+- `hi-web-voice-handsfree-hearing.png` — Voice · hands-free, hearing the job
+- `hi-web-voice-handsfree-live-words.png` — Voice · hands-free, live words as you speak
+- `hi-web-voice-handsfree-reading.png` — Voice · hands-free, reading the fields
+- `hi-web-voice-handsfree-readback.png` — Voice · hands-free, read back with countdown
+- `hi-web-voice-handsfree-saved.png` — Voice · hands-free, saved
+- `hi-web-voice-readback-saving.png` — Voice · read-back, saving
+- `hi-web-voice-readback-cancelling.png` — Voice · read-back, cancelling
+- `hi-web-voice-language-heard.png` — Voice · language heard, switch chip
+- `hi-web-voice-readback-edit.png` — Voice · read-back, editing what was heard
+- `hi-web-voice-language-picker.png` — Voice · language picker
+- `hi-web-voice-ready.png` — Voice · ready
+- `hi-web-voice-mic-permission.png` — Voice · mic permission
+- `hi-web-voice-listening.png` — Voice · listening
+- `hi-web-voice-understanding.png` — Voice · understanding
+- `hi-web-voice-readback-confirm.png` — Voice · read-back, auto-save countdown
+- `hi-web-voice-cancelled.png` — Voice · cancelled before saving
+- `hi-web-voice-changed-meanwhile.png` — Voice · job changed, not saved
+- `hi-web-voice-saved.png` — Voice · saved
+- `hi-web-voice-check-amount.png` — Voice · saved, check the amount
+- `hi-web-voice-no-amount.png` — Voice · saved, amount not clear
+- `hi-web-voice-two-amounts.png` — Voice · two amounts heard
+- `hi-web-voice-not-understood.png` — Voice · not understood
+- `hi-web-voice-not-heard.png` — Voice · nothing heard
+- `hi-web-voice-nothing-saved.png` — Voice · nothing to save
+- `hi-web-voice-no-network.png` — Voice · no network
+- `hi-web-voice-no-mic.png` — Voice · no microphone, type instead
+- `hi-web-imran-home.png` — Home · solo
+- `hi-web-imran-jobs.png` — Jobs · table
+- `hi-web-imran-jobs-filter.png` — Jobs · filter
+- `hi-web-imran-jobs-pending.png` — Jobs · pending only
+- `hi-web-imran-jobs-nomatch.png` — Jobs · no match
+- `hi-web-imran-jobs-expanded.png` — Jobs · customer expanded
+- `hi-web-imran-job-paid.png` — Job · paid
+- `hi-web-imran-job-open.png` — Job · open, money due
+- `hi-web-imran-job-edit.png` — Job · edit amount
+- `hi-web-imran-job-menu.png` — Job · more actions menu
+- `hi-web-imran-job-paymenu.png` — Job · payment status menu
+- `hi-web-imran-job-addpart.png` — Job · add a part
+- `hi-web-imran-job-bill-ready.png` — Bill PDF · ready
+- `hi-web-imran-job-profit.png` — Job · money and profit
+- `hi-web-imran-job-gotpayment-dialog.png` — Job · got payment dialog
+- `hi-web-imran-job-gotpayment.png` — Job · after payment received
+- `hi-web-imran-send-bill.png` — Send bill · Bill tab
+- `hi-web-imran-job-delete.png` — Job · delete confirmation
+- `hi-web-imran-job-partpaid-ask.png` — Job · part paid, amount received
+- `hi-web-imran-customer.png` — Customer · all paid
+- `hi-web-imran-customer-owes.png` — Customer · money pending
+- `hi-web-imran-hisaab.png` — Insights · hisaab
+- `hi-web-imran-hisaab-reminder.png` — Insights · send reminder
+- `hi-web-imran-ask.png` — Ask · empty
+- `hi-web-imran-ask-answer.png` — Ask · answer, last month
+- `hi-web-imran-ask-answer2.png` — Ask · answer, month by month
+- `hi-web-imran-ask-owes.png` — Ask · could not answer
+- `hi-web-imran-account-menu.png` — Account menu
+- `hi-web-imran-language-menu.png` — Language menu
+- `hi-web-imran-profile.png` — Profile
+- `hi-web-imran-language-settings.png` — Language settings
+- `hi-web-imran-mywork.png` — My work
+- `hi-web-imran-public-page.png` — Public work page
+- `hi-web-meena-home.png` — Home · manager
+- `hi-web-meena-late.png` — Jobs table · late filter
+- `hi-web-meena-parts.png` — Job cards · table, filtered to waiting for parts
+- `hi-web-meena-team.png` — Team today
+- `hi-web-meena-jobs-board.png` — Job cards · board
+- `hi-web-meena-jobs-table.png` — Job cards · table
+- `hi-web-meena-job-cost.png` — Job · cost request
+- `hi-web-meena-say-no.png` — Cost request · say no, reason menu
+- `hi-web-meena-job-approve.png` — Job · finished, to approve
+- `hi-web-meena-hisaab.png` — Hisaab · shop
+- `hi-web-meena-ask.png` — Ask
+- `hi-web-meena-my-work.png` — My work · manager
+- `hi-web-meena-customer.png` — Customer · manager
+- `hi-web-meena-account-menu.png` — Account menu · manager
+- `hi-web-raju-my-work.png` — My work
+- `hi-web-raju-jobs.png` — Jobs
+- `hi-web-raju-job.png` — Job · new
+- `hi-web-raju-job-cost.png` — Job · waiting for parts (technician)
+- `hi-web-raju-profile.png` — Profile
+- `hi-web-raju-account-menu.png` — Account menu · technician
+- `hi-web-passport.png` — Work Passport · public page
+- `hi-web-passport-missing.png` — Work Passport · link not found
 
 ### Other files
 
-- `canvas.json` — the canvas: its pages, where each artboard sits, its notes and shapes
-- `ds/tessera/tokens.json`
-- `_runtime/` — what runs the pages in a browser; not part of the design
-
-## Viewing
-
-To view a page, start a local web server in this folder (for example `python3 -m http.server`), then open an artboard’s `.dc.html` file through it. Opening the file directly may not work, because some browsers block its scripts.
-
-## Left out of this export
-
-The export never includes hidden files (files whose names start with a dot) or
-files the editor keeps for its own use.
+- `canvas.json` — the canvas: its pages, where each screen sits and the row titles
+- `ds/tessera/tokens.json` — design tokens
