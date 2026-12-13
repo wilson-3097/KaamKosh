@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "@/components/ts/Icon.jsx";
 import { money } from "@/lib/format.js";
 import type { Ask, Community, Offer, Person, Profile, Rate } from "./types.ts";
 import { type useActions, useProfile, useTx } from "./useCommunity.ts";
@@ -13,15 +14,51 @@ const digits = (phone: string) => phone.replace(/\D/g, "").slice(-10);
 function CallLink({ who, label }: { who: Person; label: string }) {
   if (!who.phone) return null;
   return (
-    <a className="kk-cm-btn" data-quiet href={`tel:+91${digits(who.phone)}`}>
+    <a className="kk-cm-btn" data-tint href={`tel:+91${digits(who.phone)}`}>
+      <Ic name="message-circle" size={18} />
       {label}
     </a>
   );
 }
 
-function Pill({ tone, children }: { tone?: "good" | "warn"; children: string }) {
+const Ic = ({ name, size = 20, w = 2 }: { name: string; size?: number; w?: number }) => (
+  <Icon name={name} size={size} strokeWidth={w} style={undefined} />
+);
+
+/** The 40 px tile at the left of a row. */
+function Tile({ icon, tone, children }: { icon?: string; tone?: "warn"; children?: string }) {
+  return (
+    <span className="kk-cm-ti" data-tone={tone} aria-hidden="true">
+      {icon ? <Ic name={icon} /> : children}
+    </span>
+  );
+}
+
+/** Section title with a count chip. */
+function Hd({ title, n, children }: { title: string; n?: number; children?: React.ReactNode }) {
+  return (
+    <div className="kk-cm-hd">
+      <span className="kk-cm-hdt">
+        <span>{title}</span>
+        {n !== undefined ? <span className="kk-cm-count">{n}</span> : null}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Pill({
+  tone,
+  icon,
+  children,
+}: {
+  tone?: "good" | "warn";
+  icon?: string;
+  children: string;
+}) {
   return (
     <span className="kk-cm-pill" data-tone={tone}>
+      {icon ? <Ic name={icon} size={14} w={2.25} /> : null}
       {children}
     </span>
   );
@@ -101,6 +138,7 @@ function OpenOffer({ o, acts }: { o: Offer; acts: Acts }) {
   const t = useTx();
   return (
     <div className="kk-cm-row">
+      <Tile icon="wrench" />
       <span className="kk-cm-main">
         <b>{o.text}</b>
         <span className="kk-cm-small">{`${o.area}, ${o.day}, ${o.by.name}, ${o.trade}`}</span>
@@ -110,7 +148,9 @@ function OpenOffer({ o, acts }: { o: Offer; acts: Acts }) {
       </span>
       {o.taken_by_me ? (
         <>
-          <Pill tone="good">{t("cm.work.took")}</Pill>
+          <Pill tone="good" icon="check">
+            {t("cm.work.took")}
+          </Pill>
           <span className="kk-cm-wide">
             <CallLink who={o.by} label={t("cm.callName", { name: o.by.name })} />
           </span>
@@ -139,17 +179,17 @@ export function Work({ data, acts }: Props) {
   if (picking) {
     return (
       <section className="kk-cm-card" aria-label={t("cm.sec.work")}>
-        <div className="kk-cm-hd">
-          <span>{t("cm.work.pick")}</span>
+        <Hd title={t("cm.work.pick")}>
           <button type="button" className="kk-cm-btn" data-quiet onClick={() => setPicking(false)}>
             {t("cm.back")}
           </button>
-        </div>
+        </Hd>
         {data.my_open_jobs.length === 0 ? (
           <p className="kk-cm-small">{t("cm.work.noJobs")}</p>
         ) : null}
         {data.my_open_jobs.map((j) => (
           <div className="kk-cm-row" key={j.job_id}>
+            <Tile icon="wrench" />
             <span className="kk-cm-main">
               <b>{j.work}</b>
               <span className="kk-cm-small">{j.customer}</span>
@@ -205,17 +245,16 @@ export function Work({ data, acts }: Props) {
       </section>
       {took.length > 0 ? (
         <section className="kk-cm-card">
-          <div className="kk-cm-hd">{t("cm.work.tookTitle")}</div>
+          <Hd title={t("cm.work.tookTitle")} n={took.length} />
           {took.map((o) => (
             <OpenOffer key={o.id} o={o} acts={acts} />
           ))}
         </section>
       ) : null}
       <section className="kk-cm-card">
-        <div className="kk-cm-hd">
-          <span>{t("cm.work.open")}</span>
+        <Hd title={t("cm.work.open")} n={open.length}>
           <Pill>{me.trade}</Pill>
-        </div>
+        </Hd>
         {open.length === 0 ? <p className="kk-cm-small">{t("cm.work.noneOpen")}</p> : null}
         {open.map((o) => (
           <OpenOffer key={o.id} o={o} acts={acts} />
@@ -223,16 +262,19 @@ export function Work({ data, acts }: Props) {
       </section>
       {data.my_offers.length > 0 ? (
         <section className="kk-cm-card">
-          <div className="kk-cm-hd">{t("cm.work.mine")}</div>
+          <Hd title={t("cm.work.mine")} n={data.my_offers.length} />
           {data.my_offers.map((o) => (
             <div className="kk-cm-row" key={o.id}>
+              <Tile icon="wrench" />
               <span className="kk-cm-main">
                 <b>{o.text}</b>
                 {o.customer ? <span className="kk-cm-small">{o.customer}</span> : null}
               </span>
               {o.status === "taken" && o.taker ? (
                 <>
-                  <Pill tone="good">{t("cm.work.takenBy", { name: o.taker.name })}</Pill>
+                  <Pill tone="good" icon="check">
+                    {t("cm.work.takenBy", { name: o.taker.name })}
+                  </Pill>
                   <span className="kk-cm-wide">
                     <CallLink who={o.taker} label={t("cm.callName", { name: o.taker.name })} />
                   </span>
@@ -270,12 +312,11 @@ function PostForm({ ask, acts, onDone }: { ask: boolean; acts: Acts; onDone: () 
         submit();
       }}
     >
-      <div className="kk-cm-hd">
-        <span>{t(ask ? "cm.parts.ask" : "cm.parts.list")}</span>
+      <Hd title={t(ask ? "cm.parts.ask" : "cm.parts.list")}>
         <button type="button" className="kk-cm-btn" data-quiet onClick={onDone}>
           {t("cm.back")}
         </button>
-      </div>
+      </Hd>
       <input
         className="kk-cm-input"
         value={text}
@@ -321,17 +362,22 @@ function AskRow({ a, acts }: { a: Ask; acts: Acts }) {
       <Pill>{t("cm.work.waiting")}</Pill>
     );
   } else if (a.i_have) {
-    action = <Pill tone="good">{t("cm.parts.youHave")}</Pill>;
+    action = (
+      <Pill tone="good" icon="check">
+        {t("cm.parts.youHave")}
+      </Pill>
+    );
   }
   return (
     <div className="kk-cm-row">
+      <Tile icon="search" tone="warn" />
       <span className="kk-cm-main">
-        <span>{`“${a.text}”`}</span>
+        <b>{`“${a.text}”`}</b>
         <span className="kk-cm-small">
           {[a.by.name, ...a.have.map((p) => t("cm.parts.hasIt", { name: p.name }))].join(", ")}
         </span>
       </span>
-      {action}
+      <span className="kk-cm-wide">{action}</span>
     </div>
   );
 }
@@ -347,29 +393,33 @@ export function Parts({ data, acts }: Props) {
   const asks = data.asks.filter((a) => hit(a.text));
   return (
     <>
-      <input
-        className="kk-cm-input"
-        type="search"
-        value={q}
-        aria-label={t("cm.parts.search")}
-        placeholder={t("cm.parts.search")}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <div className="kk-cm-search">
+        <Ic name="search" />
+        <input
+          className="kk-cm-input"
+          type="search"
+          value={q}
+          aria-label={t("cm.parts.search")}
+          placeholder={t("cm.parts.search")}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
       <section className="kk-cm-card" aria-label={t("cm.parts.near")}>
-        <div className="kk-cm-hd">
-          <span>{t("cm.parts.near")}</span>
-          <button type="button" className="kk-cm-btn" data-quiet onClick={() => setForm("list")}>
+        <Hd title={t("cm.parts.near")} n={parts.length}>
+          <button type="button" className="kk-cm-btn" data-tint onClick={() => setForm("list")}>
+            <Ic name="plus" size={18} />
             {t("cm.parts.list")}
           </button>
-        </div>
+        </Hd>
         {parts.length === 0 ? <p className="kk-cm-small">{t("cm.parts.none")}</p> : null}
         {parts.map((p) => (
           <div className="kk-cm-row" key={p.id}>
+            <Tile icon="package" />
             <span className="kk-cm-main">
               <b>{p.text}</b>
               <span className="kk-cm-small">{`${p.by.name}, ${p.by.area}`}</span>
             </span>
-            {p.price_text ? <b className="kk-cm-num">{p.price_text}</b> : null}
+            {p.price_text ? <b className="kk-cm-num kk-cm-price">{p.price_text}</b> : null}
             {p.mine ? (
               <span className="kk-cm-small">{t("cm.parts.yours")}</span>
             ) : (
@@ -381,12 +431,12 @@ export function Parts({ data, acts }: Props) {
         ))}
       </section>
       <section className="kk-cm-card" aria-label={t("cm.parts.asks")}>
-        <div className="kk-cm-hd">
-          <span>{t("cm.parts.asks")}</span>
-          <button type="button" className="kk-cm-btn" data-quiet onClick={() => setForm("ask")}>
+        <Hd title={t("cm.parts.asks")} n={asks.length}>
+          <button type="button" className="kk-cm-btn" data-tint onClick={() => setForm("ask")}>
+            <Ic name="plus" size={18} />
             {t("cm.parts.ask")}
           </button>
-        </div>
+        </Hd>
         {asks.map((a) => (
           <AskRow key={a.id} a={a} acts={acts} />
         ))}
@@ -473,15 +523,12 @@ export function People({ data, acts }: Props) {
       <section className="kk-cm-card" aria-label={t("cm.sec.people")}>
         {data.people.map((p) => (
           <div className="kk-cm-row" key={p.user_id}>
-            <button
-              type="button"
-              className="kk-cm-chip"
-              style={{ flex: "1 1 140px", textAlign: "start", border: 0, padding: 0 }}
-              onClick={() => setOpen(p.user_id)}
-            >
-              <b>{p.name}</b>
-              <br />
-              <span className="kk-cm-small">{`${p.trade}, ${p.area}`}</span>
+            <button type="button" className="kk-cm-who" onClick={() => setOpen(p.user_id)}>
+              <Tile>{p.name.trim().charAt(0).toUpperCase()}</Tile>
+              <span className="kk-cm-main">
+                <b>{p.name}</b>
+                <span className="kk-cm-small">{`${p.trade}, ${p.area}`}</span>
+              </span>
             </button>
             <Pill tone={p.free ? "good" : undefined}>
               {t(p.free ? "cm.people.free" : "cm.people.busy")}

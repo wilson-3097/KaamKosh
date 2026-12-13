@@ -66,8 +66,13 @@ function show({ lang = "en", entry = "/ask", strict = false } = {}) {
 }
 
 // what was asked before this visit sits in a left pane behind "Earlier questions"; a tap adds a question and its answer
+// (the newest 4 questions are already in the thread, so with 4 or fewer there is nothing to open)
 const openEarlier = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: /Earlier questions|पहले के सवाल/ }));
+  const hidden = { name: /Earlier questions|पहले के सवाल/ };
+  await waitFor(() => expect(parts().length || screen.queryByRole("button", hidden)).toBeTruthy());
+  const toggle = screen.queryByRole("button", hidden);
+  if (!toggle) return;
+  fireEvent.click(toggle);
   const pane = await screen.findByRole("navigation", {
     name: /Hide earlier questions|पहले के सवाल छिपाएँ/,
   });
@@ -185,21 +190,31 @@ describe("WebAsk", () => {
     for (const [i, node] of answers.entries()) expect(node.textContent).toContain(said[i]);
   });
 
-  it("opens clean: earlier questions wait in a closed left pane; a tap adds one with its answer", async () => {
-    vi.spyOn(api, "chat").mockResolvedValue({ messages: MESSAGES.slice(0, 4) });
+  it("opens on the last 4 questions with answers; older ones wait in a closed left pane", async () => {
+    const six = Array.from({ length: 6 }, (_, i) => [
+      { id: 2 * i + 1, role: "user", text: `q${i + 1}`, reply: null, result: null, at: "x" },
+      {
+        id: 2 * i + 2,
+        role: "app",
+        text: "t",
+        reply: { en: `a${i + 1}`, hi: "x" },
+        result: null,
+        at: "x",
+      },
+    ]).flat();
+    vi.spyOn(api, "chat").mockResolvedValue({ messages: six });
     show();
     const button = await screen.findByRole("button", { name: "Earlier questions (2)" });
-    expect(parts()).toHaveLength(0);
-    expect(screen.queryByRole("navigation", { name: "Hide earlier questions" })).toBeNull();
-    expect(screen.getByText("Ask about your work and money")).toBeTruthy();
+    expect(parts()).toHaveLength(8);
+    expect(parts()[0].textContent).toContain("q3");
+    expect(screen.queryByText("q2")).toBeNull();
     fireEvent.click(button);
     const pane = screen.getByRole("navigation", { name: "Hide earlier questions" });
-    expect(parts()).toHaveLength(0);
-    fireEvent.click(within(pane).getByRole("button", { name: "kis kaam se" }));
-    expect(parts()).toHaveLength(2);
-    expect(screen.getByText("Wiring earned the most.")).toBeTruthy();
-    fireEvent.click(within(pane).getByRole("button", { name: "kis kaam se" }));
-    expect(parts()).toHaveLength(0);
+    expect(parts()).toHaveLength(8);
+    fireEvent.click(within(pane).getByRole("button", { name: "q2" }));
+    expect(parts()).toHaveLength(10);
+    fireEvent.click(within(pane).getByRole("button", { name: "q2" }));
+    expect(parts()).toHaveLength(8);
   });
 
   it("an empty ask shows four example cards for the person's kind, and a tap asks it", async () => {
@@ -258,8 +273,8 @@ describe("WebAsk", () => {
     expect(within(card).getByText("Best day")).toBeTruthy();
     expect(within(card).getByText("Parts cost")).toBeTruthy();
     expect(within(card).getByText("₹3,800")).toBeTruthy();
-    // earlier answers carry no chips: the newest one does
-    expect(within(card).queryByText("Who owes me")).toBeNull();
+    // the newest answer carries the follow-up chips
+    expect(within(card).getByText("Who owes me")).toBeTruthy();
     expect(spy).not.toHaveBeenCalled();
   });
 

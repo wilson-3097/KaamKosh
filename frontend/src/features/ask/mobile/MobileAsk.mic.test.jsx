@@ -145,7 +145,6 @@ describe("MobileAsk mic", () => {
         </LanguageProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Earlier questions/ }));
     for (const word of ["Received", "Pending", "No payment noted"]) {
       expect(await screen.findByText(word)).toBeTruthy();
     }
