@@ -7,6 +7,7 @@ import { isOwed, owedOf } from "@/data/derive.js";
 import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { money } from "@/lib/format.js";
+import { useTween } from "@/lib/motion.ts";
 import { type Job, type Need, needsOf, type SoloHome } from "./soloShared.tsx";
 
 const CARD: CSSProperties = {
@@ -108,6 +109,7 @@ export function StatTiles({ home }: { home: SoloHome }) {
   const t = useT();
   const { total, month, openCount } = home;
   const earned = month ? month.earned.value : null;
+  const rolled = useTween(total ?? 0);
   return (
     <section data-part="stats" aria-label={t("rd.home.stats", undefined)}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
@@ -116,7 +118,7 @@ export function StatTiles({ home }: { home: SoloHome }) {
           icon="wallet"
           tone="warn"
           label={t("rd.home.collect", undefined)}
-          value={fig(total)}
+          value={fig(typeof total === "number" ? rolled : total)}
         />
         <Stat
           to="/hisaab"

@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api";
 import { loadFailedKey } from "@/api/errors.js";
-import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { MButton } from "@/components/ts/m/MButton.jsx";
 import { MErrorLine } from "@/components/ts/m/MField.jsx";
 import { MIconButton } from "@/components/ts/m/MIconButton.jsx";
@@ -365,9 +364,9 @@ export default function MobileShopJob() {
       overlay={overlay}
     >
       {detail ? null : (
-        <MBackLink to={fromHome ? "/home" : "/jobs"}>
+        <BackLink to={fromHome ? "/home" : "/jobs"}>
           {t(fromHome ? "nav.home" : "m.shop.back.jobs")}
-        </MBackLink>
+        </BackLink>
       )}
       {content}
     </MobileShell>

@@ -13,7 +13,7 @@ const MENU = {
   padding: "8px",
   background: "var(--surface)",
   border: "1px solid var(--line)",
-  borderRadius: "12px",
+  borderRadius: "14px",
   boxShadow: "var(--shadow-md)",
   display: "flex",
   flexDirection: "column",

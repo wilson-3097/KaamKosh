@@ -1,5 +1,6 @@
 // The phone's job page body in the redesign: the hero (still due, paid bar, actions), where the money goes, work and
 // parts, then the fields that edit the job. The web page keeps JobMain; this reuses its pieces (edit hook, fields, patches).
+
 import { type CSSProperties, type ReactNode, useContext, useMemo, useState } from "react";
 import { api } from "@/api";
 import { Icon } from "@/components/ts/Icon.jsx";
@@ -36,6 +37,7 @@ import { VoiceContext } from "@/features/voice/VoiceProvider.jsx";
 import { pickField, pickLine, useLang, useT } from "@/i18n/index.jsx";
 import { billTable } from "@/lib/breakdown.js";
 import { money, shortDate } from "@/lib/format.js";
+import { useTween } from "@/lib/motion.ts";
 import { HoldDelete } from "./HoldDelete.tsx";
 import { PayAsk } from "./PayAsk.tsx";
 import { ProfitView } from "./ProfitView.tsx";
@@ -157,6 +159,8 @@ export default function MobileJobMain({
   } | null>(null);
   const clock = useMemo(() => now ?? new Date(), [now]);
   const m = jobMoney(job);
+  const leftShown = useTween(m.left);
+  const paidShown = useTween(m.paid);
   const facts = factsOf(detail, lang);
   const steps = useMemo(() => railSteps(detail, { t, lang, viewer }), [detail, t, lang, viewer]);
   const who = pickField(lang, job, "customer") || t("reply.noCustomer");
@@ -298,7 +302,7 @@ export default function MobileJobMain({
     : !m.billed
       ? t("rd.job.noBill")
       : m.left > 0
-        ? money(m.left)
+        ? money(leftShown)
         : t("rd.job.paidFull");
   const bigLabel = !heroMoney
     ? undefined
@@ -324,7 +328,7 @@ export default function MobileJobMain({
           paid={m.paid}
           bill={m.total}
           labels={{
-            paid: `${t("rd.b.tilePaid")} ${money(m.paid)}`,
+            paid: `${t("rd.b.tilePaid")} ${money(paidShown)}`,
             bill: `${t("rd.b.tileBill")} ${money(m.total)}`,
           }}
         />

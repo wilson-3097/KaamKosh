@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI craft proposals</title>
+<style>
+:root{--bg:#f2f5f1;--card:#fff;--ink:#14201a;--mute:#5d6b63;--line:rgba(20,32,26,.12);--acc:#2f7d5b;--warn:#a8650c}
+*{box-sizing:border-box}html,body{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:28px 16px 60px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 10px}
+p{margin:0;color:var(--mute)}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 1px 0 var(--line)}
+td,th{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:14.5px}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child{width:34px;color:var(--mute);font-variant-numeric:tabular-nums}
+b{font-weight:650}.r{color:var(--warn);font-size:13px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+figure{margin:0;background:var(--card);border-radius:14px;padding:8px;border:1px solid var(--line)}
+img{width:100%;display:block;border-radius:8px}figcaption{font-size:13px;color:var(--mute);padding:6px 4px 2px}
+.demo{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+.btn{font:inherit;font-weight:650;border:0;border-radius:999px;padding:13px 22px;background:var(--ink);color:#fff;cursor:pointer}
+.btn.b{transition:transform 100ms cubic-bezier(.2,.8,.2,1)}.btn.b:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.btn.b{transition:none}.btn.b:active{transform:none}}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style><main>
+<h1>UI craft proposals</h1>
+<p>From a review of every screen, 3 roles, web and phone. Small CSS changes only. Nothing built yet.</p>
+
+<h2>Batch A: before 2 pm (reply "approve A", or list numbers)</h2>
+<table><tr><th>#</th><th>Where</th><th>Now</th><th>Change</th></tr>
+<tr><td>1</td><td>Every button and link</td><td>No press feedback at all</td><td>Shrinks to 97% while pressed, 100 ms <span class="r">global: tap through each role after</span></td></tr>
+<tr><td>2</td><td>Home "Remind", job "See full"</td><td>Shown in Arial, not the app font</td><td>Use the app font</td></tr>
+<tr><td>3</td><td>Opening a job on phone</td><td>Grey flash, then the back link changes style</td><td>Same back link; skeleton only if load is slow</td></tr>
+<tr><td>4</td><td>Jobs list</td><td>Cards rise in for 520 ms on every visit</td><td>260 ms</td></tr>
+<tr><td>5</td><td>Web job details</td><td>Empty hole under the Status card</td><td>Status card stretches to match Money card</td></tr>
+<tr><td>6</td><td>All text on Mac</td><td>Looks heavy, worst on dark voice screen</td><td>Antialiased text</td></tr>
+<tr><td>7</td><td>Phone back links and titles</td><td>Two styles (grey 15 px, green 16 px)</td><td>One style: green, 16 px</td></tr>
+<tr><td>9</td><td>Home "Needs you", Ask chips</td><td>Row cut mid-card</td><td>Soft fade at the edge</td></tr>
+<tr><td>12</td><td>Money on job cards, Pending</td><td>Digits not aligned</td><td>Tabular digits</td></tr>
+<tr><td>13</td><td>Ask chips</td><td>Heavy card shadow on small chips</td><td>Border only</td></tr>
+</table>
+
+<h2>Press feel (item 1): try it</h2>
+<div class="demo"><button class="btn">Now</button><button class="btn b">Proposed</button></div>
+
+<h2>Phone Home (items 1, 2)</h2>
+<div class="pair"><figure><img src="craft-shots/m-before-home.png" alt="Home before"><figcaption>Before</figcaption></figure><figure><img src="craft-shots/m-after-home.png" alt="Home after"><figcaption>After</figcaption></figure></div>
+
+<h2>Web job details (item 5)</h2>
+<div class="pair"><figure><img src="craft-shots/w-before-job3.png" alt="Job before"><figcaption>Before</figcaption></figure><figure><img src="craft-shots/w-after-job3.png" alt="Job after"><figcaption>After</figcaption></figure></div>
+
+<h2>Batch B: only if time is left (medium risk)</h2>
+<table><tr><th>#</th><th>Where</th><th>Change</th></tr>
+<tr><td>8</td><td>Menus (avatar, filter, more actions, status)</td><td>One open animation from the button, one radius</td></tr>
+<tr><td>10</td><td>Web Jobs side cards</td><td>Same radius as the table</td></tr>
+<tr><td>11</td><td>Web job header icon buttons</td><td>Same size and shape</td></tr>
+<tr><td>14</td><td>Pending screen on phone</td><td>New card style, to match Home and Jobs</td></tr>
+<tr><td>B</td><td>Money totals</td><td>Roll to the new value, not jump</td></tr>
+<tr><td>C</td><td>Mark received on Pending</td><td>Drawn tick, haptic, row slides out</td></tr>
+</table>
+
+<h2>Not today</h2>
+<p>Voice screen timing, page cross-fades, Insights load shift: all touch demo-critical paths.</p>
+</main></html>

@@ -78,7 +78,7 @@ export function Popover({
       role="dialog"
       aria-modal={role === "dialog" ? "false" : undefined}
       data-part="popover"
-      className="kk-fade-in"
+      className="kk-pop"
       {...divProps}
     >
       {children}

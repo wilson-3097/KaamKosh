@@ -121,7 +121,12 @@ const METER = {
   background: "oklch(0.25 0.01 180 / 0.09)",
   overflow: "hidden",
 } as const;
-const LINE = { fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap" } as const;
+const LINE = {
+  fontSize: "12px",
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  fontVariantNumeric: "tabular-nums",
+} as const;
 const AMOUNT = { fontSize: "15px", fontWeight: 800, fontVariantNumeric: "tabular-nums" } as const;
 const FOOT = {
   ...KID,

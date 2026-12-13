@@ -309,11 +309,28 @@ body {
   font-family: var(--font-sans);
   color: var(--ink);
   overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 button,
 a,
 [role="button"] {
   touch-action: manipulation;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(a, button, [role="button"]) {
+    transition: transform 100ms var(--ease-out);
+  }
+  :where(a, button, [role="button"]):not(:disabled):not(.kk-disabled):not(.kk-jcard a):active {
+    transform: scale(0.97);
+  }
 }
 
 /* A drawn link or div that must be a button. */
@@ -442,6 +459,21 @@ button:disabled {
 }
 .kk-fade-in {
   animation: kk-fade-in var(--dur-base) var(--ease-out);
+}
+@keyframes kk-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+.kk-pop {
+  animation: kk-pop 140ms var(--ease-out) both;
+  transform-origin: top right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk-pop {
+    animation: none;
+  }
 }
 .kk-dot {
   animation: kk-dot 1.2s ease-in-out infinite;
@@ -645,7 +677,7 @@ html[data-still] *::after {
 
 /* Entry choreography: rise 8px and fade, 40ms stagger by --i, max 5. Backwards fill keeps hover transforms working. */
 .rise {
-  animation: rise 320ms cubic-bezier(0.22, 1, 0.36, 1) calc(min(var(--i, 0), 5) * 40ms) backwards;
+  animation: rise 200ms cubic-bezier(0.22, 1, 0.36, 1) calc(min(var(--i, 0), 3) * 20ms) backwards;
 }
 @keyframes rise {
   from {

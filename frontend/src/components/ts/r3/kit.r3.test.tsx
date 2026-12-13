@@ -69,10 +69,10 @@ describe("small parts", () => {
 });
 
 describe("motion", () => {
-  it("riseStyle staggers by 40ms, max 5, and is empty under reduced motion", () => {
+  it("riseStyle staggers by 20ms, max 3, and is empty under reduced motion", () => {
     reduceMotion(false);
-    expect(riseStyle(2).animation).toContain("80ms");
-    expect(riseStyle(9).animation).toContain("200ms");
+    expect(riseStyle(2).animation).toContain("40ms");
+    expect(riseStyle(9).animation).toContain("60ms");
     reduceMotion(true);
     expect(prefersReducedMotion()).toBe(true);
     expect(riseStyle(2)).toEqual({});

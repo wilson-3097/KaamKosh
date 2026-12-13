@@ -6,7 +6,9 @@ const PAGE_24 = {
   margin: "0",
   fontSize: "24px",
   lineHeight: "1.3",
-  fontWeight: "600",
+  fontWeight: "800",
+  fontFamily: "var(--font-display)",
+  letterSpacing: "-0.02em",
   color: "var(--ink)",
 };
 // en-imran-jobs "Jobs", en-meena-home "Home" (h1 of a root page).

@@ -10,10 +10,10 @@ const BACK = {
   height: "44px",
   margin: "-10px 0 -8px -6px",
   paddingRight: "8px",
-  color: "var(--ink-muted)",
+  color: "var(--neem)",
   textDecoration: "none",
-  fontSize: "15px",
-  fontWeight: "500",
+  fontSize: "16px",
+  fontWeight: "600",
 };
 
 /** MBackLink({ to, state, children }): a router Link with the 22px chevron and the label. */

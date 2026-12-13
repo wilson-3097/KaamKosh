@@ -68,6 +68,8 @@ const EMPTY_LINE = {
 const PENDING_TOP = { display: "flex", alignItems: "flex-start", gap: "12px" };
 const PENDING_NAME = { fontSize: "17px", fontWeight: "600" };
 const PENDING_LINE = { fontSize: "15px", color: "var(--ink-muted)" };
+const PENDING_CARD = { borderRadius: "var(--r-card)", border: "1px solid var(--line-a)" };
+const PENDING_BTN = { borderRadius: "var(--r-card-inner)" };
 // Mark received is the card's one action; Remind is an icon beside it.
 const PENDING_ACTIONS = { display: "flex", alignItems: "center", gap: "8px" };
 const ICON_48 = {
@@ -76,13 +78,18 @@ const ICON_48 = {
   margin: "0",
   flex: "none",
   boxSizing: "border-box",
-  border: "1px solid var(--line)",
-  borderRadius: "8px",
+  border: "1px solid var(--line-a)",
+  borderRadius: "var(--r-card-inner)",
 };
 
 // Not drawn: three still blocks in the place of a list that is loading (10.18).
 const BLOCKS = { display: "flex", flexDirection: "column", gap: "12px" };
-const BLOCK = { height: "112px", borderRadius: "8px", background: "var(--surface-subtle)" };
+const BLOCK = {
+  height: "112px",
+  borderRadius: "8px",
+  background: "var(--surface-subtle)",
+  animation: "kk-fade-in 160ms var(--ease-out) 150ms backwards", // no flash on a fast load
+};
 // Not drawn: the failed list (10.18) and the quiet line of an empty list.
 const FAILED = { display: "flex", flexDirection: "column", gap: "12px" };
 const QUIET = { margin: "0", fontSize: "16px", color: "var(--ink-muted)" };
@@ -165,7 +172,7 @@ export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid, o
   const t = useT();
   const pick = usePick();
   return (
-    <MCard pad="16" gap="12" data-job={job.id}>
+    <MCard pad="16" gap="12" data-job={job.id} style={PENDING_CARD}>
       <div style={PENDING_TOP}>
         <div style={ROW_TEXT}>
           <span style={PENDING_NAME}>{title}</span>
@@ -180,6 +187,7 @@ export function PendingJobCard({ job, title, dateText, busy, disabled, onPaid, o
           size="48"
           icon="check"
           flex
+          style={PENDING_BTN}
           busy={busy}
           disabled={disabled}
           onClick={() => onPaid(job.id)}

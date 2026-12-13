@@ -12,7 +12,7 @@ import { useRowOpen } from "./useRowOpen.ts";
 const FRAME = {
   overflowX: "auto",
   border: "1px solid var(--line)",
-  borderRadius: "12px",
+  borderRadius: "20px",
   background: "var(--surface)",
 };
 const TABLE = { width: "100%", borderCollapse: "collapse", fontFamily: "inherit" };

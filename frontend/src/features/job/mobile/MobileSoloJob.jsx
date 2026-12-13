@@ -1,7 +1,6 @@
 // /jobs/:id for a solo worker on a phone: the job details (money tiles, stamp, the timeline as one card, work area).
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { MBackLink } from "@/components/ts/m/MBackLink.jsx";
 import { BackLink } from "@/components/ts/m/redesign/index.ts";
 import { useCustomer, useJob } from "@/data/queries.js";
 import BillSheet from "@/features/bill/mobile/BillSheet.jsx";
@@ -40,7 +39,7 @@ export default function MobileSoloJob() {
   if (!detail) {
     return (
       <MobileShell body={BODY} footer={dock}>
-        <MBackLink to="/jobs">{t("nav.jobs")}</MBackLink>
+        <BackLink to="/jobs">{t("nav.jobs")}</BackLink>
         {query.isError ? (
           <LoadFailed error={query.error} onRetry={() => query.refetch()} />
         ) : (

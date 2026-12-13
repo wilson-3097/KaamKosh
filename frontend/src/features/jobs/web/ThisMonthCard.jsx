@@ -29,7 +29,7 @@ export default function ThisMonthCard() {
     body = <LoadingBlock height={56} />;
   }
   return (
-    <WCard pad="20px" gap="10px">
+    <WCard pad="20px" gap="10px" style={{ borderRadius: "20px" }}>
       <WCardHead title={t("w.solo.month.title")} />
       {body}
     </WCard>

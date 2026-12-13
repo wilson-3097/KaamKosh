@@ -21,6 +21,7 @@ import { useVoice } from "@/features/voice/VoiceProvider.jsx";
 import { useLang, useT } from "@/i18n/index.jsx";
 import MobileShell from "@/layouts/MobileShell.jsx";
 import { jobsCount, money, weekdayDate } from "@/lib/format.js";
+import { useTween } from "@/lib/motion.ts";
 
 const BODY = { padding: "16px", gap: "12px" };
 // en-imran-pending: the big total and "from 2 jobs".
@@ -35,6 +36,7 @@ export default function MobilePending() {
   const query = useJobs();
   const jobs = query.data?.jobs;
   const pending = pendingOf(jobs ?? []);
+  const totalShown = useTween(pending.total ?? 0);
   const team = useIsTeam();
   const [remindId, setRemindId] = useState(null);
 
@@ -64,7 +66,7 @@ export default function MobilePending() {
     content = (
       <>
         <div style={TOTAL_ROW}>
-          <MetricLg>{money(pending.total)}</MetricLg>
+          <MetricLg tabular>{money(totalShown)}</MetricLg>
           <span style={TOTAL_NOTE}>
             {t("m.solo.fromJobs", { count: jobsCount(lang, pending.count) })}
           </span>

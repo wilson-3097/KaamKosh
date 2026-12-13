@@ -157,9 +157,9 @@
   outline-offset: 2px;
 }
 .jd-ic {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: #fff;
   display: grid;
@@ -877,7 +877,12 @@
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(16, 18, 18, 0.16);
   z-index: 1000;
-  animation: jd-rise 0.15s both;
+  animation: kk-pop 140ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jd-ddl {
+    animation: none;
+  }
 }
 .jd-ddl.up {
   top: auto;
@@ -925,7 +930,7 @@
 .jd-pop {
   position: fixed;
   background: #fff;
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: 0 8px 28px rgba(16, 18, 18, 0.16);
   padding: 6px;
   min-width: 150px;

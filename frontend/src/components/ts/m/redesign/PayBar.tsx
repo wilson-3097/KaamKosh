@@ -40,6 +40,7 @@ export function PayBar({
           display: "flex",
           justifyContent: "space-between",
           fontSize: 12,
+          fontVariantNumeric: "tabular-nums",
           color: "var(--on-shell-muted)",
           marginTop: 6,
         }}

@@ -23,14 +23,13 @@ const CHIP = {
   height: "44px",
   padding: "0 14px",
   borderRadius: "var(--r-pill, 999px)",
-  border: "1px solid var(--rule, var(--line))",
+  border: "1px solid var(--line-a)",
   background: "var(--card, var(--surface))",
   color: "var(--ink)",
   fontFamily: "inherit",
   fontSize: "14px",
   fontWeight: "600",
   whiteSpace: "nowrap",
-  boxShadow: "var(--sh-1, none)",
   cursor: "pointer",
 };
 const CHIP_ON = {

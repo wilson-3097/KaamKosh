@@ -99,6 +99,8 @@ export function HeardLine({ timeline, heardId, fields }: HeardLineProps) {
           background: "none",
           border: 0,
           color: "var(--neem-text, #0b7a57)",
+          font: "inherit",
+          fontSize: 13,
           fontWeight: 700,
           cursor: "pointer",
         }}
@@ -119,7 +121,7 @@ export function HeardLine({ timeline, heardId, fields }: HeardLineProps) {
           right: 0,
           zIndex: 20,
           padding: 16,
-          borderRadius: 12,
+          borderRadius: 14,
           background: "var(--card, #fff)",
           border: "1px solid var(--rule, var(--line))",
           boxShadow: "0 8px 24px rgba(0,0,0,.12)",

@@ -86,7 +86,7 @@ export function JobMenu({ items }: { items: MenuItem[] }) {
               id={`${uid}-m`}
               ref={list}
               role="menu"
-              className="jd-pop"
+              className="jd-pop kk-pop"
               style={{ top: at.top, right: at.right }}
               onKeyDown={onKey}
             >
