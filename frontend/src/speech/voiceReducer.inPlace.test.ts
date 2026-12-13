@@ -8,7 +8,7 @@ test("a spoken change keeps the read-back card on screen while it is read", () =
   const held = voiceReducer(initialVoiceState, { type: "hold", response: HELD, now: 0 });
   const changing = voiceReducer(held, { type: "think", heard: "nahi 1200", inPlace: true });
   expect(changing.phase).toBe("held");
-  expect(changing.held.status).toBe("saving");
+  expect(changing.held?.status).toBe("saving");
   expect(changing.heard).toBe("nahi 1200");
   const next = voiceReducer(changing, {
     type: "hold",
@@ -16,8 +16,8 @@ test("a spoken change keeps the read-back card on screen while it is read", () =
     now: 10,
   });
   expect(next.phase).toBe("held");
-  expect(next.held.id).toBe("h2");
-  expect(next.held.status).toBe("waiting");
+  expect(next.held?.id).toBe("h2");
+  expect(next.held?.status).toBe("waiting");
 });
 
 test("without inPlace a new sentence leaves the card, as before", () => {
