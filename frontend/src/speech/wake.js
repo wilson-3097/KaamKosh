@@ -213,6 +213,13 @@ export function createWakeGate({ cooldownMs = 2500, now = () => Date.now() } = {
 const gate = createWakeGate();
 const QUIET_MS = 2000; // after the phrase and some words, this much silence ends the sentence (as the recorder)
 const WAKE_ONLY_MS = 1200; // after the phrase alone, a shorter wait before it answers
+// A phone keeps hearing the sentence itself after the phrase alone: handing the mic to the recorder cost seconds
+// there, and failed when the phone had not let go of it. Only this much silence falls back to the prompt.
+const WAKE_ONLY_PHONE_MS = 5000;
+const wakeOnlyMs = () =>
+  globalThis.matchMedia?.("(pointer: coarse)")?.matches === true
+    ? WAKE_ONLY_PHONE_MS
+    : WAKE_ONLY_MS;
 const RESTART_MS = 40; // a session that ended on its own starts again at once
 const BACKOFF_MS = 1000; // after a network or microphone error the browser gets a moment
 const START_TIMEOUT_MS = 5000; // no "start" event by then: the browser is stuck, begin again
@@ -272,7 +279,7 @@ function trace(event, detail = null, timing = false) {
  * @param {{ mode: "wake" | "cancel", lang?: string, onWake?: (rest: string) => void, onCancel?: () => void,
  *   onStop?: () => void, onConfirm?: () => void,
  *   onError?: (code: "denied" | "unsupported" | "needs_permission" | "failed", detail?: string) => void,
- *   onStart?: () => void, onHeard?: (text: string) => void, Recognition?: Function }} options
+ *   onStart?: () => void, onHeard?: (text: string) => void, onMatch?: () => void, Recognition?: Function }} options
  * @returns {{ stop: () => void, stopped: Promise<void> }}
  */
 export function listen({
@@ -286,6 +293,7 @@ export function listen({
   onError,
   onStart,
   onHeard,
+  onMatch,
   Recognition = recognitionCtor(),
 }) {
   let done = false;
@@ -422,6 +430,7 @@ export function listen({
         const hit = gate.accept(variants);
         if (!hit) return;
         woke = true;
+        onMatch?.(); // the phrase was heard: a cue at once, before the quiet wait
         stats.matched += 1;
         wakeSession = mine;
         said = hit.rest;
@@ -439,7 +448,7 @@ export function listen({
       }
       // The browser ends a session at the first pause: keep listening, and take the sentence only after a quiet stretch.
       clearTimeout(settle);
-      settle = setTimeout(() => fire(latest), latest ? QUIET_MS : WAKE_ONLY_MS);
+      settle = setTimeout(() => fire(latest), latest ? QUIET_MS : wakeOnlyMs());
     };
     mine.onerror = (event) => {
       if (!current()) return;
