@@ -306,7 +306,9 @@ export function startLanding(root: HTMLElement): () => void {
     fls.forEach((f, i) => {
       const d = +(f.dataset.d ?? 0);
       const x0 = +(f.dataset.x ?? 0) * vw;
-      const y0 = +(f.dataset.y ?? 0) * vh;
+      // on a phone the copy owns the top of the screen: the floating things stay in the lower half
+      const fy = +(f.dataset.y ?? 0);
+      const y0 = (wide ? fy : 0.5 + fy * 0.48) * vh;
       if (f.dataset.note) {
         const u = ease(seg(p, 0.04 + i * 0.025, 0.15 + i * 0.025));
         at(
@@ -421,7 +423,7 @@ export function startLanding(root: HTMLElement): () => void {
     savedline.classList.toggle("on", p > 0.715);
     /* exploded view */
     const ecx = vw * (wide ? 0.58 : 0.3);
-    const ecy = vh * (wide ? 0.55 : 0.62);
+    const ecy = vh * (wide ? 0.55 : 0.58);
     const esc = wide ? Math.min(1, vh / 780) : 0.5;
     const sp = ease(seg(ex, 0.08, 0.4)) * (1 - ease(seg(ex, 0.82, 0.96)));
     at(exW, ecx, ecy, `scale(${esc}) rotateX(58deg) rotateZ(${lerp(26, 42, ex)}deg)`);
@@ -429,14 +431,14 @@ export function startLanding(root: HTMLElement): () => void {
     const sr0 = st.getBoundingClientRect();
     const lx = ecx + 190 * esc + (wide ? 30 : 8);
     pls.forEach((pl, i) => {
-      pl.style.transform = `translateZ(${(2 - i) * 78 * sp}px)`;
+      pl.style.transform = `translateZ(${(2 - i) * (wide ? 78 : 150) * sp}px)`;
       const r = pl.getBoundingClientRect();
       at(lbls[i], lx, (r.top + r.bottom) / 2 - sr0.top - 20);
       lbls[i].style.maxWidth = `${Math.max(120, vw - lx - 12)}px`;
       lbls[i].classList.toggle("on", exOn && ex > 0.3 + i * 0.06 && ex < 0.8);
     });
     /* insights: 3D week, point at a bar */
-    const msc = Math.min(1, vw / 520);
+    const msc = Math.min(1, vw / 620);
     const insOn = ins > 0 && ins < 1;
     at(
       insW,
