@@ -1,0 +1,391 @@
+<title>KaamKosh landing layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Scroll-driven 3D landing page concept for KaamKosh, a voice-first job and money register for technicians. A hand holds a phone, scrolling dives inside it, spoken words sort into a job card, the job saves, and an area price map rises. Oat, forest green and orange.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one pinned stage. Outside world on oat, a circle wipe from the phone opens the forest-green world inside it. */
+:root{
+  color-scheme:light;
+  --oat:#e9e4d7; --oat2:#f4f1e8; --oat3:#d6cfbe; --line:rgba(24,38,31,.12);
+  --forest:#2d4a3a; --forest2:#223a2d; --forest3:#3f6350; --leaf:#a9c9b5;
+  --orange:#f2462e; --orange-soft:#fbd3cb;
+  --ink:#17251e; --mute:#5c6a61; --on:#f4eddf; --on-mute:#b7c9bc; --on-line:rgba(244,237,223,.16);
+  --skin:#c68a5f; --skin2:#ad7349; --red:#c8492f;
+  --display:"Bricolage Grotesque","Hanken Grotesk",system-ui,sans-serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+html,body{overflow-x:clip}
+body{background:var(--oat);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.bar{position:fixed;z-index:20;left:0;bottom:0;height:4px;width:100%;background:var(--orange);transform-origin:left;transform:scaleX(0)}
+.hint{position:fixed;z-index:19;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-size:14px;font-weight:600;color:var(--forest);
+  padding:8px 16px;border-radius:20px;background:var(--oat2);border:1px solid var(--line);transition:opacity .3s}
+.lay{position:relative;height:2000dvh}
+.stage{position:sticky;top:0;height:100dvh;overflow:hidden;perspective:1400px}
+h1,h2{font-family:var(--display);font-weight:700;line-height:1.02;letter-spacing:-.02em;margin:0;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-size:clamp(40px,6.2vw,92px);color:var(--forest)}
+h2{font-size:clamp(28px,4vw,58px)}
+.sub{font-size:clamp(16px,1.35vw,20px);max-width:34ch;margin:16px 0 0;color:var(--mute)}
+.cta{display:inline-flex;align-items:center;min-height:54px;padding:0 28px;margin-top:24px;border-radius:27px;border:0;background:var(--orange);color:#fff;font-weight:700;font-size:17px}
+.copy{position:absolute;z-index:4;left:max(24px,6vw);top:50%;transform:translateY(-50%);width:min(40vw,580px);will-change:opacity}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.langs span{padding:6px 14px;border-radius:16px;background:var(--oat2);border:1px solid var(--line);font-weight:600;font-size:15px;color:var(--forest)}
+@media (max-width:719px){.copy{top:28px;transform:none;width:auto;left:20px;right:20px}.sub{margin-top:10px}}
+
+/* outside: floating objects + phone in hand */
+.fl{position:absolute;left:0;top:0;will-change:transform,opacity;z-index:2}
+.fl>*{animation:bob 5s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-7px) rotate(var(--r,0deg))}to{transform:translateY(7px) rotate(calc(var(--r,0deg) + 3deg))}}
+.note{padding:11px 15px;background:var(--oat2);color:var(--ink);font-weight:600;font-size:16px;border-radius:3px;box-shadow:0 16px 26px -14px rgba(23,37,30,.5);border-bottom:3px solid var(--oat3);white-space:nowrap}
+.coin{width:58px;height:58px;border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:26px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.16),0 14px 22px -12px rgba(23,37,30,.5)}
+.coil{width:84px;height:84px;border-radius:50%;border:13px solid var(--forest3);box-shadow:inset 0 0 0 5px var(--forest),0 16px 24px -14px rgba(23,37,30,.5)}
+.mcb{width:54px;height:82px;border-radius:9px;background:var(--forest);box-shadow:0 16px 24px -14px rgba(23,37,30,.6);position:relative}
+.mcb::after{content:"";position:absolute;left:19px;top:22px;width:16px;height:30px;border-radius:4px;background:var(--orange)}
+.rig{position:absolute;z-index:3;left:50%;top:50%;width:280px;height:580px;transform-style:preserve-3d;will-change:transform}
+.phone{position:absolute;inset:0;border-radius:44px;background:#101714;padding:10px;box-shadow:0 0 0 1.5px #33423a,0 60px 80px -34px rgba(23,37,30,.65)}
+.scr{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:var(--oat2);padding:54px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.scr h3{font-family:var(--display);font-size:21px;margin:0;line-height:1.1;color:var(--forest)}
+.k{font-size:12px;color:var(--mute)}
+.tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
+.tile b{display:block;font-family:var(--display);font-size:22px;line-height:1.1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#newJob{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s var(--ease);border-color:var(--orange)}
+#newJob.on{opacity:1;transform:none}
+.pmic{margin:auto auto 8px;width:76px;height:76px;border-radius:50%;background:var(--forest);display:grid;place-items:center}
+.pmic svg,.mic svg{width:30px;height:30px;fill:none;stroke-width:2;stroke-linecap:round}
+.pmic svg{stroke:var(--oat2)}
+.hand{position:absolute;left:-74px;top:150px;width:430px;height:520px;pointer-events:none;will-change:opacity}
+.hand.back{transform:translateZ(-2px)}.hand.front{transform:translateZ(2px)}
+
+/* inside the phone */
+.in{position:absolute;inset:0;z-index:6;background:radial-gradient(120% 90% at 65% 40%,var(--forest3),var(--forest) 45%,var(--forest2));color:var(--on);visibility:hidden;will-change:clip-path;perspective:1300px}
+.cap{position:absolute;z-index:3;left:max(24px,6vw);top:50%;transform:translateY(-50%);width:min(34vw,470px);transition:opacity .25s var(--ease)}
+.cap h2{color:var(--on)}.cap .sub{color:var(--on-mute)}
+.cap.swap{opacity:0}
+@media (max-width:719px){.cap{top:24px;transform:none;left:20px;right:20px;width:auto}.cap h2{font-size:28px}.cap .sub{font-size:14.5px;margin-top:8px;max-width:none}}
+.abs{position:absolute;left:0;top:0;transform-style:preserve-3d;will-change:transform,opacity}
+.mic{width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;background:var(--oat2);display:grid;place-items:center}
+.mic svg{stroke:var(--forest);width:38px;height:38px}
+.mic::before,.mic::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid var(--leaf);animation:pulse 1.7s var(--ease) infinite}
+.mic::after{animation-delay:.85s}
+@keyframes pulse{from{transform:scale(.8);opacity:.7}to{transform:scale(1.9);opacity:0}}
+.wave{display:flex;gap:5px;align-items:center;height:70px;margin:-35px 0 0 -150px;width:300px;justify-content:space-between}
+.wave i{width:5px;border-radius:3px;background:var(--leaf);animation:wv 1s ease-in-out infinite alternate}
+.wave i:nth-child(n+11):nth-child(-n+17){visibility:hidden}
+@keyframes wv{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+.tok{padding:9px 16px;border-radius:20px;background:var(--oat2);color:var(--forest);font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 14px 22px -12px rgba(0,0,0,.5)}
+.tok.money{background:var(--orange);color:#fff}
+.card{width:320px;margin:-190px 0 0 -160px;background:var(--oat2);color:var(--ink);border-radius:26px;padding:22px 22px 18px;box-shadow:0 50px 70px -30px rgba(0,0,0,.6);transform-style:preserve-3d}
+.card h3{font-family:var(--display);font-size:24px;margin:0 0 6px;color:var(--forest)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.row b{font-variant-numeric:tabular-nums;font-size:17px;transition:color .2s}
+.row.hit b{color:var(--forest)}
+.row small{color:var(--orange);font-weight:700;font-size:12px;margin-left:auto;opacity:0;transition:opacity .25s}
+.row.calc{opacity:.15;transition:opacity .25s}.row.calc.on{opacity:1}.row.calc.on small{opacity:1}
+.row.due.on b{color:var(--red)}.row.pro.on b{color:var(--forest)}
+.badge{position:absolute;right:-22px;top:-22px;width:72px;height:72px;border-radius:50%;background:var(--forest);display:grid;place-items:center;opacity:0;transition:opacity .2s;transform:translateZ(30px)}
+.badge.on{opacity:1}.badge svg{position:absolute;inset:0}
+.badge span{color:var(--on);font-family:var(--display);font-weight:700;font-size:26px}
+.savedline{margin-top:12px;min-height:44px;border-radius:22px;background:var(--forest);color:var(--on);font-weight:700;display:grid;place-items:center;opacity:0;transform:scale(.94);transition:opacity .2s,transform .2s var(--ease)}
+.savedline.on{opacity:1;transform:none}
+.map{width:360px;height:360px;margin:-180px 0 0 -180px;transform-style:preserve-3d;border-radius:20px;
+  background:linear-gradient(var(--on-line) 1px,transparent 1px) 0 0/60px 60px,linear-gradient(90deg,var(--on-line) 1px,transparent 1px) 0 0/60px 60px,var(--forest2);box-shadow:0 0 0 1px var(--on-line)}
+.cb{position:absolute;transform-style:preserve-3d;transform-origin:50% 50% 0;will-change:transform}
+.cb>i{position:absolute;display:block}
+.cb>.t{inset:0}.cb>.f{left:0;bottom:0;width:100%;transform-origin:bottom;transform:rotateX(-90deg);filter:brightness(.82)}
+.cb>.r{right:0;top:0;height:100%;transform-origin:right;transform:rotateY(90deg);filter:brightness(.64)}
+.info{display:flex;flex-direction:column;align-items:center;gap:8px;transform:translateX(-50%)}
+.pill{padding:8px 16px;border-radius:20px;font-weight:700;font-size:15px;white-space:nowrap;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s var(--ease)}
+.pill.on{opacity:1;transform:none}
+.pill.a{background:var(--forest2);color:var(--on);border:1px solid var(--on-line)}.pill.b{background:var(--orange);color:#fff}
+.job{display:flex;align-items:center;gap:14px;padding:12px 12px 12px 18px;border-radius:22px;background:var(--oat2);color:var(--ink);width:min(340px,calc(100vw - 40px));transform:translateX(-50%) translateY(20px);opacity:0;transition:opacity .3s,transform .3s var(--ease);box-shadow:0 30px 40px -24px rgba(0,0,0,.6)}
+.job.on{opacity:1;transform:translateX(-50%)}
+.job b{display:block;font-size:16px}.job div{min-width:0;flex:1}
+.job button{min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--orange);color:#fff;font-weight:700;font-size:14px;transition:background-color .25s}
+.job.took button{background:var(--forest)}
+@media (prefers-reduced-motion:reduce){.fl>*,.mic::before,.mic::after,.wave i{animation:none}}
+
+.top{position:fixed;z-index:30;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;align-items:center;gap:8px;height:64px;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));color:var(--forest);transition:color .3s}
+.top.dark{color:var(--on)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:20px;margin-right:auto;color:inherit;text-decoration:none}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--orange);display:grid;place-items:center}
+.brand svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.25;stroke-linecap:round}
+.top nav{display:flex;gap:4px;margin-right:12px}
+.top a.l,.top .ghost{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;font-weight:600;font-size:15px;color:inherit;text-decoration:none;background:none;border:0;transition:opacity .12s}
+.top a.l:hover,.top .ghost:hover{opacity:.7}
+.top .go,.cta{text-decoration:none}
+.top .go{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--orange);color:#fff;font-weight:700;font-size:15px;transition:transform .12s var(--ease)}
+.top .go:active{transform:scale(.96)}
+@media (max-width:859px){.top nav{display:none}}
+.typed{display:flex;align-items:center;gap:12px;margin-top:22px;min-height:48px;padding:8px 18px 8px 10px;border-radius:26px;background:var(--oat2);border:1px solid var(--line);width:fit-content;max-width:100%}
+.typed .eq{display:flex;gap:3px;align-items:center;height:30px;width:38px;flex:none;justify-content:center;border-radius:15px;background:var(--forest)}
+.typed .eq i{width:3px;height:16px;border-radius:2px;background:var(--oat2);animation:wv .7s ease-in-out infinite alternate}
+.typed .eq i:nth-child(2){animation-delay:-.2s}.typed .eq i:nth-child(3){animation-delay:-.45s}
+.typed span{font-weight:600;font-size:15px;color:var(--forest);min-width:0;overflow-wrap:anywhere}
+.typed span::after{content:"";display:inline-block;width:2px;height:1em;margin-left:2px;background:var(--orange);vertical-align:-2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{to{opacity:0}}
+#hero h1{animation:rise .8s var(--ease) both}#hero .sub{animation:rise .8s .1s var(--ease) both}#hero .typed{animation:rise .8s .2s var(--ease) both}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+.ex{width:300px;height:190px;margin:-95px 0 0 -150px;transform-style:preserve-3d}
+.pl{position:absolute;inset:0;border-radius:24px;display:flex;align-items:flex-end;padding:14px 20px;font-family:var(--display);font-weight:700;font-size:24px;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 30px 40px -24px rgba(0,0,0,.5);will-change:transform}
+.lbl{display:flex;align-items:center;gap:10px;opacity:0;transition:opacity .25s var(--ease)}
+.lbl.on{opacity:1}
+.lbl>i{width:34px;height:1.5px;background:var(--orange);flex:none}
+.lbl b{display:block;font-size:16px;color:var(--on)}.lbl span{display:block;font-size:13px;color:var(--on-mute);line-height:1.3}
+@media (max-width:719px){.lbl>i{width:14px}.lbl b{font-size:14px}.lbl span{font-size:12px}.copy{top:76px}.cap{top:72px}}
+@media (prefers-reduced-motion:reduce){.typed .eq i,.typed span::after,#hero h1,#hero .sub,#hero .typed{animation:none}}
+
+#map .cb,#ins .cb{transition:transform .5s var(--ease)}
+#ins .cb{cursor:pointer}
+.tag{padding:8px 16px;border-radius:20px;background:var(--orange);color:#fff;font-weight:700;font-size:15px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.tag.on{opacity:1}
+.info .pill{white-space:normal;text-align:center;max-width:calc(100vw - 32px)}
+.parts{display:flex;gap:8px;opacity:0;transition:opacity .25s;pointer-events:none}
+.parts.on{opacity:1;pointer-events:auto}
+.parts button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--on-line);background:none;color:var(--on);font-weight:700;font-size:14px;white-space:nowrap;transition:transform .12s var(--ease)}
+.parts button[aria-pressed=true]{background:var(--oat2);color:var(--forest);border-color:transparent}
+.parts button:active{transform:scale(.95)}
+#parcel{width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 8px rgba(242,70,46,.25),0 0 0 18px rgba(242,70,46,.1);opacity:0}
+.who{padding:6px 12px;border-radius:15px;background:var(--oat2);color:var(--forest);font-weight:700;font-size:13px;white-space:nowrap;opacity:0;transition:opacity .25s;box-shadow:0 12px 18px -10px rgba(0,0,0,.5)}
+.who.on{opacity:1}.who small{font-weight:600;color:var(--mute);margin-left:6px;font-size:12px}
+.who.free small{color:#2f7d4f}.who.me{background:var(--orange);color:#fff}.who.me small{color:#fff}
+@media (max-width:719px){.who small{display:none}.parts button{padding:0 12px;font-size:13px}}
+
+#ripple{width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:2px solid var(--orange);opacity:0;pointer-events:none}
+.who.say{background:var(--forest2);color:var(--on);border:1px solid var(--on-line)}
+#vs{display:flex;gap:14px;width:min(640px,calc(100vw - 32px));perspective:1000px;visibility:hidden}
+.vc{flex:1;min-width:0;border-radius:24px;padding:20px;will-change:transform,opacity}
+.vc h3{font-family:var(--display);font-size:clamp(17px,2vw,24px);margin:0 0 8px;line-height:1.1}
+.vc p{margin:0;padding:9px 0;border-top:1px solid;font-weight:600;font-size:clamp(13px,1.3vw,16px);line-height:1.3}
+.vc.a{background:var(--forest2);color:var(--on-mute);box-shadow:0 0 0 1px var(--on-line)}.vc.a p{border-color:var(--on-line)}
+.vc.b{background:var(--oat2);color:var(--forest);box-shadow:0 40px 50px -30px rgba(0,0,0,.6)}.vc.b h3{color:var(--orange)}.vc.b p{border-color:var(--line)}
+#exW,#mapW,#insW,#cardW{transform-style:preserve-3d;will-change:transform}
+</style>
+
+<header class="top" id="top">
+  <a class="brand" href="#" data-q="0"><i><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>KaamKosh</a>
+  <nav aria-label="Main"><a class="l" href="#" data-q=".13">How it works</a><a class="l" href="#" data-q=".46">Insights</a><a class="l" href="#" data-q=".55">Community</a><a class="l" href="#" data-q="1">Languages</a></nav>
+  <a class="ghost" href="https://kaamkosh.cloud.run/login" target="_blank" rel="noopener">Log in</a><a class="go" href="https://kaamkosh.cloud.run/login" target="_blank" rel="noopener">Try the demo</a>
+</header>
+<div class="bar" id="bar"></div>
+<div class="hint" id="hint">Scroll to step inside</div>
+
+<section class="lay" id="A">
+ <div class="stage" id="stage">
+  <div class="copy" id="hero">
+    <h1>Say the work.<br>It is saved.</h1>
+    <p class="sub">A voice-first job and money register for electricians, plumbers and mechanics.</p>
+    <div class="typed"><div class="eq"><i></i><i></i><i></i></div><span id="typed">Arora ji ka switch board badla, 350 liye</span></div>
+  </div>
+  <div class="copy" id="end" style="opacity:0">
+    <h1>The worker's app.</h1>
+    <p class="sub">No commission. His customers stay his. His book fills itself.</p>
+    <div class="langs"><span>हिन्दी</span><span>English</span><span>ಕನ್ನಡ</span><span>বাংলা</span><span>தமிழ்</span></div>
+    <a class="cta" href="https://kaamkosh.cloud.run/login" target="_blank" rel="noopener">Try a sentence</a>
+  </div>
+
+  <div class="fl" data-x=".5" data-y=".2" data-d=".5" data-note="1"><div class="note" style="--r:-6deg">Rathi ji 1500 baaki?</div></div>
+  <div class="fl" data-x=".88" data-y=".3" data-d=".9" data-note="1"><div class="note" style="--r:5deg">wire 1900 ka tha??</div></div>
+  <div class="fl" data-x=".56" data-y=".82" data-d=".7" data-note="1"><div class="note" style="--r:3deg">Mehta ji ka bill</div></div>
+  <div class="fl" data-x=".9" data-y=".72" data-d="1.3"><div class="coin">₹</div></div>
+  <div class="fl" data-x=".47" data-y=".55" data-d="1.6"><div class="coil"></div></div>
+  <div class="fl" data-x=".93" data-y=".2" data-d="1.1"><div class="mcb" style="--r:12deg"></div></div>
+  <div class="fl" data-x=".62" data-y=".14" data-d="1.8"><div class="coin" style="width:40px;height:40px;font-size:18px">₹</div></div>
+
+  <div class="rig" id="rig">
+    <svg class="hand back" viewBox="0 0 430 520" aria-hidden="true"><path d="M110 120c-30 20-52 70-50 130 3 90 40 170 110 230h170c40-60 60-150 50-250-4-40-20-70-40-80z" fill="var(--skin2)"/></svg>
+    <div class="phone"><div class="scr">
+      <span class="k">Namaste, Imran</span><h3>Today</h3>
+      <div class="two"><div class="tile"><span class="k">Still due</span><b id="pDue">₹4,200</b></div><div class="tile"><span class="k">Jobs</span><b id="pJobs">3</b></div></div>
+      <div class="tile" id="newJob"><span class="k">Just saved</span><b style="font-size:17px">Rathi ji, ₹3,000</b></div>
+      <div class="pmic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+    </div></div>
+    <svg class="hand front" viewBox="0 0 430 520" aria-hidden="true"><g fill="var(--skin)">
+      <rect x="318" y="60" width="74" height="46" rx="23"/><rect x="324" y="118" width="78" height="46" rx="23"/><rect x="322" y="176" width="74" height="46" rx="23"/><rect x="316" y="234" width="64" height="42" rx="21"/>
+      <path d="M40 210c-10-40 10-80 40-90 14 30 16 90 8 150-30-10-42-30-48-60z"/></g></svg>
+  </div>
+
+  <div class="in" id="in">
+    <div class="cap" id="cap"><h2></h2><p class="sub"></p></div>
+    <div class="abs" id="wave"><div class="wave"></div></div>
+    <div class="abs" id="mic"><div class="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div></div>
+    <div class="abs" id="cardW"><div class="card" id="card">
+      <div class="badge" id="badge"><svg viewBox="0 0 72 72"><circle id="ring" cx="36" cy="36" r="30" fill="none" stroke="var(--orange)" stroke-width="5" stroke-linecap="round" stroke-dasharray="188.5" transform="rotate(-90 36 36)"/><path id="tick" d="M23 37l9 9 17-19" fill="none" stroke="var(--on)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="40" stroke-dashoffset="40"/></svg><span id="count">4</span></div>
+      <h3>Rathi ji</h3>
+      <div class="row" data-r="0"><span>Work</span><b>0 tasks</b></div>
+      <div class="row" data-r="1"><span>Parts</span><b>₹0</b></div>
+      <div class="row" data-r="2"><span>Bill</span><b>₹0</b></div>
+      <div class="row" data-r="3"><span>Received</span><b>₹0</b></div>
+      <div class="row calc due"><span>Still due</span><small>3,000 − 1,500</small><b>₹1,500</b></div>
+      <div class="row calc pro"><span>Profit</span><small>3,000 − 1,000</small><b>₹2,000</b></div>
+      <div class="savedline" id="savedline">Saved</div>
+    </div></div>
+    <div class="abs" id="mapW"><div class="map" id="map"></div></div>
+    <div class="abs info" id="info"><span class="pill a" id="pillA"></span><span class="pill b" id="pillB"></span></div>
+    <div class="abs parts" id="parts"><button data-p="0" aria-pressed="true">Copper wire</button><button data-p="1" aria-pressed="false">MCB 32A</button><button data-p="2" aria-pressed="false">Fan regulator</button></div>
+    <div class="abs" id="parcel"></div><div class="abs" id="ripple"></div><div id="whos"></div>
+    <div id="drops"><div class="abs who">MCB 32A, ₹400</div><div class="abs who">Copper wire, ₹1,900</div><div class="abs who">Fan regulator, ₹450</div></div>
+    <div class="abs who say" id="sayB"></div><div class="abs who" id="ansB">Deepak: I have one, Saki Naka</div>
+    <div class="abs" id="vs"><div class="vc a"><h3>A marketplace</h3><p>Owns the customer</p><p>Sets the price</p><p>Takes a commission</p></div>
+      <div class="vc b"><h3>KaamKosh</h3><p>His customers stay his</p><p>His rates, his area's prices</p><p>No commission, no job selling</p></div></div>
+    <div class="abs" id="insW"><div class="map" id="ins"></div></div>
+    <div class="abs info" id="stats"><span class="pill a">Still due ₹5,700</span><span class="pill a">Profit this week ₹10,350</span></div>
+    <div class="abs tag" id="barLbl"></div>
+    <div class="abs info" id="ask"><span class="pill a">“Kiska paisa baaki hai?”</span><span class="pill b">Rathi ji ₹1,500, Mehta ji ₹2,200, Khan sahab ₹2,000</span></div>
+    <div class="abs job" id="job"><div><b>Geyser not heating</b><span class="k" id="cust">Marol, today</span></div><button tabindex="-1">I can take it</button></div>
+    <div class="abs" id="exW"><div class="ex" id="ex"></div></div>
+    <div id="lbls"></div>
+    <div id="toks"></div>
+  </div>
+ </div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),seg=(p,a,b)=>cl((p-a)/(b-a)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const at=(el,x,y,extra='')=>el.style.transform=`translate(${x}px,${y}px) ${extra}`;
+
+$('#wave .wave').innerHTML=Array.from({length:27},(_,i)=>`<i style="height:${16+((i*37)%54)}px;animation-delay:${-(i*.07).toFixed(2)}s"></i>`).join('');
+const TOK=[['fan badla',0,'1 task'],['parts 700',1,'₹700',1],['MCB lagaya',0,'2 tasks'],['parts 300',1,'₹1,000',1],['3000 ka bill',2,'₹3,000',1],['1500 mile',3,'₹1,500',1]];
+$('#toks').innerHTML=TOK.map(t=>`<div class="abs tok${t[3]?' money':''}">${t[0]}</div>`).join('');
+const toks=$$('.tok'),rows=$$('.row[data-r]'),calc=$$('.row.calc'),ZERO=['0 tasks','₹0','₹0','₹0'];
+function cb(x,y,w,d,h,c){return `<div class="cb" style="left:${x}px;top:${y}px;width:${w}px;height:${d}px"><i class="t" style="background:${c};transform:translateZ(${h}px)"></i><i class="f" style="background:${c};height:${h}px"></i><i class="r" style="background:${c};width:${h}px"></i></div>`}
+const PINS=[[50,60,120],[260,50,138],[70,260,128],[280,270,146],[130,150,132],[196,160,178,1]];
+$('#map').innerHTML=PINS.map(p=>cb(p[0],p[1],34,34,100,'var(--pc)')).join('');
+const pins=$$('#map .cb'),fls=$$('.fl');
+const CAPS=[['He just says it.','“Rathi ji ke yahan fan badla, parts 700. MCB lagaya, parts 300. 3000 ka bill, 1500 mile.”'],
+ ['It files itself.','Each part of the sentence lands in its own row. Still due and profit are worked out by code, never guessed.'],
+ ['Read back, then saved.','He hears it once. Four seconds later it is in his book. One word stops it.'],
+ ['His trade, his area.','Every saved job adds a price. He sees what Andheri East pays, and picks up jobs others could not take.'],
+ ['What is inside one sentence.','Five layers, pulled apart. The model reads the words; code owns the money.'],
+ ['He sees his week.','Earned, profit and who still owes him, built from what he said. Point at a day, or just ask.'],
+ ['Community builds itself.','Every job he speaks adds a price to his area. No forms, no surveys, no names.'],
+ ['What does his area pay?','He sees the range others nearby pay, and where he stands. Tap a part.'],
+ ['Is he charging too little?','The same list for his own work. He sees where he undercharges.'],
+ ['Work he cannot take finds someone who can.','Salim is busy, so his geyser job reaches Imran. The customer\u2019s name shows only after he takes it.'],
+ ['Short of a part? He asks.','One sentence reaches every technician nearby. Whoever has it answers.'],
+ ['He knows who is around.','Trades, who is free today, one tap to call. He says he is free, and the area knows.'],
+ ['A trade, not a marketplace.','A marketplace is the customer\u2019s app. This one belongs to the worker.']];
+const WORKH=[130,150,140,160,146,78],BT=[.12,.3,.42,.58,.72,.86],DROP=[5,2,3],Q1=.34,Q2=.43,Q3=.53,Q4=.93;
+const PARTS=[{h:[120,138,128,146,132,178],a:'Copper wire here: ₹1,500 to ₹1,750',b:'You paid ₹1,900. ₹150 over',over:1},
+ {h:[70,84,76,88,80,110],a:'MCB 32A here: ₹280 to ₹340',b:'You paid ₹400. ₹60 over',over:1},
+ {h:[96,120,104,126,112,110],a:'Fan regulator here: ₹400 to ₹520',b:'You paid ₹450. In range',over:0}];
+const WHO=[['Ravi','AC, free today',1],['Salim','Electrician, busy',0],['Farhan','Plumber, free today',1],['Deepak','Electrician',0],['Anita','Electrician',0],['Imran','you',2]];
+$('#whos').innerHTML=WHO.map(w=>`<div class="abs who${w[2]===1?' free':w[2]===2?' me':''}">${w[0]}<small>${w[1]}</small></div>`).join('');
+const whos=$$('#whos .who'),drops=$$('#drops .who'),vcs=$$('.vc');let part=0,barAct=6;
+$$('#parts button').forEach(b=>b.addEventListener('click',()=>{part=+b.dataset.p;$$('#parts button').forEach(x=>x.setAttribute('aria-pressed',x===b));req()}));
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],EARN=['1,800','2,800','1,200','3,400','2,400','800','3,000'],PROF=['1,200','1,900','800','2,300','1,650','500','2,000'],BH=[90,140,60,170,120,40,150];
+$('#ins').innerHTML=BH.map((h,i)=>cb(14+i*48,180,34,34,h,'var(--pc)')).join('');
+const bars=$$('#ins .cb');bars.forEach((b,i)=>['pointerenter','click'].forEach(ev=>b.addEventListener(ev,()=>{barAct=i;req()})));
+const LAY=[['Voice','Hears Hindi, English or a mix','var(--oat2)','var(--forest)'],['Understanding','A model reads the sentence','var(--forest3)','var(--on)'],
+ ['Money rules','Code checks every rupee, asks if unsure','var(--orange)','#fff'],['His book','Job, dues and profit, saved','var(--oat)','var(--forest)'],['Community','The price joins the area range','var(--leaf)','var(--forest2)']];
+$('#ex').innerHTML=LAY.map(l=>`<div class="pl" style="background:${l[2]};color:${l[3]}">${l[0]}</div>`).join('');
+$('#lbls').innerHTML=LAY.map(l=>`<div class="abs lbl"><i></i><div><b>${l[0]}</b><span>${l[1]}</span></div></div>`).join('');
+const pls=$$('.pl'),lbls=$$('.lbl');
+const SAY=['Arora ji ka switch board badla, 350 liye','Rathi ji ke yahan fan badla, parts 700','Mehta ji ne 1500 de diye','Kal Bhalla ji ka geyser lagana hai'];
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){let si=0,ci=SAY[0].length,dir=-1,wait=40;setInterval(()=>{if(wait>0){wait--;return}
+  ci+=dir;if(ci<=0){dir=1;si=(si+1)%SAY.length}else if(ci>=SAY[si].length){dir=-1;wait=40}$('#typed').textContent=SAY[si].slice(0,Math.max(0,ci))},45)}
+let step=-1,mx=0,my=0,capT=0;
+
+function frame(p,ex,ins,com,q){
+  const st=$('#stage'),vw=st.clientWidth,vh=st.clientHeight,wide=vw>=720;
+  /* outside */
+  const k=ease(seg(p,.07,.2))*(1-ease(seg(p,.92,.99)));
+  const base=Math.min(vh*.58/580,vw*.56/280);
+  const rx=vw/2+(wide?lerp(vw*.2,0,k):0),ry=vh/2+(wide?0:lerp(vh*.17,0,k));
+  $('#rig').style.transform=`translate(-50%,-50%) translate(${rx-vw/2}px,${ry-vh/2}px) scale(${lerp(base,base*2.3,k)}) rotateX(${44*(1-k)-my*4}deg) rotateY(${-10*(1-k)+mx*7}deg) rotateZ(${-14*(1-k)}deg)`;
+  $$('.hand').forEach(h=>h.style.opacity=1-k);
+  $('#hero').style.opacity=1-seg(p,.02,.09);$('#hero').style.visibility=p>.5?'hidden':'visible';
+  const e=seg(p,.95,1);$('#end').style.opacity=e;$('#end').style.visibility=p>.5?'visible':'hidden';
+  const back=p>.5;$('#newJob').classList.toggle('on',back);$('#pDue').textContent=back?'₹5,700':'₹4,200';$('#pJobs').textContent=back?'4':'3';
+  fls.forEach((f,i)=>{const d=+f.dataset.d,x0=f.dataset.x*vw,y0=f.dataset.y*vh;
+    if(f.dataset.note){const u=ease(seg(p,.04+i*.025,.15+i*.025));
+      at(f,lerp(x0,rx,u)+mx*d*14-60,lerp(y0,ry,u)+my*d*10-20,`scale(${1-u}) rotate(${u*40}deg)`);f.style.opacity=p>.5?0:1-u*u;}
+    else{const push=k*d;at(f,rx+(x0-rx)*(1+push*1.6)+mx*d*16-30,ry+(y0-ry)*(1+push*1.6)+my*d*12-30,`scale(${1+push*.8})`);f.style.opacity=1-seg(k,.5,1)}});
+  /* wipe */
+  const R=Math.hypot(vw,vh)*(ease(seg(p,.15,.24))-ease(seg(p,.9,.96)));
+  const inn=$('#in');inn.style.visibility=R>1?'visible':'hidden';inn.style.clipPath=`circle(${Math.max(0,R)}px at ${rx}px ${ry}px)`;
+  /* inside */
+  const cx=vw*(wide?.64:.5),micY=vh*(wide?.64:.74),cardY=vh*(wide?.5:.6),mapY=vh*(wide?.56:.62);
+  const exOn=ex>0&&ex<1,bi=BT.findIndex(b=>com<b),beat=bi<0?6:bi,s=q<Q1?(p<.42?0:p<.62?1:2):q<Q2?4:q<Q3?5:6+beat;
+  $('#top').classList.toggle('dark',R>Math.hypot(rx,ry));
+  if(s!==step){step=s;const c=$('#cap');c.classList.add('swap');clearTimeout(capT);
+    capT=setTimeout(()=>{c.querySelector('h2').textContent=CAPS[s][0];c.querySelector('p').textContent=CAPS[s][1];c.classList.remove('swap')},step<0?0:160);}
+  const micOut=ease(seg(p,.41,.47));
+  at($('#mic'),cx,micY+micOut*120,`scale(${lerp(.4,1,ease(seg(p,.2,.27)))*(1-micOut*.5)})`);$('#mic').style.opacity=1-micOut;
+  at($('#wave'),cx,micY+micOut*120);$('#wave').style.opacity=seg(p,.24,.28)*(1-micOut);
+  /* card */
+  const a=ease(seg(p,.4,.47)),f=ease(seg(p,.61,.67)),m=ease(seg(p,.74,.81));
+  const sc=Math.min(1,vw/380,vh/(wide?620:760));
+  at($('#cardW'),cx,cardY+lerp(90,0,a)+m*(mapY-cardY),`scale(${sc*lerp(.82,1,a)*lerp(1,.2,m)}) rotateX(${lerp(12,5,a)*(1-f)+m*58}deg) rotateY(${lerp(-30,-12,a)*(1-f)}deg) rotateZ(${m*35}deg)`);
+  $('#cardW').style.opacity=a*(1-seg(p,.79,.82))*(q>=Q1?1-seg(ex,0,.12):1);
+  /* tokens */
+  const Rr=Math.min(vw*.4,wide?300:210),val=[...ZERO];
+  TOK.forEach((t,i)=>{const ang=(-164+i*(148/5))*Math.PI/180,u1=ease(seg(p,.25+i*.022,.31+i*.022)),u2=ease(seg(p,.47+i*.02,.55+i*.02));
+    const ax=cx+Math.cos(ang)*Rr*(wide?1.15:1),ay=micY+Math.sin(ang)*Rr*.9-(wide?0:10),r=rows[t[1]].getBoundingClientRect(),sr=st.getBoundingClientRect();
+    const tx=r.right-sr.left-40,ty=r.top-sr.top+r.height/2;
+    const x=lerp(lerp(cx,ax,u1),tx,u2),y=lerp(lerp(micY,ay,u1),ty,u2)-Math.sin(u2*Math.PI)*70+Math.sin(p*60+i)*4*(1-u2);
+    const w=toks[i].offsetWidth;at(toks[i],x-w/2,y-20,`scale(${u1*lerp(1,.55,u2)}) rotate(${(i%2?4:-4)*(1-u2)}deg)`);
+    toks[i].style.opacity=u1>0&&u2<.97?1:0;if(u2>=.97)val[t[1]]=t[2]});
+  rows.forEach((r,i)=>{const b=r.querySelector('b');if(b.textContent!==val[i])b.textContent=val[i];r.classList.toggle('hit',val[i]!==ZERO[i])});
+  calc[0].classList.toggle('on',p>.585);calc[1].classList.toggle('on',p>.605);
+  /* save */
+  const c4=seg(p,.63,.7),tk=seg(p,.7,.73);
+  $('#badge').classList.toggle('on',p>.625);$('#ring').style.strokeDashoffset=188.5*c4;
+  $('#count').textContent=tk>0?'':Math.max(1,Math.ceil(4*(1-c4)));$('#tick').style.strokeDashoffset=40*(1-tk);
+  $('#savedline').classList.toggle('on',p>.715);
+  /* exploded view */
+  const ecx=vw*(wide?.58:.3),ecy=vh*(wide?.55:.62),esc=wide?Math.min(1,vh/780):.5,sp=ease(seg(ex,.08,.4))*(1-ease(seg(ex,.82,.96)));
+  at($('#exW'),ecx,ecy,`scale(${esc}) rotateX(58deg) rotateZ(${lerp(26,42,ex)}deg)`);$('#exW').style.opacity=exOn?seg(ex,0,.1)*(1-seg(ex,.92,1)):0;
+  const sr0=st.getBoundingClientRect(),lx=ecx+190*esc+(wide?30:8);
+  pls.forEach((pl,i)=>{pl.style.transform=`translateZ(${(2-i)*78*sp}px)`;const r=pl.getBoundingClientRect();
+    at(lbls[i],lx,(r.top+r.bottom)/2-sr0.top-20);lbls[i].style.maxWidth=Math.max(120,vw-lx-12)+'px';
+    lbls[i].classList.toggle('on',exOn&&ex>.3+i*.06&&ex<.8)});
+  /* insights: 3D week, point at a bar */
+  const msc=Math.min(1,vw/520),insOn=ins>0&&ins<1;
+  at($('#insW'),cx,mapY,`scale(${msc*lerp(.7,1,ease(seg(ins,0,.2)))}) rotateX(${58-my*6}deg) rotateZ(${lerp(24,40,ins)+mx*9}deg)`);
+  $('#insW').style.opacity=insOn?seg(ins,0,.12)*(1-seg(ins,.9,1)):0;$('#insW').style.pointerEvents=insOn?'auto':'none';
+  bars.forEach((b,i)=>{b.style.setProperty('--pc',i===barAct?'var(--orange)':'#7fa690');b.style.transform=`scale3d(1,1,${Math.max(.001,ease(seg(ins,.1+i*.04,.3+i*.04))*(i===barAct?1.14:1))})`});
+  const br=bars[barAct].querySelector('.t').getBoundingClientRect(),bl=$('#barLbl');
+  bl.textContent=`${DAYS[barAct]}: ₹${EARN[barAct]} earned, ₹${PROF[barAct]} profit`;
+  at(bl,cl((br.left+br.right)/2-sr0.left-bl.offsetWidth/2,8,vw-bl.offsetWidth-8),br.top-sr0.top-50);bl.classList.toggle('on',insOn&&ins>.44&&ins<.9);
+  at($('#stats'),cx,vh*(wide?.16:.3),'translateX(-50%)');const sp2=$$('#stats .pill');sp2[0].classList.toggle('on',insOn&&ins>.3&&ins<.9);sp2[1].classList.toggle('on',insOn&&ins>.36&&ins<.9);
+  at($('#ask'),cx,vh*(wide?.8:.82),'translateX(-50%)');const ap=$$('#ask .pill');ap[0].classList.toggle('on',insOn&&ins>.58&&ins<.9);ap[1].classList.toggle('on',insOn&&ins>.7&&ins<.9);
+  /* community, seven beats: builds itself, part prices, work prices, job handover, part ask, people, versus */
+  const P=PARTS[part],mo=seg(com,0,.04),H=beat===2?WORKH:P.h,over=beat===2||P.over,fade=seg(com,.86,.9);
+  at($('#mapW'),cx,mapY,`scale(${msc*lerp(.7,1,ease(mo))*lerp(1,.8,fade)}) rotateX(${58-my*4}deg) rotateZ(${lerp(20,50,com)+mx*6}deg)`);$('#mapW').style.opacity=com>0?mo*(1-.8*fade):0;
+  pins.forEach((n,i)=>{n.style.setProperty('--pc',i===5&&over?'var(--orange)':'#7fa690');n.style.transform=`scale3d(1,1,${Math.max(.001,ease(seg(com,.02+i*.012,.08+i*.012))*H[i]/100)})`});
+  const top=i=>{const r=pins[i].querySelector('.t').getBoundingClientRect();return[(r.left+r.right)/2-sr0.left,(r.top+r.bottom)/2-sr0.top]};
+  drops.forEach((d,i)=>{const t=top(DROP[i]),u=ease(seg(com,.03+i*.02,.1+i*.02));at(d,t[0]-d.offsetWidth/2,lerp(-60,t[1]-34,u));d.classList.toggle('on',u>0&&u<1)});
+  at($('#info'),cx,vh*(wide?.16:.3),'translateX(-50%)');const pa=$('#pillA'),pb=$('#pillB');
+  const ta=beat===0?'15 price reports in Andheri East':beat===2?'Regulator replacement here: ₹250 to ₹350':beat===5?(com>.82?'6 technicians, 3 free today':'6 technicians, 2 free today'):P.a,tb=beat===2?'You charge ₹150. ₹100 under':P.b;
+  if(pa.textContent!==ta)pa.textContent=ta;if(pb.textContent!==tb)pb.textContent=tb;pb.style.background=over?'':'var(--forest3)';
+  pa.classList.toggle('on',(beat===0&&com>.08)||(beat===1&&com>.14)||(beat===2&&com>.32)||(beat===5&&com>.74));pb.classList.toggle('on',(beat===1&&com>.17)||(beat===2&&com>.35));
+  at($('#parts'),cx,vh*(wide?.82:.85),'translateX(-50%)');$('#parts').classList.toggle('on',beat===1&&com>.13);
+  const me=top(5),u=ease(seg(com,.46,.54)),u2=ease(seg(com,.665,.705)),two=com>.6,src=top(two?3:1),uu=two?u2:u;
+  at($('#parcel'),lerp(src[0],me[0],uu),lerp(src[1],me[1],uu)-Math.sin(uu*Math.PI)*120);$('#parcel').style.opacity=uu>0&&uu<1?1:0;
+  const j=$('#job');j.style.left=cx+'px';j.style.top=vh*(wide?.8:.83)+'px';j.classList.toggle('on',com>.43&&com<.58);
+  const took=com>.54;if(j.classList.contains('took')!==took){j.classList.toggle('took',took);j.querySelector('button').textContent=took?'You took it':'I can take it';$('#cust').textContent=took?'Customer: Kamla Verma, Marol':'Marol, today'}
+  const say=$('#sayB'),ans=$('#ansB'),fr=top(3),free=com>.82,st2=beat===5?'\u201CAaj main free hoon\u201D':'\u201CMCB 32A chahiye\u201D';
+  if(say.textContent!==st2)say.textContent=st2;at(say,me[0]-say.offsetWidth/2,me[1]-(beat===5?90:50));say.classList.toggle('on',(com>.6&&com<.71)||(com>.79&&com<.86));
+  at(ans,fr[0]-ans.offsetWidth/2,fr[1]-50);ans.classList.toggle('on',com>.655&&com<.71);
+  const rp=seg(com,.605,.66);at($('#ripple'),me[0],me[1],`scale(${.2+rp*9})`);$('#ripple').style.opacity=rp>0&&rp<1?1-rp:0;
+  whos.forEach((w,i)=>{const t=top(i);at(w,t[0]-w.offsetWidth/2,t[1]-46);w.classList.toggle('on',beat===5&&com>.73+i*.012)});
+  const sm=whos[5].querySelector('small'),smt=free?'free today':'you';if(sm.textContent!==smt)sm.textContent=smt;
+  at($('#vs'),cx,vh*(wide?.52:.6),'translate(-50%,-50%)');$('#vs').style.visibility=beat===6?'visible':'hidden';
+  vcs.forEach((c,i)=>{const t=ease(seg(com,.88+i*.03,.94+i*.03));c.style.transform=`rotateY(${(1-t)*(i?-80:80)}deg) translateZ(${(1-t)*-120}px)`;c.style.opacity=t});
+}
+let raf=0;
+function tick(){raf=0;const s=$('#A'),r=s.getBoundingClientRect(),q=cl(-r.top/(r.height-innerHeight));
+  const p=q<Q1?q/Q1*.74:q<Q4?.74:.9+(q-Q4)/(1-Q4)*.1;
+  frame(p,seg(q,Q1,Q2),seg(q,Q2,Q3),seg(q,Q3,Q4),q);$('#bar').style.transform=`scaleX(${q})`;$('#hint').style.opacity=q>.02?0:1}
+const req=()=>{if(!raf)raf=requestAnimationFrame(tick)};
+addEventListener('scroll',req,{passive:true});addEventListener('resize',req);
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;req()},{passive:true});
+$$('[data-q]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const s=$('#A');
+  scrollTo({top:s.offsetTop+a.dataset.q*(s.offsetHeight-innerHeight),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}));
+tick();
+</script>
