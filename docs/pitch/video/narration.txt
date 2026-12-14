@@ -1,0 +1,15 @@
+01|An electrician finishes a job on a ladder, with wire in both hands. The bill, the cost of parts, and who still owes him, all wait for tonight. And tonight never comes.
+02|So the work is never written down. He does not know his real profit, and he forgets who owes him money.
+03|KaamKosh is his job and money register, and he just says it. One sentence, in Hindi, English, or a mix of both.
+04|Each part of the sentence lands in its own row. What is still due, and his profit, are worked out by code. Money is never guessed.
+05|The app reads the job back to him, and four seconds later, it is saved in his book.
+06|Under the hood, a language model only helps read the words. Our own rules check every rupee. If two amounts disagree, the app asks him, instead of guessing.
+07|Here is the real app. Imran is an electrician who works alone.
+08|He says: Rathi ji ke yahan fan badla, parts saat sau. M C B lagaya, parts teen sau. Teen hazaar ka bill, pandrah sau mile.
+09|KaamKosh reads it back. Two parts, one thousand rupees in all. A bill of three thousand, and fifteen hundred received.
+10|On the job page, fifteen hundred rupees are still due, and his profit on this job is two thousand. The bill can go to the customer as a PDF on WhatsApp, from his own number.
+11|Insights show what he earned, what he spent, and what he kept. And he can ask his books a question, in his own words.
+12|Then there is Community. It is the part no marketplace gives him. He sees what technicians in his area pay for parts, and where he is overpaying. Today, this runs on sample data for one area.
+13|A job that another technician could not take is offered nearby. Imran takes it, and only then does he see the customer's name.
+14|A marketplace is the customer's app. It owns the customer, sets the price, and takes a commission. KaamKosh is the worker's app. His customers stay his, his rates stay his, and there is no commission.
+15|For an independent technician, knowing his real profit, and collecting what he is owed, changes how the month ends. KaamKosh works in five languages today. Say the work. It is saved.
